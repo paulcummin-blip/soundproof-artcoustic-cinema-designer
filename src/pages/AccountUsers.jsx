@@ -11,7 +11,7 @@ export default function AccountUsers() {
         <div className="mb-6">
           <h1 className="m-0 text-2xl font-bold">Users &amp; Permissions</h1>
           <p className="mt-1 text-sm text-[#3E4349]">
-            Manage the five logins available to {user?.access_context?.account?.name || "your account"}.
+            Manage the logins available to {user?.access_context?.account?.name || "your account"}.
           </p>
         </div>
         <AccountUsersPanel />

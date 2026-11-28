@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock3, FolderPlus, LogIn, MailPlus, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Clock3, FolderPlus, LogIn, MailPlus, Pencil, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { ACCESS_LABELS, ACCESS_LEVELS } from "@/lib/accountAccess";
+import AllowanceEditor from "@/components/account/AllowanceEditor";
+import EditMemberDialog from "@/components/account/EditMemberDialog";
 
 const LEVELS = Object.values(ACCESS_LEVELS);
 
@@ -57,6 +59,7 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshWarning, setRefreshWarning] = useState("");
+  const [editing, setEditing] = useState(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -225,7 +228,7 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
             <div>
               <h2 className="m-0 text-lg font-bold">{data.account?.name || "Account users"}</h2>
               <p className="mt-1 text-sm text-[#3E4349]">
-                One account administrator plus up to four additional users.
+                One account administrator plus up to {Math.max(0, (seats.maximum || 5) - 1)} additional users.
               </p>
             </div>
           </div>
@@ -301,7 +304,12 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
 
         {!canInvite && (
           <p className="mt-3 text-sm font-medium text-amber-800">
-            All five logins are in use. Remove an additional user before inviting another.
+            All {seats.maximum} logins are in use. Remove an additional user before inviting another.
+          </p>
+        )}
+        {data?.over_allowance && (
+          <p className="mt-3 text-sm font-medium text-amber-800">
+            This account has {seats.used} logins but its allowance is {seats.maximum}. New invitations are blocked until the Sound Proof master admin reviews the allowance.
           </p>
         )}
         {masterView && !activeAdmin && (
@@ -329,6 +337,16 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
         )}
       </section>
 
+      {masterView && data?.account && (
+        <AllowanceEditor
+          accountId={accountId}
+          allowance={data.allowance ?? null}
+          seatsUsed={seats.used}
+          overAllowance={Boolean(data.over_allowance)}
+          onChanged={() => load()}
+        />
+      )}
+
       <section className="overflow-hidden rounded-xl border border-[#DCDBD6] bg-white">
         <div className="border-b border-[#E7E5E1] px-5 py-4">
           <h2 className="m-0 text-base font-bold">Account logins</h2>
@@ -340,13 +358,16 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
             {members.map((member) => {
               const rowBusy = busy === member.id;
               return (
-                <div key={member.id} className="grid gap-3 px-5 py-4 lg:grid-cols-[1.6fr_1fr_120px_auto] lg:items-center">
+                <div key={member.id} className="grid gap-3 px-5 py-4 lg:grid-cols-[1fr_120px_auto] lg:items-center">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold">{member.full_name || member.email}</span>
+                      <span className="truncate text-sm font-semibold text-[#1B1A1A]">{member.full_name || member.email}</span>
                       {member.is_account_admin && <ShieldCheck className="h-4 w-4 shrink-0 text-[#213428]" />}
                     </div>
                     {member.full_name && <div className="truncate text-xs text-[#625143]">{member.email}</div>}
+                    <div className="mt-0.5 text-xs text-[#625143]">
+                      {member.is_account_admin ? "Account Admin" : (member.access_label || ACCESS_LABELS[member.access_level] || "Full Access")}
+                    </div>
                     {masterView && (
                       <div className="mt-1.5 flex flex-col gap-0.5 text-[11px] text-[#625143]">
                         <div>
@@ -374,33 +395,22 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
                   </div>
 
                   <div>
-                    {member.is_account_admin ? (
-                      <span className="text-sm font-semibold text-[#213428]">Account Admin</span>
-                    ) : member.status === "active" || member.status === "pending" ? (
-                      <select
-                        value={member.access_level}
-                        disabled={rowBusy}
-                        onChange={(event) => run(
-                          "change_access",
-                          { membership_id: member.id, access_level: event.target.value },
-                          `${member.email} now has ${ACCESS_LABELS[event.target.value]}.`,
-                        )}
-                        className="w-full rounded-lg border border-[#DCDBD6] bg-white px-2 py-1.5 text-sm"
-                      >
-                        {LEVELS.map((level) => <option key={level} value={level}>{ACCESS_LABELS[level]}</option>)}
-                      </select>
-                    ) : (
-                      <span className="text-sm text-[#625143]">{member.access_label}</span>
-                    )}
-                  </div>
-
-                  <div>
                     <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${statusClass(member.status)}`}>
                       {member.status}
                     </span>
                   </div>
 
                   <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(member)}
+                      disabled={rowBusy}
+                      title="Edit user"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCDBD6] px-3 py-1.5 text-sm font-semibold text-[#1B1A1A] hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Edit
+                    </button>
                     {member.status === "pending" && (
                       <button
                         type="button"
@@ -508,6 +518,15 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
           </div>
         )}
       </section>
+
+      {editing && (
+        <EditMemberDialog
+          member={editing}
+          accountId={accountId}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
+        />
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {
   ACCESS_LEVELS,
   MAX_ACCOUNT_SEATS,
   appendAccountUserAudit,
+  effectiveUserAllowance,
   legacyAppRoleForAccess,
   normaliseAccessLevel,
   normaliseEmail,
@@ -99,6 +100,7 @@ async function loadAccountUsers(service, account) {
       return String(a.email).localeCompare(String(b.email));
     });
   const occupied = members.filter((member) => OCCUPIED_STATUSES.has(member.status));
+  const allowance = effectiveUserAllowance(account);
 
   return {
     account: {
@@ -107,6 +109,8 @@ async function loadAccountUsers(service, account) {
       account_type: account.account_type,
       status: account.status,
     },
+    allowance,
+    over_allowance: occupied.length > allowance,
     members,
     audits: (audits || []).map((audit) => ({
       id: audit.id,
@@ -121,8 +125,8 @@ async function loadAccountUsers(service, account) {
     seats: {
       used: occupied.length,
       additional_used: Math.max(0, occupied.length - (occupied.some((m) => m.is_account_admin) ? 1 : 0)),
-      maximum: MAX_ACCOUNT_SEATS,
-      remaining: Math.max(0, MAX_ACCOUNT_SEATS - occupied.length),
+      maximum: allowance,
+      remaining: Math.max(0, allowance - occupied.length),
     },
   };
 }
@@ -285,8 +289,17 @@ export default async function(req) {
       if (!makeAccountAdmin && !existingAccountAdmin && context.isMasterAdmin) {
         return errorResponse('ACCOUNT_ADMIN_REQUIRED', 'Create the account administrator before adding the four additional users.', 409);
       }
-      if (occupied.length >= MAX_ACCOUNT_SEATS) {
-        return errorResponse('SEAT_LIMIT_REACHED', 'This account already has its maximum of five logins.', 409);
+      const allowanceAccountRows = await service.entities.Account.filter({ id: account.id });
+      const allowanceAccount = Array.isArray(allowanceAccountRows) && allowanceAccountRows.length === 1
+        ? allowanceAccountRows[0]
+        : account;
+      const effectiveAllowance = effectiveUserAllowance(allowanceAccount);
+      if (occupied.length >= effectiveAllowance) {
+        return errorResponse(
+          'SEAT_LIMIT_REACHED',
+          `This account already has its maximum of ${effectiveAllowance} login${effectiveAllowance === 1 ? '' : 's'}.`,
+          409,
+        );
       }
 
       const duplicate = occupied.find((membership) => normaliseEmail(membership.email) === email);
@@ -374,6 +387,39 @@ export default async function(req) {
       return { displayStatus: 201 };
     }
 
+    if (action === 'set_allowance') {
+      if (!context.isMasterAdmin) {
+        return errorResponse('FORBIDDEN', 'Only the Sound Proof master admin can adjust the user allowance.', 403);
+      }
+      let value = null;
+      if (body.user_allowance === null || body.user_allowance === undefined || body.user_allowance === '') {
+        value = null;
+      } else {
+        const n = Number(body.user_allowance);
+        if (!Number.isFinite(n) || n < 1 || Math.floor(n) !== n) {
+          return errorResponse('INVALID_ALLOWANCE', 'Enter a whole number of 1 or more, or leave blank for the default of five.', 400);
+        }
+        value = Math.floor(n);
+      }
+      const previous = account.user_allowance ?? null;
+      ctx.markWriteUncertain();
+      await service.entities.Account.update(account.id, { user_allowance: value });
+      await appendAccountUserAudit(service, {
+        accountId: account.id,
+        actor: context.user,
+        action: 'ALLOWANCE_CHANGED',
+        target: { email: account.name || account.id },
+        details: {
+          previous_allowance: previous,
+          new_allowance: value,
+          default_seats: MAX_ACCOUNT_SEATS,
+          occupied_seats: occupied.length,
+        },
+      });
+      ctx.clearWriteUncertain();
+      return { displayStatus: 200 };
+    }
+
     const membershipId = String(body.membership_id || '').trim();
     const target = allMemberships.find((membership) => membership.id === membershipId);
     if (!target || target.account_id !== account.id) {
@@ -410,6 +456,33 @@ export default async function(req) {
         target,
         beforeAccessLevel: before,
         afterAccessLevel: accessLevel,
+      });
+      ctx.clearWriteUncertain();
+      return { displayStatus: 200 };
+    }
+
+    if (action === 'update_member') {
+      if (!OCCUPIED_STATUSES.has(target.status || 'active')) {
+        return errorResponse('MEMBERSHIP_INACTIVE', 'Removed or suspended users cannot be edited.', 409);
+      }
+      const trimmed = typeof body.full_name === 'string' ? body.full_name.trim().slice(0, 120) : '';
+      if (!trimmed) {
+        return errorResponse('INVALID_NAME', 'Enter a display name.', 400);
+      }
+      if (trimmed === (target.full_name || '')) {
+        return { displayStatus: 200 };
+      }
+      const previousName = target.full_name || null;
+      ctx.markWriteUncertain();
+      await service.entities.AccountMembership.update(target.id, { full_name: trimmed });
+      await appendAccountUserAudit(service, {
+        accountId: account.id,
+        actor: context.user,
+        action: 'DISPLAY_NAME_CHANGED',
+        target,
+        beforeAccessLevel: normaliseAccessLevel(target.access_level, ACCESS_LEVELS.FULL_ACCESS),
+        afterAccessLevel: normaliseAccessLevel(target.access_level, ACCESS_LEVELS.FULL_ACCESS),
+        details: { membership_id: target.id, previous_name: previousName, new_name: trimmed },
       });
       ctx.clearWriteUncertain();
       return { displayStatus: 200 };
@@ -491,9 +564,10 @@ export default async function(req) {
     }
 
     if (action === 'change_email') {
-      if (!context.isMasterAdmin) {
-        return errorResponse('FORBIDDEN', 'Only the Sound Proof master admin can correct an invitation email.', 403);
-      }
+      // Account administrators may correct a pending invitation's email within
+      // their own account; the outer manageUsers gate and the activation-lock
+      // recheck confine them to their account. The master admin retains the same
+      // capability.
       if (target.status !== 'pending') {
         return errorResponse('MEMBERSHIP_INACTIVE', 'Only pending invitations can be corrected.', 409);
       }
@@ -621,9 +695,6 @@ export default async function(req) {
     }
 
     if (action === 'cancel_invitation') {
-      if (!context.isMasterAdmin) {
-        return errorResponse('FORBIDDEN', 'Only the Sound Proof master admin can cancel an invitation.', 403);
-      }
       if (target.status !== 'pending') {
         return errorResponse('MEMBERSHIP_INACTIVE', 'Only pending invitations can be cancelled.', 409);
       }

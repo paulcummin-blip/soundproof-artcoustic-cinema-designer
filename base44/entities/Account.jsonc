@@ -96,6 +96,12 @@
       "default": 0,
       "description": "Number of projects linked to this account"
     },
+    "user_allowance": {
+      "type": "number",
+      "nullable": true,
+      "default": null,
+      "description": "Per-account user (login seat) allowance. Null = use the standard default of five seats. A positive integer overrides it (e.g. 10 or 15 for a larger dealer). Only the Sound Proof Master Admin may set this, via manageAccountUsers set_allowance. Enforced on the backend: new invitations are blocked when occupied seats reach the allowance. Reducing the allowance below the current membership count never deletes or disables existing users; it blocks further invitations and is surfaced to the Master Admin for review. The account administrator cannot change their own allowance."
+    },
     "soundproof_access_expires_at": {
       "type": "string",
       "format": "date-time",

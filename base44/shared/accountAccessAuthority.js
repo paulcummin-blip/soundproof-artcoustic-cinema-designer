@@ -9,6 +9,7 @@ import {
   ADMIN_MEMBERSHIP_ROLES,
   MAX_ACCOUNT_SEATS,
   buildCapabilities,
+  effectiveUserAllowance,
   getSingle,
   legacyAppRoleForAccess,
   normaliseAccessLevel,
@@ -25,6 +26,7 @@ export {
   ACCESS_LEVELS,
   MAX_ACCOUNT_SEATS,
   buildCapabilities,
+  effectiveUserAllowance,
   legacyAppRoleForAccess,
   normaliseAccessLevel,
   normaliseEmail,
@@ -351,7 +353,11 @@ export async function resolveAccountAccess(base44, sessionUser, {
   const membershipPatch = {};
   if (membership.user_id !== authoritativeUser.id) membershipPatch.user_id = authoritativeUser.id;
   if (normaliseEmail(membership.email) !== email) membershipPatch.email = email;
-  if ((membership.full_name || null) !== (authoritativeUser.full_name || null)) {
+  // Only seed the membership display name from the platform user when it has
+  // never been set. An administrator's intentionally edited display name is the
+  // authority and must survive normal login/access resolution — it is never
+  // overwritten by the (immutable) platform User.full_name.
+  if (!membership.full_name && authoritativeUser.full_name) {
     membershipPatch.full_name = authoritativeUser.full_name || null;
   }
   if (membership.status !== 'active') membershipPatch.status = 'active';
@@ -486,6 +492,10 @@ export async function resolveAccountAccess(base44, sessionUser, {
       account_role: isAccountAdmin ? 'admin' : 'account_user',
       access_level: accessLevel,
       app_role: appRole,
+      // Verified display name: the membership full_name (administrator-editable)
+      // preferred over the platform-managed User.full_name. Surfaces that show a
+      // person's name read this so an edited display name is reflected.
+      display_name: membership.full_name || authoritativeUser.full_name || null,
     },
     account: {
       id: account.id,

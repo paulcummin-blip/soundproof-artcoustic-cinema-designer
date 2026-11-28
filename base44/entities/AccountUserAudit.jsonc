@@ -1,7 +1,7 @@
 {
   "name": "AccountUserAudit",
   "type": "object",
-  "description": "Append-only audit trail for invitations, access changes, removals, invitation acceptance, Partner Portal identity claims, Portal-first activation, term starts, renewals, eligibility changes, per-user successful login tracking, welcome-email delivery, pending-invitation management (email correction, cancellation), individual project-creation events, and RS-01 Richer Sounds internal approval / central token allocation / reclamation. Written only by trusted backend functions.",
+  "description": "Append-only audit trail for invitations, access changes, removals, invitation acceptance, Partner Portal identity claims, Portal-first activation, term starts, renewals, eligibility changes, per-user successful login tracking, welcome-email delivery, pending-invitation management (email correction, cancellation), individual project-creation events, administrator display-name edits, per-account user-allowance changes, and RS-01 Richer Sounds internal approval / central token allocation / reclamation. Written only by trusted backend functions.",
   "properties": {
     "account_id": {
       "type": "string"
@@ -35,6 +35,8 @@
         "INVITATION_EMAIL_CORRECTED",
         "INVITATION_CANCELLED",
         "PROJECT_CREATED",
+        "DISPLAY_NAME_CHANGED",
+        "ALLOWANCE_CHANGED",
         "RS_APPROVAL_SET",
         "RS_APPROVAL_SUSPENDED",
         "RS_APPROVAL_RESTORED",
@@ -66,7 +68,7 @@
     "details": {
       "type": "object",
       "nullable": true,
-      "description": "For RS-01 actions: actor_is_master_admin (bool), actor_is_rs_delegated_admin (bool), master_account_id, previous_rs_approval_status, new_rs_approval_status, amount, transfer_id, reclaim_of, note. For PROJECT_CREATED: project_id, project_name, client_name, creator_name."
+      "description": "For RS-01 actions: actor_is_master_admin (bool), actor_is_rs_delegated_admin (bool), master_account_id, previous_rs_approval_status, new_rs_approval_status, amount, transfer_id, reclaim_of, note. For PROJECT_CREATED: project_id, project_name, client_name, creator_name. For DISPLAY_NAME_CHANGED: membership_id, previous_name, new_name. For ALLOWANCE_CHANGED: previous_allowance, new_allowance, default_seats, occupied_seats."
     }
   },
   "required": [

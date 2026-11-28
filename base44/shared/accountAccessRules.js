@@ -25,6 +25,17 @@ export const ACCESS_LEVELS = Object.freeze({
 
 export const MAX_ACCOUNT_SEATS = 5;
 
+/**
+ * The effective per-account user (seat) allowance. A null/invalid account
+ * user_allowance falls back to the standard default (MAX_ACCOUNT_SEATS). A
+ * positive integer overrides it. Used by manageAccountUsers for seat checks
+ * and by the Users & Permissions UI for the "N of M logins used" summary.
+ */
+export function effectiveUserAllowance(account) {
+  const value = account?.user_allowance;
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : MAX_ACCOUNT_SEATS;
+}
+
 /** The membership roles that make a seat the account's administrator. */
 export const ADMIN_MEMBERSHIP_ROLES = new Set(['dealer_admin', 'distributor_admin', 'internal_admin']);
 

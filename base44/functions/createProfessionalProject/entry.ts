@@ -120,7 +120,10 @@ export default async function(req) {
       || (body.room_width != null && Number.isFinite(Number(body.room_width)))
       || (body.room_height != null && Number.isFinite(Number(body.room_height)));
 
-    const creatorName = authoritativeUser?.full_name || user?.full_name || null;
+    // Prefer the verified membership display name (administrator-editable) over
+  // the platform-managed User.full_name so an edited display name is stamped on
+  // new project creator attribution.
+  const creatorName = accessContext?.user?.display_name || authoritativeUser?.full_name || user?.full_name || null;
     const creatorEmail = authoritativeUser?.email || user?.email || '';
 
     const projectFields = {
