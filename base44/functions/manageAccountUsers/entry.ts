@@ -85,11 +85,11 @@ async function resolveTargetAccount(service, context, requestedAccountId) {
   return Array.isArray(accounts) && accounts.length === 1 ? accounts[0] : null;
 }
 
-async function loadAccountUsers(service, account) {
+async function loadAccountUsers(service, account, auditLimit = 100) {
   const [memberships, accountUsers, audits] = await Promise.all([
     service.entities.AccountMembership.filter({ account_id: account.id }, '-created_date', 100),
     service.entities.User.filter({ account_id: account.id }, '-created_date', 100),
-    service.entities.AccountUserAudit.filter({ account_id: account.id }, '-occurred_at', 100),
+    service.entities.AccountUserAudit.filter({ account_id: account.id }, '-occurred_at', auditLimit),
   ]);
   const userById = new Map((accountUsers || []).map((user) => [user.id, user]));
   const inferredAdminId = accountAdminMembershipId(memberships || []);
@@ -111,6 +111,7 @@ async function loadAccountUsers(service, account) {
     },
     allowance,
     over_allowance: occupied.length > allowance,
+    audits_exhausted: (audits || []).length < auditLimit,
     members,
     audits: (audits || []).map((audit) => ({
       id: audit.id,
@@ -246,7 +247,8 @@ export default async function(req) {
     if (!account) return errorResponse('ACCOUNT_NOT_FOUND', 'Account not found.', 404);
 
     if (action === 'list') {
-      return Response.json(await loadAccountUsers(service, account));
+      const auditLimit = Math.min(Math.max(Number(body.audit_limit) || 100, 1), 1000);
+      return Response.json(await loadAccountUsers(service, account, auditLimit));
     }
 
     // Serialise every membership mutation with Portal activation and project

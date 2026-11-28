@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock3, FolderPlus, LogIn, MailPlus, Pencil, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
+import { MailPlus, Pencil, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { ACCESS_LABELS, ACCESS_LEVELS } from "@/lib/accountAccess";
 import AllowanceEditor from "@/components/account/AllowanceEditor";
+import AccountActivityPanel from "@/components/account/AccountActivityPanel";
 import EditMemberDialog from "@/components/account/EditMemberDialog";
 
 const LEVELS = Object.values(ACCESS_LEVELS);
@@ -25,21 +26,6 @@ function displayDate(value) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-// Compact activity timestamp: "Today, 18:12" for today, else "28 Nov, 18:12".
-function activityWhen(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  const now = new Date();
-  const sameDay = date.getFullYear() === now.getFullYear()
-    && date.getMonth() === now.getMonth()
-    && date.getDate() === now.getDate();
-  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (sameDay) return `Today, ${time}`;
-  const day = date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-  return `${day}, ${time}`;
 }
 
 function statusClass(status) {
@@ -75,6 +61,22 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
       setError(apiMessage(err, "Users could not be loaded."));
     } finally {
       setBusy("");
+    }
+  }, [accountId]);
+
+  // Load up to a year of older account-user activity on demand, only when the
+  // "Last year" section is first expanded. Reuses the existing list action with
+  // a larger audit_limit; members and seats are refetched cheaply alongside.
+  const loadOlder = useCallback(async () => {
+    try {
+      const response = await base44.functions.invoke("manageAccountUsers", {
+        action: "list",
+        audit_limit: 1000,
+        ...(accountId ? { account_id: accountId } : {}),
+      });
+      setData(response?.data || null);
+    } catch {
+      // best-effort: keep the existing data if older history cannot be loaded
     }
   }, [accountId]);
 
@@ -441,83 +443,12 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
         )}
       </section>
 
-      <section className="rounded-xl border border-[#DCDBD6] bg-white">
-        <div className="flex items-center gap-2 border-b border-[#E7E5E1] px-5 py-4">
-          <Clock3 className="h-4 w-4 text-[#625143]" />
-          <h2 className="m-0 text-base font-bold">Recent account-user activity</h2>
-        </div>
-        {(data.audits || []).length === 0 ? (
-          <div className="p-6 text-sm text-[#3E4349]">No account-user activity recorded yet.</div>
-        ) : (
-          <div className="divide-y divide-[#E7E5E1]">
-            {(data.audits || []).slice(0, 20).map((audit) => {
-              const isProject = audit.action === 'PROJECT_CREATED';
-              const isLogin = audit.action === 'USER_LOGIN_RECORDED';
-              const details = audit.details || {};
-              const creatorName = isProject
-                ? (details.creator_name || resolveName(audit.target_email) || audit.target_email || 'Unknown user')
-                : (resolveName(audit.target_email) || audit.target_email || 'Unknown user');
-              const projectName = details.project_name || null;
-              const clientName = details.client_name || null;
-
-              if (isProject) {
-                return (
-                  <div key={audit.id} className="flex items-start gap-3 px-5 py-3.5">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EDF3EF] text-[#213428]">
-                      <FolderPlus className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#213428]">
-                        New project started
-                      </div>
-                      <div className="truncate text-sm font-semibold text-[#1B1A1A]">{creatorName}</div>
-                      <div className="truncate text-sm text-[#3E4349]">
-                        {projectName || 'Untitled project'}
-                        {clientName ? ` — ${clientName}` : ''}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-xs text-[#625143]">{activityWhen(audit.occurred_at)}</div>
-                  </div>
-                );
-              }
-
-              if (isLogin) {
-                return (
-                  <div key={audit.id} className="flex items-start gap-3 px-5 py-3.5">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#625143]">
-                      <LogIn className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-[#1B1A1A]">{creatorName}</div>
-                      <div className="text-sm text-[#3E4349]">Logged in</div>
-                    </div>
-                    <div className="shrink-0 text-xs text-[#625143]">{activityWhen(audit.occurred_at)}</div>
-                  </div>
-                );
-              }
-
-              const label = String(audit.action || '').replaceAll('_', ' ').toLowerCase()
-                .replace(/\b\w/g, (c) => c.toUpperCase());
-              return (
-                <div key={audit.id} className="flex items-start gap-3 px-5 py-3.5">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#625143]">
-                    <Clock3 className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-[#1B1A1A]">{creatorName}</div>
-                    <div className="text-sm text-[#3E4349]">
-                      {label}
-                      {audit.actor_email && audit.actor_email !== audit.target_email
-                        ? ` by ${resolveName(audit.actor_email) || audit.actor_email}` : ''}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-xs text-[#625143]">{activityWhen(audit.occurred_at)}</div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      <AccountActivityPanel
+        audits={data.audits || []}
+        resolveName={resolveName}
+        hasMore={!data.audits_exhausted}
+        onLoadOlder={loadOlder}
+      />
 
       {editing && (
         <EditMemberDialog
