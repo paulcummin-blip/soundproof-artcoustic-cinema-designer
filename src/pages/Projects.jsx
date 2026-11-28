@@ -12,6 +12,7 @@ import { useProjectsSortPreference } from "@/components/projects/useProjectsSort
 import { useProjectVersionsBatched } from "@/components/versions/useProjectVersionsBatched";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
+import { isStrictMasterAdmin } from "@/lib/accountAccess";
 import { useProfessionalCapacity } from "@/lib/commercial/useProfessionalCapacity";
 import { useEffectivePromotion } from "@/lib/commercial/useEffectivePromotion";
 import { getAgeDays, formatAge, isAgeReviewDue } from "@/components/utils/projectAge";
@@ -63,6 +64,11 @@ const STATUS_ALPHA = {
   lost: 0.18,
   completed: 0.14,
 };
+
+// Sentinel for the Master-Admin account filter selecting admin-owned projects
+// (those with no account_id). Distinct from null so "filter to admin-owned" is
+// not confused with "no filter".
+const ADMIN_OWNED = "__admin_owned__";
 
 function hexToRgba(hex, alpha) {
   const h = hex.replace("#", "");
@@ -129,6 +135,9 @@ export default function ProjectsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  // The account-owner banner filter is a Master-Admin-only usability control.
+  // Ordinary admins and dealers see the static banner and no filter behaviour.
+  const isMasterAdmin = isStrictMasterAdmin(user);
   const { available: professionalCapacity, status: capacityStatus, loading: capacityLoading, refresh: refreshCapacity } = useProfessionalCapacity();
   const showCapacityIndicator = capacityStatus === 'OK';
   // Opt-in admin-only illustration for reviewing the dealer header. Display only:
@@ -156,6 +165,10 @@ export default function ProjectsPage() {
   const [sortKey, setSortKey] = useState("recent");
   const [manageOpen, setManageOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  // Master-Admin-only account filter. Null = show all accounts. A non-null
+  // value is either a real account_id, or the ADMIN_OWNED sentinel for
+  // admin-owned projects (no account_id), so the two states are distinct.
+  const [selectedAccountId, setSelectedAccountId] = useState(null);
   const [ageReviewProject, setAgeReviewProject] = useState(null);
   const ageReviewShownThisSession = useRef(false);
 
@@ -391,6 +404,16 @@ export default function ProjectsPage() {
       return showArchived ? isArchived : !isArchived;
     });
 
+    // Master-Admin-only account filter — uses the account ID, never the
+    // displayed name. ADMIN_OWNED matches projects with no account_id.
+    if (selectedAccountId) {
+      items = items.filter((p) =>
+        selectedAccountId === ADMIN_OWNED
+          ? !p.account_id
+          : p.account_id === selectedAccountId
+      );
+    }
+
     // filter by status
     items = items.filter((p) => matchesStatus(p, statusFilter));
 
@@ -412,7 +435,7 @@ export default function ProjectsPage() {
     }
 
     return items;
-  }, [projects, q, statusFilter, sortKey]);
+  }, [projects, q, statusFilter, sortKey, selectedAccountId]);
 
   // Count projects per status_id (for archive-in-use warnings)
   const statusUsageCounts = useMemo(() => {
@@ -517,6 +540,16 @@ export default function ProjectsPage() {
   function openDialog() {
     // New project — use canonical NewProjectDialog
     setNewProjectDialogOpen(true);
+  }
+
+  // Master-Admin-only: toggle the account filter from a project card's account
+  // banner. Clicking the banner of the already-filtered account clears it.
+  function handleToggleAccountFilter(project) {
+    const ownerKey =
+      project?.account_id && String(project.account_id).trim()
+        ? project.account_id
+        : ADMIN_OWNED;
+    setSelectedAccountId((cur) => (cur === ownerKey ? null : ownerKey));
   }
 
   function handleNewProjectCreated(newProject) {
@@ -1093,7 +1126,12 @@ export default function ProjectsPage() {
               marginTop: 16,
             }}
           >
-            {list.map((p) => (
+            {list.map((p) => {
+              const ownerKey =
+                p.account_id && String(p.account_id).trim()
+                  ? p.account_id
+                  : ADMIN_OWNED;
+              return (
               <ProjectCardPrototype
                 key={p.id}
                 p={p}
@@ -1115,8 +1153,14 @@ export default function ProjectsPage() {
                 onSwitchVersion={switchVersion}
                 onCreateVersion={createVersion}
                 versionsLoading={versionsLoading}
+                accountInteractive={isMasterAdmin}
+                accountSelected={isMasterAdmin && selectedAccountId === ownerKey}
+                onToggleAccountFilter={
+                  isMasterAdmin ? () => handleToggleAccountFilter(p) : null
+                }
               />
-            ))}
+              );
+            })}
           </div>
         </SegmentBoundary>
       )}

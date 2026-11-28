@@ -166,6 +166,12 @@ export default function ProjectCardPrototype({
   // Same-slot groups that could not be resolved — passed straight through to the
   // version menu so nothing is hidden from the designer.
   collisions = [],
+  // Master-Admin-only account filter: the account banner becomes a clickable
+  // toggle. accountInteractive enables the click; accountSelected marks the
+  // active filter; onToggleAccountFilter switches the Projects page filter.
+  accountInteractive = false,
+  accountSelected = false,
+  onToggleAccountFilter = null,
 }) {
   const prog = holdProgress[p.id] || 0;
 
@@ -241,11 +247,16 @@ export default function ProjectCardPrototype({
         }}
       />
 
-      {/* Admin-only account ownership banner — above the project title */}
+      {/* Admin-only account ownership banner — above the project title.
+          Master Admin only sees the clickable account filter; every other
+          admin and all dealers see the static label. */}
       {isAdmin && (
         <AdminAccountBanner
           accountId={p.account_id}
           account={p.account}
+          interactive={accountInteractive}
+          selected={accountSelected}
+          onClick={onToggleAccountFilter}
         />
       )}
 
