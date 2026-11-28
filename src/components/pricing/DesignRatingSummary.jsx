@@ -18,6 +18,7 @@
 import React, { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 
 // Existing Sound Proof badge styling (Badge variant="outline" + brand tone).
 // Subtle blue for Live Update, subtle green for Completed.
@@ -25,6 +26,32 @@ const STATUS_BADGE = {
   live: 'bg-[#EAF2FB] text-[#1F5FA8] border-[#C5DBF0]',
   completed: 'bg-[#E8F0E9] text-[#1F5A3A] border-[#C5DDD0]',
 };
+
+// Hover-only explanation for the Artcoustic System Design Rating heading.
+// No permanent text is added to the panel; the heading's appearance is unchanged.
+const RATING_TOOLTIP_TEXT =
+  'The Artcoustic System Design Rating combines key performance parameters into a single Design Performance Index. A higher score indicates stronger overall design performance. It allows you to compare seating areas, system configurations and design revisions. The index is not a percentage or an RP22 Performance Level.';
+
+function RatingTitleTooltip({ children }) {
+  return (
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span style={{ display: 'inline-flex', cursor: 'help' }}>
+            {children}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent
+          side="right"
+          className="text-left leading-relaxed"
+          style={{ maxWidth: 320, whiteSpace: 'normal' }}
+        >
+          {RATING_TOOLTIP_TEXT}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 // Shared simplified card shell: heading + status badge + main DPI + Primary
 // index + Secondary index (only when secondary seats exist).
@@ -62,11 +89,13 @@ function RatingCardShell({
           {open
             ? <ChevronDown style={{ width: 12, height: 12, color: '#625143', flexShrink: 0 }} />
             : <ChevronRight style={{ width: 12, height: 12, color: '#625143', flexShrink: 0 }} />}
-          <div style={{ fontSize: 11, fontWeight: 600, color: '#3E4349', letterSpacing: '0.04em' }}>
-            ARTCOUSTIC SYSTEM
-            <br />
-            DESIGN RATING
-          </div>
+          <RatingTitleTooltip>
+            <div style={{ fontSize: 11, fontWeight: 600, color: '#3E4349', letterSpacing: '0.04em' }}>
+              ARTCOUSTIC SYSTEM
+              <br />
+              DESIGN RATING
+            </div>
+          </RatingTitleTooltip>
         </div>
         <Badge variant="outline" className={`font-body text-[9px] font-semibold uppercase tracking-[0.08em] ${statusClass}`}>
           {statusLabel}
@@ -143,11 +172,13 @@ export default function DesignRatingSummary({
         margin: '0 16px 12px 16px',
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 600, color: '#3E4349', marginBottom: 8, letterSpacing: '0.04em' }}>
-        ARTCOUSTIC SYSTEM
-        <br />
-        DESIGN RATING
-      </div>
+      <RatingTitleTooltip>
+        <div style={{ fontSize: 11, fontWeight: 600, color: '#3E4349', marginBottom: 8, letterSpacing: '0.04em' }}>
+          ARTCOUSTIC SYSTEM
+          <br />
+          DESIGN RATING
+        </div>
+      </RatingTitleTooltip>
       <div style={{ fontSize: 13, fontWeight: 600, color: '#625143' }}>{message}</div>
     </div>
   );
