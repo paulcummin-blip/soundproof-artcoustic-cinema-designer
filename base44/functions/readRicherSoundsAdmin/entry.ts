@@ -1,3 +1,4 @@
+import { rsCommercialReleaseOpen, rsCommercialReleaseMessage } from '../../shared/richerSoundsCommercialRelease.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   resolveRicherSoundsAdminContext,
@@ -28,10 +29,14 @@ export default async function(req) {
     }
 
     const service = base44.asServiceRole;
-    const data = await assembleRicherSoundsAdminData(service, ctx.masterAccountId);
+    const data = await assembleRicherSoundsAdminData(service, ctx.masterAccountId, { includeProjectDetails: ctx.isMasterAdmin === true });
 
     return Response.json({
       ...data,
+      commercialRelease: {
+        open: rsCommercialReleaseOpen,
+        message: rsCommercialReleaseOpen ? null : rsCommercialReleaseMessage,
+      },
       actor: {
         is_master_admin: ctx.isMasterAdmin,
         account_id: ctx.actorAccountId,

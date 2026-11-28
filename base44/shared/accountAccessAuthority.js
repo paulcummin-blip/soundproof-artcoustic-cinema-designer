@@ -1,3 +1,5 @@
+import { rsDualApprovalDenialReason } from './rsApprovalAuthority.js';
+import { resolveRicherSoundsMasterAccount } from './richerSoundsAdminAuthority.js';
 import { recordSystemIncident } from './systemHealth/incidentRecorder.js';
 import { startSoundProofTermOnFirstClaim } from './portalActivationAuthority.js';
 import { sendWelcomeEmail } from './invitationEmail/sendWelcomeEmail.js';
@@ -172,6 +174,9 @@ export async function resolveAccountAccess(base44, sessionUser, {
   if (account.status === 'suspended') {
     return denyAccountAccess(base44, authoritativeUser, account, 'ACCOUNT_SUSPENDED');
   }
+
+  const rsDenial = await resolveRsAccessDenial(service, account);
+  if (rsDenial) return denyAccountAccess(base44, authoritativeUser, account, rsDenial);
 
   // An inactive account has NOT been explicitly enabled by an administrator.
   // Login, invitation acceptance, legacy linking and Portal SSO must never
@@ -382,6 +387,8 @@ export async function resolveAccountAccess(base44, sessionUser, {
   if (currentExpiry !== null && Number.isFinite(currentExpiry) && currentExpiry <= Date.now()) {
     return denyAccountAccess(base44, authoritativeUser, currentAccount, 'ACCOUNT_EXPIRED');
   }
+  const currentRsDenial = await resolveRsAccessDenial(service, currentAccount);
+  if (currentRsDenial) return denyAccountAccess(base44, authoritativeUser, currentAccount, currentRsDenial);
   Object.assign(account, currentAccount);
   onStage('user_access_projection');
   const userPatch = {};
@@ -503,6 +510,17 @@ export function assertCapability(context, capability) {
     throw error;
   }
 }
+async function resolveRsAccessDenial(service, account) {
+  if (account.dealer_group !== 'RICHER_SOUNDS') return null;
+  try {
+    const master = await resolveRicherSoundsMasterAccount(service);
+    if (!master) return 'RS_APPROVAL_VERIFICATION_UNAVAILABLE';
+    return rsDualApprovalDenialReason(account, master.accountId);
+  } catch {
+    return 'RS_APPROVAL_VERIFICATION_UNAVAILABLE';
+  }
+}
+
 async function denyAccountAccess(base44, user, account, reason) {
   let enforcementFailure = null;
   if (user.soundproof_access_enabled === true) {

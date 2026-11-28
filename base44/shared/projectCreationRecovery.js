@@ -1,3 +1,5 @@
+import { resolveRicherSoundsMasterAccount } from './richerSoundsAdminAuthority.js';
+import { readRsAllocations, rsCentralPosition } from './rsAllocationLedger.js';
 /**
  * projectCreationRecovery.js (shared)
  * ----------------------------------
@@ -21,7 +23,7 @@
  * delete the stale receipt and proceed with a fresh creation.
  */
 
-import { findActivationEntry, getAvailableCapacity } from './capacityAuthority.js';
+import { findActivationEntry, getAvailableCapacity, getCapacityLedgerEntries } from './capacityAuthority.js';
 import { completeReceipt, markReceiptReconciling } from './projectCreationIdempotency.js';
 
 async function fetchProject(service, projectId) {
@@ -96,10 +98,18 @@ export async function reconcilePendingReceipt(service, receipt, ctx) {
       return { outcome: 'restart', reason: 'PROJECT_MISSING_NO_LEDGER' };
     }
 
+    const [account] = await service.entities.Account.filter({ id: accountId });
+    const rsAccount = account?.dealer_group === 'RICHER_SOUNDS';
+    const master = rsAccount ? await resolveRicherSoundsMasterAccount(service) : null;
+    if (rsAccount && !master) return { outcome: 'reconciling', reason: 'RS_CENTRAL_ACCOUNT_UNVERIFIED' };
+    const rsCentral = master?.accountId === accountId;
+    const capacity = async () => rsCentral
+      ? rsCentralPosition(await getCapacityLedgerEntries(service, accountId)).spendable
+      : getAvailableCapacity(service, accountId);
     let ledger = await findActivationEntry(service, project.id);
     if (ledger) {
       // The creation actually succeeded before the interruption — complete it.
-      const after = await getAvailableCapacity(service, accountId);
+      const after = await capacity();
       const payload = capacitySuccessPayload(project, ledger, after, after);
       await completeReceipt(service, receipt.id, {
         project_id: project.id, ledger_entry_id: ledger.id, response_payload: payload,
@@ -109,19 +119,28 @@ export async function reconcilePendingReceipt(service, receipt, ctx) {
 
     // Project exists, no ledger — create it now (idempotent by project id).
     try {
+      let allocation;
+      if (rsCentral && await capacity() <= 0) {
+        return { outcome: 'reconciling', reason: 'RS_CENTRAL_CAPACITY_HELD' };
+      }
+      if (rsAccount && !rsCentral) {
+        const allocations = await readRsAllocations(service, master.accountId, accountId);
+        allocation = allocations.find(row => row.available > 0);
+        if (!allocation) return { outcome: 'reconciling', reason: 'RS_ALLOCATION_UNAVAILABLE' };
+      }
       ledger = await service.entities.CapacityLedger.create({
         account_id: accountId,
         transaction_type: 'PROJECT_ACTIVATION',
         delta: -1,
         idempotency_key: `activation:${project.id}`,
         source_system: 'SOUND_PROOF',
-        source_ref: { project_id: project.id },
+        source_ref: { project_id: project.id, ...(allocation ? { rs_allocation_id: allocation.id } : {}) },
         reason: `Project activation (recovery): ${project.name || ''}`,
       });
       try {
         await service.entities.Project.update(project.id, { activation_ledger_entry_id: ledger.id });
       } catch { /* non-fatal */ }
-      const after = await getAvailableCapacity(service, accountId);
+      const after = await capacity();
       const before = after + 1;
       const payload = capacitySuccessPayload(project, ledger, before, after);
       await completeReceipt(service, receipt.id, {

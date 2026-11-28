@@ -1,5 +1,7 @@
+import { isRsCommercialProjectBlocked, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
+import { hasPendingStoreCharge, readRsAllocations, rsCentralPosition } from '../../shared/rsAllocationLedger.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
-import { getAvailableCapacity, findActivationEntry } from '../../shared/capacityAuthority.js';
+import { getAvailableCapacity, getCapacityLedgerEntries, findActivationEntry } from '../../shared/capacityAuthority.js';
 import { findEffectivePromotion } from '../../shared/promotionAuthority.js';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { associateMemberDealerIdentityCore } from '../../shared/dealerIdentityAssociation.js';
@@ -137,6 +139,11 @@ export default async function(req) {
 
     // ── 3a. Admin bypass: unrestricted internal/support use ──
     if (isAdmin) {
+      if (accountId) {
+        const [adminAccount] = await base44.asServiceRole.entities.Account.filter({ id: accountId });
+        if (!adminAccount) return Response.json({ status: 'ELIGIBILITY_CHECK_FAILED' }, { status: 403 });
+        if (isRsCommercialProjectBlocked(adminAccount)) return rsCommercialReleaseBlocked();
+      }
       let adminProject = null;
       try {
         adminProject = await base44.asServiceRole.entities.Project.create({
@@ -179,6 +186,8 @@ export default async function(req) {
         message: 'Account not found.'
       }, { status: 403 });
     }
+
+    if (isRsCommercialProjectBlocked(account)) return rsCommercialReleaseBlocked();
 
     // RS-01 dual-approval gate. An ordinary Richer Sounds store can create and
     // use Sound Proof projects only when BOTH Sound Proof eligibility (Master
@@ -235,6 +244,12 @@ export default async function(req) {
       ? 'promotion'
       : 'capacity';
 
+    const rsStore = isOrdinaryRicherSoundsStore(account, rsMasterAccountId);
+    const rsCentral = !!rsMasterAccountId && accountId === rsMasterAccountId;
+    const rsCapacity = (rsStore || rsCentral) && creationPath === 'capacity';
+    if (account.dealer_group === 'RICHER_SOUNDS' && !rsMasterAccountId) return Response.json({ status: 'RS_CENTRAL_ACCOUNT_UNVERIFIED' }, { status: 409 });
+    if ((rsStore || rsCapacity) && !requestId) return Response.json({ status: 'REQUEST_ID_REQUIRED' }, { status: 400 });
+
     const lock = await acquireCreationLock(service, accountId, { now: nowMs });
     if (!lock.acquired) {
       return Response.json({
@@ -243,7 +258,12 @@ export default async function(req) {
       }, { status: 409 });
     }
 
+    let releaseLock = true;
     try {
+      if (rsCapacity && await hasPendingStoreCharge(service, accountId, requestId)) {
+        return Response.json({ status: 'RS_STORE_CHARGE_PENDING' }, { status: 409 });
+      }
+
       // Reconcile any interrupted prior request with the same id, against the
       // real Project/Ledger/Usage state. Never create a duplicate here.
       if (requestId) {
@@ -371,7 +391,14 @@ export default async function(req) {
       }
 
       // ── 4b. CAPACITY PATH: check available capacity from ledger SUM ──
-      const available = await getAvailableCapacity(service, accountId);
+      const allocations = rsStore ? await readRsAllocations(service, rsMasterAccountId, accountId) : null;
+      const allocation = allocations?.find(row => row.available > 0);
+      const capacity = async () => rsCentral
+        ? rsCentralPosition(await getCapacityLedgerEntries(service, accountId)).spendable
+        : getAvailableCapacity(service, accountId);
+      const available = allocations
+        ? allocations.reduce((sum, row) => sum + row.available, 0)
+        : await capacity();
       if (available <= 0) {
         // Confirmed no-write failure: safe to discard the receipt and allow retry.
         if (requestId) {
@@ -421,15 +448,20 @@ export default async function(req) {
             delta: -1,
             idempotency_key: `activation:${project.id}`,
             source_system: 'SOUND_PROOF',
-            source_ref: { project_id: project.id },
+            source_ref: { project_id: project.id, ...(allocation ? { rs_allocation_id: allocation.id } : {}) },
             reason: `Project activation: ${projectName}`
           });
         } catch (_ledgerErr) {
+          if (rsCapacity) {
+            releaseLock = false;
+            ledgerEntry = await findActivationEntry(service, project.id);
+            releaseLock = !!ledgerEntry;
+          }
           // The ledger may have committed or not. The project exists (id known),
           // so a retry with the same request id reconciles and creates the
           // ledger if missing. Do NOT delete the project or issue an automatic
           // refund without confirming the original transaction.
-          return Response.json({
+          if (!ledgerEntry) return Response.json({
             status: 'CREATION_FAILED',
             message: 'Project created but activation could not be confirmed. Retry the same request to complete it.',
             recoverable: true,
@@ -449,7 +481,7 @@ export default async function(req) {
       }
 
       // ── 8. Return SUCCESS ──
-      const remaining = await getAvailableCapacity(service, accountId);
+      const remaining = await capacity();
       const capacitySuccessPayload = {
         status: 'SUCCESS',
         project,
@@ -466,7 +498,7 @@ export default async function(req) {
       return Response.json(capacitySuccessPayload, { status: 201 });
 
     } finally {
-      await releaseCreationLock(service, accountId, lock.token);
+      if (releaseLock) await releaseCreationLock(service, accountId, lock.token);
     }
 
   } catch (error) {

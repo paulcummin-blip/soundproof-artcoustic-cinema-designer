@@ -15,7 +15,6 @@ import RsCreditsPanel from "@/components/admin/richer-sounds/RsCreditsPanel";
 import RsActivityFeed from "@/components/admin/richer-sounds/RsActivityFeed";
 import RsBranchDrawer from "@/components/admin/richer-sounds/RsBranchDrawer";
 import RsTransferDialog from "@/components/admin/richer-sounds/RsTransferDialog";
-import { base44 } from "@/api/base44Client";
 
 const TABS = [
   { key: "accounts", label: "Accounts", icon: Building2 },
@@ -40,6 +39,7 @@ export default function AdminRicherSounds() {
   const [drawerRow, setDrawerRow] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState(null);
+  const [reclaim, setReclaim] = useState(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -55,7 +55,7 @@ export default function AdminRicherSounds() {
   };
 
   const handleOpen = (row) => { setDrawerRow(row); setDrawerOpen(true); };
-  const handleTransfer = (row) => { setTransferTarget(row || null); setTransferOpen(true); };
+  const handleTransfer = (row) => { setReclaim(null); setTransferTarget(row || null); setTransferOpen(true); };
   const handleResend = async (row) => {
     const pending = (row.members || []).find((m) => m.status === "pending");
     if (!pending) { flash("No pending invitation to resend for this branch."); return; }
@@ -66,32 +66,14 @@ export default function AdminRicherSounds() {
       flash(e?.message || "Resend failed.");
     }
   };
-  const handleTransferSubmit = async ({ destinationAccountId, amount, note }) => {
-    const result = await transfer({ destinationAccountId, amount, note });
-    if (result?.state === "partial") {
-      flash("Transfer recorded as partial — source debited, destination pending. A master admin can reconcile.");
-    } else {
-      flash(`${amount} credits transferred.`);
-    }
+  const handleTransferSubmit = async (request) => {
+    await transfer(request);
+    flash(request.allocationId ? `${request.amount} tokens reclaimed.` : `${request.amount} tokens allocated.`);
   };
-  const handleReverse = async (t) => {
-    if (!isMasterAdmin) { flash("Only a master admin can reverse a transfer."); return; }
-    if (!window.confirm(`Return ${t.amount} credits from ${t.destination_account_name} to ${t.source_account_name}?`)) return;
-    try {
-      const res = await base44.functions.invoke("transferRicherSoundsCredits", {
-        action: "reverse",
-        transfer_id: t.transfer_id,
-      });
-      const result = res?.data;
-      if (result?.state === "completed" || result?.state === "partial") {
-        flash(result.state === "partial" ? "Reversal recorded as partial." : `${t.amount} credits returned to 93.`);
-        await reload();
-      } else {
-        flash(result?.message || "Reversal failed.");
-      }
-    } catch (e) {
-      flash(e?.message || "Reversal failed.");
-    }
+  const handleReverse = (allocation) => {
+    setTransferTarget(null);
+    setReclaim(allocation);
+    setTransferOpen(true);
   };
 
   if (loading) {
@@ -127,6 +109,12 @@ export default function AdminRicherSounds() {
         </button>
       </div>
 
+      {data?.commercialRelease?.open === false && (
+        <p role="status" className="mb-5 rounded-lg border border-[#E4D6BE] bg-[#FAF5EC] px-4 py-3 text-[13px] text-[#7A5B22]">
+          {data.commercialRelease.message}
+        </p>
+      )}
+
       {data?.unresolvedMappingCount > 0 && (
         <div className="mb-5 flex items-start gap-2 rounded-lg border border-[#E4D6BE] bg-[#FAF5EC] px-4 py-3 text-[12px] text-[#7A5B22]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -142,12 +130,13 @@ export default function AdminRicherSounds() {
         </div>
         <div className="grid gap-3 sm:grid-cols-4">
           <SummaryStat label="Collective earned" value={masterAccount?.credits?.rewarded ?? 0} hint="£10k / 5-token milestones" />
-          <SummaryStat label="93 available" value={masterAccount?.credits?.available ?? 0} hint="Ready to allocate" />
+          <SummaryStat label="93 available" value={masterAccount?.credits?.spendable ?? 0} hint="Ready to allocate" />
           <SummaryStat label="Allocated to branches" value={accounts.filter((a) => !a.isMaster).reduce((n, a) => n + (a.credits?.rsTransferred || 0), 0)} hint="Distributed by 93" />
           <SummaryStat label="Used by branches" value={accounts.filter((a) => !a.isMaster).reduce((n, a) => n + (a.credits?.used || 0), 0)} hint="Project activations" />
         </div>
       </div>
 
+      {!!masterAccount?.credits?.outstanding && <p role="status">Outstanding entitlement adjustment: {masterAccount.credits.outstanding} tokens</p>}
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <SummaryStat label="Branches" value={accounts.length} hint="All Richer Sounds" />
         <SummaryStat label="Active" value={accounts.filter((a) => a.activationState?.label === "Active").length} />
@@ -163,12 +152,20 @@ export default function AdminRicherSounds() {
       </div>
 
       {tab === "accounts" && <RsAccountsTable accounts={accounts} onOpen={handleOpen} onTransfer={handleTransfer} onResend={handleResend} />}
-      {tab === "projects" && <RsProjectsTable accounts={accounts} />}
-      {tab === "credits" && <RsCreditsPanel masterAccount={masterAccount} transfers={transfers} onTransfer={handleTransfer} onReverse={handleReverse} canReverse={isMasterAdmin} />}
+      {tab === "projects" && (isMasterAdmin
+        ? <RsProjectsTable accounts={accounts} />
+        : <div className="rounded-lg border border-[#DCDBD6] bg-white p-4">
+          {accounts.map(({ account, projectCount, credits }) => (
+            <div key={account.id} className="flex justify-between border-b border-[#EDEBE7] py-2 text-sm">
+              <span>{account.name}</span><span>{projectCount} projects · {credits?.used ?? 0} tokens used</span>
+            </div>
+          ))}
+        </div>)}
+      {tab === "credits" && <RsCreditsPanel masterAccount={masterAccount} transfers={transfers} onTransfer={handleTransfer} onReverse={handleReverse} canReverse={true} />}
       {tab === "activity" && <RsActivityFeed activity={activity} />}
 
       <RsBranchDrawer row={drawerRow} open={drawerOpen} onOpenChange={setDrawerOpen} onTransfer={handleTransfer} onResend={handleResend} />
-      <RsTransferDialog open={transferOpen} masterAccount={masterAccount} destination={transferTarget} accounts={accounts} onClose={() => setTransferOpen(false)} onSubmit={handleTransferSubmit} />
+      <RsTransferDialog open={transferOpen} masterAccount={masterAccount} destination={transferTarget} reclaim={reclaim} accounts={accounts} onClose={() => setTransferOpen(false)} onSubmit={handleTransferSubmit} />
 
       {toast && (
         <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-[#DCDBD6] bg-[#213428] px-4 py-2 text-[12px] font-semibold text-white shadow-lg">

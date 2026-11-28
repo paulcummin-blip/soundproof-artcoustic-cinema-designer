@@ -83,9 +83,11 @@ export default function RsBranchDrawer({ row, open, onOpenChange, onTransfer, on
           <section className="rounded-xl border border-[#DCDBD6] bg-white p-4">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="m-0 text-sm font-bold text-[#1B1A1A]">Projects (read-only)</h3>
-              <span className="rounded-full border border-[#DCDBD6] px-2 py-0.5 text-[11px] font-semibold text-[#3E4349]">{row.projects.length}</span>
+              <span className="rounded-full border border-[#DCDBD6] px-2 py-0.5 text-[11px] font-semibold text-[#3E4349]">{row.projectCount ?? row.projects.length}</span>
             </div>
-            {row.projects.length === 0 ? (
+            {row.projects.length === 0 && row.projectCount > 0 ? (
+              <div className="text-[13px] text-[#3E4349]">{row.projectCount} projects</div>
+            ) : row.projects.length === 0 ? (
               <div className="text-[13px] text-[#3E4349]">No projects yet.</div>
             ) : (
               <div className="divide-y divide-[#EDEBE7]">

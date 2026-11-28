@@ -18,7 +18,7 @@ export default function RsCreditsPanel({ masterAccount, transfers, onTransfer, o
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <SummaryStat label="93 available credits" value={masterAccount?.credits?.available ?? 0} hint="Capacity ledger SUM" />
+        <SummaryStat label="93 available credits" value={masterAccount?.credits?.spendable ?? 0} hint="Available to allocate" />
         <SummaryStat label="93 credits used" value={masterAccount?.credits?.used ?? 0} hint="Project activations" />
         <SummaryStat label="Transfers made" value={(transfers || []).length} hint="All Richer Sounds transfers" />
       </div>
@@ -51,7 +51,7 @@ export default function RsCreditsPanel({ masterAccount, transfers, onTransfer, o
                   <span className="tabular-nums font-bold text-[#1B1A1A]">{t.amount > 0 ? `+${t.amount}` : t.amount}</span>
                   <AccessPill label={t.state} tone={transferStateTone(t.state)} />
                   {canReverse && t.direction === "forward" && t.state === "completed" && (
-                    <button type="button" onClick={() => onReverse(t)} className="rounded-md border border-[#DCDBD6] px-2 py-1 text-[10px] font-semibold text-[#1B1A1A] hover:bg-slate-50">Reverse</button>
+                    <button type="button" onClick={() => onReverse(t)} className="rounded-md border border-[#DCDBD6] px-2 py-1 text-[10px] font-semibold text-[#1B1A1A] hover:bg-slate-50">Reclaim unused tokens</button>
                   )}
                 </div>
               </div>

@@ -28,15 +28,17 @@ export function useRicherSoundsAdminData() {
 
   useEffect(() => { reload(); }, [reload]);
 
-  const transfer = useCallback(async ({ destinationAccountId, amount, note }) => {
+  const transfer = useCallback(async ({ destinationAccountId, amount, note, requestId, allocationId }) => {
     const res = await base44.functions.invoke("transferRicherSoundsCredits", {
-      action: "transfer",
+      action: allocationId ? "reverse" : "transfer",
+      request_id: requestId,
+      transfer_id: allocationId || undefined,
       destination_account_id: destinationAccountId,
       amount,
       note: note || null,
     });
     const result = res?.data;
-    if (!result || (result.state !== "completed" && result.state !== "partial")) {
+    if (!result || result.state !== "completed") {
       const err = new Error(result?.message || "Transfer failed.");
       err.code = result?.error || "TRANSFER_FAILED";
       throw err;

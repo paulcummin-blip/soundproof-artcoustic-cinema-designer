@@ -1,3 +1,5 @@
+import { rsCommercialReleaseOpen } from '../../shared/richerSoundsCommercialRelease.js';
+import { hasPendingStoreCharge, rsCentralPosition } from '../../shared/rsAllocationLedger.js';
 import { getCapacityLedgerEntries } from '../../shared/capacityAuthority.js';
 import { acquireCreationLock, releaseCreationLock } from '../../shared/projectCreationLock.js';
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.40";
@@ -201,16 +203,18 @@ export default async function syncUkTurnoverRewards(req) {
     // individually — fail closed for the collective programme.
     const rsMaster = await resolveRicherSoundsMasterAccount(base44.asServiceRole);
     const rsMasterAccountId = rsMaster?.accountId || null;
-    const rsAccountIds = new Set();
-    if (rsMasterAccountId) {
-      const rsAccounts = await base44.asServiceRole.entities.Account.filter(
-        { dealer_group: RICHER_SOUNDS_DEALER_GROUP }, "name", 200,
-      );
-      for (const a of Array.isArray(rsAccounts) ? rsAccounts : []) {
-        if (a?.id) rsAccountIds.add(a.id);
-      }
-    }
+    const rsAccounts = await base44.asServiceRole.entities.Account.filter(
+      { dealer_group: RICHER_SOUNDS_DEALER_GROUP }, 'name', 200,
+    );
+    if (!Array.isArray(rsAccounts) || rsAccounts.length >= 200) throw new Error('RS_ACCOUNT_ROSTER_UNVERIFIED');
+    const rsAccountIds = new Set(rsAccounts.map(account => account.id));
     const collectiveTurnoverByDealer = []; // { dealerId, accountId, turnover, ts, linkId }
+    // The shared contract normalizer accepts numeric strings and coerces null
+    // to zero. A collective award requires a supplied amount for every store.
+    const unknownCollectiveAmounts = new Set(rawContract.dealers
+      .filter(dealer => [dealer.current_turnover_gbp, dealer.annual_turnover_gbp]
+        .some(amount => amount === null || (typeof amount === "string" && amount.trim() === "")))
+      .map(dealer => String(dealer.dealer_account_id).trim().toLowerCase()));
 
     const milestonesByAccount = new Map();
     for (const milestone of Array.isArray(allMilestones) ? allMilestones : []) {
@@ -272,14 +276,24 @@ export default async function syncUkTurnoverRewards(req) {
       // individually. Record this store's turnover for the collective sum, append
       // a display-only TurnoverRecord snapshot, and skip per-store reconciliation.
       if (rsAccountIds.has(accountId)) {
+        if (!rsCommercialReleaseOpen) {
+          dealerResults.push({
+            dealer_account_id: dealerId,
+            sound_proof_account_id: accountId,
+            match_status: 'RS_COMMERCIAL_RELEASE_CLOSED',
+            planned_actions: 0,
+          });
+          continue;
+        }
+        const turnover = unknownCollectiveAmounts.has(dealerId) ? undefined : dealerEntitlement.current_turnover_gbp;
         collectiveTurnoverByDealer.push({
           dealerId,
           accountId,
-          turnover: dealerEntitlement.current_turnover_gbp ?? 0,
+          turnover,
           ts: dealerEntitlement.turnover_source_updated_at ?? null,
           linkId: link.id,
         });
-        if (!dryRun && dealerEntitlement.current_turnover_gbp !== undefined) {
+        if (!dryRun && turnover !== undefined) {
           const turnoverKey = `${accountId}|${normaliseTsKey(dealerEntitlement.turnover_source_updated_at)}`;
           if (!existingTurnoverKeys.has(turnoverKey)) {
             const currentSnapshots = await base44.asServiceRole.entities.TurnoverRecord.filter({
@@ -291,9 +305,9 @@ export default async function syncUkTurnoverRewards(req) {
                 account_id: accountId,
                 external_account_link_id: link.id,
                 calendar_year: calendarYear,
-                eligible_turnover_gbp: dealerEntitlement.current_turnover_gbp,
+                eligible_turnover_gbp: turnover,
                 source_currency: "GBP",
-                source_turnover: dealerEntitlement.current_turnover_gbp,
+                source_turnover: turnover,
                 source_system: SOURCE_SYSTEM,
                 source_last_updated: dealerEntitlement.turnover_source_updated_at,
                 sync_date: new Date().toISOString(),
@@ -508,7 +522,14 @@ export default async function syncUkTurnoverRewards(req) {
     // receives a UK_TURNOVER_REWARD entry. The collective sum of all RS stores'
     // turnover (including 93 itself) is mapped to contiguous £10,000 milestones
     // and reconciled against 93's ledger with collective idempotency keys.
-    if (rsMasterAccountId && collectiveTurnoverByDealer.length > 0) {
+    const completeRsTurnover = rsMasterAccountId
+      && collectiveTurnoverByDealer.length === rsAccountIds.size
+      && collectiveTurnoverByDealer.every(({ turnover }) => Number.isFinite(turnover));
+    if (rsCommercialReleaseOpen && rsAccountIds.size && !completeRsTurnover) {
+      errorCount += 1;
+      errors.push('RS_COLLECTIVE_TURNOVER_UNVERIFIED: existing entitlement left unchanged');
+    }
+    if (rsCommercialReleaseOpen && completeRsTurnover && collectiveTurnoverByDealer.length > 0) {
       const collectiveSum = collectiveTurnoverByDealer.reduce(
         (n, d) => n + (Number(d.turnover) || 0), 0);
       const step = TURNOVER_REWARD_RULE.thresholdStepGbp;
@@ -546,6 +567,30 @@ export default async function syncUkTurnoverRewards(req) {
               errors.push(`Account ${rsMasterAccountId}: ${summarizeError(planErr)}`);
               collectiveActions = [];
             }
+            const verifiedEntitlement = earnedThresholds.length * TURNOVER_REWARD_RULE.creditsPerThreshold;
+            const markerKey = 'rs-entitlement:' + rsMasterAccountId + ':' + calendarYear + ':' + Date.parse(contract.calculated_at);
+            const marker = masterLedger.find(entry => entry.idempotency_key === markerKey);
+            if (marker && marker.source_ref?.verified_entitlement !== verifiedEntitlement) {
+              throw new Error('RS_COLLECTIVE_SNAPSHOT_CONFLICT');
+            }
+            if (!dryRun && !marker) {
+              collectiveSafeToRelease = false;
+              const record = await collectiveService.entities.CapacityLedger.create({
+                account_id: rsMasterAccountId, transaction_type: 'REVERSAL', delta: 0,
+                idempotency_key: markerKey, source_system: SOURCE_SYSTEM,
+                source_ref: { reward_program: 'UK_TURNOVER_REWARD_COLLECTIVE_RS', calendar_year: calendarYear,
+                  entitlement_calculated_at: new Date(contract.calculated_at).toISOString(),
+                  verified_entitlement: verifiedEntitlement },
+                reason: 'Verified Richer Sounds collective entitlement',
+              });
+              if (!record?.id) throw new Error('RS_COLLECTIVE_SNAPSHOT_WRITE_UNCONFIRMED');
+              masterLedger.push(record);
+              collectiveSafeToRelease = true;
+            }
+            let availableForReversal = await hasPendingStoreCharge(collectiveService, rsMasterAccountId)
+              ? 0
+              : Math.max(0, rsCentralPosition(masterLedger).balance);
+            let heldAdjustment = 0;
             const collectiveMilestoneMap = new Map();
             const existingCollectiveMilestones = await collectiveService.entities.TurnoverMilestone.filter(
               { account_id: rsMasterAccountId, calendar_year: calendarYear }, "-created_date", 5000,
@@ -559,6 +604,10 @@ export default async function syncUkTurnoverRewards(req) {
                 idempotency_key: action.idempotency_key,
               });
               if (Array.isArray(duplicate) && duplicate.length > 0) continue;
+              if (action.delta < 0 && -action.delta > availableForReversal) {
+                heldAdjustment += -action.delta;
+                continue;
+              }
               collectiveSafeToRelease = false;
               const collectiveLedgerPayload = {
                 account_id: rsMasterAccountId,
@@ -596,6 +645,7 @@ export default async function syncUkTurnoverRewards(req) {
               if (!ledgerEntry?.id) throw new Error("COLLECTIVE_REWARD_WRITE_UNCONFIRMED");
               collectiveSafeToRelease = true;
               masterLedger.push(ledgerEntry);
+              availableForReversal += ledgerEntry.delta;
 
               const nowIso = new Date().toISOString();
               const existingMilestone = collectiveMilestoneMap.get(action.threshold);
@@ -638,6 +688,10 @@ export default async function syncUkTurnoverRewards(req) {
             }
             dealersReconciled += 1;
             dealersUpdated += collectiveActions.length > 0 ? 1 : 0;
+            if (heldAdjustment > 0) {
+              errorCount += 1;
+              errors.push('RS_COLLECTIVE_ADJUSTMENT_OUTSTANDING: ' + heldAdjustment + ' tokens');
+            }
           }
         } finally {
           if (collectiveLock?.acquired && collectiveSafeToRelease) {

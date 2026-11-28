@@ -1,3 +1,4 @@
+import { rsCommercialReleaseOpen, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   resolveRicherSoundsAdminContext,
@@ -53,6 +54,8 @@ export default async function(req) {
     if (!ctx.allowed) {
       return Response.json({ error: ctx.reason || 'FORBIDDEN' }, { status: 403 });
     }
+
+    if (!rsCommercialReleaseOpen) return rsCommercialReleaseBlocked();
 
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || '').trim().toLowerCase();

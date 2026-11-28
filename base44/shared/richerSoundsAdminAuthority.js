@@ -1,3 +1,4 @@
+import { rsCentralPosition } from './rsAllocationLedger.js';
 /**
  * richerSoundsAdminAuthority.js (shared)
  * -------------------------------------
@@ -306,7 +307,7 @@ function groupByAccount(records) {
  * role. Uses batched $in queries (one per entity type, paginated) rather than
  * per-account calls, so a 53-account estate costs ~7 entity reads not ~320.
  */
-export async function assembleRicherSoundsAdminData(service, masterAccountId) {
+export async function assembleRicherSoundsAdminData(service, masterAccountId, { includeProjectDetails = false } = {}) {
   const accounts = await service.entities.Account.filter(
     { dealer_group: RICHER_SOUNDS_DEALER_GROUP },
     'name',
@@ -363,7 +364,7 @@ export async function assembleRicherSoundsAdminData(service, masterAccountId) {
       activationPill: buildActivationPill(account, members),
       seatsUsed: occupiedMembers(members).length,
       seatsMaximum: 5,
-      credits: buildCreditDetail(ledger),
+      credits: { ...buildCreditDetail(ledger), ...(isMaster ? rsCentralPosition(ledger) : {}) },
       projectCount: projects.length,
       lastActivity: resolveLastActivity(projects, audits, account.last_access_at || null),
       primaryEmail: admin?.email || account.contact_email || null,
@@ -375,12 +376,12 @@ export async function assembleRicherSoundsAdminData(service, masterAccountId) {
         status: m.status || 'pending',
         access_level: m.access_level || 'FULL_ACCESS',
       })),
-      projects: projects.map((p) => ({
+      projects: includeProjectDetails ? projects.map((p) => ({
         id: p.id, name: p.name, client_name: p.client_name || null,
         project_status: p.project_status || null, lifecycle_status: p.lifecycle_status || null,
         updated_date: p.updated_date || p.created_date || null,
         commercial_tier: p.commercial_tier || null, commercial_source: p.commercial_source || null,
-      })),
+      })) : [],
       audits: audits.slice(0, 12).map((a) => ({
         action: a.action, occurred_at: a.occurred_at,
         actor_email: a.actor_email || null, target_email: a.target_email || null,
