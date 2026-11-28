@@ -700,7 +700,7 @@ export default function Layout({ children, currentPageName }) {
                     fontFamily: 'Didact Gothic, sans-serif',
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2 px-3 py-[18px]">
+                  <div className="flex items-center justify-between gap-3 px-5 py-7">
                     <div className="flex flex-col">
                       <span
                         style={{
@@ -716,19 +716,33 @@ export default function Layout({ children, currentPageName }) {
                       </span>
                       <span
                         style={{
-                          fontSize: 16,
+                          fontSize: 22,
                           fontWeight: 700,
                           color: '#FFFFFF',
                           letterSpacing: '0.02em',
-                          lineHeight: 1.3,
-                          marginTop: 2,
+                          lineHeight: 1.25,
+                          marginTop: 4,
+                          fontFamily: 'Didact Gothic, sans-serif',
                         }}
                       >
                         Experience Artcoustic
                       </span>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 500,
+                          color: '#C1B6AD',
+                          letterSpacing: '0.02em',
+                          lineHeight: 1.4,
+                          marginTop: 6,
+                          fontFamily: 'Didact Gothic, sans-serif',
+                        }}
+                      >
+                        Book a private demonstration
+                      </span>
                     </div>
                     <ArrowUpRight
-                      className="w-5 h-5 text-white transition-transform duration-200 group-hover:translate-x-[2px] group-hover:-translate-y-[2px]"
+                      className="w-7 h-7 text-white transition-transform duration-200 group-hover:translate-x-[2px] group-hover:-translate-y-[2px]"
                       strokeWidth={1.75}
                     />
                   </div>
