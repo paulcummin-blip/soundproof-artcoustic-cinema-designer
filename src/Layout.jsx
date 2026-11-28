@@ -125,6 +125,11 @@ export default function Layout({ children, currentPageName }) {
   // System Designer restores each panel exactly as it was left.
   const location = useLocation();
   const isSystemDesignerPage = location.pathname === "/RoomDesigner";
+  // The Active Project sidebar section is hidden on the Projects page so no
+  // stale or placeholder identity ("Loading project…", "No active project",
+  // "Client: Not specified") is shown there. It reappears only once a project
+  // is opened and its identity has loaded.
+  const isProjectsPage = location.pathname === "/Projects";
   const educationHasNew = useEducationNewContent();
   const [dealerAccountUrl, setDealerAccountUrl] = React.useState(null);
 
@@ -638,7 +643,7 @@ export default function Layout({ children, currentPageName }) {
                 );
               })()}
 
-              {canUseSoundProof && (
+              {canUseSoundProof && !isProjectsPage && activeProjectSummary.id && activeProjectSummary.name && (
               <div className="mb-4" style={{ borderLeft: '4px solid #213428', paddingLeft: '12px', paddingTop: '6px', paddingBottom: '6px' }}>
                 <div className="text-xs font-medium text-brand-text-label mb-2 px-3" style={{ fontSize: 12, letterSpacing: '0.4px' }}>
                   Active Project
