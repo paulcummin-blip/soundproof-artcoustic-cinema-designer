@@ -221,9 +221,6 @@ export default function RP22PerformanceOverview({ liveSummary = null }) {
                 Live RP22 results will appear here as the design takes shape.
               </div>
             )}
-            <div style={{ marginTop: 8, fontSize: 9.5, color: "#9B8E82", letterSpacing: "0.02em" }}>
-              Each pill shows the assessed level in that pillar. Hover a pill for the limiting parameters.
-            </div>
           </div>
         )}
       </div>
