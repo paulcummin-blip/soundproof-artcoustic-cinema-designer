@@ -119,7 +119,6 @@ export default function Layout({ children, currentPageName }) {
   // is the user's own; an email is never displayed as a person's name.
   const userFullName = user?.full_name || null;
   const isAccountAdmin = user?.access_context?.isAccountAdmin === true;
-  const accountRoleLabel = isAccountAdmin ? "Account Administrator" : "Team Member";
   const availableMenuItems = menuItems.filter((item) =>
   (item.alwaysVisible || hasCapability(user, item.capability)) && (!item.adminOnly || isStrictMasterAdmin(user))
   );
@@ -530,14 +529,6 @@ export default function Layout({ children, currentPageName }) {
                     Name not set
                   </div>
                 )}
-                <div style={{
-                  fontSize: 11,
-                  color: '#625143',
-                  marginTop: 2,
-                  letterSpacing: '0.02em',
-                }}>
-                  {accountRoleLabel}
-                </div>
                 {isAccountAdmin && (
                   <a
                     href="/account/users"

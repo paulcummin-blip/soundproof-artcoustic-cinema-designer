@@ -275,6 +275,9 @@ export default async function(req) {
       }
 
       const makeAccountAdmin = context.isMasterAdmin && body.is_account_admin === true;
+      const suppliedFullName = typeof body.full_name === 'string'
+        ? body.full_name.trim().slice(0, 120)
+        : '';
       const existingAccountAdmin = occupied.find((membership) => membership.id === protectedAdminId);
       if (makeAccountAdmin && existingAccountAdmin) {
         return errorResponse('ACCOUNT_ADMIN_EXISTS', 'This account already has its primary administrator.', 409);
@@ -332,7 +335,7 @@ export default async function(req) {
       // Claiming and linking the user belongs to verified login, not invitation.
       ctx.markWriteUncertain();
       const membership = await service.entities.AccountMembership.create({
-        user_id: null, email, full_name: linkedUser?.full_name || null,
+        user_id: null, email, full_name: suppliedFullName || linkedUser?.full_name || null,
         account_id: account.id, membership_role: membershipRole(accessLevel, makeAccountAdmin),
         access_level: accessLevel, is_account_admin: makeAccountAdmin, status: 'pending',
         invited_by_user_id: context.user.id, invited_by_email: context.user.email,

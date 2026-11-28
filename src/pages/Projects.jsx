@@ -352,7 +352,7 @@ export default function ProjectsPage() {
                 dealer_name: rawP.dealer_name || null,
                 account_id: rawP.account_id || null,
                 account: accountById[rawP.account_id] || null,
-                createdByName: creatorById[rawP.created_by_id]?.full_name || null,
+                createdByName: creatorById[rawP.created_by_id]?.full_name || rawP.created_by_name || null,
                 status: normalizeStatusId(p.project_status || "Prospective"),
                 active_version_id: rawP.active_version_id || null,
                 roomLength: p.room_length || null,
@@ -400,7 +400,7 @@ export default function ProjectsPage() {
                 dealer_name: rawP.dealer_name || null,
                 account_id: rawP.account_id || null,
                 account: accountById[rawP.account_id] || null,
-                createdByName: creatorById[rawP.created_by_id]?.full_name || null,
+                createdByName: creatorById[rawP.created_by_id]?.full_name || rawP.created_by_name || null,
                 status: normalizeStatusId(rawP.project_status || "Prospective"),
                 createdAt: Date.now(),
               };
@@ -1192,7 +1192,7 @@ export default function ProjectsPage() {
                 onToggleAccountFilter={
                   isMasterAdmin ? () => handleToggleAccountFilter(p) : null
                 }
-                createdByName={isMasterAdmin ? p.createdByName : null}
+                createdByName={p.createdByName}
               />
               );
             })}

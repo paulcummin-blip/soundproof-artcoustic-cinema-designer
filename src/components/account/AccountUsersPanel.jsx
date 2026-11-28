@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock3, MailPlus, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Clock3, FolderPlus, LogIn, MailPlus, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { ACCESS_LABELS, ACCESS_LEVELS } from "@/lib/accountAccess";
 
@@ -25,6 +25,21 @@ function displayDate(value) {
   });
 }
 
+// Compact activity timestamp: "Today, 18:12" for today, else "28 Nov, 18:12".
+function activityWhen(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const now = new Date();
+  const sameDay = date.getFullYear() === now.getFullYear()
+    && date.getMonth() === now.getMonth()
+    && date.getDate() === now.getDate();
+  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return `Today, ${time}`;
+  const day = date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return `${day}, ${time}`;
+}
+
 function statusClass(status) {
   if (status === "active") return "border-green-200 bg-green-50 text-green-800";
   if (status === "pending") return "border-amber-200 bg-amber-50 text-amber-800";
@@ -35,6 +50,7 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
   const masterView = Boolean(accountId);
   const [data, setData] = useState(null);
   const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
   const [accessLevel, setAccessLevel] = useState(() => String(ACCESS_LEVELS.FULL_ACCESS));
   const [makeAdmin, setMakeAdmin] = useState(false);
   const [busy, setBusy] = useState("");
@@ -97,6 +113,23 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
     return map;
   }, [data]);
 
+  // Resolve audit emails to verified full names for the activity feed. Members
+  // carry full_name + email; a PROJECT_CREATED audit also stores creator_name in
+  // its details, so project events show the creator even without a membership.
+  const nameByEmail = useMemo(() => {
+    const map = {};
+    for (const m of (data?.members || [])) {
+      const e = (m?.email || '').trim().toLowerCase();
+      if (e && m?.full_name) map[e] = m.full_name;
+    }
+    return map;
+  }, [data]);
+
+  const resolveName = useCallback((email) => {
+    const e = (email || '').trim().toLowerCase();
+    return e ? (nameByEmail[e] || null) : null;
+  }, [nameByEmail]);
+
   useEffect(() => {
     if (masterView && data && !activeAdmin) setMakeAdmin(true);
   }, [masterView, data, activeAdmin]);
@@ -141,12 +174,14 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
 
     const invited = await run("invite", {
       email: cleanEmail,
+      full_name: fullName.trim(),
       access_level: makeAdmin ? ACCESS_LEVELS.FULL_ACCESS : accessLevel,
       is_account_admin: masterView && makeAdmin,
     }, `User access created for ${cleanEmail}.`);
 
     if (invited) {
       setEmail("");
+      setFullName("");
       setAccessLevel(ACCESS_LEVELS.FULL_ACCESS);
       setMakeAdmin(false);
     }
@@ -199,7 +234,20 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
           </div>
         </div>
 
-        <form onSubmit={invite} className="mt-5 grid gap-3 border-t border-[#E7E5E1] pt-5 lg:grid-cols-[1.4fr_1fr_auto]">
+        <form onSubmit={invite} className="mt-5 grid gap-3 border-t border-[#E7E5E1] pt-5 lg:grid-cols-[1fr_1.4fr_1fr_auto]">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#625143]">
+              Full name
+            </label>
+            <input
+              type="text"
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              placeholder="Jane Smith"
+              disabled={!canInvite || busy === "invite"}
+              className="w-full rounded-lg border border-[#DCDBD6] px-3 py-2 text-sm outline-none focus:border-[#213428] disabled:bg-slate-50"
+            />
+          </div>
           <div>
             <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#625143]">
               Email address
@@ -389,19 +437,74 @@ export default function AccountUsersPanel({ accountId = null, projects = [] }) {
           <h2 className="m-0 text-base font-bold">Recent account-user activity</h2>
         </div>
         {(data.audits || []).length === 0 ? (
-          <div className="p-6 text-sm text-[#3E4349]">No account-user changes recorded yet.</div>
+          <div className="p-6 text-sm text-[#3E4349]">No account-user activity recorded yet.</div>
         ) : (
           <div className="divide-y divide-[#E7E5E1]">
-            {(data.audits || []).slice(0, 20).map((audit) => (
-              <div key={audit.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[1fr_auto]">
-                <div>
-                  <span className="font-semibold">{String(audit.action || "").replaceAll("_", " ")}</span>
-                  <span className="text-[#3E4349]"> · {audit.target_email || "unknown user"}</span>
-                  <div className="text-xs text-[#625143]">by {audit.actor_email || "system"}</div>
+            {(data.audits || []).slice(0, 20).map((audit) => {
+              const isProject = audit.action === 'PROJECT_CREATED';
+              const isLogin = audit.action === 'USER_LOGIN_RECORDED';
+              const details = audit.details || {};
+              const creatorName = isProject
+                ? (details.creator_name || resolveName(audit.target_email) || audit.target_email || 'Unknown user')
+                : (resolveName(audit.target_email) || audit.target_email || 'Unknown user');
+              const projectName = details.project_name || null;
+              const clientName = details.client_name || null;
+
+              if (isProject) {
+                return (
+                  <div key={audit.id} className="flex items-start gap-3 px-5 py-3.5">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EDF3EF] text-[#213428]">
+                      <FolderPlus className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#213428]">
+                        New project started
+                      </div>
+                      <div className="truncate text-sm font-semibold text-[#1B1A1A]">{creatorName}</div>
+                      <div className="truncate text-sm text-[#3E4349]">
+                        {projectName || 'Untitled project'}
+                        {clientName ? ` — ${clientName}` : ''}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-xs text-[#625143]">{activityWhen(audit.occurred_at)}</div>
+                  </div>
+                );
+              }
+
+              if (isLogin) {
+                return (
+                  <div key={audit.id} className="flex items-start gap-3 px-5 py-3.5">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#625143]">
+                      <LogIn className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold text-[#1B1A1A]">{creatorName}</div>
+                      <div className="text-sm text-[#3E4349]">Logged in</div>
+                    </div>
+                    <div className="shrink-0 text-xs text-[#625143]">{activityWhen(audit.occurred_at)}</div>
+                  </div>
+                );
+              }
+
+              const label = String(audit.action || '').replaceAll('_', ' ').toLowerCase()
+                .replace(/\b\w/g, (c) => c.toUpperCase());
+              return (
+                <div key={audit.id} className="flex items-start gap-3 px-5 py-3.5">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F2F1EE] text-[#625143]">
+                    <Clock3 className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-[#1B1A1A]">{creatorName}</div>
+                    <div className="text-sm text-[#3E4349]">
+                      {label}
+                      {audit.actor_email && audit.actor_email !== audit.target_email
+                        ? ` by ${resolveName(audit.actor_email) || audit.actor_email}` : ''}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-xs text-[#625143]">{activityWhen(audit.occurred_at)}</div>
                 </div>
-                <div className="text-xs text-[#625143]">{displayDate(audit.occurred_at)}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

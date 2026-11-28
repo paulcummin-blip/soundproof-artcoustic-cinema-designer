@@ -95,17 +95,31 @@ export default async function(req) {
 
       // Per-user successful-login tracking for the Sound Proof Admin Dashboard.
       // Records each authorised dealer login as an append-only audit entry so
-      // the admin can see each user's last login and 30-day usage count.
+      // the admin can see each user's last login and 30-day usage count. A
+      // session refresh or permission recheck re-invokes this function without
+      // being a fresh login, so a recent (within 30 minutes) login for the same
+      // user and account is not recorded again — avoiding duplicate entries.
       try {
-        await base44.asServiceRole.entities.AccountUserAudit.create({
-          account_id: accountId,
-          actor_user_id: String(user.id),
-          actor_email: user.email || '',
-          action: 'USER_LOGIN_RECORDED',
-          target_email: user.email || '',
-          occurred_at: now,
-          details: { source: 'recordAccountAccess' },
-        });
+        const recent = await base44.asServiceRole.entities.AccountUserAudit.filter(
+          { account_id: accountId, actor_user_id: String(user.id), action: 'USER_LOGIN_RECORDED' },
+          '-occurred_at',
+          1,
+        );
+        const lastAt = Array.isArray(recent) && recent[0]?.occurred_at
+          ? Date.parse(recent[0].occurred_at) : NaN;
+        const withinQuietWindow = Number.isFinite(lastAt)
+          && (Date.parse(now) - lastAt) < 30 * 60 * 1000;
+        if (!withinQuietWindow) {
+          await base44.asServiceRole.entities.AccountUserAudit.create({
+            account_id: accountId,
+            actor_user_id: String(user.id),
+            actor_email: user.email || '',
+            action: 'USER_LOGIN_RECORDED',
+            target_email: user.email || '',
+            occurred_at: now,
+            details: { source: 'recordAccountAccess' },
+          });
+        }
       } catch {
         // Non-blocking: login recording is diagnostic, not access-critical.
       }

@@ -120,11 +120,15 @@ export default async function(req) {
       || (body.room_width != null && Number.isFinite(Number(body.room_width)))
       || (body.room_height != null && Number.isFinite(Number(body.room_height)));
 
+    const creatorName = authoritativeUser?.full_name || user?.full_name || null;
+    const creatorEmail = authoritativeUser?.email || user?.email || '';
+
     const projectFields = {
       name: projectName,
       client_name: body.client_name || '',
       project_reference: body.project_reference || '',
       project_status: body.project_status || 'Prospective',
+      created_by_name: creatorName,
       room_length: body.room_length ?? null,
       room_width: body.room_width ?? null,
       room_height: body.room_height ?? null,
@@ -135,6 +139,32 @@ export default async function(req) {
       acoustic_treatment_enabled: body.acoustic_treatment_enabled ?? false,
       room_dimensions_edited: !!suppliedDims,
       document_workflow: 'v2',
+    };
+
+    // Record a NEW PROJECT STARTED activity event after a confirmed creation.
+    // Idempotent on the capacity/promotion paths: a retried request replays the
+    // COMPLETED receipt and returns before reaching here, so the event is never
+    // duplicated. Non-blocking — activity recording is diagnostic, not
+    // access-critical. Only recorded when the project belongs to a real account.
+    const recordProjectCreatedAudit = async (createdProject, targetAccountId) => {
+      const auditAccountId = targetAccountId || createdProject?.account_id || accountId;
+      if (!auditAccountId) return;
+      try {
+        await base44.asServiceRole.entities.AccountUserAudit.create({
+          account_id: auditAccountId,
+          actor_user_id: String(user.id),
+          actor_email: creatorEmail,
+          action: 'PROJECT_CREATED',
+          target_email: creatorEmail,
+          occurred_at: new Date().toISOString(),
+          details: {
+            project_id: createdProject?.id || null,
+            project_name: createdProject?.name || projectName,
+            client_name: createdProject?.client_name || body.client_name || '',
+            creator_name: creatorName,
+          },
+        });
+      } catch { /* non-blocking: activity is diagnostic */ }
     };
 
     // ── 3a. Admin bypass: unrestricted internal/support use ──
@@ -160,6 +190,7 @@ export default async function(req) {
           message: 'Unable to create the project. Please try again.'
         }, { status: 500 });
       }
+      await recordProjectCreatedAudit(adminProject, accountId);
       return Response.json({
         status: 'SUCCESS',
         project: adminProject,
@@ -387,6 +418,7 @@ export default async function(req) {
           ledger_entry: null
         };
         await finishReceipt(promoSuccessPayload, { project_id: promoProject.id, promotion_id: effectivePromotion.id });
+        await recordProjectCreatedAudit(promoProject, accountId);
         return Response.json(promoSuccessPayload, { status: 201 });
       }
 
@@ -495,6 +527,7 @@ export default async function(req) {
         }
       };
       await finishReceipt(capacitySuccessPayload, { project_id: project.id, ledger_entry_id: ledgerEntry.id });
+      await recordProjectCreatedAudit(project, accountId);
       return Response.json(capacitySuccessPayload, { status: 201 });
 
     } finally {

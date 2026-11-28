@@ -387,6 +387,18 @@
         }
       }
     },
+    "created_by_name": {
+      "type": "string",
+      "description": "Display name of the individual user who created this project, stamped once at creation from the creator's verified full_name. The original creator only \u2014 never updated by later edits or by account-administrator changes. Used for project-card creator attribution within dealer accounts, where User-record reads are admin-only. Null for historical projects created before this field existed; such projects are never retrospectively assigned a creator. Backend-managed \u2014 only createProfessionalProject (service role) writes this.",
+      "nullable": true,
+      "rls": {
+        "write": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
     "active_version_id": {
       "type": "string",
       "description": "ID of the active ProjectVersion. Single source of truth for which version is currently loaded in the Room Designer. Null = not yet migrated (legacy project). When set, the Room Designer loads this version's design_state. There is NO is_active flag on ProjectVersion \u2014 this pointer is the only authority.",

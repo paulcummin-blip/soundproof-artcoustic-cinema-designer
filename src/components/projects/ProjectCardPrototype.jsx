@@ -299,6 +299,23 @@ export default function ProjectCardPrototype({
             client={p.client}
             reference={p.project_reference}
           />
+
+          {/* Dealer-facing creator attribution: the individual who created this
+              project, stamped at creation. Hidden for admins (the account-owner
+              banner carries it) and when no verified creator is available. */}
+          {!isAdmin && createdByName && (
+            <div style={{
+              marginTop: 6,
+              fontSize: 12,
+              color: BRAND.subtext,
+              letterSpacing: "0.01em",
+            }}>
+              Created by{" "}
+              <span style={{ fontWeight: 600, color: BRAND.text }}>
+                {createdByName}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* 3. System summary */}
