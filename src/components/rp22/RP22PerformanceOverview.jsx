@@ -42,10 +42,19 @@ import {
 
 const GROUP_LABELS = { primary: "PRIMARY", secondary: "SECONDARY" };
 
+// Shared three-column grid for the column headings and every pillar row, so the
+// Primary and Secondary result pills sit directly beneath their headings. The
+// first column carries the pillar name (flexible, left-aligned); the two result
+// columns are fixed and equal so every pill — including FAIL — is identical.
+const PILL_FIXED_WIDTH = 60;
+const OVERVIEW_GRID_COLUMNS = `1fr ${PILL_FIXED_WIDTH}px ${PILL_FIXED_WIDTH}px`;
+const OVERVIEW_GRID_GAP = 10;
+const PILL_FIXED_STYLE = { width: PILL_FIXED_WIDTH, minWidth: PILL_FIXED_WIDTH };
+
 // ── Hover pill with a Radix Popover listing the limiting parameters ───────────
 // Shared open/close timer keeps the popover open while the pointer travels
 // between the pill and the portaled content.
-function LimitingPill({ level, limiters, side, align }) {
+function LimitingPill({ level, limiters, side, align, pillStyle }) {
   const [open, setOpen] = useState(false);
   const timer = useRef(null);
   const cancelClose = () => {
@@ -102,7 +111,7 @@ function LimitingPill({ level, limiters, side, align }) {
           onMouseLeave={scheduleClose}
           style={{ display: "inline-flex", cursor: hasLimiters ? "help" : "default" }}
         >
-          <RP22GradingPill level={pillLevel} />
+          <RP22GradingPill level={pillLevel} style={pillStyle} />
         </span>
       </PopoverTrigger>
       {open && hasLimiters && (
@@ -119,7 +128,7 @@ function PillarRow({ pillar, overview }) {
   const data = overview?.[pillar] || { primary: {}, secondary: {} };
   const colour = PARAM_CATEGORY_COLOURS[pillar] || "#213428";
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", alignItems: "center", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: OVERVIEW_GRID_COLUMNS, alignItems: "center", gap: OVERVIEW_GRID_GAP }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{
@@ -140,12 +149,14 @@ function PillarRow({ pillar, overview }) {
         limiters={data.primary?.limiters}
         side="bottom"
         align="center"
+        pillStyle={PILL_FIXED_STYLE}
       />
       <LimitingPill
         level={data.secondary?.level}
         limiters={data.secondary?.limiters}
         side="bottom"
         align="end"
+        pillStyle={PILL_FIXED_STYLE}
       />
     </div>
   );
@@ -198,8 +209,8 @@ export default function RP22PerformanceOverview({ liveSummary = null }) {
           <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid #ECEAE6" }}>
             {/* Column headers */}
             <div style={{
-              display: "grid", gridTemplateColumns: "1fr auto auto",
-              gap: 10, marginBottom: 6,
+              display: "grid", gridTemplateColumns: OVERVIEW_GRID_COLUMNS,
+              gap: OVERVIEW_GRID_GAP, marginBottom: 6,
             }}>
               <div />
               <div style={{ textAlign: "center" }}>
