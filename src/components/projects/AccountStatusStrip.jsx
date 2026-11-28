@@ -63,6 +63,11 @@ function isOverdue(expiryIso) {
 }
 
 export default function AccountStatusStrip({
+  // pageKey scopes the Project Tokens collapse preference to the page the
+  // panel appears on, so a saved preference from one page never overrides
+  // another page's default. 'projects' (the Projects page) defaults to
+  // expanded; every other page defaults to collapsed.
+  pageKey = 'projects',
   showCapacityIndicator,
   illustrativeHeader,
   professionalCapacity,
@@ -87,16 +92,23 @@ export default function AccountStatusStrip({
   const [purchaseMessageVisible, setPurchaseMessageVisible] = useState(false);
 
   // Collapsible Project Tokens panel — the expanded/collapsed preference is
-  // remembered across visits to the Projects page. Defaults to expanded so a
-  // first-time dealer sees the full detail, promotional information and the
-  // Purchase Project Tokens button.
-  const PROJECT_TOKENS_COLLAPSED_KEY = 'b44_project_tokens_collapsed';
+  // remembered per page (page-scoped storage key). The Projects page defaults
+  // to expanded; every other page defaults to collapsed. A saved preference
+  // from one page never overrides another page's default, and any legacy
+  // preference stored under the old shared key is ignored.
+  const PROJECT_TOKENS_COLLAPSED_KEY = `b44_project_tokens_collapsed__${pageKey}`;
+  const defaultCollapsed = pageKey !== 'projects';
   const [tokensCollapsed, setTokensCollapsed] = useState(() => {
-    try { return localStorage.getItem(PROJECT_TOKENS_COLLAPSED_KEY) === '1'; } catch { return false; }
+    try {
+      const stored = localStorage.getItem(PROJECT_TOKENS_COLLAPSED_KEY);
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+    } catch { /* ignore */ }
+    return defaultCollapsed;
   });
   useEffect(() => {
     try { localStorage.setItem(PROJECT_TOKENS_COLLAPSED_KEY, tokensCollapsed ? '1' : '0'); } catch { /* ignore */ }
-  }, [tokensCollapsed]);
+  }, [tokensCollapsed, PROJECT_TOKENS_COLLAPSED_KEY]);
 
   if (!showCapacityIndicator && !illustrativeHeader) return null;
 

@@ -172,6 +172,10 @@ export default function ProjectCardPrototype({
   accountInteractive = false,
   accountSelected = false,
   onToggleAccountFilter = null,
+  // Master-Admin-only: the full name of the individual who created the project
+  // (resolved from created_by_id). null for historic projects without verified
+  // creator attribution — the banner then shows the account name alone.
+  createdByName = null,
 }) {
   const prog = holdProgress[p.id] || 0;
 
@@ -257,6 +261,7 @@ export default function ProjectCardPrototype({
           interactive={accountInteractive}
           selected={accountSelected}
           onClick={onToggleAccountFilter}
+          createdByName={createdByName}
         />
       )}
 

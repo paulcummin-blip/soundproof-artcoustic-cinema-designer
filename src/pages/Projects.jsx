@@ -304,6 +304,37 @@ export default function ProjectsPage() {
             console.warn('[Projects] Account identity lookup failed:', accountErr);
           }
 
+          // Creator attribution (admin view only): resolve the distinct
+          // created_by_id values on the displayed projects to the individual
+          // user's full name. Per-distinct-creator reads (not per-card) keep
+          // this scalable. Only admins see the account-owner banner, so the
+          // lookup is gated on isAdmin to avoid dealer-side User reads. A
+          // missing or unresolved creator leaves createdByName null, which the
+          // banner treats as "no verified creator" (account name shown alone).
+          let creatorById = {};
+          if (isAdmin) {
+            try {
+              const distinctCreatorIds = Array.from(new Set(
+                (updatedProjectList || [])
+                  .map((p) => p.created_by_id)
+                  .filter((id) => id && String(id).trim())
+              ));
+              await Promise.all(
+                distinctCreatorIds.map(async (id) => {
+                  try {
+                    const u = await base44.entities.User.get(id);
+                    if (u) creatorById[id] = u;
+                  } catch (err) {
+                    // An unresolved creator is not an error — the banner
+                    // simply omits the "Created by" line for that project.
+                  }
+                })
+              );
+            } catch (creatorErr) {
+              console.warn('[Projects] Creator lookup failed:', creatorErr);
+            }
+          }
+
           const mapped = updatedProjectList.map((rawP) => {
             try {
               // Merge with active version's design_state so the summary
@@ -321,6 +352,7 @@ export default function ProjectsPage() {
                 dealer_name: rawP.dealer_name || null,
                 account_id: rawP.account_id || null,
                 account: accountById[rawP.account_id] || null,
+                createdByName: creatorById[rawP.created_by_id]?.full_name || null,
                 status: normalizeStatusId(p.project_status || "Prospective"),
                 active_version_id: rawP.active_version_id || null,
                 roomLength: p.room_length || null,
@@ -368,6 +400,7 @@ export default function ProjectsPage() {
                 dealer_name: rawP.dealer_name || null,
                 account_id: rawP.account_id || null,
                 account: accountById[rawP.account_id] || null,
+                createdByName: creatorById[rawP.created_by_id]?.full_name || null,
                 status: normalizeStatusId(rawP.project_status || "Prospective"),
                 createdAt: Date.now(),
               };
@@ -879,6 +912,7 @@ export default function ProjectsPage() {
           </div>
         </div>
         <AccountStatusStrip
+          pageKey="projects"
           showCapacityIndicator={showCapacityIndicator}
           illustrativeHeader={illustrativeHeader}
           professionalCapacity={professionalCapacity}
@@ -1158,6 +1192,7 @@ export default function ProjectsPage() {
                 onToggleAccountFilter={
                   isMasterAdmin ? () => handleToggleAccountFilter(p) : null
                 }
+                createdByName={isMasterAdmin ? p.createdByName : null}
               />
               );
             })}

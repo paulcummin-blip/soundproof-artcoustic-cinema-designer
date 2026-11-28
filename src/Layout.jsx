@@ -28,7 +28,8 @@ import {
   ChevronDown,
   ChevronRight,
   Building2,
-  GraduationCap
+  GraduationCap,
+  UserPlus
 } from "lucide-react";
 import { readRoomDimsMissingIndicator } from "@/components/state/designReviewHandoff";
 
@@ -112,6 +113,13 @@ export default function Layout({ children, currentPageName }) {
   const canUsePriceList = hasCapability(user, "priceList");
   const canUseCommercial = hasCapability(user, "commercial");
   const accountName = user?.access_context?.account?.name || null;
+  // Authenticated user identity for the sidebar Account panel. Uses the
+  // verified account membership: the account administrator flag comes from the
+  // server-resolved access context, never from a self-claimed role. Full name
+  // is the user's own; an email is never displayed as a person's name.
+  const userFullName = user?.full_name || null;
+  const isAccountAdmin = user?.access_context?.isAccountAdmin === true;
+  const accountRoleLabel = isAccountAdmin ? "Account Administrator" : "Team Member";
   const availableMenuItems = menuItems.filter((item) =>
   (item.alwaysVisible || hasCapability(user, item.capability)) && (!item.adminOnly || isStrictMasterAdmin(user))
   );
@@ -474,17 +482,22 @@ export default function Layout({ children, currentPageName }) {
             )}
 
             {accountName && (
-              <div style={{
-                padding: '10px 16px 12px',
-                borderTop: '1px solid #DCDBD6',
-              }}>
+              <div
+                className="mx-3 mb-3"
+                style={{
+                  borderLeft: '4px solid #213428',
+                  paddingLeft: '12px',
+                  paddingTop: '8px',
+                  paddingBottom: '10px',
+                }}
+              >
                 <div style={{
                   fontSize: 10,
                   fontWeight: 600,
                   letterSpacing: '0.06em',
                   textTransform: 'uppercase',
                   color: '#625143',
-                  marginBottom: 4,
+                  marginBottom: 6,
                 }}>
                   Account
                 </div>
@@ -497,6 +510,52 @@ export default function Layout({ children, currentPageName }) {
                 }}>
                   {accountName}
                 </div>
+                {userFullName ? (
+                  <div style={{
+                    fontSize: 13,
+                    color: '#3E4349',
+                    marginTop: 4,
+                    fontFamily: 'Didact Gothic, sans-serif',
+                    lineHeight: 1.25,
+                  }}>
+                    {userFullName}
+                  </div>
+                ) : (
+                  <div style={{
+                    fontSize: 12,
+                    color: '#8B8378',
+                    marginTop: 4,
+                    fontStyle: 'italic',
+                  }}>
+                    Name not set
+                  </div>
+                )}
+                <div style={{
+                  fontSize: 11,
+                  color: '#625143',
+                  marginTop: 2,
+                  letterSpacing: '0.02em',
+                }}>
+                  {accountRoleLabel}
+                </div>
+                {isAccountAdmin && (
+                  <a
+                    href="/account/users"
+                    className="inline-flex items-center gap-1.5 hover:opacity-80"
+                    style={{
+                      marginTop: 10,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#213428',
+                      textDecoration: 'underline',
+                      textUnderlineOffset: 2,
+                      fontFamily: 'Didact Gothic, sans-serif',
+                    }}
+                  >
+                    <UserPlus style={{ width: 14, height: 14 }} />
+                    Invite Team Member
+                  </a>
+                )}
               </div>
             )}
 

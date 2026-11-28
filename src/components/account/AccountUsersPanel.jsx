@@ -31,7 +31,7 @@ function statusClass(status) {
   return "border-slate-200 bg-slate-50 text-slate-600";
 }
 
-export default function AccountUsersPanel({ accountId = null }) {
+export default function AccountUsersPanel({ accountId = null, projects = [] }) {
   const masterView = Boolean(accountId);
   const [data, setData] = useState(null);
   const [email, setEmail] = useState("");
@@ -69,6 +69,33 @@ export default function AccountUsersPanel({ accountId = null }) {
     ),
     [data],
   );
+
+  // Master-Admin Users & Activity enrichment. Uses only existing authoritative
+  // records: project created_by_id for "Projects created", and the account-user
+  // audit trail for "Last activity". No values are invented — missing data shows
+  // an explicit unavailable state.
+  const projectsByCreator = useMemo(() => {
+    const map = {};
+    for (const p of (projects || [])) {
+      const uid = p?.created_by_id;
+      if (uid && String(uid).trim()) {
+        map[uid] = (map[uid] || 0) + 1;
+      }
+    }
+    return map;
+  }, [projects]);
+
+  const lastActivityByEmail = useMemo(() => {
+    const map = {};
+    for (const a of (data?.audits || [])) {
+      const e = (a?.target_email || '').trim().toLowerCase();
+      if (!e) continue;
+      const t = a?.occurred_at ? Date.parse(a.occurred_at) : NaN;
+      if (!Number.isFinite(t)) continue;
+      if (!map[e] || t > map[e]) map[e] = t;
+    }
+    return map;
+  }, [data]);
 
   useEffect(() => {
     if (masterView && data && !activeAdmin) setMakeAdmin(true);
@@ -272,6 +299,30 @@ export default function AccountUsersPanel({ accountId = null }) {
                       {member.is_account_admin && <ShieldCheck className="h-4 w-4 shrink-0 text-[#213428]" />}
                     </div>
                     {member.full_name && <div className="truncate text-xs text-[#625143]">{member.email}</div>}
+                    {masterView && (
+                      <div className="mt-1.5 flex flex-col gap-0.5 text-[11px] text-[#625143]">
+                        <div>
+                          <span className="font-semibold text-[#3E4349]">Last activity: </span>
+                          {(() => {
+                            const ts = lastActivityByEmail[(member.email || '').toLowerCase()];
+                            return Number.isFinite(ts) ? displayDate(new Date(ts).toISOString()) : 'No activity recorded';
+                          })()}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-[#3E4349]">Projects created: </span>
+                          {(() => {
+                            const count = member.user_id ? (projectsByCreator[member.user_id] || 0) : 0;
+                            return count > 0 ? count : '—';
+                          })()}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-[#3E4349]">
+                            {member.accepted_at ? 'Activated: ' : member.invited_at ? 'Invited: ' : 'Date: '}
+                          </span>
+                          {displayDate(member.accepted_at || member.invited_at)}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div>

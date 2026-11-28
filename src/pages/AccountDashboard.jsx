@@ -302,7 +302,7 @@ export default function AccountDashboard() {
               icon={<Users className="h-4 w-4 text-[#625143]" />}
               headerBg={PANEL_HEADER_BG}
             >
-              <AccountUsersPanel accountId={accountId} />
+              <AccountUsersPanel accountId={accountId} projects={projects} />
             </CollapsiblePanel>
 
             <CollapsiblePanel
