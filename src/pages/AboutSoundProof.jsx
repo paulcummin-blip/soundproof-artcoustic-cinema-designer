@@ -13,13 +13,22 @@ function RichP({ html, className }) {
 
 function CharacterGrid({ items }) {
   return (
-    <div className="about-sp__characteristics">
-      {items.map(({ label, description }, index) => (
-        <div key={index}>
-          <h3>{label}</h3>
-          <p>{description}</p>
-        </div>
-      ))}
+    <div className="about-sp__pillars">
+      <div className="about-sp__pillars__grid">
+        {items.map(({ label, description }, index) => (
+          <div className="about-sp__pillar" key={index}>
+            <span className="about-sp__pillar__number">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <span className="about-sp__pillar__rule" aria-hidden="true" />
+            <h3 className="about-sp__pillar__title">{label}</h3>
+            <p className="about-sp__pillar__body">{description}</p>
+          </div>
+        ))}
+      </div>
+      <div className="about-sp__pillars__strip">
+        Three characteristics. One considered cinema design.
+      </div>
     </div>
   );
 }
