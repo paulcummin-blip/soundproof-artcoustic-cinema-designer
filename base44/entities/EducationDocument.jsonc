@@ -7,6 +7,26 @@
       "type": "string",
       "description": "Document title. Defaults to the uploaded filename (without extension) when the administrator does not supply one."
     },
+    "subtitle": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional publication subtitle, held as metadata. Not displayed beneath the shelf covers."
+    },
+    "category": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional publication category (e.g. Practical Design Guides), held as metadata. Not displayed beneath the shelf covers."
+    },
+    "series": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional publication series (e.g. Hacks 'n' Facts), held as metadata. Not displayed beneath the shelf covers."
+    },
+    "publication_date": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional publication month or date label (e.g. 'November 2026'), held as metadata."
+    },
     "description": {
       "type": "string",
       "nullable": true,
