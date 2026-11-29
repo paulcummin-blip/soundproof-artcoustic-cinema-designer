@@ -154,43 +154,10 @@ export default function EducationDocumentCard({ document: doc, isNew }) {
         </button>
       </div>
 
-      <div style={{ paddingTop: 14, paddingBottom: 36, paddingRight: 8 }}>
-        <div
-          onClick={open}
-          className="hover:underline"
-          style={{
-            fontFamily: "'Didact Gothic', sans-serif",
-            fontSize: 15,
-            fontWeight: 600,
-            color: '#1B1A1A',
-            lineHeight: 1.25,
-            cursor: 'pointer',
-            wordBreak: 'break-word',
-          }}
-        >
-          {doc.title}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-          <span style={{ fontSize: 12, color: MUTED }}>{pageCountLabel(doc.page_count)}</span>
-          {isNew ? (
-            <span
-              style={{
-                fontSize: 9,
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                color: '#FFFFFF',
-                background: BRAND_GREEN,
-                padding: '2px 6px',
-                borderRadius: 4,
-                lineHeight: 1,
-              }}
-            >
-              New
-            </span>
-          ) : null}
-        </div>
-      </div>
+      {/* Spacer preserving the original shelf-row spacing (was the caption
+          block). Titles and page counts remain on the document record for
+          accessibility (img alt) and administration, just not rendered. */}
+      <div style={{ paddingBottom: 36 }} aria-hidden="true" />
     </div>
   );
 }
