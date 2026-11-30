@@ -122,6 +122,18 @@ export default function Layout({ children, currentPageName }) {
   // is the user's own; an email is never displayed as a person's name.
   const userFullName = user?.display_name || user?.full_name || null;
   const isAccountAdmin = user?.access_context?.isAccountAdmin === true;
+  const [installDialogOpen, setInstallDialogOpen] = React.useState(false);
+  const [isStandaloneApp, setIsStandaloneApp] = React.useState(false);
+  React.useEffect(() => {
+    try {
+      setIsStandaloneApp(
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true
+      );
+    } catch (e) {
+      // matchMedia unavailable; assume browser tab.
+    }
+  }, []);
   const availableMenuItems = menuItems.filter((item) =>
   (item.alwaysVisible || hasCapability(user, item.capability)) && (!item.adminOnly || isStrictMasterAdmin(user)) && !(item.installAction && isStandaloneApp)
   );
@@ -142,18 +154,6 @@ export default function Layout({ children, currentPageName }) {
   const isProjectsPage = location.pathname === "/Projects";
   const educationHasNew = useEducationNewContent();
   const [dealerAccountUrl, setDealerAccountUrl] = React.useState(null);
-  const [installDialogOpen, setInstallDialogOpen] = React.useState(false);
-  const [isStandaloneApp, setIsStandaloneApp] = React.useState(false);
-  React.useEffect(() => {
-    try {
-      setIsStandaloneApp(
-        window.matchMedia('(display-mode: standalone)').matches ||
-        window.navigator.standalone === true
-      );
-    } catch (e) {
-      // matchMedia unavailable; assume browser tab.
-    }
-  }, []);
 
   // Price summary state (read from window.__ROOM_DESIGNER_PRICE__ set by RoomDesigner)
   const [priceSummary, setPriceSummary] = React.useState({
