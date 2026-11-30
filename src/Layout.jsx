@@ -29,7 +29,8 @@ import {
   ChevronRight,
   Building2,
   GraduationCap,
-  UserPlus
+  UserPlus,
+  Download
 } from "lucide-react";
 import { readRoomDimsMissingIndicator } from "@/components/state/designReviewHandoff";
 
@@ -59,6 +60,7 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { hasCapability, isStrictMasterAdmin, isRicherSoundsAdmin } from "@/lib/accountAccess";
 import { useEducationNewContent } from "@/components/education/useEducationNewContent";
+import InstallSoundProofDialog from "@/components/install/InstallSoundProofDialog";
 
 
 // Content-driven sidebar width for the Live RP22 Performance Summary panel.
@@ -102,6 +104,7 @@ const menuItems = [
   { title: "Users & Permissions", url: "/account/users", icon: UserCog, capability: "manageUsers" },
   { title: "Education", url: "/Education", icon: GraduationCap, alwaysVisible: true, education: true },
   { title: "About Sound Proof", url: "/AboutSoundProof", icon: FileText, alwaysVisible: true },
+  { title: "Install Sound Proof", icon: Download, alwaysVisible: true, installAction: true },
 ];
 
 export default function Layout({ children, currentPageName }) {
@@ -120,7 +123,7 @@ export default function Layout({ children, currentPageName }) {
   const userFullName = user?.display_name || user?.full_name || null;
   const isAccountAdmin = user?.access_context?.isAccountAdmin === true;
   const availableMenuItems = menuItems.filter((item) =>
-  (item.alwaysVisible || hasCapability(user, item.capability)) && (!item.adminOnly || isStrictMasterAdmin(user))
+  (item.alwaysVisible || hasCapability(user, item.capability)) && (!item.adminOnly || isStrictMasterAdmin(user)) && !(item.installAction && isStandaloneApp)
   );
   const isReportAutoPrint = typeof window !== "undefined"
     && new URLSearchParams(window.location.search).get("autoPrint") === "1"
@@ -139,6 +142,18 @@ export default function Layout({ children, currentPageName }) {
   const isProjectsPage = location.pathname === "/Projects";
   const educationHasNew = useEducationNewContent();
   const [dealerAccountUrl, setDealerAccountUrl] = React.useState(null);
+  const [installDialogOpen, setInstallDialogOpen] = React.useState(false);
+  const [isStandaloneApp, setIsStandaloneApp] = React.useState(false);
+  React.useEffect(() => {
+    try {
+      setIsStandaloneApp(
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true
+      );
+    } catch (e) {
+      // matchMedia unavailable; assume browser tab.
+    }
+  }, []);
 
   // Price summary state (read from window.__ROOM_DESIGNER_PRICE__ set by RoomDesigner)
   const [priceSummary, setPriceSummary] = React.useState({
@@ -576,6 +591,32 @@ export default function Layout({ children, currentPageName }) {
                       // and a small New badge shown until this user opens Education.
                       const isNew = Boolean(item.education) && educationHasNew && !isActive;
 
+                      if (item.installAction) {
+                        return (
+                          <button
+                            key={item.title}
+                            type="button"
+                            onClick={() => setInstallDialogOpen(true)}
+                            className={`
+                              group flex items-center gap-3 px-3 py-2 rounded-md text-sm
+                              border transition-all duration-200 ease-out
+                              cursor-pointer select-none w-full text-left
+                              text-brand-text-muted border-transparent bg-transparent
+                              hover:bg-white hover:border-[#D9D5CE] hover:text-brand-text-label
+                              hover:shadow-md hover:-translate-y-[2px]
+                              active:translate-y-0 active:shadow-sm
+                            `}
+                          >
+                            <item.icon
+                              className={`w-4 h-4 transition-all duration-200 text-brand-text-muted group-hover:text-brand-text-label group-hover:-translate-y-[1px]`}
+                            />
+                            <span style={{ fontFamily: 'Didact Gothic, sans-serif', flex: 1, minWidth: 0 }}>
+                              {item.title}
+                            </span>
+                          </button>
+                        );
+                      }
+
                       return (
                         <a
                           key={item.title}
@@ -910,6 +951,7 @@ export default function Layout({ children, currentPageName }) {
             and its violations can be read. Normal use never shows it. */}
         <AdiEditorialRejectionDiagnostics />
         <DealerIdentityDiagnostic />
+        <InstallSoundProofDialog open={installDialogOpen} onOpenChange={setInstallDialogOpen} />
         </PartnerPortalIdentityProvider>
         </AppStateProvider>
         </ToastProvider>
