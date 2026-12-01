@@ -91,9 +91,16 @@ export default async function(req) {
     // client request, email domain or frontend flag.
     let resolvedAccount = null;
     if (!isAdmin && accountId) {
-      const accountRecords = await base44.asServiceRole.entities.Account.filter({ id: accountId });
-      resolvedAccount = (Array.isArray(accountRecords) && accountRecords.length > 0)
-        ? accountRecords[0] : null;
+      try {
+        const accountRecords = await base44.asServiceRole.entities.Account.filter({ id: accountId });
+        resolvedAccount = (Array.isArray(accountRecords) && accountRecords.length > 0)
+          ? accountRecords[0] : null;
+      } catch {
+        return Response.json({
+          status: 'ELIGIBILITY_CHECK_FAILED',
+          message: 'Unable to verify account eligibility. Please try again.'
+        }, { status: 503 });
+      }
     }
     const isInternalAccount = !isAdmin && Boolean(
       resolvedAccount && (
