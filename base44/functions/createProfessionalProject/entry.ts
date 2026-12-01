@@ -69,10 +69,47 @@ export default async function(req) {
       }, { status: 403 });
     }
 
+    // ── 1. Resolve authoritative account_id from the authenticated user ──
+    const userRecords = await base44.asServiceRole.entities.User.filter({ id: user.id });
+    const authoritativeUser = (Array.isArray(userRecords) && userRecords.length > 0) ? userRecords[0] : null;
+    const accountId = authoritativeUser?.account_id || null;
+    const userRole = authoritativeUser?.role || user?.role || 'user';
+    const isAdmin = userRole === 'admin';
+
+    if (!isAdmin && (!accountId || accountId !== accessContext.account?.id)) {
+      return Response.json({
+        status: 'ACCOUNT_NOT_LINKED',
+        message: 'Your user account is not linked to an organisation. Contact your administrator.'
+      }, { status: 403 });
+    }
+
+    // Resolve the full server-side Account record early to determine whether
+    // this is an internal Sound Proof operational account. Internal accounts
+    // are exempt from the Partner Portal dealer identity requirement: they
+    // have no Portal dealer UUID or ExternalAccountLink by design. The
+    // classification comes from the trusted server record, never from the
+    // client request, email domain or frontend flag.
+    let resolvedAccount = null;
+    if (!isAdmin && accountId) {
+      const accountRecords = await base44.asServiceRole.entities.Account.filter({ id: accountId });
+      resolvedAccount = (Array.isArray(accountRecords) && accountRecords.length > 0)
+        ? accountRecords[0] : null;
+    }
+    const isInternalAccount = !isAdmin && Boolean(
+      resolvedAccount && (
+        resolvedAccount.account_type === 'internal'
+        || resolvedAccount.dealer_group === 'INTERNAL'
+      )
+    );
+
     // Accepted membership establishes the user's company relationship. The
     // existing server-owned company mapping supplies immutable dealer identity.
+    // Internal Sound Proof operational accounts have no Partner Portal dealer
+    // identity by design, so the dealer identity requirement is skipped for
+    // server-resolved INTERNAL accounts only. External dealers retain all
+    // existing dealer identity and association requirements.
     let dealerIdentity = null;
-    if (!accessContext.isMasterAdmin) {
+    if (!accessContext.isMasterAdmin && !isInternalAccount) {
       const association = await associateMemberDealerIdentityCore(base44, user.id, accessContext);
       if (association?.resolved !== true) {
         return Response.json({
@@ -84,23 +121,10 @@ export default async function(req) {
       dealerIdentity = association.identity;
     }
 
-    // ── 1. Resolve authoritative account_id from the authenticated user ──
-    const userRecords = await base44.asServiceRole.entities.User.filter({ id: user.id });
-    const authoritativeUser = (Array.isArray(userRecords) && userRecords.length > 0) ? userRecords[0] : null;
-    const accountId = authoritativeUser?.account_id || null;
     const dealerAccountId = dealerIdentity?.dealer_account_id || authoritativeUser?.dealer_account_id || null;
     const dealerName = dealerIdentity?.dealer_name || authoritativeUser?.dealer_name || null;
-    const userRole = authoritativeUser?.role || user?.role || 'user';
-    const isAdmin = userRole === 'admin';
 
-    if (!isAdmin && (!accountId || accountId !== accessContext.account?.id)) {
-      return Response.json({
-        status: 'ACCOUNT_NOT_LINKED',
-        message: 'Your user account is not linked to an organisation. Contact your administrator.'
-      }, { status: 403 });
-    }
-
-    if (!isAdmin && (!dealerAccountId || dealerAccountId === '')) {
+    if (!isAdmin && !isInternalAccount && (!dealerAccountId || dealerAccountId === '')) {
       return Response.json({
         status: 'DEALER_NOT_LINKED',
         message: 'Unable to determine your Dealer Account. Please launch Sound Proof from your ******.'
@@ -204,15 +228,20 @@ export default async function(req) {
     }
 
     // ── 3b. Eligibility: Account lookup — FAIL CLOSED ──
-    let account = null;
-    try {
-      const accountRecords = await base44.asServiceRole.entities.Account.filter({ id: accountId });
-      account = (Array.isArray(accountRecords) && accountRecords.length > 0) ? accountRecords[0] : null;
-    } catch (acctErr) {
-      return Response.json({
-        status: 'ELIGIBILITY_CHECK_FAILED',
-        message: 'Unable to verify account eligibility. Please try again.'
-      }, { status: 503 });
+    // resolvedAccount was fetched earlier for the internal-account
+    // classification. Reuse it when available to avoid a duplicate query;
+    // otherwise fetch it here under the same fail-closed guard.
+    let account = resolvedAccount || null;
+    if (!account) {
+      try {
+        const accountRecords = await base44.asServiceRole.entities.Account.filter({ id: accountId });
+        account = (Array.isArray(accountRecords) && accountRecords.length > 0) ? accountRecords[0] : null;
+      } catch (acctErr) {
+        return Response.json({
+          status: 'ELIGIBILITY_CHECK_FAILED',
+          message: 'Unable to verify account eligibility. Please try again.'
+        }, { status: 503 });
+      }
     }
     if (!account) {
       return Response.json({
