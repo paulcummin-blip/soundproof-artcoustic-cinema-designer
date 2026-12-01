@@ -1,3 +1,4 @@
+import ProjectSharePilot from '@/components/projects/ProjectSharePilot';
 // pages/Projects.js — Stable, JS-only version (no external UI deps)
 import React, { useMemo, useRef, useState, useEffect } from "react";
 import { SegmentBoundary } from "@/components/dev/SegmentBoundary";
@@ -1199,6 +1200,8 @@ export default function ProjectsPage() {
           </div>
         </SegmentBoundary>
       )}
+
+      {import.meta.env.VITE_SOUND_PROOF_SHARE_PILOT_UI === 'true' && <ProjectSharePilot user={user} />}
 
       {/* Canonical New / Edit Project Dialog */}
       <NewProjectDialog
