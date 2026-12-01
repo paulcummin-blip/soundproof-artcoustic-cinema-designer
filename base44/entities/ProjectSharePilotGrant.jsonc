@@ -1,0 +1,62 @@
+{
+  "name": "ProjectSharePilotGrant",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
+    "owner_account_id": {
+      "type": "string"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "recipient_account_id": {
+      "type": "string"
+    },
+    "recipient_user_id": {
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "generation": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "project_id",
+    "version_id",
+    "owner_account_id",
+    "owner_user_id",
+    "recipient_account_id",
+    "recipient_user_id",
+    "active",
+    "generation"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__SHARE_PILOT_SERVICE_ONLY__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__SHARE_PILOT_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__SHARE_PILOT_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__SHARE_PILOT_SERVICE_ONLY__"
+      }
+    }
+  }
+}

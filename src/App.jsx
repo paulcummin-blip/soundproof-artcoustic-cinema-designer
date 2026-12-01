@@ -47,6 +47,7 @@ import PriceList from './pages/PriceList';
 import AccountUsers from './pages/AccountUsers';
 import AboutSoundProof from './pages/AboutSoundProof';
 import DealerBranding from './pages/DealerBranding';
+import SharePilotPermissionTest from './pages/SharePilotPermissionTest';
 import Education from './pages/Education';
 import AdminEducation from './pages/AdminEducation';
 import AccessGate from '@/components/AccessGate';
@@ -159,6 +160,8 @@ const AuthenticatedApp = () => {
         <Route path="/AboutSoundProof" element={<AboutSoundProof />} />
         <Route path="/Education" element={<Education />} />
         <Route path="/DealerBranding" element={<AccessGate capability="soundProof"><DealerBranding /></AccessGate>} />
+        {/* TEMPORARY: SHARE-01 permission acceptance harness — REMOVE BEFORE PUBLISHING. Not in navigation. */}
+        <Route path="/SharePilotPermissionTest" element={<SharePilotPermissionTest />} />
         <Route path="/admin" element={<AccessGate masterAdmin><AdminDashboard /></AccessGate>} />
         <Route path="/admin/commercial-intelligence" element={<AccessGate masterAdmin><AdminCommercialIntelligence /></AccessGate>} />
         <Route path="/admin/design-intelligence" element={<AccessGate masterAdmin><AdminDesignIntelligence /></AccessGate>} />
