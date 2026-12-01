@@ -1,5 +1,5 @@
 import SharedPilotPlan from './SharedPilotPlan.jsx';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
 const projectId = '6b0f16007eeae8b7d6170648';
@@ -7,22 +7,47 @@ const ownerId = '6a830b2bf5c2a90e258e4ba5';
 const recipientId = '6b08826467dcc0a46e0305e5';
 
 export default function ProjectSharePilot({ user }) {
+  if (user?.id !== ownerId && user?.id !== recipientId) return null;
+  return <PilotControls key={user.id} isOwner={user.id === ownerId} />;
+}
+
+function invokePilot(action) {
+  return base44.functions.invoke('projectSharePilot', {
+    action, ...(action === 'list' ? {} : { project_id: projectId }),
+  });
+}
+
+function PilotControls({ isOwner }) {
+  const [available, setAvailable] = useState(false);
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const isOwner = user?.id === ownerId;
-  if (!isOwner && user?.id !== recipientId) return null;
+  useEffect(() => {
+    let current = true;
+    async function checkAvailability() {
+      try {
+        const { data } = await invokePilot(isOwner ? 'status' : 'list');
+        if (current) {
+          setAvailable(isOwner ? typeof data?.active === 'boolean' : Array.isArray(data?.projects));
+        }
+      } catch {
+        if (current) setAvailable(false);
+      }
+    }
+    checkAvailability();
+    return () => { current = false; };
+  }, [isOwner]);
+
+  if (!available) return null;
+
   async function run(action) {
     setBusy(true);
-    setError('');
     setData(null);
     try {
-      const result = await base44.functions.invoke('projectSharePilot', {
-        action, ...(action === 'list' ? {} : { project_id: projectId }),
-      });
+      const result = await invokePilot(action);
       setData(result.data);
-    } catch {
-      setError('Pilot access could not be verified.');
+    } catch (error) {
+      // A stale generation is a conflict, not a loss of authorisation.
+      if (error?.response?.status !== 409) setAvailable(false);
     } finally {
       setBusy(false);
     }
@@ -47,6 +72,5 @@ export default function ProjectSharePilot({ user }) {
         <SharedPilotPlan design={data.design} />
       </article>}
     </>}
-    {error && <p role="alert">{error}</p>}
   </section>;
 }

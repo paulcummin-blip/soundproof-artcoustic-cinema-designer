@@ -1201,7 +1201,7 @@ export default function ProjectsPage() {
         </SegmentBoundary>
       )}
 
-      {import.meta.env.VITE_SOUND_PROOF_SHARE_PILOT_UI === 'true' && <ProjectSharePilot user={user} />}
+      <ProjectSharePilot user={user} />
 
       {/* Canonical New / Edit Project Dialog */}
       <NewProjectDialog
