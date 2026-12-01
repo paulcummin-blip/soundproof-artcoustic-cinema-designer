@@ -80,6 +80,22 @@
           "description": "Name or email of the master admin who last changed the flag."
         }
       }
+    },
+    "share_pilot_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "SHARE-01 restricted project-sharing pilot master switch. Default OFF. When false (or missing, or unreadable) the projectSharePilot handler returns PILOT_DISABLED before any participant, account, project or version check runs. Read server-side from this singleton on every pilot request. Written only by a master admin through manageSharePilotFlag \u2014 never by a dealer, client or account admin. This is an additional gate only; it never replaces the pilot's immutable participant, account, project, version, grant-generation or service-role restrictions. Allows immediate disablement without republication: setting it back to false denies all subsequent pilot requests."
+    },
+    "share_pilot_updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the SHARE-01 pilot master switch was last changed. Null while never set. Set by manageSharePilotFlag."
+    },
+    "share_pilot_updated_by": {
+      "type": "string",
+      "nullable": true,
+      "description": "Name or email of the master admin who last changed the SHARE-01 pilot master switch. Null while never set."
     }
   },
   "rls": {
@@ -103,5 +119,6 @@
         "role": "admin"
       }
     }
-  }
+  },
+  "required": []
 }

@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import AdminSectionCard from "@/components/admin/AdminSectionCard";
 import GptWriterFlagCard from "@/components/admin/GptWriterFlagCard";
+import SharePilotFlagCard from "@/components/admin/SharePilotFlagCard";
 import AccountAccessLiveSummary from "@/components/admin/AccountAccessLiveSummary";
 import { useAdminDashboardUnread } from "@/lib/useAdminDashboardUnread";
 import { useAccountAccessSummary } from "@/lib/useAccountAccessSummary";
@@ -311,6 +312,9 @@ export default function AdminDashboard() {
           Controlled tools
         </h2>
         <GptWriterFlagCard />
+        <div style={{ marginTop: 18 }}>
+          <SharePilotFlagCard />
+        </div>
       </div>
     </div>
   );
