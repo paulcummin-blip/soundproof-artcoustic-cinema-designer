@@ -24,14 +24,24 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useActiveProjectId } from "@/components/state/project-session";
 
+// Optional diagnostic metadata from the original failed read request, carried
+// through the hydration error state so a consequential project-opening incident
+// can be grouped with its underlying request failure. Cleared on every reset,
+// success, switch and retry so stale diagnostic information can never classify
+// a subsequent failure. Never inferred from error-message text.
 const EMPTY = Object.freeze({
   projectId: null,
   status: "none",
   identity: null,
   design: "pending",
   error: null,
+  failureHttpStatus: null,
+  failureRetryAfter: null,
   retryToken: 0,
 });
+
+// Clears carried failure metadata wherever the error state is reset.
+const CLEAR_FAILURE_META = { failureHttpStatus: null, failureRetryAfter: null };
 
 let state = { ...EMPTY, retryToken: 0 };
 const listeners = new Set();
@@ -61,7 +71,7 @@ export function subscribeProjectHydration(listener) {
 
 export function resetProjectHydration() {
   if (!state.projectId && state.status === "none") return;
-  publish({ projectId: null, identity: null, design: "pending", error: null });
+  publish({ projectId: null, identity: null, design: "pending", error: null, ...CLEAR_FAILURE_META });
 }
 
 // A new project is being opened. An already-hydrated project keeps its state so
@@ -77,6 +87,7 @@ export function beginProjectHydration(projectId, { name = null } = {}) {
       // Keep a known name so the loading shell can be project-specific.
       identity: { ...(state.identity || {}), name: state.identity?.name || name },
       error: null,
+      ...CLEAR_FAILURE_META,
     });
     return;
   }
@@ -85,22 +96,23 @@ export function beginProjectHydration(projectId, { name = null } = {}) {
     identity: name ? { name, clientName: null, activeVersionId: null } : null,
     design: "pending",
     error: null,
+    ...CLEAR_FAILURE_META,
   });
 }
 
 export function setProjectIdentity(projectId, identity) {
   if (state.projectId !== projectId) return;
-  publish({ identity: { ...(state.identity || {}), ...identity }, error: null });
+  publish({ identity: { ...(state.identity || {}), ...identity }, error: null, ...CLEAR_FAILURE_META });
 }
 
 export function beginDesignHydration(projectId) {
   if (!projectId) return;
   if (state.projectId !== projectId) {
-    publish({ projectId, identity: null, design: "loading", error: null });
+    publish({ projectId, identity: null, design: "loading", error: null, ...CLEAR_FAILURE_META });
     return;
   }
   if (state.design === "loaded") return; // never downgrade a hydrated project
-  publish({ design: "loading", error: null });
+  publish({ design: "loading", error: null, ...CLEAR_FAILURE_META });
 }
 
 export function completeDesignHydration(projectId, identity) {
@@ -109,12 +121,21 @@ export function completeDesignHydration(projectId, identity) {
     design: "loaded",
     error: null,
     identity: identity ? { ...(state.identity || {}), ...identity } : state.identity,
+    ...CLEAR_FAILURE_META,
   });
 }
 
-export function failDesignHydration(projectId, error) {
+// Carry the original structured HTTP status (and Retry-After, when genuinely
+// available from the response) through the hydration error state. Only
+// ProjectDesignHydrator supplies these from a caught read request; absent
+// metadata stays null and never classifies a failure.
+export function failDesignHydration(projectId, error, { httpStatus = null, retryAfter = null } = {}) {
   if (state.projectId !== projectId) return;
-  publish({ error: error || "Project could not be loaded" });
+  publish({
+    error: error || "Project could not be loaded",
+    failureHttpStatus: Number.isFinite(Number(httpStatus)) ? Number(httpStatus) || null : null,
+    failureRetryAfter: retryAfter || null,
+  });
 }
 
 export function failProjectHydration(projectId, error) {
@@ -131,7 +152,7 @@ export function markIdentityMissing(projectId) {
 // is used deliberately so that page-owned loaders (Room Designer, reports)
 // restart from a clean hydration rather than from partial leftover state.
 export function retryProjectHydration() {
-  publish({ error: null, design: "pending" });
+  publish({ error: null, design: "pending", ...CLEAR_FAILURE_META });
   if (typeof window !== "undefined") {
     window.location.reload();
   }
@@ -143,6 +164,13 @@ export function useProjectHydration() {
     getProjectHydration,
     () => EMPTY
   );
+}
+
+// Test-only: reset the module-scoped hydration state to EMPTY. Mirrors the
+// _resetProjectOpeningForTest pattern in the sibling opening-authority module.
+export function _resetProjectHydrationForTest() {
+  state = { ...EMPTY, retryToken: 0 };
+  listeners.forEach((listener) => listener());
 }
 
 export function useProjectHydrationStatus() {
@@ -164,10 +192,10 @@ export function useCanonicalProject() {
 
   return useMemo(() => {
     if (!activeProjectId) {
-      return { projectId: null, status: "none", identity: null, design: "pending", error: null, mismatch: false };
+      return { projectId: null, status: "none", identity: null, design: "pending", error: null, failureHttpStatus: null, failureRetryAfter: null, mismatch: false };
     }
     if (hydration.projectId !== activeProjectId) {
-      return { projectId: activeProjectId, status: "loading", identity: null, design: "pending", error: null, mismatch: true };
+      return { projectId: activeProjectId, status: "loading", identity: null, design: "pending", error: null, failureHttpStatus: null, failureRetryAfter: null, mismatch: true };
     }
     return { ...hydration, mismatch: false };
   }, [activeProjectId, hydration]);

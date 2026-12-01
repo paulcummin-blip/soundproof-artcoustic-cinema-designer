@@ -14,6 +14,7 @@ const MOCK_MAP = {
   '@/entities/Project': pathResolve(MOCKS, 'projectEntityMock.mjs'),
   '@/api/base44Client': pathResolve(MOCKS, 'base44ClientMock.mjs'),
   '@/components/state/projectReadCache': pathResolve(MOCKS, 'projectReadCacheMock.mjs'),
+  '@/components/state/project-session': pathResolve(MOCKS, 'projectSessionMock.mjs'),
 };
 
 function tryResolveFile(basePath) {

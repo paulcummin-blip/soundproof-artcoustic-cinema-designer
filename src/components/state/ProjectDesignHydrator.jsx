@@ -29,6 +29,24 @@ import {
   failDesignHydration,
   getProjectHydration,
 } from "@/components/state/projectHydrationStore";
+
+// Extract the structured HTTP status from a failed entity read, without
+// inferring it from message text. Returns null when no numeric status is
+// present on the error object (the existing classification then runs as
+// before). Retry-After is preserved as bounded diagnostic context only when
+// the response genuinely exposes it.
+function extractReadFailureMeta(error) {
+  const httpStatus = Number(error?.response?.status || error?.status || 0) || null;
+  let retryAfter = null;
+  const headers = error?.response?.headers;
+  if (headers) {
+    const raw = typeof headers.get === "function"
+      ? headers.get("retry-after")
+      : headers["retry-after"] || headers["Retry-After"];
+    if (raw != null) retryAfter = String(raw).slice(0, 32) || null;
+  }
+  return { httpStatus, retryAfter };
+}
 import {
   clearCommercialEdits,
   createCommercialAuthority,
@@ -140,9 +158,11 @@ export default function ProjectDesignHydrator({ projectId }) {
         }
       } catch (error) {
         if (cancelled) return;
+        const { httpStatus, retryAfter } = extractReadFailureMeta(error);
         failDesignHydration(
           projectId,
-          error?.message || "Project could not be loaded"
+          error?.message || "Project could not be loaded",
+          { httpStatus, retryAfter },
         );
       }
     })();

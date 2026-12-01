@@ -87,7 +87,12 @@ export default function ProjectGate({ children, requiresDesign = true }) {
     if (hydration.status === 'failed' || failed.length) {
       reportClientFailure({code:'PROJECT_LOAD_FAILED',operation:'project-opening',
         projectId:hydration.projectId,versionId:hydration.identity?.activeVersionId,
-        detail:failed.length ? `Failed restore stages: ${failed.map(row=>row.key || row.label).join(', ')}` : hydration.error});
+        http_status:hydration.failureHttpStatus || undefined,
+        detail:failed.length
+          ? `Failed restore stages: ${failed.map(row=>row.key || row.label).join(', ')}`
+          : (hydration.failureRetryAfter
+            ? `${hydration.error || ''} (Retry-After: ${hydration.failureRetryAfter})`.trim()
+            : hydration.error)});
     }
     if (!opening.holding || !hydration.projectId) return;
     const timer=setTimeout(()=>reportClientFailure({code:'PROJECT_LOAD_STALLED',operation:'project-opening',
