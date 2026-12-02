@@ -6,8 +6,10 @@
 //
 // Left: the project identity (project, client, reference) from the same
 //       authority every other surface uses.
-// Right: the version being edited, in a prominent card with a Current /
-//        Viewing saved version badge, plus the version switcher.
+// Right: a consolidated version-management area — a small "Active Design
+//        Version" label above the ActiveVersionCard (with the save status
+//        rendered inside it, alongside the Current badge) and the Open Version
+//        dropdown, grouped tightly so they read as one connected control.
 //
 // Composition only — the version data and operations come from the one
 // useProjectVersions instance the header owns, so no version is read twice.
@@ -19,43 +21,6 @@ import ActiveVersionCard from '@/components/versions/ActiveVersionCard';
 import VersionSwitcher from '@/components/versions/VersionSwitcher';
 import { formatLibraryDate } from '@/components/library/libraryFormat';
 import { isSameVersion } from '@/components/versions/versionSwitchSafety';
-
-const BRAND = {
-  border: '#DCDBD6',
-  card: '#FBFAF8',
-};
-
-/**
- * A small inline save-state indicator. Shows a coloured dot and short text
- * next to the active version so the designer can see the save state at a
- * glance without a separate status row.
- */
-function SaveStatusIndicator({ status = 'idle' }) {
-  const map = {
-    saving: { dot: '#B7791F', text: 'Saving…', color: '#8A6A21' },
-    saved: { dot: '#2E7D4F', text: 'Saved', color: '#2E7D4F' },
-    dirty: { dot: '#B7791F', text: 'Unsaved', color: '#8A6A21' },
-    error: { dot: '#A33A2B', text: 'Save failed — edits kept', color: '#A33A2B' },
-    conflict: { dot: '#A33A2B', text: 'Save conflict — edits kept', color: '#A33A2B' },
-    hydrating: { dot: '#8B8378', text: 'Loading…', color: '#8B8378' },
-    idle: null,
-  };
-  const s = map[status] || map.idle;
-  if (!s) return null;
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 shrink-0"
-      style={{ fontSize: 11, fontWeight: 600, color: s.color, fontFamily: 'Didact Gothic, sans-serif' }}
-    >
-      <span
-        className="inline-block rounded-full"
-        style={{ width: 7, height: 7, background: s.dot }}
-        aria-hidden="true"
-      />
-      {s.text}
-    </span>
-  );
-}
 
 export default function RoomDesignerVersionBar({
   projectId = null,
@@ -121,41 +86,58 @@ export default function RoomDesignerVersionBar({
         />
       </div>
 
-      {/* Active version — compact card */}
-      <div className="min-w-[200px]" style={{ flexShrink: 2 }}>
-        <ActiveVersionCard
-          versionName={displayedVersion?.version_name || null}
-          updatedAt={formatLibraryDate(displayedVersion?.updated_date || displayedVersion?.created_date)}
-          isCurrent={isCurrent}
-          loading={versionsLoading || !activeVersionId || (!!loadedVersionId && !displayedVersion)}
-          disabled={disabled}
-          autoEdit={autoEdit}
-          onAutoEditHandled={() => setAutoEdit(false)}
-          onRename={(name) => versionApi?.renameVersion?.(activeVersionId, name)}
-          compact
-        />
+      {/* Active design version — consolidated version-management area.
+          The save status lives inside the ActiveVersionCard (next to the
+          Current badge), and the Open Version dropdown sits beside it so the
+          name, badge, save state and switcher read as one connected control. */}
+      <div className="flex flex-col gap-1 shrink-0">
+        <span
+          style={{
+            fontSize: 9,
+            fontWeight: 700,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: '#8B8378',
+            fontFamily: 'Didact Gothic, sans-serif',
+          }}
+        >
+          Active Design Version
+        </span>
+        <div className="flex items-center gap-2">
+          <div style={{ minWidth: 180 }}>
+            <ActiveVersionCard
+              versionName={displayedVersion?.version_name || null}
+              updatedAt={formatLibraryDate(displayedVersion?.updated_date || displayedVersion?.created_date)}
+              isCurrent={isCurrent}
+              loading={versionsLoading || !activeVersionId || (!!loadedVersionId && !displayedVersion)}
+              disabled={disabled}
+              autoEdit={autoEdit}
+              onAutoEditHandled={() => setAutoEdit(false)}
+              onRename={(name) => versionApi?.renameVersion?.(activeVersionId, name)}
+              autosaveStatus={autosaveStatus}
+              compact
+            />
+          </div>
+          <div className="flex items-center shrink-0">
+            <VersionSwitcher
+              projectId={projectId}
+              versionApi={versionApi}
+              loadedVersionId={loadedVersionId}
+              autosaveStatus={autosaveStatus}
+              onSaveProject={onSaveProject}
+              disabled={disabled}
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Save status indicator */}
-      <SaveStatusIndicator status={autosaveStatus} />
+      {/* Conflict warning — full width, wraps below the version bar */}
       {autosaveStatus === 'conflict' && (
         <div role="alert" className="w-full text-sm" style={{ color: '#A33A2B' }}>
           {globalThis[`__rdAutosaveRefs_${projectId}`]?.lastError ||
             'Another tab changed this design. Your edits remain here. Review them before reloading the saved version.'}
         </div>
       )}
-
-      {/* Version switcher */}
-      <div className="flex items-center shrink-0">
-        <VersionSwitcher
-          projectId={projectId}
-          versionApi={versionApi}
-          loadedVersionId={loadedVersionId}
-          autosaveStatus={autosaveStatus}
-          onSaveProject={onSaveProject}
-          disabled={disabled}
-        />
-      </div>
     </div>
   );
 }

@@ -5,6 +5,10 @@
 // text, with an explicit Current / Viewing saved version badge and
 // click-to-rename.
 //
+// The save status (Saved / Saving / Unsaved) is rendered inside the badge row
+// so it clearly belongs to the active design version rather than appearing as
+// a detached indicator between controls.
+//
 // Presentation only: every value arrives as a prop and the only write it
 // requests is a rename, through onRename.
 
@@ -27,6 +31,38 @@ export function versionStatusBadge(isCurrent) {
     : { label: 'Viewing saved version', background: '#FBF3E4', color: '#8A6A21', border: '#EBDCBB' };
 }
 
+/**
+ * A small inline save-state indicator. Shows a coloured dot and short text
+ * inside the version card's badge row so the designer sees the save state
+ * alongside the Current / Viewing badge.
+ */
+export function SaveStatusIndicator({ status = 'idle' }) {
+  const map = {
+    saving: { dot: '#B7791F', text: 'Saving…', color: '#8A6A21' },
+    saved: { dot: '#2E7D4F', text: 'Saved', color: '#2E7D4F' },
+    dirty: { dot: '#B7791F', text: 'Unsaved', color: '#8A6A21' },
+    error: { dot: '#A33A2B', text: 'Save failed — edits kept', color: '#A33A2B' },
+    conflict: { dot: '#A33A2B', text: 'Save conflict — edits kept', color: '#A33A2B' },
+    hydrating: { dot: '#8B8378', text: 'Loading…', color: '#8B8378' },
+    idle: null,
+  };
+  const s = map[status] || map.idle;
+  if (!s) return null;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 shrink-0"
+      style={{ fontSize: 11, fontWeight: 600, color: s.color, fontFamily: 'Didact Gothic, sans-serif' }}
+    >
+      <span
+        className="inline-block rounded-full"
+        style={{ width: 7, height: 7, background: s.dot }}
+        aria-hidden="true"
+      />
+      {s.text}
+    </span>
+  );
+}
+
 export default function ActiveVersionCard({
   versionName = null,
   updatedAt = null,
@@ -37,6 +73,7 @@ export default function ActiveVersionCard({
   onAutoEditHandled = null,
   onRename = null,
   compact = false,
+  autosaveStatus = 'idle',
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
@@ -167,6 +204,7 @@ export default function ActiveVersionCard({
           >
             {badge.label}
           </span>
+          <SaveStatusIndicator status={autosaveStatus} />
           {!compact && updatedAt && (
             <span style={{ fontSize: 11, color: BRAND.subtext }}>
               Updated {updatedAt}

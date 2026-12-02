@@ -122,18 +122,18 @@ export default function DocumentsAssetsControl({
           className="flex items-center justify-between w-full px-3.5 py-2.5 hover:bg-[#F5F4F0] transition-colors"
           aria-expanded={open}
         >
-          <span className="flex items-center gap-2.5 min-w-0">
+          <span className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
             {open ? (
               <ChevronDown className="w-4 h-4 shrink-0" style={{ color: "#625143" }} />
             ) : (
               <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "#625143" }} />
             )}
             <Folder className="w-4 h-4 shrink-0" style={{ color: "#213428" }} />
-            <span className="flex flex-col min-w-0">
-              <span className="text-[13px] font-semibold text-[#1B1A1A] leading-tight" style={{ fontFamily: 'Didact Gothic, sans-serif' }}>
+            <span className="flex flex-col min-w-0 text-left">
+              <span className="text-[13px] font-semibold text-[#1B1A1A] leading-tight text-left" style={{ fontFamily: 'Didact Gothic, sans-serif' }}>
                 Documents & Assets
               </span>
-              <span className="text-[11px] text-[#8B8378] leading-tight truncate">
+              <span className="text-[11px] text-[#8B8378] leading-tight text-left">
                 Create reports, drawings and client proposals
               </span>
             </span>
