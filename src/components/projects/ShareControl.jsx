@@ -1,15 +1,16 @@
 // ShareControl.jsx
 // ----------------
-// SHARE-01 pilot: the "Share with Artcoustic" / "Stop sharing" control
-// rendered inside the owner's existing project card, below the
+// SHARE-01 / SHARE-03 pilot: the "Share with Artcoustic" / "Stop sharing"
+// control rendered inside the owner's existing project card, below the
 // Edit/Archive/Delete row and above Project Assets.
 //
 // Uses the existing `projectSharePilot` backend function for grant, revoke
-// and status checks. Only renders for the pilot owner on the pilot project.
+// and status checks. Renders for any pilot project the current user owns;
+// the backend authorises the session per pair.
 
 import React, { useState, useCallback, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { pilotProjectId, setGrantActive } from "@/components/state/sharedProjectStore";
+import { isPilotProject, setGrantActiveProject } from "@/components/state/sharedProjectStore";
 
 const BRAND = {
   accent: "#213428",
@@ -19,35 +20,36 @@ const BRAND = {
   shared: "#3F5A4A",
 };
 
-async function invokePilot(action) {
-  return base44.functions.invoke("projectSharePilot", {
-    action,
-    project_id: pilotProjectId(),
-  });
-}
-
 export default function ShareControl({ projectId }) {
-  // Only the pilot project can be shared.
-  if (String(projectId) !== pilotProjectId()) return null;
-  return <ShareControlInner />;
+  // Render only for pilot projects. The backend authorises the session per
+  // pair, so a non-owner seeing a pilot project card still cannot share it.
+  if (!isPilotProject(projectId)) return null;
+  return <ShareControlInner projectId={projectId} />;
 }
 
-function ShareControlInner() {
+function ShareControlInner({ projectId }) {
   const [active, setActive] = useState(null); // null = unknown, true/false = grant state
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  const invokePilot = useCallback((action) => {
+    return base44.functions.invoke("projectSharePilot", {
+      action,
+      project_id: projectId,
+    });
+  }, [projectId]);
+
   const checkStatus = useCallback(async () => {
     try {
       const res = await invokePilot("status");
-      const active = res?.data?.active === true;
-      setActive(active);
-      setGrantActive(active);
+      const isActive = res?.data?.active === true;
+      setActive(isActive);
+      setGrantActiveProject(projectId, isActive);
     } catch {
       setActive(false);
-      setGrantActive(false);
+      setGrantActiveProject(projectId, false);
     }
-  }, []);
+  }, [invokePilot, projectId]);
 
   useEffect(() => {
     checkStatus();
@@ -58,9 +60,9 @@ function ShareControlInner() {
     setError(null);
     try {
       const res = await invokePilot("grant");
-      const active = res?.data?.active === true;
-      setActive(active);
-      setGrantActive(active);
+      const isActive = res?.data?.active === true;
+      setActive(isActive);
+      setGrantActiveProject(projectId, isActive);
     } catch (err) {
       setError(err?.response?.data?.error || "Failed to share.");
     } finally {
@@ -73,9 +75,9 @@ function ShareControlInner() {
     setError(null);
     try {
       const res = await invokePilot("revoke");
-      const active = res?.data?.active === false || !res?.data?.active;
-      setActive(active);
-      setGrantActive(active);
+      const isActive = res?.data?.active === false || !res?.data?.active;
+      setActive(isActive);
+      setGrantActiveProject(projectId, isActive);
     } catch (err) {
       setError(err?.response?.data?.error || "Failed to revoke.");
     } finally {

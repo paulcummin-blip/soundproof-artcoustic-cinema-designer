@@ -1,24 +1,35 @@
 // sharedProjectStore.js
 // ----------------------
-// Session-scoped store for SHARE-01 shared-project context.
+// Session-scoped store for SHARE-01 / SHARE-03 shared-project context.
 //
 // Tracks which project IDs are shared with the current authenticated user
 // (the Artcoustic recipient), their summaries (for the Projects grid), and
 // the full cached Project + ProjectVersion records returned by the
 // `read_shared` backend action (for canonical System Designer hydration).
 //
-// The store is populated by the Projects page (via the `list` action) and
-// by projectReadCache (via the `read_shared` action). It is the single
-// frontend authority for "is this project a shared project?" so that the
-// read-only Room Designer, the project card, and the Projects filters all
-// agree.
+// The store mirrors the backend handler's PILOT_PAIRS so the frontend can
+// identify which projects are pilot projects and which users are pilot
+// participants without a round-trip.
 
 import { base44 } from "@/api/base44Client";
 
 // --- Pilot participant identity (mirrors the backend handler) ---
-const PILOT_PROJECT_ID = "6b0ff86fd92c4be615ed8710";
-const PILOT_OWNER_ID = "6b08826467dcc0a46e0305e5";
-const PILOT_RECIPIENT_ID = "6a830b2bf5c2a90e258e4ba5";
+// Each pair binds a project, owner and recipient. Pair 0 is the existing
+// SHARE-01 internal pilot; pair 1 is SHARE-03 (Cinema Rooms → Paul).
+const PILOT_PAIRS = [
+  {
+    projectId: "6b0ff86fd92c4be615ed8710",
+    owner: { user: "6b08826467dcc0a46e0305e5", account: "6afec9e83b4359ee843e1b36" },
+    recipient: { user: "6a830b2bf5c2a90e258e4ba5", account: "6a82f6d2eab0f206c223f012" },
+  },
+  {
+    projectId: "6b103e348fe13e01d3ceeb65",
+    owner: { user: "6b103d3c574489d675628ed6", account: "6afeca03dd5d3a51b1bf7d1b" },
+    recipient: { user: "6a830b2bf5c2a90e258e4ba5", account: "6a82f6d2eab0f206c223f012" },
+  },
+];
+
+const PILOT_PROJECT_IDS = new Set(PILOT_PAIRS.map(p => p.projectId));
 
 // --- Store state ---
 // sharedSummaries: Map<projectId, { id, name, originating_account, active_version_id, read_only }>
@@ -39,19 +50,36 @@ function emit() { listeners.forEach((l) => l()); }
 // --- Pilot participant checks ---
 
 export function isPilotOwner(user) {
-  return user?.id === PILOT_OWNER_ID;
+  return PILOT_PAIRS.some(p => p.owner.user === user?.id);
 }
 
 export function isPilotRecipient(user) {
-  return user?.id === PILOT_RECIPIENT_ID;
+  return PILOT_PAIRS.some(p => p.recipient.user === user?.id);
 }
 
 export function isPilotParticipant(user) {
   return isPilotOwner(user) || isPilotRecipient(user);
 }
 
+// Backward-compat: returns the first pilot project ID. Used by tests and
+// legacy callers. New callers should use isPilotProject / isPilotOwnerProject.
 export function pilotProjectId() {
-  return PILOT_PROJECT_ID;
+  return PILOT_PAIRS[0]?.projectId || null;
+}
+
+// Is this project ID any pilot project (owner or recipient side)?
+export function isPilotProject(projectId) {
+  return PILOT_PROJECT_IDS.has(String(projectId));
+}
+
+// The pilot project ID(s) owned by the given user.
+export function pilotProjectIdsForOwner(user) {
+  return PILOT_PAIRS.filter(p => p.owner.user === user?.id).map(p => p.projectId);
+}
+
+// Is this project a pilot project owned by the given user?
+export function isPilotOwnerProject(user, projectId) {
+  return PILOT_PAIRS.some(p => p.owner.user === user?.id && p.projectId === String(projectId));
 }
 
 // --- Shared summary management ---
@@ -82,7 +110,7 @@ export function getSharedSummary(projectId) {
 export function isSharedProject(projectId) {
   const id = String(projectId);
   if (sharedSummaries.has(id)) return true;
-  if (id !== PILOT_PROJECT_ID || typeof window === "undefined") return false;
+  if (!PILOT_PROJECT_IDS.has(id) || typeof window === "undefined") return false;
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
   // Route to the grant-checked read; the hint itself confers no access.
@@ -185,21 +213,37 @@ export function subscribeSharedProjects(listener) {
   return () => listeners.delete(listener);
 }
 
-// --- Owner grant status (for the Projects page "Shared with Artcoustic" filter)
-// The pilot owner's active sharing grant, shared between ShareControl (which
-// checks/sets it) and the Projects page (which filters on it). null = unknown,
-// true = grant active, false = grant inactive/revoked.
+// --- Owner grant status (per-project) ---
+// The pilot owner's active sharing grants, shared between ShareControl (which
+// checks/sets them per project) and the Projects page (which filters on them).
+// A Set tracks project IDs with active grants; a version counter gives
+// useSyncExternalStore a stable snapshot that changes when the set changes.
 
-let grantActive = null;
+let grantActiveProjects = new Set();
+let grantVersion = 0;
 const grantListeners = new Set();
 
-export function getGrantActive() {
-  return grantActive;
+export function getGrantActiveVersion() {
+  return grantVersion;
 }
 
-export function setGrantActive(active) {
-  grantActive = active;
-  grantListeners.forEach((l) => l());
+export function isGrantActive(projectId) {
+  return grantActiveProjects.has(String(projectId));
+}
+
+export function getGrantActiveProjects() {
+  return [...grantActiveProjects];
+}
+
+export function setGrantActiveProject(projectId, active) {
+  const id = String(projectId);
+  const had = grantActiveProjects.has(id);
+  if (active) grantActiveProjects.add(id);
+  else grantActiveProjects.delete(id);
+  if (had !== grantActiveProjects.has(id)) {
+    grantVersion++;
+    grantListeners.forEach((l) => l());
+  }
 }
 
 export function subscribeGrantActive(listener) {
@@ -208,6 +252,7 @@ export function subscribeGrantActive(listener) {
 }
 
 export function resetGrantActive() {
-  grantActive = null;
+  grantActiveProjects = new Set();
+  grantVersion++;
   grantListeners.forEach((l) => l());
 }

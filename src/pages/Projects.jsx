@@ -27,10 +27,12 @@ import {
   loadSharedSummaries,
   isPilotRecipient,
   isPilotOwner,
-  pilotProjectId,
-  getGrantActive,
+  isPilotOwnerProject,
+  pilotProjectIdsForOwner,
   subscribeGrantActive,
-  setGrantActive,
+  getGrantActiveVersion,
+  isGrantActive,
+  setGrantActiveProject,
 } from "@/components/state/sharedProjectStore";
 
 // Build lookup maps from the shared label arrays
@@ -187,7 +189,7 @@ export default function ProjectsPage() {
   const pilotOwner = isPilotOwner(user);
   // The pilot owner's active sharing grant, shared with ShareControl via the
   // sharedProjectStore. Drives the "Shared with Artcoustic" status filter.
-  const grantActive = useSyncExternalStore(subscribeGrantActive, getGrantActive, getGrantActive);
+  const grantVersion = useSyncExternalStore(subscribeGrantActive, getGrantActiveVersion, getGrantActiveVersion);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
   // admin-owned projects (no account_id), so the two states are distinct.
@@ -464,18 +466,22 @@ export default function ProjectsPage() {
     return () => { active = false; };
   }, [pilotParticipant]);
 
-  // SHARE-01: check the pilot owner's sharing grant status on mount so the
-  // "Shared with Artcoustic" filter has the authoritative grant state. The
-  // ShareControl also updates this state when the owner grants or revokes.
+  // SHARE-01 / SHARE-03: check the pilot owner's sharing grant status for each
+  // pilot project they own, so the "Shared with Artcoustic" filter has the
+  // authoritative per-project grant state. ShareControl also updates this
+  // state when the owner grants or revokes.
   useEffect(() => {
     if (!pilotOwner) return;
     let active = true;
-    base44.functions
-      .invoke("projectSharePilot", { action: "status", project_id: pilotProjectId() })
-      .then((res) => { if (active) setGrantActive(res?.data?.active === true); })
-      .catch(() => { if (active) setGrantActive(false); });
+    const ownerProjectIds = pilotProjectIdsForOwner(user);
+    ownerProjectIds.forEach(pid => {
+      base44.functions
+        .invoke("projectSharePilot", { action: "status", project_id: pid })
+        .then((res) => { if (active) setGrantActiveProject(pid, res?.data?.active === true); })
+        .catch(() => { if (active) setGrantActiveProject(pid, false); });
+    });
     return () => { active = false; };
-  }, [pilotOwner]);
+  }, [pilotOwner, user?.id]);
 
   // Map shared project summaries to the same card shape as owned projects.
   const sharedMapped = useMemo(() => {
@@ -564,7 +570,7 @@ export default function ProjectsPage() {
     // filter, not a commercial status. It shows only the owner's projects
     // with an active sharing grant, regardless of their commercial status.
     if (statusFilter === SHARED_WITH_ARTCOUSTIC) {
-      items = owned.filter((p) => grantActive === true && String(p.id) === pilotProjectId());
+      items = owned.filter((p) => isGrantActive(p.id) && isPilotOwnerProject(user, p.id));
     } else {
       items = items.filter((p) => matchesStatus(p, statusFilter));
     }
@@ -587,7 +593,7 @@ export default function ProjectsPage() {
     }
 
     return items;
-  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived, grantActive]);
+  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived, grantVersion]);
 
   // Count projects per status_id (for archive-in-use warnings)
   const statusUsageCounts = useMemo(() => {
@@ -1332,7 +1338,7 @@ export default function ProjectsPage() {
                 ? [{ id: p.active_version_id, version_number: p.versionNumber, version_name: p.versionName }]
                 : null;
               // The Share control is shown only on the pilot owner's own pilot project card.
-              const canShare = pilotOwner && String(p.id) === pilotProjectId();
+              const canShare = isPilotOwnerProject(user, p.id);
               return (
               <ProjectCardPrototype
                 key={p.id}
