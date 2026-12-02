@@ -9,7 +9,7 @@
 
 import React, { useState, useCallback, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { pilotProjectId } from "@/components/state/sharedProjectStore";
+import { pilotProjectId, setGrantActive } from "@/components/state/sharedProjectStore";
 
 const BRAND = {
   accent: "#213428",
@@ -40,9 +40,12 @@ function ShareControlInner() {
   const checkStatus = useCallback(async () => {
     try {
       const res = await invokePilot("status");
-      setActive(res?.data?.active === true);
+      const active = res?.data?.active === true;
+      setActive(active);
+      setGrantActive(active);
     } catch {
       setActive(false);
+      setGrantActive(false);
     }
   }, []);
 
@@ -55,7 +58,9 @@ function ShareControlInner() {
     setError(null);
     try {
       const res = await invokePilot("grant");
-      setActive(res?.data?.active === true);
+      const active = res?.data?.active === true;
+      setActive(active);
+      setGrantActive(active);
     } catch (err) {
       setError(err?.response?.data?.error || "Failed to share.");
     } finally {
@@ -68,7 +73,9 @@ function ShareControlInner() {
     setError(null);
     try {
       const res = await invokePilot("revoke");
-      setActive(res?.data?.active === false || !res?.data?.active);
+      const active = res?.data?.active === false || !res?.data?.active;
+      setActive(active);
+      setGrantActive(active);
     } catch (err) {
       setError(err?.response?.data?.error || "Failed to revoke.");
     } finally {

@@ -1,5 +1,5 @@
 // pages/Projects.js — Stable, JS-only version (no external UI deps)
-import React, { useMemo, useRef, useState, useEffect } from "react";
+import React, { useMemo, useRef, useState, useEffect, useSyncExternalStore } from "react";
 import { SegmentBoundary } from "@/components/dev/SegmentBoundary";
 import { useProjectActions } from "@/components/state/project-session";
 import { base44 } from "@/api/base44Client";
@@ -28,6 +28,9 @@ import {
   isPilotRecipient,
   isPilotOwner,
   pilotProjectId,
+  getGrantActive,
+  subscribeGrantActive,
+  setGrantActive,
 } from "@/components/state/sharedProjectStore";
 
 // Build lookup maps from the shared label arrays
@@ -75,6 +78,11 @@ const STATUS_ALPHA = {
 // (those with no account_id). Distinct from null so "filter to admin-owned" is
 // not confused with "no filter".
 const ADMIN_OWNED = "__admin_owned__";
+
+// Sentinel for the "Shared with Artcoustic" status filter — a sharing-condition
+// filter, not a commercial project status. Distinct from real status IDs so it
+// never collides with a user-defined status.
+const SHARED_WITH_ARTCOUSTIC = "__shared_with_artcoustic__";
 
 function hexToRgba(hex, alpha) {
   const h = hex.replace("#", "");
@@ -177,6 +185,9 @@ export default function ProjectsPage() {
   const [sharedProjects, setSharedProjects] = useState([]);
   const pilotParticipant = isPilotRecipient(user);
   const pilotOwner = isPilotOwner(user);
+  // The pilot owner's active sharing grant, shared with ShareControl via the
+  // sharedProjectStore. Drives the "Shared with Artcoustic" status filter.
+  const grantActive = useSyncExternalStore(subscribeGrantActive, getGrantActive, getGrantActive);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
   // admin-owned projects (no account_id), so the two states are distinct.
@@ -453,6 +464,19 @@ export default function ProjectsPage() {
     return () => { active = false; };
   }, [pilotParticipant]);
 
+  // SHARE-01: check the pilot owner's sharing grant status on mount so the
+  // "Shared with Artcoustic" filter has the authoritative grant state. The
+  // ShareControl also updates this state when the owner grants or revokes.
+  useEffect(() => {
+    if (!pilotOwner) return;
+    let active = true;
+    base44.functions
+      .invoke("projectSharePilot", { action: "status", project_id: pilotProjectId() })
+      .then((res) => { if (active) setGrantActive(res?.data?.active === true); })
+      .catch(() => { if (active) setGrantActive(false); });
+    return () => { active = false; };
+  }, [pilotOwner]);
+
   // Map shared project summaries to the same card shape as owned projects.
   const sharedMapped = useMemo(() => {
     if (!pilotParticipant) return [];
@@ -536,8 +560,14 @@ export default function ProjectsPage() {
       items = [...owned, ...sharedMapped.filter((s) => !ownedIds.has(s.id))];
     }
 
-    // filter by status
-    items = items.filter((p) => matchesStatus(p, statusFilter));
+    // filter by status — "Shared with Artcoustic" is a sharing-condition
+    // filter, not a commercial status. It shows only the owner's projects
+    // with an active sharing grant, regardless of their commercial status.
+    if (statusFilter === SHARED_WITH_ARTCOUSTIC) {
+      items = owned.filter((p) => grantActive === true && String(p.id) === pilotProjectId());
+    } else {
+      items = items.filter((p) => matchesStatus(p, statusFilter));
+    }
 
     // search — project name only (case-insensitive, partial, trimmed)
     const term = (q || "").trim();
@@ -557,7 +587,7 @@ export default function ProjectsPage() {
     }
 
     return items;
-  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived]);
+  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived, grantActive]);
 
   // Count projects per status_id (for archive-in-use warnings)
   const statusUsageCounts = useMemo(() => {
@@ -1077,6 +1107,9 @@ export default function ProjectsPage() {
           }}
         >
           <option value="All Statuses">All Statuses</option>
+          {pilotOwner && (
+            <option value={SHARED_WITH_ARTCOUSTIC}>Shared with Artcoustic</option>
+          )}
           {activeStatuses.map((s) => (
             <option key={s.status_id} value={s.status_id}>
               {s.label}

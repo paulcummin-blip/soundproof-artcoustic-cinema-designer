@@ -177,3 +177,30 @@ export function subscribeSharedProjects(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+// --- Owner grant status (for the Projects page "Shared with Artcoustic" filter)
+// The pilot owner's active sharing grant, shared between ShareControl (which
+// checks/sets it) and the Projects page (which filters on it). null = unknown,
+// true = grant active, false = grant inactive/revoked.
+
+let grantActive = null;
+const grantListeners = new Set();
+
+export function getGrantActive() {
+  return grantActive;
+}
+
+export function setGrantActive(active) {
+  grantActive = active;
+  grantListeners.forEach((l) => l());
+}
+
+export function subscribeGrantActive(listener) {
+  grantListeners.add(listener);
+  return () => grantListeners.delete(listener);
+}
+
+export function resetGrantActive() {
+  grantActive = null;
+  grantListeners.forEach((l) => l());
+}

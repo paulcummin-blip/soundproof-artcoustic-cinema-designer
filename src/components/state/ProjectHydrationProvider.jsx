@@ -15,7 +15,7 @@ import { base44 } from "@/api/base44Client";
 import { readProjectRecord } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useAuth } from "@/lib/AuthContext";
-import { resetSharedListLoaded } from "@/components/state/sharedProjectStore";
+import { resetSharedListLoaded, resetGrantActive } from "@/components/state/sharedProjectStore";
 import {
   beginProjectHydration,
   setProjectIdentity,
@@ -38,6 +38,7 @@ export default function ProjectHydrationProvider({ children }) {
     const currentId = user?.id ?? null;
     if (currentId !== userIdRef.current) {
       resetSharedListLoaded();
+      resetGrantActive();
       userIdRef.current = currentId;
     }
   }, [user?.id]);
