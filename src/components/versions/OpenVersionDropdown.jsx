@@ -114,11 +114,15 @@ export default function OpenVersionDropdown({
   }, [open]);
 
   const navigateToDesigner = () => {
-    setActiveProjectId(projectId);
     const url = `/RoomDesigner?project=${encodeURIComponent(projectId)}`;
-    // The shared read cache is scoped to this authenticated app session.
-    if (readOnly) navigate(url);
-    else window.location.href = url;
+    if (readOnly) {
+      // Keep the read route explicit if the in-memory share summary is gone.
+      navigate(`${url}&shared=1`);
+      setActiveProjectId(projectId);
+      return;
+    }
+    setActiveProjectId(projectId);
+    window.location.href = url;
   };
 
   const handleSelect = async (version) => {
