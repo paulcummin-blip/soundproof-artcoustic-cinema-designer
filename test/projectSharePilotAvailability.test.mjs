@@ -6,10 +6,10 @@ register('./_mount-loader.mjs', import.meta.url);
 const { base44 } = await import('../src/test/mocks/base44ClientMock.mjs');
 const store = await import('../src/components/state/sharedProjectStore.js');
 
-const OWNER_ID = '6a830b2bf5c2a90e258e4ba5';
-const RECIPIENT_ID = '6b08826467dcc0a46e0305e5';
-const PROJECT_ID = '6b0f16007eeae8b7d6170648';
-const VERSION_ID = '6b0f160af23a09aa45629fe9';
+const OWNER_ID = '6b08826467dcc0a46e0305e5';
+const RECIPIENT_ID = '6a830b2bf5c2a90e258e4ba5';
+const PROJECT_ID = '6b0ff86fd92c4be615ed8710';
+const VERSION_ID = '6b0ff8d86845fe0870c707bb';
 
 function resetStore() {
   store.setSharedSummaries([]);
