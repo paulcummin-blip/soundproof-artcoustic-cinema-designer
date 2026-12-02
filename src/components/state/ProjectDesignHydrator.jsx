@@ -105,7 +105,9 @@ export default function ProjectDesignHydrator({ projectId }) {
 
     (async () => {
       try {
-        const project = await readProjectRecord(projectId);
+        // forceSharedRefresh: a shared project is always revalidated server-side
+        // on open, so a revoked grant cannot be bypassed by a stale cache entry.
+        const project = await readProjectRecord(projectId, { forceSharedRefresh: true });
         if (cancelled) return;
         if (!project) {
           failDesignHydration(projectId, "Project not found");

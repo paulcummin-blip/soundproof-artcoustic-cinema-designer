@@ -124,6 +124,11 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
           'metrics_total_minutes_used', 'metrics_reports_generated',
           'metrics_bass_simulations_run', 'metrics_exports',
           'last_age_reviewed_at', 'created_by_name',
+          // CHECK #3: the immutable Portal Dealer Account UUID and internal
+          // project notes are unnecessary for System Designer hydration or
+          // project-card display, and are stripped so the response does not
+          // expose unrelated account infrastructure or private dealer notes.
+          'dealer_account_id', 'notes',
         ];
         const safeProject = {};
         for (const [k, v] of Object.entries(project)) {

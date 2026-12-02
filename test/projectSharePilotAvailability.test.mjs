@@ -210,6 +210,9 @@ test('read_shared response strips commercial and administrative fields', async (
   assert.equal(Object.hasOwn(proj, 'metrics_session_count'), false);
   assert.equal(Object.hasOwn(proj, 'last_age_reviewed_at'), false);
   assert.equal(Object.hasOwn(proj, 'created_by_name'), false);
+  // CHECK #3: Portal Dealer Account UUID and internal notes are stripped
+  assert.equal(Object.hasOwn(proj, 'dealer_account_id'), false);
+  assert.equal(Object.hasOwn(proj, 'notes'), false);
   // Version: only identity + design_state
   const ver = data.version;
   assert.equal(ver.id, VERSION_ID);

@@ -10,6 +10,7 @@ import { REPORT_UPDATE_PARAM } from "@/components/report/reportActionIntent";
 
 import DocumentsAssetsControl from "@/components/roomdesigner/DocumentsAssetsControl";
 import DownloadsMenu from "@/components/roomdesigner/DownloadsMenu";
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import { useDocumentWorkflowStatus } from "@/components/documentWorkflow/useDocumentWorkflowStatus";
 
 export default function RoomDesignerHeader({
@@ -100,6 +101,12 @@ export default function RoomDesignerHeader({
   const isLoaded = loadState?.phase === "loaded";
   const hasError = loadState?.phase === "error";
 
+  // CHECK #4: A shared (read-only) project must not expose document generation,
+  // report creation, CAD downloads or proposal generation. These actions are
+  // hidden entirely, not merely disabled, so the recipient never sees a
+  // mutation control that would fail on a permission error.
+  const isReadOnly = effectiveProjectId ? isSharedProject(effectiveProjectId) : false;
+
   return (
     <header className="px-4 pt-2 pb-2 bg-white border-b border-[#DCDBD6] flex-shrink-0">
       {/* Row 1: Project identity + active version + save status + version switcher */}
@@ -113,7 +120,7 @@ export default function RoomDesignerHeader({
           versionApi={versionApi}
           autosaveStatus={autosaveStatus}
           onSaveProject={handleSaveProject}
-          disabled={!isLoaded}
+          disabled={!isLoaded || isReadOnly}
         />
       )}
 
@@ -122,8 +129,10 @@ export default function RoomDesignerHeader({
         <div className="py-3 text-xs text-[#8B8378]">Loading project…</div>
       )}
 
-      {/* Row 2: Documents & Assets (collapsible) + Downloads menu */}
-      {effectiveProjectId && (
+      {/* Row 2: Documents & Assets (collapsible) + Downloads menu.
+          Hidden entirely for shared read-only projects — no document
+          generation, report creation, proposal generation or CAD export. */}
+      {effectiveProjectId && !isReadOnly && (
         <div className="mt-2 flex items-start gap-3 flex-wrap">
           <DocumentsAssetsControl
             projectId={effectiveProjectId}

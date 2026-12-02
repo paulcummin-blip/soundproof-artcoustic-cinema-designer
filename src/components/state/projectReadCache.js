@@ -60,9 +60,22 @@ export function readProjectRecord(projectId, options) {
   // function instead of direct entity access (which is account-scoped by
   // RLS and would deny the recipient). The backend revalidates the grant,
   // participant, project identity and version on every call.
+  //
+  // CHECK #1: When forceSharedRefresh is true (the hydration/opening path),
+  // the sharedRecords cache is bypassed so a revoked grant is always caught
+  // server-side. The singleFlight deduplicates concurrent calls within the
+  // same render cycle, so only one backend round-trip happens per open.
   if (isSharedProject(id)) {
-    const cached = getSharedProjectRecord(id);
-    if (cached) return Promise.resolve(cached);
+    const force = options?.forceSharedRefresh === true;
+    if (!force) {
+      const cached = getSharedProjectRecord(id);
+      if (cached) return Promise.resolve(cached);
+    } else {
+      // Invalidate the cache entry and the single-flight slot so the
+      // backend call is guaranteed to run.
+      invalidateSharedRecord(id);
+      projectReads.delete(id);
+    }
     return singleFlight(projectReads, id, async () => {
       counters.Project += 1;
       readHistory.push({ entity: "Project", key: id });

@@ -14,6 +14,8 @@ import React, { useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
+import { useAuth } from "@/lib/AuthContext";
+import { resetSharedListLoaded } from "@/components/state/sharedProjectStore";
 import {
   beginProjectHydration,
   setProjectIdentity,
@@ -24,6 +26,21 @@ import {
 
 export default function ProjectHydrationProvider({ children }) {
   const activeProjectId = useActiveProjectId();
+  const { user } = useAuth();
+
+  // CHECK #2: Clear the shared-project context when the authenticated user
+  // changes (account switch, sign-out, or re-login as a different identity).
+  // This does not rely on a full page reload: the module-level sharedProjectStore
+  // is explicitly reset so a previous recipient's shared summaries and cached
+  // records can never bleed into a different user's session.
+  const userIdRef = React.useRef(user?.id ?? null);
+  useEffect(() => {
+    const currentId = user?.id ?? null;
+    if (currentId !== userIdRef.current) {
+      resetSharedListLoaded();
+      userIdRef.current = currentId;
+    }
+  }, [user?.id]);
 
   useEffect(() => {
     if (!activeProjectId) {
@@ -36,7 +53,9 @@ export default function ProjectHydrationProvider({ children }) {
 
     (async () => {
       try {
-        const project = await readProjectRecord(activeProjectId);
+        // forceSharedRefresh: a shared project is always revalidated server-side
+        // on open, so a revoked grant cannot be bypassed by a stale cache entry.
+        const project = await readProjectRecord(activeProjectId, { forceSharedRefresh: true });
         if (cancelled) return;
         if (!project) {
           markIdentityMissing(activeProjectId);

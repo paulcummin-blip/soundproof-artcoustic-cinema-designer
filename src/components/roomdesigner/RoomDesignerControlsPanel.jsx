@@ -6,6 +6,7 @@ import RP22CompliancePanel from "@/components/rp22/RP22CompliancePanel";
 import { buildLiveComplianceSummary } from "@/components/rp22/buildLiveComplianceSummary";
 import { useSharedBassResults } from "@/components/room/bass/bassResultsStore";
 import { publishLiveRp22Summary, clearLiveRp22Summary } from "@/components/state/designReviewHandoff";
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import { registerAssumedLevelHandler } from "@/components/state/assumedLevelStore";
 import OptionsPanel from "@/components/roomdesigner/OptionsPanel";
 import RoomDimensionReflowBanner from "@/components/room/RoomDimensionReflowBanner";
@@ -395,7 +396,10 @@ export default function RoomDesignerControlsPanel({
         {/* ── Bass Design Assistant — Stage 1 shell ──
             Recommendation-first Bass workspace. Primary bass workflow.
             Consumes existing shared authority only; does not change maths,
-            grading, or optimiser logic. */}
+            grading, or optimiser logic.
+            CHECK #4: hidden entirely for shared read-only projects — the ADI
+            bass optimiser is a mutation action that writes to the design. */}
+        {projectId && !isSharedProject(projectId) && (
         <CollapsiblePanel
           title="Subwoofer Design"
           icon={<Waves className="w-5 h-5" />}
@@ -424,6 +428,7 @@ export default function RoomDesignerControlsPanel({
             />
           </Suspense>
         </CollapsiblePanel>
+        )}
 
         <CollapsiblePanel
           title="Live RP22 Analysis"
