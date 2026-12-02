@@ -34,6 +34,17 @@ async function one(entity, query) {
     Object.entries(query).every(([key, value]) => rows[0][key] === value) ? rows[0] : null;
 }
 
+// Fetch all grant records matching a scope. Returns [] on error or no match.
+// Used by the grant/revoke path to detect duplicate grants from a concurrent
+// create race — one() returns null both for "no grant" and for "duplicate
+// grants", so the caller must distinguish those cases.
+async function findGrants(entities, scope) {
+  const rows = await entities.ProjectSharePilotGrant.filter(scope, '-created_date', 10);
+  return Array.isArray(rows) ? rows.filter(r =>
+    Object.entries(scope).every(([key, value]) => r[key] === value)
+  ) : [];
+}
+
 async function participant(entities, identity) {
   const user = await one(entities.User, { id: identity.user });
   if (user?.role !== 'user' || user.account_id !== identity.account || user.is_verified !== true ||
@@ -133,8 +144,10 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
       const projects = [];
       for (const pair of recipientPairs) {
         const scope = scopeFor(pair);
-        const grant = await one(entities.ProjectSharePilotGrant, scope);
-        if (!grant || grant.active !== true) continue;
+        const pairGrants = await findGrants(entities, scope);
+        if (pairGrants.length !== 1) continue;
+        const grant = pairGrants[0];
+        if (grant.active !== true) continue;
         if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) continue;
         const ownerAccount = await participant(entities, pair.owner);
         if (!ownerAccount) continue;
@@ -163,18 +176,26 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     const actingAccount = await participant(entities, identity);
     if (!actingAccount) return denied();
 
-    const grant = await one(entities.ProjectSharePilotGrant, scope);
+    const allGrants = await findGrants(entities, scope);
+    const grant = allGrants.length === 1 ? allGrants[0] : null;
+    const duplicateGrants = allGrants.length > 1;
 
-    // STATUS — return grant state (false if no grant exists yet).
+    // STATUS — return grant state. Duplicate grants read as inactive
+    // (fail-closed) so the owner sees "not shared" and can re-grant from
+    // a clean state after the duplicate is resolved.
     if (action === 'status') {
-      return reply(200, { active: grant?.active === true });
+      return reply(200, { active: duplicateGrants ? false : grant?.active === true });
     }
 
     // GRANT / REVOKE — toggle the grant. The dealer initiates sharing: if
     // no grant record exists yet, the grant action creates one (active=true,
     // generation=0). Revoke on a missing grant is a no-op returning false.
+    // Duplicate grants from a concurrent create race are resolved by keeping
+    // the newest and deleting the rest; the handler never creates a second
+    // grant when one already exists.
     if (action === 'grant' || action === 'revoke') {
       const active = action === 'grant';
+      if (duplicateGrants) return denied();
       if (!grant) {
         if (!active) return reply(200, { active: false });
         await entities.ProjectSharePilotGrant.create({
@@ -182,6 +203,15 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
           active: true,
           generation: 0,
         });
+        // Post-create duplicate guard: if a concurrent request also
+        // created a grant for this scope, remove the extra so exactly
+        // one remains.
+        const postCreate = await findGrants(entities, scope);
+        if (postCreate.length > 1) {
+          for (let i = 1; i < postCreate.length; i++) {
+            await entities.ProjectSharePilotGrant.delete(postCreate[i].id);
+          }
+        }
         return reply(200, { active: true });
       }
       if (typeof grant.active !== 'boolean' || !Number.isSafeInteger(grant.generation) ||
@@ -195,7 +225,9 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     }
 
     // OPEN / READ_SHARED — recipient actions requiring an active grant.
-    if (!grant || grant.active !== true) return denied();
+    // Duplicate grants are fail-closed: the recipient cannot open until the
+    // owner re-grants from a clean single-grant state.
+    if (!grant || grant.active !== true || duplicateGrants) return denied();
     if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
     const ownerAccount = await participant(entities, pair.owner);
     if (!ownerAccount) return denied();
