@@ -7,6 +7,8 @@ import ProjectIdentityLine from "@/components/projects/ProjectIdentityLine";
 import { dolbySystemLabel } from "@/shared/systemFormat";
 import AdminAccountBanner from "@/components/projects/AdminAccountBanner";
 import ProjectAssetsSection from "@/components/projectAssets/ProjectAssetsSection";
+import ShareControl from "@/components/projects/ShareControl";
+import SharedProjectBadge from "@/components/projects/SharedProjectBadge";
 
 // Refined prototype card — lighter, calmer, more architectural.
 // Only used for the "Bass Test" project to assess the design before rollout.
@@ -176,6 +178,15 @@ export default function ProjectCardPrototype({
   // (resolved from created_by_id). null for historic projects without verified
   // creator attribution — the banner then shows the account name alone.
   createdByName = null,
+  // SHARE-01 shared-project context. When isSharedRecipient is true, this card
+  // represents a project shared with the current user by another account; the
+  // card shows the originating dealer and a read-only badge, and hides
+  // ownership-management actions. originatingAccountName carries the verified
+  // dealer name from the grant-authorised list action. canShare is true only
+  // for the pilot owner's own pilot project card, enabling the Share control.
+  isSharedRecipient = false,
+  originatingAccountName = null,
+  canShare = false,
 }) {
   const prog = holdProgress[p.id] || 0;
 
@@ -346,7 +357,8 @@ export default function ProjectCardPrototype({
           </div>
         )}
 
-        {/* 5. Status — quieter pill */}
+        {/* 5. Status — quieter pill (hidden for shared recipients) */}
+        {!isSharedRecipient && (
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <select
             value={localStatus}
@@ -390,6 +402,7 @@ export default function ProjectCardPrototype({
             <span style={{ fontSize: 11, color: "#B23A3A" }}>{statusError}</span>
           )}
         </div>
+        )}
 
         {/* 6. Actions — two rows for breathing room */}
         <div
@@ -413,9 +426,11 @@ export default function ProjectCardPrototype({
             buttonColor={openBtnColor}
             arrowColor={openArrowColor}
             collisions={collisions}
+            readOnly={isSharedRecipient}
           />
 
-          {/* Row 2: Edit · Archive · Delete */}
+          {/* Row 2: Edit · Archive · Delete (hidden for shared recipients) */}
+          {!isSharedRecipient ? (
           <div style={{ display: "flex", gap: 8 }}>
             <button
               type="button"
@@ -545,11 +560,20 @@ export default function ProjectCardPrototype({
               />
             </button>
           </div>
+          ) : (
+            <SharedProjectBadge originatingAccount={originatingAccountName} />
+          )}
+
+          {/* SHARE-01: Share with Artcoustic control (owner's pilot project only).
+              Placed below Edit/Archive/Delete and above Project Assets. */}
+          {canShare && <ShareControl projectId={p.id} />}
         </div>
 
-        {/* Project Assets — available for all projects, populated from existing
-            stored records without migration or regeneration. */}
-        <ProjectAssetsSection projectId={p.id} projectName={p.name} compact project={p} />
+        {/* Project Assets — available for owned projects only. Shared
+            recipients cannot access project assets through RLS. */}
+        {!isSharedRecipient && (
+          <ProjectAssetsSection projectId={p.id} projectName={p.name} compact project={p} />
+        )}
       </div>
     </div>
   );

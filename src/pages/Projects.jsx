@@ -1,4 +1,3 @@
-import ProjectSharePilot from '@/components/projects/ProjectSharePilot';
 // pages/Projects.js — Stable, JS-only version (no external UI deps)
 import React, { useMemo, useRef, useState, useEffect } from "react";
 import { SegmentBoundary } from "@/components/dev/SegmentBoundary";
@@ -24,6 +23,12 @@ import {
   buildProjectEditPayload,
   refreshProjectIdentityAfterEdit,
 } from "@/components/projects/projectEditSync";
+import {
+  loadSharedSummaries,
+  isPilotParticipant,
+  isPilotOwner,
+  pilotProjectId,
+} from "@/components/state/sharedProjectStore";
 
 // Build lookup maps from the shared label arrays
 const dolbyLabelMap = Object.fromEntries(dolbyConfigs.map(c => [c.value, c.label]));
@@ -166,6 +171,12 @@ export default function ProjectsPage() {
   const [sortKey, setSortKey] = useState("recent");
   const [manageOpen, setManageOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  // SHARE-01 project-source filter: "all" = owned + shared, "my" = owned only,
+  // "shared" = shared only. Only pilot participants see the Shared with Me tab.
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [sharedProjects, setSharedProjects] = useState([]);
+  const pilotParticipant = isPilotParticipant(user);
+  const pilotOwner = isPilotOwner(user);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
   // admin-owned projects (no account_id), so the two states are distinct.
@@ -427,13 +438,73 @@ export default function ProjectsPage() {
     };
   }, [loadAllVersions]);
 
-  // Derived list
+  // SHARE-01: load shared project summaries for pilot recipients. The list
+  // action revalidates the grant server-side; an inactive or revoked grant
+  // returns an empty array. Only pilot participants see shared projects.
+  useEffect(() => {
+    if (!pilotParticipant) return;
+    let active = true;
+    loadSharedSummaries().then((summaries) => {
+      if (active) setSharedProjects(summaries || []);
+    });
+    return () => { active = false; };
+  }, [pilotParticipant]);
+
+  // Map shared project summaries to the same card shape as owned projects.
+  const sharedMapped = useMemo(() => {
+    if (!pilotParticipant) return [];
+    return (sharedProjects || []).map((s) => ({
+      id: s.id,
+      name: s.name || "Untitled Project",
+      client: s.client_name || "",
+      project_reference: s.project_reference || "",
+      dealer_name: null,
+      account_id: null,
+      account: null,
+      createdByName: null,
+      status: normalizeStatusId(s.project_status || "Prospective"),
+      active_version_id: s.active_version_id || null,
+      roomLength: s.room_length || null,
+      roomWidth: s.room_width || null,
+      roomHeight: s.room_height || null,
+      dolby_config: s.dolby_config || null,
+      subwooferInstances: s.subwooferInstances || null,
+      front_subs_cfg: s.front_subs_cfg || null,
+      rear_subs_cfg: s.rear_subs_cfg || null,
+      amplifier_power: null,
+      notes: "",
+      createdAt: Number.isFinite(new Date(s.created_date).getTime())
+        ? new Date(s.created_date).getTime()
+        : Date.now(),
+      lifecycleStatus: s.lifecycle_status || "Draft",
+      lastAgeReviewedAt: null,
+      documentWorkflow: "legacy",
+      spl_config: {},
+      p12_mode: null,
+      p12_level: null,
+      target_spl: s.target_spl ?? null,
+      lcrModel: null,
+      surroundModel: null,
+      heightModel: null,
+      subModel: null,
+      subCount: null,
+      screenSizeInches: s.screen_size || null,
+      seats: null,
+      isSharedRecipient: true,
+      originatingAccountName: s.originating_account || null,
+      versionNumber: s.version_number || 1,
+      versionName: s.version_name || "V1",
+    }));
+  }, [sharedProjects, pilotParticipant]);
+
+  // Derived list — merges owned and shared projects based on the
+  // source filter (all / my / shared).
   const list = useMemo(() => {
-    let items = projects.slice();
+    let owned = projects.slice();
 
     // filter — archived projects are excluded from the active list
     // unless the user explicitly toggles "Show Archived"
-    items = items.filter((p) => {
+    owned = owned.filter((p) => {
       const isArchived = p.lifecycleStatus === "Archived";
       return showArchived ? isArchived : !isArchived;
     });
@@ -441,11 +512,23 @@ export default function ProjectsPage() {
     // Master-Admin-only account filter — uses the account ID, never the
     // displayed name. ADMIN_OWNED matches projects with no account_id.
     if (selectedAccountId) {
-      items = items.filter((p) =>
+      owned = owned.filter((p) =>
         selectedAccountId === ADMIN_OWNED
           ? !p.account_id
           : p.account_id === selectedAccountId
       );
+    }
+
+    // Merge owned and shared based on the source filter.
+    let items;
+    if (sourceFilter === "shared") {
+      items = sharedMapped.slice();
+    } else if (sourceFilter === "my") {
+      items = owned;
+    } else {
+      // "all" — owned first, then shared (deduplicated by id)
+      const ownedIds = new Set(owned.map((p) => p.id));
+      items = [...owned, ...sharedMapped.filter((s) => !ownedIds.has(s.id))];
     }
 
     // filter by status
@@ -469,7 +552,7 @@ export default function ProjectsPage() {
     }
 
     return items;
-  }, [projects, q, statusFilter, sortKey, selectedAccountId]);
+  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived]);
 
   // Count projects per status_id (for archive-in-use warnings)
   const statusUsageCounts = useMemo(() => {
@@ -923,6 +1006,39 @@ export default function ProjectsPage() {
           promoMessage={promoMessage}
           promoEndsAt={promoEndsAt}
         />
+
+        {/* SHARE-01 project-source filter tabs */}
+        {pilotParticipant && (
+          <div style={{ display: "flex", gap: 0, marginTop: 14, borderBottom: `1px solid ${BRAND.border}` }}>
+            {[
+              { key: "all", label: "All Projects" },
+              { key: "my", label: "My Projects" },
+              { key: "shared", label: "Shared with Me" },
+            ].map((tab) => {
+              const isActiveTab = sourceFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setSourceFilter(tab.key)}
+                  style={{
+                    padding: "8px 16px",
+                    border: "none",
+                    borderBottom: isActiveTab ? `2px solid ${BRAND.btn}` : "2px solid transparent",
+                    background: "transparent",
+                    color: isActiveTab ? BRAND.btn : BRAND.subtext,
+                    fontSize: 14,
+                    fontWeight: isActiveTab ? 600 : 500,
+                    cursor: "pointer",
+                    fontFamily: "'Didact Gothic', 'Century Gothic', sans-serif",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Controls */}
@@ -1132,7 +1248,11 @@ export default function ProjectsPage() {
             fontSize: 16,
           }}
         >
-          No projects yet. Create one to begin.
+          {sourceFilter === "shared"
+            ? "No projects have been shared with you."
+            : sourceFilter === "my" && pilotParticipant
+              ? "You have no projects of your own yet. Create one to begin."
+              : "No projects yet. Create one to begin."}
           <div style={{ marginTop: 12 }}>
             <button
               type="button"
@@ -1162,10 +1282,19 @@ export default function ProjectsPage() {
             }}
           >
             {list.map((p) => {
+              const isShared = !!p.isSharedRecipient;
               const ownerKey =
                 p.account_id && String(p.account_id).trim()
                   ? p.account_id
                   : ADMIN_OWNED;
+              // For shared projects, provide a single-item version list so the
+              // OpenVersionDropdown shows the active version. Version switching
+              // and creation are disabled (read-only).
+              const sharedVersions = isShared && p.active_version_id
+                ? [{ id: p.active_version_id, version_number: p.versionNumber || 1, version_name: p.versionName || "V1" }]
+                : null;
+              // The Share control is shown only on the pilot owner's own pilot project card.
+              const canShare = pilotOwner && String(p.id) === pilotProjectId();
               return (
               <ProjectCardPrototype
                 key={p.id}
@@ -1182,26 +1311,27 @@ export default function ProjectsPage() {
                 cancelHoldDelete={cancelHoldDelete}
                 holdProgress={holdProgress}
                 setProjects={setProjects}
-                versions={versionsByProject[p.id]}
-                collisions={collisionsByProject[p.id]}
+                versions={isShared ? sharedVersions : versionsByProject[p.id]}
+                collisions={isShared ? [] : collisionsByProject[p.id]}
                 activeVersionId={p.active_version_id}
-                onSwitchVersion={switchVersion}
-                onCreateVersion={createVersion}
-                versionsLoading={versionsLoading}
+                onSwitchVersion={isShared ? null : switchVersion}
+                onCreateVersion={isShared ? null : createVersion}
+                versionsLoading={isShared ? false : versionsLoading}
                 accountInteractive={isMasterAdmin}
                 accountSelected={isMasterAdmin && selectedAccountId === ownerKey}
                 onToggleAccountFilter={
                   isMasterAdmin ? () => handleToggleAccountFilter(p) : null
                 }
                 createdByName={p.createdByName}
+                isSharedRecipient={isShared}
+                originatingAccountName={p.originatingAccountName}
+                canShare={canShare}
               />
               );
             })}
           </div>
         </SegmentBoundary>
       )}
-
-      <ProjectSharePilot user={user} />
 
       {/* Canonical New / Edit Project Dialog */}
       <NewProjectDialog

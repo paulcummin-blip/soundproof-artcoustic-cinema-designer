@@ -54,6 +54,7 @@ import { useFrontWideZones } from "@/components/hooks/useFrontWideZones";
 import { useAnalysisSpeakers } from "@/components/hooks/useAnalysisSpeakers";
 import { useAllSeatSplMetrics } from "@/components/hooks/useAllSeatSplMetrics";
 import { useProjectLoader } from "@/components/hooks/useProjectLoader";
+import SharedProjectReadOnlyBanner from "@/components/roomdesigner/SharedProjectReadOnlyBanner";
 import { useSpeakerSystemStore } from "@/components/hooks/useSpeakerSystemStore";
 import { useSpeakerReconciliation } from "@/components/hooks/useSpeakerReconciliation";
 import { useSeatingRebuild } from "@/components/hooks/useSeatingRebuild";
@@ -2091,6 +2092,7 @@ function RoomDesignerWithState() {
 
   return (
     <>
+      <SharedProjectReadOnlyBanner />
       <ResetDesignerDialog
         open={showResetConfirm}
         onOpenChange={setShowResetConfirm}

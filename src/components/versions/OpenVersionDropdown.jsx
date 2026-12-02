@@ -54,6 +54,9 @@ export default function OpenVersionDropdown({
   // Same-slot groups that could not be resolved: both records are kept and
   // listed, and the slot is flagged here for review.
   collisions = [],
+  // SHARE-01: when true, the version menu shows existing versions only and
+  // hides the "New Design Option" creation control (shared read-only projects).
+  readOnly = false,
 }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -128,7 +131,7 @@ export default function OpenVersionDropdown({
   };
 
   const handleCreateNew = async () => {
-    if (!VERSION_CREATION_ENABLED) return;
+    if (!VERSION_CREATION_ENABLED || !onCreateVersion || readOnly) return;
     setCreateError(null);
 
     if (!canCreateVersion) {
@@ -247,11 +250,11 @@ export default function OpenVersionDropdown({
 
           <VersionCollisionNotice collisions={collisions} className="m-2" />
 
-          {/* Divider before create action */}
-          <div style={{ borderTop: `1px solid ${BRAND.border}` }} />
+          {/* Divider before create action (hidden for read-only shared projects) */}
+          {!readOnly && <div style={{ borderTop: `1px solid ${BRAND.border}` }} />}
 
           {/* Max-versions message (shown inline when all 5 slots are full) */}
-          {createError && (
+          {!readOnly && createError && (
             <div
               className="flex items-start gap-2 px-3 py-2 text-xs"
               style={{ color: BRAND.danger, background: BRAND.dangerBg }}
@@ -261,7 +264,8 @@ export default function OpenVersionDropdown({
             </div>
           )}
 
-          {/* New Design Option */}
+          {/* New Design Option (hidden for read-only shared projects) */}
+          {!readOnly && (
           <button
             onClick={handleCreateNew}
             disabled={!VERSION_CREATION_ENABLED || creating || !canCreateVersion}
@@ -285,6 +289,7 @@ export default function OpenVersionDropdown({
               </span>
             )}
           </button>
+          )}
         </div>,
         document.body
       )}

@@ -5,6 +5,7 @@ import { Project } from "@/entities/Project";
 import { DESIGN_CONFLICT, createSaveBaseline, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord, readProjectVersionRecord, invalidateProjectRead } from "@/components/state/projectReadCache";
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import { mergeProjectAndVersion, buildDesignState, buildSharedUpdate } from "@/lib/versionAuthority";
 import { manualSizeFromPersisted } from "@/components/models/screen/manualScreenConfig";
 import { serializeProject } from "@/components/utils/serializeProject";
@@ -370,7 +371,7 @@ appState, // Pass appState directly for setters
       // A version read failure is handled by the outer load-error boundary;
       // it must never become a successful legacy/default design load.
       {
-        if (!p?.active_version_id) {
+        if (!p?.active_version_id && !isSharedProject(id)) {
           const migRes = await base44.functions.invoke('migrateProjectVersions', { project_id: id });
           if (migRes?.data?.version_id) {
             if (migRes.data.migrated === true) createdMigrationVersionId = migRes.data.version_id;
@@ -686,6 +687,14 @@ appState, // Pass appState directly for setters
     if (!effectiveProjectId) {
       // No project — the page shell should have redirected to Projects.
       // Defensive guard: do not touch the backend without a project identity.
+      setAutosaveStatus("idle");
+      return;
+    }
+
+    // SHARE-01: shared projects are read-only. Disable autosave entirely so
+    // the recipient's viewing never modifies the originating dealer's
+    // persisted design, active version, or project status.
+    if (isSharedProject(effectiveProjectId)) {
       setAutosaveStatus("idle");
       return;
     }
@@ -1150,6 +1159,9 @@ appState, // Pass appState directly for setters
     const projectId = activeProjectId || projectIdState;
     const versionId = appState?.activeVersionId;
     if (!projectId || !versionId || loadState.phase !== "loaded") return;
+    // SHARE-01: shared projects are read-only — do not register persistence
+    // callbacks that would write to the originating dealer's records.
+    if (isSharedProject(projectId)) return;
     return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}) => {
       const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
       if (!bucket) throw new Error("The save owner is not ready.");

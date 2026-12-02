@@ -6,6 +6,15 @@
  * mounts and route transitions from multiplying entity reads.
  */
 import { base44 } from "@/api/base44Client";
+import {
+  isSharedProject,
+  isSharedVersion,
+  getSharedProjectRecord,
+  getSharedVersionRecord,
+  getSharedProjectIdByVersion,
+  fetchSharedRecord,
+  invalidateSharedRecord,
+} from "@/components/state/sharedProjectStore";
 
 const projectReads = new Map();
 const versionReads = new Map();
@@ -47,6 +56,21 @@ function singleFlight(map, key, loader, { force = false } = {}) {
 
 export function readProjectRecord(projectId, options) {
   const id = normalise(projectId);
+  // Shared-project read path: route through the grant-authorised backend
+  // function instead of direct entity access (which is account-scoped by
+  // RLS and would deny the recipient). The backend revalidates the grant,
+  // participant, project identity and version on every call.
+  if (isSharedProject(id)) {
+    const cached = getSharedProjectRecord(id);
+    if (cached) return Promise.resolve(cached);
+    return singleFlight(projectReads, id, async () => {
+      counters.Project += 1;
+      readHistory.push({ entity: "Project", key: id });
+      publishCounters();
+      await fetchSharedRecord(id);
+      return getSharedProjectRecord(id);
+    }, options);
+  }
   return singleFlight(projectReads, id, async () => {
     counters.Project += 1;
     readHistory.push({ entity: "Project", key: id });
@@ -58,6 +82,23 @@ export function readProjectRecord(projectId, options) {
 
 export function readProjectVersionRecord(versionId, options) {
   const id = normalise(versionId);
+  // Shared-version read path: return the cached version from the shared
+  // record (loaded alongside the project via read_shared). If the version
+  // is shared but not yet cached, trigger the full shared record fetch.
+  if (isSharedVersion(id)) {
+    const cached = getSharedVersionRecord(id);
+    if (cached) return Promise.resolve(cached);
+    const pid = getSharedProjectIdByVersion(id);
+    if (pid) {
+      return singleFlight(versionReads, id, async () => {
+        counters.ProjectVersion += 1;
+        readHistory.push({ entity: "ProjectVersion", key: id });
+        publishCounters();
+        await fetchSharedRecord(pid);
+        return getSharedVersionRecord(id);
+      }, options);
+    }
+  }
   return singleFlight(versionReads, id, async () => {
     counters.ProjectVersion += 1;
     readHistory.push({ entity: "ProjectVersion", key: id });
@@ -91,6 +132,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
 
 export function invalidateProjectRead(projectId) {
   projectReads.delete(normalise(projectId));
+  if (isSharedProject(projectId)) invalidateSharedRecord(projectId);
 }
 
 export function invalidateProjectVersionRead(versionId) {

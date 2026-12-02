@@ -20,7 +20,7 @@ const scope = {
   recipient_account_id: recipient.account,
   recipient_user_id: recipient.user,
 };
-const actions = { grant: owner, revoke: owner, status: owner, list: recipient, open: recipient };
+const actions = { grant: owner, revoke: owner, status: owner, list: recipient, open: recipient, read_shared: recipient };
 const reply = (status, data) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 async function one(entity, query) {
   const rows = await entity.filter(query, '-created_date', 2);
@@ -63,14 +63,53 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
       if (body.action === 'status') return reply(200, { active: grant.active });
       if (body.action === 'list' && !grant.active) return reply(200, { projects: [] });
       if (body.action === 'open' && !grant.active) return denied();
+      if (body.action === 'read_shared' && !grant.active) return denied();
       const version = await one(entities.ProjectVersion, { id: versionId, project_id: projectId, account_id: owner.account });
       if (!version) return denied();
-      if (body.action === 'open' || body.action === 'list') {
+      if (body.action === 'open' || body.action === 'list' || body.action === 'read_shared') {
         const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
         if (!current) return denied();
-        const summary = { id: project.id, name: project.name, originating_account: ownerAccount.name, active_version_id: version.id, read_only: true };
-        return body.action === 'list' ? reply(200, { projects: [summary] }) :
-          reply(200, { project: summary, version: { id: version.id, name: version.version_name, number: version.version_number }, design: projectDesign(project, version) });
+        // The list summary carries enough of the persisted Project fields for the
+        // Projects grid card (name, client, status, design config) plus the
+        // originating dealer name and read-only flag. The full persisted record
+        // is returned only by read_shared when the System Designer is opened.
+        const summary = {
+          id: project.id,
+          name: project.name,
+          client_name: project.client_name || null,
+          project_reference: project.project_reference || null,
+          project_status: project.project_status || 'Prospective',
+          dolby_config: project.dolby_config || null,
+          room_length: project.room_length || null,
+          room_width: project.room_width || null,
+          room_height: project.room_height || null,
+          screen_size: project.screen_size || null,
+          subwooferInstances: Array.isArray(project.subwooferInstances) ? project.subwooferInstances : null,
+          front_subs_cfg: project.front_subs_cfg || null,
+          rear_subs_cfg: project.rear_subs_cfg || null,
+          target_spl: project.target_spl ?? null,
+          created_date: project.created_date || null,
+          lifecycle_status: project.lifecycle_status || 'Draft',
+          originating_account: ownerAccount.name,
+          active_version_id: version.id,
+          version_number: version.version_number || 1,
+          version_name: version.version_name || 'V1',
+          read_only: true,
+        };
+        if (body.action === 'list') return reply(200, { projects: [summary] });
+        if (body.action === 'open') {
+          return reply(200, { project: summary, version: { id: version.id, name: version.version_name, number: version.version_number }, design: projectDesign(project, version) });
+        }
+        // read_shared — return the full persisted Project and ProjectVersion
+        // records so the recipient's normal System Designer hydration path
+        // (projectReadCache → ProjectDesignHydrator → useProjectLoader) receives
+        // the authoritative saved design, not a simplified approximation. The
+        // grant, participant, project identity and authorised version are
+        // revalidated above and via the conditional grant read. Only persisted
+        // design and identity fields travel in the response; no unrelated
+        // account records, private files or unrestricted entity access are
+        // exposed.
+        return reply(200, { project, version });
       }
     }
     const active = body.action === 'grant';
