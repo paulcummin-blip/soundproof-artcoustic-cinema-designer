@@ -24,7 +24,30 @@
       "type": "boolean"
     },
     "generation": {
-      "type": "integer"
+      "type": "integer",
+      "description": "Existing CAS counter for the grant/revoke toggle. Incremented on each active-state transition."
+    },
+    "revision": {
+      "type": "integer",
+      "default": 0,
+      "description": "SHARE-02 editing-control CAS counter. Incremented on every editing transition (acquire, release, renew, admit, settle, revoke). Used by the editingAuthority compareAndSet adapter."
+    },
+    "fence": {
+      "type": "integer",
+      "default": 0,
+      "description": "Monotonically increasing editing fence. Incremented on each successful acquire so a stale session's fence never matches the current holder."
+    },
+    "holder": {
+      "type": "object",
+      "nullable": true,
+      "description": "Current exclusive editing holder: { actor, session, fence, expiresAt }. Null when no one is editing.",
+      "properties": {}
+    },
+    "pending": {
+      "type": "object",
+      "nullable": true,
+      "description": "Admitted save operation awaiting settlement: { id, actor, fence, admittedAt, plan }. Set by admit, cleared by settle. A non-null pending blocks new acquires and releases until the save is confirmed settled.",
+      "properties": {}
     }
   },
   "required": [

@@ -1,0 +1,380 @@
+import assert from 'node:assert/strict';
+import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
+
+// ── Mock entity store ──────────────────────────────────────────────────────
+// A lightweight in-memory store that mimics the Base44 service-role entity API:
+// filter, create, update, updateMany. Each entity is a Map keyed by id.
+
+function createStore() {
+  function makeEntity() {
+    const rows = new Map();
+    const api = {
+      async filter(query, _sort, _limit) {
+        const result = [];
+        for (const row of rows.values()) {
+          if (Object.entries(query).every(([k, v]) => {
+            if (v && typeof v === 'object' && v.$ne !== undefined) return row[k] !== v.$ne;
+            if (v && typeof v === 'object' && v.$gt !== undefined) {
+              const rv = row[k];
+              return rv != null && String(rv) > String(v.$gt);
+            }
+            if (v && typeof v === 'object' && v.$in !== undefined) return v.$in.includes(row[k]);
+            return row[k] === v;
+          })) result.push(row);
+        }
+        return result;
+      },
+      async create(data) {
+        const id = data.id || `rec-${rows.size + 1}-${Math.random().toString(36).slice(2, 8)}`;
+        const now = new Date().toISOString();
+        const row = { ...data, id, created_date: now, updated_date: now };
+        rows.set(id, row);
+        return row;
+      },
+      async update(id, patch) {
+        const row = rows.get(id);
+        if (!row) throw new Error('not found');
+        const updated = { ...row, ...patch, updated_date: new Date().toISOString() };
+        rows.set(id, updated);
+        return updated;
+      },
+      async updateMany(query, op) {
+        let count = 0;
+        for (const [id, row] of rows.entries()) {
+          if (Object.entries(query).every(([k, v]) => row[k] === v)) {
+            const updated = { ...row, ...op.$set, updated_date: new Date().toISOString() };
+            // revision should increment, not be overwritten by $set if both present
+            if (op.$set.revision !== undefined) updated.revision = op.$set.revision;
+            rows.set(id, updated);
+            count++;
+          }
+        }
+        return { updated: count };
+      },
+    };
+    return { api, rows };
+  }
+
+  const grant = makeEntity();
+  const project = makeEntity();
+  const version = makeEntity();
+  const account = makeEntity();
+  const membership = makeEntity();
+  const user = makeEntity();
+  const systemConfig = makeEntity();
+
+  return {
+    ProjectSharePilotGrant: grant.api,
+    Project: project.api,
+    ProjectVersion: version.api,
+    Account: account.api,
+    AccountMembership: membership.api,
+    User: user.api,
+    SystemConfig: systemConfig.api,
+    _stores: { grant, project, version, account, membership, user, systemConfig },
+  };
+}
+
+// ── Shared pilot-pair fixtures ──────────────────────────────────────────────
+// These must match the hardcoded PILOT_PAIRS in handler.js (pair 0 = SHARE-01).
+const PAIR = {
+  projectId: '6b0ff86fd92c4be615ed8710',
+  versionId: '6b0ff8d86845fe0870c707bb',
+  owner: { user: '6b08826467dcc0a46e0305e5', account: '6afec9e83b4359ee843e1b36', membership: '6b06e1a3961ff1a3933ccdbf' },
+  recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
+};
+
+function makeSession(userId) {
+  return { id: userId, role: 'user', email: `${userId}@test`, account_id: userId === PAIR.owner.user ? PAIR.owner.account : PAIR.recipient.account };
+}
+
+function makeRequest(body) {
+  return new Request('https://app/functions/projectSharePilot', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function setupStore(entities) {
+  // SystemConfig with pilot enabled
+  await entities.SystemConfig.create({ id: 'cfg-1', share_pilot_enabled: true, share03_creation_claimed: true });
+
+  // Owner account + membership + user
+  await entities.Account.create({ id: PAIR.owner.account, name: 'Cinema Rooms', status: 'active', soundproof_eligible: true, account_type: 'dealer', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: new Date(Date.now() + 86400000).toISOString() });
+  await entities.User.create({ id: PAIR.owner.user, role: 'user', account_id: PAIR.owner.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
+  await entities.AccountMembership.create({ id: PAIR.owner.membership, user_id: PAIR.owner.user, account_id: PAIR.owner.account, email: 'owner@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
+
+  // Recipient account + membership + user
+  await entities.Account.create({ id: PAIR.recipient.account, name: 'Artcoustic', status: 'active', soundproof_eligible: true, account_type: 'dealer', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: new Date(Date.now() + 86400000).toISOString() });
+  await entities.User.create({ id: PAIR.recipient.user, role: 'user', account_id: PAIR.recipient.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
+  await entities.AccountMembership.create({ id: PAIR.recipient.membership, user_id: PAIR.recipient.user, account_id: PAIR.recipient.account, email: 'recip@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
+
+  // Project + version
+  await entities.Project.create({ id: PAIR.projectId, name: 'James Ellaway', account_id: PAIR.owner.account, active_version_id: PAIR.versionId, status: 'active', dolby_config: '5.1.4', room_length: 5, room_width: 4 });
+  await entities.ProjectVersion.create({ id: PAIR.versionId, project_id: PAIR.projectId, account_id: PAIR.owner.account, version_number: 1, version_name: 'V1', design_state: { subwooferInstances: [] } });
+}
+
+async function createGrant(entities) {
+  // Create the grant record directly in the mock store. The handler's grant
+  // action has a pair-1-only creation guard, so we bypass it by inserting the
+  // record directly. This tests the editing actions independently.
+  const scope = {
+    project_id: PAIR.projectId,
+    version_id: PAIR.versionId,
+    owner_account_id: PAIR.owner.account,
+    owner_user_id: PAIR.owner.user,
+    recipient_account_id: PAIR.recipient.account,
+    recipient_user_id: PAIR.recipient.user,
+  };
+  await entities.ProjectSharePilotGrant.create({
+    ...scope, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
+  });
+}
+
+// ── Tests ────────────────────────────────────────────────────────────────────
+
+let passed = 0;
+let failed = 0;
+async function test(name, fn) {
+  try { await fn(); passed++; console.log(`  ✓ ${name}`); }
+  catch (err) { failed++; console.error(`  ✗ ${name}: ${err.message}`); throw err; }
+}
+
+async function run() {
+  // TEST 1: Owner can acquire exclusive editing control
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const res = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200, `acquire should return 200, got ${res.status}: ${JSON.stringify(body)}`);
+    assert.equal(body.acquired, true);
+    assert.equal(typeof body.fence, 'number');
+    assert.ok(body.expiresAt, 'acquire should return an expiresAt');
+    console.log('  TEST 1 PASSED: owner acquires exclusive editing control');
+  }
+
+  // TEST 2: Second user gets IN_USE when project is already being edited
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    // Owner acquires first
+    await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    // Recipient tries to acquire
+    const res = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 409);
+    assert.equal(body.error, 'IN_USE');
+    assert.ok(body.holder, 'IN_USE response should include current holder');
+    console.log('  TEST 2 PASSED: second editor gets IN_USE when project is being edited');
+  }
+
+  // TEST 3: Holder can release editing control
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const acqRes = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const acqBody = await acqRes.json();
+    const fence = acqBody.fence;
+    const res = await handlePilot(makeRequest({ action: 'release', project_id: PAIR.projectId, session: 'sess-A', fence }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.released, true);
+    // After release, a new acquire should succeed
+    const acq2 = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    assert.equal(acq2.status, 200);
+    console.log('  TEST 3 PASSED: holder releases editing control, new editor can acquire');
+  }
+
+  // TEST 4: Authorised save through editing control succeeds and persists
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const acqRes = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const acqBody = await acqRes.json();
+    const fence = acqBody.fence;
+    // Read current version updated_date
+    const version = entities._stores.version.rows.get(PAIR.versionId);
+    const res = await handlePilot(makeRequest({
+      action: 'save', project_id: PAIR.projectId, session: 'sess-A', fence,
+      save_id: 'save-1',
+      changes: { design_state: { subwooferInstances: [{ id: 'sub1', model: 'sub3-12' }] } },
+      revision: version.updated_date,
+    }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200, `save should return 200, got ${res.status}: ${JSON.stringify(body)}`);
+    assert.equal(body.saved, true);
+    assert.equal(body.save_id, 'save-1');
+    // Verify the design_state was actually written
+    const updatedVersion = entities._stores.version.rows.get(PAIR.versionId);
+    assert.ok(updatedVersion.design_state.subwooferInstances.find(s => s.id === 'sub1'), 'design_state should contain the new subwoofer');
+    // Verify attribution was stamped
+    assert.equal(updatedVersion.design_state._sharedEditBy, PAIR.recipient.user, 'attribution should be stamped in design_state');
+    console.log('  TEST 4 PASSED: authorised save persists design_state and stamps attribution');
+  }
+
+  // TEST 5: Save without editing control (no acquire) is denied
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const res = await handlePilot(makeRequest({
+      action: 'save', project_id: PAIR.projectId, session: 'sess-A', fence: 0,
+      save_id: 'save-1', changes: { design_state: { test: true } }, revision: null,
+    }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    assert.equal(res.status, 403, 'save without acquire should be denied');
+    console.log('  TEST 5 PASSED: save without editing control is denied');
+  }
+
+  // TEST 6: holder reports current editing state
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    // Before acquire: holder is null
+    const res0 = await handlePilot(makeRequest({ action: 'holder', project_id: PAIR.projectId }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const body0 = await res0.json();
+    assert.equal(res0.status, 200);
+    assert.equal(body0.holder, null);
+    // After acquire: holder shows the actor
+    await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const res1 = await handlePilot(makeRequest({ action: 'holder', project_id: PAIR.projectId }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const body1 = await res1.json();
+    assert.equal(res1.status, 200);
+    assert.ok(body1.holder, 'holder should be present after acquire');
+    assert.equal(body1.holder.actor, PAIR.owner.user);
+    console.log('  TEST 6 PASSED: holder reports current editing state');
+  }
+
+  // TEST 7: Owner can revoke, which deactivates editing and sharing
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    // Acquire first
+    await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    // Owner revokes
+    const res = await handlePilot(makeRequest({ action: 'revoke', project_id: PAIR.projectId }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.active, false);
+    // After revoke, acquire should be denied
+    const acq = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-C' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    assert.equal(acq.status, 403);
+    console.log('  TEST 7 PASSED: owner revoke deactivates editing and sharing');
+  }
+
+  // TEST 8: Stale revision is rejected
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const acqRes = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const fence = (await acqRes.json()).fence;
+    // Send a deliberately wrong revision
+    const res = await handlePilot(makeRequest({
+      action: 'save', project_id: PAIR.projectId, session: 'sess-A', fence,
+      save_id: 'save-stale',
+      changes: { design_state: { test: true } },
+      revision: '2000-01-01T00:00:00.000Z', // very old
+    }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.error, 'STALE_REVISION');
+    console.log('  TEST 8 PASSED: stale revision is rejected before admission');
+  }
+
+  // TEST 9: Renew extends the lease
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const acqRes = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-A' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const acqBody = await acqRes.json();
+    const fence = acqBody.fence;
+    const res = await handlePilot(makeRequest({ action: 'renew', project_id: PAIR.projectId, session: 'sess-A', fence }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.renewed, true);
+    assert.ok(body.expiresAt >= acqBody.expiresAt, 'renewed expiresAt should be at least as late as acquired');
+    console.log('  TEST 9 PASSED: renew extends the editing lease');
+  }
+
+  // TEST 10: Existing read_shared still works (no regression)
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const res = await handlePilot(makeRequest({ action: 'read_shared', project_id: PAIR.projectId }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.project.id, PAIR.projectId);
+    assert.equal(body.version.id, PAIR.versionId);
+    console.log('  TEST 10 PASSED: existing read_shared still works');
+  }
+
+  // TEST 11: Existing list still works (no regression)
+  {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const res = await handlePilot(makeRequest({ action: 'list' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.projects.length, 1);
+    assert.equal(body.projects[0].id, PAIR.projectId);
+    console.log('  TEST 11 PASSED: existing list still works');
+  }
+
+  console.log(`\n${passed}/${passed + failed} tests passed`);
+  if (failed > 0) process.exit(1);
+}
+
+run().catch((err) => { console.error(err); process.exit(1); });

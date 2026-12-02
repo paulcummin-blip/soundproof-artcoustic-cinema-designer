@@ -1,4 +1,6 @@
 import { projectDesign } from './design.js';
+import { editingAuthority } from './editingAuthority.mjs';
+import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 
 // Each pilot pair is independently authorised with its own project, version,
 // owner and recipient. The handler matches the incoming project_id to the
@@ -24,7 +26,139 @@ const PILOT_PAIRS = [
 
 const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status']);
 const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared']);
-const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS]);
+const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
+const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS, ...EDITING_ACTIONS]);
+
+const EDITING_LEASE_MS = 30_000;
+
+// ── SHARE-02 editing-control adapters ──────────────────────────────────────
+// The editingAuthority and saveWithEditingControl modules are pure logic; the
+// server supplies the persistence adapters below. All conditional writes use a
+// single-record conditional updateMany whose query names the grant id and the
+// expected revision, which the platform rechecks at write time.
+
+// Map a DB grant record to the editing-authority grant shape.
+function grantState(record) {
+  return {
+    id: record.id,
+    revision: Number.isInteger(record.revision) ? record.revision : 0,
+    owner: record.owner_user_id,
+    recipient: record.recipient_user_id,
+    active: record.active === true,
+    holder: record.holder || null,
+    pending: record.pending || null,
+    fence: Number.isInteger(record.fence) ? record.fence : 0,
+  };
+}
+
+// compareAndSet: single-record conditional updateMany on the grant. Returns
+// true only when exactly one row matched the expected revision.
+async function compareAndSet(entities, grantId, expectedRevision, next) {
+  try {
+    const result = await entities.ProjectSharePilotGrant.updateMany(
+      { id: grantId, revision: expectedRevision },
+      { $set: {
+        revision: next.revision,
+        holder: next.holder ?? null,
+        pending: next.pending ?? null,
+        fence: next.fence,
+        active: next.active,
+      } },
+    );
+    return result?.updated === 1;
+  } catch {
+    return false;
+  }
+}
+
+// readGrant: fetch the current grant record and map it to the editing shape.
+async function readGrant(entities, grantId) {
+  const rows = await entities.ProjectSharePilotGrant.filter({ id: grantId }, '-created_date', 2);
+  return Array.isArray(rows) && rows.length === 1 ? grantState(rows[0]) : null;
+}
+
+// Build a per-pair adapter bundle for the editing modules.
+function editingAdapters(entities, pair) {
+  const owner = pair.owner.user;
+  const recipient = pair.recipient.user;
+  const ownerAccount = pair.owner.account;
+  const projectId = pair.projectId;
+  const versionId = pair.versionId;
+
+  const compareAndSetBound = (grantId, expectedRevision, next) =>
+    compareAndSet(entities, grantId, expectedRevision, next);
+
+  const transition = editingAuthority({ compareAndSet: compareAndSetBound, leaseMs: EDITING_LEASE_MS });
+
+  const readGrantBound = (grantId) => readGrant(entities, grantId);
+
+  // prepare: validate the design-field allowlist and capture both before
+  // revisions (Project + ProjectVersion updated_date). Returns a plan whose
+  // writes array carries fenced conditional writes, or null when stale.
+  const prepare = async (grant, changes, revision) => {
+    if (!changes || typeof changes !== 'object') return null;
+    // Read the current version and project to capture before-revisions.
+    const version = await one(entities.ProjectVersion, { id: versionId, project_id: projectId, account_id: ownerAccount });
+    if (!version) return null;
+    const project = await one(entities.Project, { id: projectId, account_id: ownerAccount, active_version_id: versionId });
+    if (!project) return null;
+
+    // The client-supplied revision must match the version's current updated_date;
+    // a stale client plan is rejected before admission.
+    if (revision && version.updated_date && String(revision) !== String(version.updated_date)) return null;
+
+    const writes = [];
+    // design_state write → ProjectVersion (fenced against updated_date + scope).
+    if (changes.design_state && typeof changes.design_state === 'object' && !Array.isArray(changes.design_state)) {
+      writes.push({
+        entity: 'ProjectVersion',
+        id: versionId,
+        patch: { design_state: changes.design_state },
+        revision: version.updated_date,
+        scope: { project_id: projectId, account_id: ownerAccount },
+      });
+    }
+    // Shared room fields write → Project (fenced against updated_date + scope).
+    if (changes.shared_fields && typeof changes.shared_fields === 'object' && !Array.isArray(changes.shared_fields)) {
+      writes.push({
+        entity: 'Project',
+        id: projectId,
+        patch: changes.shared_fields,
+        revision: project.updated_date,
+        scope: { account_id: ownerAccount },
+      });
+    }
+    if (writes.length === 0) return null;
+    return { writes };
+  };
+
+  // writeConditionally: fence each write against the saved revision and exact
+  // project/account/version scope. Returns true only when exactly one row
+  // matched. Attribution is stamped inside design_state for version writes.
+  const writeConditionally = async (write, pending) => {
+    const isVersion = write.entity === 'ProjectVersion';
+    const entity = isVersion ? entities.ProjectVersion : entities.Project;
+    let patch = { ...write.patch };
+    if (isVersion && patch.design_state && typeof patch.design_state === 'object') {
+      patch.design_state = {
+        ...patch.design_state,
+        _sharedEditBy: pending?.actor ?? null,
+        _sharedEditAt: new Date().toISOString(),
+      };
+    }
+    try {
+      const result = await entity.updateMany(
+        { id: write.id, updated_date: write.revision, ...write.scope },
+        { $set: patch },
+      );
+      return result?.updated === 1;
+    } catch {
+      return false;
+    }
+  };
+
+  return { transition, prepare, writeConditionally, readGrant: readGrantBound, owner, recipient };
+}
 
 const reply = (status, data) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
@@ -127,8 +261,13 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     if (session.role !== 'user') return denied();
 
     const body = await request.json().catch(() => null);
-    if (!body || !ALL_ACTIONS.has(body.action) ||
-        Object.keys(body).some(key => !['action', 'project_id'].includes(key))) return denied();
+    if (!body || !ALL_ACTIONS.has(body.action)) return denied();
+    // Editing actions carry additional fields (session, fence, save_id, changes,
+    // revision) beyond the original action/project_id pair.
+    const allowedKeys = EDITING_ACTIONS.has(body.action)
+      ? ['action', 'project_id', 'session', 'fence', 'save_id', 'changes', 'revision']
+      : ['action', 'project_id'];
+    if (Object.keys(body).some(key => !allowedKeys.includes(key))) return denied();
     const action = body.action;
     const entities = service();
 
@@ -170,8 +309,17 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     const scope = scopeFor(pair);
 
     const isOwnerAction = OWNER_ACTIONS.has(action);
-    const identity = isOwnerAction ? pair.owner : pair.recipient;
-    if (session.id !== identity.user) return denied();
+    const isEditingAction = EDITING_ACTIONS.has(action);
+    let identity = isOwnerAction ? pair.owner : pair.recipient;
+    // Editing actions (acquire, release, renew, save, holder, recover, settle)
+    // are available to both the owner (dealer) and the recipient (Artcoustic).
+    if (isEditingAction) {
+      if (session.id === pair.owner.user) identity = pair.owner;
+      else if (session.id === pair.recipient.user) identity = pair.recipient;
+      else return denied();
+    } else {
+      if (session.id !== identity.user) return denied();
+    }
 
     const actingAccount = await participant(entities, identity);
     if (!actingAccount) return denied();
@@ -214,7 +362,7 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
           { $set: { share03_creation_claimed: true } }
         );
         if (claim?.updated !== 1) return reply(409, { error: 'GRANT_CHANGED' });
-        await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0 });
+        await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null });
         return reply(200, { active: true });
       }
       if (typeof grant.active !== 'boolean' || !Number.isSafeInteger(grant.generation) ||
@@ -225,6 +373,106 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         { $set: { active, generation: grant.generation + 1 } },
       );
       return updated?.updated === 1 ? reply(200, { active }) : reply(409, { error: 'GRANT_CHANGED' });
+    }
+
+    // ── SHARE-02 editing-control actions ─────────────────────────────────
+    // Acquire, release, renew, save, holder and recover operate on the
+    // grant's editing state. Both the owner (dealer) and the recipient
+    // (Artcoustic) may acquire and save; the owner alone may revoke. An
+    // active grant with no duplicate is required. The editingAuthority
+    // module enforces one editor at a time, lease expiry, and pending-save
+    // recovery. The saveWithEditingControl module admits, writes and
+    // settles each save through the shared authority.
+    if (EDITING_ACTIONS.has(action)) {
+      if (!grant || grant.active !== true || duplicateGrants) return denied();
+      if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
+
+      const currentGrant = grantState(grant);
+      const adapters = editingAdapters(entities, pair);
+      const actor = session.id;
+      // session is a client-supplied opaque token that identifies this editing
+      // session. It must be present for acquire/release/renew/save/settle.
+      const editSession = body.session || null;
+      const fence = Number.isInteger(body.fence) ? body.fence : null;
+
+      if (action === 'holder') {
+        const h = currentGrant.holder;
+        return reply(200, {
+          holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null,
+          pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null,
+          active: currentGrant.active,
+          fence: currentGrant.fence,
+        });
+      }
+
+      if (action === 'acquire') {
+        if (!editSession) return denied();
+        const result = await adapters.transition(currentGrant, { action: 'acquire', actor, session: editSession, fence: 0 });
+        if (result.status === 'ok') return reply(200, { acquired: true, fence: result.grant.fence, expiresAt: result.grant.holder?.expiresAt ?? null });
+        if (result.status === 'in_use') {
+          const h = currentGrant.holder;
+          return reply(409, { error: 'IN_USE', holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null });
+        }
+        if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED', pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null });
+        return denied();
+      }
+
+      if (action === 'release') {
+        if (!editSession || fence === null) return denied();
+        const result = await adapters.transition(currentGrant, { action: 'release', actor, session: editSession, fence });
+        if (result.status === 'ok') return reply(200, { released: true });
+        if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED' });
+        return denied();
+      }
+
+      if (action === 'renew') {
+        if (!editSession || fence === null) return denied();
+        const result = await adapters.transition(currentGrant, { action: 'renew', actor, session: editSession, fence });
+        if (result.status === 'ok') return reply(200, { renewed: true, expiresAt: result.grant.holder?.expiresAt ?? null });
+        if (result.status === 'expired') return reply(409, { error: 'EXPIRED' });
+        return denied();
+      }
+
+      if (action === 'settle') {
+        if (!editSession || fence === null || !body.save_id) return denied();
+        const latest = await adapters.readGrant(currentGrant.id);
+        if (!latest) return denied();
+        const result = await adapters.transition(latest, { action: 'settle', actor, session: editSession, fence, saveId: body.save_id });
+        if (result.status === 'ok') return reply(200, { settled: true });
+        return reply(409, { error: 'SETTLE_FAILED' });
+      }
+
+      if (action === 'recover') {
+        // Recovery: an admin or the pending actor may force-clear a stuck
+        // pending entry. This is only safe after independently verifying the
+        // admitted write's outcome. Here we clear pending and holder so a new
+        // acquire can proceed. The caller must confirm no write is in flight.
+        if (currentGrant.pending && currentGrant.pending.actor !== actor && session.role !== 'admin') return denied();
+        const cleared = await compareAndSet(entities, currentGrant.id, currentGrant.revision, {
+          ...currentGrant,
+          revision: currentGrant.revision + 1,
+          pending: null,
+          holder: null,
+        });
+        return cleared ? reply(200, { recovered: true }) : reply(409, { error: 'RECOVERY_CONFLICT' });
+      }
+
+      if (action === 'save') {
+        if (!editSession || fence === null) return denied();
+        const saveId = body.save_id || (crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        const changes = body.changes || null;
+        const revision = body.revision || null;
+        const result = await saveWithEditingControl(
+          { grant: currentGrant, actor, session: editSession, fence, saveId, changes, revision },
+          adapters,
+        );
+        if (result.status === 'saved') return reply(200, { saved: true, save_id: saveId });
+        if (result.status === 'stale') return reply(409, { error: 'STALE_REVISION' });
+        if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED', save_id: saveId });
+        if (result.status === 'conflict') return reply(409, { error: 'EDITING_CONFLICT' });
+        if (result.status === 'in_use') return reply(409, { error: 'IN_USE' });
+        return denied();
+      }
     }
 
     // OPEN / READ_SHARED — recipient actions requiring an active grant.
