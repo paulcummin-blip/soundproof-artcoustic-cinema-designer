@@ -34,6 +34,7 @@ function subscribe(l) { listeners.add(l); return () => listeners.delete(l); }
 async function fetchHolder(projectId) {
   const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: String(projectId) });
   const role = res?.data?.holder_role;
+  if (res?.data?.unresolved_save && role !== "owner" && role !== "recipient") { setHolder(projectId, "reconciling"); return; }
   setHolder(projectId, role === "owner" || role === "recipient" ? role : null);
 }
 

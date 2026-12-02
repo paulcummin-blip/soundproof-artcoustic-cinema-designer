@@ -194,7 +194,8 @@ export default function ProjectCardPrototype({
 }) {
   // The notice shows only while the OTHER participant is working.
   const viewerRole = isSharedRecipient ? "recipient" : "owner";
-  const otherHolds = !!editingHolder && editingHolder !== viewerRole;
+  const reconciling = editingHolder === "reconciling";
+  const otherHolds = !!editingHolder && (reconciling || editingHolder !== viewerRole);
   const prog = holdProgress[p.id] || 0;
 
   const [localStatus, setLocalStatus] = useState(p.status);
@@ -448,7 +449,13 @@ export default function ProjectCardPrototype({
             viewOnly={otherHolds}
           />
 
-          {otherHolds && (
+          {reconciling && (
+            <ProjectEditingStatusNotice
+              title="A recent save is being confirmed"
+              detail="Editing is unavailable until it has been safely reconciled."
+            />
+          )}
+          {otherHolds && !reconciling && (
             isSharedRecipient ? (
               <ProjectEditingStatusNotice
                 title={`${originatingAccountName || "The dealer"} is currently working on this design`}

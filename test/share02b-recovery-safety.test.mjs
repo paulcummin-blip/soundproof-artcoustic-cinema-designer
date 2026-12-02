@@ -297,6 +297,8 @@ async function run() {
       ['no plan', async (e) => injectPending(e, PAIR.recipient.user)],
       ['partial write', async (e) => injectPlannedPending(e, PAIR.recipient.user, 'save-r', 'partial', 10 * 60_000)],
       ['not landed but recent', async (e) => injectPlannedPending(e, PAIR.recipient.user, 'save-r', 'not_landed', 1000)],
+      ['not landed, 10 minutes old', async (e) => injectPlannedPending(e, PAIR.recipient.user, 'save-r', 'not_landed', 10 * 60_000)],
+      ['not landed, 24 hours old', async (e) => injectPlannedPending(e, PAIR.recipient.user, 'save-r', 'not_landed', 24 * 3600_000)],
     ];
     for (const [label, inject] of cases) {
       const entities = createStore();
@@ -314,8 +316,8 @@ async function run() {
     console.log('  TEST 6 PASSED: recover cannot clear an uncertain save, even for the pending actor');
   });
 
-  await test('recover clears pending only when outcome is established (landed, or absent and old)', async () => {
-    for (const [state, age] of [['landed', 0], ['not_landed', 10 * 60_000]]) {
+  await test('recover clears pending only when outcome is established (landed only)', async () => {
+    for (const [state, age] of [['landed', 0]]) {
       const entities = createStore();
       await setupStore(entities);
       await createGrant(entities);
@@ -436,6 +438,31 @@ async function run() {
     r = await call(entities, PAIR.owner.user, { action: 'release', session: 'sess-A', fence });
     assert.equal(r.status, 200);
     console.log('  TEST 14d PASSED: pending saves settle before release');
+  });
+
+  await test('elapsed time alone never releases an unresolved save; card does not advertise availability', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    await acquire(entities, PAIR.owner.user, 'sess-A');
+    await injectPlannedPending(entities, PAIR.owner.user, 'save-t', 'not_landed', 7 * 24 * 3600_000);
+    await expireLease(entities);
+    for (const who of [PAIR.owner.user, PAIR.recipient.user]) {
+      const acq = await call(entities, who, { action: 'acquire', session: 'sess-' + who });
+      assert.equal(acq.status, 409, 'acquire blocked');
+      const rec = await call(entities, who, { action: 'recover' });
+      assert.ok(rec.status === 409 || rec.status === 403, 'recover refuses on time alone');
+      const h = await call(entities, who, { action: 'holder' });
+      assert.equal(h.body.holder_role, null);
+      assert.equal(h.body.unresolved_save, true, 'card is told an unresolved save remains');
+    }
+    assert.ok(entities._stores.grant.rows.values().next().value.pending, 'pending retained');
+    const fs = await import('node:fs');
+    const store = fs.readFileSync('src/components/state/projectEditingStatusStore.js', 'utf8');
+    assert.match(store, /unresolved_save[\s\S]*"reconciling"/);
+    const card = fs.readFileSync('src/components/projects/ProjectCardPrototype.jsx', 'utf8');
+    assert.match(card, /otherHolds = !!editingHolder && \(reconciling/);
+    console.log('  TEST 14e PASSED: time alone cannot release; card stays unavailable');
   });
 
   // ── Integration Acceptance Tests ────────────────────────────────────────

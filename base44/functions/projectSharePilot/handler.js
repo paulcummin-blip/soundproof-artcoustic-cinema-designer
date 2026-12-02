@@ -412,6 +412,8 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         const holderRole = live ? (h.actor === currentGrant.owner ? 'owner' : h.actor === currentGrant.recipient ? 'recipient' : null) : null;
         return reply(200, {
           holder_role: holderRole,
+          // Unresolved save with no live lease: editing is NOT available.
+          unresolved_save: !!currentGrant.pending && !live,
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null,
           pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null,
           active: currentGrant.active,
