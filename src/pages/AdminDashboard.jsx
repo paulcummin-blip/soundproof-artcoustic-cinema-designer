@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import AdminSectionCard from "@/components/admin/AdminSectionCard";
 import GptWriterFlagCard from "@/components/admin/GptWriterFlagCard";
 import SharePilotFlagCard from "@/components/admin/SharePilotFlagCard";
-import AccountAccessLiveSummary from "@/components/admin/AccountAccessLiveSummary";
+import AccountAccessDashboard from "@/components/admin/AccountAccessDashboard";
 import { useAdminDashboardUnread } from "@/lib/useAdminDashboardUnread";
 import { useAccountAccessSummary } from "@/lib/useAccountAccessSummary";
 
@@ -44,6 +44,13 @@ const COMMERCIAL_INTELLIGENCE_CARDS = [
     count: "Projects counted once",
     href: "/admin/project-intelligence",
   },
+  {
+    title: "Commercial Control Centre",
+    description: "Dealer accounts, Professional Projects, turnover and activity.",
+    status: "Healthy",
+    countKey: "accounts",
+    href: "/admin/accounts",
+  },
 ];
 
 const ACCOUNTS_ACCESS_CARDS = [
@@ -53,13 +60,6 @@ const ACCOUNTS_ACCESS_CARDS = [
     status: "Ready",
     count: "Partner / Trade / Richer Sounds",
     href: "/admin/access",
-  },
-  {
-    title: "Commercial Control Centre",
-    description: "Dealer accounts, Professional Projects, turnover and activity.",
-    status: "Healthy",
-    countKey: "accounts",
-    href: "/admin/accounts",
   },
 ];
 
@@ -229,36 +229,85 @@ export default function AdminDashboard() {
     ? `${accountCount} account${accountCount !== 1 ? "s" : ""}`
     : "—";
 
-  const renderGrid = (list) => (
+  // Commercial Intelligence top row — four equally sized panels.
+  const renderCommercialGrid = (list) => (
     <div style={{
       display: "grid",
-      gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+      gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
       gap: 18,
     }}>
-      {list.map(({ countKey, ...card }) => {
-        // The Account Access & Credits card carries the live dealer-adoption
-        // summary inside the card body. All other cards render as before.
-        const liveSummary =
-          card.title === "Account Access & Credits" ? (
-            <AccountAccessLiveSummary
-              summary={accessSummary}
-              loading={accessSummaryLoading}
-              error={accessSummaryError}
-            />
-          ) : null;
-        return (
-          <AdminSectionCard
-            key={card.title}
-            {...card}
-            unread={unreadForCard(card.title)}
-            extraContent={liveSummary}
-          />
-        );
-      })}
+      {list.map(({ countKey, ...card }) => (
+        <AdminSectionCard
+          key={card.title}
+          {...card}
+          unread={unreadForCard(card.title)}
+        />
+      ))}
+    </div>
+  );
+
+  // Accounts & Access — full-width expanded dealer adoption dashboard.
+  const renderAccountsAccessSection = () => (
+    <div>
+      <AccountAccessDashboard
+        summary={accessSummary}
+        loading={accessSummaryLoading}
+        error={accessSummaryError}
+      />
+      <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
+        <a href="/admin/access" style={{
+          fontSize: 13,
+          fontWeight: 700,
+          color: "#213428",
+          textDecoration: "none",
+        }}>
+          Manage Account Access →
+        </a>
+      </div>
     </div>
   );
 
   const renderGroup = (group) => {
+    if (group.label === "Accounts & Access") {
+      return (
+        <div key={group.label} style={{ marginBottom: 30 }}>
+          <h2 style={{
+            margin: "0 0 12px",
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            color: BRAND.accent,
+          }}>
+            {group.label}
+          </h2>
+          {renderAccountsAccessSection()}
+        </div>
+      );
+    }
+
+    if (group.label === "Commercial Intelligence") {
+      const cards = group.cards.map((card) => ({
+        ...card,
+        count: card.countKey === "accounts" ? accountCountLabel : card.count,
+      }));
+      return (
+        <div key={group.label} style={{ marginBottom: 30 }}>
+          <h2 style={{
+            margin: "0 0 12px",
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            color: BRAND.accent,
+          }}>
+            {group.label}
+          </h2>
+          {renderCommercialGrid(cards)}
+        </div>
+      );
+    }
+
     const cards = group.cards.map((card) => ({
       ...card,
       count: card.countKey === "accounts" ? accountCountLabel : card.count,
@@ -275,7 +324,19 @@ export default function AdminDashboard() {
         }}>
           {group.label}
         </h2>
-        {renderGrid(cards)}
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+          gap: 18,
+        }}>
+          {cards.map(({ countKey, ...card }) => (
+            <AdminSectionCard
+              key={card.title}
+              {...card}
+              unread={unreadForCard(card.title)}
+            />
+          ))}
+        </div>
       </div>
     );
   };

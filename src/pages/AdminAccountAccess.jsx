@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { RefreshCw } from "lucide-react";
@@ -55,6 +55,7 @@ export default function AdminAccountAccess() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const [selectedAccountId, setSelectedAccountId] = useState(null);
+  const pendingDrawerAccountId = useRef(null);
   const [creditsRow, setCreditsRow] = useState(null);
   const [creditBusy, setCreditBusy] = useState(false);
   const [creditError, setCreditError] = useState(null);
@@ -82,6 +83,8 @@ export default function AdminAccountAccess() {
       if (status && status !== "all") hint.status = status;
       if (followUp && followUp !== "all") hint.followUp = followUp;
       if (Object.keys(hint).length > 0) setFilters((prev) => ({ ...prev, ...hint }));
+      const accountId = params.get("accountId");
+      if (accountId) pendingDrawerAccountId.current = accountId;
     } catch {
       // URL parsing is best-effort; never block page load.
     }
@@ -161,6 +164,13 @@ export default function AdminAccountAccess() {
           promotionsByAccount: buildPromotionsByAccount(promotions || [], accounts || []),
           promoUsageByAccountAndPromo: buildPromoUsageByAccountAndPromo(promotionUsage || []),
         }));
+
+        // Auto-open the account drawer if an accountId was passed via the URL
+        // (e.g. from a dashboard dealer-name click).
+        if (mounted && pendingDrawerAccountId.current) {
+          setSelectedAccountId(pendingDrawerAccountId.current);
+          pendingDrawerAccountId.current = null;
+        }
 
         // Mark Account Access as seen for the current admin after the activity
         // has loaded. Only updates the current admin's own last-seen timestamp.
