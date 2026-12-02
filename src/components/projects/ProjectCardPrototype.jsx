@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { getAgeDays, formatAge } from "@/components/utils/projectAge";
-import { normalizeStatusId } from "@/components/projects/statusDefaults";
+import { DEFAULT_STATUSES, normalizeStatusId } from "@/components/projects/statusDefaults";
 import OpenVersionDropdown from "@/components/versions/OpenVersionDropdown";
 import ProjectIdentityLine from "@/components/projects/ProjectIdentityLine";
 import { dolbySystemLabel } from "@/shared/systemFormat";
@@ -220,7 +220,12 @@ export default function ProjectCardPrototype({
     }
   }
 
-  const statusColor = getStatusColorLocal(localStatus, statuses);
+  const statusColor = isSharedRecipient && p.statusColor
+    ? p.statusColor
+    : getStatusColorLocal(localStatus, isSharedRecipient ? [] : statuses);
+  const sharedStatusLabel = p.statusLabel
+    || DEFAULT_STATUSES.find(status => status.status_id === localStatus)?.label
+    || localStatus;
   // Pill text follows the status colour, darkened only when too light for
   // readable text on the white pill background.
   const pillTextColor = getReadableTextColor(statusColor);
@@ -357,7 +362,13 @@ export default function ProjectCardPrototype({
           </div>
         )}
 
-        {/* 5. Status — quieter pill (hidden for shared recipients) */}
+        {/* 5. Status — recipients see the saved status without editing it. */}
+        {isSharedRecipient && sharedStatusLabel && (
+          <span style={{ alignSelf: "flex-start", padding: "4px 12px", borderRadius: 999,
+            border: `1px solid ${statusColor}`, color: pillTextColor, fontSize: 12, fontWeight: 600 }}>
+            {sharedStatusLabel}
+          </span>
+        )}
         {!isSharedRecipient && (
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <select

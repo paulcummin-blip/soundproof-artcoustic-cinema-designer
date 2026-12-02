@@ -1,13 +1,14 @@
 import { projectDesign } from './design.js';
 
-const projectId = '6b0f16007eeae8b7d6170648';
-const versionId = '6b0f160af23a09aa45629fe9';
-const owner = {
+// Pin both IDs after the approved Sales UK test design has been saved.
+const projectId = null;
+const versionId = null;
+const recipient = {
   user: '6a830b2bf5c2a90e258e4ba5',
   account: '6a82f6d2eab0f206c223f012',
   membership: '6a830ea1be5e4f5cc807b130',
 };
-const recipient = {
+const owner = {
   user: '6b08826467dcc0a46e0305e5',
   account: '6afec9e83b4359ee843e1b36',
   membership: '6b06e1a3961ff1a3933ccdbf',
@@ -50,6 +51,7 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     if (!body || !Object.hasOwn(actions, body.action) || Object.keys(body).some(key => !['action', 'project_id'].includes(key))) return denied();
     if ((body.action === 'list' ? body.project_id !== undefined : body.project_id !== projectId) ||
         session.id !== actions[body.action].user) return denied();
+    if (!projectId || !versionId) return denied();
     const entities = service();
     const ownerAccount = await participant(entities, owner);
     if (!ownerAccount || (body.action !== 'revoke' && !await participant(entities, recipient))) return denied();
@@ -73,27 +75,39 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         // Projects grid card (name, client, status, design config) plus the
         // originating dealer name and read-only flag. The full persisted record
         // is returned only by read_shared when the System Designer is opened.
+        const savedDesign = version.design_state;
+        const statusRows = project.project_status && body.action === 'list'
+          ? await entities.ProjectStatus.filter({ account_id: owner.account, status_id: project.project_status })
+          : [];
+        const matchingStatuses = Array.isArray(statusRows)
+          ? statusRows.filter(row => row.account_id === owner.account && row.status_id === project.project_status)
+          : [];
+        const status = matchingStatuses.find(row => !row.is_archived) || matchingStatuses[0];
         const summary = {
           id: project.id,
           name: project.name,
           client_name: project.client_name || null,
           project_reference: project.project_reference || null,
-          project_status: project.project_status || 'Prospective',
-          dolby_config: project.dolby_config || null,
+          project_status: project.project_status ?? null,
+          project_status_label: status?.label ?? null,
+          project_status_color: status?.color ?? null,
+          dolby_config: savedDesign?.dolby_config ?? null,
           room_length: project.room_length || null,
           room_width: project.room_width || null,
           room_height: project.room_height || null,
-          screen_size: project.screen_size || null,
-          subwooferInstances: Array.isArray(project.subwooferInstances) ? project.subwooferInstances : null,
-          front_subs_cfg: project.front_subs_cfg || null,
-          rear_subs_cfg: project.rear_subs_cfg || null,
-          target_spl: project.target_spl ?? null,
-          created_date: project.created_date || null,
-          lifecycle_status: project.lifecycle_status || 'Draft',
+          screen_size: savedDesign?.screen_size || null,
+          subwooferInstances: Array.isArray(savedDesign?.subwooferInstances) ? savedDesign?.subwooferInstances : null,
+          front_subs_cfg: savedDesign?.front_subs_cfg || null,
+          rear_subs_cfg: savedDesign?.rear_subs_cfg || null,
+          target_spl: savedDesign?.target_spl ?? null,
+          spl_config: savedDesign?.spl_config ?? null,
+          seating_positions: savedDesign?.seating_positions ?? null,
+          created_date: project.created_date ?? null,
+          lifecycle_status: project.lifecycle_status ?? null,
           originating_account: ownerAccount.name,
           active_version_id: version.id,
-          version_number: version.version_number || 1,
-          version_name: version.version_name || 'V1',
+          version_number: version.version_number ?? null,
+          version_name: version.version_name ?? null,
           read_only: true,
         };
         if (body.action === 'list') return reply(200, { projects: [summary] });

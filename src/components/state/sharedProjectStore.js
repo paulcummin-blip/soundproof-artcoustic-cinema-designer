@@ -16,9 +16,9 @@
 import { base44 } from "@/api/base44Client";
 
 // --- Pilot participant identity (mirrors the backend handler) ---
-const PILOT_PROJECT_ID = "6b0f16007eeae8b7d6170648";
-const PILOT_OWNER_ID = "6a830b2bf5c2a90e258e4ba5";
-const PILOT_RECIPIENT_ID = "6b08826467dcc0a46e0305e5";
+const PILOT_PROJECT_ID = null; // Set together with the server-side project and version pins.
+const PILOT_OWNER_ID = "6b08826467dcc0a46e0305e5";
+const PILOT_RECIPIENT_ID = "6a830b2bf5c2a90e258e4ba5";
 
 // --- Store state ---
 // sharedSummaries: Map<projectId, { id, name, originating_account, active_version_id, read_only }>

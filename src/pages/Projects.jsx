@@ -25,7 +25,7 @@ import {
 } from "@/components/projects/projectEditSync";
 import {
   loadSharedSummaries,
-  isPilotParticipant,
+  isPilotRecipient,
   isPilotOwner,
   pilotProjectId,
 } from "@/components/state/sharedProjectStore";
@@ -175,7 +175,7 @@ export default function ProjectsPage() {
   // "shared" = shared only. Only pilot participants see the Shared with Me tab.
   const [sourceFilter, setSourceFilter] = useState("all");
   const [sharedProjects, setSharedProjects] = useState([]);
-  const pilotParticipant = isPilotParticipant(user);
+  const pilotParticipant = isPilotRecipient(user);
   const pilotOwner = isPilotOwner(user);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
@@ -371,6 +371,9 @@ export default function ProjectsPage() {
                 roomWidth: p.room_width || null,
                 roomHeight: p.room_height || null,
                 dolby_config: p.dolby_config || null,
+                subwooferInstances: safeJson(p.subwooferInstances),
+                front_subs_cfg: safeJson(p.front_subs_cfg),
+                rear_subs_cfg: safeJson(p.rear_subs_cfg),
                 amplifier_power: p.amplifier_power ?? null,
                 notes: p.notes || "",
                 createdAt: Number.isFinite(new Date(p.created_date).getTime())
@@ -462,15 +465,17 @@ export default function ProjectsPage() {
       account_id: null,
       account: null,
       createdByName: null,
-      status: normalizeStatusId(s.project_status || "Prospective"),
+      status: s.project_status ? normalizeStatusId(s.project_status) : null,
+      statusLabel: s.project_status_label,
+      statusColor: s.project_status_color,
       active_version_id: s.active_version_id || null,
       roomLength: s.room_length || null,
       roomWidth: s.room_width || null,
       roomHeight: s.room_height || null,
       dolby_config: s.dolby_config || null,
-      subwooferInstances: s.subwooferInstances || null,
-      front_subs_cfg: s.front_subs_cfg || null,
-      rear_subs_cfg: s.rear_subs_cfg || null,
+      subwooferInstances: safeJson(s.subwooferInstances),
+      front_subs_cfg: safeJson(s.front_subs_cfg),
+      rear_subs_cfg: safeJson(s.rear_subs_cfg),
       amplifier_power: null,
       notes: "",
       createdAt: Number.isFinite(new Date(s.created_date).getTime())
@@ -479,21 +484,21 @@ export default function ProjectsPage() {
       lifecycleStatus: s.lifecycle_status || "Draft",
       lastAgeReviewedAt: null,
       documentWorkflow: "legacy",
-      spl_config: {},
-      p12_mode: null,
-      p12_level: null,
-      target_spl: s.target_spl ?? null,
+      spl_config: safeJson(s.spl_config) || {},
+      p12_mode: safeJson(s.spl_config)?.p12_mode ?? null,
+      p12_level: safeJson(s.spl_config)?.p12_level ?? null,
+      target_spl: s.target_spl ?? safeJson(s.spl_config)?.target_spl ?? null,
       lcrModel: null,
       surroundModel: null,
       heightModel: null,
       subModel: null,
       subCount: null,
       screenSizeInches: s.screen_size || null,
-      seats: null,
+      seats: Array.isArray(safeJson(s.seating_positions)) ? safeJson(s.seating_positions).length : null,
       isSharedRecipient: true,
       originatingAccountName: s.originating_account || null,
-      versionNumber: s.version_number || 1,
-      versionName: s.version_name || "V1",
+      versionNumber: s.version_number,
+      versionName: s.version_name,
     }));
   }, [sharedProjects, pilotParticipant]);
 
@@ -1291,7 +1296,7 @@ export default function ProjectsPage() {
               // OpenVersionDropdown shows the active version. Version switching
               // and creation are disabled (read-only).
               const sharedVersions = isShared && p.active_version_id
-                ? [{ id: p.active_version_id, version_number: p.versionNumber || 1, version_name: p.versionName || "V1" }]
+                ? [{ id: p.active_version_id, version_number: p.versionNumber, version_name: p.versionName }]
                 : null;
               // The Share control is shown only on the pilot owner's own pilot project card.
               const canShare = pilotOwner && String(p.id) === pilotProjectId();
