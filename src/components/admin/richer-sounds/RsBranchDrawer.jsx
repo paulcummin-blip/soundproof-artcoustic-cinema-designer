@@ -132,7 +132,7 @@ export default function RsBranchDrawer({ row, open, onOpenChange, onTransfer, on
               </button>
             )}
             <a href="https://artcousticpartners.uk" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCDBD6] bg-white px-3 py-2 text-[12px] font-semibold text-[#1B1A1A] no-underline hover:bg-slate-50">
-              <ExternalLink className="h-4 w-4" /> Partner Portal
+              <ExternalLink className="h-4 w-4" /> Dealer Page
             </a>
           </div>
         </div>

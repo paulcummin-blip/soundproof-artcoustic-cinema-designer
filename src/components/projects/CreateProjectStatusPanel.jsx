@@ -84,7 +84,7 @@ export default function CreateProjectStatusPanel({ status, onPurchaseProjects, o
           </h3>
           <p className="text-sm text-[#3E4349]">
             Unable to determine your Dealer Account. Please launch Sound Proof
-            from your Partner Portal.
+            from your <a href="https://artcousticpartners.uk" target="_blank" rel="noopener noreferrer" style={{ color: '#213428', textDecoration: 'underline' }}>Dealer Page</a>.
           </p>
         </div>
         <div className="flex justify-center">

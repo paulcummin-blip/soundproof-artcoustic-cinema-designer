@@ -21,7 +21,7 @@ const BRAND = {
  * state. Projects, designs and memberships are preserved untouched; access is
  * restored through the existing account authority once the dealer renews via
  * the verified Partner Portal renewal process. No in-app renewal button is
- * provided — renewal must go through the Artcoustic Dealer Portal.
+ * provided — renewal must go through the Artcoustic Dealer Page.
  */
 export default function AccountExpiredScreen() {
   const { logout } = useAuth();
@@ -58,7 +58,7 @@ export default function AccountExpiredScreen() {
           Your 90-day access period has ended.
         </p>
         <p style={{ margin: 0, fontSize: 14, color: BRAND.subtext, lineHeight: 1.6, marginBottom: 8 }}>
-          To renew your licence and continue using Sound Proof, please visit your secure Artcoustic Dealer Portal.
+          To renew your licence and continue using Sound Proof, please visit your <a href="https://artcousticpartners.uk" target="_blank" rel="noopener noreferrer" style={{ color: '#213428', textDecoration: 'underline' }}>Artcoustic Dealer Page</a>.
         </p>
         <p style={{ margin: 0, fontSize: 14, color: BRAND.subtext, lineHeight: 1.6, marginBottom: 28 }}>
           Your existing projects and designs will be preserved and available again once your licence is renewed.

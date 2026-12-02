@@ -314,12 +314,12 @@ export default function AdminAccountsPage() {
 
           <AccountGroupSection
             title="Richer Sounds"
-            subtitle="Partner Portal accounts — not yet imported"
+            subtitle="Dealer Page accounts — not yet imported"
             accounts={groups.richerSounds}
             turnoverMap={turnoverMap}
             capacityMap={capacityMap}
             projectMap={projectMap}
-            emptyMessage="Not yet imported. Richer Sounds accounts will appear here when the Partner Portal import is configured."
+            emptyMessage="Not yet imported. Richer Sounds accounts will appear here when the Dealer Page import is configured."
             accentColor="#2C5AA0"
             groupKey="richerSounds"
             promotions={promotions}

@@ -772,7 +772,7 @@ export default function Layout({ children, currentPageName }) {
                       letterSpacing: '0.02em',
                     }}
                   >
-                    Dealer Account →
+                    Dealer Page →
                   </a>
                 )}
 

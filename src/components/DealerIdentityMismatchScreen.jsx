@@ -16,7 +16,7 @@ export default function DealerIdentityMismatchScreen() {
         </h1>
         <p className="text-sm text-[#3E4349] leading-relaxed">
           Your Sound Proof account is linked to a different Dealer Account than
-          the one your Partner Portal login resolved to. For security, Sound
+          the one your Dealer Page login resolved to. For security, Sound
           Proof cannot automatically relink your account.
         </p>
         <p className="text-sm text-[#3E4349] leading-relaxed">

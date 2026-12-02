@@ -118,7 +118,7 @@ export default function AdminRicherSounds() {
       {data?.unresolvedMappingCount > 0 && (
         <div className="mb-5 flex items-start gap-2 rounded-lg border border-[#E4D6BE] bg-[#FAF5EC] px-4 py-3 text-[12px] text-[#7A5B22]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div>{data.unresolvedMappingCount} branch Portal mappings are unresolved. Trading numbers are not shown until verified against an authoritative Partner Portal crosswalk. First activation is unaffected.</div>
+          <div>{data.unresolvedMappingCount} branch Dealer Page mappings are unresolved. Trading numbers are not shown until verified against an authoritative Dealer Page crosswalk. First activation is unaffected.</div>
         </div>
       )}
 

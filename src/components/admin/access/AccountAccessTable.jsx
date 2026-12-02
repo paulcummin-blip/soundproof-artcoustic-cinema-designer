@@ -27,7 +27,7 @@ const MIN_WIDTH = 1320;
 const HEADERS = [
   { label: "Dealer", title: "Dealer account and primary admin email", align: "left" },
   { label: "Access", title: "Sound Proof eligibility (Approved / Not Approved) and activation state (Not Activated, Invitation Pending, Active, Suspended, Expired)", align: "left" },
-  { label: "2026 Turnover", title: "Eligible turnover from the Partner Portal — newest source snapshot", align: "right" },
+  { label: "2026 Turnover", title: "Eligible turnover from the Dealer Page — newest source snapshot", align: "right" },
   { label: "Earned", title: "Credits awarded through UK turnover rewards", align: "right" },
   { label: "Purchased", title: "Credits purchased by the dealer", align: "right" },
   { label: "Available", title: "Canonical credit balance — SUM of the capacity ledger", align: "right" },

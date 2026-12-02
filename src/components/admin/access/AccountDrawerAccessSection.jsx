@@ -124,7 +124,7 @@ export default function AccountDrawerAccessSection({ row, onRescind, onReinstate
       {/* Eligibility note */}
       <div className="mt-2 text-[11px] text-[#625143]">
         Setting eligibility does not activate the dealer, start their 90-day term, or send an invitation.
-        First activation is through the verified Partner Portal process.
+        First activation is through the verified Dealer Page process.
       </div>
 
       {eligibilityError && (

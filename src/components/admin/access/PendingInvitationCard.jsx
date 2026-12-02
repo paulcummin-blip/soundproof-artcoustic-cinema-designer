@@ -265,9 +265,9 @@ export default function PendingInvitationCard({ row, onAccessChanged }) {
             <AlertDialogTitle>Cancel pending invitation?</AlertDialogTitle>
             <AlertDialogDescription className="space-y-2 text-[13px] leading-relaxed">
               <span className="block">
-                The pending invitation to <span className="font-mono text-[12px]">{pending.email}</span> will be withdrawn and the reserved seat released. The dealer can submit a fresh activation request through the Partner Portal.
+                The pending invitation to <span className="font-mono text-[12px]">{pending.email}</span> will be withdrawn and the reserved seat released. The dealer can submit a fresh activation request through the Dealer Page.
               </span>
-              <span className="block text-[#625143]">The account is not activated, the 90-day term is not started, and eligibility, Premium Partner status, promotions, Project Tokens and the Partner Portal identity link are all preserved.</span>
+              <span className="block text-[#625143]">The account is not activated, the 90-day term is not started, and eligibility, Premium Partner status, promotions, Project Tokens and the Dealer Page identity link are all preserved.</span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

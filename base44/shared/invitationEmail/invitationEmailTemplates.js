@@ -162,7 +162,7 @@ ${SIGN_IN_BOX}
     Sound Proof is currently designed for desktop and laptop browsers. iPad optimisation is planned for Q1 2027.
 </p>
 <p class="mobile-text" style="color:#1B1A1A;font-family:${FONT};font-size:16px;margin:0 0 26px;line-height:1.5;font-weight:400;">
-    When your licence expires, renew it through your secure Artcoustic Dealer Portal. Your existing projects and designs will remain available.
+    When your licence expires, renew it through your <a href="https://artcousticpartners.uk" style="color:#213428;font-family:${FONT};font-weight:700;text-decoration:underline;">Artcoustic Dealer Page</a>. Your existing projects and designs will remain available.
 </p>
 <h2 class="mobile-text" style="font-family:${FONT};font-size:16px;font-weight:700;color:#213428;margin:0 0 12px;line-height:1.3;">
     Your Project Tokens
@@ -219,7 +219,7 @@ ${SIGN_IN_BOX}
     Sound Proof is currently designed for desktop and laptop browsers. iPad optimisation is planned for Q1 2027.
 </p>
 <p class="mobile-text" style="color:#1B1A1A;font-family:${FONT};font-size:16px;margin:0 0 26px;line-height:1.5;font-weight:400;">
-    When your licence expires, renew it through your secure Artcoustic Dealer Portal. Your existing projects and designs will remain available.
+    When your licence expires, renew it through your <a href="https://artcousticpartners.uk" style="color:#213428;font-family:${FONT};font-weight:700;text-decoration:underline;">Artcoustic Dealer Page</a>. Your existing projects and designs will remain available.
 </p>
 <h2 class="mobile-text" style="font-family:${FONT};font-size:16px;font-weight:700;color:#213428;margin:0 0 12px;line-height:1.3;">
     Your Project Tokens

@@ -455,7 +455,7 @@ export function buildAccountDiagnostics({ members, users, portalIdentities, link
     diagnostics.push({ label: "Portal identity missing", tone: "muted" });
   }
   if ((Array.isArray(links) ? links.length : 0) === 0) {
-    diagnostics.push({ label: "No Partner Portal link", tone: "muted" });
+    diagnostics.push({ label: "No Dealer Page link", tone: "muted" });
   }
   if (!projectCount) diagnostics.push({ label: "No projects yet", tone: "muted" });
 

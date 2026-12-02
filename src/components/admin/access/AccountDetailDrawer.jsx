@@ -126,10 +126,10 @@ export default function AccountDetailDrawer({
               label="2026 turnover"
               value={formatGBP(row.turnover)}
               hint={(() => {
-                if (row.turnover === null || row.turnover === undefined) return "Partner Portal ledger";
+                if (row.turnover === null || row.turnover === undefined) return "Dealer Page ledger";
                 if (row.turnoverTimestampKnown === false) return "Source time unknown · may be stale";
                 if (row.turnoverSourceUpdatedAt) return `Source updated ${formatDateTime(row.turnoverSourceUpdatedAt)}`;
-                return "Partner Portal ledger";
+                return "Dealer Page ledger";
               })()}
             />
             <SummaryItem

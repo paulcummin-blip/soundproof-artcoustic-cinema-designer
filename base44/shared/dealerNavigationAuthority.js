@@ -10,7 +10,7 @@
  */
 
 export const PARTNER_PORTAL_SOURCE = 'ARTCOUSTIC_PARTNER_PORTAL';
-export const PARTNER_PORTAL_SELF_URL = 'https://partners.artcousticpartners.uk/dashboard';
+export const PARTNER_PORTAL_SELF_URL = 'https://artcousticpartners.uk';
 
 function hasText(value) {
   return typeof value === 'string' && value.trim().length > 0;

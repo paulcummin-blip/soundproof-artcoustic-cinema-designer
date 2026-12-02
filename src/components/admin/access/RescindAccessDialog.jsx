@@ -52,7 +52,7 @@ export default function RescindAccessDialog({
             )}
             <span className="block text-[12px] text-[#625143]">
               {isRescind
-                ? "This suspends Sound Proof access through the secure authority: account status, linked-user flags and audit events are updated together. The dealer account, Partner Portal identity, memberships, credits and all projects are preserved."
+                ? "This suspends Sound Proof access through the secure authority: account status, linked-user flags and audit events are updated together. The dealer account, Dealer Page identity, memberships, credits and all projects are preserved."
                 : "This restores access through the secure authority. If the 90-day term has expired, users are not re-enabled until the term is renewed. No credits or projects are changed."}
             </span>
           </AlertDialogDescription>
