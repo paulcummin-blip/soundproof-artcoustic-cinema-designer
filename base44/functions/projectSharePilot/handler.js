@@ -184,7 +184,8 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     // (fail-closed) so the owner sees "not shared" and can re-grant from
     // a clean state after the duplicate is resolved.
     if (action === 'status') {
-      return reply(200, { active: duplicateGrants ? false : grant?.active === true });
+      if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
+      return reply(200, { active: grant?.active === true });
     }
 
     // GRANT / REVOKE — toggle the grant. The dealer initiates sharing: if
@@ -195,23 +196,25 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     // grant when one already exists.
     if (action === 'grant' || action === 'revoke') {
       const active = action === 'grant';
-      if (duplicateGrants) return denied();
+      if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
+      if (active) {
+        if (!await participant(entities, pair.recipient)) return denied();
+        if (!await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account, active_version_id: pair.versionId })) return denied();
+        if (!await one(entities.ProjectVersion, { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account })) return denied();
+      }
       if (!grant) {
         if (!active) return reply(200, { active: false });
-        await entities.ProjectSharePilotGrant.create({
-          ...scope,
-          active: true,
-          generation: 0,
-        });
-        // Post-create duplicate guard: if a concurrent request also
-        // created a grant for this scope, remove the extra so exactly
-        // one remains.
-        const postCreate = await findGrants(entities, scope);
-        if (postCreate.length > 1) {
-          for (let i = 1; i < postCreate.length; i++) {
-            await entities.ProjectSharePilotGrant.delete(postCreate[i].id);
-          }
-        }
+        // Claim the one initial insert across all handler instances. Subsequent
+        // shares use the existing generation-checked update, including after revoke.
+        if (pair !== PILOT_PAIRS[1]) return denied();
+        const configs = await entities.SystemConfig.filter({}, '-created_date', 2);
+        if (configs.length !== 1) return denied();
+        const claim = await entities.SystemConfig.updateMany(
+          { id: configs[0].id, share_pilot_enabled: true, share03_creation_claimed: { $ne: true } },
+          { $set: { share03_creation_claimed: true } }
+        );
+        if (claim?.updated !== 1) return reply(409, { error: 'GRANT_CHANGED' });
+        await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0 });
         return reply(200, { active: true });
       }
       if (typeof grant.active !== 'boolean' || !Number.isSafeInteger(grant.generation) ||
