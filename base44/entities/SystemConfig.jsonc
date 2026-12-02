@@ -81,6 +81,10 @@
         }
       }
     },
+    "share03_creation_claimed": {
+      "type": "boolean",
+      "default": false
+    },
     "share_pilot_enabled": {
       "type": "boolean",
       "default": false,
