@@ -109,6 +109,7 @@ export default function AccountAccessLiveSummary({ summary, loading, error }) {
   const newIncomplete = s.newIncompleteActivations ?? 0;
   const lostAccess = s.lostActiveAccess ?? 0;
   const newProjects = s.newDealerProjects ?? 0;
+  const latestActivity = Array.isArray(s.latestActivity) ? s.latestActivity : [];
 
   const attention = newIncomplete > 0 || lostAccess > 0;
 
@@ -118,10 +119,10 @@ export default function AccountAccessLiveSummary({ summary, loading, error }) {
       borderTop: `1px solid ${BRAND.border}`,
       marginTop: 14,
     }}>
-      {/* Headline figure */}
+      {/* Headline figure — current live position, independent of the 30-day window */}
       <a
         href="/admin/access"
-        style={{ textDecoration: "none", display: "block", marginBottom: 12 }}
+        style={{ textDecoration: "none", display: "block", marginBottom: 14 }}
       >
         <div style={{
           fontSize: 11,
@@ -143,22 +144,41 @@ export default function AccountAccessLiveSummary({ summary, loading, error }) {
         </div>
         <div style={{ fontSize: 11, color: BRAND.subtext, marginTop: 3 }}>
           {attention
-            ? `${newIncomplete + lostAccess} need attention since last visit`
+            ? `${newIncomplete + lostAccess} need attention`
             : "Approved & active with a valid access term"}
         </div>
       </a>
+
+      {/* Activity section label */}
+      <div style={{
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: "0.1em",
+        textTransform: "uppercase",
+        color: BRAND.accent,
+        marginBottom: 8,
+      }}>
+        Activity — last 30 days
+      </div>
 
       {/* Activity indicators */}
       <div style={{
         display: "flex",
         flexWrap: "wrap",
         gap: 6,
+        marginBottom: latestActivity.length > 0 ? 14 : 0,
       }}>
         <Indicator
           value={newlyActivated}
           label={newlyActivated === 1 ? "newly activated" : "newly activated"}
           tone={newlyActivated > 0 ? "green" : "neutral"}
           href={newlyActivated > 0 ? "/admin/access?activity=active" : null}
+        />
+        <Indicator
+          value={newProjects}
+          label={newProjects === 1 ? "new dealer project" : "new dealer projects"}
+          tone={newProjects > 0 ? "green" : "neutral"}
+          href={newProjects > 0 ? "/admin/accounts" : null}
         />
         <Indicator
           value={newAccounts}
@@ -180,13 +200,66 @@ export default function AccountAccessLiveSummary({ summary, loading, error }) {
             href="/admin/access?status=suspended"
           />
         )}
-        <Indicator
-          value={newProjects}
-          label={newProjects === 1 ? "new dealer project" : "new dealer projects"}
-          tone={newProjects > 0 ? "green" : "neutral"}
-          href={newProjects > 0 ? "/admin/accounts" : null}
-        />
       </div>
+
+      {/* Latest Activity — five most recent qualifying activities, newest first */}
+      {latestActivity.length > 0 && (
+        <div style={{ borderTop: `1px solid ${BRAND.border}`, paddingTop: 10 }}>
+          <div style={{
+            fontSize: 10,
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            color: BRAND.accent,
+            marginBottom: 6,
+          }}>
+            Latest activity
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {latestActivity.map((item, i) => {
+              const typeLabel = {
+                activation: "Activated",
+                new_project: "New project",
+                registration: "Registered",
+                incomplete: "Incomplete activation",
+              }[item.activity_type] || item.activity_type;
+              const dateLabel = item.date
+                ? new Date(item.date).toLocaleDateString("en-GB", {
+                    day: "numeric", month: "short",
+                  })
+                : "";
+              return (
+                <div key={i} style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  fontSize: 11,
+                  color: BRAND.subtext,
+                  lineHeight: 1.3,
+                }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontWeight: 600, color: BRAND.text }}>
+                      {item.dealer_name || "—"}
+                    </span>
+                    <span style={{ color: BRAND.mutedText, margin: "0 4px" }}>·</span>
+                    <span>{typeLabel}</span>
+                    {item.project_name && (
+                      <>
+                        <span style={{ color: BRAND.mutedText, margin: "0 4px" }}>·</span>
+                        <span style={{ fontStyle: "italic" }}>{item.project_name}</span>
+                      </>
+                    )}
+                  </span>
+                  <span style={{ flexShrink: 0, color: BRAND.mutedText, fontSize: 10 }}>
+                    {dateLabel}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
