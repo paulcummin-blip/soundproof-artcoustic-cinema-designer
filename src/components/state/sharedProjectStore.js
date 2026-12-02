@@ -115,7 +115,10 @@ export function fetchSharedRecord(projectId) {
     .invoke("projectSharePilot", { action: "read_shared", project_id: id })
     .then((res) => {
       const data = res?.data;
-      if (!data?.project || !data?.version) {
+      const design = data?.version?.design_state;
+      if (String(data?.project?.id) !== id || String(data?.version?.project_id) !== id ||
+          !data?.project?.active_version_id || data.version?.id !== data.project.active_version_id ||
+          !design || typeof design !== "object" || Array.isArray(design) || !Object.keys(design).length) {
         throw new Error("Shared project record unavailable.");
       }
       sharedRecords.set(id, { project: data.project, version: data.version });

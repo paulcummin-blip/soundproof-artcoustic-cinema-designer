@@ -1,3 +1,4 @@
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import { useEffect, useRef } from "react";
 import { buildRowCenters, distanceFor57_5FromWidth } from "@/components/room/seatingUtils";
 import { resolveSeatPriority } from "@/components/utils/seatPriorityAuthority";
@@ -89,6 +90,9 @@ export function useSeatingRebuild({
 
     const currentSeats = Array.isArray(appState?.seatingPositions) ? appState.seatingPositions : [];
     const hasProjectId = resolvedProjectId || projectIdState;
+    // A shared view renders the saved positions, including intentionally
+    // empty seating, without running the local seating generator.
+    if (hasProjectId && isSharedProject(hasProjectId)) return;
 
     const userHasChangedSeatingSinceLoad =
       seatingConfigEpoch !== (seatingLoadedEpochRef?.current ?? 0);
@@ -522,6 +526,8 @@ export function useSeatingRebuild({
     );
   }, [
     appState?.isHydrated,
+    resolvedProjectId,
+    projectIdState,
     appState?.setSeatingPositions,
     _seatsPerRowByRow,
     _seatingRows,

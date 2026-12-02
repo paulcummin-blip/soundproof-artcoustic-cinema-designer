@@ -10,6 +10,8 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import {
   MAX_VERSION_SLOTS,
   VERSION_NAME_MAX_LENGTH,
@@ -59,6 +61,22 @@ export function useProjectVersions(projectId) {
     setError(null);
 
     try {
+      if (isSharedProject(pid)) {
+        const project = await readProjectRecord(pid);
+        const version = project?.active_version_id
+          ? await readProjectVersionRecord(project.active_version_id)
+          : null;
+        if (!version || version.id !== project.active_version_id || version.project_id !== pid) {
+          throw new Error("The shared design version could not be loaded.");
+        }
+        if (mountedRef.current) {
+          setVersions([version]);
+          setCollisions([]);
+          setActiveVersionId(version.id);
+        }
+        return;
+      }
+
       // First, ensure the project is migrated (lazy V1 creation)
       await ensureMigrated(pid);
 

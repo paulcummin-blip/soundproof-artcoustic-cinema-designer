@@ -402,7 +402,9 @@ appState, // Pass appState directly for setters
       const sameLegacyDesignJustVersioned = !hydratedVersionId
         && !appState?.activeVersionId
         && createdMigrationVersionId === p.active_version_id;
-      const canRetainHydratedDesign = wasAlreadyHydrated
+      // Shared views have no local edits to preserve. Apply the authorised
+      // saved state at the designer handoff even if the opening gate loaded it.
+      const canRetainHydratedDesign = !isSharedProject(id) && wasAlreadyHydrated
         && (hydratedVersionId === p.active_version_id || sameLegacyDesignJustVersioned)
         && (!appState?.activeVersionId || appState.activeVersionId === hydratedVersionId);
       const loadedSaveBaseline = createSaveBaseline(p, loadedSaveVersion);
