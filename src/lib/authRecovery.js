@@ -17,12 +17,14 @@ export async function retryAuthRequest(work, {sleep = ms => new Promise(r => set
     try { return await work(); }
     catch (error) {
       if (attempt >= 2 || !isTransientAuthFailure(error)) throw error;
-      // Respect Retry-After when the response genuinely exposes it, capped at
-      // 5 seconds so a long server-side backoff never blocks the UI indefinitely.
+      // Respect Retry-After when the response genuinely exposes it. If the
+      // server's requested delay exceeds the permitted 5-second retry window,
+      // stop retrying gracefully rather than retrying earlier than requested.
       // Falls back to the existing fixed delays when no Retry-After is present.
       const retryAfterMs = parseRetryAfterMs(error);
+      if (retryAfterMs != null && retryAfterMs > 5000) throw error;
       const baseDelay = [400, 1000][attempt];
-      const delay = retryAfterMs != null ? Math.min(retryAfterMs, 5000) : baseDelay;
+      const delay = retryAfterMs != null ? retryAfterMs : baseDelay;
       await sleep(delay);
     }
   }
