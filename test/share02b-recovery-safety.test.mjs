@@ -95,7 +95,7 @@ function makeRequest(body) {
 }
 
 async function setupStore(entities) {
-  await entities.SystemConfig.create({ id: 'cfg-1', share_pilot_enabled: true, share03_creation_claimed: true });
+  await entities.SystemConfig.create({ id: 'cfg-1', share_pilot_enabled: true, sharedEditingEnabled: true, share03_creation_claimed: true });
   await entities.Account.create({ id: PAIR.owner.account, name: 'Cinema Rooms', status: 'active', soundproof_eligible: true, account_type: 'dealer', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: new Date(Date.now() + 86400000).toISOString() });
   await entities.User.create({ id: PAIR.owner.user, role: 'user', account_id: PAIR.owner.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
   await entities.AccountMembership.create({ id: PAIR.owner.membership, user_id: PAIR.owner.user, account_id: PAIR.owner.account, email: 'owner@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
@@ -119,7 +119,7 @@ async function createGrant(entities, overrides = {}) {
 // Helper: acquire editing control and return { fence, session }
 async function acquire(entities, userId, session = 'sess-A') {
   const res = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session }), {
-    enabled: true, authenticate: async () => makeSession(userId), service: () => entities,
+    enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(userId), service: () => entities,
   });
   const body = await res.json();
   assert.equal(res.status, 200, `acquire failed: ${JSON.stringify(body)}`);
@@ -160,7 +160,7 @@ async function injectPlannedPending(entities, actor, saveId, state, ageMs = 0, f
 
 async function call(entities, userId, body) {
   const res = await handlePilot(makeRequest({ project_id: PAIR.projectId, ...body }), {
-    enabled: true, authenticate: async () => makeSession(userId), service: () => entities,
+    enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(userId), service: () => entities,
   });
   return { status: res.status, body: await res.json() };
 }
@@ -197,7 +197,7 @@ async function run() {
     await expireLease(entities);
     // Another user tries to acquire — should get RECOVERY_REQUIRED, not IN_USE or success
     const res = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
     });
     const body = await res.json();
     assert.equal(res.status, 409);
@@ -213,7 +213,7 @@ async function run() {
     const { fence } = await acquire(entities, PAIR.recipient.user, 'sess-A');
     await injectPending(entities, PAIR.recipient.user);
     const res = await handlePilot(makeRequest({ action: 'release', project_id: PAIR.projectId, session: 'sess-A', fence }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     const body = await res.json();
     assert.equal(res.status, 409);
@@ -233,7 +233,7 @@ async function run() {
     const res = await handlePilot(makeRequest({
       action: 'settle', project_id: PAIR.projectId, session: 'sess-A', fence, save_id: 'save-wrong',
     }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     const body = await res.json();
     assert.equal(res.status, 409);
@@ -282,7 +282,7 @@ async function run() {
     await injectPending(entities, PAIR.recipient.user);
     // Owner (not the pending actor, not admin) tries to recover
     const res = await handlePilot(makeRequest({ action: 'recover', project_id: PAIR.projectId }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
     });
     assert.equal(res.status, 403);
     // Pending should still exist
@@ -352,12 +352,12 @@ async function run() {
     await injectPlannedPending(entities, PAIR.recipient.user, 'save-r', 'landed');
     // Pending actor recovers
     const recRes = await handlePilot(makeRequest({ action: 'recover', project_id: PAIR.projectId }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     assert.equal(recRes.status, 200);
     // After recovery, a new acquire should succeed
     const acqRes = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
     });
     assert.equal(acqRes.status, 200, 'new acquire should succeed after recovery');
     console.log('  TEST 7 PASSED: after recovery, new acquire can proceed');
@@ -465,6 +465,110 @@ async function run() {
     console.log('  TEST 14e PASSED: time alone cannot release; card stays unavailable');
   });
 
+  // ── SHARE-02D separate collaborative-editing gate ───────────────────────
+  const CINEMA = { projectId: '6b103e348fe13e01d3ceeb65', owner: '6b103d3c574489d675628ed6' };
+  const callWith = async (entities, userId, body, opts, projectId = PAIR.projectId) => {
+    const res = await handlePilot(makeRequest({ project_id: projectId, ...body }), {
+      enabled: true, ...opts, authenticate: async () => makeSession(userId), service: () => entities,
+    });
+    return { status: res.status, body: await res.json() };
+  };
+
+  await test('SHARE-02D: missing or false editing switch denies every lease/save; no lease is created', async () => {
+    for (const opts of [{}, { sharedEditingEnabled: false }, { sharedEditingEnabled: undefined }, { sharedEditingEnabled: 'true' }]) {
+      const entities = createStore();
+      await setupStore(entities);
+      await createGrant(entities);
+      for (const who of [PAIR.owner.user, PAIR.recipient.user]) {
+        for (const body of [
+          { action: 'acquire', session: 'sess-' + who },
+          { action: 'renew', session: 'sess-' + who, fence: 1 },
+          { action: 'save', session: 'sess-' + who, fence: 1, changes: { design_state: { q: 1 } }, revision: null },
+        ]) {
+          const r = await callWith(entities, who, body, opts);
+          assert.equal(r.status, 403, `${body.action} denied`);
+          assert.equal(r.body.error, 'EDITING_DISABLED');
+        }
+      }
+      const g = entities._stores.grant.rows.values().next().value;
+      assert.equal(g.holder, null, 'no lease created');
+      assert.equal(g.fence, 0, 'no fence issued');
+    }
+    console.log('  TEST 15a PASSED: missing/false/non-boolean switch fails closed');
+  });
+
+  await test('SHARE-02D: read-only sharing and holder status still work with editing disabled', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const read = await callWith(entities, PAIR.recipient.user, { action: 'read_shared' }, {});
+    assert.equal(read.status, 200);
+    const listRes = await handlePilot(makeRequest({ action: 'list' }), {
+      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+    });
+    assert.equal(listRes.status, 200);
+    const h = await callWith(entities, PAIR.recipient.user, { action: 'holder' }, {});
+    assert.equal(h.status, 200);
+    assert.equal(h.body.editing_enabled, false, 'frontend is told editing is off');
+    console.log('  TEST 15b PASSED: read-only sharing unaffected');
+  });
+
+  await test('SHARE-02D: switch true permits only the internal pilot pair; Cinema Rooms cannot acquire', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const ok = await callWith(entities, PAIR.owner.user, { action: 'acquire', session: 'sess-ok' }, { sharedEditingEnabled: true });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.acquired, true);
+    const h = await callWith(entities, PAIR.owner.user, { action: 'holder' }, { sharedEditingEnabled: true });
+    assert.equal(h.body.editing_enabled, true);
+    for (const body of [{ action: 'acquire', session: 'sess-c' }, { action: 'renew', session: 'sess-c', fence: 1 }, { action: 'save', session: 'sess-c', fence: 1, changes: { design_state: { a: 1 } } }]) {
+      const r = await callWith(entities, CINEMA.owner, body, { sharedEditingEnabled: true }, CINEMA.projectId);
+      assert.equal(r.status, 403, `Cinema Rooms ${body.action} denied`);
+      // Denied either by participant checks (PILOT_DENIED) or by the editing gate.
+      assert.ok(['EDITING_DISABLED', 'PILOT_DENIED'].includes(r.body.error));
+    }
+    const rec = await callWith(entities, PAIR.owner.user, { action: 'acquire', session: 'x' }, { sharedEditingEnabled: true }, 'some-normal-dealer-project');
+    assert.equal(rec.status, 403);
+    assert.equal(rec.body.error, 'PILOT_DENIED', 'normal dealer projects are not pilot projects');
+    console.log('  TEST 15c PASSED: only the authorised internal pilot may edit');
+  });
+
+  await test('SHARE-02D: a previously admitted save can still be settled/recovered after editing is disabled', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const { fence } = await acquire(entities, PAIR.owner.user, 'sess-A');
+    await injectPlannedPending(entities, PAIR.owner.user, 'save-d', 'landed');
+    const off = {};
+    const s = await callWith(entities, PAIR.owner.user, { action: 'settle', session: 'sess-A', fence, save_id: 'save-d' }, off);
+    assert.equal(s.status, 200);
+    assert.equal(entities._stores.grant.rows.values().next().value.pending, null);
+    await acquire(entities, PAIR.owner.user, 'sess-B').catch(() => {});
+    const entities2 = createStore();
+    await setupStore(entities2);
+    await createGrant(entities2);
+    await acquire(entities2, PAIR.owner.user, 'sess-A');
+    await injectPlannedPending(entities2, PAIR.owner.user, 'save-e', 'landed');
+    const r = await callWith(entities2, PAIR.owner.user, { action: 'recover' }, off);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.recovered, true);
+    console.log('  TEST 15d PASSED: settlement and recovery survive disabling');
+  });
+
+  await test('SHARE-02D: frontend probes editing_enabled before acquiring and the env flag parses strictly', async () => {
+    const fs = await import('node:fs');
+    const store = fs.readFileSync('src/components/state/editingControlStore.js', 'utf8');
+    assert.ok(store.indexOf('editing_enabled') > -1 && store.indexOf('editing_enabled') < store.indexOf('action: "acquire"'), 'probe precedes acquire');
+    const entry = fs.readFileSync('base44/functions/projectSharePilot/entry.ts', 'utf8');
+    assert.match(entry, /SHARED_EDITING_ENV/);
+    const { parseSharedEditingFlag } = await import('../base44/functions/projectSharePilot/handler.js');
+    for (const v of [undefined, null, '', 'false', '0', 'yes', '1']) assert.equal(parseSharedEditingFlag(v), false, String(v));
+    assert.equal(parseSharedEditingFlag('true'), true);
+    assert.equal(parseSharedEditingFlag(' TRUE '), true);
+    console.log('  TEST 15e PASSED: frontend probe and strict parsing');
+  });
+
   // ── Integration Acceptance Tests ────────────────────────────────────────
 
   // TEST 8: Both authorised identities can acquire editing control
@@ -476,11 +580,11 @@ async function run() {
     const acq1 = await acquire(entities, PAIR.recipient.user, 'sess-A');
     // Release
     await handlePilot(makeRequest({ action: 'release', project_id: PAIR.projectId, session: 'sess-A', fence: acq1.fence }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     // Owner acquires
     const acq2Res = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
     });
     assert.equal(acq2Res.status, 200);
     console.log('  TEST 8 PASSED: both identities can acquire editing control');
@@ -493,7 +597,7 @@ async function run() {
     await createGrant(entities);
     await acquire(entities, PAIR.owner.user, 'sess-A');
     const res = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     const body = await res.json();
     assert.equal(res.status, 409);
@@ -512,7 +616,7 @@ async function run() {
     await acquire(entities, PAIR.owner.user, 'sess-A');
     // Recipient can still read the shared project (read-only viewing)
     const res = await handlePilot(makeRequest({ action: 'read_shared', project_id: PAIR.projectId }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     const body = await res.json();
     assert.equal(res.status, 200);
@@ -532,7 +636,7 @@ async function run() {
       action: 'save', project_id: PAIR.projectId, session: 'sess-A', fence: 999,
       save_id: 'save-stale', changes: { design_state: { test: true } }, revision: null,
     }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     assert.equal(res.status, 403, 'save with wrong fence should be denied');
     console.log('  TEST 11 PASSED: expired session with wrong fence cannot save');
@@ -554,7 +658,7 @@ async function run() {
       },
       revision: version.updated_date,
     }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     const body = await res.json();
     assert.equal(res.status, 200, `save failed: ${JSON.stringify(body)}`);
@@ -586,7 +690,7 @@ async function run() {
       changes: { design_state: { test: true } },
       revision: version.updated_date,
     }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
     entities.ProjectVersion.updateMany = origUpdateMany;
     const body = await res.json();
@@ -594,7 +698,7 @@ async function run() {
     assert.equal(body.error, 'RECOVERY_REQUIRED');
     // A new acquire should be blocked
     const acqRes = await handlePilot(makeRequest({ action: 'acquire', project_id: PAIR.projectId, session: 'sess-B' }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
+      enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
     });
     const acqBody = await acqRes.json();
     assert.equal(acqRes.status, 409);

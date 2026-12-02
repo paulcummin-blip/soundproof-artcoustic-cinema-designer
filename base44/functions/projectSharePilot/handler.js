@@ -260,7 +260,20 @@ const STRIP_PROJECT = [
   'dealer_account_id', 'notes',
 ];
 
-export async function handlePilot(request, { enabled, authenticate, service }) {
+// Collaborative editing has its OWN switch (SOUND_PROOF_SHARED_EDITING_ENABLED),
+// separate from the read-only sharing flag. It must be strictly true, and even
+// then only the internal SHARE-01 pair (PILOT_PAIRS[0]) may edit; Cinema Rooms
+// stays read-only until separately authorised.
+export const SHARED_EDITING_ENV = 'SOUND_PROOF_SHARED_EDITING_ENABLED';
+export function parseSharedEditingFlag(value) {
+  return String(value ?? '').trim().toLowerCase() === 'true';
+}
+// Actions that create or extend an editing lease/session or write a design.
+// settle / recover / release / holder stay available so previously admitted
+// saves can still be safely settled or recovered after editing is disabled.
+const EDITING_CREATION_ACTIONS = new Set(['acquire', 'renew', 'save']);
+
+export async function handlePilot(request, { enabled, authenticate, service, sharedEditingEnabled = false }) {
   const denied = () => reply(403, { error: 'PILOT_DENIED' });
   if (enabled !== true) return reply(404, { error: 'PILOT_DISABLED' });
   if (request.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' });
@@ -393,6 +406,10 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
     // recovery. The saveWithEditingControl module admits, writes and
     // settles each save through the shared authority.
     if (EDITING_ACTIONS.has(action)) {
+      const editingPermitted = sharedEditingEnabled === true && pair === PILOT_PAIRS[0];
+      if (EDITING_CREATION_ACTIONS.has(action) && !editingPermitted) {
+        return reply(403, { error: 'EDITING_DISABLED' });
+      }
       if (!grant || grant.active !== true || duplicateGrants) return denied();
       if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
 
@@ -412,6 +429,7 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         const holderRole = live ? (h.actor === currentGrant.owner ? 'owner' : h.actor === currentGrant.recipient ? 'recipient' : null) : null;
         return reply(200, {
           holder_role: holderRole,
+          editing_enabled: editingPermitted,
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null,

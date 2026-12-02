@@ -55,6 +55,14 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   const session = genSession();
   set({ projectId: String(projectId), session, status: "acquiring", fence: null, holderInfo: null, error: null });
   try {
+    // Non-mutating probe: never attempt to acquire for a project where the
+    // server reports collaborative editing as disabled (separate server switch).
+    const probe = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: String(projectId) })
+      .catch((err) => ({ data: null, probeError: err }));
+    if (probe?.data?.editing_enabled !== true) {
+      set({ status: "idle", fence: null });
+      return { acquired: false, idle: true, editingDisabled: true };
+    }
     const res = await base44.functions.invoke("projectSharePilot", {
       action: "acquire",
       project_id: String(projectId),
