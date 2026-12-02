@@ -1264,6 +1264,14 @@ appState, // Pass appState directly for setters
     // 2) id from URL query (?project=...)
     const effectiveProjectId = projectIdState || projectIdFromUrl || null;
 
+    // SHARE-01: shared projects are read-only. Manual save is refused before
+    // any database write is attempted, so the recipient's viewing never
+    // modifies the originating dealer's persisted design.
+    if (isSharedProject(effectiveProjectId)) {
+      setAutosaveStatus("idle");
+      return { success: false, error: "This project is shared read-only and cannot be saved." };
+    }
+
     // HARD SAVE AUTHORITY: manual save must obey the same hydration gate as autosave.
     if (!hydrationCanSave(hydrationAuthorityRef.current, effectiveProjectId, loadGenerationRef.current)) {
       setAutosaveStatus("error");

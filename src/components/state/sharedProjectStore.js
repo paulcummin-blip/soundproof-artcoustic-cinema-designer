@@ -107,6 +107,8 @@ export function getSharedVersionRecord(versionId) {
 
 export function fetchSharedRecord(projectId) {
   const id = String(projectId);
+  const cached = sharedRecords.get(id);
+  if (cached) return Promise.resolve(cached);
   const existing = pendingReadShared.get(id);
   if (existing) return existing;
   const promise = base44.functions
@@ -156,6 +158,16 @@ export function loadSharedSummaries() {
 
 export function isSharedListLoaded() {
   return loaded;
+}
+
+export function resetSharedListLoaded() {
+  loaded = false;
+  loadingPromise = null;
+  sharedSummaries.clear();
+  sharedRecords.clear();
+  sharedProjectByVersionId.clear();
+  pendingReadShared.clear();
+  emit();
 }
 
 export function subscribeSharedProjects(listener) {

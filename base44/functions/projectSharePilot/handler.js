@@ -100,16 +100,44 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         if (body.action === 'open') {
           return reply(200, { project: summary, version: { id: version.id, name: version.version_name, number: version.version_number }, design: projectDesign(project, version) });
         }
-        // read_shared — return the full persisted Project and ProjectVersion
-        // records so the recipient's normal System Designer hydration path
+        // read_shared — return curated Project and ProjectVersion records so
+        // the recipient's normal System Designer hydration path
         // (projectReadCache → ProjectDesignHydrator → useProjectLoader) receives
         // the authoritative saved design, not a simplified approximation. The
         // grant, participant, project identity and authorised version are
-        // revalidated above and via the conditional grant read. Only persisted
-        // design and identity fields travel in the response; no unrelated
-        // account records, private files or unrestricted entity access are
-        // exposed.
-        return reply(200, { project, version });
+        // revalidated above and via the conditional grant read.
+        //
+        // DATA BOUNDARY: only persisted design and identity fields travel in
+        // the response. Purely commercial, administrative and analytics fields
+        // that the recipient never needs for System Designer hydration or
+        // project-card display are stripped, so the response does not expose
+        // unrelated account information, commercial infrastructure, internal
+        // lock state, private file references or analytics telemetry. The
+        // complete saved design (every design field on the Project and the
+        // full design_state on the ProjectVersion) is preserved without
+        // approximation.
+        const STRIP_PROJECT = [
+          'commercial_outcome', 'professional_activated_date',
+          'activation_ledger_entry_id', 'commercial_source', 'promotion_id',
+          'creation_lock_holder', 'creation_lock_held_at',
+          'metrics_last_opened', 'metrics_last_modified', 'metrics_session_count',
+          'metrics_total_minutes_used', 'metrics_reports_generated',
+          'metrics_bass_simulations_run', 'metrics_exports',
+          'last_age_reviewed_at', 'created_by_name',
+        ];
+        const safeProject = {};
+        for (const [k, v] of Object.entries(project)) {
+          if (!STRIP_PROJECT.includes(k)) safeProject[k] = v;
+        }
+        const safeVersion = {
+          id: version.id,
+          project_id: version.project_id,
+          account_id: version.account_id,
+          version_number: version.version_number,
+          version_name: version.version_name,
+          design_state: version.design_state,
+        };
+        return reply(200, { project: safeProject, version: safeVersion });
       }
     }
     const active = body.action === 'grant';
