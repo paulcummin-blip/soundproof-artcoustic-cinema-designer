@@ -34,6 +34,7 @@ import {
   isGrantActive,
   setGrantActiveProject,
 } from "@/components/state/sharedProjectStore";
+import { useProjectEditingStatus, getProjectEditingHolder } from "@/components/state/projectEditingStatusStore";
 
 // Build lookup maps from the shared label arrays
 const dolbyLabelMap = Object.fromEntries(dolbyConfigs.map(c => [c.value, c.label]));
@@ -190,6 +191,12 @@ export default function ProjectsPage() {
   // The pilot owner's active sharing grant, shared with ShareControl via the
   // sharedProjectStore. Drives the "Shared with Artcoustic" status filter.
   const grantVersion = useSyncExternalStore(subscribeGrantActive, getGrantActiveVersion, getGrantActiveVersion);
+  // SHARE-02C: who is currently editing each pilot project this user can see.
+  const editingStatusIds = [
+    ...pilotProjectIdsForOwner(user).filter((id) => isGrantActive(id)),
+    ...(sharedProjects || []).map((s) => s.id).filter(Boolean),
+  ];
+  useProjectEditingStatus([...new Set(editingStatusIds)]);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
   // admin-owned projects (no account_id), so the two states are distinct.
@@ -1370,6 +1377,7 @@ export default function ProjectsPage() {
                 isSharedRecipient={isShared}
                 originatingAccountName={p.originatingAccountName}
                 canShare={canShare}
+                editingHolder={isShared || canShare ? getProjectEditingHolder(p.id) : null}
               />
               );
             })}

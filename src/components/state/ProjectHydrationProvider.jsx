@@ -16,6 +16,8 @@ import { readProjectRecord } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useAuth } from "@/lib/AuthContext";
 import { resetSharedListLoaded, resetGrantActive } from "@/components/state/sharedProjectStore";
+import { resetProjectEditingStatus } from "@/components/state/projectEditingStatusStore";
+import { clearEditingControl } from "@/components/state/editingControlStore";
 import {
   beginProjectHydration,
   setProjectIdentity,
@@ -39,6 +41,8 @@ export default function ProjectHydrationProvider({ children }) {
     if (currentId !== userIdRef.current) {
       resetSharedListLoaded();
       resetGrantActive();
+      resetProjectEditingStatus();
+      clearEditingControl();
       userIdRef.current = currentId;
     }
   }, [user?.id]);

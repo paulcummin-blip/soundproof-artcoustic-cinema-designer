@@ -57,7 +57,11 @@ export default function OpenVersionDropdown({
   // SHARE-01: when true, the version menu shows existing versions only and
   // hides the "New Design Option" creation control (shared read-only projects).
   readOnly = false,
+  // SHARE-02C: while another editor holds control, the action reads
+  // "View project" and design option creation is hidden. Navigation unchanged.
+  viewOnly = false,
 }) {
+  const noCreate = readOnly || viewOnly;
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -138,7 +142,7 @@ export default function OpenVersionDropdown({
   };
 
   const handleCreateNew = async () => {
-    if (!VERSION_CREATION_ENABLED || !onCreateVersion || readOnly) return;
+    if (!VERSION_CREATION_ENABLED || !onCreateVersion || noCreate) return;
     setCreateError(null);
 
     if (!canCreateVersion) {
@@ -190,7 +194,7 @@ export default function OpenVersionDropdown({
           }}
           title={loading ? "Loading versions…" : "Open the current version"}
         >
-          <span>{loading ? "Loading…" : "Open"}</span>
+          <span>{loading ? "Loading…" : viewOnly ? "View project" : "Open"}</span>
         </button>
 
         {/* Divider between main button and arrow */}
@@ -258,10 +262,10 @@ export default function OpenVersionDropdown({
           <VersionCollisionNotice collisions={collisions} className="m-2" />
 
           {/* Divider before create action (hidden for read-only shared projects) */}
-          {!readOnly && <div style={{ borderTop: `1px solid ${BRAND.border}` }} />}
+          {!noCreate && <div style={{ borderTop: `1px solid ${BRAND.border}` }} />}
 
           {/* Max-versions message (shown inline when all 5 slots are full) */}
-          {!readOnly && createError && (
+          {!noCreate && createError && (
             <div
               className="flex items-start gap-2 px-3 py-2 text-xs"
               style={{ color: BRAND.danger, background: BRAND.dangerBg }}
@@ -272,7 +276,7 @@ export default function OpenVersionDropdown({
           )}
 
           {/* New Design Option (hidden for read-only shared projects) */}
-          {!readOnly && (
+          {!noCreate && (
           <button
             onClick={handleCreateNew}
             disabled={!VERSION_CREATION_ENABLED || creating || !canCreateVersion}

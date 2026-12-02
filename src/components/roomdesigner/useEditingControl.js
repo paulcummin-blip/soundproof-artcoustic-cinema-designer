@@ -23,14 +23,22 @@ import { isPilotProject } from "@/components/state/sharedProjectStore";
 
 const RENEW_INTERVAL_MS = 20_000;
 
-export function useEditingControl(projectId, user) {
+// Read-only subscription. Display components use this; only the System
+// Designer page owns the lifecycle via useEditingControl.
+export function useEditingControlState() {
   const [ecState, setEcState] = useState(getEditingControlState());
-  const projectIdRef = useRef(null);
-
-  // Subscribe to store changes.
   useEffect(() => {
+    setEcState(getEditingControlState());
     return subscribeEditingControl(() => setEcState(getEditingControlState()));
   }, []);
+  return ecState;
+}
+
+export function useEditingControl(projectId, { reloadLatest } = {}) {
+  const ecState = useEditingControlState();
+  const projectIdRef = useRef(null);
+  const reloadRef = useRef(reloadLatest);
+  reloadRef.current = reloadLatest;
 
   // Acquire / release on project change.
   useEffect(() => {
@@ -44,8 +52,8 @@ export function useEditingControl(projectId, user) {
 
     let cancelled = false;
 
-    acquireEditingControl(pid).then(() => {
-      if (cancelled) return;
+    acquireEditingControl(pid, {
+      beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
     });
 
     const renewTimer = setInterval(() => {

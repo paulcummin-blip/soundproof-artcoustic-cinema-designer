@@ -41,10 +41,11 @@ export function getSaveMode(projectId) {
   if (!isPilotProject(projectId)) return "direct";
   const ecState = getEditingControlState();
   if (ecState.status === "editing" && ecState.projectId === String(projectId)) return "server";
-  if (ecState.status === "in_use") return "blocked";
-  if (ecState.status === "expired" || ecState.status === "error") return "blocked";
-  // idle or acquiring: if the project is shared (recipient), saves must go
-  // through the server but editing control is not held — block.
+  // Any other state for this project (acquiring, syncing the latest design,
+  // in_use, expired, error) means control is not held: block for owner and
+  // collaborator alike so neither can write around the editing authority.
+  if (ecState.projectId === String(projectId) && ecState.status !== "idle") return "blocked";
+  // idle: a recipient never holds control; block.
   if (isSharedProject(projectId)) return "blocked";
   // Owner of a pilot project with grant inactive: normal direct save.
   return "direct";

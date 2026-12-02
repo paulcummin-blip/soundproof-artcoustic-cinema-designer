@@ -20,7 +20,7 @@ export default function SharedProjectReadOnlyBanner() {
   // SHARE-02B: when the editing control banner is showing (editing, in_use,
   // expired, or error), defer to it and suppress the read-only banner.
   const ecState = getEditingControlState();
-  if (["editing", "in_use", "expired", "error", "acquiring"].includes(ecState.status)) return null;
+  if (["editing", "in_use", "expired", "error", "acquiring", "syncing"].includes(ecState.status)) return null;
 
   const summary = getSharedSummary(projectId);
   const originatingAccount = summary?.originating_account || "another account";

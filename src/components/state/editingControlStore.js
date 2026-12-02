@@ -48,7 +48,10 @@ function genSession() {
 
 // --- Server calls ---
 
-export async function acquireEditingControl(projectId) {
+// beforeEditing: awaited after the server grants control and before status
+// becomes "editing". The designer uses it to load the latest saved design, so
+// a new editor never edits a design that predates the previous editor's save.
+export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   const session = genSession();
   set({ projectId: String(projectId), session, status: "acquiring", fence: null, holderInfo: null, error: null });
   try {
@@ -59,7 +62,17 @@ export async function acquireEditingControl(projectId) {
     });
     const data = res?.data || {};
     if (data.acquired) {
-      set({ status: "editing", fence: data.fence });
+      set({ status: "syncing", fence: data.fence });
+      if (beforeEditing) {
+        try { await beforeEditing(); }
+        catch (err) {
+          set({ status: "error", error: err?.message || "Could not load the latest saved design." });
+          return { acquired: true, syncFailed: true };
+        }
+      }
+      // Control may have been lost (expired/released/switched) while syncing.
+      if (state.session !== session || state.status !== "syncing") return { acquired: true, superseded: true };
+      set({ status: "editing" });
       return { acquired: true, fence: data.fence };
     }
     if (data.error === "IN_USE") {
@@ -108,6 +121,9 @@ export async function releaseEditingControl(projectId) {
   if (state.projectId !== String(projectId) || !state.session || state.fence === null) return;
   const session = state.session;
   const fence = state.fence;
+  // Let any in-flight save settle before releasing; the server also refuses
+  // to release while a save is pending.
+  try { await inFlightSave; } catch { /* outcome reported to the saver */ }
   try {
     await base44.functions.invoke("projectSharePilot", {
       action: "release",
@@ -123,8 +139,16 @@ export async function releaseEditingControl(projectId) {
 // The server admits, writes conditionally (fenced against updated_date + scope),
 // and settles. The client does NOT need to assertDesignUnchanged — the server
 // handles fencing internally.
-export async function saveSharedProject(projectId, changes, revision) {
-  if (state.projectId !== String(projectId) || !state.session || state.fence === null) {
+let inFlightSave = Promise.resolve();
+
+export function saveSharedProject(projectId, changes, revision) {
+  const run = saveSharedProjectNow(projectId, changes, revision);
+  inFlightSave = run.catch(() => {});
+  return run;
+}
+
+async function saveSharedProjectNow(projectId, changes, revision) {
+  if (state.projectId !== String(projectId) || !state.session || state.fence === null || state.status !== "editing") {
     return { saved: false, error: "Editing control is not held. Reload the project to acquire editing control." };
   }
   try {
@@ -157,6 +181,7 @@ export function getEditingControlMessage(ecState) {
   const s = ecState || state;
   switch (s.status) {
     case "acquiring": return "Acquiring editing control…";
+    case "syncing": return "Loading the latest saved design…";
     case "in_use": return "Another editor is currently working on this project.";
     case "expired": return "Editing control has expired. Reload the project to reacquire editing control.";
     case "error": return `Editing control error: ${s.error || "unknown"}`;

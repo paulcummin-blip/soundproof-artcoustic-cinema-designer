@@ -137,6 +137,34 @@ async function injectPending(entities, actor, saveId = 'save-pending', fence = 1
   );
 }
 
+// Helper: inject a pending save WITH a real plan so its outcome can be
+// established from the persisted records. state: 'landed' | 'not_landed' | 'partial'.
+async function injectPlannedPending(entities, actor, saveId, state, ageMs = 0, fence = 1) {
+  const grantRow = entities._stores.grant.rows.values().next().value;
+  const version = entities._stores.version.rows.get(PAIR.versionId);
+  const project = entities._stores.project.rows.get(PAIR.projectId);
+  const plan = { writes: [
+    { entity: 'ProjectVersion', id: PAIR.versionId, patch: { design_state: { x: 1 } }, revision: version.updated_date, scope: {} },
+    { entity: 'Project', id: PAIR.projectId, patch: { room_length: 9 }, revision: project.updated_date, scope: {} },
+  ] };
+  await entities.ProjectSharePilotGrant.updateMany(
+    { id: grantRow.id },
+    { $set: { pending: { id: saveId, actor, fence, admittedAt: Date.now() - ageMs, plan }, revision: grantRow.revision + 1 } },
+  );
+  await new Promise((r) => setTimeout(r, 5));
+  if (state === 'landed' || state === 'partial') {
+    await entities.ProjectVersion.updateMany({ id: PAIR.versionId }, { $set: { design_state: { x: 1, _sharedSaveId: saveId } } });
+  }
+  if (state === 'landed') await entities.Project.updateMany({ id: PAIR.projectId }, { $set: { room_length: 9 } });
+}
+
+async function call(entities, userId, body) {
+  const res = await handlePilot(makeRequest({ project_id: PAIR.projectId, ...body }), {
+    enabled: true, authenticate: async () => makeSession(userId), service: () => entities,
+  });
+  return { status: res.status, body: await res.json() };
+}
+
 // Helper: expire the lease by setting holder.expiresAt to the past.
 async function expireLease(entities) {
   const grantRow = entities._stores.grant.rows.values().next().value;
@@ -216,24 +244,33 @@ async function run() {
     console.log('  TEST 3 PASSED: settle with wrong saveId does not clear pending');
   });
 
-  // TEST 4: Settle with correct saveId clears pending (positive control)
-  await test('settle with correct saveId clears pending', async () => {
+  // TEST 4: Settle clears pending only when the persisted writes are verified
+  await test('settle clears pending only after the write is verified as landed', async () => {
     const entities = createStore();
     await setupStore(entities);
     await createGrant(entities);
     const { fence } = await acquire(entities, PAIR.recipient.user, 'sess-A');
-    await injectPending(entities, PAIR.recipient.user, 'save-correct');
-    const res = await handlePilot(makeRequest({
-      action: 'settle', project_id: PAIR.projectId, session: 'sess-A', fence, save_id: 'save-correct',
-    }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
-    });
-    const body = await res.json();
-    assert.equal(res.status, 200);
-    assert.equal(body.settled, true);
-    const grantRow = entities._stores.grant.rows.values().next().value;
-    assert.equal(grantRow.pending, null, 'pending should be null after correct settle');
-    console.log('  TEST 4 PASSED: settle with correct saveId clears pending');
+    await injectPlannedPending(entities, PAIR.recipient.user, 'save-ok', 'landed');
+    const r = await call(entities, PAIR.recipient.user, { action: 'settle', session: 'sess-A', fence, save_id: 'save-ok' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.settled, true);
+    assert.equal(entities._stores.grant.rows.values().next().value.pending, null);
+    console.log('  TEST 4 PASSED: settle with verified landed write clears pending');
+  });
+
+  await test('settle with the right saveId but unverified/partial/absent write cannot clear pending', async () => {
+    for (const state of ['none', 'not_landed', 'partial']) {
+      const entities = createStore();
+      await setupStore(entities);
+      await createGrant(entities);
+      const { fence } = await acquire(entities, PAIR.recipient.user, 'sess-A');
+      if (state === 'none') await injectPending(entities, PAIR.recipient.user, 'save-x');
+      else await injectPlannedPending(entities, PAIR.recipient.user, 'save-x', state, 10 * 60_000);
+      const r = await call(entities, PAIR.recipient.user, { action: 'settle', session: 'sess-A', fence, save_id: 'save-x' });
+      assert.equal(r.status, 409, `state ${state}`);
+      assert.ok(entities._stores.grant.rows.values().next().value.pending, `pending kept for ${state}`);
+    }
+    console.log('  TEST 4b PASSED: settle never clears an unverified save');
   });
 
   // TEST 5: Recover by a non-pending actor (not admin) is denied
@@ -254,32 +291,63 @@ async function run() {
     console.log('  TEST 5 PASSED: recover by non-pending non-admin actor is denied');
   });
 
-  // TEST 6: Recover by the pending actor succeeds
-  await test('recover by the pending actor clears the stuck pending', async () => {
-    const entities = createStore();
-    await setupStore(entities);
-    await createGrant(entities);
-    await acquire(entities, PAIR.recipient.user, 'sess-A');
-    await injectPending(entities, PAIR.recipient.user);
-    // The pending actor (recipient) recovers
-    const res = await handlePilot(makeRequest({ action: 'recover', project_id: PAIR.projectId }), {
-      enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
-    });
-    const body = await res.json();
-    assert.equal(res.status, 200);
-    assert.equal(body.recovered, true);
-    const grantRow = entities._stores.grant.rows.values().next().value;
-    assert.equal(grantRow.pending, null, 'pending should be null after recover');
-    console.log('  TEST 6 PASSED: recover by pending actor clears stuck pending');
+  // TEST 6: Recover by the pending actor cannot clear an uncertain save
+  await test('recover by the pending actor cannot clear an uncertain in-flight save', async () => {
+    const cases = [
+      ['no plan', async (e) => injectPending(e, PAIR.recipient.user)],
+      ['partial write', async (e) => injectPlannedPending(e, PAIR.recipient.user, 'save-r', 'partial', 10 * 60_000)],
+      ['not landed but recent', async (e) => injectPlannedPending(e, PAIR.recipient.user, 'save-r', 'not_landed', 1000)],
+    ];
+    for (const [label, inject] of cases) {
+      const entities = createStore();
+      await setupStore(entities);
+      await createGrant(entities);
+      await acquire(entities, PAIR.recipient.user, 'sess-A');
+      await inject(entities);
+      const r = await call(entities, PAIR.recipient.user, { action: 'recover' });
+      assert.equal(r.status, 409, label);
+      assert.equal(r.body.error, 'OUTCOME_UNCERTAIN', label);
+      const g = entities._stores.grant.rows.values().next().value;
+      assert.ok(g.pending, `pending kept: ${label}`);
+      assert.ok(g.holder, `holder kept: ${label}`);
+    }
+    console.log('  TEST 6 PASSED: recover cannot clear an uncertain save, even for the pending actor');
   });
 
-  // TEST 7: After recovery, a new acquire can proceed (recovery unblocks editing)
-  await test('after pending actor recovers, a new acquire can proceed', async () => {
+  await test('recover clears pending only when outcome is established (landed, or absent and old)', async () => {
+    for (const [state, age] of [['landed', 0], ['not_landed', 10 * 60_000]]) {
+      const entities = createStore();
+      await setupStore(entities);
+      await createGrant(entities);
+      await acquire(entities, PAIR.recipient.user, 'sess-A');
+      await injectPlannedPending(entities, PAIR.recipient.user, 'save-r', state, age);
+      const r = await call(entities, PAIR.recipient.user, { action: 'recover' });
+      assert.equal(r.status, 200, state);
+      assert.equal(r.body.recovered, true);
+      assert.equal(entities._stores.grant.rows.values().next().value.pending, null);
+    }
+    console.log('  TEST 6b PASSED: recover clears only with an established outcome');
+  });
+
+  await test('recover with nothing pending never steals a live holder', async () => {
     const entities = createStore();
     await setupStore(entities);
     await createGrant(entities);
     await acquire(entities, PAIR.recipient.user, 'sess-A');
-    await injectPending(entities, PAIR.recipient.user);
+    const r = await call(entities, PAIR.recipient.user, { action: 'recover' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.recovered, false);
+    assert.ok(entities._stores.grant.rows.values().next().value.holder);
+    console.log('  TEST 6c PASSED: recover cannot clear a live holder');
+  });
+
+  // TEST 7: After an established recovery a new acquire can proceed
+  await test('after an established recovery, a new acquire can proceed', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    await acquire(entities, PAIR.recipient.user, 'sess-A');
+    await injectPlannedPending(entities, PAIR.recipient.user, 'save-r', 'landed');
     // Pending actor recovers
     const recRes = await handlePilot(makeRequest({ action: 'recover', project_id: PAIR.projectId }), {
       enabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
@@ -291,6 +359,83 @@ async function run() {
     });
     assert.equal(acqRes.status, 200, 'new acquire should succeed after recovery');
     console.log('  TEST 7 PASSED: after recovery, new acquire can proceed');
+  });
+
+  // ── SHARE-02C acceptance ────────────────────────────────────────────────
+
+  await test('holder reports who is working (owner / recipient / none) for Projects cards', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    let r = await call(entities, PAIR.recipient.user, { action: 'holder' });
+    assert.equal(r.body.holder_role, null);
+    const { fence } = await acquire(entities, PAIR.owner.user, 'sess-A');
+    r = await call(entities, PAIR.recipient.user, { action: 'holder' });
+    assert.equal(r.body.holder_role, 'owner');
+    r = await call(entities, PAIR.owner.user, { action: 'holder' });
+    assert.equal(r.body.holder_role, 'owner');
+    await call(entities, PAIR.owner.user, { action: 'release', session: 'sess-A', fence });
+    r = await call(entities, PAIR.owner.user, { action: 'holder' });
+    assert.equal(r.body.holder_role, null, 'message removed after safe release');
+    await acquire(entities, PAIR.recipient.user, 'sess-B');
+    r = await call(entities, PAIR.owner.user, { action: 'holder' });
+    assert.equal(r.body.holder_role, 'recipient');
+    await expireLease(entities);
+    r = await call(entities, PAIR.owner.user, { action: 'holder' });
+    assert.equal(r.body.holder_role, null, 'expired lease is not reported as working');
+    console.log('  TEST 14a PASSED: holder_role drives card messaging');
+  });
+
+  await test('owner and collaborator saves both route through the editing authority with stamped attribution', async () => {
+    for (const userId of [PAIR.owner.user, PAIR.recipient.user]) {
+      const entities = createStore();
+      await setupStore(entities);
+      await createGrant(entities);
+      const { fence } = await acquire(entities, userId, 'sess-A');
+      const version = entities._stores.version.rows.get(PAIR.versionId);
+      const r = await call(entities, userId, {
+        action: 'save', session: 'sess-A', fence, save_id: 'save-1',
+        changes: { design_state: { y: 2 } }, revision: version.updated_date,
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const ds = entities._stores.version.rows.get(PAIR.versionId).design_state;
+      assert.equal(ds._sharedEditBy, userId);
+      assert.equal(ds._sharedSaveId, 'save-1');
+      assert.equal(entities._stores.grant.rows.values().next().value.pending, null, 'settled');
+    }
+    console.log('  TEST 14b PASSED: owner and collaborator saves route through authority');
+  });
+
+  await test('stale session cannot save after another editor took over; new editor sees latest save', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const a = await acquire(entities, PAIR.owner.user, 'sess-A');
+    let version = entities._stores.version.rows.get(PAIR.versionId);
+    await call(entities, PAIR.owner.user, { action: 'save', session: 'sess-A', fence: a.fence, save_id: 's1', changes: { design_state: { z: 1 } }, revision: version.updated_date });
+    await expireLease(entities);
+    const b = await acquire(entities, PAIR.recipient.user, 'sess-B');
+    assert.ok(b.fence > a.fence);
+    const stale = await call(entities, PAIR.owner.user, { action: 'save', session: 'sess-A', fence: a.fence, save_id: 's2', changes: { design_state: { z: 99 } }, revision: null });
+    assert.equal(stale.status, 403);
+    const latest = await call(entities, PAIR.recipient.user, { action: 'read_shared' });
+    assert.equal(latest.body.version.design_state.z, 1, 'new editor reads the previous editor\'s saved design');
+    console.log('  TEST 14c PASSED: stale session blocked; latest design readable by new editor');
+  });
+
+  await test('release is refused while a save is pending, and succeeds once it is settled', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const { fence } = await acquire(entities, PAIR.owner.user, 'sess-A');
+    await injectPlannedPending(entities, PAIR.owner.user, 'save-p', 'landed');
+    let r = await call(entities, PAIR.owner.user, { action: 'release', session: 'sess-A', fence });
+    assert.equal(r.status, 409);
+    r = await call(entities, PAIR.owner.user, { action: 'settle', session: 'sess-A', fence, save_id: 'save-p' });
+    assert.equal(r.status, 200);
+    r = await call(entities, PAIR.owner.user, { action: 'release', session: 'sess-A', fence });
+    assert.equal(r.status, 200);
+    console.log('  TEST 14d PASSED: pending saves settle before release');
   });
 
   // ── Integration Acceptance Tests ────────────────────────────────────────

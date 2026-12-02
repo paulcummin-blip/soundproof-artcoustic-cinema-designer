@@ -19,7 +19,7 @@
 import React from "react";
 import { useCanonicalProject } from "@/components/state/projectHydrationStore";
 import { isSharedProject, getSharedSummary, isPilotProject } from "@/components/state/sharedProjectStore";
-import { useEditingControl } from "@/components/roomdesigner/useEditingControl";
+import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 
 const FONT_BODY = "'Didact Gothic', 'Century Gothic', sans-serif";
 const GREEN = "#3F5A4A";
@@ -43,7 +43,7 @@ function holderName(holderInfo, summary) {
 export default function EditingControlBanner() {
   const hydration = useCanonicalProject();
   const projectId = hydration.projectId;
-  const ecState = useEditingControl(projectId, null);
+  const ecState = useEditingControlState();
 
   if (!projectId) return null;
   if (!isPilotProject(projectId)) return null;

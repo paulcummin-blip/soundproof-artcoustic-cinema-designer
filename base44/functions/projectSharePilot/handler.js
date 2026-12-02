@@ -1,6 +1,7 @@
 import { projectDesign } from './design.js';
 import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
+import { establishOutcome } from './pendingOutcome.mjs';
 
 // Each pilot pair is independently authorised with its own project, version,
 // owner and recipient. The handler matches the incoming project_id to the
@@ -143,6 +144,7 @@ function editingAdapters(entities, pair) {
       patch.design_state = {
         ...patch.design_state,
         _sharedEditBy: pending?.actor ?? null,
+        _sharedSaveId: pending?.id ?? null,
         _sharedEditAt: new Date().toISOString(),
       };
     }
@@ -158,6 +160,13 @@ function editingAdapters(entities, pair) {
   };
 
   return { transition, prepare, writeConditionally, readGrant: readGrantBound, owner, recipient };
+}
+
+function outcomeReaders(entities) {
+  return {
+    readVersion: async (id) => (await entities.ProjectVersion.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
+    readProject: async (id) => (await entities.Project.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
+  };
 }
 
 const reply = (status, data) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -397,7 +406,12 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
 
       if (action === 'holder') {
         const h = currentGrant.holder;
+        // holder_role tells the Projects card which participant is working, and
+        // is only set while the lease is live; an expired lease is not "working".
+        const live = !!h && h.expiresAt > Date.now();
+        const holderRole = live ? (h.actor === currentGrant.owner ? 'owner' : h.actor === currentGrant.recipient ? 'recipient' : null) : null;
         return reply(200, {
+          holder_role: holderRole,
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null,
           pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null,
           active: currentGrant.active,
@@ -437,6 +451,11 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         if (!editSession || fence === null || !body.save_id) return denied();
         const latest = await adapters.readGrant(currentGrant.id);
         if (!latest) return denied();
+        // Settlement is only valid once the persisted records prove the write landed.
+        if (latest.pending?.id === body.save_id) {
+          const outcome = await establishOutcome(latest.pending, outcomeReaders(entities));
+          if (outcome !== 'landed') return reply(409, { error: 'OUTCOME_UNCERTAIN' });
+        }
         const result = await adapters.transition(latest, { action: 'settle', actor, session: editSession, fence, saveId: body.save_id });
         if (result.status === 'ok') return reply(200, { settled: true });
         return reply(409, { error: 'SETTLE_FAILED' });
@@ -447,7 +466,13 @@ export async function handlePilot(request, { enabled, authenticate, service }) {
         // pending entry. This is only safe after independently verifying the
         // admitted write's outcome. Here we clear pending and holder so a new
         // acquire can proceed. The caller must confirm no write is in flight.
-        if (currentGrant.pending && currentGrant.pending.actor !== actor && session.role !== 'admin') return denied();
+        // Nothing to recover: never clear a live holder through this action.
+        if (!currentGrant.pending) return reply(200, { recovered: false, nothing_to_recover: true });
+        if (currentGrant.pending.actor !== actor && session.role !== 'admin') return denied();
+        // The pending actor is not trusted to report the outcome: the persisted
+        // records must prove it. Uncertain outcomes stay blocked.
+        const outcome = await establishOutcome(currentGrant.pending, outcomeReaders(entities));
+        if (outcome === 'uncertain') return reply(409, { error: 'OUTCOME_UNCERTAIN' });
         const cleared = await compareAndSet(entities, currentGrant.id, currentGrant.revision, {
           ...currentGrant,
           revision: currentGrant.revision + 1,

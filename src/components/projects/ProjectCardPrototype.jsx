@@ -9,6 +9,7 @@ import AdminAccountBanner from "@/components/projects/AdminAccountBanner";
 import ProjectAssetsSection from "@/components/projectAssets/ProjectAssetsSection";
 import ShareControl from "@/components/projects/ShareControl";
 import SharedProjectBadge from "@/components/projects/SharedProjectBadge";
+import ProjectEditingStatusNotice from "@/components/projects/ProjectEditingStatusNotice";
 
 // Refined prototype card — lighter, calmer, more architectural.
 // Only used for the "Bass Test" project to assess the design before rollout.
@@ -187,7 +188,13 @@ export default function ProjectCardPrototype({
   isSharedRecipient = false,
   originatingAccountName = null,
   canShare = false,
+  // SHARE-02C: 'owner' | 'recipient' | null — the participant currently holding
+  // editing control on this pilot project (null when nobody is editing).
+  editingHolder = null,
 }) {
+  // The notice shows only while the OTHER participant is working.
+  const viewerRole = isSharedRecipient ? "recipient" : "owner";
+  const otherHolds = !!editingHolder && editingHolder !== viewerRole;
   const prog = holdProgress[p.id] || 0;
 
   const [localStatus, setLocalStatus] = useState(p.status);
@@ -438,7 +445,21 @@ export default function ProjectCardPrototype({
             arrowColor={openArrowColor}
             collisions={collisions}
             readOnly={isSharedRecipient}
+            viewOnly={otherHolds}
           />
+
+          {otherHolds && (
+            isSharedRecipient ? (
+              <ProjectEditingStatusNotice
+                title={`${originatingAccountName || "The dealer"} is currently working on this design`}
+              />
+            ) : (
+              <ProjectEditingStatusNotice
+                title="Artcoustic is working on your design"
+                detail="Editing will become available when Artcoustic has finished."
+              />
+            )
+          )}
 
           {/* Row 2: Edit · Archive · Delete (hidden for shared recipients) */}
           {!isSharedRecipient ? (
