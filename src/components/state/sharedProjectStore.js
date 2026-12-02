@@ -80,7 +80,14 @@ export function getSharedSummary(projectId) {
 }
 
 export function isSharedProject(projectId) {
-  return sharedSummaries.has(String(projectId));
+  const id = String(projectId);
+  if (sharedSummaries.has(id)) return true;
+  if (id !== PILOT_PROJECT_ID || typeof window === "undefined") return false;
+  const { pathname, search } = window.location;
+  const params = new URLSearchParams(search);
+  // Route to the grant-checked read; the hint itself confers no access.
+  return /^\/RoomDesigner\/?$/i.test(pathname) &&
+    params.get("project") === id && params.get("shared") === "1";
 }
 
 export function isSharedVersion(versionId) {
