@@ -16,7 +16,7 @@
 import { base44 } from "@/api/base44Client";
 
 // --- Pilot participant identity (mirrors the backend handler) ---
-const PILOT_PROJECT_ID = null; // Set together with the server-side project and version pins.
+const PILOT_PROJECT_ID = "6b0ff86fd92c4be615ed8710";
 const PILOT_OWNER_ID = "6b08826467dcc0a46e0305e5";
 const PILOT_RECIPIENT_ID = "6a830b2bf5c2a90e258e4ba5";
 

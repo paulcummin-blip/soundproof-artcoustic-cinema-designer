@@ -1,8 +1,8 @@
 import { projectDesign } from './design.js';
 
 // Pin both IDs after the approved Sales UK test design has been saved.
-const projectId = null;
-const versionId = null;
+const projectId = '6b0ff86fd92c4be615ed8710';
+const versionId = '6b0ff8d86845fe0870c707bb';
 const recipient = {
   user: '6a830b2bf5c2a90e258e4ba5',
   account: '6a82f6d2eab0f206c223f012',
