@@ -13,9 +13,11 @@
  *   creation actions) followed by the existing ProjectAssetsSection (grouped
  *   by design version, with individual downloads and Download All).
  *
- * Default state: expanded when the project has no generated documents yet,
- *   collapsed once documents exist. The user's subsequent choice is remembered
- *   per project.
+ * Default state: collapsed at the start of every new browser session. The
+ *   user's manual choice is remembered for the rest of that session (across
+ *   page navigation and refreshes) using session-scoped storage. A new browser
+ *   session resets to collapsed. The section is never auto-expanded when
+ *   documents are generated or updated.
  *
  * This is a presentation-only wrapper. It does not change document generation,
  * readiness rules, approval controls, storage behaviour, or any of the
@@ -28,7 +30,28 @@ import DocumentWorkflowPanel from "@/components/documentWorkflow/DocumentWorkflo
 import ProjectAssetsSection from "@/components/projectAssets/ProjectAssetsSection";
 import { WORKFLOW_STATE } from "@/components/documentWorkflow/documentWorkflowStatus";
 
-const STORAGE_PREFIX = "b44_docs_assets_open_";
+// Session-scoped storage key — resets to collapsed when a new browser session
+// begins, but remembers the user's manual choice across navigation and refresh
+// within the same session.
+const STORAGE_PREFIX = "b44_docs_assets_session_open_";
+
+/**
+ * Restrained, muted colour states for the completion indicator, consistent
+ * with the Sound Proof palette. Avoids bright traffic-light colours.
+ *   0 of 3 — muted red
+ *   1–2 of 3 — muted amber/orange
+ *   3 of 3 — Artcoustic dark green
+ */
+const INDICATOR_STYLES = {
+  0: { bg: "#F5EAE8", border: "#E2C9C4", color: "#9B5547" },
+  1: { bg: "#F7F0E2", border: "#E2D4B5", color: "#8A7332" },
+  2: { bg: "#F7F0E2", border: "#E2D4B5", color: "#8A7332" },
+  3: { bg: "#EDF3EF", border: "#C8D6CC", color: "#213428" },
+};
+
+function indicatorStyle(readyCount) {
+  return INDICATOR_STYLES[readyCount] || INDICATOR_STYLES[0];
+}
 
 /**
  * Build a concise progress summary from the workflow status.
@@ -70,24 +93,24 @@ export default function DocumentsAssetsControl({
   onOpenReport,
 }) {
   const summary = buildSummary(workflowStatus);
-  const hasDocuments = summary.readyCount > 0;
 
-  // Default expanded when no documents exist; remember the user's choice.
+  // Collapsed by default at the start of a new browser session. The user's
+  // manual choice is remembered for the rest of the session via sessionStorage.
   const storageKey = projectId ? `${STORAGE_PREFIX}${projectId}` : null;
   const [open, setOpen] = useState(() => {
-    if (!storageKey) return true;
+    if (!storageKey) return false; // no project context yet — collapsed
     try {
-      const stored = localStorage.getItem(storageKey);
+      const stored = sessionStorage.getItem(storageKey);
       if (stored === "1") return true;
       if (stored === "0") return false;
-    } catch { /* localStorage unavailable */ }
-    return !hasDocuments; // expanded by default for a new project
+    } catch { /* sessionStorage unavailable */ }
+    return false; // new session — always collapsed
   });
 
-  // Persist the user's explicit choice per project.
+  // Persist the user's explicit choice for the current session only.
   useEffect(() => {
     if (!storageKey) return;
-    try { localStorage.setItem(storageKey, open ? "1" : "0"); } catch { /* ignore */ }
+    try { sessionStorage.setItem(storageKey, open ? "1" : "0"); } catch { /* ignore */ }
   }, [storageKey, open]);
 
   return (
@@ -115,9 +138,22 @@ export default function DocumentsAssetsControl({
               </span>
             </span>
           </span>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#DCDBD6] bg-white text-[#3E4349] shrink-0 ml-2">
-            {summary.text}
-          </span>
+          {(() => {
+            const ind = indicatorStyle(summary.readyCount);
+            return (
+              <span
+                className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border shrink-0 ml-2"
+                style={{
+                  backgroundColor: ind.bg,
+                  borderColor: ind.border,
+                  color: ind.color,
+                  letterSpacing: "0.01em",
+                }}
+              >
+                {summary.text}
+              </span>
+            );
+          })()}
         </button>
 
         {open && (
