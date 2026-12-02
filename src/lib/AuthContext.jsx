@@ -247,7 +247,13 @@ export const AuthProvider = ({ children }) => {
       if (effectiveUser.role !== 'admin') {
         try {
           checkStage.current = 'recordAccountAccess';
-          const res = await base44.functions.invoke('recordAccountAccess', {correlation_id: correlationId.current});
+          // recordAccountAccess is a non-blocking account-activity recording, not
+          // an authentication or access-authorisation check — that check
+          // (getAccountAccessContext) already succeeded above. It is safe to
+          // retry because the backend function has a 30-minute quiet window
+          // that prevents duplicate USER_LOGIN_RECORDED audit entries, and
+          // last_access_at is a harmless timestamp update.
+          const res = await retryAuthRequest(() => base44.functions.invoke('recordAccountAccess', {correlation_id: correlationId.current}));
           const accessStatus = res?.data?.status;
           if (accessStatus === 'suspended') {
             setUser(effectiveUser);
@@ -280,7 +286,24 @@ export const AuthProvider = ({ children }) => {
             return;
           }
         } catch (err) {
-          reportAuthFailure(err);
+          // recordAccountAccess is a non-blocking activity recording, not an
+          // authentication check. The auth check (getAccountAccessContext)
+          // already succeeded above, so the session is valid regardless of
+          // this failure. Report it as a data request failure (not
+          // AUTHENTICATION_CONTEXT_FAILED) so the incident is classified
+          // correctly and does not receive critical severity. A 429 from
+          // this operation groups as AUTH_RATE_LIMIT_429 via the mechanism
+          // classifier, separating it from general data rate limits.
+          if (isUnexpectedAuthFailure(err)) {
+            reportClientFailure({
+              code: 'DATA_REQUEST_FAILED',
+              operation: 'recordAccountAccess',
+              correlationId: correlationId.current,
+              http_status: authFailureStatus(err) || undefined,
+              detail: 'Account activity recording failed; HTTP status: ' + authFailureStatus(err)
+                + '; transport code: ' + String(err?.code || 'unknown').replace(/[^A-Z0-9_]/g,'').slice(0,40),
+            });
+          }
         }
       }
 

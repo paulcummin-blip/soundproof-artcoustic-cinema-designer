@@ -17,9 +17,26 @@ export async function retryAuthRequest(work, {sleep = ms => new Promise(r => set
     try { return await work(); }
     catch (error) {
       if (attempt >= 2 || !isTransientAuthFailure(error)) throw error;
-      await sleep([400,1000][attempt]);
+      // Respect Retry-After when the response genuinely exposes it, capped at
+      // 5 seconds so a long server-side backoff never blocks the UI indefinitely.
+      // Falls back to the existing fixed delays when no Retry-After is present.
+      const retryAfterMs = parseRetryAfterMs(error);
+      const baseDelay = [400, 1000][attempt];
+      const delay = retryAfterMs != null ? Math.min(retryAfterMs, 5000) : baseDelay;
+      await sleep(delay);
     }
   }
+}
+
+function parseRetryAfterMs(error) {
+  const headers = error?.response?.headers;
+  if (!headers) return null;
+  const raw = typeof headers.get === "function"
+    ? headers.get("retry-after")
+    : headers["retry-after"] || headers["Retry-After"];
+  if (raw == null) return null;
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
 }
 export function authCorrelationId() {
   return globalThis.crypto?.randomUUID?.() || 'auth-' + Date.now() + '-' + Math.random().toString(36).slice(2);

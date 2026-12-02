@@ -29,24 +29,8 @@ import {
   failDesignHydration,
   getProjectHydration,
 } from "@/components/state/projectHydrationStore";
-
-// Extract the structured HTTP status from a failed entity read, without
-// inferring it from message text. Returns null when no numeric status is
-// present on the error object (the existing classification then runs as
-// before). Retry-After is preserved as bounded diagnostic context only when
-// the response genuinely exposes it.
-function extractReadFailureMeta(error) {
-  const httpStatus = Number(error?.response?.status || error?.status || 0) || null;
-  let retryAfter = null;
-  const headers = error?.response?.headers;
-  if (headers) {
-    const raw = typeof headers.get === "function"
-      ? headers.get("retry-after")
-      : headers["retry-after"] || headers["Retry-After"];
-    if (raw != null) retryAfter = String(raw).slice(0, 32) || null;
-  }
-  return { httpStatus, retryAfter };
-}
+import { buildReadFailureContext } from "@/components/state/projectReadFailureMeta";
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import {
   clearCommercialEdits,
   createCommercialAuthority,
@@ -103,14 +87,22 @@ export default function ProjectDesignHydrator({ projectId }) {
     let cancelled = false;
     beginDesignHydration(projectId);
 
+    const pathway = isSharedProject(projectId) ? "shared" : "owned";
+
     (async () => {
+      let failingOperation = "readProjectRecord";
       try {
         // forceSharedRefresh: a shared project is always revalidated server-side
         // on open, so a revoked grant cannot be bypassed by a stale cache entry.
         const project = await readProjectRecord(projectId, { forceSharedRefresh: true });
         if (cancelled) return;
         if (!project) {
-          failDesignHydration(projectId, "Project not found");
+          const context = buildReadFailureContext(null, {
+            operation: failingOperation,
+            pathway,
+            nullReturnType: true,
+          });
+          failDesignHydration(projectId, "Project not found", context);
           return;
         }
 
@@ -119,6 +111,7 @@ export default function ProjectDesignHydrator({ projectId }) {
         let merged = project;
         let savedVersion = null;
         if (project.active_version_id) {
+          failingOperation = "readProjectVersionRecord";
           const version = await readProjectVersionRecord(project.active_version_id);
           if (cancelled) return;
           if (!version || version.id !== project.active_version_id || version.project_id !== projectId) {
@@ -160,11 +153,14 @@ export default function ProjectDesignHydrator({ projectId }) {
         }
       } catch (error) {
         if (cancelled) return;
-        const { httpStatus, retryAfter } = extractReadFailureMeta(error);
+        const context = buildReadFailureContext(error, {
+          operation: failingOperation,
+          pathway,
+        });
         failDesignHydration(
           projectId,
           error?.message || "Project could not be loaded",
-          { httpStatus, retryAfter },
+          context,
         );
       }
     })();

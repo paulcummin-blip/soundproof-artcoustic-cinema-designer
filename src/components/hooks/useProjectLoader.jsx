@@ -6,6 +6,7 @@ import { DESIGN_CONFLICT, createSaveBaseline, assertSaveBaseline, assertDesignUn
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord, readProjectVersionRecord, invalidateProjectRead } from "@/components/state/projectReadCache";
 import { isSharedProject } from "@/components/state/sharedProjectStore";
+import { buildReadFailureContext } from "@/components/state/projectReadFailureMeta";
 import { mergeProjectAndVersion, buildDesignState, buildSharedUpdate } from "@/lib/versionAuthority";
 import { manualSizeFromPersisted } from "@/components/models/screen/manualScreenConfig";
 import { serializeProject } from "@/components/utils/serializeProject";
@@ -353,6 +354,8 @@ appState, // Pass appState directly for setters
       // placeholder data while the saved design state is still loading.
       beginDesignHydration(id);
     }
+    const pathway = isSharedProject(id) ? "shared" : "owned";
+    let failingOperation = "readProjectRecord";
     try {
       // AbortController signal is not directly supported by the SDK, but the operation is fast.
       const project = await readProjectRecord(id);
@@ -372,15 +375,18 @@ appState, // Pass appState directly for setters
       // it must never become a successful legacy/default design load.
       {
         if (!p?.active_version_id && !isSharedProject(id)) {
+          failingOperation = "migrateProjectVersions";
           const migRes = await base44.functions.invoke('migrateProjectVersions', { project_id: id });
           if (migRes?.data?.version_id) {
             if (migRes.data.migrated === true) createdMigrationVersionId = migRes.data.version_id;
             invalidateProjectRead(id);
+            failingOperation = "readProjectRecord";
             const reloaded = await readProjectRecord(id);
             if (reloaded) p = reloaded;
           }
         }
         if (p?.active_version_id) {
+          failingOperation = "readProjectVersionRecord";
           const version = await readProjectVersionRecord(p.active_version_id);
           if (!version || version.id !== p.active_version_id || version.project_id !== id) {
             throw new Error("The selected design version could not be loaded for this project. Retry opening it.");
@@ -596,7 +602,9 @@ appState, // Pass appState directly for setters
         hydrationAuthorityRef.current = markError(hydrationAuthorityRef.current);
         appState?.setProjectHydrationReady?.(false);
         setLoadState({ phase: "error", error: "Project not found", name: null });
-        failDesignHydration(id, "Project not found");
+        failDesignHydration(id, "Project not found", buildReadFailureContext(null, {
+          operation: failingOperation, pathway, nullReturnType: true,
+        }));
       }
     } catch (err) {
       const errMsg = String(err?.message || err || '');
@@ -613,7 +621,7 @@ appState, // Pass appState directly for setters
         hydrationAuthorityRef.current = markError(hydrationAuthorityRef.current);
         appState?.setProjectHydrationReady?.(false);
         setLoadState({ phase: "error", error: errMsg, name: null });
-        failDesignHydration(id, errMsg);
+        failDesignHydration(id, errMsg, buildReadFailureContext(err, { operation: failingOperation, pathway }));
         return;
       }
 
@@ -624,7 +632,7 @@ appState, // Pass appState directly for setters
       hydrationAuthorityRef.current = markError(hydrationAuthorityRef.current);
       appState?.setProjectHydrationReady?.(false);
       setLoadState({ phase: "error", error: errMsg, name: null });
-      failDesignHydration(id, errMsg);
+      failDesignHydration(id, errMsg, buildReadFailureContext(err, { operation: failingOperation, pathway }));
     }
     // NO finally block — saving is enabled ONLY on successful load, never on failure.
   }, [projectIdState, hydrateFromProject, setProjectNameState]);

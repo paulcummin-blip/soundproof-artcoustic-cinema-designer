@@ -1,4 +1,5 @@
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
+import {buildFailureDetail} from "@/components/state/projectReadFailureMeta";
 // ProjectGate.jsx
 // --------------------------------
 // Renders project-dependent content ONLY when the canonical hydration state
@@ -85,14 +86,23 @@ export default function ProjectGate({ children, requiresDesign = true }) {
   React.useEffect(() => {
     const failed = opening.checklist.filter(row => row.status === 'failed');
     if (hydration.status === 'failed' || failed.length) {
+      const failureContext = {
+        failureType: hydration.failureType,
+        operation: hydration.failureOperation,
+        pathway: hydration.failurePathway,
+        httpStatus: hydration.failureHttpStatus,
+        retryAfter: hydration.failureRetryAfter,
+        backendCode: hydration.failureBackendCode,
+        transportCode: hydration.failureTransportCode,
+      };
+      const diagDetail = failed.length
+        ? `Failed restore stages: ${failed.map(row=>row.key || row.label).join(', ')}`
+        : (buildFailureDetail(failureContext) || hydration.error || 'Project could not be loaded');
       reportClientFailure({code:'PROJECT_LOAD_FAILED',operation:'project-opening',
         projectId:hydration.projectId,versionId:hydration.identity?.activeVersionId,
         http_status:hydration.failureHttpStatus || undefined,
-        detail:failed.length
-          ? `Failed restore stages: ${failed.map(row=>row.key || row.label).join(', ')}`
-          : (hydration.failureRetryAfter
-            ? `${hydration.error || ''} (Retry-After: ${hydration.failureRetryAfter})`.trim()
-            : hydration.error)});
+        correlationId:hydration.failureCorrelationId || undefined,
+        detail:diagDetail});
     }
     if (!opening.holding || !hydration.projectId) return;
     const timer=setTimeout(()=>reportClientFailure({code:'PROJECT_LOAD_STALLED',operation:'project-opening',

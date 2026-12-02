@@ -22,20 +22,49 @@
  * Classify an HTTP status as a rate-limit mechanism.
  * Returns the mechanism string, or null if the status is not a rate limit.
  */
-function classifyRateLimit(httpStatus) {
-  if (httpStatus === 429) return 'ENTITY_RATE_LIMIT_429';
+function classifyRateLimit(httpStatus, operation, component) {
+  if (httpStatus === 429) {
+    // Separate authentication/account-access rate limiting from general
+    // data/function rate limiting. A 429 from recordAccountAccess,
+    // getAccountAccessContext, or the authenticated-session stage is an
+    // auth/account-access rate limit; a 429 from any entity read, function
+    // call, or consequential project-opening failure is a data rate limit.
+    // This keeps unlike operations in separate notification groups so the
+    // occurrence count and severity reflect the right user impact.
+    if (isAuthRateLimitOperation(operation, component)) return 'AUTH_RATE_LIMIT_429';
+    return 'DATA_RATE_LIMIT_429';
+  }
   return null;
+}
+
+/**
+ * Determine whether a rate-limited operation belongs to the
+ * authentication/account-access domain (as opposed to general data/function
+ * operations). Used only for 429 mechanism classification.
+ */
+function isAuthRateLimitOperation(operation, component) {
+  if (component === 'authentication') return true;
+  const op = String(operation || '');
+  // Direct auth/account-access operations.
+  if (/^(recordAccountAccess|getAccountAccessContext|authenticated_session|portal_launch)$/.test(op)) return true;
+  // Wrapped function invocations carry a 'function:' prefix.
+  if (/^function:/.test(op) && /\b(Account|recordAccountAccess|getAccountAccessContext)\b/.test(op)) return true;
+  return false;
 }
 
 /**
  * Normalize the underlying failure mechanism from the incident context.
  *
  * When structured evidence (http_status) confirms a rate-limit exhaustion,
- * all related failures — across different entity operations, pages, projects
- * and versions, including consequential project-opening failures — share
- * the same mechanism. This is the key grouping insight: a failed data
- * request that prevents a project from opening produces a PROJECT_LOAD_FAILED
- * error code but the same ENTITY_RATE_LIMIT_429 mechanism.
+ * the mechanism is split into AUTH_RATE_LIMIT_429 (authentication/account-
+ * access operations: recordAccountAccess, getAccountAccessContext, the
+ * authenticated-session stage) and DATA_RATE_LIMIT_429 (all other entity
+ * reads, function calls, and consequential project-opening failures). This
+ * keeps a 429 from an auth check in a separate notification group from a 429
+ * from a data read, so the occurrence count and severity reflect the right
+ * user impact. A failed data request that prevents a project from opening
+ * produces a PROJECT_LOAD_FAILED error code with a DATA_RATE_LIMIT_429
+ * mechanism.
  *
  * Where the underlying mechanism is ambiguous (no http_status, or an error
  * code that could have multiple causes), the error code itself is used as
@@ -58,7 +87,7 @@ export function normalizeFailureMechanism({
   // HTTP 429 rate limit: the strongest evidence. When the HTTP status is
   // explicitly 429, the mechanism is the rate limit regardless of the
   // error code (DATA_REQUEST_FAILED, PROJECT_LOAD_FAILED, etc.).
-  const rateLimit = classifyRateLimit(http_status);
+  const rateLimit = classifyRateLimit(http_status, operation, component);
   if (rateLimit) return rateLimit;
 
   // Authentication failures have a distinct, stable mechanism.

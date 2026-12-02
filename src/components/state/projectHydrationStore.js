@@ -37,11 +37,28 @@ const EMPTY = Object.freeze({
   error: null,
   failureHttpStatus: null,
   failureRetryAfter: null,
+  failureType: null,
+  failureOperation: null,
+  failurePathway: null,
+  failureBackendCode: null,
+  failureTransportCode: null,
+  failureAccountId: null,
+  failureCorrelationId: null,
   retryToken: 0,
 });
 
 // Clears carried failure metadata wherever the error state is reset.
-const CLEAR_FAILURE_META = { failureHttpStatus: null, failureRetryAfter: null };
+const CLEAR_FAILURE_META = {
+  failureHttpStatus: null,
+  failureRetryAfter: null,
+  failureType: null,
+  failureOperation: null,
+  failurePathway: null,
+  failureBackendCode: null,
+  failureTransportCode: null,
+  failureAccountId: null,
+  failureCorrelationId: null,
+};
 
 let state = { ...EMPTY, retryToken: 0 };
 const listeners = new Set();
@@ -129,12 +146,29 @@ export function completeDesignHydration(projectId, identity) {
 // available from the response) through the hydration error state. Only
 // ProjectDesignHydrator supplies these from a caught read request; absent
 // metadata stays null and never classifies a failure.
-export function failDesignHydration(projectId, error, { httpStatus = null, retryAfter = null } = {}) {
+export function failDesignHydration(projectId, error, {
+  httpStatus = null,
+  retryAfter = null,
+  failureType = null,
+  operation = null,
+  pathway = null,
+  backendCode = null,
+  transportCode = null,
+  accountId = null,
+  correlationId = null,
+} = {}) {
   if (state.projectId !== projectId) return;
   publish({
     error: error || "Project could not be loaded",
     failureHttpStatus: Number.isFinite(Number(httpStatus)) ? Number(httpStatus) || null : null,
     failureRetryAfter: retryAfter || null,
+    failureType: failureType || null,
+    failureOperation: operation || null,
+    failurePathway: pathway || null,
+    failureBackendCode: backendCode || null,
+    failureTransportCode: transportCode || null,
+    failureAccountId: accountId || null,
+    failureCorrelationId: correlationId || null,
   });
 }
 
@@ -192,10 +226,16 @@ export function useCanonicalProject() {
 
   return useMemo(() => {
     if (!activeProjectId) {
-      return { projectId: null, status: "none", identity: null, design: "pending", error: null, failureHttpStatus: null, failureRetryAfter: null, mismatch: false };
+      return { projectId: null, status: "none", identity: null, design: "pending", error: null,
+        failureHttpStatus: null, failureRetryAfter: null, failureType: null, failureOperation: null,
+        failurePathway: null, failureBackendCode: null, failureTransportCode: null,
+        failureAccountId: null, failureCorrelationId: null, mismatch: false };
     }
     if (hydration.projectId !== activeProjectId) {
-      return { projectId: activeProjectId, status: "loading", identity: null, design: "pending", error: null, failureHttpStatus: null, failureRetryAfter: null, mismatch: true };
+      return { projectId: activeProjectId, status: "loading", identity: null, design: "pending", error: null,
+        failureHttpStatus: null, failureRetryAfter: null, failureType: null, failureOperation: null,
+        failurePathway: null, failureBackendCode: null, failureTransportCode: null,
+        failureAccountId: null, failureCorrelationId: null, mismatch: true };
     }
     return { ...hydration, mismatch: false };
   }, [activeProjectId, hydration]);
