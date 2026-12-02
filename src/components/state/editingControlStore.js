@@ -1,0 +1,174 @@
+// editingControlStore.js
+// ----------------------
+// Session-scoped store for SHARE-02 collaborative editing control.
+//
+// Manages the editing lease lifecycle (acquire, renew, release) and routes
+// shared-project design saves through the server's authorised save operation.
+// The server's editingAuthority module enforces one editor at a time; this
+// store mirrors the state so React components and save paths can react to it.
+//
+// Status values:
+//   idle       — no project open, or pilot grant not active (normal editing)
+//   acquiring  — acquire request in flight
+//   editing    — editing control held (saves route through the server)
+//   in_use     — another editor holds control (saves blocked)
+//   expired    — lease expired (saves blocked, reload to reacquire)
+//   error      — acquire/renew failed (saves blocked)
+
+import { base44 } from "@/api/base44Client";
+
+let state = {
+  projectId: null,
+  session: null,
+  fence: null,
+  status: "idle",
+  holderInfo: null,
+  error: null,
+};
+
+const listeners = new Set();
+function emit() { listeners.forEach((l) => l()); }
+function set(patch) { state = { ...state, ...patch }; emit(); }
+
+export function getEditingControlState() { return state; }
+
+export function subscribeEditingControl(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function clearEditingControl() {
+  set({ projectId: null, session: null, fence: null, status: "idle", holderInfo: null, error: null });
+}
+
+function genSession() {
+  try { return crypto?.randomUUID?.() || `s-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+  catch { return `s-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+}
+
+// --- Server calls ---
+
+export async function acquireEditingControl(projectId) {
+  const session = genSession();
+  set({ projectId: String(projectId), session, status: "acquiring", fence: null, holderInfo: null, error: null });
+  try {
+    const res = await base44.functions.invoke("projectSharePilot", {
+      action: "acquire",
+      project_id: String(projectId),
+      session,
+    });
+    const data = res?.data || {};
+    if (data.acquired) {
+      set({ status: "editing", fence: data.fence });
+      return { acquired: true, fence: data.fence };
+    }
+    if (data.error === "IN_USE") {
+      set({ status: "in_use", holderInfo: data.holder || null });
+      return { acquired: false, inUse: true, holder: data.holder };
+    }
+    if (data.error === "RECOVERY_REQUIRED") {
+      set({ status: "error", error: "A previous save is being recovered. Try again in a moment." });
+      return { acquired: false, recoveryRequired: true };
+    }
+    // PILOT_DISABLED, denied, or any other failure: fall back to idle so
+    // normal editing remains available for the owner when the grant is inactive.
+    set({ status: "idle", fence: null });
+    return { acquired: false, idle: true };
+  } catch (err) {
+    set({ status: "error", error: err?.message || "Could not acquire editing control." });
+    return { acquired: false, error: err?.message };
+  }
+}
+
+export async function renewEditingControl(projectId) {
+  if (state.projectId !== String(projectId) || !state.session || state.fence === null) return;
+  try {
+    const res = await base44.functions.invoke("projectSharePilot", {
+      action: "renew",
+      project_id: String(projectId),
+      session: state.session,
+      fence: state.fence,
+    });
+    const data = res?.data || {};
+    if (data.renewed) return { renewed: true };
+    if (data.error === "EXPIRED") {
+      set({ status: "expired", fence: null });
+      return { expired: true };
+    }
+    // Any other failure: mark as error so saves stop.
+    set({ status: "error", error: data.error || "Could not renew editing control." });
+    return { error: data.error };
+  } catch (err) {
+    set({ status: "error", error: err?.message || "Could not renew editing control." });
+    return { error: err?.message };
+  }
+}
+
+export async function releaseEditingControl(projectId) {
+  if (state.projectId !== String(projectId) || !state.session || state.fence === null) return;
+  const session = state.session;
+  const fence = state.fence;
+  try {
+    await base44.functions.invoke("projectSharePilot", {
+      action: "release",
+      project_id: String(projectId),
+      session,
+      fence,
+    });
+  } catch { /* best-effort release */ }
+  set({ status: "idle", fence: null });
+}
+
+// Save a shared-project design through the server's authorised save operation.
+// The server admits, writes conditionally (fenced against updated_date + scope),
+// and settles. The client does NOT need to assertDesignUnchanged — the server
+// handles fencing internally.
+export async function saveSharedProject(projectId, changes, revision) {
+  if (state.projectId !== String(projectId) || !state.session || state.fence === null) {
+    return { saved: false, error: "Editing control is not held. Reload the project to acquire editing control." };
+  }
+  try {
+    const res = await base44.functions.invoke("projectSharePilot", {
+      action: "save",
+      project_id: String(projectId),
+      session: state.session,
+      fence: state.fence,
+      changes,
+      revision: revision || null,
+    });
+    const data = res?.data || {};
+    if (data.saved) return { saved: true, saveId: data.save_id };
+    if (data.error === "IN_USE") {
+      set({ status: "in_use", holderInfo: data.holder || null });
+      return { saved: false, inUse: true };
+    }
+    if (data.error === "RECOVERY_REQUIRED") return { saved: false, recoveryRequired: true };
+    if (data.error === "STALE_REVISION") return { saved: false, staleRevision: true };
+    if (data.error === "EDITING_CONFLICT") return { saved: false, conflict: true };
+    return { saved: false, error: data.error || "Save failed." };
+  } catch (err) {
+    return { saved: false, error: err?.message || "Save failed." };
+  }
+}
+
+// --- Helpers ---
+
+export function getEditingControlMessage(ecState) {
+  const s = ecState || state;
+  switch (s.status) {
+    case "acquiring": return "Acquiring editing control…";
+    case "in_use": return "Another editor is currently working on this project.";
+    case "expired": return "Editing control has expired. Reload the project to reacquire editing control.";
+    case "error": return `Editing control error: ${s.error || "unknown"}`;
+    default: return "Editing control is not available.";
+  }
+}
+
+export function formatSaveError(result) {
+  if (!result) return "Save failed.";
+  if (result.inUse) return "Another editor is currently working on this project. Your edits are preserved.";
+  if (result.recoveryRequired) return "A previous save is being recovered. Your edits are preserved. Try again in a moment.";
+  if (result.staleRevision) return "The saved design changed since you last loaded it. Your edits are preserved. Reload the saved design before retrying.";
+  if (result.conflict) return "A save conflict occurred. Your edits are preserved. Review them before retrying.";
+  return result.error || "Save failed.";
+}

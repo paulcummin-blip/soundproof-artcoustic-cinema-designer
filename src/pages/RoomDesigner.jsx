@@ -55,6 +55,8 @@ import { useAnalysisSpeakers } from "@/components/hooks/useAnalysisSpeakers";
 import { useAllSeatSplMetrics } from "@/components/hooks/useAllSeatSplMetrics";
 import { useProjectLoader } from "@/components/hooks/useProjectLoader";
 import SharedProjectReadOnlyBanner from "@/components/roomdesigner/SharedProjectReadOnlyBanner";
+import EditingControlBanner from "@/components/roomdesigner/EditingControlBanner";
+import { useEditingControl } from "@/components/roomdesigner/useEditingControl";
 import { useSpeakerSystemStore } from "@/components/hooks/useSpeakerSystemStore";
 import { useSpeakerReconciliation } from "@/components/hooks/useSpeakerReconciliation";
 import { useSeatingRebuild } from "@/components/hooks/useSeatingRebuild";
@@ -1224,6 +1226,9 @@ function RoomDesignerWithState() {
       setExtraSurroundCount: appState?.setExtraSurroundCount,
     });
 
+  // SHARE-02B: manage collaborative editing control for pilot projects.
+  useEditingControl(projectIdState, null);
+
   useEffect(() => {
     if (appState && typeof appState.setSubWarnings === 'function') {
       appState.setSubWarnings(subWarnings);
@@ -2092,6 +2097,7 @@ function RoomDesignerWithState() {
 
   return (
     <>
+      <EditingControlBanner />
       <SharedProjectReadOnlyBanner />
       <ResetDesignerDialog
         open={showResetConfirm}

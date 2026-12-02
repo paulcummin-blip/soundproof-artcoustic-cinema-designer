@@ -7,6 +7,7 @@
 import React from "react";
 import { useCanonicalProject } from "@/components/state/projectHydrationStore";
 import { isSharedProject, getSharedSummary } from "@/components/state/sharedProjectStore";
+import { getEditingControlState } from "@/components/state/editingControlStore";
 
 const FONT_BODY = "'Didact Gothic', 'Century Gothic', sans-serif";
 
@@ -15,6 +16,11 @@ export default function SharedProjectReadOnlyBanner() {
   const projectId = hydration.projectId;
 
   if (!projectId || !isSharedProject(projectId)) return null;
+
+  // SHARE-02B: when the editing control banner is showing (editing, in_use,
+  // expired, or error), defer to it and suppress the read-only banner.
+  const ecState = getEditingControlState();
+  if (["editing", "in_use", "expired", "error", "acquiring"].includes(ecState.status)) return null;
 
   const summary = getSharedSummary(projectId);
   const originatingAccount = summary?.originating_account || "another account";

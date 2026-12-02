@@ -6,6 +6,7 @@ import { DESIGN_CONFLICT, createSaveBaseline, assertSaveBaseline, assertDesignUn
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord, readProjectVersionRecord, invalidateProjectRead } from "@/components/state/projectReadCache";
 import { isSharedProject } from "@/components/state/sharedProjectStore";
+import { getSaveMode, saveDesignStateRouted, getSaveBlockedMessage } from "@/components/state/sharedProjectSave";
 import { buildReadFailureContext } from "@/components/state/projectReadFailureMeta";
 import { mergeProjectAndVersion, buildDesignState, buildSharedUpdate } from "@/lib/versionAuthority";
 import { manualSizeFromPersisted } from "@/components/models/screen/manualScreenConfig";
@@ -701,10 +702,10 @@ appState, // Pass appState directly for setters
       return;
     }
 
-    // SHARE-01: shared projects are read-only. Disable autosave entirely so
-    // the recipient's viewing never modifies the originating dealer's
-    // persisted design, active version, or project status.
-    if (isSharedProject(effectiveProjectId)) {
+    // SHARE-02B: shared projects with active editing control can autosave
+    // through the server's authorised save operation. When editing is
+    // blocked (no control, another editor, expired), autosave is disabled.
+    if (getSaveMode(effectiveProjectId) === "blocked") {
       setAutosaveStatus("idle");
       return;
     }
@@ -895,26 +896,38 @@ appState, // Pass appState directly for setters
         if (!saveScopeCurrent()) throw new Error("The edited version changed before saving.");
         const baseline = saveBaselineRef.current;
         assertSaveBaseline(baseline, effectiveProjectId, savedVersionId);
-        await assertDesignUnchanged(baseline, effectiveProjectId, savedVersionId);
         const guardScope = () => { if (!saveScopeCurrent()) throw new Error("The edited version changed during save."); };
-        if (sharedSig !== r.lastSavedSharedSig) {
-          await saveSharedConditionally(baseline, sharedData, guardScope);
-        }
-        // A shared write may yield while a different version is opened.
-        // Refuse the stale capture before any version update is dispatched.
-        if (!saveScopeCurrent()) throw new Error("The edited version changed during save. No other version was written.");
-        if (savedVersionId) {
-          const terminalTrace = designState.optimiser_plan?.terminalTrace;
-          try {
-            await saveDesignConditionally(baseline, designState, guardScope);
-          } catch (error) {
-            if (terminalTrace) console.info("[Bass ADI plan save failure]", JSON.stringify({
-              runId: terminalTrace.runId, projectId: effectiveProjectId, versionId: savedVersionId,
-              planSave: "failed", stage: "project-version-update",
-            }));
-            throw error;
+        const autoSaveMode = getSaveMode(effectiveProjectId);
+        if (autoSaveMode === "server") {
+          // SHARE-02B: route through the server's authorised save operation.
+          const sharedChanged = sharedSig !== r.lastSavedSharedSig;
+          await saveDesignStateRouted(
+            effectiveProjectId, baseline, designState,
+            sharedChanged ? sharedData : null, guardScope
+          );
+          if (!saveScopeCurrent()) throw new Error("The edited version changed during save.");
+          if (savedVersionId) {
+            acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designState.optimiser_plan);
           }
-          acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designState.optimiser_plan);
+        } else {
+          await assertDesignUnchanged(baseline, effectiveProjectId, savedVersionId);
+          if (sharedSig !== r.lastSavedSharedSig) {
+            await saveSharedConditionally(baseline, sharedData, guardScope);
+          }
+          if (!saveScopeCurrent()) throw new Error("The edited version changed during save. No other version was written.");
+          if (savedVersionId) {
+            const terminalTrace = designState.optimiser_plan?.terminalTrace;
+            try {
+              await saveDesignConditionally(baseline, designState, guardScope);
+            } catch (error) {
+              if (terminalTrace) console.info("[Bass ADI plan save failure]", JSON.stringify({
+                runId: terminalTrace.runId, projectId: effectiveProjectId, versionId: savedVersionId,
+                planSave: "failed", stage: "project-version-update",
+              }));
+              throw error;
+            }
+            acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designState.optimiser_plan);
+          }
         }
 
         // If the project switched while we were awaiting, our write is stale —
@@ -1169,9 +1182,10 @@ appState, // Pass appState directly for setters
     const projectId = activeProjectId || projectIdState;
     const versionId = appState?.activeVersionId;
     if (!projectId || !versionId || loadState.phase !== "loaded") return;
-    // SHARE-01: shared projects are read-only — do not register persistence
-    // callbacks that would write to the originating dealer's records.
-    if (isSharedProject(projectId)) return;
+    // SHARE-02B: shared projects with active editing control can persist
+    // electronic settings through the server's authorised save operation.
+    // When editing is blocked, do not register persistence callbacks.
+    if (getSaveMode(projectId) === "blocked") return;
     return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}) => {
       const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
       if (!bucket) throw new Error("The save owner is not ready.");
@@ -1183,7 +1197,10 @@ appState, // Pass appState directly for setters
       const waitStart = Date.now();
       while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
       if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
-      await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId);
+      // SHARE-02B: for server-routed saves, the server fences internally.
+      if (getSaveMode(projectId) !== "server") {
+        await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId);
+      }
       // A completed optimisation is an explicit save action, even when the
       // read-only opening gate never observed an input event (or HMR re-armed
       // that gate). Save its evaluated design through all normal guards first;
@@ -1233,7 +1250,11 @@ appState, // Pass appState directly for setters
         const ds=row.design_state;
         const next={...ds,subwooferInstances:settings.instances,
           spl_config:{...ds.spl_config,crossover:settings.crossover,bassAdiReceipt:receipt}};
-        await saveDesignConditionally(saveBaselineRef.current, next, () => { if (!current()) throw new Error("The project changed during the ADI save."); });
+        if (getSaveMode(projectId) === "server") {
+          await saveDesignStateRouted(projectId, saveBaselineRef.current, next, null, () => { if (!current()) throw new Error("The project changed during the ADI save."); });
+        } else {
+          await saveDesignConditionally(saveBaselineRef.current, next, () => { if (!current()) throw new Error("The project changed during the ADI save."); });
+        }
       };
       try {
         setAutosaveStatus("saving");
@@ -1242,9 +1263,12 @@ appState, // Pass appState directly for setters
           const row = await read();
           // Merge only the plan into the freshly read version; geometry,
           // electronics and historical engineering publications are untouched.
-          await saveDesignConditionally(saveBaselineRef.current,
-            {...row.design_state, optimiser_plan:plan},
-            () => { if (!current()) throw new Error("The project changed during the ADI save."); });
+          const planState = {...row.design_state, optimiser_plan:plan};
+          if (getSaveMode(projectId) === "server") {
+            await saveDesignStateRouted(projectId, saveBaselineRef.current, planState, null, () => { if (!current()) throw new Error("The project changed during the ADI save."); });
+          } else {
+            await saveDesignConditionally(saveBaselineRef.current, planState, () => { if (!current()) throw new Error("The project changed during the ADI save."); });
+          }
         };
         const result=await work({readback,persist,current,readVersion:read,writePlan});
         if(current()) setAutosaveStatus("saved");
@@ -1274,12 +1298,14 @@ appState, // Pass appState directly for setters
     // 2) id from URL query (?project=...)
     const effectiveProjectId = projectIdState || projectIdFromUrl || null;
 
-    // SHARE-01: shared projects are read-only. Manual save is refused before
-    // any database write is attempted, so the recipient's viewing never
-    // modifies the originating dealer's persisted design.
-    if (isSharedProject(effectiveProjectId)) {
-      setAutosaveStatus("idle");
-      return { success: false, error: "This project is shared read-only and cannot be saved." };
+    // SHARE-02B: pilot projects with active editing control save through the
+    // server's authorised save operation. When editing is blocked (another
+    // editor holds control, lease expired, or the recipient lacks control),
+    // the save is refused before any database write is attempted.
+    const saveMode = getSaveMode(effectiveProjectId);
+    if (saveMode === "blocked") {
+      setAutosaveStatus("error");
+      return { success: false, error: getSaveBlockedMessage(effectiveProjectId) };
     }
 
     // HARD SAVE AUTHORITY: manual save must obey the same hydration gate as autosave.
@@ -1396,26 +1422,41 @@ appState, // Pass appState directly for setters
         if (!saveScopeCurrent()) throw new Error("The edited version changed before saving.");
         const baseline = saveBaselineRef.current;
         assertSaveBaseline(baseline, effectiveProjectId, savedVersionId);
-        await assertDesignUnchanged(baseline, effectiveProjectId, savedVersionId);
         const guardScope = () => { if (!saveScopeCurrent()) throw new Error("The edited version changed during save."); };
-        if (sharedSigMS !== rMS.lastSavedSharedSig) {
-          savedProject = await saveSharedConditionally(baseline, sharedDataMS, guardScope);
-        } else {
+        if (saveMode === "server") {
+          // SHARE-02B: route through the server's authorised save operation.
+          // The server fences internally; skip assertDesignUnchanged.
+          const sharedChanged = sharedSigMS !== rMS.lastSavedSharedSig;
+          await saveDesignStateRouted(
+            effectiveProjectId, baseline, designStateMS,
+            sharedChanged ? sharedDataMS : null, guardScope
+          );
           savedProject = { id: effectiveProjectId };
-        }
-        if (!saveScopeCurrent()) throw new Error("The edited version changed during save. No other version was written.");
-        if (savedVersionId) {
-          const terminalTrace = designStateMS.optimiser_plan?.terminalTrace;
-          try {
-            await saveDesignConditionally(baseline, designStateMS, guardScope);
-          } catch (error) {
-            if (terminalTrace) console.info("[Bass ADI plan save failure]", JSON.stringify({
-              runId: terminalTrace.runId, projectId: effectiveProjectId, versionId: savedVersionId,
-              planSave: "failed", stage: "project-version-update",
-            }));
-            throw error;
+          if (!saveScopeCurrent()) throw new Error("The edited version changed during save.");
+          if (savedVersionId) {
+            acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designStateMS.optimiser_plan);
           }
-          acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designStateMS.optimiser_plan);
+        } else {
+          await assertDesignUnchanged(baseline, effectiveProjectId, savedVersionId);
+          if (sharedSigMS !== rMS.lastSavedSharedSig) {
+            savedProject = await saveSharedConditionally(baseline, sharedDataMS, guardScope);
+          } else {
+            savedProject = { id: effectiveProjectId };
+          }
+          if (!saveScopeCurrent()) throw new Error("The edited version changed during save. No other version was written.");
+          if (savedVersionId) {
+            const terminalTrace = designStateMS.optimiser_plan?.terminalTrace;
+            try {
+              await saveDesignConditionally(baseline, designStateMS, guardScope);
+            } catch (error) {
+              if (terminalTrace) console.info("[Bass ADI plan save failure]", JSON.stringify({
+                runId: terminalTrace.runId, projectId: effectiveProjectId, versionId: savedVersionId,
+                planSave: "failed", stage: "project-version-update",
+              }));
+              throw error;
+            }
+            acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designStateMS.optimiser_plan);
+          }
         }
 
         // If the project switched while we were awaiting, do not stamp state.
