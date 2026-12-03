@@ -10,7 +10,7 @@
 //    "Project in use — [Name] is currently working on this project."
 //    "You can view the saved design, but editing will become available when
 //    they have finished."
-//    Buttons: Return to Projects | View read-only
+//    Action: Return to Projects
 //
 // 3. Editing control lost (expired or error):
 //    "Editing control has been lost — [reason]. Further edits and saves are
@@ -107,10 +107,10 @@ export default function EditingControlBanner() {
           <strong style={{ fontWeight: 700 }}>Project in use</strong>
         </div>
         <div style={{ marginBottom: 6 }}>
-          {name} is currently working on this project.
+          This project is currently in use by {name}.
         </div>
         <div style={{ marginBottom: 8, opacity: 0.85 }}>
-          You can view the saved design, but editing will become available when they have finished.
+          You can open it when the current session has finished.
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           <a href="/Projects" style={{
@@ -120,13 +120,6 @@ export default function EditingControlBanner() {
           }}>
             Return to Projects
           </a>
-          <span style={{
-            padding: "5px 12px", borderRadius: 6,
-            background: "transparent", border: `1px solid ${AMBER_BORDER}`,
-            color: AMBER, fontSize: 12, fontWeight: 600,
-          }}>
-            View read-only
-          </span>
         </div>
       </div>
     );

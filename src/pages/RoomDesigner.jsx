@@ -1227,7 +1227,7 @@ function RoomDesignerWithState() {
     });
 
   // SHARE-02B: manage collaborative editing control for pilot projects.
-  useEditingControl(projectIdState, { reloadLatest: () => reloadProject() });
+  const editingControl = useEditingControl(projectIdState, { reloadLatest: () => reloadProject() });
 
   useEffect(() => {
     if (appState && typeof appState.setSubWarnings === 'function') {
@@ -2094,6 +2094,13 @@ function RoomDesignerWithState() {
   const safeSetLiveImpactMode = typeof appState?.setLiveImpactMode === "function"
     ? appState.setLiveImpactMode
     : setLocalLiveImpactMode;
+
+  if (editingControl.projectId === String(projectIdState) &&
+      ["acquiring", "syncing", "in_use"].includes(editingControl.status)) {
+    return editingControl.status === "in_use"
+      ? <EditingControlBanner />
+      : <div role="status" className="p-4">Opening project…</div>;
+  }
 
   return (
     <>

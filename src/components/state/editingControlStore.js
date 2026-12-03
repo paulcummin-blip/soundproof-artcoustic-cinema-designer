@@ -67,7 +67,12 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
       action: "acquire",
       project_id: String(projectId),
       session,
+    }).catch((err) => {
+      const data = err?.response?.data ?? err?.data;
+      if (data?.error === "IN_USE" || data?.error === "RECOVERY_REQUIRED") return { data };
+      throw err;
     });
+    if (state.session !== session) return { acquired: false, superseded: true };
     const data = res?.data || {};
     if (data.acquired) {
       set({ status: "syncing", fence: data.fence });
