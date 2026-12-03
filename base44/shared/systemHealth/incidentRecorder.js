@@ -1,3 +1,4 @@
+import { backendReleaseIdentity, safeReleaseIdentity } from './releaseIdentity.js';
 /**
  * incidentRecorder.js (shared)
  * ----------------------------
@@ -181,7 +182,7 @@ async function recordIncidentOccurrence(serviceClient, details) {
     stage_timeline = null,
     data_committed = null,
     data_integrity_summary = null,
-    grouping_scope = null,
+    grouping_scope = null, frontend_build_id = null,
   } = details;
 
   const now = new Date();
@@ -202,6 +203,8 @@ async function recordIncidentOccurrence(serviceClient, details) {
   try {
     const createdOccurrence = await serviceClient.asServiceRole.entities.IncidentOccurrence.create({
       occurrence_id: occurrenceId,
+      frontend_build_id: safeReleaseIdentity(frontend_build_id),
+      backend_release_id: backendReleaseIdentity(),
       notification_group_key: groupKey,
       incident_id: null,
       incident_reference: null,
@@ -486,7 +489,7 @@ export async function recordSystemIncident(serviceClient, details) {
     test_run_id = null, grouping_scope = null,
     version_id = null, page_path = null,
     error_detail = null, component_stack = null,
-    runtime_environment = null, http_status = null,
+    runtime_environment = null, http_status = null, frontend_build_id = null,
   } = details;
 
   const { cause_classification, cause_summary } = classifyCause(error_code, component);
@@ -505,7 +508,7 @@ export async function recordSystemIncident(serviceClient, details) {
     operation_started_at, operation_last_progress_at,
     stage_failed, stage_timeline,
     data_committed, data_integrity_summary,
-    grouping_scope,
+    grouping_scope, frontend_build_id,
   });
 }
 

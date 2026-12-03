@@ -48,6 +48,7 @@ export default async function(req) {
    account_id:accountId,project_id:projectId,version_id:versionId,page_path:route,
    error_detail:detail,component_stack:stack,http_status:httpStatus,
    test_run_id:testRunId,diagnostic_summary:(testRunId?'CONTROLLED TEST — '+operation+'. ':'')+CLIENT_FAILURES[code]+(authenticationFailure?' Authenticated user: '+user.id+'.':''), grouping_scope:[route,operation,authenticationFailure?user.id:'',testRunId||''].join('::'),
+   frontend_build_id:body.frontend_build_id,
    stage_failed:operation, data_integrity_summary:'Monitoring did not change project data. Completion of the interrupted action has not been verified.',
   });
   return Response.json(result||{recorded:false,fail_open:true});

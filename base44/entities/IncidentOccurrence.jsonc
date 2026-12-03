@@ -3,6 +3,8 @@
   "type": "object",
   "description": "Append-only per-failure occurrence record for the Sound Proof System Health system. One record per individual failure detection, preserving the full diagnostic evidence (timestamp, operation, page, environment, account, project, version, error details, severity, user impact). Never updated except to link to its notification group. Never deleted except for test-run cleanup. Linked to its SystemHealthIncident notification group via notification_group_key and incident_id. Created by trusted backend functions via the service role; read by administrators only.",
   "properties": {
+    "frontend_build_id": { "type": "string", "nullable": true },
+    "backend_release_id": { "type": "string", "nullable": true },
     "occurrence_id": {
       "type": "string",
       "description": "Unique occurrence identifier (UUID). Generated at creation time."

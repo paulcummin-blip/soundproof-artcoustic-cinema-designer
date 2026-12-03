@@ -1,4 +1,5 @@
 import {safeDiagnostic,safeRoute,requestFailureWarrantsAlert} from './clientIncidentPolicy.js';
+export const frontendBuildId = typeof __SOUND_PROOF_BUILD_ID__ === 'string' ? __SOUND_PROOF_BUILD_ID__ : null;
 let transport=null, context={}, queue=[], sending=false, timer=null;
 const recent=new Map();
 const handledErrors=new WeakSet();
@@ -50,14 +51,14 @@ export function reportClientFailure({code,operation='application',error,detail,s
     page_path:safeRoute(current.pagePath || (browser()?location.pathname:'/')),
     error_detail:safeDiagnostic(detail || error?.message || error?.name || ''),
     component_stack:safeDiagnostic(stack || error?.stack || '',1800),
-    http_status:status};
+    http_status:status,frontend_build_id:frontendBuildId};
   const key=[payload.error_code,payload.operation,payload.report_type,payload.project_id,payload.version_id,payload.page_path].join('::');
   if(Date.now()-(recent.get(key)||0)<300000)return;
   recent.set(key,Date.now());if(recent.size>200)recent.delete(recent.keys().next().value);
   queue.push({payload,at:Date.now(),userId:context.userId||null});queue=queue.slice(-20);persist();void flushExperienceIncidents();
  }catch{/* Monitoring must never break the user's action. */}
 }
-const excluded=/^(getAccountAccessContext|recordAccountAccess|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|generateProposal)$/;
+const excluded=/^(getAccountAccessContext|recordAccountAccess|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|manageSystemHealthIncident|generateProposal)$/;
 export function instrumentClientExperience(client){
  const wrap=(fn,owner,operation)=>function(...args){
   const scope=getExperienceContext();

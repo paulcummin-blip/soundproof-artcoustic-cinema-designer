@@ -2,10 +2,12 @@ import base44 from "@base44/vite-plugin"
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { build } from 'esbuild'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: { __SOUND_PROOF_BUILD_ID__: JSON.stringify(command === "build" ? randomUUID() : null) },
   plugins: [
     publicSharedEntries(),
     base44({
@@ -15,7 +17,7 @@ export default defineConfig({
     }),
     react(),
   ]
-});
+}));
 
 // Bundle only the shared modules already imported by the frontend. Their
 // canonical source stays in base44/shared; the backend serving deny list

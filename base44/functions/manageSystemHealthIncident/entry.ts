@@ -1,3 +1,4 @@
+import { occurrenceFilter, queryOccurrences } from '../../shared/systemHealth/occurrenceQuery.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 
@@ -26,6 +27,20 @@ export default async function(req) {
 
     const body = await req.json().catch(() => ({}));
     const { action, incident_id } = body;
+
+    if (action === 'list_occurrences') {
+      const query = occurrenceFilter(body);
+      const page = body.page ?? 1;
+      if (!query || !Number.isSafeInteger(page) || page < 1 || page > 800) {
+        return Response.json({ error: 'Invalid date range or occurrence filter.' }, { status: 400 });
+      }
+      try {
+        return Response.json(await queryOccurrences(base44.asServiceRole.entities.IncidentOccurrence, query, page));
+      } catch (error) {
+        if (error instanceof RangeError) return Response.json({ error: error.message }, { status: 422 });
+        throw error;
+      }
+    }
 
     if (!incident_id) {
       return Response.json({ error: 'incident_id required.' }, { status: 400 });
