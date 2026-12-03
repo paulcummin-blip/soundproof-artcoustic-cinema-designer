@@ -43,7 +43,7 @@ test("B: priority-only reuse retags every seat before fresh canonical evaluation
   const fresh = evaluateStage2Placement(p);
   assert.deepEqual(hit, fresh); assert.deepEqual(confirm(hit), confirm(fresh));
   assert.deepEqual(hit.perSeatRawCurves.map(s => s.isPrimary), [true, false]);
-  assert.deepEqual(confirm(hit).perSeatP19.map(s => s.isPrimary), [true, false]);
+  assert.deepEqual(confirm(hit).perSeatP20.map(s => s.isPrimary), [true, false]);
 });
 test("C: P14-only changes reuse acoustics but recompute requested output/authority", async () => {
   const c = createFullTransferReuseCache(); await make(c);
