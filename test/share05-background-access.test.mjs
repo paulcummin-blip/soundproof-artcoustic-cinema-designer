@@ -58,7 +58,7 @@ test('mounted access provider keeps routine checks silent and failed checks bloc
     return React.createElement('output', null, 'unsaved design');
   }
   const dialogs = () => view.root.findAllByProps({ role: 'dialog' });
-  const blocked = () => view.root.findByType('div').props.inert !== undefined;
+  const blocked = () => view.root.findAllByType('div')[0].props.inert !== undefined;
   const now = Date.now;
   try {
     let time = now();
@@ -95,7 +95,7 @@ test('mounted access provider keeps routine checks silent and failed checks bloc
     assert.equal(mounts, 1);
 
     next = deferred();
-    await act(async () => view.root.findByType('button').props.onClick());
+    await act(async () => { view.root.findByType('button').props.onClick(); });
     assert.equal(calls, 4);
     assert.equal(blocked(), true, 'a retry must not clear an unresolved failure');
     await act(async () => next.resolve(allowed));
