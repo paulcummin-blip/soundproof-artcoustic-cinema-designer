@@ -11,6 +11,7 @@ export const CLIENT_FAILURES = Object.freeze({
  UI_UNRESPONSIVE: 'The foreground application was unresponsive for at least ten seconds.',
  PROJECT_LOAD_FAILED: 'The selected project could not be loaded.',
  PROJECT_LOAD_STALLED: 'The project opening process stopped making progress.',
+ SUBWOOFER_LAYOUT_APPLICATION_FAILED: 'The selected subwoofer layout did not apply as expected.',
  BASS_CALCULATION_FAILED: 'The bass calculation failed or timed out.',
  ADI_OPTIMISATION_FAILED: 'The ADI optimisation failed or timed out.',
  REPORT_SAVED_EVIDENCE_REJECTED: 'A report rejected previously saved engineering evidence.',

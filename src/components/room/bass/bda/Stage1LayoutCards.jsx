@@ -25,7 +25,8 @@
 // exceptional side-wall threshold is validated separately.
 // ---------------------------------------------------------------------------
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { inspectLayoutApplication, recordSubwooferLayoutOutcome } from "@/components/systemHealth/subwooferLayoutDiagnostics";
 import {
   buildQuantityApplyInstances,
   resolveQuantityApplyState,
@@ -301,6 +302,8 @@ function splitCoordsByPlacement(coords) {
 }
 
 export default function Stage1LayoutCards({
+  projectId,
+  versionId,
   options,
   status,
   roomDims,
@@ -317,6 +320,16 @@ export default function Stage1LayoutCards({
 }) {
   const [selectedKey, setSelectedKey] = useState(null);
   const [applyError, setApplyError] = useState(null);
+  const pendingApply = useRef(null);
+  useEffect(() => {
+    const pending = pendingApply.current;
+    pendingApply.current = null;
+    if (!pending || pending.scope.projectId !== projectId || pending.scope.versionId !== versionId) return;
+    recordSubwooferLayoutOutcome(
+      pending.scope,
+      inspectLayoutApplication(pending.quantity, pending.instances, subwooferInstances),
+    );
+  });
 
   const previewMap = useMemo(() => new Map(
     (stage1Previews?.previews || []).map(preview => [preview.evidenceKey, preview])
@@ -331,6 +344,17 @@ export default function Stage1LayoutCards({
       setApplyError("Subwoofer instances are not ready.");
       return;
     }
+    const products = [...new Set([frontSubsCfg?.model, rearSubsCfg?.model].filter(Boolean))];
+    const scope = {
+      projectId, versionId,
+      layout: option.familyLabel || LAYOUT_TITLES[option.quantity],
+      product: products.join('/') || 'not selected',
+    };
+    const recordFailure = (reason, generated, error) => {
+      // A model-independent preview is a valid incomplete design.
+      if (!products.length) return;
+      recordSubwooferLayoutOutcome(scope, inspectLayoutApplication(option.quantity, generated, [], reason), error);
+    };
     const coords = sourcesFromOption(option);
     const { front, rear } = splitCoordsByPlacement(coords);
 
@@ -346,6 +370,9 @@ export default function Stage1LayoutCards({
       model: null,
     });
     if (!applyState.canApply) {
+      if (['no-coordinates', 'unsupported-quantity'].includes(applyState.blockReason)) {
+        recordFailure(applyState.blockReason);
+      }
       setApplyError(STALE_OR_BLOCKED[applyState.blockReason] || "This layout can no longer be applied.");
       return;
     }
@@ -367,6 +394,7 @@ export default function Stage1LayoutCards({
       rearCoords: rear,
     });
     if (!result.valid) {
+      recordFailure(result.error, result.instances);
       setApplyError(STALE_OR_BLOCKED[result.error] || "This layout could not be applied exactly. No changes were made.");
       return;
     }
@@ -376,9 +404,16 @@ export default function Stage1LayoutCards({
         rear: { placementMode: "manual", isManual: true },
       });
     } catch (err) {
+      recordFailure("commit_failed", result.instances, err);
       setApplyError(err?.message || "Could not save a restore point. The layout was not applied.");
       return;
     }
+    const instanceProducts = [...new Set(result.instances.filter(instance => instance.enabled !== false).map(instance => instance.model).filter(Boolean))];
+    if (instanceProducts.length) pendingApply.current = {
+      scope: { ...scope, product: instanceProducts.join('/') },
+      quantity: option.quantity,
+      instances: result.instances,
+    };
     setSelectedKey(null);
     if (typeof onApplied === "function") onApplied();
   };
