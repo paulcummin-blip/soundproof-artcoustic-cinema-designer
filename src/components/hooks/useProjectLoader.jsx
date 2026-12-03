@@ -1,3 +1,4 @@
+import { useEditingControlState } from '@/components/roomdesigner/useEditingControl';
 import { beginSaveMeasurement } from '@/components/systemHealth/saveReliabilityMonitor';
 import { observeSaveEvidence } from '@/components/state/saveReliabilityEvidence';
 // Extracted verbatim from src/pages/RoomDesigner.jsx (lines 204–1132)
@@ -1192,15 +1193,19 @@ appState, // Pass appState directly for setters
 
   const electronicSaveLiveRef = useRef(null);
   electronicSaveLiveRef.current = { buildSharedProjectPayload, appState };
+  const electronicEditingControl = useEditingControlState();
+  const electronicSaveProjectId = activeProjectId || projectIdState;
+  const electronicSaveMode = getSaveMode(electronicSaveProjectId, electronicEditingControl);
   useEffect(() => {
-    const projectId = activeProjectId || projectIdState;
+    const projectId = electronicSaveProjectId;
     const versionId = appState?.activeVersionId;
     if (!projectId || !versionId || loadState.phase !== "loaded") return;
     // SHARE-02B: shared projects with active editing control can persist
     // electronic settings through the server's authorised save operation.
     // When editing is blocked, do not register persistence callbacks.
-    if (getSaveMode(projectId) === "blocked") return;
-    return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}) => {
+    if (electronicSaveMode === "blocked") return;
+    return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}, measure) => {
+      if (getSaveMode(projectId) === "blocked") throw new Error(getSaveBlockedMessage(projectId));
       const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
       if (!bucket) throw new Error("The save owner is not ready.");
       assertSaveBaseline(saveBaselineRef.current, projectId, versionId);
@@ -1248,7 +1253,7 @@ appState, // Pass appState directly for setters
       if (bucket.inFlight || !current()) throw new Error("The project changed before the ADI save.");
       bucket.inFlight = true;
       if (bucket.debounceId) clearTimeout(bucket.debounceId);
-      const finishSave = beginSaveMeasurement(projectId, versionId, "electronic", saveBaselineRef.current);
+      measure.attachBaseline(saveBaselineRef.current);
       const read = async () => {
         const row=await readProjectVersionRecord(versionId,{force:true});
         if (!row || (row.project_id && row.project_id!==projectId)) throw new Error("The saved design version does not match.");
@@ -1286,11 +1291,9 @@ appState, // Pass appState directly for setters
           }
         };
         const result=await work({readback,persist,current,readVersion:read,writePlan});
-        finishSave(true);
         if(current()) setAutosaveStatus("saved");
         return result;
       } catch(error) {
-        finishSave(false, error);
         if(current()) {
           bucket.lastError = error?.message;
           setAutosaveStatus(error?.code === DESIGN_CONFLICT ? "conflict" : "error");
@@ -1307,7 +1310,7 @@ appState, // Pass appState directly for setters
         }
       }
     });
-  }, [activeProjectId,projectIdState,appState?.activeVersionId,loadState.phase]);
+  }, [electronicSaveProjectId, electronicSaveMode, appState?.activeVersionId, loadState.phase]);
 
   const manualSaveProject = useCallback(async () => {
     // Work out which project we are saving into:

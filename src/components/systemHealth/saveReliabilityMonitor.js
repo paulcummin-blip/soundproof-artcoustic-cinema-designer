@@ -3,7 +3,23 @@ import { frontendBuildId, reportClientFailure } from './clientExperienceMonitor.
 import { saveOutcome, trackSaveEvidence } from '@/components/state/saveReliabilityEvidence';
 
 const LIMIT = 20;
-let pending = [];
+const STORAGE_KEY = 'soundproof-pending-save-measurements-v1';
+const MAX_AGE_MS = 5 * 60 * 1000;
+
+function readPending() {
+  try {
+    const entries = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+    return entries.filter(entry => Date.now() - entry.queuedAt < MAX_AGE_MS).slice(-LIMIT * 2);
+  } catch {
+    return [];
+  }
+}
+
+let pending = readPending();
+
+function persistPending() {
+  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(pending)); } catch { /* Best effort. */ }
+}
 let timer;
 let sending = false;
 
@@ -14,7 +30,11 @@ function schedule() {
 async function flush() {
   timer = null;
   if (sending || !pending.length) return;
-  const samples = pending.splice(0, LIMIT);
+  pending = pending.filter(entry => Date.now() - entry.queuedAt < MAX_AGE_MS);
+  const samples = pending.splice(0, LIMIT).map(({ sample }) => sample);
+  // Once handed off, an uncertain submission is never replayed.
+  persistPending();
+  if (!samples.length) return;
   sending = true;
   try {
     await base44.functions.invoke('manageMonitoredOperation', { action: 'save_reliability_batch', samples });
@@ -28,15 +48,16 @@ async function flush() {
 
 export function beginSaveMeasurement(projectId, versionId, source, baseline) {
   const start = performance.now();
-  const observer = trackSaveEvidence(baseline);
+  let observer = trackSaveEvidence(baseline);
   let finished = false;
-  return (completed, error) => {
+  const finish = (completed, error) => {
     if (finished) return;
     finished = true;
     observer.stop();
     try {
       if (!projectId || !versionId) return;
       const outcome = saveOutcome(observer.evidence, error, completed);
+      if (completed && outcome === "cancelled" && !observer.evidence.dispatched && !observer.evidence.superseded) return;
       const elapsed_ms = Math.max(0, Math.round(performance.now() - start));
       const reconciliation_count = observer.evidence.reconciled;
       // The conditional writer never automatically retries a write.
@@ -46,10 +67,11 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
         source, outcome, elapsed_ms, retry_count, reconciliation_count,
         runtime_environment: /preview|sandbox|localhost/.test(location.hostname) ? "preview" : "production",
         frontend_build_id: frontendBuildId };
-      pending.push(sample);
+      pending.push({ sample, queuedAt: Date.now() });
       if (pending.length > LIMIT * 2) pending.shift();
+      persistPending();
       schedule();
-      if (outcome === 'failed' || outcome === 'unresolved') {
+      if (source !== "electronic" && (outcome === 'failed' || outcome === 'unresolved')) {
         reportClientFailure({
           code: outcome === 'failed' ? 'DESIGN_SAVE_FAILED' : 'DESIGN_SAVE_UNRESOLVED',
           operation: `design-save-${source}`, projectId, versionId,
@@ -60,4 +82,11 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
       // Telemetry must never change the save result.
     }
   };
+  finish.attachBaseline = nextBaseline => {
+    observer.stop();
+    observer = trackSaveEvidence(nextBaseline);
+  };
+  return finish;
 }
+
+schedule();

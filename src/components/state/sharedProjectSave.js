@@ -37,10 +37,9 @@ import { saveDesignConditionally, saveSharedConditionally } from "@/components/s
  * control, 'blocked' if another editor holds control, or 'direct' for
  * normal (non-pilot or grant-inactive) projects.
  */
-export function getSaveMode(projectId) {
+export function getSaveMode(projectId, ecState = getEditingControlState()) {
   if (!projectId) return "direct";
   if (!isPilotProject(projectId)) return "direct";
-  const ecState = getEditingControlState();
   if (ecState.status === "editing" && ecState.projectId === String(projectId)) return "server";
   // Any other state for this project (acquiring, syncing the latest design,
   // in_use, expired, error) means control is not held: block for owner and
