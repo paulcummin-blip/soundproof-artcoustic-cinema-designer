@@ -55,6 +55,7 @@ export function retagFullTransfer(raw, params) {
   raw.finalistId = params.finalist.id;
   raw.familyId = params.finalist.familyId;
   raw.seatPriorityMap = [...priorities];
+  raw.seatingPositions = params.seatingPositions;
   raw.perSeatRawCurves = raw.perSeatRawCurves.map(seat => ({ ...seat,
     isPrimary: priorities.get(String(seat.seatId)) === "primary" }));
   return raw;

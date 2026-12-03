@@ -115,3 +115,20 @@ test("source identity, per-source product, mounting height and orientation parti
   }
   assert.notEqual(fullTransferIdentity({ ...params, frontOrientation: "horizontal" }), original);
 });
+
+test("Stage 1 Apply resolves selected cabinets to the same physical centres as Stage 2", async () => {
+  const { buildQuantityApplyInstances } = await import("../src/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority.js");
+  const { resolveStage1InstalledInstances } = await import("../src/components/room/bass/bda/stage1InstalledGeometry.js");
+  const room = { widthM: 5, lengthM: 7, heightM: 2.8 };
+  const front = [{ x: 2.5, y: 0, placement: "front" }];
+  const rear = [{ x: 2.5, y: 7, placement: "rear" }];
+  const proposed = buildQuantityApplyInstances({
+    coordinates: [...front, ...rear], quantity: 2, instances: [],
+    frontCoords: front, rearCoords: rear, defaults: { model: "sub2-12" },
+  });
+  assert.equal(proposed.valid, true);
+  const installed = resolveStage1InstalledInstances(proposed.instances, room);
+  assert.deepEqual(installed.map(({ position }) => position.y), [0.1375, 6.8625]);
+  assert.deepEqual(proposed.instances.map(({ position }) => position.y), [0, 7]);
+  assert.deepEqual(resolveStage1InstalledInstances(installed, room), installed);
+});
