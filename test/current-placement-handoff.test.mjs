@@ -48,3 +48,50 @@ test("absent evidence is never relabelled as a physical rejection", () => {
   assert.equal(currentPlacementFailure(null), null);
   assert.equal(currentPlacementFailure({ sources: [], perSourcePerSeatComplexTransfers: [] }), null);
 });
+
+test("wall-reference Stage 2 data cannot stand in for the installed wall-plane design", async () => {
+  const { buildStage2Sources } = await import("../src/components/room/bass/stage2/stage2CanonicalEvaluation.js");
+  const { findCurrentRawTransfer } = await import("../src/components/room/bass/improveBassV2/currentPlacementEvidence.js");
+  const { runGroupedPhaseSearch } = await import("../src/components/room/bass/improveBassV2/groupedPhaseSearch.js");
+  const room = { widthM: 5, lengthM: 7, heightM: 2.8 };
+  const sources = [0, 1].map((yNorm, index) => ({
+    xNorm: 0.5, yNorm, sourceId: ["sub-front-2", "sub-rear-1"][index],
+    modelKey: "sub2-12", bottomHeightM: 0,
+  }));
+  const rsp = { x: 2.5, y: 4, z: 1.2 };
+  const input = {
+    roomDims: room, seatingPositions: [{ ...rsp, id: "seat-1", priority: "primary" }],
+    rspPosition: rsp, selectedSubModel: "sub2-12", amplifierPowerPerSubW: 1000, subwooferBottomHeightM: 0,
+  };
+  const finalist = coordinateSpace => ({
+    id: "fixture", familyId: "front-rear", sources: sources.map(s => ({ ...s, coordinateSpace })),
+  });
+  const wallRefs = finalist("wall_reference");
+  const current = finalist("cabinet_centre");
+  const captured = evaluateStage2Placement({ ...input, finalist: wallRefs });
+  const expected = buildStage2Sources(current, room, "sub2-12", 1000, 0, rsp, true);
+  assert.deepEqual(captured.sources.map(s => s.yNorm), expected.map(s => s.yNorm));
+  assert.deepEqual(captured.sources.map(s => s.y), [0.1375, 6.8625]);
+  assert.deepEqual(expected.map(s => s.y), [0, 7]);
+  assert.equal(findCurrentRawTransfer(new Map([["stage-2", captured]]), expected, "sub2-12"), null);
+  const invalidInstances = expected.map(s => ({ id: s.id, position: { x: s.x, y: s.y } }));
+  assert.throws(() => runGroupedPhaseSearch({ rawTransfer: captured, instances: invalidInstances, roomDims: room }),
+    /geometry\/order does not match Current: sub-front-2/);
+  assert.equal(currentPlacementFailure(evaluateStage2Placement({ ...input, finalist: current })).code, "CURRENT_PLACEMENT_REJECTED");
+
+  const validCurrent = { ...current, sources: current.sources.map((s, i) => ({ ...s, yNorm: captured.sources[i].y / room.lengthM })) };
+  const validTransfer = evaluateStage2Placement({ ...input, finalist: validCurrent });
+  assert.equal(findCurrentRawTransfer(new Map([["valid", validTransfer]]), validTransfer.sources, "sub2-12"), validTransfer);
+  const reversed = [...validTransfer.sources].reverse();
+  assert.equal(findCurrentRawTransfer(new Map([["valid", validTransfer]]), reversed, "sub2-12"), null);
+  for (const source of [{ z: 0.3 }, { id: "other-id" }, { modelKey: "sub3-12" }]) {
+    const altered = [{ ...validTransfer.sources[0], ...source }, validTransfer.sources[1]];
+    assert.equal(findCurrentRawTransfer(new Map([["valid", validTransfer]]), altered, "sub2-12"), null);
+  }
+  const validInstances = validTransfer.sources.map((s, i) => ({
+    id: s.id, legacyGroup: i ? "rear" : "front", position: { x: s.x, y: s.y },
+  }));
+  const effectiveBaseline = validInstances.map(s => ({ sourceId: s.id, delayMs: 0, gainDb: 0, polarity: 1, phaseControlDeg: 0 }));
+  const result = runGroupedPhaseSearch({ rawTransfer: validTransfer, instances: validInstances, roomDims: room, effectiveBaseline });
+  assert.ok(result.diagnostics.tested > 0);
+});

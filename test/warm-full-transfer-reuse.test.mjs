@@ -149,3 +149,15 @@ test("all five mounted V2 placement consumers use exact reuse; canonical/search 
   assert.ok(source.includes('"grouped-delay"')); assert.ok(source.includes('"confirmation"'));
   assert.ok(source.includes("runPositionScreenPhase")); assert.ok(source.includes("selectConfirmedRecommendations"));
 });
+test("source identity, per-source product, mounting height and orientation partition the full-transfer cache", () => {
+  const original = fullTransferIdentity(params);
+  for (const patch of [
+    { sourceId: "installed-sub" }, { modelKey: "sub3-12" },
+    { bottomHeightM: 0.2 }, { orientation: "horizontal" },
+  ]) {
+    const changed = clone(params);
+    Object.assign(changed.finalist.sources[0], patch);
+    assert.notEqual(fullTransferIdentity(changed), original);
+  }
+  assert.notEqual(fullTransferIdentity({ ...params, frontOrientation: "horizontal" }), original);
+});
