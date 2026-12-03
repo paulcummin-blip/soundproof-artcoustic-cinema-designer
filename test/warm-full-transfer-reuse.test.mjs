@@ -9,7 +9,7 @@ import { resolveInstalledEffectiveTuning } from "../src/components/room/bass/imp
 const params = {
   finalist: { id: "current", familyId: "current", sources: [
     { xNorm: .2, yNorm: .05 }, { xNorm: .8, yNorm: .05 },
-    { xNorm: .2, yNorm: .95 }, { xNorm: .8, yNorm: .95 }].map(source => ({ ...source, coordinateSpace: "cabinet_centre" })) },
+    { xNorm: .2, yNorm: .95 }, { xNorm: .8, yNorm: .95 }] },
   roomDims: { widthM: 4, lengthM: 5, heightM: 2.4 },
   rspPosition: { x: 2, y: 3.5, z: 1.2 },
   seatingPositions: [{ id: "left", x: 1.3, y: 3.5, z: 1.2, priority: "secondary" },
@@ -148,16 +148,4 @@ test("all five mounted V2 placement consumers use exact reuse; canonical/search 
   assert.equal((source.match(/runInWorker\(worker, "placement"/g) || []).length, 2);
   assert.ok(source.includes('"grouped-delay"')); assert.ok(source.includes('"confirmation"'));
   assert.ok(source.includes("runPositionScreenPhase")); assert.ok(source.includes("selectConfirmedRecommendations"));
-});
-test("source identity, per-source product, mounting height and orientation partition the full-transfer cache", () => {
-  const original = fullTransferIdentity(params);
-  for (const patch of [
-    { sourceId: "installed-sub" }, { modelKey: "sub3-12" },
-    { bottomHeightM: 0.2 }, { orientation: "horizontal" },
-  ]) {
-    const changed = clone(params);
-    Object.assign(changed.finalist.sources[0], patch);
-    assert.notEqual(fullTransferIdentity(changed), original);
-  }
-  assert.notEqual(fullTransferIdentity({ ...params, frontOrientation: "horizontal" }), original);
 });

@@ -96,3 +96,22 @@ test("wall-reference Stage 2 data cannot stand in for the installed wall-plane d
   assert.ok(result.optionCount > 1);
   assert.ok(result.current.proxy);
 });
+
+test("source identity, per-source product, mounting height and orientation partition the full-transfer cache", async () => {
+  const { fullTransferIdentity } = await import("../src/components/room/bass/stage2/stage2FullTransferReuse.js");
+  const params = {
+    finalist: { sources: [{ xNorm: 0.5, yNorm: 0.1, coordinateSpace: "cabinet_centre" }] },
+    roomDims, seatingPositions: seats, selectedSubModel: "sub2-12",
+  };
+  const clone = structuredClone;
+  const original = fullTransferIdentity(params);
+  for (const patch of [
+    { sourceId: "installed-sub" }, { modelKey: "sub3-12" },
+    { bottomHeightM: 0.2 }, { orientation: "horizontal" },
+  ]) {
+    const changed = clone(params);
+    Object.assign(changed.finalist.sources[0], patch);
+    assert.notEqual(fullTransferIdentity(changed), original);
+  }
+  assert.notEqual(fullTransferIdentity({ ...params, frontOrientation: "horizontal" }), original);
+});
