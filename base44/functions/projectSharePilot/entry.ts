@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
-import { handlePilot, parseSharedEditingFlag, SHARED_EDITING_ENV } from './handler.js';
+import { handlePilot, parseSharedEditingFlag, SHARED_EDITING_ENV, CONTROLLED_SAVE_CUTOVER_ENV } from './handler.js';
 import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
 
 export default async function (request: Request) {
@@ -12,14 +12,17 @@ export default async function (request: Request) {
   // Collaborative editing is a separate server-side switch. Missing, empty or
   // anything other than "true" resolves to disabled (fail closed).
   let sharedEditingEnabled = false;
+  let controlledSaveCutoverEnabled = false;
   try {
     sharedEditingEnabled = parseSharedEditingFlag(Deno.env.get(SHARED_EDITING_ENV));
+    controlledSaveCutoverEnabled = parseSharedEditingFlag(Deno.env.get(CONTROLLED_SAVE_CUTOVER_ENV));
   } catch {
     sharedEditingEnabled = false;
   }
   return handlePilot(request, {
     enabled,
     sharedEditingEnabled,
+    controlledSaveCutoverEnabled,
     authenticate: () => client.auth.me(),
     service: () => entities,
   });

@@ -25,7 +25,7 @@ const PILOT_PAIRS = [
   },
 ];
 
-const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status']);
+const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'activate_controlled_save']);
 const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared']);
 const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
 const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS, ...EDITING_ACTIONS]);
@@ -91,6 +91,60 @@ function isSaveRevision(value) {
     Number.isFinite(Date.parse(value));
 }
 
+async function readEditingRecords(entities, pair) {
+  const projectScope = { id: pair.projectId, account_id: pair.owner.account, active_version_id: pair.versionId };
+  const versionScope = { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account };
+  const [project, version] = await Promise.all([
+    one(entities.Project, projectScope),
+    one(entities.ProjectVersion, versionScope),
+  ]);
+  return { project, version, projectScope, versionScope };
+}
+
+function controlledEditingReady({ project, version }) {
+  return project?.controlled_save === true && version?.controlled_save === true &&
+    isSaveRevision(project.updated_date) && isSaveRevision(version.updated_date);
+}
+
+export const CONTROLLED_SAVE_CUTOVER_ENV = 'SOUND_PROOF_CONTROLLED_SAVE_CUTOVER_ENABLED';
+
+async function activateControlledSave(entities, pair, expected) {
+  const { project, version, projectScope, versionScope } = await readEditingRecords(entities, pair);
+  if (!isSaveRevision(expected.project_revision) || !isSaveRevision(expected.version_revision) ||
+      project?.updated_date !== expected.project_revision || version?.updated_date !== expected.version_revision) {
+    return reply(409, { error: 'CUTOVER_REVISION_CHANGED' });
+  }
+
+  // Freeze the active pointer first. If the second write fails or a response is
+  // lost, retain the established protection and require a fresh read before retry.
+  for (const [entity, record, scope] of [
+    [entities.Project, project, projectScope],
+    [entities.ProjectVersion, version, versionScope],
+  ]) {
+    if (record.controlled_save === true) continue;
+    try {
+      const result = await entity.updateMany(
+        { ...scope, updated_date: record.updated_date, controlled_save: { $ne: true } },
+        { $set: { controlled_save: true } },
+      );
+      if (result?.updated !== 1) break;
+    } catch {
+      break;
+    }
+  }
+
+  const current = await readEditingRecords(entities, pair);
+  const ready = controlledEditingReady(current);
+  return reply(ready ? 200 : 409, {
+    controlled_save_ready: ready,
+    project_controlled: current.project?.controlled_save === true,
+    version_controlled: current.version?.controlled_save === true,
+    project_revision: current.project?.updated_date ?? null,
+    version_revision: current.version?.updated_date ?? null,
+    ...(ready ? {} : { error: 'CUTOVER_RECONCILIATION_REQUIRED' }),
+  });
+}
+
 function editingAdapters(entities, pair) {
   const owner = pair.owner.user;
   const recipient = pair.recipient.user;
@@ -110,11 +164,9 @@ function editingAdapters(entities, pair) {
   // writes array carries fenced conditional writes, or null when stale.
   const prepare = async (grant, changes, revision) => {
     if (!changes || typeof changes !== 'object') return null;
-    // Read the current version and project to capture before-revisions.
-    const version = await one(entities.ProjectVersion, { id: versionId, project_id: projectId, account_id: ownerAccount });
-    if (!version) return null;
-    const project = await one(entities.Project, { id: projectId, account_id: ownerAccount, active_version_id: versionId });
-    if (!project) return null;
+    const records = await readEditingRecords(entities, pair);
+    if (!controlledEditingReady(records)) return null;
+    const { project, version } = records;
 
     // The client-supplied revision must match the version's current updated_date;
     // a stale client plan is rejected before admission.
@@ -163,7 +215,7 @@ function editingAdapters(entities, pair) {
     }
     try {
       const result = await entity.updateMany(
-        { id: write.id, updated_date: write.revision, ...write.scope },
+        { id: write.id, updated_date: write.revision, ...write.scope, controlled_save: true },
         { $set: patch },
       );
       return result?.updated === 1;
@@ -286,7 +338,7 @@ export function parseSharedEditingFlag(value) {
 // saves can still be safely settled or recovered after editing is disabled.
 const EDITING_CREATION_ACTIONS = new Set(['acquire', 'renew', 'save']);
 
-export async function handlePilot(request, { enabled, authenticate, service, sharedEditingEnabled = false }) {
+export async function handlePilot(request, { enabled, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false }) {
   const denied = () => reply(403, { error: 'PILOT_DENIED' });
   if (enabled !== true) return reply(404, { error: 'PILOT_DISABLED' });
   if (request.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' });
@@ -301,7 +353,9 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // revision) beyond the original action/project_id pair.
     const allowedKeys = EDITING_ACTIONS.has(body.action)
       ? ['action', 'project_id', 'session', 'fence', 'save_id', 'changes', 'revision']
-      : ['action', 'project_id'];
+      : body.action === 'activate_controlled_save'
+        ? ['action', 'project_id', 'project_revision', 'version_revision']
+        : ['action', 'project_id'];
     if (Object.keys(body).some(key => !allowedKeys.includes(key))) return denied();
     const action = body.action;
     const entities = service();
@@ -362,6 +416,12 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     const allGrants = await findGrants(entities, scope);
     const grant = allGrants.length === 1 ? allGrants[0] : null;
     const duplicateGrants = allGrants.length > 1;
+
+    if (action === 'activate_controlled_save') {
+      if (pair !== PILOT_PAIRS[0] || controlledSaveCutoverEnabled !== true || sharedEditingEnabled !== false ||
+          !grant || duplicateGrants || grant.holder || grant.pending || !await participant(entities, pair.recipient)) return denied();
+      return await activateControlledSave(entities, pair, body);
+    }
 
     // STATUS — return grant state. Duplicate grants read as inactive
     // (fail-closed) so the owner sees "not shared" and can re-grant from
@@ -426,6 +486,12 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (!grant || grant.active !== true || duplicateGrants) return denied();
       if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
 
+      const requiresBoundary = EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted);
+      const boundaryReady = requiresBoundary && controlledEditingReady(await readEditingRecords(entities, pair));
+      if (EDITING_CREATION_ACTIONS.has(action) && !boundaryReady) {
+        return reply(409, { error: 'CONTROLLED_SAVE_NOT_READY' });
+      }
+
       const currentGrant = grantState(grant);
       const adapters = editingAdapters(entities, pair);
       const actor = session.id;
@@ -442,7 +508,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         const holderRole = live ? (h.actor === currentGrant.owner ? 'owner' : h.actor === currentGrant.recipient ? 'recipient' : null) : null;
         return reply(200, {
           holder_role: holderRole,
-          editing_enabled: editingPermitted,
+          editing_enabled: editingPermitted && boundaryReady,
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null,
