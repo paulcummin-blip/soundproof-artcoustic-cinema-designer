@@ -89,17 +89,18 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   // Reconcile the existing record, including a successful write with lost reply.
   const status = Number(failure?.response?.status || failure?.status);
   const definitiveRejection = result?.updated === 0 || [400, 401, 403, 404, 409, 422].includes(status);
+  if (definitiveRejection) observeSaveEvidence(baseline, "rejected");
   observeSaveEvidence(baseline, "reconciled");
   const observed = await latest(entity, row.id);
   assertScope();
   verifyIdentity(observed, baseline, kind);
   if (matches(observed, patch, keys)) {
+    if (definitiveRejection) observeSaveEvidence(baseline, "alreadyPresent");
     observeSaveEvidence(baseline, "acknowledged");
     observeSaveEvidence(baseline, "recovered");
     baseline[kind] = observed;
     return observed;
   }
-  if (definitiveRejection) observeSaveEvidence(baseline, "rejected");
   if (!matches(observed, original, keys)) {
     throw conflict(baseline, "A newer saved change won the save conflict. It was not overwritten.");
   }
