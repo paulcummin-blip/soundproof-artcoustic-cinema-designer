@@ -2,6 +2,28 @@
   "name": "Project",
   "type": "object",
   "properties": {
+    "controlled_save": {
+      "type": "boolean",
+      "default": false,
+      "description": "Backend-managed exclusive editing boundary. Only the service role may set or clear this flag.",
+      "rls": {
+        "create": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "write": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        }
+      }
+    },
     "name": {
       "type": "string",
       "description": "Project name"
@@ -641,87 +663,105 @@
       }
     },
     "update": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
+          "$or": [
             {
-              "data.account_id": "{{user.data.account_id}}"
-            },
-            {
-              "data.account_id": {
-                "$nin": [
-                  null,
-                  ""
-                ]
-              }
-            },
-            {
-              "$or": [
+              "$and": [
                 {
-                  "user_condition": {
-                    "data.access_level": "FULL_ACCESS"
+                  "data.account_id": "{{user.data.account_id}}"
+                },
+                {
+                  "data.account_id": {
+                    "$nin": [
+                      null,
+                      ""
+                    ]
                   }
                 },
                 {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "data.access_level": "FULL_ACCESS"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.access_level": "SOUND_PROOF_ONLY"
+                      }
+                    }
+                  ]
+                },
+                {
                   "user_condition": {
-                    "data.access_level": "SOUND_PROOF_ONLY"
+                    "data.soundproof_access_enabled": true
                   }
                 }
               ]
             },
             {
               "user_condition": {
-                "data.soundproof_access_enabled": true
+                "role": "admin"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
+          "data.controlled_save": {
+            "$ne": true
           }
         }
       ]
     },
     "delete": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
+          "$or": [
             {
-              "data.account_id": "{{user.data.account_id}}"
-            },
-            {
-              "data.account_id": {
-                "$nin": [
-                  null,
-                  ""
-                ]
-              }
-            },
-            {
-              "$or": [
+              "$and": [
                 {
-                  "user_condition": {
-                    "data.access_level": "FULL_ACCESS"
+                  "data.account_id": "{{user.data.account_id}}"
+                },
+                {
+                  "data.account_id": {
+                    "$nin": [
+                      null,
+                      ""
+                    ]
                   }
                 },
                 {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "data.access_level": "FULL_ACCESS"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.access_level": "SOUND_PROOF_ONLY"
+                      }
+                    }
+                  ]
+                },
+                {
                   "user_condition": {
-                    "data.access_level": "SOUND_PROOF_ONLY"
+                    "data.soundproof_access_enabled": true
                   }
                 }
               ]
             },
             {
               "user_condition": {
-                "data.soundproof_access_enabled": true
+                "role": "admin"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
+          "data.controlled_save": {
+            "$ne": true
           }
         }
       ]

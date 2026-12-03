@@ -3,6 +3,28 @@
   "type": "object",
   "description": "A complete, independent design state for a single physical room. Every calculation, report, optimisation, AI summary and cached result is version-specific, while project metadata remains shared on the parent Project. The design_state field is the authoritative serialisation of the Room Designer state \u2014 it contains every field required to completely reconstruct a design version. No per-version design field should remain on the Project entity. Future per-version fields automatically belong inside design_state without requiring schema changes. The UI slot limit is 5; the data model allows any number internally for future flexibility.",
   "properties": {
+    "controlled_save": {
+      "type": "boolean",
+      "default": false,
+      "description": "Backend-managed exclusive editing boundary. Only the service role may set or clear this flag.",
+      "rls": {
+        "create": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "write": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        }
+      }
+    },
     "project_id": {
       "type": "string",
       "description": "ID of the parent Project this version belongs to."
@@ -108,130 +130,157 @@
       ]
     },
     "create": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
+          "$or": [
             {
-              "data.account_id": "{{user.data.account_id}}"
-            },
-            {
-              "data.account_id": {
-                "$nin": [
-                  null,
-                  ""
-                ]
-              }
-            },
-            {
-              "$or": [
+              "$and": [
                 {
-                  "user_condition": {
-                    "data.access_level": "FULL_ACCESS"
+                  "data.account_id": "{{user.data.account_id}}"
+                },
+                {
+                  "data.account_id": {
+                    "$nin": [
+                      null,
+                      ""
+                    ]
                   }
                 },
                 {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "data.access_level": "FULL_ACCESS"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.access_level": "SOUND_PROOF_ONLY"
+                      }
+                    }
+                  ]
+                },
+                {
                   "user_condition": {
-                    "data.access_level": "SOUND_PROOF_ONLY"
+                    "data.soundproof_access_enabled": true
                   }
                 }
               ]
             },
             {
               "user_condition": {
-                "data.soundproof_access_enabled": true
+                "role": "admin"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
+          "data.project_id": {
+            "$ne": "6b0ff86fd92c4be615ed8710"
           }
         }
       ]
     },
     "update": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
+          "$or": [
             {
-              "data.account_id": "{{user.data.account_id}}"
-            },
-            {
-              "data.account_id": {
-                "$nin": [
-                  null,
-                  ""
-                ]
-              }
-            },
-            {
-              "$or": [
+              "$and": [
                 {
-                  "user_condition": {
-                    "data.access_level": "FULL_ACCESS"
+                  "data.account_id": "{{user.data.account_id}}"
+                },
+                {
+                  "data.account_id": {
+                    "$nin": [
+                      null,
+                      ""
+                    ]
                   }
                 },
                 {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "data.access_level": "FULL_ACCESS"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.access_level": "SOUND_PROOF_ONLY"
+                      }
+                    }
+                  ]
+                },
+                {
                   "user_condition": {
-                    "data.access_level": "SOUND_PROOF_ONLY"
+                    "data.soundproof_access_enabled": true
                   }
                 }
               ]
             },
             {
               "user_condition": {
-                "data.soundproof_access_enabled": true
+                "role": "admin"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
+          "data.controlled_save": {
+            "$ne": true
           }
         }
       ]
     },
     "delete": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
+          "$or": [
             {
-              "data.account_id": "{{user.data.account_id}}"
-            },
-            {
-              "data.account_id": {
-                "$nin": [
-                  null,
-                  ""
-                ]
-              }
-            },
-            {
-              "$or": [
+              "$and": [
                 {
-                  "user_condition": {
-                    "data.access_level": "FULL_ACCESS"
+                  "data.account_id": "{{user.data.account_id}}"
+                },
+                {
+                  "data.account_id": {
+                    "$nin": [
+                      null,
+                      ""
+                    ]
                   }
                 },
                 {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "data.access_level": "FULL_ACCESS"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.access_level": "SOUND_PROOF_ONLY"
+                      }
+                    }
+                  ]
+                },
+                {
                   "user_condition": {
-                    "data.access_level": "SOUND_PROOF_ONLY"
+                    "data.soundproof_access_enabled": true
                   }
                 }
               ]
             },
             {
               "user_condition": {
-                "data.soundproof_access_enabled": true
+                "role": "admin"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
+          "data.controlled_save": {
+            "$ne": true
           }
         }
       ]
