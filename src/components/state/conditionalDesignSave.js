@@ -1,3 +1,4 @@
+import { observeSaveEvidence } from './saveReliabilityEvidence.js';
 import { base44 } from "@/api/base44Client";
 import { stableStringify } from "@/components/proposal/engineeringAuthority/engineeringFingerprint";
 
@@ -57,7 +58,14 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   assertScope();
   verifyIdentity(row, baseline, kind);
   // A lost response may already have saved exactly this payload.
-  if (matches(row, patch, keys)) { baseline[kind] = row; return row; }
+  if (matches(row, patch, keys)) {
+    if (!matches(original, patch, keys)) {
+      observeSaveEvidence(baseline, "acknowledged");
+      observeSaveEvidence(baseline, "recovered");
+    }
+    baseline[kind] = row;
+    return row;
+  }
   if (!matches(row, original, keys)) {
     throw conflict(baseline, kind === "version"
       ? "Another tab or session changed this design. Saving was stopped."
@@ -68,18 +76,29 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   if (kind === "version") query.project_id = baseline.project.id;
   let result, failure;
   try {
+    observeSaveEvidence(baseline, "dispatched");
     result = await entity.updateMany(query, { $set: patch });
   } catch (error) { failure = error; }
   if (result?.updated === 1) {
+    observeSaveEvidence(baseline, "acknowledged");
     baseline[kind] = wireCopy({ ...row, ...patch });
     return baseline[kind];
   }
   // Neither a rejected request nor zero matches is permission to overwrite.
   // Reconcile the existing record, including a successful write with lost reply.
+  const status = Number(failure?.response?.status || failure?.status);
+  const definitiveRejection = result?.updated === 0 || [400, 401, 403, 404, 409, 422].includes(status);
+  observeSaveEvidence(baseline, "reconciled");
   const observed = await latest(entity, row.id);
   assertScope();
   verifyIdentity(observed, baseline, kind);
-  if (matches(observed, patch, keys)) { baseline[kind] = observed; return observed; }
+  if (matches(observed, patch, keys)) {
+    observeSaveEvidence(baseline, "acknowledged");
+    observeSaveEvidence(baseline, "recovered");
+    baseline[kind] = observed;
+    return observed;
+  }
+  if (definitiveRejection) observeSaveEvidence(baseline, "rejected");
   if (!matches(observed, original, keys)) {
     throw conflict(baseline, "A newer saved change won the save conflict. It was not overwritten.");
   }

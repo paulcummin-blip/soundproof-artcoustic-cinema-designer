@@ -1,3 +1,4 @@
+import { observeSaveEvidence } from './saveReliabilityEvidence.js';
 // sharedProjectSave.js
 // ---------------------
 // Routes shared-project design persistence through the server's authorised
@@ -79,10 +80,16 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
     // Submit the exact revision loaded by this session. The server rejects
     // saves whose baseline is missing or no longer current.
     const revision = baseline?.version?.updated_date || null;
+    observeSaveEvidence(baseline, "dispatched");
     const result = await saveSharedProject(projectId, changes, revision);
     if (!result.saved) {
-      throw new Error(formatSaveError(result));
+      if (result.staleRevision || result.conflict || result.inUse) observeSaveEvidence(baseline, "rejected");
+      const error = new Error(formatSaveError(result));
+      // Keep the existing UI error classification and annotate telemetry only.
+      if (result.staleRevision || result.conflict || result.inUse) error.saveReliabilityConflict = true;
+      throw error;
     }
+    observeSaveEvidence(baseline, "acknowledged");
     // Update the baseline locally so subsequent saves don't conflict.
     if (baseline?.version) {
       baseline.version = { ...baseline.version, design_state: designState, updated_date: result.revision ?? null };

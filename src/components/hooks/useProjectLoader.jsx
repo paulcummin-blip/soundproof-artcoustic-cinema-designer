@@ -1,3 +1,5 @@
+import { beginSaveMeasurement } from '@/components/systemHealth/saveReliabilityMonitor';
+import { observeSaveEvidence } from '@/components/state/saveReliabilityEvidence';
 // Extracted verbatim from src/pages/RoomDesigner.jsx (lines 204–1132)
 import { useState, useCallback, useEffect, useRef } from "react";
 import { registerElectronicPersistence } from "@/components/room/bass/optimiseWorkflow/electronicPersistence.js";
@@ -804,6 +806,7 @@ appState, // Pass appState directly for setters
       // Capture the token BEFORE the await so we can detect if a manual save
       // completed while this autosave was in flight and already incremented it.
       const myToken = r.saveToken;
+      let finishSave;
 
       try {
         // The payload and its destination are one capture, before any await.
@@ -895,8 +898,14 @@ appState, // Pass appState directly for setters
         const sharedSig = (() => { try { return JSON.stringify(sharedData); } catch { return String(Date.now()); } })();
         if (!saveScopeCurrent()) throw new Error("The edited version changed before saving.");
         const baseline = saveBaselineRef.current;
+        finishSave = beginSaveMeasurement(effectiveProjectId, savedVersionId, "autosave", baseline);
         assertSaveBaseline(baseline, effectiveProjectId, savedVersionId);
-        const guardScope = () => { if (!saveScopeCurrent()) throw new Error("The edited version changed during save."); };
+        const guardScope = () => {
+          if (!saveScopeCurrent()) {
+            observeSaveEvidence(baseline, "superseded");
+            throw new Error("The edited version changed during save.");
+          }
+        };
         const autoSaveMode = getSaveMode(effectiveProjectId);
         if (autoSaveMode === "server") {
           // SHARE-02B: route through the server's authorised save operation.
@@ -914,7 +923,10 @@ appState, // Pass appState directly for setters
           if (sharedSig !== r.lastSavedSharedSig) {
             await saveSharedConditionally(baseline, sharedData, guardScope);
           }
-          if (!saveScopeCurrent()) throw new Error("The edited version changed during save. No other version was written.");
+          if (!saveScopeCurrent()) {
+            observeSaveEvidence(baseline, "superseded");
+            throw new Error("The edited version changed during save. No other version was written.");
+          }
           if (savedVersionId) {
             const terminalTrace = designState.optimiser_plan?.terminalTrace;
             try {
@@ -930,6 +942,7 @@ appState, // Pass appState directly for setters
           }
         }
 
+        finishSave?.(true);
         // If the project switched while we were awaiting, our write is stale —
         // do not stamp state for a different project.
         if (loadGenerationRef.current !== myGeneration) {
@@ -994,6 +1007,7 @@ appState, // Pass appState directly for setters
           appState.setSubwooferInstanceMigrationState(MIGRATION_STATE.PERSISTED);
         }
       } catch (e) {
+        finishSave?.(false, e);
         r.lastError = e?.message || "The version update failed.";
         if (globalThis.__B44_LOGS) console.error("Error during autosave:", e);
         setAutosaveStatus(e?.code === DESIGN_CONFLICT ? "conflict" : "error");
@@ -1234,6 +1248,7 @@ appState, // Pass appState directly for setters
       if (bucket.inFlight || !current()) throw new Error("The project changed before the ADI save.");
       bucket.inFlight = true;
       if (bucket.debounceId) clearTimeout(bucket.debounceId);
+      const finishSave = beginSaveMeasurement(projectId, versionId, "electronic", saveBaselineRef.current);
       const read = async () => {
         const row=await readProjectVersionRecord(versionId,{force:true});
         if (!row || (row.project_id && row.project_id!==projectId)) throw new Error("The saved design version does not match.");
@@ -1271,9 +1286,11 @@ appState, // Pass appState directly for setters
           }
         };
         const result=await work({readback,persist,current,readVersion:read,writePlan});
+        finishSave(true);
         if(current()) setAutosaveStatus("saved");
         return result;
       } catch(error) {
+        finishSave(false, error);
         if(current()) {
           bucket.lastError = error?.message;
           setAutosaveStatus(error?.code === DESIGN_CONFLICT ? "conflict" : "error");
@@ -1339,6 +1356,7 @@ appState, // Pass appState directly for setters
       return { success: false, error: "Save already in progress." };
     }
     rMS.inFlight = true;
+    let finishSave;
 
     try {
       const savedVersionId = activeVersionIdRef.current;
@@ -1421,8 +1439,14 @@ appState, // Pass appState directly for setters
         sharedSigMS = (() => { try { return JSON.stringify(sharedDataMS); } catch { return String(Date.now()); } })();
         if (!saveScopeCurrent()) throw new Error("The edited version changed before saving.");
         const baseline = saveBaselineRef.current;
+        finishSave = beginSaveMeasurement(effectiveProjectId, savedVersionId, "manual", baseline);
         assertSaveBaseline(baseline, effectiveProjectId, savedVersionId);
-        const guardScope = () => { if (!saveScopeCurrent()) throw new Error("The edited version changed during save."); };
+        const guardScope = () => {
+          if (!saveScopeCurrent()) {
+            observeSaveEvidence(baseline, "superseded");
+            throw new Error("The edited version changed during save.");
+          }
+        };
         if (saveMode === "server") {
           // SHARE-02B: route through the server's authorised save operation.
           // The server fences internally; skip assertDesignUnchanged.
@@ -1443,7 +1467,10 @@ appState, // Pass appState directly for setters
           } else {
             savedProject = { id: effectiveProjectId };
           }
-          if (!saveScopeCurrent()) throw new Error("The edited version changed during save. No other version was written.");
+          if (!saveScopeCurrent()) {
+            observeSaveEvidence(baseline, "superseded");
+            throw new Error("The edited version changed during save. No other version was written.");
+          }
           if (savedVersionId) {
             const terminalTrace = designStateMS.optimiser_plan?.terminalTrace;
             try {
@@ -1459,6 +1486,7 @@ appState, // Pass appState directly for setters
           }
         }
 
+        finishSave?.(true);
         // If the project switched while we were awaiting, do not stamp state.
         if (loadGenerationRef.current !== myGeneration) {
           setAutosaveStatus("error");
@@ -1533,6 +1561,7 @@ appState, // Pass appState directly for setters
         return { success: false, error: "Save operation failed." };
       }
     } catch (e) {
+      finishSave?.(false, e);
       rMS.lastError = e?.message;
       setAutosaveStatus(e?.code === DESIGN_CONFLICT ? "conflict" : "error");
       if (globalThis.__B44_LOGS) console.error("Error during manual save:", e);

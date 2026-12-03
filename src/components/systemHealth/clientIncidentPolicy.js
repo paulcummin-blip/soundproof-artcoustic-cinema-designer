@@ -12,6 +12,8 @@ export const CLIENT_FAILURES = Object.freeze({
  PROJECT_LOAD_FAILED: 'The selected project could not be loaded.',
  PROJECT_LOAD_STALLED: 'The project opening process stopped making progress.',
  SUBWOOFER_LAYOUT_APPLICATION_FAILED: 'The selected subwoofer layout did not apply as expected.',
+ DESIGN_SAVE_FAILED: 'A measured design save failed.',
+ DESIGN_SAVE_UNRESOLVED: 'A measured design save has an uncertain persistence outcome.',
  BASS_CALCULATION_FAILED: 'The bass calculation failed or timed out.',
  ADI_OPTIMISATION_FAILED: 'The ADI optimisation failed or timed out.',
  REPORT_SAVED_EVIDENCE_REJECTED: 'A report rejected previously saved engineering evidence.',
