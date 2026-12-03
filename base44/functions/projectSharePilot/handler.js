@@ -102,8 +102,12 @@ async function readEditingRecords(entities, pair) {
 }
 
 function controlledEditingReady({ project, version }) {
-  return project?.controlled_save === true && version?.controlled_save === true &&
+  return controlledFlagsSet({ project, version }) &&
     isSaveRevision(project.updated_date) && isSaveRevision(version.updated_date);
+}
+
+function controlledFlagsSet({ project, version }) {
+  return project?.controlled_save === true && version?.controlled_save === true;
 }
 
 export const CONTROLLED_SAVE_CUTOVER_ENV = 'SOUND_PROOF_CONTROLLED_SAVE_CUTOVER_ENABLED';
@@ -487,7 +491,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
 
       const requiresBoundary = EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted);
-      const boundaryReady = requiresBoundary && controlledEditingReady(await readEditingRecords(entities, pair));
+      const records = requiresBoundary ? await readEditingRecords(entities, pair) : null;
+      const boundaryReady = records && (action === 'save' ? controlledFlagsSet(records) : controlledEditingReady(records));
       if (EDITING_CREATION_ACTIONS.has(action) && !boundaryReady) {
         return reply(409, { error: 'CONTROLLED_SAVE_NOT_READY' });
       }
