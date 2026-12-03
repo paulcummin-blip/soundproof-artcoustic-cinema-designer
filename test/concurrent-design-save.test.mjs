@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import { observeSaveEvidence, saveOutcome, trackSaveEvidence } from '../src/components/state/saveReliabilityEvidence.js';
 let source = await fs.readFile(new URL("../src/components/state/conditionalDesignSave.js", import.meta.url), "utf8");
 const fingerprintSource = await fs.readFile(new URL("../src/components/proposal/engineeringAuthority/engineeringFingerprint.js", import.meta.url), "utf8");
 const stringifySource = fingerprintSource.slice(fingerprintSource.indexOf("export function stableStringify"), fingerprintSource.indexOf("function fnv1a32Seeded")).replace("export ", "");
+source = source.replace("'./saveReliabilityEvidence.js'", JSON.stringify(new URL('../src/components/state/saveReliabilityEvidence.js', import.meta.url).href));
 source = source.replace(/import \{ base44 \}[^\n]+\n/, "const base44 = {};\n").replace(/import \{ stableStringify \}[^\n]+\n/, stringifySource);
 const {createSaveBaseline, saveDesignConditionally, saveSharedConditionally, assertDesignUnchanged, DESIGN_CONFLICT} =
   await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
@@ -115,4 +117,27 @@ test("repeated Retry never overwrites a latched conflict",async()=>{
  const f=fixture(),b=f.baseline();f.rows.ProjectVersion.design_state.seats=6;
  for(let i=0;i<3;i++)await assert.rejects(saveDesignConditionally(b,{seats:4,screen:65},()=>{},f.client),{code:DESIGN_CONFLICT});
  assert.equal(f.calls,0);
+});
+
+test("actual save acknowledgements distinguish confirmation, recovery, conflicts and uncertain writes", async () => {
+  for (const [expected, setUp] of [
+    ["confirmed", () => {}],
+    ["recovered", f => f.loseReply()],
+    ["conflict", f => f.race(row => { row.updated_date = "2"; row.design_state = { seats: 8 }; })],
+    ["unresolved", f => f.fail()],
+    ["failed", f => { f.client.entities.ProjectVersion.updateMany = async () => { throw Object.assign(new Error("rejected"), { status: 403 }); }; }],
+    ["cancelled", f => { f.guard = baseline => { observeSaveEvidence(baseline, "superseded"); throw new Error("superseded"); }; }],
+  ]) {
+    const f = fixture();
+    const baseline = f.baseline();
+    const tracker = trackSaveEvidence(baseline);
+    setUp(f);
+    let failure;
+    try {
+      await saveDesignConditionally(baseline, { seats: 7 }, () => f.guard?.(baseline), f.client);
+    } catch (error) { failure = error; }
+    tracker.stop();
+    assert.equal(saveOutcome(tracker.evidence, failure, !failure), expected);
+    if (expected === "recovered") assert.equal(tracker.evidence.reconciled, 1);
+  }
 });
