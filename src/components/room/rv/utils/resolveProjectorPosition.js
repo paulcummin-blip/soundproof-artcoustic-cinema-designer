@@ -79,9 +79,11 @@ export function resolveProjectorPosition(roomElements, roomDims) {
   };
 }
 // Room Elements stores projector measurements on a centimetre grid. Round
-// the centre inward so that rounding cannot push the rear face through the wall.
+// the centre inward to preserve the preferred 100 mm rear clearance.
 export function initialProjectorRearCentreY(roomLengthM, storedDepthM) {
   if (!Number.isFinite(roomLengthM) || roomLengthM <= 0) return 0;
-  return Math.max(roomLengthM / 2,
-    Math.floor((roomLengthM - storedDepthM / 2) * 100 + 1e-8) / 100);
+  const halfDepthM = storedDepthM / 2;
+  const preferredCentreM = roomLengthM - halfDepthM - 0.10;
+  const frontmostCentreM = Math.min(halfDepthM, roomLengthM / 2);
+  return Math.max(frontmostCentreM, Math.floor(preferredCentreM * 100 + 1e-8) / 100);
 }

@@ -59,14 +59,17 @@ test('manual movement persists and a larger product only clamps when necessary',
   assert.equal(larger[0].position.y, 2);
 });
 
-test('projector rear surface stays inside after sanitising and reopening; manual external locations survive', () => {
+test('new projector prefers 100 mm rear clearance and keeps manual positions on reopen', () => {
+  assert.equal(initialProjectorRearCentreY(6, 0.52), 5.64);
+  close(initialProjectorRearCentreY(0.57, 0.52), 0.26);
   for (const depth of [0.517, 0.68]) {
     const projector = sanitizeProjectorElement({ type: 'projector', x_lens_m: 2, z_lens_m: 2, body_depth_m: depth }, room);
     projector.y_lens_m = initialProjectorRearCentreY(room.lengthM, projector.body_depth_m);
     const reopened = sanitizeProjectorElement(JSON.parse(JSON.stringify(projector)), room);
     const position = resolveProjectorPosition([reopened], room);
-    assert.ok(position.bodyRearY <= room.lengthM);
-    assert.ok(room.lengthM - position.bodyRearY < 0.01);
+    const clearance = room.lengthM - position.bodyRearY;
+    assert.ok(clearance >= 0.10 && clearance < 0.11);
+    assert.equal(sanitizeProjectorElement({ ...reopened, y_lens_m: 5.72 }, room).y_lens_m, 5.72);
     assert.equal(sanitizeProjectorElement({ ...reopened, y_lens_m: 7 }, room).y_lens_m, 7);
   }
 });
