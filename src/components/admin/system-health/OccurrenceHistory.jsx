@@ -88,8 +88,8 @@ export default function OccurrenceHistory() {
       {error && <p role="alert" className="mb-2 text-[#B23A3A]">{error}</p>}
       {!result && !error && <p role="status">Loading occurrence history…</p>}
       {result && <>
-        <p className="font-semibold">{result.total} occurrences · {result.affectedAccounts} distinct attributed accounts · {result.affectedProjects} distinct projects</p>
-        <p className="mt-1 text-xs text-[#3E4349]">Missing attribution · {Object.entries(result.missing).map(([key, count]) => `${missingLabels[key]} ${count}`).join(' · ')}</p>
+        <p className="font-semibold">{result.total} occurrences · {result.affectedDealers} distinct dealer accounts · {result.affectedProjects} distinct projects</p>
+        <p className="mt-1 text-xs text-[#3E4349]">Missing attribution · account type {result.unknownAccountType} distinct accounts · {Object.entries(result.missing).map(([key, count]) => `${missingLabels[key]} ${count}`).join(' · ')}</p>
         <p className="mt-1 text-xs text-[#3E4349]">Insufficient coverage for operation success rates.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -97,7 +97,7 @@ export default function OccurrenceHistory() {
             <tbody>{result.rows.map(row =>
               <tr key={row.id} className="border-b border-[#DCDBD6]">
                 <td className="p-2">{new Date(row.timestamp).toLocaleString('en-GB')}</td>
-                <td className="p-2">{row.operation || 'Unknown'}<br />{row.error_code}</td>
+                <td className="p-2">{row.operation || 'Unknown'}<br />{row.error_code}<br />{row.test_run_id ? 'Controlled test' : row.runtime_environment || 'Unknown environment'}</td>
                 <td className="p-2"><SeverityBadge severity={row.severity} /></td>
                 <td className="p-2">{['account_id', 'project_id', 'version_id'].map(key => <div key={key}>{row[key] || `Unknown ${missingLabels[key]}`}</div>)}</td>
                 <td className="p-2">{row.frontend_build_id || 'Unknown frontend'}<br />{row.backend_release_id || 'Unknown backend'}</td>

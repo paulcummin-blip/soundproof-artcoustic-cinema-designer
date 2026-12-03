@@ -8,7 +8,7 @@ const FIELDS = {
   severity: /^(critical|high|medium|low)$/,
 };
 const ROW_FIELDS = ['id', 'incident_id', 'incident_reference', 'timestamp', 'operation', 'severity',
-  'error_code', 'account_id', 'project_id', 'version_id', 'frontend_build_id', 'backend_release_id'];
+  'error_code', 'runtime_environment', 'test_run_id', 'account_id', 'project_id', 'version_id', 'frontend_build_id', 'backend_release_id'];
 
 export function occurrenceFilter(input) {
   const start = Date.parse(input.start);
@@ -24,7 +24,22 @@ export function occurrenceFilter(input) {
   return query;
 }
 
-export async function queryOccurrences(entity, query, page) {
+async function dealerCounts(entity, ids) {
+  const accountIds = [...ids];
+  let affectedDealers = 0;
+  let known = 0;
+  for (let start = 0; start < accountIds.length; start += 100) {
+    const batch = accountIds.slice(start, start + 100);
+    const accounts = await entity.filter({ id: { $in: batch } }, '-id', batch.length, 0, ['id', 'account_type']);
+    for (const account of accounts) {
+      if (account.account_type) known++;
+      if (account.account_type === 'dealer') affectedDealers++;
+    }
+  }
+  return { affectedDealers, unknownAccountType: accountIds.length - known };
+}
+
+export async function queryOccurrences(entity, accountEntity, query, page) {
   const distinct = { account_id: new Set(), project_id: new Set() };
   const missing = { account_id: 0, project_id: 0, version_id: 0, frontend_build_id: 0, backend_release_id: 0 };
   const rows = [];
@@ -32,7 +47,7 @@ export async function queryOccurrences(entity, query, page) {
   let total = 0;
   let cursor;
   while (true) {
-    const batch = await entity.filter(cursor ? { ...query, id: { $lt: cursor } } : query, '-id', BATCH_SIZE);
+    const batch = await entity.filter(cursor ? { ...query, id: { $lt: cursor } } : query, '-id', BATCH_SIZE, 0, ROW_FIELDS);
     const items = Array.isArray(batch) ? batch : batch?.items;
     if (!Array.isArray(items)) throw new Error('Unexpected occurrence response');
     if (!items.length) break;
@@ -48,6 +63,7 @@ export async function queryOccurrences(entity, query, page) {
     }
     if (total >= 20000) throw new RangeError('Select a narrower date range or add a filter to get exact counts.');
   }
-  return { rows, total, missing, page, pageSize: PAGE_SIZE,
+  const dealers = await dealerCounts(accountEntity, distinct.account_id);
+  return { rows, total, missing, page, pageSize: PAGE_SIZE, ...dealers,
     affectedAccounts: distinct.account_id.size, affectedProjects: distinct.project_id.size };
 }

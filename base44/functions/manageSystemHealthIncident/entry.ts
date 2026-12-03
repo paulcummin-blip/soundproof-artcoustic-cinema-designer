@@ -35,7 +35,7 @@ export default async function(req) {
         return Response.json({ error: 'Invalid date range or occurrence filter.' }, { status: 400 });
       }
       try {
-        return Response.json(await queryOccurrences(base44.asServiceRole.entities.IncidentOccurrence, query, page));
+        return Response.json(await queryOccurrences(base44.asServiceRole.entities.IncidentOccurrence, base44.asServiceRole.entities.Account, query, page));
       } catch (error) {
         if (error instanceof RangeError) return Response.json({ error: error.message }, { status: 422 });
         throw error;

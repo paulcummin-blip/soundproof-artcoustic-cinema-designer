@@ -43,6 +43,7 @@ export default async function(req) {
     ].join(' ');
     const result = await recordSystemIncident(base44, {
       runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',
+      frontend_build_id: body.frontend_build_id,
       component: 'report_readiness', operation: `${reportType}_report`, error_code: code,
       severity: 'high', account_id: owned.projectAccountId, project_id: projectId, version_id:versionId,
       grouping_scope: `${projectId}::${versionId}`,
