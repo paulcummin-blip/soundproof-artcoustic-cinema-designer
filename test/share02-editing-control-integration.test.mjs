@@ -41,7 +41,7 @@ function createStore() {
       async updateMany(query, op) {
         let count = 0;
         for (const [id, row] of rows.entries()) {
-          if (Object.entries(query).every(([k, v]) => row[k] === v)) {
+          if (Object.entries(query).every(([k, v]) => (v && typeof v === 'object' && Object.hasOwn(v, '$ne') ? row[k] !== v.$ne : row[k] === v))) {
             const updated = { ...row, ...op.$set, updated_date: new Date().toISOString() };
             // revision should increment, not be overwritten by $set if both present
             if (op.$set.revision !== undefined) updated.revision = op.$set.revision;
@@ -111,8 +111,8 @@ async function setupStore(entities) {
   await entities.AccountMembership.create({ id: PAIR.recipient.membership, user_id: PAIR.recipient.user, account_id: PAIR.recipient.account, email: 'recip@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
 
   // Project + version
-  await entities.Project.create({ id: PAIR.projectId, name: 'James Ellaway', account_id: PAIR.owner.account, active_version_id: PAIR.versionId, status: 'active', dolby_config: '5.1.4', room_length: 5, room_width: 4 });
-  await entities.ProjectVersion.create({ id: PAIR.versionId, project_id: PAIR.projectId, account_id: PAIR.owner.account, version_number: 1, version_name: 'V1', design_state: { subwooferInstances: [] } });
+  await entities.Project.create({ id: PAIR.projectId, controlled_save: true, name: 'James Ellaway', account_id: PAIR.owner.account, active_version_id: PAIR.versionId, status: 'active', dolby_config: '5.1.4', room_length: 5, room_width: 4 });
+  await entities.ProjectVersion.create({ id: PAIR.versionId, controlled_save: true, project_id: PAIR.projectId, account_id: PAIR.owner.account, version_number: 1, version_name: 'V1', design_state: { subwooferInstances: [] } });
 }
 
 async function createGrant(entities) {
@@ -142,6 +142,42 @@ async function test(name, fn) {
 }
 
 async function run() {
+  await test('cutover is owner-only, dormant, revision-checked and recoverable after a partial write', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const p = entities._stores.project.rows.get(PAIR.projectId);
+    const v = entities._stores.version.rows.get(PAIR.versionId);
+    delete p.controlled_save;
+    v.controlled_save = false;
+    const call = async (body, actor = PAIR.owner.user, opts = {}) => handlePilot(
+      makeRequest({ project_id: PAIR.projectId, ...body }),
+      { enabled: true, controlledSaveCutoverEnabled: true, authenticate: async () => makeSession(actor), service: () => entities, ...opts },
+    );
+    const activate = { action: 'activate_controlled_save', project_revision: p.updated_date, version_revision: v.updated_date };
+    assert.equal((await call(activate, PAIR.recipient.user)).status, 403);
+    assert.equal((await call(activate, PAIR.owner.user, { controlledSaveCutoverEnabled: false })).status, 403);
+    assert.equal((await call(activate, PAIR.owner.user, { sharedEditingEnabled: true })).status, 403);
+    assert.equal((await call({ ...activate, project_revision: 'invalid' })).status, 409);
+    const updateVersion = entities.ProjectVersion.updateMany;
+    entities.ProjectVersion.updateMany = async () => { throw Error('response lost'); };
+    const partial = await call(activate);
+    assert.equal(partial.status, 409);
+    const state = await partial.json();
+    assert.equal(state.project_controlled, true);
+    assert.equal(state.version_controlled, false);
+    const blocked = await call({ action: 'acquire', session: 'first' }, PAIR.owner.user, { sharedEditingEnabled: true });
+    assert.equal((await blocked.json()).error, 'CONTROLLED_SAVE_NOT_READY');
+    const read = await call({ action: 'read_shared' }, PAIR.recipient.user);
+    assert.equal(read.status, 200);
+    entities.ProjectVersion.updateMany = updateVersion;
+    const retry = { ...activate, project_revision: state.project_revision, version_revision: state.version_revision };
+    const completed = await call(retry);
+    assert.equal(completed.status, 200);
+    assert.equal((await completed.json()).controlled_save_ready, true);
+    assert.equal((await call({ action: 'acquire', session: 'first' }, PAIR.owner.user, { sharedEditingEnabled: true })).status, 200);
+  });
+
   // TEST 1: Owner can acquire exclusive editing control
   {
     const entities = createStore();
