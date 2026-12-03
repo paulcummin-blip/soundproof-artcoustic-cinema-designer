@@ -1,3 +1,5 @@
+import OccurrenceHistory from '@/components/admin/system-health/OccurrenceHistory';
+import { frontendBuildId } from '@/components/systemHealth/clientExperienceMonitor';
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
@@ -116,7 +118,7 @@ export default function AdminSystemHealth() {
     { label: "Users", value: userCount !== null ? `${userCount} registered` : "—", status: "Healthy", last: "Just now" },
     { label: "Database", value: "Base44 entity store", status: "Connected", last: "—" },
     { label: "GitHub Sync", value: "Not configured", status: "Not Connected", last: "—" },
-    { label: "Last Build", value: "Placeholder — no build data yet", status: "Unknown", last: "—" },
+    { label: "Last Build", value: frontendBuildId || "Build identity unavailable", status: frontendBuildId ? "Running frontend" : "Unknown", last: "—" },
     { label: "Storage", value: "Placeholder — usage not tracked yet", status: "Healthy", last: "—" },
   ];
 
@@ -153,6 +155,7 @@ export default function AdminSystemHealth() {
         ]}
       />
 
+      <OccurrenceHistory />
       <IncidentsSection />
 
       <AlertRecipientSettings />
