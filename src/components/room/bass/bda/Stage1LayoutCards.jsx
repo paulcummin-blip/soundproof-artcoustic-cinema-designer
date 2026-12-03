@@ -17,8 +17,8 @@
 //
 // Apply uses the existing quantity-aware Apply authority
 // (quantityPlacementApplyAuthority) with the Stage 1 virtual-source wall
-// positions. No model is assigned — the designer selects a product
-// separately. Cabinet offsets belong to subsequent product evaluation.
+// positions. At Apply, resolve any selected cabinet with the same centre
+// convention used by Stage 2. Model-independent previews stay unchanged.
 //
 // The best side-wall candidate is retained per quantity as
 // `sideWallAlternative` on the option but is NOT shown as a card — the
@@ -33,6 +33,7 @@ import {
 } from "@/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
 import { formatWholeNumberDb, roundDbValue } from "@/components/utils/splDisplayFormatter";
+import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
@@ -50,26 +51,29 @@ function sourcesFromOption(option) {
  * positions only. No model, orientation or height check — Stage 1 is
  * model-independent.
  */
-function arrangementMatchesStage1Option(instances, option) {
+function arrangementMatchesStage1Option(instances, option, roomDims) {
   if (!option) return false;
   const enabled = (Array.isArray(instances) ? instances : []).filter((i) => i?.enabled !== false);
   if (enabled.length === 0) return false;
   if (enabled.length !== Number(option.quantity)) return false;
 
+  const recSources = sourcesFromOption(option);
   const currentSources = enabled
     .map((sub) => {
       const position = sub?.position || {};
       const group = sub?.group || sub?.legacyGroup;
       const placement = group === "rear" ? "rear" : "front";
-      return { x: Number(position?.x), y: Number(position?.y), placement };
+      const reference = recSources.find(candidate => {
+        if (candidate.placement !== placement) return false;
+        try {
+          const centre = stage1InstalledCentre(candidate, sub, roomDims);
+          return Math.abs(centre.x - Number(position.x)) <= 0.01 &&
+            Math.abs(centre.y - Number(position.y)) <= 0.01;
+        } catch { return false; }
+      });
+      return reference || { x: NaN, y: NaN, placement };
     })
     .filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y));
-
-  const recSources = (Array.isArray(option.coordinates) ? option.coordinates : []).map((c) => ({
-    x: Number(c.x),
-    y: Number(c.y),
-    placement: c.placement,
-  }));
 
   return coordinatesMatch(currentSources, recSources);
 }
@@ -335,7 +339,7 @@ export default function Stage1LayoutCards({
     (stage1Previews?.previews || []).map(preview => [preview.evidenceKey, preview])
   ), [stage1Previews]);
 
-  const isApplied = (option) => arrangementMatchesStage1Option(subwooferInstances, option);
+  const isApplied = (option) => arrangementMatchesStage1Option(subwooferInstances, option, roomDims);
 
   const handleConfirmApply = (option) => {
     setApplyError(null);
@@ -398,8 +402,10 @@ export default function Stage1LayoutCards({
       setApplyError(STALE_OR_BLOCKED[result.error] || "This layout could not be applied exactly. No changes were made.");
       return;
     }
+    let installed;
     try {
-      commitInstances(result.instances, {
+      installed = resolveStage1InstalledInstances(result.instances, roomDims);
+      commitInstances(installed, {
         front: { placementMode: "manual", isManual: true },
         rear: { placementMode: "manual", isManual: true },
       });
@@ -408,11 +414,11 @@ export default function Stage1LayoutCards({
       setApplyError(err?.message || "Could not save a restore point. The layout was not applied.");
       return;
     }
-    const instanceProducts = [...new Set(result.instances.filter(instance => instance.enabled !== false).map(instance => instance.model).filter(Boolean))];
+    const instanceProducts = [...new Set(installed.filter(instance => instance.enabled !== false).map(instance => instance.model).filter(Boolean))];
     if (instanceProducts.length) pendingApply.current = {
       scope: { ...scope, product: instanceProducts.join('/') },
       quantity: option.quantity,
-      instances: result.instances,
+      instances: installed,
     };
     setSelectedKey(null);
     if (typeof onApplied === "function") onApplied();

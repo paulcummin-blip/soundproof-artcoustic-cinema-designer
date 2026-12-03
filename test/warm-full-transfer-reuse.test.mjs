@@ -9,7 +9,7 @@ import { resolveInstalledEffectiveTuning } from "../src/components/room/bass/imp
 const params = {
   finalist: { id: "current", familyId: "current", sources: [
     { xNorm: .2, yNorm: .05 }, { xNorm: .8, yNorm: .05 },
-    { xNorm: .2, yNorm: .95 }, { xNorm: .8, yNorm: .95 }] },
+    { xNorm: .2, yNorm: .95 }, { xNorm: .8, yNorm: .95 }].map(source => ({ ...source, coordinateSpace: "cabinet_centre" })) },
   roomDims: { widthM: 4, lengthM: 5, heightM: 2.4 },
   rspPosition: { x: 2, y: 3.5, z: 1.2 },
   seatingPositions: [{ id: "left", x: 1.3, y: 3.5, z: 1.2, priority: "secondary" },
@@ -145,7 +145,9 @@ test("LRU and byte budget bound entries without clearing another valid project",
 test("all five mounted V2 placement consumers use exact reuse; canonical/search paths remain present", () => {
   const source = readFileSync(new URL("../src/components/room/bass/improveBassV2/improveBassV2Engine.js", import.meta.url), "utf8");
   assert.equal((source.match(/await prepareFullTransfer\(/g) || []).length, 4);
-  assert.equal((source.match(/runInWorker\(worker, "placement"/g) || []).length, 2);
+  assert.equal((source.match(/runInWorker\(worker, "placement"/g) || []).length, 1);
+  assert.equal((source.match(/= findCachedCurrent\(currentFinalist\)/g) || []).length, 2);
+  assert.match(source, /fullTransferReuseCache\.getOrCompute\(\{[\s\S]*?compute: \(\) => runInWorker\(worker, "placement"/);
   assert.ok(source.includes('"grouped-delay"')); assert.ok(source.includes('"confirmation"'));
   assert.ok(source.includes("runPositionScreenPhase")); assert.ok(source.includes("selectConfirmedRecommendations"));
 });
