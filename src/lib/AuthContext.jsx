@@ -337,7 +337,8 @@ export const AuthProvider = ({ children }) => {
     if (accessRefreshFlight.current) return accessRefreshFlight.current;
     if (!force && Date.now() - lastAccessRefresh.current < 15000) return Promise.resolve();
     lastAccessRefresh.current = Date.now();
-    setAccessRefreshState('checking');
+    // Keep a verified session interactive during routine revalidation.
+    // If verification previously failed, keep the block until a check succeeds.
     accessRefreshFlight.current = (async () => {
       try {
         const response = await base44.functions.invoke('getAccountAccessContext', {
@@ -434,12 +435,9 @@ export const AuthProvider = ({ children }) => {
         <div role="dialog" aria-modal="true" aria-label="Account verification"
           className="fixed inset-0 z-[10000] flex items-center justify-center bg-white/90 p-6">
           <div className="max-w-md text-center space-y-4">
-            <p>{accessRefreshState === 'checking' ? 'Checking account access…'
-              : 'Sound Proof could not verify account access. Your work is retained here; reconnect and retry.'}</p>
-            {accessRefreshState === 'failed' && (
-              <button onClick={() => refreshSessionAccess({ force: true })}
-                className="rounded-lg bg-slate-900 px-5 py-3 text-white">Retry verification</button>
-            )}
+            <p>Sound Proof could not verify account access. Your work is retained here; reconnect and retry.</p>
+            <button onClick={() => refreshSessionAccess({ force: true })}
+              className="rounded-lg bg-slate-900 px-5 py-3 text-white">Retry verification</button>
           </div>
         </div>
       )}
