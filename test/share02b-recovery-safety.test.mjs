@@ -667,11 +667,77 @@ async function run() {
     const updatedProject = entities._stores.project.rows.get(PAIR.projectId);
     assert.equal(updatedProject.room_length, 6);
     assert.equal(updatedProject.room_width, 5);
-    assert.equal(updatedProject.dolby_config, '7.1.4');
+    assert.equal(updatedProject.dolby_config, '5.1.4');
     // Verify design_state was written to ProjectVersion
     const updatedVersion = entities._stores.version.rows.get(PAIR.versionId);
     assert.ok(updatedVersion.design_state.subwooferInstances.find(s => s.id === 'sub1'));
     console.log('  TEST 12 PASSED: save with shared_fields persists to both entities');
+  });
+
+  await test('shared save rejects protected fields and invalid revision inputs before admission', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const actor = PAIR.owner.user;
+    const { fence } = await acquire(entities, actor, 'sess-A');
+    const project = entities._stores.project.rows.get(PAIR.projectId);
+    const version = entities._stores.version.rows.get(PAIR.versionId);
+    version.updated_date = '2026-12-02T13:20:22.173000';
+    const request = { action: 'save', session: 'sess-A', fence,
+      save_id: 'boundary', revision: version.updated_date, changes: { design_state: { valid: true } } };
+    for (const field of ['id', 'account_id', 'owner_user_id', 'controlled_save', 'active_version_id',
+        'permissions', 'commercial_tier', 'promotion_id', 'dolby_config']) {
+      const r = await call(entities, actor, { ...request,
+        changes: { ...request.changes, shared_fields: { room_width: 5, [field]: 'rejected' } } });
+      assert.equal(r.status, 400);
+      assert.equal(r.body.error, 'INVALID_SHARED_FIELDS');
+    }
+    for (const revision of [undefined, null, '', 0, {}, 'invalid', '2000-01-01T00:00:00Z']) {
+      const r = await call(entities, actor, { ...request, revision });
+      assert.equal(r.status, 409);
+      assert.equal(r.body.error, 'STALE_REVISION');
+    }
+    for (const record of [project, version]) {
+      const previous = record.updated_date;
+      record.updated_date = null;
+      const r = await call(entities, actor, request);
+      assert.equal(r.body.error, 'STALE_REVISION');
+      record.updated_date = previous;
+    }
+    assert.equal(entities._stores.project.rows.get(PAIR.projectId), project);
+    assert.equal(entities._stores.version.rows.get(PAIR.versionId), version);
+    const saved = await call(entities, actor, request);
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.revision, entities._stores.version.rows.get(PAIR.versionId).updated_date);
+    const next = await call(entities, actor, {
+      ...request, save_id: 'boundary-next', revision: saved.body.revision,
+      changes: { design_state: { valid: 'next save' } },
+    });
+    assert.equal(next.status, 200);
+  });
+
+  await test('an active version switch at the Project write preserves room geometry and holds recovery', async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const actor = PAIR.recipient.user;
+    const { fence } = await acquire(entities, actor, 'sess-A');
+    const version = entities._stores.version.rows.get(PAIR.versionId);
+    const project = entities._stores.project.rows.get(PAIR.projectId);
+    const originalWidth = project.room_width;
+    const updateMany = entities.Project.updateMany.bind(entities.Project);
+    entities.Project.updateMany = async (query, operation) => {
+      assert.equal(query.active_version_id, PAIR.versionId);
+      // Model a switch between preparation and write without relying on timestamps.
+      project.active_version_id = 'other-version';
+      return updateMany(query, operation);
+    };
+    const result = await call(entities, actor, { action: 'save', session: 'sess-A', fence,
+      save_id: 'active-version-race', revision: version.updated_date,
+      changes: { design_state: { valid: true }, shared_fields: { room_width: 12 } } });
+    assert.equal(result.status, 409);
+    assert.equal(result.body.error, 'RECOVERY_REQUIRED');
+    assert.equal(entities._stores.project.rows.get(PAIR.projectId).room_width, originalWidth);
   });
 
   // TEST 13: Pending save prevents unsafe handover (acquire after failed save)
