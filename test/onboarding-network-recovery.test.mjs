@@ -38,7 +38,7 @@ function fixture(){
 }
 const incidents=[];
 const incidentPolicy=load('base44/shared/systemHealth/clientIncidentPolicy.js',{},['safeDiagnostic']);
-const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAuthIncident','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
+const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAccountActivityIncident','recordAuthIncident','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
 function endpoint(f,name='getAccountAccessContext'){
  return load('base44/functions/'+name+'/entry.ts',{...access,...incident,createClientFromRequest:()=>f.base44},['handler']).handler;
 }
@@ -69,6 +69,29 @@ test('repeat access and recordAccountAccess do not duplicate membership or resta
  assert.equal(f.data.AccountMembership.length,1);assert.equal(f.data.Account[0].soundproof_access_expires_at,expiry);
  assert.ok(f.data.Account[0].last_access_at);
  assert.ok(f.calls.every(x=>!/(Project|CapacityLedger|Promotion)/.test(x)));
+});
+test('recordAccountAccess distinguishes verified activity faults from access verification failures', async () => {
+ const f=fixture();
+ await endpoint(f)(request());
+ const authFailure=endpoint(f,'recordAccountAccess');
+ f.fail('Account.filter');
+ assert.equal((await authFailure(request())).status,500);
+ assert.equal(incidents.at(-1).error_code,'AUTHENTICATION_CONTEXT_FAILED');
+ assert.equal(incidents.at(-1).severity,'critical');
+ f.fail(null);
+ const activity=load('base44/functions/recordAccountAccess/entry.ts',{
+  ...incident, createClientFromRequest:()=>f.base44,
+  resolveAccountAccess:async()=>({allowed:true,user:{account_id:f.data.Account[0].id}}),
+ },['handler']).handler;
+ f.fail('Account.filter');
+ assert.equal((await activity(request())).status,500);
+ assert.equal(incidents.at(-1).error_code,'DATA_REQUEST_FAILED');
+ assert.equal(incidents.at(-1).severity,'high');
+ assert.equal(incidents.at(-1).user_blocked,false);
+ f.fail('AccountUserAudit.filter');
+ assert.equal((await activity(request())).status,200);
+ assert.equal(incidents.at(-1).stage_failed,'login_audit');
+ assert.equal(incidents.at(-1).error_code,'DATA_REQUEST_FAILED');
 });
 test('network retries stop after three and keep original rejection',async()=>{
  let calls=0,pauses=[];const error=Object.assign(Error('Network Error'),{code:'ERR_NETWORK'});

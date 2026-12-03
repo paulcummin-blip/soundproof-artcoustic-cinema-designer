@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
-import { recordAuthIncident, safeAuthCorrelation, expectedAuthFailure } from '../../shared/systemHealth/authIncident.js';
+import { recordAccountActivityIncident, recordAuthIncident, safeAuthCorrelation, expectedAuthFailure } from '../../shared/systemHealth/authIncident.js';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 
 /**
@@ -20,7 +20,7 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
  * own account).
  */
 export default async function(req) {
-  let base44, user, correlationId, stage='authenticated_session';
+  let base44, user, correlationId, verifiedAccountId, stage='authenticated_session';
   try {
     base44 = createClientFromRequest(req);
     const body=await req.json().catch(()=>({}));
@@ -53,6 +53,8 @@ export default async function(req) {
       return Response.json({ status: 'forbidden' }, { status: 403 });
     }
 
+    verifiedAccountId = accountId;
+    stage = 'recordAccountAccess';
     // Fetch account via service role (bypasses RLS).
     const accounts = await base44.asServiceRole.entities.Account.filter({ id: accountId });
     const account = (accounts || [])[0];
@@ -60,7 +62,6 @@ export default async function(req) {
       return Response.json({ status: 'ok', no_account: true });
     }
 
-    stage='recordAccountAccess';
     const now = new Date().toISOString();
 
     // SUSPENDED — do NOT update, do NOT auto-reactivate.
@@ -120,8 +121,10 @@ export default async function(req) {
             details: { source: 'recordAccountAccess' },
           });
         }
-      } catch {
-        // Non-blocking: login recording is diagnostic, not access-critical.
+      } catch (error) {
+        await recordAccountActivityIncident(base44, {
+          user, accountId, stage: 'login_audit', correlationId, error,
+        });
       }
 
       return Response.json({ status: 'active' });
@@ -135,7 +138,9 @@ export default async function(req) {
   } catch (error) {
     const status=Number(error?.response?.status||error?.status||0);
     if(stage==='authenticated_session' && [401,403].includes(status)) return Response.json({error:'UNAUTHENTICATED'},{status:401});
-    if(!expectedAuthFailure(error)) await recordAuthIncident(base44,{user,stage,correlationId,error,operation:'recordAccountAccess'});
+    if (verifiedAccountId) {
+      await recordAccountActivityIncident(base44, {user, accountId: verifiedAccountId, stage, correlationId, error});
+    } else if(!expectedAuthFailure(error)) await recordAuthIncident(base44,{user,stage,correlationId,error,operation:'recordAccountAccess'});
     return Response.json({error:'ACCESS_RECORD_FAILED',correlation_id:correlationId},{status:500});
   }
 }

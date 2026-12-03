@@ -38,3 +38,24 @@ export async function recordAuthIncident(base44, {user, stage, correlationId, er
     });
   } catch { return null; } // Reporting must not replace the original outcome.
 }
+
+export async function recordAccountActivityIncident(base44, {user, accountId, stage, correlationId, error}) {
+  try {
+    if (expectedAuthFailure(error)) return null;
+    return await recordSystemIncident(base44, {
+      component: 'user_experience',
+      operation: 'recordAccountAccess',
+      error_code: 'DATA_REQUEST_FAILED',
+      severity: 'high',
+      account_id: accountId,
+      operation_id: safeAuthCorrelation(correlationId),
+      stage_failed: stage,
+      grouping_scope: user.id + ':' + stage,
+      runtime_environment: 'deployed',
+      user_blocked: false,
+      http_status: Number(error?.response?.status || error?.status) || null,
+      diagnostic_summary: 'Account access was verified, but recording account activity failed.',
+      error_detail: safeDiagnostic(error?.message || 'Account activity recording failed'),
+    });
+  } catch { return null; }
+}
