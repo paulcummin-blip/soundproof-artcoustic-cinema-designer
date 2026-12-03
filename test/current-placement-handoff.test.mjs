@@ -93,5 +93,6 @@ test("wall-reference Stage 2 data cannot stand in for the installed wall-plane d
   }));
   const effectiveBaseline = validInstances.map(s => ({ sourceId: s.id, delayMs: 0, gainDb: 0, polarity: 1, phaseControlDeg: 0 }));
   const result = runGroupedPhaseSearch({ rawTransfer: validTransfer, instances: validInstances, roomDims: room, effectiveBaseline });
-  assert.ok(result.diagnostics.tested > 0);
+  assert.ok(result.optionCount > 1);
+  assert.ok(result.current.proxy);
 });

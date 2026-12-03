@@ -9,7 +9,7 @@ import { resolveInstalledEffectiveTuning } from "../src/components/room/bass/imp
 const params = {
   finalist: { id: "current", familyId: "current", sources: [
     { xNorm: .2, yNorm: .05 }, { xNorm: .8, yNorm: .05 },
-    { xNorm: .2, yNorm: .95 }, { xNorm: .8, yNorm: .95 }] },
+    { xNorm: .2, yNorm: .95 }, { xNorm: .8, yNorm: .95 }].map(source => ({ ...source, coordinateSpace: "cabinet_centre" })) },
   roomDims: { widthM: 4, lengthM: 5, heightM: 2.4 },
   rspPosition: { x: 2, y: 3.5, z: 1.2 },
   seatingPositions: [{ id: "left", x: 1.3, y: 3.5, z: 1.2, priority: "secondary" },
