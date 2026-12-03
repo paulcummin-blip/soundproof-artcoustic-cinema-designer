@@ -78,3 +78,10 @@ export function resolveProjectorPosition(roomElements, roomDims) {
     bodyTopZ: lensZ + bodyHeightM / 2,
   };
 }
+// Room Elements stores projector measurements on a centimetre grid. Round
+// the centre inward so that rounding cannot push the rear face through the wall.
+export function initialProjectorRearCentreY(roomLengthM, storedDepthM) {
+  if (!Number.isFinite(roomLengthM) || roomLengthM <= 0) return 0;
+  return Math.max(roomLengthM / 2,
+    Math.floor((roomLengthM - storedDepthM / 2) * 100 + 1e-8) / 100);
+}

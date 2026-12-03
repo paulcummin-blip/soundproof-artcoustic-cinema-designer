@@ -14,7 +14,7 @@ import {
   getCabinetWidthM,
   getCabinetDepthM,
 } from "./subwooferInstanceMigration";
-import { adjustSourceForCabinet } from "@/components/room/bass/best-layout/applyRecommendationUtils";
+import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 
 export const MIGRATION_STATE = {
   NONE: "none",
@@ -37,12 +37,10 @@ const WALL_BUFFER_M = 0.01;
 // Default position helpers
 // ---------------------------------------------------------------------------
 
-function getDefaultXs(widthM, qty, placementMode) {
+function getDefaultXs(widthM, qty, placementMode, halfX) {
   if (qty <= 0) return [];
-  const subWidth = getCabinetWidthM("SUB2-12");
-  const halfW = subWidth / 2;
-  const minX = WALL_BUFFER_M + halfW;
-  const maxX = widthM - WALL_BUFFER_M - halfW;
+  const minX = WALL_BUFFER_M + halfX;
+  const maxX = widthM - WALL_BUFFER_M - halfX;
   if (placementMode === "default" || placementMode === "manual") {
     if (qty === 1) return [widthM * 0.5];
     const margin = widthM * 0.15;
@@ -60,13 +58,26 @@ function getDefaultXs(widthM, qty, placementMode) {
   return Array.from({ length: qty }, (_, i) => margin + span * (i / (qty - 1)));
 }
 
-function getDefaultY(lengthM, group, model) {
-  const depthM = getCabinetDepthM(model);
-  const halfD = depthM / 2;
-  const EPS = 0.01;
-  return group === "front"
-    ? halfD + EPS
-    : Math.max(halfD + EPS, lengthM - halfD - EPS);
+function cabinetFootprint(model, orientation, rotationDeg) {
+  return subwooferCabinetHalfExtents(
+    getCabinetWidthM(model, orientation), getCabinetDepthM(model), rotationDeg,
+  );
+}
+
+function clampCentre(value, span, halfExtent) {
+  const min = halfExtent + WALL_BUFFER_M;
+  const max = span - min;
+  return min <= max ? Math.max(min, Math.min(max, value)) : span / 2;
+}
+
+function presetPosition(inst, cfg, group, widthM, lengthM, qty, index) {
+  const { halfX, halfY } = cabinetFootprint(inst.model, inst.orientation ?? cfg?.orientation, inst.rotationDeg);
+  const mode = String(cfg?.placementMode || "default").trim();
+  const xs = getDefaultXs(widthM, qty, mode, halfX);
+  return {
+    x: clampCentre(xs[index] ?? xs[0] ?? widthM / 2, widthM, halfX),
+    y: clampCentre(group === "front" ? 0 : lengthM, lengthM, halfY),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -78,30 +89,26 @@ function getDefaultY(lengthM, group, model) {
  * The model field changes on every instance in the group (enabled + disabled).
  * ENABLED instances also have their cabinet centre clamped inside the room
  * so a larger cabinet does not intersect a wall after a model swap. Wall
- * rotation is re-derived from the new cabinet dimensions and the instance
- * position. IDs, calibration, bottomHeightM, and enabled state survive.
+ * rotation is preserved, along with IDs, calibration and bottomHeightM.
  */
-export function applyModelChange(instances, group, newModel, roomDims) {
+export function applyModelChange(instances, group, newModel, roomDims, orientation) {
   const model = String(newModel || "").trim();
   if (!model) return instances;
-  const cabW = getCabinetWidthM(model);
-  const cabD = getCabinetDepthM(model);
   const W = Number(roomDims?.widthM) || 0;
   const L = Number(roomDims?.lengthM) || 0;
   const hasRoom = W > 0 && L > 0;
   return instances.map((inst) => {
     if (inst?.legacyGroup !== group) return inst;
     if (!hasRoom || inst.enabled === false) return { ...inst, model };
-    const adjusted = adjustSourceForCabinet(
-      { x: inst.position?.x, y: inst.position?.y },
-      { widthM: W, lengthM: L },
-      cabW, cabD,
-    );
+    const { halfX, halfY } = cabinetFootprint(model, inst.orientation ?? orientation, inst.rotationDeg);
     return {
       ...inst,
       model,
-      position: { ...inst.position, x: adjusted.x, y: adjusted.y },
-      rotationDeg: Number.isFinite(adjusted.rotationDeg) ? adjusted.rotationDeg : (inst.rotationDeg ?? 0),
+      position: {
+        ...inst.position,
+        x: clampCentre(inst.position?.x, W, halfX),
+        y: clampCentre(inst.position?.y, L, halfY),
+      },
     };
   });
 }
@@ -177,12 +184,6 @@ export function applyCountChange(instances, group, newCount, cfg, roomDims) {
   if (stillNeeded <= 0) return afterReEnable;
   const widthM = Number(roomDims?.widthM) || 4.5;
   const lengthM = Number(roomDims?.lengthM) || 6.0;
-  const placementMode = String(cfg?.placementMode || "default").trim();
-  const subWidth = getCabinetWidthM(model);
-  const halfW = subWidth / 2;
-  const minX = WALL_BUFFER_M + halfW;
-  const maxX = widthM - WALL_BUFFER_M - halfW;
-  const yPinned = getDefaultY(lengthM, group, model);
   const bottomHeightM = Number.isFinite(Number(cfg?.bottomHeightM))
     ? Math.max(0, Math.min(2.5, Number(cfg.bottomHeightM)))
     : 0.05;
@@ -191,15 +192,14 @@ export function applyCountChange(instances, group, newCount, cfg, roomDims) {
   const newInstances = [];
   for (let i = 0; i < stillNeeded; i++) {
     const totalEnabled = currentEnabledCount + reEnabled + i;
-    const xs = getDefaultXs(widthM, count, placementMode);
-    const x = Math.max(minX, Math.min(maxX, xs[totalEnabled] ?? widthM * 0.5));
+    const rotationDeg = group === "front" ? 0 : 180;
     newInstances.push({
       id: generateStableId(existingIds, group),
       model,
       enabled: true,
-      position: { x, y: yPinned },
+      position: presetPosition({ model, rotationDeg }, cfg, group, widthM, lengthM, count, totalEnabled),
       bottomHeightM,
-      rotationDeg: group === "front" ? 0 : 180,
+      rotationDeg,
       positionSource: "default",
       legacyGroup: group,
       symmetryLinkId: null,
@@ -238,34 +238,22 @@ export function applyEnableChange(instances, group, enabled) {
  * Updates coordinates only — IDs, models, enabled, calibration survive.
  */
 export function applyPlacementPreset(instances, group, cfg, roomDims) {
-  const model = String(cfg?.model || "SUB2-12").trim();
   const widthM = Number(roomDims?.widthM) || 4.5;
   const lengthM = Number(roomDims?.lengthM) || 6.0;
-  const placementMode = String(cfg?.placementMode || "default").trim();
-  const subWidth = getCabinetWidthM(model);
-  const halfW = subWidth / 2;
-  const minX = WALL_BUFFER_M + halfW;
-  const maxX = widthM - WALL_BUFFER_M - halfW;
-  const yPinned = getDefaultY(lengthM, group, model);
 
   // Count enabled instances in this group
   const enabledGroupInstances = instances.filter(
     (inst) => inst?.legacyGroup === group && inst.enabled !== false
   );
   const qty = enabledGroupInstances.length;
-  const xs = getDefaultXs(widthM, qty, placementMode);
 
   let xIdx = 0;
   return instances.map((inst) => {
     if (inst?.legacyGroup !== group || inst.enabled === false) return inst;
-    const x = Math.max(
-      minX,
-      Math.min(maxX, xs[xIdx] ?? xs[0] ?? widthM * 0.5)
-    );
-    xIdx++;
+    const position = presetPosition(inst, cfg, group, widthM, lengthM, qty, xIdx++);
     return {
       ...inst,
-      position: { ...inst.position, x, y: yPinned },
+      position: { ...inst.position, ...position },
       positionSource: "default",
     };
   });

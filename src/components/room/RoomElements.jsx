@@ -1,3 +1,4 @@
+import { initialProjectorRearCentreY } from "@/components/room/rv/utils/resolveProjectorPosition";
 "use client";
 
 import React from 'react';
@@ -162,7 +163,6 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
 
     // Lens centre: horizontally centred, near rear of room, close to ceiling
     const lensX = roomW > 0 ? roomW / 2 : 0;
-    const lensY = roomL > 0 ? Math.max(0, roomL - 0.15) : 0; // 150mm from rear wall
     const lensZ = Math.max(0, roomH - 0.10 - bodyH / 2);     // near ceiling, 0.10 m clearance (matches updateElement clamp)
 
     const newId = makeId();
@@ -175,7 +175,6 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
 
       // Formal projector fields
       x_lens_m: lensX,
-      y_lens_m: lensY,
       z_lens_m: lensZ,
       body_width_m: bodyW,
       body_height_m: bodyH,
@@ -189,7 +188,9 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
       height_m: bodyH,
     };
 
-    onChange([...(elements || []), sanitizeProjectorElement(newElement, roomDims)]);
+    const projector = sanitizeProjectorElement(newElement, roomDims);
+    projector.y_lens_m = initialProjectorRearCentreY(roomL, projector.body_depth_m);
+    onChange([...(elements || []), projector]);
   };
 
   const changeSurface = (id, surface) => {

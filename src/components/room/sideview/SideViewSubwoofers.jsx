@@ -1,3 +1,4 @@
+import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import React from "react";
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import { buildSpeakerInfo } from "@/components/room/speakerInfo/speakerInfoModel";
@@ -44,8 +45,9 @@ export default function SideViewSubwoofers({
             const subHeightM = Number(meta.heightM) > 0 ? Number(meta.heightM) : 0.40;
             const subDepthM  = Number(meta.depthM)  > 0 ? Number(meta.depthM)  : 0.35;
             const subCentreY = Number.isFinite(sub?.position?.y) ? Number(sub.position.y) : 0.01;
-            const frontX = rx(subCentreY - subDepthM / 2);
-            const backX  = rx(subCentreY + subDepthM / 2);
+            const { halfY } = subwooferCabinetHalfExtents(Number(meta.widthM) || 0.50, subDepthM, sub.rotationDeg);
+            const frontX = rx(subCentreY - halfY);
+            const backX  = rx(subCentreY + halfY);
             const svgW   = Math.max(4, backX - frontX);
             // The stored cabinet-bottom height is the authority, read through the
             // one shared derivation so this drawing can never disagree with the
@@ -119,8 +121,9 @@ export default function SideViewSubwoofers({
             const subCentreY = Number.isFinite(sub?.position?.y)
               ? Number(sub.position.y)
               : roomL - subDepthM / 2;
-            const frontX = rx(subCentreY - subDepthM / 2);
-            const backX  = rx(subCentreY + subDepthM / 2);
+            const { halfY } = subwooferCabinetHalfExtents(Number(meta.widthM) || 0.50, subDepthM, sub.rotationDeg);
+            const frontX = rx(subCentreY - halfY);
+            const backX  = rx(subCentreY + halfY);
             const svgW   = Math.max(4, backX - frontX);
             // Rear cabinets read the same stored authority as the front ones.
             const storedRearBottom = storedSubwooferBottomM(sub, rearSubsCfg);
