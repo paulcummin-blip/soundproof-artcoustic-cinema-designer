@@ -1,3 +1,4 @@
+import { readSaveSummary } from '../../shared/systemHealth/saveReliability.js';
 import { occurrenceFilter, queryOccurrences } from '../../shared/systemHealth/occurrenceQuery.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -27,6 +28,19 @@ export default async function(req) {
 
     const body = await req.json().catch(() => ({}));
     const { action, incident_id } = body;
+
+    if (action === 'save_reliability_summary') {
+      const days = body.days ?? 7;
+      if (![1, 7, 30].includes(days)) return Response.json({ error: 'Invalid reporting window' }, { status: 400 });
+      const end = Date.now();
+      try {
+        return Response.json(await readSaveSummary(base44.asServiceRole.entities.MonitoredOperation,
+          new Date(end - days * 86400000).toISOString(), new Date(end).toISOString()));
+      } catch (error) {
+        if (error instanceof RangeError) return Response.json({ error: error.message }, { status: 422 });
+        throw error;
+      }
+    }
 
     if (action === 'list_occurrences') {
       const query = occurrenceFilter(body);

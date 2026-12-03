@@ -61,6 +61,7 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   if (matches(row, patch, keys)) {
     if (!matches(original, patch, keys)) {
       observeSaveEvidence(baseline, "acknowledged");
+      observeSaveEvidence(baseline, "alreadyPresent");
       observeSaveEvidence(baseline, "recovered");
     }
     baseline[kind] = row;

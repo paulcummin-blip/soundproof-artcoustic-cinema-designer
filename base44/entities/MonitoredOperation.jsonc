@@ -3,6 +3,13 @@
   "type": "object",
   "description": "Durable operation lifecycle record for Sound Proof System Health monitoring. Tracks critical operations (proposal generation, report export) from start through completion or failure. Created and updated by trusted backend functions via the service role. Admin and account-scoped dealer read access. Never stores proposal text, client briefs, credentials or confidential content \u2014 only safe diagnostic codes, stage names, timestamps and operation identifiers.",
   "properties": {
+    "save_source": { "type": "string", "enum": ["manual", "autosave", "electronic"] },
+    "save_outcome": { "type": "string", "enum": ["confirmed", "recovered", "conflict", "failed", "unresolved", "cancelled"] },
+    "elapsed_ms": { "type": "number" },
+    "retry_count": { "type": "number" },
+    "reconciliation_count": { "type": "number" },
+    "frontend_build_id": { "type": "string", "nullable": true },
+    "backend_release_id": { "type": "string", "nullable": true },
     "operation_id": {
       "type": "string",
       "description": "Unique operation identifier. For proposal generation, this is the request_id. For report export, a client-generated UUID."
@@ -12,7 +19,8 @@
       "enum": [
         "proposal_generation",
         "report_export",
-        "client_request"
+        "client_request",
+        "design_save"
       ],
       "description": "The type of operation being monitored."
     },

@@ -6,7 +6,7 @@ export function observeSaveEvidence(baseline, evidence) {
 }
 
 export function trackSaveEvidence(baseline) {
-  const evidence = { dispatched: 0, acknowledged: 0, recovered: 0, reconciled: 0, rejected: 0, superseded: 0 };
+  const evidence = { dispatched: 0, acknowledged: 0, recovered: 0, alreadyPresent: 0, reconciled: 0, rejected: 0, superseded: 0 };
   if (baseline) attempts.set(baseline, evidence);
   return {
     evidence,
@@ -18,7 +18,7 @@ export function trackSaveEvidence(baseline) {
 
 export function saveOutcome(evidence, error, completed) {
   if (completed && evidence.acknowledged) return evidence.recovered ? 'recovered' : 'confirmed';
-  if (evidence.dispatched > evidence.acknowledged + evidence.rejected) return 'unresolved';
+  if (evidence.dispatched > evidence.acknowledged - evidence.alreadyPresent + evidence.rejected) return 'unresolved';
   if ((error?.code === 'DESIGN_SAVE_CONFLICT' || error?.saveReliabilityConflict) && !evidence.acknowledged) return 'conflict';
   if ((evidence.superseded || completed) && !evidence.acknowledged) return 'cancelled';
   return 'failed';

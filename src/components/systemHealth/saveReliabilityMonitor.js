@@ -38,10 +38,14 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
       if (!projectId || !versionId) return;
       const outcome = saveOutcome(observer.evidence, error, completed);
       const elapsed_ms = Math.max(0, Math.round(performance.now() - start));
-      const retry_count = observer.evidence.reconciled;
+      const reconciliation_count = observer.evidence.reconciled;
+      // The conditional writer never automatically retries a write.
+      const retry_count = 0;
       const operation_id = crypto.randomUUID();
       const sample = { operation_id, project_id: projectId, version_id: versionId,
-        source, outcome, elapsed_ms, retry_count, frontend_build_id: frontendBuildId };
+        source, outcome, elapsed_ms, retry_count, reconciliation_count,
+        runtime_environment: /preview|sandbox|localhost/.test(location.hostname) ? "preview" : "production",
+        frontend_build_id: frontendBuildId };
       pending.push(sample);
       if (pending.length > LIMIT * 2) pending.shift();
       schedule();
@@ -49,7 +53,7 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
         reportClientFailure({
           code: outcome === 'failed' ? 'DESIGN_SAVE_FAILED' : 'DESIGN_SAVE_UNRESOLVED',
           operation: `design-save-${source}`, projectId, versionId,
-          detail: `Outcome: ${outcome}. Duration: ${elapsed_ms} ms. Reconciliation attempts: ${retry_count}. Save measurement: ${operation_id}.`,
+          detail: `Outcome: ${outcome}. Duration: ${elapsed_ms} ms. Reconciliation attempts: ${reconciliation_count}. Save measurement: ${operation_id}.`,
         });
       }
     } catch {

@@ -1,3 +1,4 @@
+import { recordSaveSamples } from '../../shared/systemHealth/saveReliability.js';
 import { handleReportUpload } from '../../shared/reportUploadRecovery.js';
 import {loadOwnedProject,loadOwnedProjectVersion} from "../../shared/publishedEngineeringRead.js";
 import {safeDiagnostic} from "../../shared/systemHealth/clientIncidentPolicy.js";
@@ -40,6 +41,23 @@ export default async function(req) {
       } catch (error) {
         return Response.json({ error: error?.code || 'REPORT_UPLOAD_RECONCILIATION_UNAVAILABLE' }, { status: error?.status || 503 });
       }
+    }
+
+    if (action === 'save_reliability_batch') {
+      if (!Array.isArray(body.samples) || body.samples.length > 20) {
+        return Response.json({ error: 'Invalid save measurement batch' }, { status: 400 });
+      }
+      const service = base44.asServiceRole;
+      const access = { isMasterAdmin: user.role === 'admin', user };
+      const recorded = await recordSaveSamples(service.entities.MonitoredOperation, body.samples, async (projectId, versionId) => {
+        try {
+          const owned = await loadOwnedProjectVersion(service, projectId, versionId, access);
+          return owned.projectAccountId;
+        } catch {
+          return null;
+        }
+      });
+      return Response.json({ recorded });
     }
 
     if (!/^[a-zA-Z0-9:_-]{8,160}$/.test(String(body.operation_id || ''))) return Response.json({error:'Invalid operation ID'},{status:400});
