@@ -79,6 +79,7 @@ test('recordAccountAccess distinguishes verified activity faults from access ver
  assert.equal(incidents.at(-1).error_code,'AUTHENTICATION_CONTEXT_FAILED');
  assert.equal(incidents.at(-1).severity,'critical');
  f.fail(null);
+ f.data.Account[0].status = 'active';
  const activity=load('base44/functions/recordAccountAccess/entry.ts',{
   ...incident, createClientFromRequest:()=>f.base44,
   resolveAccountAccess:async()=>({allowed:true,user:{account_id:f.data.Account[0].id}}),
