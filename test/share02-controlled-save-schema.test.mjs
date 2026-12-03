@@ -41,7 +41,7 @@ for (const name of ['Project', 'ProjectVersion']) {
     const flag = schema.properties.controlled_save;
     assert.equal(flag.default, false);
     for (const user of [sameAccount, admin]) {
-      assert.equal(matches(schema.rls.create, { user, data: { account_id: 'dealer', project_id: 'another-project' } }), true);
+      assert.equal(matches(schema.rls.create, { user, data: { account_id: 'dealer', project_id: 'another-project' } }), name === 'ProjectVersion' || user === admin);
       for (const operation of ['create', 'update', 'write']) {
         assert.equal(matches(flag.rls[operation], { user, data: { controlled_save: true } }), false);
         assert.equal(matches(flag.rls[operation], { user, data: { controlled_save: false } }), false);
