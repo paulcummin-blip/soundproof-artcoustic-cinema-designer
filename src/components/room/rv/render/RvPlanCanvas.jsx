@@ -1,3 +1,4 @@
+import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import React, { useMemo } from "react";
 import { hasPos } from "@/components/room/rv/RenderPrimitives";
 import RvMeasureLayer from "@/components/room/rv/render/RvMeasureLayer";
@@ -541,8 +542,9 @@ export default function RvPlanCanvas({
                       // Stage 2B.5 — wall-aware cabinet orientation (0° front/rear, 90° side walls).
                       // Physical placement only; does not affect acoustic source or bass simulation.
                       const rot = getSubRotationDeg(sub, subWm, subDm, widthM, lengthM);
-                      const hitW = rot === 90 ? d : w;
-                      const hitH = rot === 90 ? w : d;
+                      const { halfX, halfY } = subwooferCabinetHalfExtents(subWm, subDm, rot);
+                      const hitW = halfX * 2 * scale;
+                      const hitH = halfY * 2 * scale;
 
                       const handlePointerDown = (e) => {
                         e.preventDefault();

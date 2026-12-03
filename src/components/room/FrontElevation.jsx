@@ -1,3 +1,4 @@
+import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import React, { useMemo, useRef, useEffect, useCallback, useState } from "react";
 import { getSpeakerModelMeta, normaliseModelKey } from "@/components/models/speakers/registry";
 import { isRenderableSpeaker } from "@/components/room/rv/RenderPrimitives";
@@ -512,7 +513,9 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
     return safeSubs.map((s, i) => {
       const orientation = s?.orientation || frontSubsCfg?.orientation;
       const meta = getSpeakerModelMeta(s?.model, orientation);
-      const wM = (meta && !meta.notFound && meta.widthM) ? meta.widthM : 0.35;
+      const cabinetWidthM = (meta && !meta.notFound && meta.widthM) ? meta.widthM : 0.35;
+      const depthM = (meta && !meta.notFound && meta.depthM) ? meta.depthM : 0.35;
+      const wM = subwooferCabinetHalfExtents(cabinetWidthM, depthM, s.rotationDeg).halfX * 2;
       const hM = (meta && !meta.notFound && meta.heightM) ? meta.heightM : 0.35;
       const baseX = Number.isFinite(s?.position?.x) ? s.position.x : roomW / 2;
       // The installed height is the stored authority: the cabinet's own bottom

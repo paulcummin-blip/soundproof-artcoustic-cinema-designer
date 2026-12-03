@@ -64,8 +64,8 @@ function cabinetFootprint(model, orientation, rotationDeg) {
   );
 }
 
-function clampCentre(value, span, halfExtent) {
-  const min = halfExtent + WALL_BUFFER_M;
+function clampCentre(value, span, halfExtent, clearance = WALL_BUFFER_M) {
+  const min = halfExtent + clearance;
   const max = span - min;
   return min <= max ? Math.max(min, Math.min(max, value)) : span / 2;
 }
@@ -106,8 +106,8 @@ export function applyModelChange(instances, group, newModel, roomDims, orientati
       model,
       position: {
         ...inst.position,
-        x: clampCentre(inst.position?.x, W, halfX),
-        y: clampCentre(inst.position?.y, L, halfY),
+        x: clampCentre(inst.position?.x, W, halfX, 0),
+        y: clampCentre(inst.position?.y, L, halfY, 0),
       },
     };
   });
