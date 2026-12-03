@@ -418,7 +418,7 @@ async function run() {
     await expireLease(entities);
     const b = await acquire(entities, PAIR.recipient.user, 'sess-B');
     assert.ok(b.fence > a.fence);
-    const stale = await call(entities, PAIR.owner.user, { action: 'save', session: 'sess-A', fence: a.fence, save_id: 's2', changes: { design_state: { z: 99 } }, revision: null });
+    const stale = await call(entities, PAIR.owner.user, { action: 'save', session: 'sess-A', fence: a.fence, save_id: 's2', changes: { design_state: { z: 99 } }, revision: entities._stores.version.rows.get(PAIR.versionId).updated_date });
     assert.equal(stale.status, 403);
     const latest = await call(entities, PAIR.recipient.user, { action: 'read_shared' });
     assert.equal(latest.body.version.design_state.z, 1, 'new editor reads the previous editor\'s saved design');
@@ -634,7 +634,7 @@ async function run() {
     // Try to save with a wrong fence (simulates a stale/expired session)
     const res = await handlePilot(makeRequest({
       action: 'save', project_id: PAIR.projectId, session: 'sess-A', fence: 999,
-      save_id: 'save-stale', changes: { design_state: { test: true } }, revision: null,
+      save_id: 'save-stale', changes: { design_state: { test: true } }, revision: entities._stores.version.rows.get(PAIR.versionId).updated_date,
     }), {
       enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });
@@ -654,7 +654,7 @@ async function run() {
       save_id: 'save-shared',
       changes: {
         design_state: { subwooferInstances: [{ id: 'sub1' }] },
-        shared_fields: { room_length: 6, room_width: 5, dolby_config: '7.1.4' },
+        shared_fields: { room_length: 6, room_width: 5 },
       },
       revision: version.updated_date,
     }), {

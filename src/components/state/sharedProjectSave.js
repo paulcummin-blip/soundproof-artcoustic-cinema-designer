@@ -76,8 +76,8 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
     // Route through the server's authorised save operation.
     const changes = { design_state: designState };
     if (sharedData) changes.shared_fields = sharedData;
-    // revision is the version's updated_date for stale checking. Pass null
-    // when unavailable — the server re-reads and fences internally.
+    // Submit the exact revision loaded by this session. The server rejects
+    // saves whose baseline is missing or no longer current.
     const revision = baseline?.version?.updated_date || null;
     const result = await saveSharedProject(projectId, changes, revision);
     if (!result.saved) {
@@ -85,7 +85,7 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
     }
     // Update the baseline locally so subsequent saves don't conflict.
     if (baseline?.version) {
-      baseline.version = { ...baseline.version, design_state: designState };
+      baseline.version = { ...baseline.version, design_state: designState, updated_date: result.revision ?? null };
     }
     if (sharedData && baseline?.project) {
       baseline.project = { ...baseline.project, ...sharedData };

@@ -241,7 +241,7 @@ async function run() {
     await createGrant(entities);
     const res = await handlePilot(makeRequest({
       action: 'save', project_id: PAIR.projectId, session: 'sess-A', fence: 0,
-      save_id: 'save-1', changes: { design_state: { test: true } }, revision: null,
+      save_id: 'save-1', changes: { design_state: { test: true } }, revision: entities._stores.version.rows.get(PAIR.versionId).updated_date,
     }), {
       enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.recipient.user), service: () => entities,
     });

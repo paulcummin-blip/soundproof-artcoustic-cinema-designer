@@ -79,6 +79,18 @@ async function readGrant(entities, grantId) {
 }
 
 // Build a per-pair adapter bundle for the editing modules.
+// Physical-room fields emitted by the System Designer serializer and
+// buildSharedUpdate. Project metadata has a separate save pathway.
+const SHARED_ROOM_FIELDS = new Set([
+  'roomDims', 'room_width', 'room_length', 'room_height', 'room_dimensions_edited',
+]);
+
+function isSaveRevision(value) {
+  return typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(Date.parse(value));
+}
+
 function editingAdapters(entities, pair) {
   const owner = pair.owner.user;
   const recipient = pair.recipient.user;
@@ -106,7 +118,8 @@ function editingAdapters(entities, pair) {
 
     // The client-supplied revision must match the version's current updated_date;
     // a stale client plan is rejected before admission.
-    if (revision && version.updated_date && String(revision) !== String(version.updated_date)) return null;
+    if (!isSaveRevision(revision) || !isSaveRevision(version.updated_date) ||
+        !isSaveRevision(project.updated_date) || revision !== version.updated_date) return null;
 
     const writes = [];
     // design_state write → ProjectVersion (fenced against updated_date + scope).
@@ -120,13 +133,13 @@ function editingAdapters(entities, pair) {
       });
     }
     // Shared room fields write → Project (fenced against updated_date + scope).
-    if (changes.shared_fields && typeof changes.shared_fields === 'object' && !Array.isArray(changes.shared_fields)) {
+    if (changes.shared_fields && typeof changes.shared_fields === 'object' && !Array.isArray(changes.shared_fields) && Object.keys(changes.shared_fields).length) {
       writes.push({
         entity: 'Project',
         id: projectId,
         patch: changes.shared_fields,
         revision: project.updated_date,
-        scope: { account_id: ownerAccount },
+        scope: { account_id: ownerAccount, active_version_id: versionId },
       });
     }
     if (writes.length === 0) return null;
@@ -506,12 +519,27 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         if (!editSession || fence === null) return denied();
         const saveId = body.save_id || (crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}-${Math.random().toString(36).slice(2)}`);
         const changes = body.changes || null;
+        if (changes && Object.hasOwn(changes, 'shared_fields')) {
+          const shared = changes.shared_fields;
+          if (!shared || typeof shared !== 'object' || Array.isArray(shared) ||
+              Object.keys(shared).some(key => !SHARED_ROOM_FIELDS.has(key))) {
+            return reply(400, { error: 'INVALID_SHARED_FIELDS' });
+          }
+        }
         const revision = body.revision || null;
         const result = await saveWithEditingControl(
           { grant: currentGrant, actor, session: editSession, fence, saveId, changes, revision },
           adapters,
         );
-        if (result.status === 'saved') return reply(200, { saved: true, save_id: saveId });
+        if (result.status === 'saved') {
+          const saved = await one(entities.ProjectVersion, {
+            id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account,
+          });
+          const confirmedRevision = saved?.design_state?._sharedSaveId === saveId &&
+            saved.design_state._sharedEditBy === actor && isSaveRevision(saved.updated_date)
+            ? saved.updated_date : null;
+          return reply(200, { saved: true, save_id: saveId, revision: confirmedRevision });
+        }
         if (result.status === 'stale') return reply(409, { error: 'STALE_REVISION' });
         if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED', save_id: saveId });
         if (result.status === 'conflict') return reply(409, { error: 'EDITING_CONFLICT' });
@@ -553,6 +581,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       account_id: version.account_id,
       version_number: version.version_number,
       version_name: version.version_name,
+      updated_date: version.updated_date,
       design_state: version.design_state,
     };
     return reply(200, { project: safeProject, version: safeVersion });

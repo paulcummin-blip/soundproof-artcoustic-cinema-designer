@@ -174,7 +174,7 @@ async function saveSharedProjectNow(projectId, changes, revision) {
       revision: revision || null,
     });
     const data = res?.data || {};
-    if (data.saved) return { saved: true, saveId: data.save_id };
+    if (data.saved) return { saved: true, saveId: data.save_id, revision: data.revision };
     if (data.error === "IN_USE") {
       set({ status: "in_use", holderInfo: data.holder || null });
       return { saved: false, inUse: true };
@@ -184,6 +184,11 @@ async function saveSharedProjectNow(projectId, changes, revision) {
     if (data.error === "EDITING_CONFLICT") return { saved: false, conflict: true };
     return { saved: false, error: data.error || "Save failed." };
   } catch (err) {
+    const data = err?.response?.data ?? err?.data;
+    if (data?.error === "STALE_REVISION") return { saved: false, staleRevision: true };
+    if (data?.error === "INVALID_SHARED_FIELDS") {
+      return { saved: false, error: "Unsupported shared project fields. Your edits are preserved." };
+    }
     return { saved: false, error: err?.message || "Save failed." };
   }
 }
