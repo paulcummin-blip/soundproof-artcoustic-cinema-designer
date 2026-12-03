@@ -31,17 +31,18 @@ export function exactTransferIdentity(value) {
 
 export function fullTransferIdentity(params, basis = FULL_TRANSFER_BASIS) {
   const { finalist, seatingPositions, roomDims, rspPosition, selectedSubModel,
-    amplifierPowerPerSubW, subwooferBottomHeightM } = params;
-  const input = { roomDims, rspPosition, selectedSubModel, amplifierPowerPerSubW, subwooferBottomHeightM };
+    amplifierPowerPerSubW, subwooferBottomHeightM, frontOrientation, rearOrientation } = params;
+  const input = { roomDims, rspPosition, selectedSubModel, amplifierPowerPerSubW, subwooferBottomHeightM, frontOrientation, rearOrientation };
   // These flags only label the returned curves/priority map; the simulator
   // consumes receiver geometry. Retag below before ANY proxy/canonical use.
   const receivers = (seatingPositions || []).map(({ priority, isPrimary, isSecondary, ...seat }) => seat);
   return exactTransferIdentity({ basis, ...input,
-    // buildStage2Sources consumes only these ordered source coordinates,
+    // Include the ordered source inputs consumed by buildStage2Sources,
     // including the explicit coordinateSpace that decides whether they are
     // wall references (resolved once) or already-resolved cabinet centres.
     // Preserve order: a reorder safely misses rather than reusing wrong indices.
-    sources: finalist.sources.map(({ xNorm, yNorm, coordinateSpace }) => ({ xNorm, yNorm, coordinateSpace })),
+    sources: finalist.sources.map(({ xNorm, yNorm, coordinateSpace, sourceId, modelKey, model, bottomHeightM, orientation }) =>
+      ({ xNorm, yNorm, coordinateSpace, sourceId, modelKey, model, bottomHeightM, orientation })),
     receivers,
     product: MODELS.find(model => model.key === normaliseModelKey(params.selectedSubModel)),
     capability: resolveSubwooferBassCapability(params.selectedSubModel),

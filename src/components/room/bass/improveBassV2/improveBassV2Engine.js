@@ -1,6 +1,7 @@
+import { buildStage2Sources } from '../stage2/stage2CanonicalEvaluation.js';
 import { electronicContext, stable } from "../optimiseWorkflow/electronicApplication.js";
 import { validateConfirmedCandidate, validatePublishedBaseline, effectiveConfigurationKey, validateCandidateForRun } from "./confirmedCandidateValidity.js";
-import { currentPlacementFailure } from "./currentPlacementEvidence.js";
+import { currentPlacementFailure, findCurrentRawTransfer } from "./currentPlacementEvidence.js";
 import { extractAuthorityForComparison } from "./currentAuthorityComparison.js";
 import { selectConfirmedRecommendations } from "./confirmedRecommendationSelection.js";
 import { bindTuningToSourceIds } from "./improveBassV2ApplyCalibration.js";
@@ -697,6 +698,15 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
     }
   }
 
+  function findCachedCurrent(finalist) {
+    if (!placementFingerprint) return null;
+    const cached = getCachedRawTransfersForFingerprint(projectId, versionId, placementFingerprint);
+    if (!cached.size) return null;
+    const expected = buildStage2Sources(finalist, roomDims, selectedSubModel, amplifierPowerPerSubW,
+      subwooferBottomHeightM, rspPosition, true, frontOrientation, rearOrientation);
+    return findCurrentRawTransfer(cached, expected, normaliseModelKey(selectedSubModel));
+  }
+
   let runResult = null;
 
   try {
@@ -890,19 +900,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       const currentFinalist = buildCurrentFinalist(subwooferInstances, roomDims);
       if (currentFinalist) {
         // Get or compute Current's raw transfers (zero tuning)
-        let currentRawTransfer = null;
-        const cachedTransfers = placementFingerprint
-          ? getCachedRawTransfersForFingerprint(projectId, versionId, placementFingerprint)
-          : new Map();
-        for (const [fid, transfer] of cachedTransfers.entries()) {
-          if (!transfer?.sources) continue;
-          if (transfer.sources.length !== currentFinalist.sources.length) continue;
-          if (isSamePlacement({ sources: transfer.sources }, currentFinalist, roomDims)) {
-            if (transfer.selectedProduct && normaliseModelKey(selectedSubModel) !== transfer.selectedProduct) continue;
-            currentRawTransfer = transfer;
-            break;
-          }
-        }
+        let currentRawTransfer = findCachedCurrent(currentFinalist);
 
         if (!currentRawTransfer) {
           currentRawTransfer = await prepareFullTransfer(currentFinalist, "calibration-current", "grouped phase, delay and canonical confirmation");
@@ -1514,25 +1512,18 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       try {
         const currentFinalist = buildCurrentFinalist(subwooferInstances, roomDims);
         if (currentFinalist) {
-          let currentRawTransfer = null;
-          const cachedTransfers = placementFingerprint
-            ? getCachedRawTransfersForFingerprint(projectId, versionId, placementFingerprint)
-            : new Map();
-          for (const [fid, transfer] of cachedTransfers.entries()) {
-            if (!transfer?.sources) continue;
-            if (transfer.sources.length !== currentFinalist.sources.length) continue;
-            if (isSamePlacement({ sources: transfer.sources }, currentFinalist, roomDims)) {
-              if (transfer.selectedProduct && normaliseModelKey(selectedSubModel) !== transfer.selectedProduct) continue;
-              currentRawTransfer = transfer;
-              break;
-            }
-          }
+          let currentRawTransfer = findCachedCurrent(currentFinalist);
           if (!currentRawTransfer) {
             currentRawTransfer = await prepareFullTransfer(currentFinalist, "current", "installed Current canonical confirmation");
           } else {
             metrics.recordStage2TransferReused();
           }
           if (isStale()) return { status: "stale", snapshot, message: "Design changed — optimisation result discarded" };
+          const placementFailure = currentPlacementFailure(currentRawTransfer);
+          if (placementFailure) return {
+            ...placementFailure, snapshot,
+            baselineParity: buildPersistedBaselineParity(baselineParity),
+          };
 
           const installedTuning = resolveInstalledEffectiveTuning(
             currentRawTransfer, subwooferInstances, rspPosition,
