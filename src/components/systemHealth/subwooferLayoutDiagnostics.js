@@ -7,12 +7,15 @@ export function inspectLayoutApplication(expectedCount, generated, committed, fa
   const expected = enabledInstances(generated);
   const actual = enabledInstances(committed);
   const positionsGenerated = expected.length === expectedCount && expected.every(validPosition);
-  const positionsApplied = positionsGenerated && actual.length === expectedCount && expected.every(instance =>
-    actual.some(candidate => candidate.id === instance.id &&
-      candidate.position?.x === instance.position.x && candidate.position?.y === instance.position.y));
+  const expectedById = new Map(expected.filter(validPosition).map(instance => [instance.id, instance]));
+  const actualAppliedCount = actual.filter(candidate => {
+    const target = expectedById.get(candidate.id);
+    return target && candidate.position?.x === target.position.x && candidate.position?.y === target.position.y;
+  }).length;
+  const positionsApplied = positionsGenerated && actual.length === expectedCount && actualAppliedCount === expectedCount;
   return {
     expectedCount,
-    actualAppliedCount: positionsApplied ? actual.length : 0,
+    actualAppliedCount,
     enabledCountInDesign: actual.length,
     positionsGenerated,
     positionsApplied,
@@ -29,6 +32,7 @@ export function recordSubwooferLayoutOutcome(scope, result, error) {
     `actual_applied_count=${result.actualAppliedCount}`, `enabled_count_in_design=${result.enabledCountInDesign}`,
     `positions_generated=${result.positionsGenerated}`, `positions_applied=${result.positionsApplied}`,
     `outcome=${result.outcome}`, `persistence=${result.persistence}`,
+    error?.message ? `error=${error.message}` : '',
   ].join(' ');
   if (result.outcome === 'applied_in_memory') {
     console.debug('[System Health] Subwoofer layout', { projectId, versionId, detail });
