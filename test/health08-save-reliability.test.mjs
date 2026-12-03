@@ -64,7 +64,11 @@ test('a rejected telemetry delivery does not change or block the save result', a
     .replace('setTimeout(flush, pending.length >= LIMIT ? 0 : 15000)', 'setTimeout(flush, 0)')
     .replace('location.hostname', '"localhost"');
   const { beginSaveMeasurement } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
-  const finish = beginSaveMeasurement(id(1), id(2), 'manual', {});
+  const baseline = {};
+  const finish = beginSaveMeasurement(id(1), id(2), 'manual', baseline);
+  const { observeSaveEvidence } = await import('../src/components/state/saveReliabilityEvidence.js');
+  observeSaveEvidence(baseline, 'dispatched');
+  observeSaveEvidence(baseline, 'acknowledged');
   assert.doesNotThrow(() => finish(true));
   await new Promise(resolve => setTimeout(resolve, 10));
 });
