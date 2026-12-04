@@ -155,7 +155,7 @@ export async function authoriseSharedEngineeringRead(entities, session, projectI
     const version = await one(entities.ProjectVersion, { id: versionId, project_id: pair.projectId, account_id: pair.owner.account });
     if (!version) return null;
     const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
-    return current ? { project, version } : null;
+    return current ? { project, version, pair, grant: current } : null;
   } catch {
     return null;
   }

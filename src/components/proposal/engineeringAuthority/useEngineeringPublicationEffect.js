@@ -61,6 +61,7 @@ import { refreshEngineeringPublicationReaders } from '@/components/engineering/v
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
 import { statesBassAuthority } from '@/components/engineering/versionedEngineeringAuthority';
+import { getEditingControlState } from '@/components/state/editingControlStore';
 import {
   PUBLICATION_ATTEMPT,
   recordPublicationAttempt,
@@ -285,6 +286,14 @@ export function useEngineeringPublicationEffect({
           engineering_summary: engineeringSummary,
           engineering_fingerprint: engineeringFingerprint,
           publication_contract_version: PUBLICATION_CONTRACT_VERSION,
+          // SHARE-02Q2: a collaborator proves current editing control; the server
+          // ignores these for ordinary owner publication.
+          ...(() => {
+            const ec = getEditingControlState();
+            return ec.status === 'editing' && ec.session && String(ec.projectId) === String(projectId)
+              ? { editing_session: ec.session, editing_fence: ec.fence }
+              : {};
+          })(),
           ...(reportSnapshot ? { report_snapshot: reportSnapshot } : {}),
           engine_version: ENGINEERING_AUTHORITY_VERSION,
           rp22_version: String(RP22_BASS_METRIC_SCHEMA_VERSION),

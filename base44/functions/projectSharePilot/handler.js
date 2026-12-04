@@ -1,4 +1,5 @@
 import { projectDesign } from './design.js';
+import { grantState, compareAndSet, readGrant } from '../../shared/editingGrantStore.js';
 import {
   PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, one, findGrants, canonicalGrant,
   membershipIdFor, resolveDealerPair, participant, scopeFor,
@@ -39,45 +40,8 @@ const EDITING_LEASE_MS = 30_000;
 // single-record conditional updateMany whose query names the grant id and the
 // expected revision, which the platform rechecks at write time.
 
-// Map a DB grant record to the editing-authority grant shape.
-function grantState(record) {
-  return {
-    id: record.id,
-    revision: Number.isInteger(record.revision) ? record.revision : 0,
-    owner: record.owner_user_id,
-    recipient: record.recipient_user_id,
-    active: record.active === true,
-    holder: record.holder || null,
-    pending: record.pending || null,
-    fence: Number.isInteger(record.fence) ? record.fence : 0,
-  };
-}
-
-// compareAndSet: single-record conditional updateMany on the grant. Returns
-// true only when exactly one row matched the expected revision.
-async function compareAndSet(entities, grantId, expectedRevision, next) {
-  try {
-    const result = await entities.ProjectSharePilotGrant.updateMany(
-      { id: grantId, revision: expectedRevision },
-      { $set: {
-        revision: next.revision,
-        holder: next.holder ?? null,
-        pending: next.pending ?? null,
-        fence: next.fence,
-        active: next.active,
-      } },
-    );
-    return result?.updated === 1;
-  } catch {
-    return false;
-  }
-}
-
-// readGrant: fetch the current grant record and map it to the editing shape.
-async function readGrant(entities, grantId) {
-  const rows = await entities.ProjectSharePilotGrant.filter({ id: grantId }, '-created_date', 2);
-  return Array.isArray(rows) && rows.length === 1 ? grantState(rows[0]) : null;
-}
+// grantState, compareAndSet and readGrant live in shared/editingGrantStore.js
+// (SHARE-02Q2) so publishEngineering uses the same adapters.
 
 // Build a per-pair adapter bundle for the editing modules.
 // Physical-room fields emitted by the System Designer serializer and
@@ -236,6 +200,7 @@ function outcomeReaders(entities) {
   return {
     readVersion: async (id) => (await entities.ProjectVersion.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
     readProject: async (id) => (await entities.Project.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
+    readCache: async (projectId, versionId) => (await entities.ProjectAnalysisCache.filter({ project_id: projectId, version_id: versionId }, '-updated_date', 1))?.[0] || null,
   };
 }
 

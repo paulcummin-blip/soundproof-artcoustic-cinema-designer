@@ -24,6 +24,10 @@ import {
   loadReportCalculationFingerprints,
 } from '../../shared/cacheRetentionAuthority.js';
 import { resolveBassEvidenceForPublication } from '../../shared/bassEvidencePublication.js';
+import { authoriseSharedEngineeringRead } from '../../shared/sharedProjectAuthority.js';
+import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
+import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEvidence.js';
+import { admitSharedPublication, settleSharedPublication, parseEditingFlag } from '../../shared/sharedEngineeringPublication.js';
 
 /**
  * publishEngineering
@@ -130,14 +134,38 @@ export default async function(req) {
 
     // Load + verify ownership
     let project, version, projectAccountId;
+    // SHARE-02Q2: set when the actor is a collaborator on an actively shared
+    // project rather than the owning account. Such a publication must be admitted
+    // through the editing authority before anything is written.
+    let sharedAccess = null;
     try {
       ({ project, version, projectAccountId } = await loadOwnedProjectVersion(
         service, projectId, versionId, access,
       ));
     } catch (err) {
       const code = err?.code || 'OWNERSHIP_FAILED';
-      const status = code === 'FORBIDDEN' ? 403 : code === 'PROJECT_NOT_FOUND' || code === 'VERSION_NOT_FOUND' ? 404 : 500;
-      return Response.json({ error: code }, { status });
+      if (code === 'FORBIDDEN' && (await readSharePilotEnabled(service.entities))) {
+        sharedAccess = await authoriseSharedEngineeringRead(service.entities, sessionUser, projectId, versionId);
+        if (sharedAccess) {
+          project = sharedAccess.project;
+          version = sharedAccess.version;
+          projectAccountId = String(project.account_id || '').trim();
+        }
+      }
+      if (!sharedAccess) {
+        const status = code === 'FORBIDDEN' ? 403 : code === 'PROJECT_NOT_FOUND' || code === 'VERSION_NOT_FOUND' ? 404 : 500;
+        return Response.json({ error: code }, { status });
+      }
+    }
+
+    // An owner publishing into a controlled-save version must not write while
+    // the other participant holds live editing control.
+    if (!sharedAccess && version?.controlled_save === true && (await readSharePilotEnabled(service.entities))) {
+      const ownerShare = await authoriseSharedEngineeringRead(service.entities, sessionUser, projectId, versionId);
+      const holder = ownerShare?.grant?.holder;
+      if (holder && holder.expiresAt > Date.now() && holder.actor !== sessionUser.id) {
+        return Response.json({ error: 'IN_USE', message: 'Another participant is currently editing this design.' }, { status: 409 });
+      }
     }
 
     // Read only until the strict producer contract passes. No defaults/backfill.
@@ -199,6 +227,35 @@ export default async function(req) {
       const missing = contract.missing.length ? contract.missing : existingAudit.missing;
       return Response.json({ error:'PUBLICATION_CONTRACT_FAILED', missing, message:missing.join('; ') }, { status:422 });
     }
+    // ── SHARE-02Q2: ADMISSION FOR COLLABORATOR PUBLICATION ─────────────────
+    // Before any write (including cache creation), a collaborator must hold
+    // current editing control (session + fence + live lease) on the controlled-
+    // save version. The publication is admitted as a pending save so an
+    // interruption blocks editing until the outcome is verified.
+    let admission: { saveId: string } | null = null;
+    if (sharedAccess) {
+      if (!cacheMatchesSharedIdentity(cacheRecord, project, version)) {
+        return Response.json({ error: 'EVIDENCE_CONFLICT' }, { status: 409 });
+      }
+      const admitted = await admitSharedPublication(service.entities, {
+        shared: sharedAccess,
+        actor: sessionUser.id,
+        editSession: body?.editing_session,
+        fence: body?.editing_fence,
+        fingerprint,
+        sharedEditingEnabled: parseEditingFlag(Deno.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')),
+        newSaveId: crypto.randomUUID(),
+      });
+      if (admitted.status !== 'ok') {
+        const code = admitted.code;
+        const http = code === 'EDITING_DISABLED' || code === 'EDITING_CONTROL_REQUIRED' ? 403 : 409;
+        return Response.json({
+          error: code,
+          acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
+        }, { status: http });
+      }
+      admission = { saveId: admitted.saveId };
+    }
     if (!cacheRecord) cacheRecord = await createCacheRecord(service, projectId, versionId, projectAccountId);
     let publication = existing || incomingPublication;
     let created = false;
@@ -218,7 +275,27 @@ export default async function(req) {
       published_algorithm_version: publication.algorithm_version,
       publication_reason: publication.publication_reason,
     };
-    let updatedVersion = await service.entities.ProjectVersion.update(version.id, versionPatch);
+    let updatedVersion;
+    if (sharedAccess) {
+      // Fenced to the saved revision and controlled-save boundary. A pointer that
+      // already names this fingerprint (an interrupted publication being resumed)
+      // is left as it is.
+      if (version.published_fingerprint !== fingerprint) {
+        const res = await service.entities.ProjectVersion.updateMany(
+          { id: version.id, project_id: projectId, account_id: projectAccountId, updated_date: version.updated_date, controlled_save: true },
+          { $set: versionPatch },
+        );
+        if (res?.updated !== 1) {
+          return Response.json({
+            error: 'STALE_REVISION',
+            acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
+          }, { status: 409 });
+        }
+      }
+      updatedVersion = await service.entities.ProjectVersion.get(version.id);
+    } else {
+      updatedVersion = await service.entities.ProjectVersion.update(version.id, versionPatch);
+    }
 
     // Step 2: Write the publication to the cache map (only if new).
     // If this fails, the pointer already references this fingerprint —
@@ -325,9 +402,35 @@ export default async function(req) {
       bassAuthorityAvailable: Object.keys(cacheRecord?.completed_by_fingerprint || {}).length > 0,
     });
 
+    const durablyPublished = audit.durablyPublished === true && storedVersion?.published_fingerprint === fingerprint && !!storedVersion?.published_at;
+    // SHARE-02Q2: settle the admitted publication only from verified fresh reads.
+    // Unverified evidence leaves the save pending and is never reported current.
+    let editingSettled: boolean | null = null;
+    if (admission) {
+      if (!durablyPublished) {
+        return Response.json({
+          error: 'PUBLICATION_UNVERIFIED',
+          message: 'The engineering evidence could not be verified as stored. It is not published; editing stays protected until it is verified.',
+          acknowledgement: {
+            status: audit.status, durably_published: false, complete: audit.complete === true,
+            fingerprint_matches: audit.fingerprintMatches === true, missing: audit.missing, publication_key: fingerprint,
+          },
+        }, { status: 409 });
+      }
+      const settled = await settleSharedPublication(service.entities, {
+        grantId: sharedAccess.grant.id,
+        actor: sessionUser.id,
+        editSession: body?.editing_session,
+        fence: body?.editing_fence,
+        saveId: admission.saveId,
+      });
+      editingSettled = settled.status === 'settled';
+    }
+
     return Response.json({
       publication: cleanPublicationForResponse(publication),
       created,
+      editing_settled: editingSettled,
       version: {
         id: updatedVersion.id,
         version_name: version.version_name || null,
@@ -337,6 +440,7 @@ export default async function(req) {
         published_rp22_version: updatedVersion.published_rp22_version,
         published_algorithm_version: updatedVersion.published_algorithm_version,
         publication_reason: updatedVersion.publication_reason,
+        revision: updatedVersion.updated_date ?? null,
       },
       cache: cleanCacheRecordForResponse(cacheRecord),
       // Superseded publications removed to keep the stored map bounded. Reported
@@ -354,7 +458,7 @@ export default async function(req) {
       },
       acknowledgement: {
         status: audit.status,
-        durably_published: audit.durablyPublished === true && storedVersion?.published_fingerprint === fingerprint && !!storedVersion?.published_at,
+        durably_published: durablyPublished,
         complete: audit.complete === true,
         fingerprint_matches: audit.fingerprintMatches === true,
         missing: audit.missing,
@@ -365,6 +469,7 @@ export default async function(req) {
     return Response.json({
       error: 'PUBLISH_ENGINEERING_FAILED',
       message: error?.message || 'Unable to publish engineering result.',
+      acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
     }, { status: 500 });
   }
 }
