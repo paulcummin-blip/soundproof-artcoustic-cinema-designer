@@ -142,8 +142,15 @@ db = build();
 const shared = await authoriseSharedEngineeringRead(db, PAUL_S, P, V);
 const adm = await admitSharedPublication(db, { shared, actor: PAUL, editSession: 's1', fence: 3, fingerprint: 'fp', sharedEditingEnabled: true, newSaveId: 'sv1' });
 assert.equal(adm.status, 'ok');
-// Cache writes under a live lease continue (derived, idempotent) but cannot touch publications.
+// SHARE-02Q4A: an unresolved admitted operation blocks a conflicting cache write.
+const pendingBefore = db.ProjectSharePilotGrant.rows[0].pending;
+r = await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'a' }, ...ctl });
+assert.deepEqual([r.status, r.body.error], [409, 'RECOVERY_REQUIRED']);
+assert.equal(db.Stage2PlacementCache.rows.length, 0);
+// Once that publication is settled, the same cache write is admitted again.
+db.ProjectSharePilotGrant.rows[0].pending = null;
 assert.equal((await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'a' }, ...ctl })).status, 200);
+db.ProjectSharePilotGrant.rows[0].pending = pendingBefore;
 const pending = db.ProjectSharePilotGrant.rows[0].pending;
 const rd = (v, c) => ({ readVersion: async () => v, readProject: async () => null, readCache: async () => c });
 assert.notEqual(await establishOutcome(pending, rd({ id: V, updated_date: TS, published_fingerprint: null }, null)), 'landed');

@@ -12,7 +12,32 @@ import { base44 } from "@/api/base44Client";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
 import { getEditingControlState } from "@/components/state/editingControlStore";
 
+// SHARE-02Q4A: a controlled project admits one engineering write at a time, so a
+// session's writes are sent in order, and a write that meets another admitted
+// operation (RECOVERY_REQUIRED) is retried briefly rather than silently dropped.
+const writeQueues = new Map();
+const WRITE_OPS = new Set(["create", "update", "update_many", "delete_many"]);
+const errorCode = (e) => e?.response?.data?.error ?? e?.data?.error ?? null;
+
 async function call(entity, op, projectId, versionId, extra) {
+  if (!WRITE_OPS.has(op)) return invoke(entity, op, projectId, versionId, extra);
+  const send = async () => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await invoke(entity, op, projectId, versionId, extra);
+      } catch (e) {
+        if (errorCode(e) !== "RECOVERY_REQUIRED" || attempt >= 2) throw e;
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+    }
+  };
+  const key = String(projectId);
+  const next = (writeQueues.get(key) || Promise.resolve()).catch(() => {}).then(send);
+  writeQueues.set(key, next);
+  return next;
+}
+
+async function invoke(entity, op, projectId, versionId, extra) {
   const ec = getEditingControlState();
   const holding = ec.status === "editing" && String(ec.projectId) === String(projectId);
   const res = await base44.functions.invoke("sharedEngineeringPersistence", {

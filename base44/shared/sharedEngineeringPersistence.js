@@ -14,7 +14,8 @@
 // Engineering publication stays exclusively in publishEngineering.
 
 import { authoriseSharedEngineeringRead, one } from './sharedProjectAuthority.js';
-import { readGrant } from './editingGrantStore.js';
+import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
+import { ENGINEERING_WRITE, digestOf, pickFields } from './engineeringWriteOutcome.mjs';
 
 export const SHARED_ENGINEERING_ENTITIES = {
   ProjectAnalysisCache: { account: true, deny: ['engineering_publications'], queryKeys: [] },
@@ -45,19 +46,6 @@ function sanitise(data, spec, scope) {
   out.version_id = scope.versionId;
   if (spec.account) out.account_id = scope.accountId;
   return out;
-}
-
-// Editing control: the grant record is read fresh; the caller must be the live holder.
-async function holdsEditingControl(entities, shared, actor, editSession, fence) {
-  if (shared?.pair?.editable !== true) return 'EDITING_DISABLED';
-  if (typeof editSession !== 'string' || !editSession || !Number.isInteger(fence)) return 'EDITING_CONTROL_REQUIRED';
-  const grant = await readGrant(entities, shared.grant.id);
-  if (!grant || !grant.active) return 'EDITING_CONTROL_REQUIRED';
-  const h = grant.holder;
-  if (!h || h.actor !== actor || h.session !== editSession || h.fence !== fence) {
-    return h && h.expiresAt > Date.now() ? 'IN_USE' : 'EDITING_CONTROL_REQUIRED';
-  }
-  return h.expiresAt > Date.now() ? null : 'EXPIRED';
 }
 
 // SECURITY-01: ownership comes from the stored Project and ProjectVersion. The
@@ -120,24 +108,26 @@ export async function performSharedEngineeringOperation(entities, {
     return { status: 200, body: { records: kept, withheld: rows.length - kept.length } };
   }
 
-  // Writes: a shared collaborator, and the owner of a controlled-save version,
-  // must hold live exclusive editing control. Nothing here bypasses it.
-  if (ctx.via === 'shared' || ctx.controlled) {
-    if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
-    let shared = ctx.shared;
-    if (!shared && sharePilotEnabled === true) shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
-    if (!shared) return fail(403, 'EDITING_CONTROL_REQUIRED');
-    const denied = await holdsEditingControl(entities, shared, session.id, body?.editing_session, body?.editing_fence);
-    if (denied) return fail(denied === 'IN_USE' ? 409 : 403, denied);
-  }
+  // ── Writes ────────────────────────────────────────────────────────────────
+  // Validation and scope checks come first, so a refusal never admits anything.
+  // SHARE-02Q4A: on a shared or controlled-save version every mutation is admitted
+  // through the editing authority (session + fence + live lease + active grant, no
+  // other pending operation), performed with its existing conditional predicate,
+  // verified from the stored record, then settled. Release and revocation cannot
+  // complete while it is unresolved. An ordinary dealer-owned project is untouched.
+  const controlled = ctx.via === 'shared' || ctx.controlled;
+  // `write` is the admission plan; `perform` runs the mutation and returns
+  // { body, noop } where noop means a conditional update matched nothing.
+  let write = null;
+  let perform = null;
 
   if (op === 'create') {
     const data = sanitise(body?.data, spec, scope);
     if (!data) return fail(400, 'INVALID_REQUEST');
-    return { status: 200, body: { record: await table.create(data) } };
-  }
-
-  if (op === 'update') {
+    const fields = Object.keys(data);
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), fields, digest: await digestOf(pickFields(data, fields)) };
+    perform = async () => ({ body: { record: await table.create(data) } });
+  } else if (op === 'update') {
     const id = str(body?.id);
     const data = sanitise(body?.data, spec, scope);
     if (!id || !data) return fail(400, 'INVALID_REQUEST');
@@ -145,10 +135,10 @@ export async function performSharedEngineeringOperation(entities, {
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
     delete data.project_id; delete data.version_id; delete data.account_id;
-    return { status: 200, body: { record: await table.update(id, data) } };
-  }
-
-  if (op === 'update_many') {
+    const fields = Object.keys(data);
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: id, fields, digest: await digestOf(pickFields(data, fields)) };
+    perform = async () => ({ body: { record: await table.update(id, data) } });
+  } else if (op === 'update_many') {
     const q = body?.query;
     const set = body?.update?.$set;
     if (!q || typeof q !== 'object' || !str(q.id) || Object.keys(q).some((k) => k.startsWith('$')) ||
@@ -159,14 +149,59 @@ export async function performSharedEngineeringOperation(entities, {
     const existing = (await table.filter({ id: str(q.id), ...identity }, '-updated_date', 1))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    return { status: 200, body: { result: await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: set }) } };
+    const fields = Object.keys(set);
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)) };
+    // The caller's own comparison predicate is preserved; only identity is added.
+    perform = async () => {
+      const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: set });
+      return { body: { result }, noop: result?.updated === 0 };
+    };
+  } else {
+    if (!spec.deletable) return fail(400, 'INVALID_REQUEST');
+    const ids = Array.isArray(body?.ids) ? body.ids.map(str).filter(Boolean).slice(0, MAX_DELETE) : [];
+    if (!ids.length) return fail(400, 'INVALID_REQUEST');
+    const owned = await table.filter({ id: { $in: ids }, ...identity }, '-updated_date', MAX_DELETE);
+    const ownedIds = (Array.isArray(owned) ? owned : []).map((r) => r.id);
+    if (!ownedIds.length) return { status: 200, body: { deleted: 0 } };
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), ids: ownedIds };
+    perform = async () => {
+      await table.deleteMany({ id: { $in: ownedIds }, ...identity });
+      return { body: { deleted: ownedIds.length } };
+    };
   }
 
-  if (!spec.deletable) return fail(400, 'INVALID_REQUEST');
-  const ids = Array.isArray(body?.ids) ? body.ids.map(str).filter(Boolean).slice(0, MAX_DELETE) : [];
-  if (!ids.length) return fail(400, 'INVALID_REQUEST');
-  const owned = await table.filter({ id: { $in: ids }, ...identity }, '-updated_date', MAX_DELETE);
-  const ownedIds = (Array.isArray(owned) ? owned : []).map((r) => r.id);
-  if (ownedIds.length) await table.deleteMany({ id: { $in: ownedIds }, ...identity });
-  return { status: 200, body: { deleted: ownedIds.length } };
+  if (!controlled) return { status: 200, ...(await perform()) };
+
+  if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
+  let shared = ctx.shared;
+  if (!shared && sharePilotEnabled === true) shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+  if (!shared) return fail(403, 'EDITING_CONTROL_REQUIRED');
+  const actor = session.id;
+  const control = { editSession: body?.editing_session, fence: body?.editing_fence };
+  const admission = await admitEngineeringWrite(entities, { shared, actor, ...control, write, newSaveId: newSaveId() });
+  if (admission.status !== 'ok') {
+    const code = admission.code;
+    return fail(['IN_USE', 'RECOVERY_REQUIRED', 'EDITING_CONFLICT'].includes(code) ? 409 : 403, code);
+  }
+
+  // Resuming an interrupted identical write: if it already landed, settle it and
+  // do not write twice.
+  if (admission.resumed) {
+    const prior = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write });
+    if (prior.status !== 'unverified') return { status: 200, body: { resumed: true, editing_settled: prior.status === 'settled' } };
+  }
+
+  let outcome;
+  try {
+    outcome = await perform();
+  } catch {
+    // The mutation may or may not have committed: the admission stays in place.
+    return fail(409, 'WRITE_UNCERTAIN', { save_id: admission.saveId });
+  }
+  const settled = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: outcome.noop === true });
+  if (settled.status === 'unverified') return fail(409, 'WRITE_UNVERIFIED', { save_id: admission.saveId });
+  return { status: 200, body: { ...outcome.body, editing_settled: settled.status === 'settled' } };
 }
+
+const planScope = (scope) => ({ projectId: scope.projectId, versionId: scope.versionId, accountId: scope.accountId });
+const newSaveId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `eng-${Date.now()}-${Math.random().toString(36).slice(2)}`);

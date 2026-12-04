@@ -7,6 +7,7 @@ import {
 import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
+import { ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 
 // Each pilot pair is independently authorised with its own project, version,
 // owner and recipient. The handler matches the incoming project_id to the
@@ -201,6 +202,8 @@ function outcomeReaders(entities) {
     readVersion: async (id) => (await entities.ProjectVersion.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
     readProject: async (id) => (await entities.Project.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
     readCache: async (projectId, versionId) => (await entities.ProjectAnalysisCache.filter({ project_id: projectId, version_id: versionId }, '-updated_date', 1))?.[0] || null,
+    // SHARE-02Q4A: verify an admitted engineering cache write from stored records.
+    readEngineeringRecords: async (entity, query) => (ENGINEERING_WRITE_ENTITIES.includes(entity) ? await entities[entity].filter(query, '-updated_date', 100) : []),
   };
 }
 

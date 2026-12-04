@@ -16,12 +16,20 @@
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export async function establishOutcome(pending, { readVersion, readProject, readCache, now = Date.now }) {
+import { ENGINEERING_WRITE, evaluateEngineeringWrite } from './engineeringWriteOutcome.mjs';
+
+export async function establishOutcome(pending, { readVersion, readProject, readCache, readEngineeringRecords, now = Date.now }) {
   const writes = pending?.plan?.writes;
   if (!pending || !Array.isArray(writes) || writes.length === 0) return 'uncertain';
 
   const states = [];
   for (const write of writes) {
+    // SHARE-02Q4A: an admitted engineering cache write is landed only when its
+    // exact scoped fields (by digest) are verifiably present in the stored record.
+    if (write.entity === ENGINEERING_WRITE) {
+      states.push(await evaluateEngineeringWrite(write, { readEngineeringRecords }));
+      continue;
+    }
     if (write.entity === 'EngineeringPublication') {
       const version = await readVersion(write.versionId);
       const cache = typeof readCache === 'function' ? await readCache(write.projectId, write.versionId) : null;
