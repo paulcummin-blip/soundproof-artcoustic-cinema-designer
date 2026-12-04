@@ -10,6 +10,7 @@ import ProjectAssetsSection from "@/components/projectAssets/ProjectAssetsSectio
 import ShareControl from "@/components/projects/ShareControl";
 import SharedProjectBadge from "@/components/projects/SharedProjectBadge";
 import DealerOriginBanner from "@/components/projects/DealerOriginBanner";
+import { getProjectEditingAvailable } from "@/components/state/projectEditingStatusStore";
 import ProjectEditingStatusNotice from "@/components/projects/ProjectEditingStatusNotice";
 
 // Refined prototype card — lighter, calmer, more architectural.
@@ -198,6 +199,13 @@ export default function ProjectCardPrototype({
   const viewerRole = isSharedRecipient ? "recipient" : "owner";
   const reconciling = editingHolder === "reconciling";
   const otherHolds = !!editingHolder && (reconciling || editingHolder !== viewerRole);
+  // SHARE-02M: authoritative editing status (server "holder" read), not a static label.
+  const editingAvailable = getProjectEditingAvailable(p.id);
+  const sharedEditingLabel = editingAvailable === null ? null
+    : !editingAvailable ? "Read-only"
+    : reconciling ? "Editing temporarily unavailable"
+    : otherHolds ? `In use by ${originatingAccountName || "the dealer"}`
+    : "Editing available";
   const prog = holdProgress[p.id] || 0;
 
   const [localStatus, setLocalStatus] = useState(p.status);
@@ -624,7 +632,7 @@ export default function ProjectCardPrototype({
             </button>
           </div>
           ) : (
-            <SharedProjectBadge />
+            <SharedProjectBadge statusLabel={sharedEditingLabel} />
           )}
 
           {/* SHARE-01: Share with Artcoustic control (owner's pilot project only).

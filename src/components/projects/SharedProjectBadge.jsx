@@ -1,8 +1,8 @@
 // SharedProjectBadge.jsx
 // -----------------------
 // SHARE-01 pilot: the shared-project indicator shown on the recipient's
-// project card, identifying the originating dealer and the read-only
-// status. Rendered in place of the ownership-management actions.
+// project card, identifying the originating dealer and the editing status.
+// SHARE-02M: the status line is authoritative (passed in), not a static label.
 
 import React from "react";
 
@@ -15,7 +15,7 @@ const BRAND = {
   muted: "#8B8378",
 };
 
-export default function SharedProjectBadge({ originatingAccount }) {
+export default function SharedProjectBadge({ originatingAccount, statusLabel = null }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div
@@ -53,9 +53,11 @@ export default function SharedProjectBadge({ originatingAccount }) {
           </span>
         </div>
       )}
-      <div style={{ fontSize: 11, color: BRAND.muted, fontStyle: "italic" }}>
-        Read-only
-      </div>
+      {statusLabel && (
+        <div style={{ fontSize: 11, color: BRAND.muted, fontStyle: "italic" }}>
+          {statusLabel}
+        </div>
+      )}
     </div>
   );
 }

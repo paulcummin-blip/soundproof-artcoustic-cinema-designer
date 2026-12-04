@@ -10,7 +10,8 @@ import { REPORT_UPDATE_PARAM } from "@/components/report/reportActionIntent";
 
 import DocumentsAssetsControl from "@/components/roomdesigner/DocumentsAssetsControl";
 import DownloadsMenu from "@/components/roomdesigner/DownloadsMenu";
-import { isSharedProject } from "@/components/state/sharedProjectStore";
+import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
+import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { useDocumentWorkflowStatus } from "@/components/documentWorkflow/useDocumentWorkflowStatus";
 
 export default function RoomDesignerHeader({
@@ -105,7 +106,8 @@ export default function RoomDesignerHeader({
   // report creation, CAD downloads or proposal generation. These actions are
   // hidden entirely, not merely disabled, so the recipient never sees a
   // mutation control that would fail on a permission error.
-  const isReadOnly = effectiveProjectId ? isSharedProject(effectiveProjectId) : false;
+  const ecState = useEditingControlState();
+  const isReadOnly = effectiveProjectId ? isSharedReadOnly(effectiveProjectId, ecState) : false;
 
   return (
     <header className="px-4 pt-2 pb-2 bg-white border-b border-[#DCDBD6] flex-shrink-0">

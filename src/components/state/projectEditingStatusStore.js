@@ -31,8 +31,23 @@ export function getProjectEditingHolder(projectId) {
 
 function subscribe(l) { listeners.add(l); return () => listeners.delete(l); }
 
+// projectId -> boolean: server-authoritative "collaborative editing is available"
+// (switch on, grant active, controlled save ready). Unknown until first read.
+let availability = new Map();
+export function getProjectEditingAvailable(projectId) {
+  return availability.has(String(projectId)) ? availability.get(String(projectId)) : null;
+}
+function setAvailable(projectId, value) {
+  const id = String(projectId);
+  if (availability.get(id) === value) return;
+  availability = new Map(availability).set(id, value);
+  version++;
+  listeners.forEach((l) => l());
+}
+
 async function fetchHolder(projectId) {
   const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: String(projectId) });
+  setAvailable(projectId, res?.data?.editing_enabled === true);
   const role = res?.data?.holder_role;
   if (res?.data?.unresolved_save && role !== "owner" && role !== "recipient") { setHolder(projectId, "reconciling"); return; }
   setHolder(projectId, role === "owner" || role === "recipient" ? role : null);
@@ -89,6 +104,7 @@ export function useProjectEditingStatus(projectIds) {
 
 export function resetProjectEditingStatus() {
   holders = new Map();
+  availability = new Map();
   version++;
   listeners.forEach((l) => l());
 }

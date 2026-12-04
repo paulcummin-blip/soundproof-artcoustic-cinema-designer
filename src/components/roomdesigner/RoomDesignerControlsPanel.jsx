@@ -6,7 +6,8 @@ import RP22CompliancePanel from "@/components/rp22/RP22CompliancePanel";
 import { buildLiveComplianceSummary } from "@/components/rp22/buildLiveComplianceSummary";
 import { useSharedBassResults } from "@/components/room/bass/bassResultsStore";
 import { publishLiveRp22Summary, clearLiveRp22Summary } from "@/components/state/designReviewHandoff";
-import { isSharedProject } from "@/components/state/sharedProjectStore";
+import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
+import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { registerAssumedLevelHandler } from "@/components/state/assumedLevelStore";
 import OptionsPanel from "@/components/roomdesigner/OptionsPanel";
 import RoomDimensionReflowBanner from "@/components/room/RoomDimensionReflowBanner";
@@ -150,6 +151,7 @@ export default function RoomDesignerControlsPanel({
   abfuserRecommendation,
 }) {
   const [speakersOpen, setSpeakersOpen] = useState(false);
+  const ecState = useEditingControlState();
   const bassResults = useSharedBassResults();
 
   // Live Compliance authority: project the same live RP22 analysis result that
@@ -399,7 +401,7 @@ export default function RoomDesignerControlsPanel({
             grading, or optimiser logic.
             CHECK #4: hidden entirely for shared read-only projects — the ADI
             bass optimiser is a mutation action that writes to the design. */}
-        {projectId && !isSharedProject(projectId) && (
+        {projectId && !isSharedReadOnly(projectId, ecState) && (
         <CollapsiblePanel
           title="Subwoofer Design"
           icon={<Waves className="w-5 h-5" />}
