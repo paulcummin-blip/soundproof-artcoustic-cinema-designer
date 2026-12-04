@@ -109,6 +109,11 @@ export function setSharedSummaries(summaries) {
       if (s.active_version_id) {
         sharedProjectByVersionId.set(String(s.active_version_id), String(s.id));
       }
+      // SHARE-02K: sharing is project-level, so every version of the project
+      // (existing and later-created) resolves to its shared project.
+      for (const v of Array.isArray(s.versions) ? s.versions : []) {
+        if (v?.id) sharedProjectByVersionId.set(String(v.id), String(s.id));
+      }
     }
   }
   loaded = true;
@@ -156,23 +161,49 @@ export function getSharedVersionRecord(versionId) {
 
 // --- Full record fetch (read_shared) ---
 
+// SHARE-02K: the recipient may view any version of a shared project. The chosen
+// version is session-only; the server validates it against the exact project.
+const viewVersionByProject = new Map();
+
+export function setSharedViewVersion(projectId, versionId) {
+  const id = String(projectId);
+  const next = versionId ? String(versionId) : null;
+  if ((viewVersionByProject.get(id) || null) === next) return;
+  if (next) viewVersionByProject.set(id, next);
+  else viewVersionByProject.delete(id);
+  sharedRecords.delete(id);
+}
+
+export function getSharedViewVersion(projectId) {
+  return viewVersionByProject.get(String(projectId)) || null;
+}
+
 export function fetchSharedRecord(projectId) {
   const id = String(projectId);
   const cached = sharedRecords.get(id);
   if (cached) return Promise.resolve(cached);
   const existing = pendingReadShared.get(id);
   if (existing) return existing;
+  const requestedVersion = viewVersionByProject.get(id) || null;
   const promise = base44.functions
-    .invoke("projectSharePilot", { action: "read_shared", project_id: id })
+    .invoke("projectSharePilot", {
+      action: "read_shared", project_id: id,
+      ...(requestedVersion ? { version_id: requestedVersion } : {}),
+    })
     .then((res) => {
       const data = res?.data;
       const design = data?.version?.design_state;
       if (String(data?.project?.id) !== id || String(data?.version?.project_id) !== id ||
-          !data?.project?.active_version_id || data.version?.id !== data.project.active_version_id ||
+          !data?.project?.active_version_id ||
+          (requestedVersion ? data.version?.id !== requestedVersion : data.version?.id !== data.project.active_version_id) ||
           !design || typeof design !== "object" || Array.isArray(design) || !Object.keys(design).length) {
         throw new Error("Shared project record unavailable.");
       }
-      sharedRecords.set(id, { project: data.project, version: data.version });
+      // The viewed version is presented as the project's working version so the
+      // normal hydration path loads it; the owner's own active pointer is untouched.
+      const project = { ...data.project, active_version_id: data.version.id };
+      data.project = project;
+      sharedRecords.set(id, { project, version: data.version });
       sharedProjectByVersionId.set(String(data.version.id), id);
       emit();
       return data;
@@ -221,6 +252,7 @@ export function resetSharedListLoaded() {
   sharedRecords.clear();
   sharedProjectByVersionId.clear();
   pendingReadShared.clear();
+  viewVersionByProject.clear();
   emit();
 }
 

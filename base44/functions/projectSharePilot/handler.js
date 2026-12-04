@@ -83,10 +83,10 @@ async function resolveDealerPair(entities, session, projectId) {
       project_id: projectId, owner_account_id: auth.ownerAccount,
       recipient_user_id: auth.recipient.user, recipient_account_id: auth.recipient.account,
     });
-    const g = rows[0];
+    const g = rows.find(r => r.active === true) || rows[0];
     if (!g) return null;
     const membership = await membershipIdFor(entities, g.owner_user_id, auth.ownerAccount);
-    return membership ? { ...base, versionId: g.version_id, owner: { user: g.owner_user_id, account: auth.ownerAccount, membership } } : null;
+    return membership ? { ...base, versionId: project.active_version_id, owner: { user: g.owner_user_id, account: auth.ownerAccount, membership } } : null;
   }
   if (session.account_id !== auth.ownerAccount) return null;
   const membership = await membershipIdFor(entities, session.id, auth.ownerAccount);
@@ -325,6 +325,24 @@ async function findGrants(entities, scope) {
   ) : [];
 }
 
+// A project may carry several legacy version-specific records (one per version
+// the dealer shared) as well as a single project-level record. They are one
+// share: the earliest ACTIVE record is canonical (it carries the editing lock);
+// with none active, the newest record is the one a re-share reactivates.
+export function canonicalGrant(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const order = (a, b) => String(a.created_date).localeCompare(String(b.created_date)) || String(a.id).localeCompare(String(b.id));
+  const active = rows.filter(r => r.active === true).sort(order);
+  return active[0] || [...rows].sort(order).pop();
+}
+
+async function listVersions(entities, projectId, accountId) {
+  const rows = await entities.ProjectVersion.filter({ project_id: projectId, account_id: accountId }, 'version_number', 20);
+  return (Array.isArray(rows) ? rows : [])
+    .filter(v => v.project_id === projectId && v.account_id === accountId)
+    .map(v => ({ id: v.id, version_number: v.version_number ?? null, version_name: v.version_name ?? null }));
+}
+
 async function participant(entities, identity) {
   const user = await one(entities.User, { id: identity.user });
   const role = identity.role ?? 'user';
@@ -344,8 +362,10 @@ async function participant(entities, identity) {
 
 function scopeFor(pair) {
   return {
+    // SHARE-02K: sharing is PROJECT-level. The grant is keyed by project, owner
+    // account and recipient only; the version_id stored on a grant record is
+    // informational (the version active when sharing began) and never scopes access.
     project_id: pair.projectId,
-    version_id: pair.versionId,
     owner_account_id: pair.owner.account,
     // Dealer-account pairs are keyed by project/version/account; the sharing
     // dealer user is recorded on the grant, so any authorised seat sees one grant.
@@ -356,6 +376,7 @@ function scopeFor(pair) {
 }
 
 async function buildSummary(entities, pair, project, version, ownerAccount) {
+  const versions = await listVersions(entities, project.id, pair.owner.account);
   const savedDesign = version.design_state;
   const statusRows = project.project_status
     ? await entities.ProjectStatus.filter({ account_id: pair.owner.account, status_id: project.project_status })
@@ -389,6 +410,8 @@ async function buildSummary(entities, pair, project, version, ownerAccount) {
     active_version_id: version.id,
     version_number: version.version_number ?? null,
     version_name: version.version_name ?? null,
+    // SHARE-02K: every design version of the shared project, current and future.
+    versions,
     read_only: true,
   };
 }
@@ -434,11 +457,17 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     if (!body || !ALL_ACTIONS.has(body.action)) return denied();
     // Editing actions carry additional fields (session, fence, save_id, changes,
     // revision) beyond the original action/project_id pair.
+    // version_id selects WHICH version of the shared project an action targets;
+    // it never widens access: the version must belong to the exact project and
+    // owner account on every request.
     const allowedKeys = EDITING_ACTIONS.has(body.action)
-      ? ['action', 'project_id', 'session', 'fence', 'save_id', 'changes', 'revision']
+      ? ['action', 'project_id', 'version_id', 'session', 'fence', 'save_id', 'changes', 'revision']
       : body.action === 'activate_controlled_save'
         ? ['action', 'project_id', 'project_revision', 'version_revision']
-        : ['action', 'project_id'];
+        : (body.action === 'open' || body.action === 'read_shared' || body.action === 'controlled_save_status')
+          ? ['action', 'project_id', 'version_id']
+          : ['action', 'project_id'];
+    if (body.version_id !== undefined && (typeof body.version_id !== 'string' || !body.version_id)) return denied();
     if (Object.keys(body).some(key => !allowedKeys.includes(key))) return denied();
     const action = body.action;
     const entities = service();
@@ -461,7 +490,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           recipient_account_id: auth.recipient.account, active: true,
         }, '-created_date', 200);
         for (const g of Array.isArray(rows) ? rows : []) {
-          const key = `${g.project_id}:${g.version_id}`;
+          const key = g.project_id; // one share per project, however many legacy records
           if (registered.has(g.project_id) || seen.has(key) || g.active !== true ||
               g.owner_account_id !== auth.ownerAccount || g.recipient_user_id !== auth.recipient.user) continue;
           seen.add(key);
@@ -478,15 +507,14 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       for (const pair of recipientPairs) {
         const scope = scopeFor(pair);
         const pairGrants = await findGrants(entities, scope);
-        if (pairGrants.length !== 1) continue;
-        const grant = pairGrants[0];
-        if (grant.active !== true) continue;
+        const grant = canonicalGrant(pairGrants);
+        if (!grant || grant.active !== true) continue;
         if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) continue;
         const ownerAccount = await participant(entities, pair.owner);
         if (!ownerAccount) continue;
-        const project = await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account, active_version_id: pair.versionId });
-        if (!project) continue;
-        const version = await one(entities.ProjectVersion, { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account });
+        const project = await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account });
+        if (!project?.active_version_id) continue;
+        const version = await one(entities.ProjectVersion, { id: project.active_version_id, project_id: pair.projectId, account_id: pair.owner.account });
         if (!version) continue;
         const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
         if (!current) continue;
@@ -498,8 +526,15 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // All other actions require a project_id matching a pilot pair.
     const projectId = body.project_id;
     if (typeof projectId !== 'string' || !projectId) return denied();
-    const pair = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
-    if (!pair) return denied();
+    const resolvedPair = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
+    if (!resolvedPair) return denied();
+    // SHARE-02K: the version is NOT part of the share. The target version is the
+    // one requested (validated against this exact project and owner account by the
+    // reads below) or else the project's current active version.
+    const projectRow = await one(entities.Project, { id: resolvedPair.projectId, account_id: resolvedPair.owner.account });
+    const targetVersionId = body.version_id || projectRow?.active_version_id || null;
+    if (!projectRow || !targetVersionId) return denied();
+    const pair = { ...resolvedPair, versionId: targetVersionId };
     const scope = scopeFor(pair);
 
     const isOwnerAction = OWNER_ACTIONS.has(action);
@@ -524,8 +559,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     if (!actingAccount) return denied();
 
     const allGrants = await findGrants(entities, scope);
-    const grant = allGrants.length === 1 ? allGrants[0] : null;
-    const duplicateGrants = allGrants.length > 1;
+    const grant = canonicalGrant(allGrants);
+    const duplicateGrants = false; // legacy per-version records are one project-level share
 
     if (action === 'controlled_save_status') {
       if (pair.editable !== true || !await participant(entities, pair.recipient) ||
@@ -577,8 +612,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
       if (active) {
         if (!await participant(entities, pair.recipient)) return denied();
-        if (!await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account, active_version_id: pair.versionId })) return denied();
-        if (!await one(entities.ProjectVersion, { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account })) return denied();
+        if (!await one(entities.ProjectVersion, { id: projectRow.active_version_id, project_id: pair.projectId, account_id: pair.owner.account })) return denied();
       }
       if (!grant) {
         if (!active) return reply(200, { active: false });
@@ -589,7 +623,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           // Dealer-account share: the dealer's explicit grant creates the record.
           // Concurrent creates keep the earliest record and drop the later one.
           const created = await entities.ProjectSharePilotGrant.create({
-            ...scope, owner_user_id: pair.owner.user, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
+            ...scope, version_id: projectRow.active_version_id, owner_user_id: pair.owner.user, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
           });
           const all = await findGrants(entities, scope);
           const keep = [...all].sort((a, b) => String(a.created_date).localeCompare(String(b.created_date)) || String(a.id).localeCompare(String(b.id)))[0];
@@ -607,13 +641,27 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           { $set: { [pair.claimField]: true } }
         );
         if (claim?.updated !== 1) return reply(409, { error: 'GRANT_CHANGED' });
-        const created = await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null });
+        const created = await entities.ProjectSharePilotGrant.create({ ...scope, version_id: projectRow.active_version_id, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null });
         fireShareNotification({ pair, grantId: created?.id, generation: 0 });
         return reply(200, { active: true });
       }
       if (typeof grant.active !== 'boolean' || !Number.isSafeInteger(grant.generation) ||
           grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
       if (grant.active === active) return reply(200, { active });
+      if (!active) {
+        // Revocation covers the whole project: every active record (current and
+        // legacy per-version) is deactivated, each guarded by its own generation.
+        let allRevoked = true;
+        for (const row of allGrants.filter(r => r.active === true)) {
+          if (!Number.isSafeInteger(row.generation) || row.generation < 0 || row.generation >= Number.MAX_SAFE_INTEGER) { allRevoked = false; continue; }
+          const res = await entities.ProjectSharePilotGrant.updateMany(
+            { ...scope, id: row.id, generation: row.generation, active: true },
+            { $set: { active: false, generation: row.generation + 1 } },
+          );
+          if (res?.updated !== 1) allRevoked = false;
+        }
+        return allRevoked ? reply(200, { active: false }) : reply(409, { error: 'GRANT_CHANGED' });
+      }
       const updated = await entities.ProjectSharePilotGrant.updateMany(
         { ...scope, id: grant.id, generation: grant.generation, active: grant.active },
         { $set: { active, generation: grant.generation + 1 } },
@@ -774,8 +822,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
     const ownerAccount = await participant(entities, pair.owner);
     if (!ownerAccount) return denied();
-    const project = await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account, active_version_id: pair.versionId });
-    if (!project) return denied();
+    const project = projectRow;
+    // The requested version must belong to this exact project and owner account.
     const version = await one(entities.ProjectVersion, { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account });
     if (!version) return denied();
     const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });

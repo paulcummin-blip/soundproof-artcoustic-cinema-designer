@@ -25,6 +25,7 @@ import {
 } from "@/components/projects/projectEditSync";
 import {
   loadSharedSummaries,
+  setSharedViewVersion,
   isPilotRecipient,
   isPilotOwner,
   isPilotOwnerProject,
@@ -541,6 +542,7 @@ export default function ProjectsPage() {
       originatingAccountName: s.originating_account || null,
       versionNumber: s.version_number,
       versionName: s.version_name,
+      sharedVersionList: Array.isArray(s.versions) ? s.versions : null,
     }));
   }, [sharedProjects, pilotParticipant]);
 
@@ -1390,8 +1392,11 @@ export default function ProjectsPage() {
               // For shared projects, provide a single-item version list so the
               // OpenVersionDropdown shows the active version. Version switching
               // and creation are disabled (read-only).
+              // SHARE-02K: every design version of a shared project is available.
               const sharedVersions = isShared && p.active_version_id
-                ? [{ id: p.active_version_id, version_number: p.versionNumber, version_name: p.versionName }]
+                ? (p.sharedVersionList?.length
+                    ? p.sharedVersionList
+                    : [{ id: p.active_version_id, version_number: p.versionNumber, version_name: p.versionName }])
                 : null;
               // The Share control is shown only on the pilot owner's own pilot project card.
               const canShare = !isShared && isPilotOwnerProject(user, p.id, p.account_id);
@@ -1414,7 +1419,7 @@ export default function ProjectsPage() {
                 versions={isShared ? sharedVersions : versionsByProject[p.id]}
                 collisions={isShared ? [] : collisionsByProject[p.id]}
                 activeVersionId={p.active_version_id}
-                onSwitchVersion={isShared ? null : switchVersion}
+                onSwitchVersion={isShared ? (pid, vid) => setSharedViewVersion(pid, vid) : switchVersion}
                 onCreateVersion={isShared ? null : createVersion}
                 versionsLoading={isShared ? false : versionsLoading}
                 accountInteractive={isMasterAdmin}
