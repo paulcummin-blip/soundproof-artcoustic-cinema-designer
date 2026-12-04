@@ -75,9 +75,9 @@ function createStore() {
 }
 
 const PAIR = {
-  projectId: '6b0ff86fd92c4be615ed8710',
-  versionId: '6b0ff8d86845fe0870c707bb',
-  owner: { user: '6b08826467dcc0a46e0305e5', account: '6afec9e83b4359ee843e1b36', membership: '6b06e1a3961ff1a3933ccdbf' },
+  projectId: '6b0eaa28633190ecc40e3f2d',
+  versionId: '6b0eaa30e7b3ff56f149d0b6',
+  owner: { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' },
   recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
 };
 
@@ -96,9 +96,8 @@ function makeRequest(body) {
 
 async function setupStore(entities) {
   await entities.SystemConfig.create({ id: 'cfg-1', share_pilot_enabled: true, sharedEditingEnabled: true, share03_creation_claimed: true });
-  await entities.Account.create({ id: PAIR.owner.account, name: 'Cinema Rooms', status: 'active', soundproof_eligible: true, account_type: 'dealer', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: new Date(Date.now() + 86400000).toISOString() });
-  await entities.User.create({ id: PAIR.owner.user, role: 'user', account_id: PAIR.owner.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
-  await entities.AccountMembership.create({ id: PAIR.owner.membership, user_id: PAIR.owner.user, account_id: PAIR.owner.account, email: 'owner@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
+  await entities.Account.create({ id: PAIR.owner.account, name: 'Internal Test', status: 'active', soundproof_eligible: true, account_type: 'admin', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: new Date(Date.now() + 86400000).toISOString() });
+  await entities.User.create({ id: PAIR.owner.user, role: 'admin', account_id: PAIR.owner.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
   await entities.Account.create({ id: PAIR.recipient.account, name: 'Artcoustic', status: 'active', soundproof_eligible: true, account_type: 'dealer', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: new Date(Date.now() + 86400000).toISOString() });
   await entities.User.create({ id: PAIR.recipient.user, role: 'user', account_id: PAIR.recipient.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
   await entities.AccountMembership.create({ id: PAIR.recipient.membership, user_id: PAIR.recipient.user, account_id: PAIR.recipient.account, email: 'recip@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });

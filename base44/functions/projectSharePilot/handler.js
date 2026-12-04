@@ -8,13 +8,13 @@ import { establishOutcome } from './pendingOutcome.mjs';
 // pair, then enforces the same participant / account / project / version /
 // grant / service-role / read-only restrictions per pair.
 //
-// Pair 0 (SHARE-01): the existing internal pilot pair. Retained unchanged.
+// Pair 0: the administrator-owned disposable test project and Paul as a normal user.
 // Pair 1 (SHARE-03): Cinema Rooms → paul@artcoustic.com.
 const PILOT_PAIRS = [
   {
-    projectId: '6b0ff86fd92c4be615ed8710',
-    versionId: '6b0ff8d86845fe0870c707bb',
-    owner: { user: '6b08826467dcc0a46e0305e5', account: '6afec9e83b4359ee843e1b36', membership: '6b06e1a3961ff1a3933ccdbf' },
+    projectId: '6b0eaa28633190ecc40e3f2d',
+    versionId: '6b0eaa30e7b3ff56f149d0b6',
+    owner: { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' },
     recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
   },
   {
@@ -259,12 +259,17 @@ async function findGrants(entities, scope) {
 
 async function participant(entities, identity) {
   const user = await one(entities.User, { id: identity.user });
-  if (user?.role !== 'user' || user.account_id !== identity.account || user.is_verified !== true ||
-      user.disabled === true || user.soundproof_access_enabled !== true) return null;
-  const seat = await one(entities.AccountMembership, { user_id: identity.user, account_id: identity.account });
-  if (seat?.id !== identity.membership || seat.status !== 'active' || seat.access_level !== 'FULL_ACCESS') return null;
+  const role = identity.role ?? 'user';
+  if (user?.role !== role || user.account_id !== identity.account || user.is_verified !== true ||
+      user.disabled === true) return null;
+  if (role === 'user') {
+    if (user.soundproof_access_enabled !== true) return null;
+    const seat = await one(entities.AccountMembership, { user_id: identity.user, account_id: identity.account });
+    if (seat?.id !== identity.membership || seat.status !== 'active' || seat.access_level !== 'FULL_ACCESS') return null;
+  }
   const account = await one(entities.Account, { id: identity.account });
-  if (account?.status !== 'active' || account.soundproof_eligible !== true) return null;
+  if (account?.status !== 'active' || account.soundproof_eligible !== true ||
+      (role === 'admin' && account.account_type !== 'admin')) return null;
   const expiry = account.soundproof_access_expires_at;
   return expiry == null || Date.parse(expiry) > Date.now() ? account : null;
 }
@@ -349,7 +354,6 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
   try {
     const session = await authenticate();
     if (!session) return reply(401, { error: 'SIGN_IN_REQUIRED' });
-    if (session.role !== 'user') return denied();
 
     const body = await request.json().catch(() => null);
     if (!body || !ALL_ACTIONS.has(body.action)) return denied();
@@ -367,7 +371,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // LIST — recipient action. Returns all active shared projects for the
     // session user across all pilot pairs where they are the recipient.
     if (action === 'list') {
-      if (body.project_id !== undefined) return denied();
+      if (session.role !== 'user' || body.project_id !== undefined) return denied();
       const recipientPairs = PILOT_PAIRS.filter(p => p.recipient.user === session.id);
       if (recipientPairs.length === 0) return denied();
       const recipientAccount = await participant(entities, recipientPairs[0].recipient);
@@ -414,6 +418,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (session.id !== identity.user) return denied();
     }
 
+    if (session.role !== (identity.role ?? 'user')) return denied();
     const actingAccount = await participant(entities, identity);
     if (!actingAccount) return denied();
 
@@ -572,7 +577,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         // acquire can proceed. The caller must confirm no write is in flight.
         // Nothing to recover: never clear a live holder through this action.
         if (!currentGrant.pending) return reply(200, { recovered: false, nothing_to_recover: true });
-        if (currentGrant.pending.actor !== actor && session.role !== 'admin') return denied();
+        if (currentGrant.pending.actor !== actor) return denied();
         // The pending actor is not trusted to report the outcome: the persisted
         // records must prove it. Uncertain outcomes stay blocked.
         const outcome = await establishOutcome(currentGrant.pending, outcomeReaders(entities));

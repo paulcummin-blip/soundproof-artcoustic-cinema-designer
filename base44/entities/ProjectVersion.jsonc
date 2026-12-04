@@ -176,7 +176,7 @@
         },
         {
           "data.project_id": {
-            "$ne": "6b0ff86fd92c4be615ed8710"
+            "$ne": "6b0eaa28633190ecc40e3f2d"
           }
         }
       ]

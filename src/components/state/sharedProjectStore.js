@@ -18,8 +18,8 @@ import { base44 } from "@/api/base44Client";
 // SHARE-01 internal pilot; pair 1 is SHARE-03 (Cinema Rooms → Paul).
 const PILOT_PAIRS = [
   {
-    projectId: "6b0ff86fd92c4be615ed8710",
-    owner: { user: "6b08826467dcc0a46e0305e5", account: "6afec9e83b4359ee843e1b36" },
+    projectId: "6b0eaa28633190ecc40e3f2d",
+    owner: { user: "6a1166c68ddc81e5ea2cdf6c", account: "6a2690efdfb8492ee7facc01" },
     recipient: { user: "6a830b2bf5c2a90e258e4ba5", account: "6a82f6d2eab0f206c223f012" },
   },
   {

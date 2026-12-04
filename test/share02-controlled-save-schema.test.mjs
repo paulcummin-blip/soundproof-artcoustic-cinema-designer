@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const pilotId = '6b0ff86fd92c4be615ed8710';
+const pilotId = '6b0eaa28633190ecc40e3f2d';
 const sameAccount = { role: 'user', data: { account_id: 'dealer', access_level: 'FULL_ACCESS', soundproof_access_enabled: true } };
 const outsider = { ...sameAccount, data: { ...sameAccount.data, account_id: 'other' } };
 const admin = { role: 'admin' };
