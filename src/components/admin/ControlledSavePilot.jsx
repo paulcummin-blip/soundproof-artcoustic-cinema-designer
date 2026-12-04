@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 // Administrator cutover panel. It reads controlled-save status and activates
 // controlled save for an authorised pilot project. It can never share a
 // project: sharing and consent belong to the dealer who owns the project.
-const DEFAULT_PROJECT_ID = "6b0eaa28633190ecc40e3f2d";
+const DEFAULT_PROJECT_ID = "6b12c45c7f5ab82cda166a8b";
 
 export default function ControlledSavePilot() {
   const [projectId, setProjectId] = useState(DEFAULT_PROJECT_ID);

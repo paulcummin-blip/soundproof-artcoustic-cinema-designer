@@ -712,7 +712,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           editing_enabled: editingPermitted && boundaryReady,
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
-          holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null,
+          holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label: h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer') } : null,
           pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null,
           active: currentGrant.active,
           fence: currentGrant.fence,
@@ -725,7 +725,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         if (result.status === 'ok') return reply(200, { acquired: true, fence: result.grant.fence, expiresAt: result.grant.holder?.expiresAt ?? null });
         if (result.status === 'in_use') {
           const h = currentGrant.holder;
-          return reply(409, { error: 'IN_USE', holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt } : null });
+          const label = h ? (h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer')) : null;
+          return reply(409, { error: 'IN_USE', holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label } : null });
         }
         if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED', pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null });
         return denied();

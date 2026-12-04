@@ -34,6 +34,7 @@ const RED_BORDER = "rgba(178,58,58,0.2)";
 
 function holderName(holderInfo, summary) {
   if (!holderInfo) return "Another editor";
+  if (holderInfo.label) return holderInfo.label;
   // The holder's actor is a user ID. We don't have a name lookup here, so
   // use the originating account name from the summary when available.
   const account = summary?.originating_account;
