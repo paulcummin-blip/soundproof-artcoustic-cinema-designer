@@ -212,6 +212,11 @@
       "nullable": true,
       "default": null,
       "description": "Per-user last-visit timestamp for the Education Library. Set to now when the user opens the Education page (markEducationVisited via base44.auth.updateMe). The sidebar compares this against the maximum EducationDocument.new_content_at among published documents to show the 'New' badge. Per-user, never associated with the dealer account or local browser storage; survives logout, reload and device switches. Never alters Education documents."
+    },
+    "share_push_notifications": {
+      "type": "boolean",
+      "nullable": true,
+      "description": "NOTIFY-01: the recipient's opt-in for Pushover notifications when a dealer shares a project. Missing or true = on; false = off. Set by the user via base44.auth.updateMe from their own account settings."
     }
   }
 }

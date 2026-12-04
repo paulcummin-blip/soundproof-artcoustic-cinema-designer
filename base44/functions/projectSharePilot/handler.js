@@ -357,7 +357,13 @@ export function parseSharedEditingFlag(value) {
 // saves can still be safely settled or recovered after editing is disabled.
 const EDITING_CREATION_ACTIONS = new Set(['acquire', 'renew', 'save']);
 
-export async function handlePilot(request, { enabled, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false }) {
+export async function handlePilot(request, { enabled, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false, notify = null }) {
+  // NOTIFY-01: fire-and-forget, called only after a grant has become active.
+  // It can never throw into, delay or reverse the sharing response.
+  const fireShareNotification = (args) => {
+    if (typeof notify !== 'function') return;
+    try { Promise.resolve(notify(args)).catch(() => {}); } catch { /* ignore */ }
+  };
   const denied = () => reply(403, { error: 'PILOT_DENIED' });
   if (enabled !== true) return reply(404, { error: 'PILOT_DISABLED' });
   if (request.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' });
@@ -505,7 +511,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           { $set: { [pair.claimField]: true } }
         );
         if (claim?.updated !== 1) return reply(409, { error: 'GRANT_CHANGED' });
-        await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null });
+        const created = await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null });
+        fireShareNotification({ pair, grantId: created?.id, generation: 0 });
         return reply(200, { active: true });
       }
       if (typeof grant.active !== 'boolean' || !Number.isSafeInteger(grant.generation) ||
@@ -515,6 +522,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         { ...scope, id: grant.id, generation: grant.generation, active: grant.active },
         { $set: { active, generation: grant.generation + 1 } },
       );
+      if (updated?.updated === 1 && active) fireShareNotification({ pair, grantId: grant.id, generation: grant.generation + 1 });
       return updated?.updated === 1 ? reply(200, { active }) : reply(409, { error: 'GRANT_CHANGED' });
     }
 

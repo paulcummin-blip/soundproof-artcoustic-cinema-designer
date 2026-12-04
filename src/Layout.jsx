@@ -61,6 +61,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { hasCapability, isStrictMasterAdmin, isRicherSoundsAdmin } from "@/lib/accountAccess";
 import { useEducationNewContent } from "@/components/education/useEducationNewContent";
 import InstallSoundProofDialog from "@/components/install/InstallSoundProofDialog";
+import ShareNotificationSettings from "@/components/account/ShareNotificationSettings";
+import { isPilotRecipient } from "@/components/state/sharedProjectStore";
 
 
 // Content-driven sidebar width for the Live RP22 Performance Summary panel.
@@ -564,6 +566,8 @@ export default function Layout({ children, currentPageName }) {
                 )}
               </div>
             )}
+
+            {isPilotRecipient(user) && <ShareNotificationSettings user={user} />}
 
             <div className="flex-1 overflow-y-auto min-h-0">
             <nav className="px-3 py-2">
