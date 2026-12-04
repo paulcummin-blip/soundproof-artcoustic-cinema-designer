@@ -1,4 +1,8 @@
 import { projectDesign } from './design.js';
+import {
+  PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, one, findGrants, canonicalGrant,
+  membershipIdFor, resolveDealerPair, participant, scopeFor,
+} from '../../shared/sharedProjectAuthority.js';
 import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
@@ -19,79 +23,8 @@ import { establishOutcome } from './pendingOutcome.mjs';
 // the dealer owner. James Ellaway (pair 1) is never editable.
 const ADMIN_CUTOVER = { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' };
 
-const PILOT_PAIRS = [
-  {
-    editable: true,
-    projectId: '6b0eaa28633190ecc40e3f2d',
-    versionId: '6b0eaa30e7b3ff56f149d0b6',
-    owner: { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' },
-    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
-  },
-  {
-    claimField: 'share03_creation_claimed',
-    projectId: '6b103e348fe13e01d3ceeb65',
-    versionId: '6b103e6fe85f530c041b642c',
-    owner: { user: '6b103d3c574489d675628ed6', account: '6afeca03dd5d3a51b1bf7d1b', membership: '6b10396782a1085403b7d33c' },
-    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
-  },
-  {
-    // SHARE-02K: Cinema Rooms "Artcoustic Collaboration Test". The only pair
-    // eligible for collaborative-editing acceptance; editing itself stays off
-    // until the server-side editing switch is enabled.
-    editable: true,
-    adminCutover: true,
-    claimField: 'share02k_creation_claimed',
-    projectId: '6b12c45c7f5ab82cda166a8b',
-    versionId: '6b12c4770d47da831e47f3bd',
-    owner: { user: '6b103d3c574489d675628ed6', account: '6afeca03dd5d3a51b1bf7d1b', membership: '6b10396782a1085403b7d33c' },
-    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
-  },
-];
-
-// SHARE-02K: account-level, read-only sharing authorisation. A dealer account
-// listed here may share ANY of its own eligible projects with the named
-// recipient without each project id being registered. Every request still
-// validates project ownership, dealer identity, the exact active version, the
-// recipient identity and the dealer's own explicit grant action. Collaborative
-// editing is NOT granted here: dynamic pairs are never editable; editing stays
-// restricted to the explicit `editable` entries in PILOT_PAIRS.
-const DEALER_SHARE_AUTHORISATIONS = [
-  {
-    // Cinema Rooms
-    ownerAccount: '6afeca03dd5d3a51b1bf7d1b',
-    dealerAccountId: '0e99c41e-713d-4497-af9c-14fb1fd9f719',
-    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
-  },
-];
-
-async function membershipIdFor(entities, userId, accountId) {
-  const seat = await one(entities.AccountMembership, { user_id: userId, account_id: accountId });
-  return seat?.id ?? null;
-}
-
-// Resolve a read-only pair for a project owned by an authorised dealer account.
-// Returns null (denied) for any project, account, dealer identity or session
-// that does not match. The grant itself is never created here.
-async function resolveDealerPair(entities, session, projectId) {
-  const project = await one(entities.Project, { id: projectId });
-  const auth = project && DEALER_SHARE_AUTHORISATIONS.find(a => a.ownerAccount === project.account_id);
-  if (!auth || !project.active_version_id || project.dealer_account_id !== auth.dealerAccountId) return null;
-  const base = { dynamic: true, editable: false, projectId, recipient: auth.recipient };
-  if (session.id === auth.recipient.user) {
-    // Recipient side: the owner and version come from the dealer's own grant.
-    const rows = await findGrants(entities, {
-      project_id: projectId, owner_account_id: auth.ownerAccount,
-      recipient_user_id: auth.recipient.user, recipient_account_id: auth.recipient.account,
-    });
-    const g = rows.find(r => r.active === true) || rows[0];
-    if (!g) return null;
-    const membership = await membershipIdFor(entities, g.owner_user_id, auth.ownerAccount);
-    return membership ? { ...base, versionId: project.active_version_id, owner: { user: g.owner_user_id, account: auth.ownerAccount, membership } } : null;
-  }
-  if (session.account_id !== auth.ownerAccount) return null;
-  const membership = await membershipIdFor(entities, session.id, auth.ownerAccount);
-  return membership ? { ...base, versionId: project.active_version_id, owner: { user: session.id, account: auth.ownerAccount, membership } } : null;
-}
+// PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, pair resolution, participant and grant
+// helpers live in shared/sharedProjectAuthority.js (SHARE-02Q1).
 
 const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);
 const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared']);
@@ -308,33 +241,7 @@ function outcomeReaders(entities) {
 
 const reply = (status, data) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
-async function one(entity, query) {
-  const rows = await entity.filter(query, '-created_date', 2);
-  return Array.isArray(rows) && rows.length === 1 &&
-    Object.entries(query).every(([key, value]) => rows[0][key] === value) ? rows[0] : null;
-}
-
-// Fetch all grant records matching a scope. Returns [] on error or no match.
-// Used by the grant/revoke path to detect duplicate grants from a concurrent
-// create race — one() returns null both for "no grant" and for "duplicate
-// grants", so the caller must distinguish those cases.
-async function findGrants(entities, scope) {
-  const rows = await entities.ProjectSharePilotGrant.filter(scope, '-created_date', 10);
-  return Array.isArray(rows) ? rows.filter(r =>
-    Object.entries(scope).every(([key, value]) => r[key] === value)
-  ) : [];
-}
-
-// A project may carry several legacy version-specific records (one per version
-// the dealer shared) as well as a single project-level record. They are one
-// share: the earliest ACTIVE record is canonical (it carries the editing lock);
-// with none active, the newest record is the one a re-share reactivates.
-export function canonicalGrant(rows) {
-  if (!Array.isArray(rows) || rows.length === 0) return null;
-  const order = (a, b) => String(a.created_date).localeCompare(String(b.created_date)) || String(a.id).localeCompare(String(b.id));
-  const active = rows.filter(r => r.active === true).sort(order);
-  return active[0] || [...rows].sort(order).pop();
-}
+export { canonicalGrant };
 
 async function listVersions(entities, projectId, accountId) {
   const rows = await entities.ProjectVersion.filter({ project_id: projectId, account_id: accountId }, 'version_number', 20);
@@ -343,37 +250,6 @@ async function listVersions(entities, projectId, accountId) {
     .map(v => ({ id: v.id, version_number: v.version_number ?? null, version_name: v.version_name ?? null }));
 }
 
-async function participant(entities, identity) {
-  const user = await one(entities.User, { id: identity.user });
-  const role = identity.role ?? 'user';
-  if (user?.role !== role || user.account_id !== identity.account || user.is_verified !== true ||
-      user.disabled === true) return null;
-  if (role === 'user') {
-    if (user.soundproof_access_enabled !== true) return null;
-    const seat = await one(entities.AccountMembership, { user_id: identity.user, account_id: identity.account });
-    if (seat?.id !== identity.membership || seat.status !== 'active' || seat.access_level !== 'FULL_ACCESS') return null;
-  }
-  const account = await one(entities.Account, { id: identity.account });
-  if (account?.status !== 'active' || account.soundproof_eligible !== true ||
-      (role === 'admin' && account.account_type !== 'admin')) return null;
-  const expiry = account.soundproof_access_expires_at;
-  return expiry == null || Date.parse(expiry) > Date.now() ? account : null;
-}
-
-function scopeFor(pair) {
-  return {
-    // SHARE-02K: sharing is PROJECT-level. The grant is keyed by project, owner
-    // account and recipient only; the version_id stored on a grant record is
-    // informational (the version active when sharing began) and never scopes access.
-    project_id: pair.projectId,
-    owner_account_id: pair.owner.account,
-    // Dealer-account pairs are keyed by project/version/account; the sharing
-    // dealer user is recorded on the grant, so any authorised seat sees one grant.
-    ...(pair.dynamic ? {} : { owner_user_id: pair.owner.user }),
-    recipient_account_id: pair.recipient.account,
-    recipient_user_id: pair.recipient.user,
-  };
-}
 
 async function buildSummary(entities, pair, project, version, ownerAccount) {
   const versions = await listVersions(entities, project.id, pair.owner.account);

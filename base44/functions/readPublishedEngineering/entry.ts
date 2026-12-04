@@ -8,6 +8,9 @@ import {
   cleanPublicationForResponse,
 } from '../../shared/publishedEngineeringAuthority.js';
 import { auditEngineeringPublication } from '../../shared/publicationGateAuthority.js';
+import { authoriseSharedEngineeringRead } from '../../shared/sharedProjectAuthority.js';
+import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
+import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEvidence.js';
 
 /**
  * readPublishedEngineering
@@ -67,14 +70,27 @@ export default async function(req) {
     // Load + verify ownership
     let version;
     let project;
+    let sharedRead = false;
     try {
       ({ project, version } = await loadOwnedProjectVersion(
         service, projectId, versionId, access,
       ));
     } catch (err) {
       const code = err?.code || 'OWNERSHIP_FAILED';
-      const status = code === 'FORBIDDEN' ? 403 : code === 'PROJECT_NOT_FOUND' || code === 'VERSION_NOT_FOUND' ? 404 : 500;
-      return Response.json({ error: code }, { status });
+      // SHARE-02Q1: a non-owner may read only through the project-level sharing
+      // authority (active grant, exact project/version/owner account).
+      if (code === 'FORBIDDEN' && (await readSharePilotEnabled(service.entities))) {
+        const shared = await authoriseSharedEngineeringRead(service.entities, sessionUser, projectId, versionId);
+        if (shared) {
+          project = shared.project;
+          version = shared.version;
+          sharedRead = true;
+        }
+      }
+      if (!sharedRead) {
+        const status = code === 'FORBIDDEN' ? 403 : code === 'PROJECT_NOT_FOUND' || code === 'VERSION_NOT_FOUND' ? 404 : 500;
+        return Response.json({ error: code }, { status });
+      }
     }
 
     // Resolve the fingerprint: explicit > version pointer
@@ -107,6 +123,9 @@ export default async function(req) {
 
     // Load the cache record and find the publication
     const cacheRecord = await loadCacheRecord(service, projectId, versionId);
+    if (sharedRead && !cacheMatchesSharedIdentity(cacheRecord, project, version)) {
+      return Response.json({ error: 'EVIDENCE_CONFLICT' }, { status: 409 });
+    }
     const publication = findPublication(cacheRecord, fingerprint);
 
     if (!publication) {
