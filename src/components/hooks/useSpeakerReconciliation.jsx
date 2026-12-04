@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { debug } from "@/components/utils/consolePolyfill";
 import { safeGroup, safeTable } from "@/components/utils/safeLog";
 import { safeCanon, mergePreserveOverheads, speakersEqual } from "@/components/room/utils/speakerHelpers";
-import { DOLBY_PRESETS, seedSpeakersFromPreset, getTargetOverheadIds, ensureAtmosOverheads } from "@/components/room/utils/dolbyHelpers";
+import { DOLBY_PRESETS, seedSpeakersFromPreset, getTargetOverheadIds, ensureAtmosOverheads, resolveInheritedOverheadModel } from "@/components/room/utils/dolbyHelpers";
 
 /**
  * Reconciles placed speakers with the current Dolby preset.
@@ -427,7 +427,19 @@ export function useSpeakerReconciliation({
               // establishes the role and its location only. The overhead
               // control's model is installed only by the user's own selection.
               if (globalThis.__B44_LOGS) debug(`[Speakers] Creating new overhead: ${canonId} (Not Selected)`);
-              nextOverheads.push({ ...seeded, model: undefined, draggable: true });
+              nextOverheads.push({
+                ...seeded,
+                model: resolveInheritedOverheadModel(canonId, {
+                  overheadGlobalModel: _overheadGlobalModel,
+                  overheadFrontOverride: _overheadFrontOverride,
+                  overheadMidOverride: _overheadMidOverride,
+                  overheadRearOverride: _overheadRearOverride,
+                  useFrontGlobal: _useFrontGlobal,
+                  useMidGlobal: _useMidGlobal,
+                  useRearGlobal: _useRearGlobal
+                }),
+                draggable: true
+              });
             } else {
               if (globalThis.__B44_LOGS) debug(`[Speakers] WARNING: Target overhead ${canonId} not found in seeded speakers!`);
             }

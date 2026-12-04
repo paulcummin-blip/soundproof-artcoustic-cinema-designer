@@ -30,6 +30,8 @@ import { getSpeakerModelMeta, getModelsByCategoryOrdered, normaliseModelKey } fr
 import RP22LabelledLevelPill from '@/components/ui/RP22LabelledLevelPill';
 import { timeNowMs } from "@/components/utils/timeNow";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
+import { useSurroundModelInheritance } from "@/components/room/placement/useSurroundModelInheritance";
+import { getTargetOverheadIds, resolveInheritedOverheadModel } from "@/components/room/utils/dolbyHelpers";
 import { getMlpSeat } from "@/components/utils/spl/centralSplEngine";
 import SurroundSplStrip from '@/components/speakers/SurroundSplStrip';
 import LCRPanel from './LCRPanel';
@@ -850,6 +852,36 @@ function SpeakerPlacementImpl(props) {
     ]
   );
 
+  // SPEAKER-01: user-driven layout changes hand newly required surround / overhead
+  // roles the existing Surround Model (All) / Overhead Model (All) immediately.
+  const layoutIntentRef = React.useRef(false);
+  const markLayoutIntent = React.useCallback(() => {
+    layoutIntentRef.current = true;
+    setTimeout(() => { layoutIntentRef.current = false; }, 2000);
+  }, []);
+  const placeInheritedSurrounds = React.useCallback((list, modelKey) => {
+    lastSurroundResetSigRef.current = null; // new roles must be positioned even for identical inputs
+    return resetSurroundPositions(effectivePreset, mlpPoint, dimsSafe, list, modelKey);
+  }, [resetSurroundPositions, effectivePreset, mlpPoint, dimsSafe]);
+  const overheadInheritParams = {
+    overheadGlobalModel, overheadFrontOverride, overheadMidOverride, overheadRearOverride,
+    useFrontGlobal, useMidGlobal, useRearGlobal,
+  };
+  useSurroundModelInheritance({
+    allowedRoles,
+    layout: effectivePreset,
+    enabled: !!appState?.isHydrated && !disabled && !!mlpPoint,
+    intentRef: layoutIntentRef,
+    setSpeakers,
+    speakers: placedSpeakers,
+    config: surroundConfig,
+    fallbackModel: appState?.globalSurroundModel,
+    place: placeInheritedSurrounds,
+    canon: getCanonicalRole,
+    overheadTargets: getTargetOverheadIds(String(effectivePreset || "").split(" ")[0].split("_")[0]),
+    overheadModelFor: (role) => resolveInheritedOverheadModel(role, overheadInheritParams) || null,
+  });
+
   // [B44] Central surround hydration (the ONLY place resetSurroundPositions is called)
   useEffect(() => {
     if (!needsSurroundResetRef.current) return;
@@ -1410,7 +1442,7 @@ function SpeakerPlacementImpl(props) {
         <Label htmlFor="system-config" className="text-[#1B1A1A] font-bold text-base block">System Configuration</Label>
         <Select 
           value={effectivePreset} 
-          onValueChange={(v) => { if (setDolbyConfig) setDolbyConfig(v); if (onDolbyPresetChange) onDolbyPresetChange(v); if (props.onImmediateDolbyUpdate) props.onImmediateDolbyUpdate(v); }}
+          onValueChange={(v) => { markLayoutIntent(); if (setDolbyConfig) setDolbyConfig(v); if (onDolbyPresetChange) onDolbyPresetChange(v); if (props.onImmediateDolbyUpdate) props.onImmediateDolbyUpdate(v); }}
           disabled={disabled}
         >
           <SelectTrigger id="system-config" className="w-full h-10 px-3 py-2 mt-1 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
@@ -1445,7 +1477,7 @@ function SpeakerPlacementImpl(props) {
       {is7ChannelBed && (
         <SevenLayoutSwitcher
           layout={sevenBedLayoutType}
-          onLayoutChange={onSevenBedLayoutTypeChange}
+          onLayoutChange={(v) => { markLayoutIntent(); if (onSevenBedLayoutTypeChange) onSevenBedLayoutTypeChange(v); }}
           disabled={disabled}
         />
       )}
@@ -1484,6 +1516,7 @@ function SpeakerPlacementImpl(props) {
                 checked={useWides} 
                 onCheckedChange={(v) => {
                   if (onSevenBedLayoutTypeChange) {
+                    markLayoutIntent();
                     onSevenBedLayoutTypeChange(v ? "wides" : "rears");
                   }
                 }}

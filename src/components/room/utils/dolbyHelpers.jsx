@@ -131,6 +131,30 @@ export function seedSpeakersFromPreset({ preset, roomDimensions, listeningArea =
   return seeded;
 }
 
+const __isOverheadModel = (m) => { const t = String(m ?? '').trim().toLowerCase(); return !!t && t !== 'off' && t !== 'none'; };
+
+/**
+ * SPEAKER-01: the model a newly introduced overhead role inherits from the
+ * Overhead Model (All) or its zone override. Returns undefined when no valid
+ * model is selected (the legitimate Not Selected state).
+ */
+export function resolveInheritedOverheadModel(role, {
+  overheadGlobalModel = null,
+  overheadFrontOverride = null,
+  overheadMidOverride = null,
+  overheadRearOverride = null,
+  useFrontGlobal = true,
+  useMidGlobal = true,
+  useRearGlobal = true,
+} = {}) {
+  const r = String(role || '').toUpperCase();
+  let chosen = overheadGlobalModel;
+  if (['TFL', 'TFR', 'TFC'].includes(r)) chosen = useFrontGlobal ? overheadGlobalModel : (overheadFrontOverride || overheadGlobalModel);
+  else if (['TL', 'TR', 'TML', 'TMR'].includes(r)) chosen = useMidGlobal ? overheadGlobalModel : (overheadMidOverride || overheadGlobalModel);
+  else if (['TBL', 'TBR', 'TBC', 'TRL', 'TRR', 'TRC'].includes(r)) chosen = useRearGlobal ? overheadGlobalModel : (overheadRearOverride || overheadGlobalModel);
+  return __isOverheadModel(chosen) ? chosen : undefined;
+}
+
 export function ensureAtmosOverheads({
   placedSpeakers,
   dolbyPreset,
@@ -213,7 +237,13 @@ export function ensureAtmosOverheads({
 
     const seededSpk = seededOverheadsByRole.get(canonId);
     if (seededSpk) {
-      nextOverheads.push(seededSpk);
+      // SPEAKER-01: a newly introduced overhead inherits the Overhead Model (All)
+      // when one is selected; otherwise it stays Not Selected.
+      const inherited = resolveInheritedOverheadModel(canonId, {
+        overheadGlobalModel, overheadFrontOverride, overheadMidOverride, overheadRearOverride,
+        useFrontGlobal, useMidGlobal, useRearGlobal,
+      });
+      nextOverheads.push(inherited ? { ...seededSpk, model: inherited } : seededSpk);
     }
   }
 

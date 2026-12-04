@@ -185,9 +185,11 @@ test('format changes introduce no automatically assigned models', () => {
     /const ensureFinal = \(role\) => \{[\s\S]*?model: undefined/.test(RECON_SRC),
     'a finally ensured role must be created Not Selected',
   );
+  // SPEAKER-01: a new overhead inherits the selected Overhead Model (All) only;
+  // with none selected, resolveInheritedOverheadModel yields undefined (Not Selected).
   assert.ok(
-    /nextOverheads\.push\(\{ \.\.\.seeded, model: undefined, draggable: true \}\)/.test(RECON_SRC),
-    'a newly introduced overhead role must be created Not Selected',
+    /model: resolveInheritedOverheadModel\(canonId,/.test(RECON_SRC),
+    'a newly introduced overhead role inherits only the selected Overhead Model (All)',
   );
 
   // The rear-speaker safety pass no longer installs the selected surround model.

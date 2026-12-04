@@ -11,6 +11,7 @@ export const CLIENT_FAILURES = Object.freeze({
  UI_UNRESPONSIVE: 'The foreground application was unresponsive for at least ten seconds.',
  PROJECT_LOAD_FAILED: 'The selected project could not be loaded.',
  PROJECT_LOAD_STALLED: 'The project opening process stopped making progress.',
+ SPEAKER_ROLE_MISSING: 'A required speaker role was missing after a configuration change although a global model was selected.',
  SUBWOOFER_LAYOUT_APPLICATION_FAILED: 'The selected subwoofer layout did not apply as expected.',
  DESIGN_SAVE_FAILED: 'A measured design save failed.',
  DESIGN_SAVE_UNRESOLVED: 'A measured design save has an uncertain persistence outcome.',
