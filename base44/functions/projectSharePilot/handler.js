@@ -25,7 +25,7 @@ const PILOT_PAIRS = [
   },
 ];
 
-const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'activate_controlled_save']);
+const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);
 const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared']);
 const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
 const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS, ...EDITING_ACTIONS]);
@@ -425,6 +425,29 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     const allGrants = await findGrants(entities, scope);
     const grant = allGrants.length === 1 ? allGrants[0] : null;
     const duplicateGrants = allGrants.length > 1;
+
+    if (action === 'controlled_save_status') {
+      if (pair !== PILOT_PAIRS[0] || !await participant(entities, pair.recipient)) return denied();
+      const records = await readEditingRecords(entities, pair);
+      const { project, version } = records;
+      if (!project || !version || duplicateGrants) return reply(409, { error: 'CUTOVER_SCOPE_CHANGED' });
+      const ready = controlledEditingReady(records);
+      return reply(200, {
+        project_name: project.name,
+        version_name: version.version_name,
+        sharing_active: grant?.active === true,
+        project_controlled: project.controlled_save === true,
+        version_controlled: version.controlled_save === true,
+        controlled_save_ready: ready,
+        project_revision: project.updated_date,
+        version_revision: version.updated_date,
+        cutover_enabled: controlledSaveCutoverEnabled === true,
+        editing_enabled: sharedEditingEnabled === true,
+        can_activate: !ready && controlledSaveCutoverEnabled === true && sharedEditingEnabled === false &&
+          !!grant && !grant.holder && !grant.pending &&
+          isSaveRevision(project.updated_date) && isSaveRevision(version.updated_date),
+      });
+    }
 
     if (action === 'activate_controlled_save') {
       if (pair !== PILOT_PAIRS[0] || controlledSaveCutoverEnabled !== true || sharedEditingEnabled !== false ||
