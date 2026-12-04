@@ -9,6 +9,7 @@ import AdminAccountBanner from "@/components/projects/AdminAccountBanner";
 import ProjectAssetsSection from "@/components/projectAssets/ProjectAssetsSection";
 import ShareControl from "@/components/projects/ShareControl";
 import SharedProjectBadge from "@/components/projects/SharedProjectBadge";
+import DealerOriginBanner from "@/components/projects/DealerOriginBanner";
 import ProjectEditingStatusNotice from "@/components/projects/ProjectEditingStatusNotice";
 
 // Refined prototype card — lighter, calmer, more architectural.
@@ -186,6 +187,7 @@ export default function ProjectCardPrototype({
   // dealer name from the grant-authorised list action. canShare is true only
   // for the pilot owner's own pilot project card, enabling the Share control.
   isSharedRecipient = false,
+  viewerIsPilotRecipient = false,
   originatingAccountName = null,
   canShare = false,
   // SHARE-02C: 'owner' | 'recipient' | null — the participant currently holding
@@ -278,7 +280,10 @@ export default function ProjectCardPrototype({
       {/* Admin-only account ownership banner — above the project title.
           Master Admin only sees the clickable account filter; every other
           admin and all dealers see the static label. */}
-      {isAdmin && (
+      {(isSharedRecipient || viewerIsPilotRecipient) && (
+        <DealerOriginBanner shared={isSharedRecipient} dealerName={originatingAccountName} />
+      )}
+      {isAdmin && !isSharedRecipient && !viewerIsPilotRecipient && (
         <AdminAccountBanner
           accountId={p.account_id}
           account={p.account}
@@ -600,7 +605,7 @@ export default function ProjectCardPrototype({
             </button>
           </div>
           ) : (
-            <SharedProjectBadge originatingAccount={originatingAccountName} />
+            <SharedProjectBadge />
           )}
 
           {/* SHARE-01: Share with Artcoustic control (owner's pilot project only).

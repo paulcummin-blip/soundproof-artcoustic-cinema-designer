@@ -180,6 +180,7 @@ export default function ProjectsPage() {
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
   const [sortKey, setSortKey] = useState("recent");
+  const [dealerFilter, setDealerFilter] = useState("all");
   const [manageOpen, setManageOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   // SHARE-01 project-source filter: "all" = owned + shared, "my" = owned only,
@@ -582,14 +583,27 @@ export default function ProjectsPage() {
       items = items.filter((p) => matchesStatus(p, statusFilter));
     }
 
-    // search — project name only (case-insensitive, partial, trimmed)
+    // SHARE-06 dealer filter — verified pilot recipient only; shared items only.
+    if (isPilotRecipient(user) && dealerFilter !== "all") {
+      items = items.filter((p) => p.isSharedRecipient && p.originatingAccountName === dealerFilter);
+    }
+
+    // search — project name only (case-insensitive, partial, trimmed).
+    // SHARE-06: the verified pilot recipient also matches client, reference and dealer.
     const term = (q || "").trim();
     if (term) {
-      items = items.filter((p) => safeContains(p.name, term));
+      items = isPilotRecipient(user)
+        ? items.filter((p) => [p.name, p.client, p.project_reference, p.originatingAccountName]
+            .some((v) => safeContains(v, term)))
+        : items.filter((p) => safeContains(p.name, term));
     }
 
     // sort
-    if (sortKey === "client") {
+    if (sortKey === "dealer_az" || sortKey === "dealer_za") {
+      const dir = sortKey === "dealer_az" ? 1 : -1;
+      items.sort((a, b) => dir * (a.originatingAccountName || "").localeCompare(b.originatingAccountName || "")
+        || (a.name || "").localeCompare(b.name || ""));
+    } else if (sortKey === "client") {
       items.sort((a, b) => (a.client || "").localeCompare(b.client || ""));
     } else if (sortKey === "project_az") {
       items.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -600,7 +614,14 @@ export default function ProjectsPage() {
     }
 
     return items;
-  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived, grantVersion]);
+  }, [projects, sharedMapped, q, statusFilter, sortKey, selectedAccountId, sourceFilter, showArchived, grantVersion, dealerFilter, user?.id]);
+
+  // SHARE-06: dealer options come only from projects actually shared with the recipient.
+  const dealerOptions = useMemo(
+    () => [...new Set(sharedMapped.map((s) => s.originatingAccountName).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b)),
+    [sharedMapped],
+  );
 
   // Count projects per status_id (for archive-in-use warnings)
   const statusUsageCounts = useMemo(() => {
@@ -1092,7 +1113,7 @@ export default function ProjectsPage() {
       {/* Controls */}
       <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
         <input
-          placeholder="Search project name…"
+          placeholder={pilotParticipant && isPilotRecipient(user) ? "Search project, client or dealer..." : "Search project name…"}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           style={{
@@ -1139,6 +1160,28 @@ export default function ProjectsPage() {
           )}
         </select>
 
+        {isPilotRecipient(user) && (
+          <select
+            value={dealerFilter}
+            onChange={(e) => setDealerFilter(e.target.value)}
+            aria-label="Filter by dealer"
+            style={{
+              padding: "12px 14px",
+              borderRadius: 10,
+              border: `1px solid ${BRAND.border}`,
+              background: BRAND.card,
+              fontSize: 14,
+              color: BRAND.text,
+              minWidth: 160,
+            }}
+          >
+            <option value="all">All dealers</option>
+            {dealerOptions.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        )}
+
         <button
           type="button"
           onClick={() => setManageOpen(true)}
@@ -1178,6 +1221,8 @@ export default function ProjectsPage() {
           <option value="client">Client A–Z</option>
           <option value="project_az">Project A–Z</option>
           <option value="project_za">Project Z–A</option>
+          {isPilotRecipient(user) && <option value="dealer_az">Dealer A–Z</option>}
+          {isPilotRecipient(user) && <option value="dealer_za">Dealer Z–A</option>}
         </select>
 
         <button
@@ -1375,6 +1420,7 @@ export default function ProjectsPage() {
                 }
                 createdByName={p.createdByName}
                 isSharedRecipient={isShared}
+                viewerIsPilotRecipient={isPilotRecipient(user)}
                 originatingAccountName={p.originatingAccountName}
                 canShare={canShare}
                 editingHolder={isShared || canShare ? getProjectEditingHolder(p.id) : null}
