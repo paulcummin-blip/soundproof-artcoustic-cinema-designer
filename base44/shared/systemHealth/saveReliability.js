@@ -16,7 +16,7 @@ export function validSaveSample(sample) {
     bounded(sample.elapsed_ms, 3600000) && bounded(sample.retry_count, 100) && bounded(sample.reconciliation_count, 100);
 }
 
-export async function recordSaveSamples(entity, samples, authorize, now = Date.now()) {
+export async function recordSaveSamples(entity, samples, authorize, now = Date.now(), actorId = null) {
   const owners = new Map();
   const seen = new Set();
   const records = [];
@@ -33,6 +33,7 @@ export async function recordSaveSamples(entity, samples, authorize, now = Date.n
     records.push({
       operation_id: sample.operation_id,
       operation_type: 'design_save',
+      ...(actorId ? { initiated_by: actorId } : {}),
       account_id: account,
       project_id: sample.project_id,
       version_id: sample.version_id,

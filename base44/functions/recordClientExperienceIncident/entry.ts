@@ -1,3 +1,4 @@
+import { collaborativeTelemetryAccount } from '../../shared/systemHealth/collaborativeTelemetryScope.js';
 import { authIncidentAccount, safeAuthCorrelation } from '../../shared/systemHealth/authIncident.js';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.54';
 import {loadOwnedProject, loadOwnedProjectVersion} from '../../shared/publishedEngineeringRead.js';
@@ -24,10 +25,16 @@ export default async function(req) {
     accountId=owned.projectAccountId || accountId;
     versionId ||= owned.project.active_version_id || null;
    } catch(error) {
-    if(error.code==='FORBIDDEN')return Response.json({error:'FORBIDDEN'},{status:403});
+    if(error.code==='FORBIDDEN') {
+     const collaborativeAccount = ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED'].includes(code)
+      ? await collaborativeTelemetryAccount(base44.asServiceRole.entities,user,projectId,versionId) : null;
+     if(!collaborativeAccount) return Response.json({error:'FORBIDDEN'},{status:403});
+     accountId=collaborativeAccount;
+    } else {
     // Record a failed project read for the authenticated account, without
     // claiming an unverified project belongs to it or disclosing its identity.
     projectId=null;versionId=null;
+    }
    }
   }
   const authenticationFailure=code==='AUTHENTICATION_CONTEXT_FAILED';

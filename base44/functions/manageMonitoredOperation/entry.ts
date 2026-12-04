@@ -1,3 +1,4 @@
+import { collaborativeTelemetryAccount } from '../../shared/systemHealth/collaborativeTelemetryScope.js';
 import { recordSaveSamples } from '../../shared/systemHealth/saveReliability.js';
 import { handleReportUpload } from '../../shared/reportUploadRecovery.js';
 import {loadOwnedProject,loadOwnedProjectVersion} from "../../shared/publishedEngineeringRead.js";
@@ -53,10 +54,11 @@ export default async function(req) {
         try {
           const owned = await loadOwnedProjectVersion(service, projectId, versionId, access);
           return owned.projectAccountId;
-        } catch {
-          return null;
+        } catch (error) {
+          if (error?.code !== "FORBIDDEN") return null;
+          return collaborativeTelemetryAccount(service.entities, user, projectId, versionId);
         }
-      });
+      }, Date.now(), user.id);
       return Response.json({ recorded });
     }
 

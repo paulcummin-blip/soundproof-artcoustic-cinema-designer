@@ -344,10 +344,6 @@ export default function Stage1LayoutCards({
   const handleConfirmApply = (option) => {
     setApplyError(null);
     if (!option?.ready) return;
-    if (typeof commitInstances !== "function") {
-      setApplyError("Subwoofer instances are not ready.");
-      return;
-    }
     const products = [...new Set([frontSubsCfg?.model, rearSubsCfg?.model].filter(Boolean))];
     const scope = {
       projectId, versionId,
@@ -359,6 +355,11 @@ export default function Stage1LayoutCards({
       if (!products.length) return;
       recordSubwooferLayoutOutcome(scope, inspectLayoutApplication(option.quantity, generated, [], reason), error);
     };
+    if (typeof commitInstances !== "function") {
+      recordFailure("commit_unavailable");
+      setApplyError("Subwoofer instances are not ready.");
+      return;
+    }
     const coords = sourcesFromOption(option);
     const { front, rear } = splitCoordsByPlacement(coords);
 
@@ -405,6 +406,12 @@ export default function Stage1LayoutCards({
     let installed;
     try {
       installed = resolveStage1InstalledInstances(result.instances, roomDims);
+    } catch (err) {
+      recordFailure("installation_geometry_rejected", result.instances, err);
+      setApplyError(err.message);
+      return;
+    }
+    try {
       commitInstances(installed, {
         front: { placementMode: "manual", isManual: true },
         rear: { placementMode: "manual", isManual: true },
