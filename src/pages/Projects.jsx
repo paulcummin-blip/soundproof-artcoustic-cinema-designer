@@ -1379,7 +1379,8 @@ export default function ProjectsPage() {
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-              gap: 16,
+              columnGap: 16,
+              rowGap: 0,
               marginTop: 16,
             }}
           >

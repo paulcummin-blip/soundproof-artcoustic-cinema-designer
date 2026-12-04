@@ -256,8 +256,13 @@ export default function ProjectCardPrototype({
         border: `1px solid ${BRAND.border}`,
         borderRadius: 8,
         transition: "box-shadow 0.2s ease, border-color 0.2s ease",
-        display: "flex",
-        flexDirection: "column",
+        // UI-01: three shared grid rows (details / Open / lower controls) so the
+        // Open button lines up across every card in a row of the Projects grid.
+        display: "grid",
+        gridRow: "span 3",
+        gridTemplateRows: "subgrid",
+        rowGap: 0,
+        marginBottom: 16,
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.04)";
@@ -268,6 +273,8 @@ export default function ProjectCardPrototype({
         e.currentTarget.style.borderColor = BRAND.border;
       }}
     >
+      {/* Row 1 of the card grid: accent, banner and project details */}
+      <div style={{ display: "flex", flexDirection: "column" }}>
       {/* Thin top accent line — uses the status colour for all statuses */}
       <div
         style={{
@@ -296,11 +303,10 @@ export default function ProjectCardPrototype({
 
       <div
         style={{
-          padding: "22px 22px 18px",
+          padding: "22px 22px 0",
           display: "flex",
           flexDirection: "column",
           gap: 16,
-          flex: 1,
         }}
       >
         {/* 1. Project name */}
@@ -428,17 +434,19 @@ export default function ProjectCardPrototype({
         </div>
         )}
 
-        {/* 6. Actions — two rows for breathing room */}
+      </div>
+      </div>
+
+      {/* Row 2 of the card grid: Open ▼ — same position on every card */}
         <div
           style={{
             display: "flex",
             flexDirection: "column",
             gap: 8,
-            marginTop: "auto",
-            paddingTop: 8,
+            padding: "24px 22px 0",
           }}
         >
-          {/* Row 1: Open ▼ — full width */}
+          {/* Open ▼ — full width */}
           <OpenVersionDropdown
             projectId={p.id}
             projectName={p.name}
@@ -473,7 +481,18 @@ export default function ProjectCardPrototype({
             )
           )}
 
-          {/* Row 2: Edit · Archive · Delete (hidden for shared recipients) */}
+        </div>
+
+      {/* Row 3 of the card grid: lower controls (reserved, no placeholders) */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+          padding: "8px 22px 18px",
+        }}
+      >
+          {/* Edit · Archive · Delete (hidden for shared recipients) */}
           {!isSharedRecipient ? (
           <div style={{ display: "flex", gap: 8 }}>
             <button
@@ -611,12 +630,13 @@ export default function ProjectCardPrototype({
           {/* SHARE-01: Share with Artcoustic control (owner's pilot project only).
               Placed below Edit/Archive/Delete and above Project Assets. */}
           {canShare && <ShareControl projectId={p.id} />}
-        </div>
 
         {/* Project Assets — available for owned projects only. Shared
             recipients cannot access project assets through RLS. */}
         {!isSharedRecipient && (
-          <ProjectAssetsSection projectId={p.id} projectName={p.name} compact project={p} />
+          <div style={{ marginTop: 8 }}>
+            <ProjectAssetsSection projectId={p.id} projectName={p.name} compact project={p} />
+          </div>
         )}
       </div>
     </div>
