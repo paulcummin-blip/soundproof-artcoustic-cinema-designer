@@ -96,8 +96,9 @@ export default function AccountStatusStrip({
   // to expanded; every other page defaults to collapsed. A saved preference
   // from one page never overrides another page's default, and any legacy
   // preference stored under the old shared key is ignored.
-  const PROJECT_TOKENS_COLLAPSED_KEY = `b44_project_tokens_collapsed__${pageKey}`;
-  const defaultCollapsed = pageKey !== 'projects';
+  // UI-04: collapsed by default everywhere; new key version resets older saved preferences.
+  const PROJECT_TOKENS_COLLAPSED_KEY = `b44_project_tokens_collapsed_v2__${pageKey}`;
+  const defaultCollapsed = true;
   const [tokensCollapsed, setTokensCollapsed] = useState(() => {
     try {
       const stored = localStorage.getItem(PROJECT_TOKENS_COLLAPSED_KEY);
@@ -178,7 +179,7 @@ export default function AccountStatusStrip({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 16,
-          padding: '16px 24px',
+          padding: '10px 24px',
           background: 'transparent',
           border: 'none',
           borderBottom: tokensCollapsed ? 'none' : `1px solid ${BRAND.border}`,
@@ -189,12 +190,28 @@ export default function AccountStatusStrip({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', minWidth: 0 }}>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>Project Tokens</span>
-          <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>
-            <strong>{capacityValue}</strong>{' available'}
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Project Tokens Available</span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: 44,
+              height: 30,
+              padding: '0 10px',
+              border: '1px solid #DCDBD6',
+              borderRadius: 6,
+              background: '#FAF9F7',
+              fontSize: 15,
+              fontWeight: 600,
+              lineHeight: 1,
+              textAlign: 'center',
+            }}
+          >
+            {capacityValue}
           </span>
           {promoExpiryLabel && (
-            <span style={{ fontSize: 13, color: BRAND.subtext }}>
+            <span style={{ fontSize: 12, color: BRAND.subtext }}>
               {'Unlimited creation until '}{promoExpiryLabel}
             </span>
           )}
