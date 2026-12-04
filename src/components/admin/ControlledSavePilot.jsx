@@ -46,6 +46,30 @@ export default function ControlledSavePilot() {
     }
   }
 
+  // Restricted: invokes the existing owner-authorised grant action for the one
+  // fixed pilot project only. The handler re-validates identity, ownership,
+  // recipient eligibility and refuses duplicate grants.
+  async function shareWithPaul() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data } = await base44.functions.invoke("projectSharePilot", { action: "grant", project_id: PROJECT_ID });
+      if (data?.active === true) {
+        setMessage("Server confirmed: sharing with paul@artcoustic.com is Active.");
+        setStatus((s) => (s ? { ...s, sharing_active: true } : s));
+      } else {
+        setMessage("The server did not confirm active sharing. Refresh pilot status.");
+      }
+    } catch (error) {
+      const code = error?.response?.data?.error;
+      setMessage(code === "GRANT_CONFLICT" || code === "GRANT_CHANGED"
+        ? "Sharing state conflict reported by the server. Refresh pilot status and verify before retrying."
+        : "Sharing was refused by the server. Nothing was changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="controlled-pilot-title" className="mb-6 rounded-lg border p-4">
       <h2 id="controlled-pilot-title" className="font-semibold">Controlled-save pilot</h2>
@@ -64,6 +88,10 @@ export default function ControlledSavePilot() {
       <div className="mt-3 flex flex-wrap gap-3">
         <button type="button" className="rounded border px-3 py-1" disabled={busy} onClick={() => run(false)}>
           Refresh pilot status
+        </button>
+        <button type="button" className="rounded border px-3 py-1 disabled:opacity-50"
+          disabled={busy || !status || status.sharing_active === true} onClick={shareWithPaul}>
+          Share test project with Paul
         </button>
         <button type="button" className="rounded border px-3 py-1 disabled:opacity-50"
           disabled={busy || !status?.can_activate} onClick={() => run(true)}>
