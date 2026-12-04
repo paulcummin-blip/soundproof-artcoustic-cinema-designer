@@ -33,7 +33,14 @@ export function editingAuthority({ compareAndSet, now = Date.now, leaseMs = 30_0
 
     if (action === 'acquire') {
       if (grant.pending) return { status: 'recovery_required' };
-      if (grant.holder?.expiresAt > now()) return { status: 'in_use' };
+      if (grant.holder?.expiresAt > now()) {
+        // An acknowledgement may have been lost after acquisition committed.
+        // Only the same authenticated actor and attempt may recover the fence.
+        return session && grant.holder.actor === actor && grant.holder.session === session &&
+          grant.holder.fence === grant.fence
+          ? { status: 'ok', grant }
+          : { status: 'in_use' };
+      }
       const nextFence = grant.fence + 1;
       if (!session || !Number.isSafeInteger(nextFence)) return { status: 'denied' };
       return commit(grant, {

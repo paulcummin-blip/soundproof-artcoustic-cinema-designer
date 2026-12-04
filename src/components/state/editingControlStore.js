@@ -48,6 +48,19 @@ function genSession() {
 
 // --- Server calls ---
 
+// Retry unavailable responses once with the exact original request. Acquire
+// is idempotent for this actor/session while its lease remains live.
+async function invokeWithUnavailableRetry(payload, isCurrent) {
+  try {
+    return await base44.functions.invoke("projectSharePilot", payload);
+  } catch (err) {
+    if ((err?.response?.status ?? err?.status) !== 503) throw err;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    if (!isCurrent()) throw err;
+    return base44.functions.invoke("projectSharePilot", payload);
+  }
+}
+
 // beforeEditing: awaited after the server grants control and before status
 // becomes "editing". The designer uses it to load the latest saved design, so
 // a new editor never edits a design that predates the previous editor's save.
@@ -57,17 +70,24 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   try {
     // Non-mutating probe: never attempt to acquire for a project where the
     // server reports collaborative editing as disabled (separate server switch).
-    const probe = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: String(projectId) })
-      .catch((err) => ({ data: null, probeError: err }));
+    const isCurrent = () => state.session === session;
+    const probe = await invokeWithUnavailableRetry(
+      { action: "holder", project_id: String(projectId) }, isCurrent,
+    ).catch(err => {
+      const status = err?.response?.status ?? err?.status;
+      if (status === 403 || status === 404) return null;
+      throw err;
+    });
+    if (!isCurrent()) return { acquired: false, superseded: true };
     if (probe?.data?.editing_enabled !== true) {
       set({ status: "idle", fence: null });
       return { acquired: false, idle: true, editingDisabled: true };
     }
-    const res = await base44.functions.invoke("projectSharePilot", {
+    const res = await invokeWithUnavailableRetry({
       action: "acquire",
       project_id: String(projectId),
       session,
-    }).catch((err) => {
+    }, isCurrent).catch((err) => {
       const data = err?.response?.data ?? err?.data;
       if (data?.error === "IN_USE" || data?.error === "RECOVERY_REQUIRED") return { data };
       throw err;
@@ -101,6 +121,7 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
     set({ status: "idle", fence: null });
     return { acquired: false, idle: true };
   } catch (err) {
+    if (state.session !== session) return { acquired: false, superseded: true };
     set({ status: "error", error: err?.message || "Could not acquire editing control." });
     return { acquired: false, error: err?.message };
   }
