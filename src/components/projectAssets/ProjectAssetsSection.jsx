@@ -278,6 +278,10 @@ export default function ProjectAssetsSection({ projectId, projectName, compact =
     if (loaded) { setDownloadPending(false); void handleDownloadAll(); }
   }, [downloadPending, loading, loaded, error]);
 
+  // Same enabling rule as before: needs assets and no error (a not-yet-loaded
+  // list loads first, then downloads).
+  const downloadEnabled = !error && !zipping && (loaded ? totalAssets > 0 : (headingCount ?? 0) > 0);
+
   const labelClass = compact
     ? 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[#625143]'
     : 'text-xs font-semibold uppercase tracking-[0.1em] text-[#625143]';
@@ -287,29 +291,30 @@ export default function ProjectAssetsSection({ projectId, projectName, compact =
       <button
         type="button"
         onClick={() => { setRequested(true); setOpen((v) => !v); if (error) refresh(); }}
-        className="flex items-center justify-between w-full px-3 py-2 transition-colors hover:bg-[#F5F4F0]"
+        className="flex items-center justify-between w-full px-2.5 py-1 gap-2 transition-colors hover:bg-[#F5F4F0]"
       >
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-1.5 min-w-0">
           {open
-            ? <ChevronDown className="w-3.5 h-3.5" style={{ color: '#625143' }} />
-            : <ChevronRight className="w-3.5 h-3.5" style={{ color: '#625143' }} />}
-          <Package className="w-3.5 h-3.5" style={{ color: '#213428' }} />
-          <span className={labelClass}>Project Assets{headingCount != null ? ` (${headingCount})` : !error ? ' (…)' : ''}</span>
+            ? <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: '#625143' }} />
+            : <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: '#625143' }} />}
+          <Package className="w-3.5 h-3.5 shrink-0" style={{ color: '#213428' }} />
+          <span className={`${labelClass} whitespace-nowrap`}>Project Assets{headingCount != null ? ` (${headingCount})` : !error ? ' (…)' : ''}</span>
         </span>
         <span
           role="button"
-          tabIndex={loaded && !error && totalAssets > 0 ? 0 : -1}
-          onClick={(e) => { e.stopPropagation(); if (loaded && !error && totalAssets > 0) handleDownloadAll(); }}
-          onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && loaded && !error && totalAssets > 0) { e.stopPropagation(); handleDownloadAll(); } }}
-          aria-disabled={!(loaded && !error && totalAssets > 0)}
-          className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
-            loaded && !error && totalAssets > 0
-              ? 'border-[#DCDBD6] text-[#3E4349] bg-white hover:bg-[#F8F8F7] cursor-pointer'
-              : 'border-[#E8E5DF] text-[#A39A88] bg-[#F5F4F0] cursor-not-allowed'
+          tabIndex={downloadEnabled ? 0 : -1}
+          onClick={(e) => { e.stopPropagation(); if (downloadEnabled) handleDownloadAll(); }}
+          onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && downloadEnabled) { e.preventDefault(); e.stopPropagation(); handleDownloadAll(); } }}
+          aria-disabled={!downloadEnabled}
+          aria-label="Download all project assets"
+          title="Download all project assets"
+          className={`inline-flex items-center justify-center w-6 h-6 rounded shrink-0 transition-colors ${
+            downloadEnabled
+              ? 'text-[#3E4349] hover:bg-[#E2DED7] cursor-pointer'
+              : 'text-[#C9C3B6] opacity-60 cursor-not-allowed'
           }`}
         >
-          {zipping ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-          {zipping ? 'Zipping…' : 'Download All'}
+          {zipping ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
         </span>
       </button>
 
