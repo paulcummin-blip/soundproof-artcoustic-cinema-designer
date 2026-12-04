@@ -332,10 +332,9 @@ appState, // Pass appState directly for setters
     // no error. This covers a brand-new project whose V1 version has not been
     // created yet (activeVersionId is legitimately null in that case).
     // A manual reload (reloadProject) passes forceRefresh=true to force a full
-    // re-hydrate regardless.
+    // re-hydrate regardless, without remounting an already open editor.
     const canonical = getProjectHydration();
-    const wasAlreadyHydrated = !forceRefresh
-      && canonical.projectId === id
+    const wasAlreadyHydrated = canonical.projectId === id
       && canonical.design === "loaded"
       && !canonical.error;
     if (!wasAlreadyHydrated) {
@@ -414,7 +413,7 @@ appState, // Pass appState directly for setters
         && createdMigrationVersionId === p.active_version_id;
       // Shared views have no local edits to preserve. Apply the authorised
       // saved state at the designer handoff even if the opening gate loaded it.
-      const canRetainHydratedDesign = !isSharedProject(id) && wasAlreadyHydrated
+      const canRetainHydratedDesign = !forceRefresh && !isSharedProject(id) && wasAlreadyHydrated
         && (hydratedVersionId === p.active_version_id || sameLegacyDesignJustVersioned)
         && (!appState?.activeVersionId || appState.activeVersionId === hydratedVersionId);
       const loadedSaveBaseline = createSaveBaseline(p, loadedSaveVersion);

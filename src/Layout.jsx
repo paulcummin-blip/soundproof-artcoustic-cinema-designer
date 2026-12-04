@@ -56,7 +56,7 @@ import DealerIdentityDiagnostic from "@/components/dev/DealerIdentityDiagnostic"
 import DealerHero from "@/components/ui/HeroBanner";
 import BrandBar from "@/components/ui/BrandBar";
 import { subscribeAsdrVisibility, getAsdrVisibility } from "@/components/state/asdrVisibilityStore";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { hasCapability, isStrictMasterAdmin, isRicherSoundsAdmin } from "@/lib/accountAccess";
 import { useEducationNewContent } from "@/components/education/useEducationNewContent";
@@ -621,10 +621,14 @@ export default function Layout({ children, currentPageName }) {
                         );
                       }
 
+                      // Keep navigation out of the editor in the same document
+                      // so its session cleanup can finish outstanding saves and release.
+                      const leavingDesigner = /^\/RoomDesigner\/?$/i.test(window.location.pathname);
+                      const WorkspaceLink = leavingDesigner ? Link : 'a';
                       return (
-                        <a
+                        <WorkspaceLink
                           key={item.title}
-                          href={item.url}
+                          {...(leavingDesigner ? { to: item.url } : { href: item.url })}
                           className={`
                             group flex items-center gap-3 px-3 py-2 rounded-md text-sm
                             border transition-all duration-200 ease-out
@@ -672,7 +676,7 @@ export default function Layout({ children, currentPageName }) {
                               New
                             </span>
                           ) : null}
-                        </a>
+                        </WorkspaceLink>
                       );
                     });
                   })()}
