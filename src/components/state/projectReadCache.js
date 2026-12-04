@@ -66,6 +66,7 @@ export function readProjectRecord(projectId, options) {
   // server-side. The singleFlight deduplicates concurrent calls within the
   // same render cycle, so only one backend round-trip happens per open.
   if (isSharedProject(id)) {
+    const key = `shared:${id}`;
     const force = options?.forceSharedRefresh === true;
     if (!force) {
       const cached = getSharedProjectRecord(id);
@@ -74,9 +75,9 @@ export function readProjectRecord(projectId, options) {
       // Invalidate the cache entry and the single-flight slot so the
       // backend call is guaranteed to run.
       invalidateSharedRecord(id);
-      projectReads.delete(id);
+      projectReads.delete(key);
     }
-    return singleFlight(projectReads, id, async () => {
+    return singleFlight(projectReads, key, async () => {
       counters.Project += 1;
       readHistory.push({ entity: "Project", key: id });
       publishCounters();
@@ -145,6 +146,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
 
 export function invalidateProjectRead(projectId) {
   projectReads.delete(normalise(projectId));
+  projectReads.delete(`shared:${normalise(projectId)}`);
   if (isSharedProject(projectId)) invalidateSharedRecord(projectId);
 }
 

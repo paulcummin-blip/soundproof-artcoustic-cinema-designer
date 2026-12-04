@@ -107,14 +107,17 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
 }
 
 export async function renewEditingControl(projectId) {
-  if (state.projectId !== String(projectId) || !state.session || state.fence === null) return;
+  if (state.projectId !== String(projectId) || !state.session || state.fence === null || state.status === "releasing") return;
+  const { session, fence } = state;
+  const isCurrent = () => state.session === session && state.fence === fence && state.status !== "releasing";
   try {
     const res = await base44.functions.invoke("projectSharePilot", {
       action: "renew",
       project_id: String(projectId),
-      session: state.session,
-      fence: state.fence,
+      session,
+      fence,
     });
+    if (!isCurrent()) return;
     const data = res?.data || {};
     if (data.renewed) return { renewed: true };
     if (data.error === "EXPIRED") {
@@ -125,6 +128,7 @@ export async function renewEditingControl(projectId) {
     set({ status: "error", error: data.error || "Could not renew editing control." });
     return { error: data.error };
   } catch (err) {
+    if (!isCurrent()) return;
     set({ status: "error", error: err?.message || "Could not renew editing control." });
     return { error: err?.message };
   }
@@ -136,7 +140,8 @@ export async function releaseEditingControl(projectId) {
   const fence = state.fence;
   // Let any in-flight save settle before releasing; the server also refuses
   // to release while a save is pending.
-  try { await inFlightSave; } catch { /* outcome reported to the saver */ }
+  set({ status: "releasing" });
+  await Promise.allSettled([...inFlightSaves]);
   try {
     await base44.functions.invoke("projectSharePilot", {
       action: "release",
@@ -145,18 +150,20 @@ export async function releaseEditingControl(projectId) {
       fence,
     });
   } catch { /* best-effort release */ }
-  set({ status: "idle", fence: null });
+  if (state.session === session) clearEditingControl();
 }
 
 // Save a shared-project design through the server's authorised save operation.
 // The server admits, writes conditionally (fenced against updated_date + scope),
 // and settles. The client does NOT need to assertDesignUnchanged — the server
 // handles fencing internally.
-let inFlightSave = Promise.resolve();
+const inFlightSaves = new Set();
 
 export function saveSharedProject(projectId, changes, revision) {
   const run = saveSharedProjectNow(projectId, changes, revision);
-  inFlightSave = run.catch(() => {});
+  inFlightSaves.add(run);
+  const settled = () => inFlightSaves.delete(run);
+  run.then(settled, settled);
   return run;
 }
 

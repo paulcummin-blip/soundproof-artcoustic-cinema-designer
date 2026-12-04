@@ -15,13 +15,18 @@ import {
   acquireEditingControl,
   renewEditingControl,
   releaseEditingControl,
-  clearEditingControl,
   getEditingControlState,
   subscribeEditingControl,
 } from "@/components/state/editingControlStore";
 import { isPilotProject } from "@/components/state/sharedProjectStore";
 
 const RENEW_INTERVAL_MS = 20_000;
+// Route remounts share the same client store. Finish cleanup before another
+// mount can replace the departing session's identity or fencing token.
+let transition = Promise.resolve();
+function queueTransition(run) {
+  transition = transition.then(run).catch(() => {});
+}
 
 // Read-only subscription. Display components use this; only the System
 // Designer page owns the lifecycle via useEditingControl.
@@ -36,24 +41,20 @@ export function useEditingControlState() {
 
 export function useEditingControl(projectId, { reloadLatest } = {}) {
   const ecState = useEditingControlState();
-  const projectIdRef = useRef(null);
   const reloadRef = useRef(reloadLatest);
   reloadRef.current = reloadLatest;
 
   // Acquire / release on project change.
   useEffect(() => {
     const pid = projectId ? String(projectId) : null;
-    projectIdRef.current = pid;
-
-    if (!pid || !isPilotProject(pid)) {
-      clearEditingControl();
-      return undefined;
-    }
+    if (!pid || !isPilotProject(pid)) return undefined;
 
     let cancelled = false;
-
-    acquireEditingControl(pid, {
-      beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
+    queueTransition(() => {
+      if (cancelled) return;
+      return acquireEditingControl(pid, {
+        beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
+      });
     });
 
     const renewTimer = setInterval(() => {
@@ -63,9 +64,7 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
     return () => {
       cancelled = true;
       clearInterval(renewTimer);
-      // Release best-effort. Use the ref in case projectId changed.
-      const releasePid = projectIdRef.current;
-      if (releasePid) releaseEditingControl(releasePid);
+      queueTransition(() => releaseEditingControl(pid));
     };
   }, [projectId]);
 

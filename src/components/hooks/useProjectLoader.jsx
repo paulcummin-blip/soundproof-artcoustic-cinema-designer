@@ -362,7 +362,7 @@ appState, // Pass appState directly for setters
     let failingOperation = "readProjectRecord";
     try {
       // AbortController signal is not directly supported by the SDK, but the operation is fast.
-      const project = await readProjectRecord(id);
+      const project = await readProjectRecord(id, { forceSharedRefresh: forceRefresh });
 
       if (project) {
       let p = project;
