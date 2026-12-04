@@ -10,7 +10,7 @@
 
 import React, { useState, useCallback, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { isPilotProject, setGrantActiveProject } from "@/components/state/sharedProjectStore";
+import { setGrantActiveProject } from "@/components/state/sharedProjectStore";
 
 const BRAND = {
   accent: "#213428",
@@ -21,9 +21,8 @@ const BRAND = {
 };
 
 export default function ShareControl({ projectId }) {
-  // Render only for pilot projects. The backend authorises the session per
-  // pair, so a non-owner seeing a pilot project card still cannot share it.
-  if (!isPilotProject(projectId)) return null;
+  // Rendered only for eligible owner projects (see isPilotOwnerProject); the
+  // backend re-authorises every request.
   return <ShareControlInner projectId={projectId} />;
 }
 

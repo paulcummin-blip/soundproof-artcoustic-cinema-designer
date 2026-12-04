@@ -54,8 +54,16 @@ function emit() { listeners.forEach((l) => l()); }
 
 // --- Pilot participant checks ---
 
+// SHARE-02K: dealer accounts authorised (server-side) to share any of their own
+// projects read-only with the pilot recipient. Mirrors the backend list.
+const DEALER_SHARE_ACCOUNTS = new Set(["6afeca03dd5d3a51b1bf7d1b"]);
+
+export function isShareEnabledDealer(user) {
+  return !!user?.account_id && DEALER_SHARE_ACCOUNTS.has(String(user.account_id));
+}
+
 export function isPilotOwner(user) {
-  return PILOT_PAIRS.some(p => p.owner.user === user?.id);
+  return isShareEnabledDealer(user) || PILOT_PAIRS.some(p => p.owner.user === user?.id);
 }
 
 export function isPilotRecipient(user) {
@@ -83,8 +91,11 @@ export function pilotProjectIdsForOwner(user) {
 }
 
 // Is this project a pilot project owned by the given user?
-export function isPilotOwnerProject(user, projectId) {
-  return PILOT_PAIRS.some(p => p.owner.user === user?.id && p.projectId === String(projectId));
+// A project owned by an authorised dealer account also qualifies; the server
+// re-validates ownership, version and dealer identity on every request.
+export function isPilotOwnerProject(user, projectId, projectAccountId = null) {
+  if (PILOT_PAIRS.some(p => p.owner.user === user?.id && p.projectId === String(projectId))) return true;
+  return isShareEnabledDealer(user) && !!projectAccountId && String(projectAccountId) === String(user.account_id);
 }
 
 // --- Shared summary management ---

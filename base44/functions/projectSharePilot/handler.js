@@ -48,6 +48,51 @@ const PILOT_PAIRS = [
   },
 ];
 
+// SHARE-02K: account-level, read-only sharing authorisation. A dealer account
+// listed here may share ANY of its own eligible projects with the named
+// recipient without each project id being registered. Every request still
+// validates project ownership, dealer identity, the exact active version, the
+// recipient identity and the dealer's own explicit grant action. Collaborative
+// editing is NOT granted here: dynamic pairs are never editable; editing stays
+// restricted to the explicit `editable` entries in PILOT_PAIRS.
+const DEALER_SHARE_AUTHORISATIONS = [
+  {
+    // Cinema Rooms
+    ownerAccount: '6afeca03dd5d3a51b1bf7d1b',
+    dealerAccountId: '0e99c41e-713d-4497-af9c-14fb1fd9f719',
+    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
+  },
+];
+
+async function membershipIdFor(entities, userId, accountId) {
+  const seat = await one(entities.AccountMembership, { user_id: userId, account_id: accountId });
+  return seat?.id ?? null;
+}
+
+// Resolve a read-only pair for a project owned by an authorised dealer account.
+// Returns null (denied) for any project, account, dealer identity or session
+// that does not match. The grant itself is never created here.
+async function resolveDealerPair(entities, session, projectId) {
+  const project = await one(entities.Project, { id: projectId });
+  const auth = project && DEALER_SHARE_AUTHORISATIONS.find(a => a.ownerAccount === project.account_id);
+  if (!auth || !project.active_version_id || project.dealer_account_id !== auth.dealerAccountId) return null;
+  const base = { dynamic: true, editable: false, projectId, recipient: auth.recipient };
+  if (session.id === auth.recipient.user) {
+    // Recipient side: the owner and version come from the dealer's own grant.
+    const rows = await findGrants(entities, {
+      project_id: projectId, owner_account_id: auth.ownerAccount,
+      recipient_user_id: auth.recipient.user, recipient_account_id: auth.recipient.account,
+    });
+    const g = rows[0];
+    if (!g) return null;
+    const membership = await membershipIdFor(entities, g.owner_user_id, auth.ownerAccount);
+    return membership ? { ...base, versionId: g.version_id, owner: { user: g.owner_user_id, account: auth.ownerAccount, membership } } : null;
+  }
+  if (session.account_id !== auth.ownerAccount) return null;
+  const membership = await membershipIdFor(entities, session.id, auth.ownerAccount);
+  return membership ? { ...base, versionId: project.active_version_id, owner: { user: session.id, account: auth.ownerAccount, membership } } : null;
+}
+
 const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);
 const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared']);
 const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
@@ -302,7 +347,9 @@ function scopeFor(pair) {
     project_id: pair.projectId,
     version_id: pair.versionId,
     owner_account_id: pair.owner.account,
-    owner_user_id: pair.owner.user,
+    // Dealer-account pairs are keyed by project/version/account; the sharing
+    // dealer user is recorded on the grant, so any authorised seat sees one grant.
+    ...(pair.dynamic ? {} : { owner_user_id: pair.owner.user }),
     recipient_account_id: pair.recipient.account,
     recipient_user_id: pair.recipient.user,
   };
@@ -401,9 +448,31 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     if (action === 'list') {
       if (session.role !== 'user' || body.project_id !== undefined) return denied();
       const recipientPairs = PILOT_PAIRS.filter(p => p.recipient.user === session.id);
-      if (recipientPairs.length === 0) return denied();
-      const recipientAccount = await participant(entities, recipientPairs[0].recipient);
+      const dealerAuths = DEALER_SHARE_AUTHORISATIONS.filter(a => a.recipient.user === session.id);
+      if (recipientPairs.length === 0 && dealerAuths.length === 0) return denied();
+      const recipientAccount = await participant(entities, (recipientPairs[0] || dealerAuths[0]).recipient);
       if (!recipientAccount) return denied();
+      // Dealer-account shares: one pair per project with an active grant.
+      const registered = new Set(PILOT_PAIRS.map(p => p.projectId));
+      const seen = new Set();
+      for (const auth of dealerAuths) {
+        const rows = await entities.ProjectSharePilotGrant.filter({
+          owner_account_id: auth.ownerAccount, recipient_user_id: auth.recipient.user,
+          recipient_account_id: auth.recipient.account, active: true,
+        }, '-created_date', 200);
+        for (const g of Array.isArray(rows) ? rows : []) {
+          const key = `${g.project_id}:${g.version_id}`;
+          if (registered.has(g.project_id) || seen.has(key) || g.active !== true ||
+              g.owner_account_id !== auth.ownerAccount || g.recipient_user_id !== auth.recipient.user) continue;
+          seen.add(key);
+          const membership = await membershipIdFor(entities, g.owner_user_id, auth.ownerAccount);
+          if (!membership) continue;
+          recipientPairs.push({
+            dynamic: true, editable: false, projectId: g.project_id, versionId: g.version_id,
+            owner: { user: g.owner_user_id, account: auth.ownerAccount, membership }, recipient: auth.recipient,
+          });
+        }
+      }
 
       const projects = [];
       for (const pair of recipientPairs) {
@@ -429,7 +498,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // All other actions require a project_id matching a pilot pair.
     const projectId = body.project_id;
     if (typeof projectId !== 'string' || !projectId) return denied();
-    const pair = PILOT_PAIRS.find(p => p.projectId === projectId);
+    const pair = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
     if (!pair) return denied();
     const scope = scopeFor(pair);
 
@@ -515,7 +584,22 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         if (!active) return reply(200, { active: false });
         // Claim the one initial insert across all handler instances. Subsequent
         // shares use the existing generation-checked update, including after revoke.
-        if (!pair.claimField) return denied();
+        if (!pair.claimField) {
+          if (pair.dynamic !== true) return denied();
+          // Dealer-account share: the dealer's explicit grant creates the record.
+          // Concurrent creates keep the earliest record and drop the later one.
+          const created = await entities.ProjectSharePilotGrant.create({
+            ...scope, owner_user_id: pair.owner.user, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
+          });
+          const all = await findGrants(entities, scope);
+          const keep = [...all].sort((a, b) => String(a.created_date).localeCompare(String(b.created_date)) || String(a.id).localeCompare(String(b.id)))[0];
+          if (keep && created?.id && keep.id !== created.id) {
+            await entities.ProjectSharePilotGrant.delete(created.id);
+            return reply(200, { active: true });
+          }
+          fireShareNotification({ pair, grantId: created?.id, generation: 0 });
+          return reply(200, { active: true });
+        }
         const configs = await entities.SystemConfig.filter({}, '-created_date', 2);
         if (configs.length !== 1) return denied();
         const claim = await entities.SystemConfig.updateMany(

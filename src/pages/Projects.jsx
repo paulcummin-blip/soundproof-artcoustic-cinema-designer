@@ -195,6 +195,7 @@ export default function ProjectsPage() {
   // SHARE-02C: who is currently editing each pilot project this user can see.
   const editingStatusIds = [
     ...pilotProjectIdsForOwner(user).filter((id) => isGrantActive(id)),
+    ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id) && isGrantActive(p.id)).map((p) => p.id),
     ...(sharedProjects || []).map((s) => s.id).filter(Boolean),
   ];
   useProjectEditingStatus([...new Set(editingStatusIds)]);
@@ -481,7 +482,10 @@ export default function ProjectsPage() {
   useEffect(() => {
     if (!pilotOwner) return;
     let active = true;
-    const ownerProjectIds = pilotProjectIdsForOwner(user);
+    const ownerProjectIds = [...new Set([
+      ...pilotProjectIdsForOwner(user),
+      ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id)).map((p) => p.id),
+    ])];
     ownerProjectIds.forEach(pid => {
       base44.functions
         .invoke("projectSharePilot", { action: "status", project_id: pid })
@@ -489,7 +493,7 @@ export default function ProjectsPage() {
         .catch(() => { if (active) setGrantActiveProject(pid, false); });
     });
     return () => { active = false; };
-  }, [pilotOwner, user?.id]);
+  }, [pilotOwner, user?.id, projects.length]);
 
   // Map shared project summaries to the same card shape as owned projects.
   const sharedMapped = useMemo(() => {
@@ -578,7 +582,7 @@ export default function ProjectsPage() {
     // filter, not a commercial status. It shows only the owner's projects
     // with an active sharing grant, regardless of their commercial status.
     if (statusFilter === SHARED_WITH_ARTCOUSTIC) {
-      items = owned.filter((p) => isGrantActive(p.id) && isPilotOwnerProject(user, p.id));
+      items = owned.filter((p) => isGrantActive(p.id) && isPilotOwnerProject(user, p.id, p.account_id));
     } else {
       items = items.filter((p) => matchesStatus(p, statusFilter));
     }
@@ -1390,7 +1394,7 @@ export default function ProjectsPage() {
                 ? [{ id: p.active_version_id, version_number: p.versionNumber, version_name: p.versionName }]
                 : null;
               // The Share control is shown only on the pilot owner's own pilot project card.
-              const canShare = isPilotOwnerProject(user, p.id);
+              const canShare = !isShared && isPilotOwnerProject(user, p.id, p.account_id);
               return (
               <ProjectCardPrototype
                 key={p.id}
