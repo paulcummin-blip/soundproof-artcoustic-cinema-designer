@@ -34,6 +34,18 @@ const PILOT_PAIRS = [
     owner: { user: '6b103d3c574489d675628ed6', account: '6afeca03dd5d3a51b1bf7d1b', membership: '6b10396782a1085403b7d33c' },
     recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
   },
+  {
+    // SHARE-02K: Cinema Rooms "Artcoustic Collaboration Test". The only pair
+    // eligible for collaborative-editing acceptance; editing itself stays off
+    // until the server-side editing switch is enabled.
+    editable: true,
+    adminCutover: true,
+    claimField: 'share02k_creation_claimed',
+    projectId: '6b12c45c7f5ab82cda166a8b',
+    versionId: '6b12c4770d47da831e47f3bd',
+    owner: { user: '6b103d3c574489d675628ed6', account: '6afeca03dd5d3a51b1bf7d1b', membership: '6b10396782a1085403b7d33c' },
+    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
+  },
 ];
 
 const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);

@@ -27,6 +27,11 @@ const PILOT_PAIRS = [
     owner: { user: "6b103d3c574489d675628ed6", account: "6afeca03dd5d3a51b1bf7d1b" },
     recipient: { user: "6a830b2bf5c2a90e258e4ba5", account: "6a82f6d2eab0f206c223f012" },
   },
+  {
+    projectId: "6b12c45c7f5ab82cda166a8b",
+    owner: { user: "6b103d3c574489d675628ed6", account: "6afeca03dd5d3a51b1bf7d1b" },
+    recipient: { user: "6a830b2bf5c2a90e258e4ba5", account: "6a82f6d2eab0f206c223f012" },
+  },
 ];
 
 const PILOT_PROJECT_IDS = new Set(PILOT_PAIRS.map(p => p.projectId));
