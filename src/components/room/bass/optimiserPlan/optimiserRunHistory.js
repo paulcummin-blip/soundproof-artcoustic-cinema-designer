@@ -29,6 +29,7 @@
 // ---------------------------------------------------------------------------
 
 import { base44 } from "@/api/base44Client";
+import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 
 /** How many runs are retained per project version. */
 export const OPTIMISER_RUN_HISTORY_LIMIT = 12;
@@ -163,7 +164,7 @@ export async function recordOptimiserRunHistory(entry = {}) {
   const record = buildOptimiserRunHistoryRecord(entry);
   if (!record) return { ok: false, error: "incomplete_run_identity" };
   try {
-    const created = await base44.entities.OptimiserRunHistory.create(record);
+    const created = await engineeringEntity("OptimiserRunHistory", record.project_id, record.version_id).create(record);
     return { ok: true, id: created?.id || null };
   } catch (error) {
     console.warn("[optimiserRunHistory] history write failed:", error?.message || error);
@@ -183,14 +184,14 @@ export async function pruneOptimiserRunHistory({
   if (!projectId || !versionId) return { ok: false, removed: 0 };
   const keepCount = Math.max(1, count(keep) || OPTIMISER_RUN_HISTORY_LIMIT);
   try {
-    const page = await base44.entities.OptimiserRunHistory.filter(
+    const page = await engineeringEntity("OptimiserRunHistory", projectId, versionId).filter(
       { project_id: String(projectId), version_id: String(versionId) },
       { sort: "-started_at", limit: keepCount + 10 },
     );
     const rows = Array.isArray(page?.items) ? page.items : [];
     const stale = rows.slice(keepCount).map((row) => row?.id).filter(Boolean);
     if (stale.length === 0) return { ok: true, removed: 0 };
-    await base44.entities.OptimiserRunHistory.deleteMany({ id: { $in: stale } });
+    await engineeringEntity("OptimiserRunHistory", projectId, versionId).deleteMany({ id: { $in: stale }, version_id: String(versionId) });
     return { ok: true, removed: stale.length };
   } catch (error) {
     console.warn("[optimiserRunHistory] history prune failed:", error?.message || error);
@@ -237,7 +238,7 @@ export async function updateOptimiserRunHistoryPublication({
   const version = text(versionId);
   if (!run || !project || !version) return { ok: false, error: "incomplete_run_identity" };
   try {
-    const page = await base44.entities.OptimiserRunHistory.filter(
+    const page = await engineeringEntity("OptimiserRunHistory", project, version).filter(
       { run_id: run, project_id: project, version_id: version },
       { sort: "-started_at", limit: 1 },
     );
@@ -257,7 +258,7 @@ export async function updateOptimiserRunHistoryPublication({
     if (runtimeBreakdown) {
       update.runtime_breakdown = compactRuntimeBreakdown(runtimeBreakdown);
     }
-    await base44.entities.OptimiserRunHistory.update(row.id, update);
+    await engineeringEntity("OptimiserRunHistory", project, version).update(row.id, update);
     return { ok: true, id: row.id };
   } catch (error) {
     console.warn("[optimiserRunHistory] history update failed:", error?.message || error);
@@ -269,7 +270,7 @@ export async function updateOptimiserRunHistoryPublication({
 export async function readOptimiserRunHistory({ projectId, versionId, limit = OPTIMISER_RUN_HISTORY_LIMIT } = {}) {
   if (!projectId || !versionId) return [];
   try {
-    const page = await base44.entities.OptimiserRunHistory.filter(
+    const page = await engineeringEntity("OptimiserRunHistory", projectId, versionId).filter(
       { project_id: String(projectId), version_id: String(versionId) },
       { sort: "-started_at", limit: Math.max(1, count(limit) || OPTIMISER_RUN_HISTORY_LIMIT) },
     );

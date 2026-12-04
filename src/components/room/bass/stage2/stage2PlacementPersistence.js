@@ -3,7 +3,7 @@
 // Separate from Stage 1 placement search, applied-layout canonical authority,
 // and eight-target P14 cache.
 
-import { base44 } from "@/api/base44Client";
+import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import { bassDbFilter } from "../bassCacheKey";
 import {
   STAGE2_CACHE_VERSION,
@@ -21,7 +21,7 @@ import { hasStage2ConfirmationCoverage } from "./stage2ConfirmationCoverage";
 export async function hydrateStage2PlacementCache(projectId, versionId) {
   if (!projectId || !versionId) return null;
   try {
-    const records = await base44.entities.Stage2PlacementCache.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
+    const records = await engineeringEntity("Stage2PlacementCache", projectId, versionId).filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
     const record = Array.isArray(records) ? records[0] : null;
     if (!record) return null;
     return {
@@ -122,15 +122,16 @@ export async function syncStage2PlacementCache(projectId, versionId, fingerprint
       placement_fingerprint: placementFingerprint || null,
       raw_transfers: rawTransfers || null,
     };
+    const cache = engineeringEntity("Stage2PlacementCache", projectId, versionId);
     if (existingRecordId) {
-      await base44.entities.Stage2PlacementCache.update(existingRecordId, payload);
+      await cache.update(existingRecordId, payload);
     } else {
-      const records = await base44.entities.Stage2PlacementCache.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
+      const records = await cache.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
       const record = Array.isArray(records) ? records[0] : null;
       if (record?.id) {
-        await base44.entities.Stage2PlacementCache.update(record.id, payload);
+        await cache.update(record.id, payload);
       } else {
-        await base44.entities.Stage2PlacementCache.create(payload);
+        await cache.create(payload);
       }
     }
     return payload;

@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------
 
 import { base44 } from '@/api/base44Client';
+import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { canonicalSavedValue } from '@/components/room/bass/durableBassWrite';
 import { readProjectAnalysisCacheRecord, invalidateProjectAnalysisCacheRead } from '@/components/state/projectReadCache';
@@ -164,7 +165,7 @@ export async function publishRecommendation(
               let writeError = null;
               try {
                 diagnostics.writes++;
-                await base44.entities.ProjectAnalysisCache.update(fresh.id, { completed_by_fingerprint: expected });
+                await engineeringEntity('ProjectAnalysisCache', projectId, versionId).update(fresh.id, { completed_by_fingerprint: expected });
               } catch (e) { writeError = e; }
               diagnostics.reads++;
               const verified = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });

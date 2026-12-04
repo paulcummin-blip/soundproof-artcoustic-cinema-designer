@@ -1,4 +1,4 @@
-import { base44 } from "@/api/base44Client";
+import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import { invalidateProjectAnalysisCacheRead, readProjectRecord } from "@/components/state/projectReadCache";
 import { publishBassReconciliationStatus } from "./bassReconciliationStatus";
 import { persistBassAuthorityDurably } from "./durableBassWrite";
@@ -109,7 +109,7 @@ async function flushQueuedBassAuthorityWrite(key) {
     try {
       const project = await readProjectRecord(projectId);
       if (!project) throw new Error("The owning project could not be verified.");
-      const receipt = await withBassCacheWriteLock(key, () => persistBassAuthorityDurably(base44.entities.ProjectAnalysisCache, payload, { accountId: project.account_id }));
+      const receipt = await withBassCacheWriteLock(key, () => persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId), payload, { accountId: project.account_id }));
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeSucceeded: true, writeError: null, writeFailedFingerprint: null,

@@ -1,0 +1,58 @@
+// engineeringEntityAccess.js
+// SHARE-02Q3: the one place engineering caches (completed bass authority,
+// Stage 1/2 placement caches, optimiser run history) choose how they are
+// reached. Ordinary dealer-owned projects use the entity directly, exactly as
+// before. A shared project (collaborator, or owner while sharing is active)
+// goes through the server's authorised sharedEngineeringPersistence operation,
+// which checks the grant, the exact project/version and current editing
+// control. The adapter mirrors the entity methods the callers already use, so
+// their logic is unchanged.
+
+import { base44 } from "@/api/base44Client";
+import { getSaveMode } from "@/components/state/sharedProjectSave";
+import { getEditingControlState } from "@/components/state/editingControlStore";
+
+async function call(entity, op, projectId, versionId, extra) {
+  const ec = getEditingControlState();
+  const holding = ec.status === "editing" && String(ec.projectId) === String(projectId);
+  const res = await base44.functions.invoke("sharedEngineeringPersistence", {
+    entity, op, project_id: String(projectId), version_id: String(versionId), ...extra,
+    ...(holding ? { editing_session: ec.session, editing_fence: ec.fence } : {}),
+  });
+  return res?.data ?? res;
+}
+
+function sharedEntity(entity, projectId, defaultVersionId) {
+  const scopeOf = (obj) => String(obj?.version_id || defaultVersionId || "");
+  return {
+    // filter(query, sort|{sort,limit}, limit, skip, fields) -> rows (or {items} for the options form)
+    async filter(query = {}, sortOrOptions, limit) {
+      const options = sortOrOptions && typeof sortOrOptions === "object" ? sortOrOptions : null;
+      const sort = options ? options.sort : sortOrOptions;
+      const max = options ? options.limit : limit;
+      const data = await call(entity, "filter", projectId, scopeOf(query), { query, sort, limit: max });
+      const records = Array.isArray(data?.records) ? data.records : [];
+      return options ? { items: records } : records;
+    },
+    async create(record) {
+      return (await call(entity, "create", projectId, scopeOf(record), { data: record })).record;
+    },
+    async update(id, record) {
+      return (await call(entity, "update", projectId, scopeOf(record), { id, data: record })).record;
+    },
+    async deleteMany(query) {
+      return call(entity, "delete_many", projectId, scopeOf(query), { ids: query?.id?.$in || [] });
+    },
+  };
+}
+
+/**
+ * @param {string} name  entity name (ProjectAnalysisCache, Stage1PlacementCache,
+ *                       Stage2PlacementCache, OptimiserRunHistory)
+ * @param {string} projectId
+ * @param {string} versionId the exact version; used when a call carries no version_id
+ */
+export function engineeringEntity(name, projectId, versionId) {
+  if (getSaveMode(projectId) === "direct") return base44.entities[name];
+  return sharedEntity(name, projectId, versionId);
+}

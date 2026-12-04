@@ -6,6 +6,7 @@
  * mounts and route transitions from multiplying entity reads.
  */
 import { base44 } from "@/api/base44Client";
+import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import {
   isSharedProject,
   isSharedVersion,
@@ -135,7 +136,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
     publishCounters();
-    const rows = await base44.entities.ProjectAnalysisCache.filter(
+    const rows = await engineeringEntity("ProjectAnalysisCache", project, version).filter(
       { project_id: project, version_id: version },
       "-updated_date",
       1,

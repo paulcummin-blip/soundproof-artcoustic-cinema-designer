@@ -13,6 +13,7 @@ import { canonicalSavedValue } from './durableBassWrite';
 
 import { useEffect, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
+import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import { COMPLETED_BASS_CACHE_VERSION, INSTANCE_AUTHORITY_VERSION, RP22_BASS_METRIC_SCHEMA_VERSION } from "@/lib/bassAuthorityVersion";
 import { isAuthoritativeBassContract, isStructurallyCompleteBassContract, hasCanonicalSeatMetricAuthority, validateAssessmentEnvelopeAuthority } from "./completedBassResultPersistence";
 import { validateCanonicalBassResult } from "./canonicalBassResult";
@@ -507,7 +508,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
     try {
       await withBassCacheWriteLock(key, async () => {
-      const entity = base44.entities.ProjectAnalysisCache;
+      const entity = engineeringEntity("ProjectAnalysisCache", projectId, versionId);
       const fields = ['id', 'project_id', 'version_id', 'account_id', 'target_cache', 'completed_cache_version', 'instance_authority_version', 'metric_schema_version'];
       const read = async () => {
         const rows = await entity.filter(dbFilter, '-updated_date', 100, 0, fields);
