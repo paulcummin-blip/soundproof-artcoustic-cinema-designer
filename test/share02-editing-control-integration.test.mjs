@@ -154,6 +154,17 @@ async function run() {
       { enabled: true, controlledSaveCutoverEnabled: true, authenticate: async () => makeSession(actor), service: () => entities, ...opts },
     );
     const activate = { action: 'activate_controlled_save', project_revision: p.updated_date, version_revision: v.updated_date };
+    const statusAction = { action: 'controlled_save_status' };
+    assert.equal((await call(statusAction, PAIR.recipient.user)).status, 403);
+    assert.equal((await call({ ...statusAction, project_id: 'unrelated-project' })).status, 403);
+    const initial = await (await call(statusAction)).json();
+    assert.equal(initial.version_revision, v.updated_date);
+    assert.equal(initial.project_revision, p.updated_date);
+    assert.equal(initial.can_activate, true);
+    assert.equal(initial.sharing_active, true);
+    assert.equal((await (await call(statusAction, PAIR.owner.user, { controlledSaveCutoverEnabled: false })).json()).can_activate, false);
+    assert.equal((await (await call(statusAction, PAIR.owner.user, { sharedEditingEnabled: true })).json()).can_activate, false);
+
     assert.equal((await call(activate, PAIR.recipient.user)).status, 403);
     assert.equal((await call(activate, PAIR.owner.user, { controlledSaveCutoverEnabled: false })).status, 403);
     assert.equal((await call(activate, PAIR.owner.user, { sharedEditingEnabled: true })).status, 403);
