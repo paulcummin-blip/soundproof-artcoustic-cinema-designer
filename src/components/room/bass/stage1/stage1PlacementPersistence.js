@@ -2,7 +2,7 @@
 // DB persistence for Stage 1 placement cache.
 // Clearly separate from canonical completed bass authority.
 
-import { base44 } from "@/api/base44Client";
+import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import { bassDbFilter } from "../bassCacheKey";
 import {
   STAGE1_CACHE_VERSION,
@@ -65,7 +65,7 @@ function buildPersistedCache(existing, fingerprint, results, status) {
  * @param {string} projectId
  * @returns {Promise<object|null>} persisted cache, or null if not found
  */
-export async function hydrateStage1PlacementCache(projectId, versionId, entity = base44.entities.Stage1PlacementCache) {
+export async function hydrateStage1PlacementCache(projectId, versionId, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   if (!projectId || !versionId) return null;
   try {
     const records = await entity.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
@@ -175,7 +175,7 @@ export function restoreRecommendationBuckets(saved, fingerprint, seats) {
  * @param {string|null} existingRecordId
  * @returns {Promise<object|null>}
  */
-export async function syncStage1PlacementCache(projectId, versionId, fingerprint, results, existingRecordId, entity = base44.entities.Stage1PlacementCache) {
+export async function syncStage1PlacementCache(projectId, versionId, fingerprint, results, existingRecordId, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   if (!projectId || !versionId || !fingerprint || !results) return null;
   try {
     const existing = existingRecordId ? { id: existingRecordId } : null;
@@ -204,7 +204,7 @@ export async function syncStage1PlacementCache(projectId, versionId, fingerprint
 
 // Repair only the chosen quantity, in both existing representations. Guard
 // the bucket actually read so simultaneous repairs cannot replace another layout.
-export async function saveRepairedResponse(projectId, versionId, option, evidence, seats, signal, entity = base44.entities.Stage1PlacementCache) {
+export async function saveRepairedResponse(projectId, versionId, option, evidence, seats, signal, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   const field = resultField[option.quantity];
   for (let attempt = 0; attempt < 3; attempt++) {
     const saved = await hydrateStage1PlacementCache(projectId, versionId, entity);
@@ -236,7 +236,7 @@ export async function markStage1Updating(projectId, versionId, fingerprint, exis
       status: "updating",
     };
     if (existingRecordId) {
-      await base44.entities.Stage1PlacementCache.update(existingRecordId, payload);
+      await engineeringEntity("Stage1PlacementCache", projectId, versionId).update(existingRecordId, payload);
     }
   } catch {
     // non-fatal

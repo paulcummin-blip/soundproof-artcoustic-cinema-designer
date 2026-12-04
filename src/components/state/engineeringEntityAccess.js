@@ -40,6 +40,11 @@ function sharedEntity(entity, projectId, defaultVersionId) {
     async update(id, record) {
       return (await call(entity, "update", projectId, scopeOf(record), { id, data: record })).record;
     },
+    // updateMany(match, {$set}) — the match must name the record id; the server
+    // only accepts result-bucket $set keys. Returns the entity's {updated} shape.
+    async updateMany(query, update) {
+      return (await call(entity, "update_many", projectId, scopeOf(query), { query, update })).result;
+    },
     async deleteMany(query) {
       return call(entity, "delete_many", projectId, scopeOf(query), { ids: query?.id?.$in || [] });
     },
@@ -53,6 +58,9 @@ function sharedEntity(entity, projectId, defaultVersionId) {
  * @param {string} versionId the exact version; used when a call carries no version_id
  */
 export function engineeringEntity(name, projectId, versionId) {
-  if (getSaveMode(projectId) === "direct") return base44.entities[name];
+  // SECURITY-01: the placement caches are service-only; every caller, owner or
+  // collaborator, goes through the authorised server operation.
+  const serviceOnly = name === "Stage1PlacementCache" || name === "Stage2PlacementCache";
+  if (!serviceOnly && getSaveMode(projectId) === "direct") return base44.entities[name];
   return sharedEntity(name, projectId, versionId);
 }

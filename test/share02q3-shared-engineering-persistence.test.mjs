@@ -152,7 +152,9 @@ assert.equal(await establishOutcome(pending, rd({ id: V, updated_date: '2026-12-
 
 // ── Ordinary dealer-owned (unshared) projects: no shared authority at all ────
 db = build({ active: false });
-assert.equal((await run(db, OWNER_S, { entity: 'Stage2PlacementCache', op: 'filter', query: {} })).status, 403,
-  'unshared projects never use the shared path; the client uses direct entity access');
+assert.equal((await run(db, OWNER_S, { entity: 'ProjectAnalysisCache', op: 'filter', query: {} })).status, 403,
+  'unshared projects never use the shared path for the other caches; the client uses direct entity access');
+// SECURITY-01: the service-only placement caches now serve the verified owner.
+assert.equal((await run(db, OWNER_S, { entity: 'Stage2PlacementCache', op: 'filter', query: {} }, true)).status, 200);
 
 console.log('SHARE-02Q3 tests passed');
