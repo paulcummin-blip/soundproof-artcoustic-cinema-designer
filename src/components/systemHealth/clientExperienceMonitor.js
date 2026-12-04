@@ -1,3 +1,4 @@
+/* global __SOUND_PROOF_BUILD_ID__ */
 import {safeDiagnostic,safeRoute,requestFailureWarrantsAlert} from './clientIncidentPolicy.js';
 export const frontendBuildId = typeof __SOUND_PROOF_BUILD_ID__ === 'string' ? __SOUND_PROOF_BUILD_ID__ : null;
 let transport=null, context={}, queue=[], sending=false, timer=null;

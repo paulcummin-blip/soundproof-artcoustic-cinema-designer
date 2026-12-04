@@ -10,14 +10,25 @@ import { establishOutcome } from './pendingOutcome.mjs';
 //
 // Pair 0: the administrator-owned disposable test project and Paul as a normal user.
 // Pair 1 (SHARE-03): Cinema Rooms → paul@artcoustic.com.
+//
+// SHARE-02K: a genuine dealer-owned collaboration pair is added here once its
+// immutable project and version ids exist, as an entry with
+// `editable: true`, `adminCutover: true` and `claimField: 'share02k_creation_claimed'`.
+// The administrator may then read cutover status and activate controlled save
+// for it, but can never grant, revoke or consent to sharing: those stay with
+// the dealer owner. James Ellaway (pair 1) is never editable.
+const ADMIN_CUTOVER = { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' };
+
 const PILOT_PAIRS = [
   {
+    editable: true,
     projectId: '6b0eaa28633190ecc40e3f2d',
     versionId: '6b0eaa30e7b3ff56f149d0b6',
     owner: { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' },
     recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
   },
   {
+    claimField: 'share03_creation_claimed',
     projectId: '6b103e348fe13e01d3ceeb65',
     versionId: '6b103e6fe85f530c041b642c',
     owner: { user: '6b103d3c574489d675628ed6', account: '6afeca03dd5d3a51b1bf7d1b', membership: '6b10396782a1085403b7d33c' },
@@ -336,8 +347,7 @@ const STRIP_PROJECT = [
 
 // Collaborative editing has its OWN switch (SOUND_PROOF_SHARED_EDITING_ENABLED),
 // separate from the read-only sharing flag. It must be strictly true, and even
-// then only the internal SHARE-01 pair (PILOT_PAIRS[0]) may edit; Cinema Rooms
-// stays read-only until separately authorised.
+// then only pairs flagged `editable` may edit; James Ellaway stays read-only.
 export const SHARED_EDITING_ENV = 'SOUND_PROOF_SHARED_EDITING_ENABLED';
 export function parseSharedEditingFlag(value) {
   return String(value ?? '').trim().toLowerCase() === 'true';
@@ -406,6 +416,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     const scope = scopeFor(pair);
 
     const isOwnerAction = OWNER_ACTIONS.has(action);
+    const isCutoverAction = action === 'controlled_save_status' || action === 'activate_controlled_save';
     const isEditingAction = EDITING_ACTIONS.has(action);
     let identity = isOwnerAction ? pair.owner : pair.recipient;
     // Editing actions (acquire, release, renew, save, holder, recover, settle)
@@ -414,6 +425,9 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (session.id === pair.owner.user) identity = pair.owner;
       else if (session.id === pair.recipient.user) identity = pair.recipient;
       else return denied();
+    } else if (isCutoverAction && pair.adminCutover === true && session.id === ADMIN_CUTOVER.user) {
+      // Administrator manages controlled-save eligibility and cutover only.
+      identity = ADMIN_CUTOVER;
     } else {
       if (session.id !== identity.user) return denied();
     }
@@ -427,7 +441,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     const duplicateGrants = allGrants.length > 1;
 
     if (action === 'controlled_save_status') {
-      if (pair !== PILOT_PAIRS[0] || !await participant(entities, pair.recipient)) return denied();
+      if (pair.editable !== true || !await participant(entities, pair.recipient) ||
+          (pair.adminCutover === true && !await participant(entities, pair.owner))) return denied();
       const records = await readEditingRecords(entities, pair);
       const { project, version } = records;
       if (!project || !version || duplicateGrants) return reply(409, { error: 'CUTOVER_SCOPE_CHANGED' });
@@ -450,8 +465,9 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     }
 
     if (action === 'activate_controlled_save') {
-      if (pair !== PILOT_PAIRS[0] || controlledSaveCutoverEnabled !== true || sharedEditingEnabled !== false ||
-          !grant || duplicateGrants || grant.holder || grant.pending || !await participant(entities, pair.recipient)) return denied();
+      if (pair.editable !== true || controlledSaveCutoverEnabled !== true || sharedEditingEnabled !== false ||
+          !grant || duplicateGrants || grant.holder || grant.pending || !await participant(entities, pair.recipient) ||
+          (pair.adminCutover === true && !await participant(entities, pair.owner))) return denied();
       return await activateControlledSave(entities, pair, body);
     }
 
@@ -481,12 +497,12 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         if (!active) return reply(200, { active: false });
         // Claim the one initial insert across all handler instances. Subsequent
         // shares use the existing generation-checked update, including after revoke.
-        if (pair !== PILOT_PAIRS[1]) return denied();
+        if (!pair.claimField) return denied();
         const configs = await entities.SystemConfig.filter({}, '-created_date', 2);
         if (configs.length !== 1) return denied();
         const claim = await entities.SystemConfig.updateMany(
-          { id: configs[0].id, share_pilot_enabled: true, share03_creation_claimed: { $ne: true } },
-          { $set: { share03_creation_claimed: true } }
+          { id: configs[0].id, share_pilot_enabled: true, [pair.claimField]: { $ne: true } },
+          { $set: { [pair.claimField]: true } }
         );
         if (claim?.updated !== 1) return reply(409, { error: 'GRANT_CHANGED' });
         await entities.ProjectSharePilotGrant.create({ ...scope, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null });
@@ -511,7 +527,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // recovery. The saveWithEditingControl module admits, writes and
     // settles each save through the shared authority.
     if (EDITING_ACTIONS.has(action)) {
-      const editingPermitted = sharedEditingEnabled === true && pair === PILOT_PAIRS[0];
+      const editingPermitted = sharedEditingEnabled === true && pair.editable === true;
       if (EDITING_CREATION_ACTIONS.has(action) && !editingPermitted) {
         return reply(403, { error: 'EDITING_DISABLED' });
       }

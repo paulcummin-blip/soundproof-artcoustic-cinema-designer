@@ -85,6 +85,11 @@
       "type": "boolean",
       "default": false
     },
+    "share02k_creation_claimed": {
+      "type": "boolean",
+      "default": false,
+      "description": "One-shot claim for the initial dealer-initiated grant record of the SHARE-02K Cinema Rooms collaboration test project."
+    },
     "share_pilot_enabled": {
       "type": "boolean",
       "default": false,

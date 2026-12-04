@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 
-const PROJECT_ID = "6b0eaa28633190ecc40e3f2d";
+// Administrator cutover panel. It reads controlled-save status and activates
+// controlled save for an authorised pilot project. It can never share a
+// project: sharing and consent belong to the dealer who owns the project.
+const DEFAULT_PROJECT_ID = "6b0eaa28633190ecc40e3f2d";
 
 export default function ControlledSavePilot() {
+  const [projectId, setProjectId] = useState(DEFAULT_PROJECT_ID);
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -14,7 +18,7 @@ export default function ControlledSavePilot() {
     setStatus(null);
     setMessage("");
     try {
-      const body = { action: activate ? "activate_controlled_save" : "controlled_save_status", project_id: PROJECT_ID };
+      const body = { action: activate ? "activate_controlled_save" : "controlled_save_status", project_id: projectId.trim() };
       if (activate) {
         body.project_revision = previous.project_revision;
         body.version_revision = previous.version_revision;
@@ -39,32 +43,8 @@ export default function ControlledSavePilot() {
       } else {
         setMessage(activate
           ? "Activation was not confirmed. Refresh status before retrying."
-          : "Pilot status is unavailable. Check that you are signed in as the pilot owner.");
+          : "Pilot status is unavailable. The project may not be an authorised pilot project, or the dealer has not shared it yet.");
       }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Restricted: invokes the existing owner-authorised grant action for the one
-  // fixed pilot project only. The handler re-validates identity, ownership,
-  // recipient eligibility and refuses duplicate grants.
-  async function shareWithPaul() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const { data } = await base44.functions.invoke("projectSharePilot", { action: "grant", project_id: PROJECT_ID });
-      if (data?.active === true) {
-        setMessage("Server confirmed: sharing with paul@artcoustic.com is Active.");
-        setStatus((s) => (s ? { ...s, sharing_active: true } : s));
-      } else {
-        setMessage("The server did not confirm active sharing. Refresh pilot status.");
-      }
-    } catch (error) {
-      const code = error?.response?.data?.error;
-      setMessage(code === "GRANT_CONFLICT" || code === "GRANT_CHANGED"
-        ? "Sharing state conflict reported by the server. Refresh pilot status and verify before retrying."
-        : "Sharing was refused by the server. Nothing was changed.");
     } finally {
       setBusy(false);
     }
@@ -73,11 +53,19 @@ export default function ControlledSavePilot() {
   return (
     <section aria-labelledby="controlled-pilot-title" className="mb-6 rounded-lg border p-4">
       <h2 id="controlled-pilot-title" className="font-semibold">Controlled-save pilot</h2>
-      <p className="text-sm">Internal test project · Original Design</p>
+      <label className="mt-2 block text-sm">
+        Pilot project ID
+        <input
+          className="mt-1 block w-full max-w-md rounded border px-2 py-1 font-mono text-xs"
+          value={projectId}
+          onChange={(e) => { setProjectId(e.target.value); setStatus(null); setMessage(""); }}
+          disabled={busy}
+        />
+      </label>
       {status && (
         <dl className="my-3 grid grid-cols-2 gap-2 text-sm">
           <dt>Project and version</dt><dd>{status.project_name} · {status.version_name}</dd>
-          <dt>Sharing</dt><dd>{status.sharing_active ? "Active" : "Inactive"}</dd>
+          <dt>Dealer sharing</dt><dd>{status.sharing_active ? "Active" : "Not shared by the dealer"}</dd>
           <dt>Project protected</dt><dd>{status.project_controlled ? "Yes" : "No"}</dd>
           <dt>Version protected</dt><dd>{status.version_controlled ? "Yes" : "No"}</dd>
           <dt>Temporary cutover switch</dt><dd>{status.cutover_enabled ? "On" : "Off"}</dd>
@@ -86,12 +74,8 @@ export default function ControlledSavePilot() {
       )}
       {message && <p role="status" className="my-2 text-sm">{message}</p>}
       <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" className="rounded border px-3 py-1" disabled={busy} onClick={() => run(false)}>
+        <button type="button" className="rounded border px-3 py-1 disabled:opacity-50" disabled={busy || !projectId.trim()} onClick={() => run(false)}>
           Refresh pilot status
-        </button>
-        <button type="button" className="rounded border px-3 py-1 disabled:opacity-50"
-          disabled={busy || !status || status.sharing_active === true} onClick={shareWithPaul}>
-          Share test project with Paul
         </button>
         <button type="button" className="rounded border px-3 py-1 disabled:opacity-50"
           disabled={busy || !status?.can_activate} onClick={() => run(true)}>

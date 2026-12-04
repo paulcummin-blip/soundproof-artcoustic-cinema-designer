@@ -27,6 +27,11 @@
       "type": "integer",
       "description": "Existing CAS counter for the grant/revoke toggle. Incremented on each active-state transition."
     },
+    "notified_generation": {
+      "type": "integer",
+      "nullable": true,
+      "description": "NOTIFY-01: the grant generation for which the recipient notification was claimed. Claimed atomically so repeated share requests never notify twice; a re-share after revocation has a new generation and notifies again."
+    },
     "revision": {
       "type": "integer",
       "default": 0,
