@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
 import { subscribeProjectAnalysisCacheInvalidation } from '@/components/state/projectReadCache';
 import selectFrozenReportBass from './frozenReportBass';
 
@@ -17,7 +17,7 @@ export default function useFrozenReportBass(projectId, versionId, publication) {
     if (!projectId || !versionId || !publication) return;
     setState({ ...empty, key, currentFingerprint: fingerprint });
     // Select the needed fields only: publications and target banks can be many MB.
-    base44.entities.ProjectAnalysisCache.filter({ project_id: projectId, version_id: versionId },
+    engineeringEntity('ProjectAnalysisCache', projectId, versionId).filter({ project_id: projectId, version_id: versionId },
       '-updated_date', 100, 0, ['id', 'project_id', 'version_id', 'status', 'current_fingerprint', 'completed_by_fingerprint'])
       .then(rows => {
         if (!Array.isArray(rows) || rows.length === 100) throw new Error('Saved bass evidence could not be completely read.');

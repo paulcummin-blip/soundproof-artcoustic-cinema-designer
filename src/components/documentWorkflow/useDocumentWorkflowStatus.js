@@ -23,6 +23,7 @@ import {
   subscribeSpeakerDesignGenerationStatus,
 } from '@/components/report/speakerDesign/speakerDesignGenerationStatus';
 import { resolveWorkflowStatus } from './documentWorkflowStatus';
+import { readPublicationMap } from '@/components/engineering/readPublicationMap';
 import { subscribeIssuedExportStored } from '@/components/library/issuedExportSignal';
 import { subscribeReportSourceStored } from '@/components/proposal/sourceAuthority/reportSourceSignal';
 import { buildFreshnessReason, identifyDesignChanges } from './documentFreshnessReason';
@@ -136,11 +137,11 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
         // from the actual design rather than the fingerprint mismatch alone.
         if (version?.id && fingerprint) {
           try {
-            const cachePage = await base44.entities.ProjectAnalysisCache.filter(
-              { project_id: projectId, version_id: version.id },
-              { sort: '-updated_date', limit: 1, fields: ['engineering_publications'] },
-            );
-            if (!cancelled) setAnalysisCache(asItems(cachePage)[0] || null);
+            const savedFingerprints = asItems(exportPage)
+              .filter((entry) => entry?.version_id === version.id)
+              .map((entry) => entry?.source_fingerprints?.engineeringFingerprint);
+            const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints]);
+            if (!cancelled) setAnalysisCache(publications ? { engineering_publications: publications } : null);
           } catch (error) {
             if (!cancelled) {
               setAnalysisCache(null);

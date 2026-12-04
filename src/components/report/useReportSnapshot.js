@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import captureReportProposalSource from './captureReportProposalSource';
+import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
 import { publishSavedReportFingerprint } from './useSavedReportFingerprint';
 import { readStoredEvidence, validateReportEvidence } from './reportEvidenceAuthority';
 import { buildParityRecord, checkReportEvidenceParity } from './reportEvidenceParity';
@@ -169,7 +170,8 @@ export function useReportSnapshot({
       }
       const publication = durableRead.publication;
       const bass = getCompletedBassAuthority(projectId, versionId);
-      const caches = await base44.entities.ProjectAnalysisCache.filter({ project_id: projectId, version_id: versionId });
+      const caches = await engineeringEntity('ProjectAnalysisCache', projectId, versionId)
+        .filter({ project_id: projectId, version_id: versionId }, '-updated_date', 100);
       // The "current" pointer is the one the active version's publication
       // designates: the bass fingerprint named by the publication's provenance.
       // Historical cache rows retain their own fingerprints from when they were

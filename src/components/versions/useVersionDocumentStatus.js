@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { deriveVersionDocumentStatus } from '@/components/versions/versionDocumentStatus';
+import { readPublicationMap } from '@/components/engineering/readPublicationMap';
 
 const REPORT_LIMIT = 100;
 const PROPOSAL_LIMIT = 100;
@@ -55,12 +56,12 @@ export function useVersionDocumentStatus({ projectId, enabled = false, versions 
           const cacheEntries = await Promise.all(
             versionList.map(async (version) => {
               try {
-                const cachePage = await base44.entities.ProjectAnalysisCache.filter(
-                  { project_id: projectId, version_id: version.id },
-                  { limit: 1 },
-                );
-                const cache = asItems(cachePage)[0] || null;
-                return [version.id, cache?.engineering_publications || null];
+                const savedFingerprints = [...asItems(snapshotPage), ...asItems(proposalPage)]
+                  .filter((row) => row?.version_id === version.id)
+                  .map((row) => row?.source_fingerprints?.engineeringFingerprint);
+                return [version.id, await readPublicationMap(
+                  projectId, version.id, [version.published_fingerprint, ...savedFingerprints],
+                )];
               } catch {
                 return [version.id, null];
               }

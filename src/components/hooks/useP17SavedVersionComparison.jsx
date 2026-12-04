@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { readPublicationMap } from "@/components/engineering/readPublicationMap";
 import {
   applySavedSpeakerModels,
   buildP17SeatEvidenceRows,
@@ -55,11 +56,12 @@ export default function useP17SavedVersionComparison({ projectId, enabled = true
       );
       const savedVersions = versionResponse?.items || [];
 
-      const cacheResponse = await base44.entities.ProjectAnalysisCache.filter(
-        { project_id: projectId },
-        { limit: 10 },
-      );
-      const cacheByVersionId = new Map((cacheResponse?.items || []).map((row) => [row.version_id, row]));
+      // Frozen publications are read through the authorised engineering read,
+      // so owners and authorised collaborators see the same evidence.
+      const cacheByVersionId = new Map(await Promise.all(savedVersions.map(async (item) => [
+        item.id,
+        { engineering_publications: await readPublicationMap(projectId, item.id, [item.published_fingerprint]) },
+      ])));
 
       const versions = P17_COMPARISON_VERSION_NAMES.map(({ key, fallbackLabel }) => {
         const version = savedVersions.find((item) => String(item.version_name || "").toLowerCase().includes(key)) || null;

@@ -100,7 +100,12 @@ export async function performSharedEngineeringOperation(entities, {
     for (const key of spec.queryKeys) if (str(body?.query?.[key])) query[key] = str(body.query[key]);
     const limit = Math.min(Math.max(Number(body?.limit) || 1, 1), MAX_LIMIT);
     const sort = typeof body?.sort === 'string' && /^-?[a-z_]+$/.test(body.sort) ? body.sort : '-updated_date';
-    const found = await table.filter(query, sort, limit);
+    const fields = Array.isArray(body?.fields) && body.fields.length && body.fields.length <= 20
+      && body.fields.every((f) => typeof f === 'string' && /^[a-z_]+$/.test(f)) ? body.fields : null;
+    // A projection still carries account_id so the ownership screen below holds.
+    const found = fields
+      ? await table.filter(query, sort, limit, 0, [...new Set([...fields, 'account_id'])])
+      : await table.filter(query, sort, limit);
     const rows = Array.isArray(found) ? found : [];
     // A row stamped with another account is never returned; legacy rows without a
     // stamp are owned through their verified project/version identity.

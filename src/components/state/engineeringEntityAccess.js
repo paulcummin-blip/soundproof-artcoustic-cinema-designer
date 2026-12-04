@@ -51,11 +51,14 @@ function sharedEntity(entity, projectId, defaultVersionId) {
   const scopeOf = (obj) => String(obj?.version_id || defaultVersionId || "");
   return {
     // filter(query, sort|{sort,limit}, limit, skip, fields) -> rows (or {items} for the options form)
-    async filter(query = {}, sortOrOptions, limit) {
+    async filter(query = {}, sortOrOptions, limit, _skip, fields) {
       const options = sortOrOptions && typeof sortOrOptions === "object" ? sortOrOptions : null;
       const sort = options ? options.sort : sortOrOptions;
       const max = options ? options.limit : limit;
-      const data = await call(entity, "filter", projectId, scopeOf(query), { query, sort, limit: max });
+      const projection = options ? options.fields : fields;
+      const data = await call(entity, "filter", projectId, scopeOf(query), {
+        query, sort, limit: max, ...(Array.isArray(projection) ? { fields: projection } : {}),
+      });
       const records = Array.isArray(data?.records) ? data.records : [];
       return options ? { items: records } : records;
     },
