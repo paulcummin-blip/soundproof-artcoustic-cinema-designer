@@ -81,7 +81,7 @@ const PAIR = {
   recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
 };
 
-function makeSession(userId, role = 'user') {
+function makeSession(userId, role = userId === PAIR.owner.user ? 'admin' : 'user') {
   return {
     id: userId, role, email: `${userId}@test`,
     account_id: userId === PAIR.owner.user ? PAIR.owner.account : PAIR.recipient.account,
@@ -273,13 +273,13 @@ async function run() {
   });
 
   // TEST 5: Recover by a non-pending actor (not admin) is denied
-  await test('recover by a non-pending actor without admin role is denied', async () => {
+  await test('recover by a non-pending actor is denied even for the internal administrator', async () => {
     const entities = createStore();
     await setupStore(entities);
     await createGrant(entities);
     await acquire(entities, PAIR.recipient.user, 'sess-A');
     await injectPending(entities, PAIR.recipient.user);
-    // Owner (not the pending actor, not admin) tries to recover
+    // Owner (not the pending actor) tries to recover
     const res = await handlePilot(makeRequest({ action: 'recover', project_id: PAIR.projectId }), {
       enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(PAIR.owner.user), service: () => entities,
     });
@@ -287,7 +287,7 @@ async function run() {
     // Pending should still exist
     const grantRow = entities._stores.grant.rows.values().next().value;
     assert.ok(grantRow.pending, 'pending should still exist after denied recover');
-    console.log('  TEST 5 PASSED: recover by non-pending non-admin actor is denied');
+    console.log('  TEST 5 PASSED: recover by non-pending actor is denied');
   });
 
   // TEST 6: Recover by the pending actor cannot clear an uncertain save
