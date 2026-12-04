@@ -60,6 +60,9 @@ export default function OpenVersionDropdown({
   // SHARE-02C: while another editor holds control, the action reads
   // "View project" and design option creation is hidden. Navigation unchanged.
   viewOnly = false,
+  // UI-03: the dealer owner cannot open the project while Artcoustic holds
+  // editing control. Muted and disabled; restores automatically on release.
+  blocked = false,
 }) {
   const noCreate = readOnly || viewOnly;
   const navigate = useNavigate();
@@ -170,25 +173,26 @@ export default function OpenVersionDropdown({
   };
 
   const handleMainClick = () => {
-    if (loading) return;
+    if (loading || blocked) return;
     navigateToDesigner();
   };
 
   const handleArrowClick = () => {
-    if (loading) return;
+    if (loading || blocked) return;
     setOpen(!open);
   };
 
   return (
     <div ref={dropdownRef} className="relative inline-block text-left w-full">
-      <div className="w-full flex items-stretch rounded-md overflow-hidden" style={{ background: buttonColor }}>
+      <div className="w-full flex items-stretch rounded-md overflow-hidden" style={{ background: blocked ? "#F3F3F2" : buttonColor }}>
         {/* Main button — opens the active version immediately */}
         <button
           onClick={handleMainClick}
-          disabled={loading}
+          disabled={loading || blocked}
           className="flex-1 flex items-center px-3 py-2 text-sm font-medium transition-all duration-200 disabled:opacity-50 hover:brightness-110"
           style={{
-            color: BRAND.btnText,
+            color: blocked ? "#8B8378" : BRAND.btnText,
+            cursor: blocked ? "not-allowed" : undefined,
             fontFamily: "Didact Gothic, sans-serif",
             letterSpacing: "0.02em",
           }}
@@ -203,12 +207,12 @@ export default function OpenVersionDropdown({
         {/* Arrow button — opens the version menu (subtly darker shade) */}
         <button
           onClick={handleArrowClick}
-          disabled={loading}
+          disabled={loading || blocked}
           aria-label="Choose a version"
           className="flex items-center justify-center px-2.5 py-2 text-sm font-medium transition-all duration-200 disabled:opacity-50 hover:brightness-110"
           style={{
-            background: arrowColor,
-            color: BRAND.btnText,
+            background: blocked ? "#F3F3F2" : arrowColor,
+            color: blocked ? "#8B8378" : BRAND.btnText,
             fontFamily: "Didact Gothic, sans-serif",
           }}
           title="Choose another version or create a new one"

@@ -90,41 +90,16 @@ function ShareControlInner({ projectId }) {
     <div style={{ marginTop: 2 }}>
       {active ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "4px 10px",
-              borderRadius: 999,
-              border: `1px solid ${BRAND.shared}`,
-              background: "rgba(63,90,74,0.08)",
-              fontSize: 11,
-              fontWeight: 600,
-              color: BRAND.shared,
-              letterSpacing: "0.02em",
-            }}
-          >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 7,
-                background: BRAND.shared,
-              }}
-              aria-hidden
-            />
-            Shared with Artcoustic
-          </span>
           <button
             type="button"
             disabled={busy}
             onClick={handleRevoke}
             style={{
-              padding: "4px 10px",
-              borderRadius: 6,
-              border: `1px solid ${BRAND.border}`,
-              background: BRAND.bg,
+              padding: 0,
+              border: "none",
+              background: "transparent",
+              textDecoration: "underline",
+              textUnderlineOffset: 3,
               color: BRAND.subtext,
               fontSize: 12,
               fontWeight: 500,

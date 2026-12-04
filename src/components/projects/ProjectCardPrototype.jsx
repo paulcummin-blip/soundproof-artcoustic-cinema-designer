@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
 import { getAgeDays, formatAge } from "@/components/utils/projectAge";
 import { DEFAULT_STATUSES, normalizeStatusId } from "@/components/projects/statusDefaults";
@@ -11,6 +11,7 @@ import ShareControl from "@/components/projects/ShareControl";
 import SharedProjectBadge from "@/components/projects/SharedProjectBadge";
 import DealerOriginBanner from "@/components/projects/DealerOriginBanner";
 import { getProjectEditingAvailable } from "@/components/state/projectEditingStatusStore";
+import { isGrantActive, subscribeGrantActive, getGrantActiveVersion } from "@/components/state/sharedProjectStore";
 import ProjectEditingStatusNotice from "@/components/projects/ProjectEditingStatusNotice";
 
 // Refined prototype card — lighter, calmer, more architectural.
@@ -200,6 +201,10 @@ export default function ProjectCardPrototype({
   const reconciling = editingHolder === "reconciling";
   const otherHolds = !!editingHolder && (reconciling || editingHolder !== viewerRole);
   // SHARE-02M: authoritative editing status (server "holder" read), not a static label.
+  useSyncExternalStore(subscribeGrantActive, getGrantActiveVersion, getGrantActiveVersion);
+  // UI-03: owner card for a project the dealer is actively sharing with Artcoustic.
+  const sharedOut = canShare && !isSharedRecipient && isGrantActive(p.id);
+  const artcousticHolds = sharedOut && editingHolder === "recipient";
   const editingAvailable = getProjectEditingAvailable(p.id);
   const sharedEditingLabel = editingAvailable === null ? null
     : !editingAvailable ? "Read-only"
@@ -295,6 +300,7 @@ export default function ProjectCardPrototype({
       {/* Admin-only account ownership banner — above the project title.
           Master Admin only sees the clickable account filter; every other
           admin and all dealers see the static label. */}
+      {sharedOut && <DealerOriginBanner sharedOut />}
       {(isSharedRecipient || viewerIsPilotRecipient) && (
         <DealerOriginBanner shared={isSharedRecipient} dealerName={originatingAccountName} />
       )}
@@ -468,6 +474,7 @@ export default function ProjectCardPrototype({
             collisions={collisions}
             readOnly={isSharedRecipient}
             viewOnly={otherHolds}
+            blocked={artcousticHolds}
           />
 
           {reconciling && (
@@ -476,6 +483,9 @@ export default function ProjectCardPrototype({
               detail="Editing is unavailable until it has been safely reconciled."
             />
           )}
+          {sharedOut && !otherHolds && !reconciling && editingAvailable === true && (
+            <div style={{ fontSize: 12, color: "#2F6B45", fontWeight: 500 }}>Editing available</div>
+          )}
           {otherHolds && !reconciling && (
             isSharedRecipient ? (
               <ProjectEditingStatusNotice
@@ -483,8 +493,9 @@ export default function ProjectCardPrototype({
               />
             ) : (
               <ProjectEditingStatusNotice
-                title="Artcoustic is working on your design"
-                detail="Editing will become available when Artcoustic has finished."
+                locked
+                title="Project in use"
+                detail={<>Artcoustic is currently working on your design.<br />Editing will become available when Artcoustic has finished.</>}
               />
             )
           )}
