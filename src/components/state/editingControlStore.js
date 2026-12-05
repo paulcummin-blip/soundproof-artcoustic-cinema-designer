@@ -137,13 +137,28 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
 // --- Renewal (SHARE-02R6) ---
 
 const RENEW_RETRY_DELAYS_MS = [1000, 2000, 4000]; // bounded fast retries per episode
-let renewInFlight = false;
+let renewInFlight = null;
 let renewRetryTimer = null;
 
 function cancelRenewalRetry() {
   if (renewRetryTimer) clearTimeout(renewRetryTimer);
   renewRetryTimer = null;
-  renewInFlight = false;
+  renewInFlight = null;
+}
+
+function isRenewableSession(projectId, session, fence) {
+  return state.projectId === String(projectId) && state.session === session &&
+    state.fence === fence && (state.status === "editing" || state.status === "verifying");
+}
+
+async function runRenewalAttempt(projectId, session, fence, isCurrent) {
+  const attempt = Symbol();
+  renewInFlight = attempt;
+  try {
+    return await attemptRenewal(projectId, session, fence, isCurrent);
+  } finally {
+    if (renewInFlight === attempt) renewInFlight = null;
+  }
 }
 
 // Temporary: no response, HTTP 429 or 5xx. Anything else the server answered
@@ -212,20 +227,15 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
   }
 }
 
-export async function renewEditingControl(projectId) {
-  if (state.projectId !== String(projectId) || !state.session || state.fence === null || state.status === "releasing") return;
+export async function renewEditingControl(projectId, expectedSession = state.session) {
+  const { fence } = state;
+  if (!expectedSession || fence === null || !isRenewableSession(projectId, expectedSession, fence)) return;
   if (renewInFlight || renewRetryTimer) return; // one episode at a time
-  const { session, fence } = state;
-  const isCurrent = () => state.session === session && state.fence === fence && state.status !== "releasing";
-  renewInFlight = true;
-  let outcome;
-  try {
-    outcome = await attemptRenewal(projectId, session, fence, isCurrent);
-  } finally {
-    renewInFlight = false;
-  }
+  const session = expectedSession;
+  const isCurrent = () => isRenewableSession(projectId, session, fence);
+  const outcome = await runRenewalAttempt(projectId, session, fence, isCurrent);
   if (outcome === "renewed") return { renewed: true };
-  if (outcome !== "retry") return { renewed: false, lost: outcome === "lost" };
+  if (outcome !== "retry" || !isCurrent()) return { renewed: false, lost: outcome === "lost" };
   // Temporary failure: keep the session and fence, block saving, retry boundedly.
   if (state.status === "editing") set({ status: "verifying", error: null, retriesExhausted: false });
   scheduleRenewalRetry(projectId, session, fence, isCurrent, 0);
@@ -240,10 +250,7 @@ function scheduleRenewalRetry(projectId, session, fence, isCurrent, index) {
   renewRetryTimer = setTimeout(async () => {
     renewRetryTimer = null;
     if (!isCurrent() || state.status !== "verifying") return;
-    renewInFlight = true;
-    let outcome;
-    try { outcome = await attemptRenewal(projectId, session, fence, isCurrent); }
-    finally { renewInFlight = false; }
+    const outcome = await runRenewalAttempt(projectId, session, fence, isCurrent);
     if (outcome === "retry" && isCurrent()) scheduleRenewalRetry(projectId, session, fence, isCurrent, index + 1);
   }, RENEW_RETRY_DELAYS_MS[index]);
 }
@@ -285,13 +292,14 @@ async function reconcileHolder(projectId, fence, correlationId) {
   }
 }
 
-export async function releaseEditingControl(projectId) {
-  if (state.projectId !== String(projectId) || !state.session || state.fence === null) return;
-  const session = state.session;
+export async function releaseEditingControl(projectId, session = state.session) {
+  if (state.projectId !== String(projectId) || !session || state.session !== session ||
+      state.fence === null || state.status === "releasing") return;
   const fence = state.fence;
   // Let any in-flight save settle before releasing; the server also refuses
   // to release while a save is pending.
   set({ status: "releasing" });
+  cancelRenewalRetry();
   await Promise.allSettled([...inFlightSaves]);
   const result = await runRelease(projectId, session, fence);
   if (state.session === session) clearEditingControl();

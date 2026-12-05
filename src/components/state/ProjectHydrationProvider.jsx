@@ -10,7 +10,7 @@
 // authority hydrate the saved design state and report it into the same store
 // via beginDesignHydration / completeDesignHydration / failDesignHydration.
 
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
@@ -35,17 +35,18 @@ export default function ProjectHydrationProvider({ children }) {
   // This does not rely on a full page reload: the module-level sharedProjectStore
   // is explicitly reset so a previous recipient's shared summaries and cached
   // records can never bleed into a different user's session.
-  const userIdRef = React.useRef(user?.id ?? null);
-  useEffect(() => {
-    const currentId = user?.id ?? null;
-    if (currentId !== userIdRef.current) {
+  const identity = user?.id ? JSON.stringify([user.id, user.account_id ?? null]) : null;
+  const identityRef = React.useRef(identity);
+  // Reset in the commit phase before a child starts a passive list-load effect.
+  useLayoutEffect(() => {
+    if (identity !== identityRef.current) {
+      identityRef.current = identity;
       resetSharedListLoaded();
       resetGrantActive();
       resetProjectEditingStatus();
       clearEditingControl();
-      userIdRef.current = currentId;
     }
-  }, [user?.id]);
+  }, [identity]);
 
   useEffect(() => {
     if (!activeProjectId) {

@@ -228,13 +228,13 @@ export function invalidateSharedRecord(projectId) {
 //                  still held are PREVIOUSLY verified (stale), not newly verified
 //   denied       - confirmed access denial: the list is cleared (fail closed)
 //   idle         - not yet requested
-let listState = { status: "idle", stale: false, correlationId: null };
 let listEpoch = 0;
+let listState = { status: "idle", stale: false, correlationId: null, epoch: listEpoch, projects: [] };
 const LIST_RETRY_DELAYS_MS = [500, 1500];
 const LIST_DENIED_STATUSES = new Set([401, 403, 404]);
 
 function setListState(next) {
-  listState = { ...listState, ...next };
+  listState = { ...listState, ...next, projects: heldSummaries() };
   emit();
 }
 
@@ -250,7 +250,7 @@ async function runListLoad(epoch) {
     const correlationId = newCorrelationId();
     try {
       const res = await base44.functions.invoke("projectSharePilot", { action: "list", correlation_id: correlationId });
-      if (epoch !== listEpoch) return [];
+      if (epoch !== listEpoch) return;
       const projects = res?.data?.projects;
       if (!Array.isArray(projects)) {
         setListState({ status: "unavailable", stale: sharedSummaries.size > 0, correlationId });
@@ -260,7 +260,7 @@ async function runListLoad(epoch) {
       setListState({ status: "ok", stale: false, correlationId });
       return projects;
     } catch (err) {
-      if (epoch !== listEpoch) return [];
+      if (epoch !== listEpoch) return;
       const status = httpStatus(err);
       if (LIST_DENIED_STATUSES.has(status)) {
         // Confirmed denial or revocation: nothing previously held may remain.
@@ -273,7 +273,7 @@ async function runListLoad(epoch) {
       const retryable = !status || status >= 500;
       if (retryable && attempt < LIST_RETRY_DELAYS_MS.length) {
         await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_DELAYS_MS[attempt]));
-        if (epoch !== listEpoch) return [];
+        if (epoch !== listEpoch) return;
         continue;
       }
       setListState({ status: "unavailable", stale: sharedSummaries.size > 0, correlationId });
@@ -299,7 +299,7 @@ export function resetSharedListLoaded() {
   loaded = false;
   loadingPromise = null;
   listEpoch++;
-  listState = { status: "idle", stale: false, correlationId: null };
+  listState = { status: "idle", stale: false, correlationId: null, epoch: listEpoch, projects: [] };
   sharedSummaries.clear();
   sharedRecords.clear();
   sharedProjectByVersionId.clear();

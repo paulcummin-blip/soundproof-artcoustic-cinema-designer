@@ -50,21 +50,40 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
     if (!pid || !isPilotProject(pid)) return undefined;
 
     let cancelled = false;
-    queueTransition(() => {
-      if (cancelled) return;
-      return acquireEditingControl(pid, {
-        beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
-      });
+    let session = null;
+    let renewTimer = null;
+    const stopRenewal = () => {
+      if (renewTimer !== null) clearInterval(renewTimer);
+      renewTimer = null;
+    };
+    const canRenew = () => {
+      const current = getEditingControlState();
+      return !cancelled && current.projectId === pid && current.session === session &&
+        (current.status === "editing" || current.status === "verifying");
+    };
+    const unsubscribe = subscribeEditingControl(() => {
+      if (!canRenew()) stopRenewal();
     });
 
-    const renewTimer = setInterval(() => {
-      if (!cancelled) renewEditingControl(pid);
-    }, RENEW_INTERVAL_MS);
+    queueTransition(async () => {
+      if (cancelled) return;
+      const acquisition = acquireEditingControl(pid, {
+        beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
+      });
+      session = getEditingControlState().session;
+      await acquisition;
+      if (canRenew()) {
+        renewTimer = setInterval(() => {
+          if (canRenew()) void renewEditingControl(pid, session);
+        }, RENEW_INTERVAL_MS);
+      }
+    });
 
     return () => {
       cancelled = true;
-      clearInterval(renewTimer);
-      queueTransition(() => releaseEditingControl(pid));
+      stopRenewal();
+      unsubscribe();
+      queueTransition(() => session && releaseEditingControl(pid, session));
     };
   }, [projectId]);
 

@@ -189,16 +189,14 @@ export default function ProjectsPage() {
   // SHARE-01 project-source filter: "all" = owned + shared, "my" = owned only,
   // "shared" = shared only. Only pilot participants see the Shared with Me tab.
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [sharedProjects, setSharedProjects] = useState([]);
   const pilotParticipant = isPilotRecipient(user);
   const sharedListState = useSharedListState();
+  const { projects: sharedProjects, epoch: sharedListEpoch } = sharedListState;
   const [sharedRetrying, setSharedRetrying] = useState(false);
   const sharedListUnavailable = pilotParticipant && sharedListState.status === "unavailable";
   const retrySharedList = () => {
     setSharedRetrying(true);
-    loadSharedSummaries()
-      .then((summaries) => setSharedProjects(summaries || []))
-      .finally(() => setSharedRetrying(false));
+    loadSharedSummaries().finally(() => setSharedRetrying(false));
   };
   const pilotOwner = isPilotOwner(user);
   // The pilot owner's active sharing grant, shared with ShareControl via the
@@ -475,17 +473,10 @@ export default function ProjectsPage() {
     };
   }, [loadAllVersions]);
 
-  // SHARE-01: load shared project summaries for pilot recipients. The list
-  // action revalidates the grant server-side; an inactive or revoked grant
-  // returns an empty array. Only pilot participants see shared projects.
+  // Revalidate on entry and whenever the authenticated scope is reset.
   useEffect(() => {
-    if (!pilotParticipant) return;
-    let active = true;
-    loadSharedSummaries().then((summaries) => {
-      if (active) setSharedProjects(summaries || []);
-    });
-    return () => { active = false; };
-  }, [pilotParticipant]);
+    if (pilotParticipant) void loadSharedSummaries();
+  }, [pilotParticipant, sharedListEpoch]);
 
   // SHARE-01 / SHARE-03: check the pilot owner's sharing grant status for each
   // pilot project they own, so the "Shared with Artcoustic" filter has the
@@ -1310,7 +1301,7 @@ export default function ProjectsPage() {
       )}
 
       {/* Grid or empty */}
-      {loading ? (
+      {loading || (sourceFilter === "shared" && sharedListState.status === "idle") ? (
         <div
           style={{
             marginTop: 16,
@@ -1373,7 +1364,9 @@ export default function ProjectsPage() {
           {sourceFilter === "shared"
             ? (sharedListUnavailable
               ? "Shared projects are temporarily unavailable. Retry."
-              : "No projects have been shared with you.")
+              : sharedListState.status === "denied"
+                ? "Shared projects are unavailable for this account."
+                : "No projects have been shared with you.")
             : sourceFilter === "my" && pilotParticipant
               ? "You have no projects of your own yet. Create one to begin."
               : "No projects yet. Create one to begin."}
