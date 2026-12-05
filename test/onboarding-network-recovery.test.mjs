@@ -164,3 +164,23 @@ test('mounted AuthProvider retains login and Retry recovers after bounded sessio
  await act(async()=>renderer.unmount());delete globalThis.window;
 });
 
+
+test('verified account read throttling returns the bound without incident-entity work', async () => {
+ const f=fixture();
+ const start=incidents.length;
+ const resolveAccountAccess=async(_client,_session,{onStage})=>{
+   onStage('account_lookup');
+   throw Object.assign(new Error('private details'), {status:429,code:'ERR_BAD_REQUEST',originalError:{response:{status:429,headers:{'retry-after':'5'}}}});
+ };
+ const invoke=load('base44/functions/getAccountAccessContext/entry.ts',{...incident,...upstream,resolveAccountAccess,createClientFromRequest:()=>f.base44},['handler']).handler;
+ const response=await invoke(request());
+ assert.equal(response.status,503);
+ assert.equal(response.headers.get('Retry-After'),'5');
+ const body=await response.json();
+ assert.equal(body.allowed,false);
+ assert.equal(body.rate_limit_scope,'account_access_reads');
+ assert.equal(body.retry_after,'5');
+ assert.equal(incidents.length,start);
+ assert.deepEqual(f.calls,[]);
+});
+

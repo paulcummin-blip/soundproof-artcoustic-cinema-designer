@@ -159,3 +159,46 @@ test('a known lease expiring before Retry-After cannot dispatch another renewal 
   } finally { store.clearEditingControl(); }
 });
 
+
+test('throttled release waits, verifies the departing fence, and uses at most the existing retry', async () => {
+  const calls = [];
+  let firstReleaseAt, requests = 0;
+  const store = await editingStore({ functions: { invoke: async (_fn, req) => {
+    calls.push({ action: req.action, at: Date.now(), fence: req.fence });
+    if (req.action === 'holder') return { data: { editing_enabled: true, holder: { fence: 17, expiresAt: Date.now() + 30_000 } } };
+    if (req.action === 'acquire') return { data: { acquired: true, fence: 17, expiresAt: Date.now() + 30_000 } };
+    if (req.action === 'release' && ++requests === 1) {
+      firstReleaseAt = Date.now();
+      throw rate(1);
+    }
+    return { data: { released: true } };
+  } } });
+  try {
+    assert.deepEqual(await store.releaseEditingControl('fixture'), { released: true });
+    assert.deepEqual(calls.map(c => c.action), ['holder', 'acquire', 'release', 'holder', 'release']);
+    assert.ok(calls[3].at >= firstReleaseAt + 1000);
+    assert.ok(calls[4].at >= firstReleaseAt + 1000);
+    assert.equal(calls[4].fence, 17);
+    assert.equal(store.reports.length, 0);
+  } finally { store.clearEditingControl(); }
+});
+
+test('client monitoring neither reports a verified throttle twice nor flushes unrelated telemetry during cooldown', async () => {
+  const { invokePilotRequest, resetPilotRequests } = await import('../src/components/state/pilotRequestCoordination.js');
+  const { configureExperienceTransport, flushExperienceIncidents, reportClientFailure } =
+    await import('../src/components/systemHealth/clientExperienceMonitor.js');
+  const calls = [];
+  configureExperienceTransport(async (_name, body) => { calls.push(body.operation); return { recorded: true }; });
+  try {
+    const fault = rate(9);
+    await assert.rejects(invokePilotRequest({ functions: { invoke: async () => { throw fault; } } }, { action: 'holder' }));
+    reportClientFailure({ code: 'DATA_REQUEST_FAILED', operation: 'same-throttle', error: fault });
+    reportClientFailure({ code: 'RENDER_FAILED', operation: 'unrelated-render' });
+    await flushExperienceIncidents();
+    assert.deepEqual(calls, []);
+    resetPilotRequests();
+    await flushExperienceIncidents();
+    assert.deepEqual(calls, ['unrelated-render']);
+  } finally { resetPilotRequests(); }
+});
+
