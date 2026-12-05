@@ -209,15 +209,16 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
   const report = (stage, authority, status, code) => reportEditingFailure({
     action: "renew", stage, correlationId, status, code, authority, projectId,
   });
+  const deadline = state.expiresAt ?? Infinity;
   try {
     const res = await invokePilotRequest(base44, {
       action: "renew", project_id: String(projectId), session, fence, correlation_id: correlationId,
-    }, { priority: 0, deadline: state.expiresAt ?? Infinity, isCurrent });
+    }, { priority: 0, deadline, isCurrent });
     if (!isCurrent()) return "stale";
     const data = res?.data || {};
     const verdict = validateRenewal(data, session, fence);
     if (verdict === "valid") {
-      if (data.expiresAt <= Date.now()) {
+      if (Math.min(deadline, data.expiresAt) <= Date.now()) {
         set({ status: "expired" });
         return "lost";
       }
