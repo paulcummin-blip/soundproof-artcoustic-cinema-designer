@@ -15,6 +15,7 @@ const MAX_INTERVAL_MS = 120_000;
 // projectId -> 'owner' | 'recipient' | null
 let holders = new Map();
 let version = 0;
+let pendingHolders = new Map();
 const listeners = new Set();
 
 function setHolder(projectId, role) {
@@ -45,26 +46,40 @@ function setAvailable(projectId, value) {
   listeners.forEach((l) => l());
 }
 
-async function fetchHolder(projectId) {
-  const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: String(projectId) });
-  setAvailable(projectId, res?.data?.editing_enabled === true);
-  const role = res?.data?.holder_role;
-  if (res?.data?.unresolved_save && role !== "owner" && role !== "recipient") { setHolder(projectId, "reconciling"); return; }
-  setHolder(projectId, role === "owner" || role === "recipient" ? role : null);
+function fetchHolder(projectId, pending) {
+  const id = String(projectId);
+  if (pending.has(id)) return pending.get(id);
+  const request = (async () => {
+    try {
+      const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: id });
+      if (pending !== pendingHolders) return false;
+      setAvailable(id, res?.data?.editing_enabled === true);
+      const role = res?.data?.holder_role;
+      setHolder(id, role === "owner" || role === "recipient" ? role
+        : res?.data?.unresolved_save ? "reconciling" : null);
+      return true;
+    } catch {
+      if (pending === pendingHolders) setHolder(id, null);
+      return false;
+    }
+  })().finally(() => pending.delete(id));
+  pending.set(id, request);
+  return request;
 }
 
-// Refreshes the given pilot projects. Resolves true when every read succeeded.
+// Resolve false for a failed request or a scope that has been replaced.
 export async function refreshEditingStatus(projectIds) {
+  const pending = pendingHolders;
   let ok = true;
   for (const id of projectIds) {
-    try { await fetchHolder(id); }
-    catch { ok = false; setHolder(id, null); }
+    if (pending !== pendingHolders) return false;
+    if (!await fetchHolder(id, pending)) ok = false;
   }
   return ok;
 }
 
 // Subscribes to holder changes and keeps them fresh while mounted and visible.
-export function useProjectEditingStatus(projectIds) {
+export function useProjectEditingStatus(projectIds, scope, waitForRelease) {
   useSyncExternalStore(subscribe, () => version, () => version);
   const key = projectIds.join("|");
 
@@ -73,6 +88,7 @@ export function useProjectEditingStatus(projectIds) {
     let stopped = false;
     let timer = null;
     let delay = BASE_INTERVAL_MS;
+    let running = false;
 
     const visible = () => typeof document === "undefined" || document.visibilityState === "visible";
     const schedule = () => {
@@ -81,11 +97,18 @@ export function useProjectEditingStatus(projectIds) {
       timer = setTimeout(tick, delay);
     };
     const tick = async () => {
-      if (stopped) return;
+      if (stopped || running) return;
       if (!visible()) { schedule(); return; }
-      const ok = await refreshEditingStatus(projectIds);
-      delay = ok ? BASE_INTERVAL_MS : Math.min(delay * 2, MAX_INTERVAL_MS);
-      schedule();
+      running = true;
+      try {
+        await waitForRelease();
+        if (stopped || !visible()) return;
+        const ok = await refreshEditingStatus(projectIds);
+        delay = ok ? BASE_INTERVAL_MS : Math.min(delay * 2, MAX_INTERVAL_MS);
+      } finally {
+        running = false;
+        schedule();
+      }
     };
     const onWake = () => { if (visible()) { clearTimeout(timer); tick(); } };
 
@@ -99,10 +122,11 @@ export function useProjectEditingStatus(projectIds) {
       window.removeEventListener("focus", onWake);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, scope, waitForRelease]);
 }
 
 export function resetProjectEditingStatus() {
+  pendingHolders = new Map();
   holders = new Map();
   availability = new Map();
   version++;

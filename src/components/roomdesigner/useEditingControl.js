@@ -25,6 +25,11 @@ const RENEW_INTERVAL_MS = 20_000;
 // Route remounts share the same client store. Finish cleanup before another
 // mount can replace the departing session's identity or fencing token.
 let transition = Promise.resolve();
+let departingRelease = Promise.resolve();
+
+export function waitForDepartingEditingRelease() {
+  return departingRelease;
+}
 function queueTransition(run) {
   transition = transition.then(run).catch(() => {});
 }
@@ -82,6 +87,7 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
       stopRenewal();
       unsubscribe();
       queueTransition(() => session && releaseEditingControl(pid, session));
+      departingRelease = transition;
     };
   }, [projectId]);
 

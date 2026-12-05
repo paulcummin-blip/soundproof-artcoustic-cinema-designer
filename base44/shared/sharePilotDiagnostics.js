@@ -85,6 +85,30 @@ export function safeErrorName(error) {
   return `exception_${name.toLowerCase() || 'error'}`;
 }
 
+// The SDK wraps Axios errors. Only structured fields are retained. Raw error
+// messages, response bodies and headers can contain private data.
+export function upstreamFailure(error) {
+  const original = error?.originalError;
+  const response = original?.response ?? error?.response;
+  const status = response?.status ?? error?.status;
+  const hasStatus = Number.isInteger(status) && status >= 100 && status <= 599;
+  const code = error?.code ?? original?.code;
+  const headers = response?.headers;
+  const retryAfter = headers?.get?.('retry-after') ?? headers?.['retry-after'] ?? headers?.['Retry-After'];
+  const delay = typeof retryAfter === 'number' ? String(retryAfter) : retryAfter;
+  const validDelay = typeof delay === 'string' && /^[0-9]{1,10}$/.test(delay);
+  const validDate = typeof delay === 'string' &&
+    /^[A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT$/.test(delay) &&
+    Number.isFinite(Date.parse(delay));
+  const transport = !hasStatus && /^(ERR_NETWORK|ETIMEDOUT|ECONNABORTED|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN)$/.test(original?.code ?? code);
+  return {
+    ...(hasStatus ? { upstream_status: status } : {}),
+    ...(typeof code === 'string' && /^[A-Za-z][A-Za-z0-9_-]{1,47}$/.test(code) ? { upstream_code: code } : {}),
+    ...(validDelay || validDate ? { retry_after: delay } : {}),
+    ...(hasStatus || transport ? { upstream_kind: transport ? 'transport' : status === 429 ? 'rate_limit' : status >= 500 ? 'service_error' : 'http' } : {}),
+  };
+}
+
 const FIELDS = [
   ['transition', 'transition'], ['grant_transition', 'grant_transition'],
   ['actor_outcome', 'actor'], ['session_outcome', 'session'], ['fence_outcome', 'fence'],
@@ -103,6 +127,10 @@ export function buildPilotDiagnostic(ctx, status, error) {
     `action=${action}`, `stage=${stage}`, `http=${status}`, `backend_code=${code}`,
     `correlation=${safeId(ctx?.correlation_id) || 'none'}`,
   ];
+  const upstream = ctx?.upstream || {};
+  for (const key of ['upstream_status', 'upstream_code', 'retry_after', 'upstream_kind']) {
+    if (upstream[key] != null) parts.push(`${key}=${upstream[key]}`);
+  }
   for (const [key, label] of FIELDS) {
     const value = safeEnum(ctx?.[key]);
     if (value) parts.push(`${label}=${value}`);
@@ -110,6 +138,8 @@ export function buildPilotDiagnostic(ctx, status, error) {
   if (dependency) parts.push(`dependency_failure=${dependency}`);
   return {
     action, stage, http_status: status, error_code: code,
+    upstream_status: upstream.upstream_status ?? null,
+    upstream_kind: upstream.upstream_kind ?? null,
     correlation_id: safeId(ctx?.correlation_id),
     project_id: safeId(ctx?.project_id),
     account_id: safeId(ctx?.account_id),

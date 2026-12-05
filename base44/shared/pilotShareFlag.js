@@ -20,6 +20,8 @@
  * Pure module: no React, no Deno runtime APIs.
  */
 
+import { upstreamFailure } from './sharePilotDiagnostics.js';
+
 /** The SystemConfig field the flag lives in. */
 export const SHARE_PILOT_FLAG_FIELD = 'share_pilot_enabled';
 
@@ -33,8 +35,12 @@ export async function readSharePilotConfiguration(serviceEntities) {
     const enabled = rows[0]?.[SHARE_PILOT_FLAG_FIELD];
     if (typeof enabled !== 'boolean') return { status: 'unavailable', reason: 'config_value_unverified' };
     return { status: enabled ? 'enabled' : 'disabled' };
-  } catch {
-    return { status: 'unavailable', reason: 'config_read_failed' };
+  } catch (error) {
+    const upstream = upstreamFailure(error);
+    return {
+      status: 'unavailable', reason: 'config_read_failed',
+      ...(Object.keys(upstream).length ? { upstream } : {}),
+    };
   }
 }
 

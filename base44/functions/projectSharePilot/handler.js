@@ -9,7 +9,7 @@ import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
-import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord } from '../../shared/sharePilotDiagnostics.js';
+import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord, upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 
 // Each pilot pair is independently authorised with its own project, version,
 // owner and recipient. The handler matches the incoming project_id to the
@@ -348,6 +348,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (configurationUnavailable) {
       ctx.stage = 'pilot_configuration';
       ctx.dependency = pilotConfiguration.reason;
+      ctx.upstream = pilotConfiguration.upstream;
       return reply(503, { error: 'PILOT_CONFIG_UNAVAILABLE' });
     }
     const entities = service();
@@ -386,13 +387,16 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       }
 
       const projects = [];
+      const ownerAccounts = new Map();
       for (const pair of recipientPairs) {
         const scope = scopeFor(pair);
         const pairGrants = await findGrants(entities, scope);
         const grant = canonicalGrant(pairGrants);
         if (!grant || grant.active !== true) continue;
         if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) continue;
-        const ownerAccount = await participant(entities, pair.owner);
+        const ownerKey = JSON.stringify([pair.owner.user, pair.owner.account, pair.owner.membership, pair.owner.role ?? 'user']);
+        if (!ownerAccounts.has(ownerKey)) ownerAccounts.set(ownerKey, await participant(entities, pair.owner));
+        const ownerAccount = ownerAccounts.get(ownerKey);
         if (!ownerAccount) continue;
         const project = await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account });
         if (!project?.active_version_id) continue;
@@ -789,6 +793,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     return reply(200, { project: safeProject, version: safeVersion });
   } catch (error) {
     ctx.dependency = safeErrorName(error);
+    ctx.upstream = upstreamFailure(error);
     return reply(503, { error: 'PILOT_UNAVAILABLE' });
   }
 }

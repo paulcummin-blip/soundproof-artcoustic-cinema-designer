@@ -42,7 +42,7 @@ export default async function (request: Request) {
   // HEALTH-13A: bounded administrator-visible evidence of the first failed check.
   // Low severity (never an alert e-mail), throttled, and never able to affect the response.
   const diagnose = (d) => {
-    if (!diagnosticThrottle(`${d.action}|${d.stage}|${d.http_status}|${d.error_code}|${d.project_id}`)) return;
+    if (!diagnosticThrottle(`${d.action}|${d.stage}|${d.http_status}|${d.error_code}|${d.upstream_kind}|${d.upstream_status}|${d.account_id}|${d.project_id}`)) return;
     waitUntil(recordSystemIncident(client, {
       component: 'share_pilot',
       operation: `projectSharePilot:${d.action}`,

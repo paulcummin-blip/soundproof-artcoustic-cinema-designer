@@ -309,6 +309,7 @@ export async function releaseEditingControl(projectId, session = state.session) 
 
 async function runRelease(projectId, session, fence) {
   let lastStatus = null;
+  const reportedFailures = new Set();
   for (let attempt = 0; attempt <= RELEASE_RETRY_DELAYS_MS.length; attempt++) {
     const correlationId = newCorrelationId();
     try {
@@ -320,10 +321,15 @@ async function runRelease(projectId, session, fence) {
       lastStatus = statusOf(err);
       // An unresolved admitted save is never overridden: the server refuses release.
       if (codeOf(err) === "RECOVERY_REQUIRED") return { released: false, recoveryRequired: true };
-      reportEditingFailure({
-        action: "release", stage: "release_request", correlationId, status: lastStatus,
-        code: codeOf(err), authority: "uncertain", projectId,
-      });
+      const code = codeOf(err);
+      const failureKey = JSON.stringify([lastStatus, code]);
+      if (!reportedFailures.has(failureKey)) {
+        reportedFailures.add(failureKey);
+        reportEditingFailure({
+          action: "release", stage: "release_request", correlationId, status: lastStatus,
+          code, authority: "uncertain", projectId,
+        });
+      }
       // The response may have been lost after a successful release, or the request
       // may have been refused: establish the real holder before doing anything else.
       const holder = await reconcileHolder(projectId, fence, newCorrelationId());

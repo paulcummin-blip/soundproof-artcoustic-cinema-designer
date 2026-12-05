@@ -39,6 +39,8 @@ import {
 } from "@/components/state/sharedProjectStore";
 import { useProjectEditingStatus, getProjectEditingHolder } from "@/components/state/projectEditingStatusStore";
 
+import { waitForDepartingEditingRelease } from "@/components/roomdesigner/useEditingControl";
+
 // Build lookup maps from the shared label arrays
 const dolbyLabelMap = Object.fromEntries(dolbyConfigs.map(c => [c.value, c.label]));
 // For SPL, pick the last matching label (Recommended over Minimum for same dB value)
@@ -208,7 +210,8 @@ export default function ProjectsPage() {
     ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id) && isGrantActive(p.id)).map((p) => p.id),
     ...(sharedProjects || []).map((s) => s.id).filter(Boolean),
   ];
-  useProjectEditingStatus([...new Set(editingStatusIds)]);
+  const editingStatusScope = user?.id ? JSON.stringify([user.id, user.account_id ?? null]) : null;
+  useProjectEditingStatus([...new Set(editingStatusIds)], editingStatusScope, waitForDepartingEditingRelease);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
   // admin-owned projects (no account_id), so the two states are distinct.
