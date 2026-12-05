@@ -130,8 +130,9 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
   }, options);
 }
 
-export function invalidateProjectRead(projectId) {
+export function invalidateProjectRead(projectId, versionId) {
   projectReads.delete(normalise(projectId));
+  if (versionId) invalidateProjectVersionRead(versionId);
   invalidateSharedRecord(projectId);
 }
 
