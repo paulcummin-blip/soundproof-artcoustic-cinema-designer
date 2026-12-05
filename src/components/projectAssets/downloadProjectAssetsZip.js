@@ -80,7 +80,7 @@ export async function downloadProjectAssetsZip({ projectName, exports = [], imag
       // Deduplicate filenames within the same folder
       let candidate = safeName;
       let n = 1;
-      while (folder.files[`${folder.root.slice(0, -1)}/${candidate}`] || folder.child(candidate)) {
+      while (folder.file(candidate)) {
         const dot = safeName.lastIndexOf('.');
         candidate = dot > 0 ? `${safeName.slice(0, dot)} (${n})${safeName.slice(dot)}` : `${safeName} (${n})`;
         n++;
