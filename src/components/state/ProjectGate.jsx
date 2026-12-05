@@ -177,7 +177,8 @@ export default function ProjectGate({ children, requiresDesign = true }) {
             onClick={() => {
               if (hydration.failureType === "rate_limited" &&
                   (hydration.failureBackendCode?.startsWith("PILOT_") || hydration.failureTransportCode === "RATE_LIMIT_WAIT")) {
-                void runPilotReopenRetry(retryProjectHydration).catch(() => {});
+                const failedUrl = window.location.href;
+                void runPilotReopenRetry(retryProjectHydration, () => window.location.href === failedUrl).catch(() => {});
               } else {
                 retryProjectHydration();
               }
