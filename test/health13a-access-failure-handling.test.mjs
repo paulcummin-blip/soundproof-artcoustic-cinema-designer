@@ -367,11 +367,12 @@ const React = await import('react');
 const { act, create } = await import('react-test-renderer');
 const element = React.createElement;
 
-async function mountDiscovery(w) {
+async function mountDiscovery(w, waitForDepartingEditingRelease = () => Promise.resolve()) {
   const identity = React.createContext(null);
   const hooksUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
   globalThis.__r11Discovery = {
     ...w.shared,
+    waitForDepartingEditingRelease,
     useAuth: () => ({ user: React.useContext(identity) }),
     useActiveProjectId: () => null,
     resetProjectEditingStatus: () => {},
@@ -731,3 +732,126 @@ test('opening the same shared card discards the retained hydration and loads the
     delete globalThis.__r12Open;
   }
 });
+
+test('administrator evidence distinguishes upstream throttling, service errors and transport failures', async () => {
+  const w = await world({ readConfig: true });
+  const configRead = w.entities.SystemConfig.filter;
+  const probe = { action: 'holder', project_id: PAIR.projectId, correlation_id: 'upstream-holder-test' };
+  w.entities.SystemConfig.filter = async () => {
+    throw Object.assign(new Error('private@example.test'), {
+      status: 429, code: 'RATE_LIMIT_EXCEEDED',
+      originalError: { response: { status: 429, headers: { 'retry-after': '2' } } },
+    });
+  };
+  await assert.rejects(w.serve(probe), error => {
+    assert.deepEqual(error.response, { status: 503, data: { error: 'PILOT_CONFIG_UNAVAILABLE' } });
+    return true;
+  });
+  assert.match(w.diags.at(-1).summary, /upstream_status=429; upstream_code=RATE_LIMIT_EXCEEDED; retry_after=2; upstream_kind=rate_limit/);
+  assert.doesNotMatch(w.diags.at(-1).summary, /private@/);
+
+  w.entities.SystemConfig.filter = configRead;
+  const findGrants = w.entities.ProjectSharePilotGrant.filter;
+  w.entities.ProjectSharePilotGrant.filter = async () => {
+    throw Object.assign(new Error('upstream unavailable'), { status: 502, code: 'bad_gateway' });
+  };
+  await assert.rejects(w.serve(probe), error => error.response.status === 503);
+  assert.equal(w.diags.at(-1).stage, 'grant_lookup');
+  assert.match(w.diags.at(-1).summary, /upstream_status=502; upstream_code=bad_gateway; upstream_kind=service_error/);
+
+  w.entities.ProjectSharePilotGrant.filter = findGrants;
+  w.entities.User.filter = async () => {
+    throw Object.assign(new Error('socket closed'), { originalError: { code: 'ECONNRESET' } });
+  };
+  await assert.rejects(w.serve(probe), error => error.response.status === 503);
+  assert.equal(w.diags.at(-1).stage, 'acting_participant');
+  assert.match(w.diags.at(-1).summary, /upstream_code=ECONNRESET; upstream_kind=transport/);
+  assert.doesNotMatch(w.diags.at(-1).summary, /upstream_status/);
+});
+
+test('two shares from one dealer use one participant verification per invocation', async () => {
+  const w = await world();
+  await seedSecondShare(w.entities);
+  const { PILOT_PAIRS } = await import('../base44/shared/sharedProjectAuthority.js');
+  const [ , extra, existing ] = PILOT_PAIRS;
+  const tables = w.entities._tables;
+  await w.entities.Project.create({ ...tables.Project.get(existing.projectId), id: extra.projectId,
+    active_version_id: extra.versionId, name: 'Another fixture share' });
+  await w.entities.ProjectVersion.create({ ...tables.ProjectVersion.get(existing.versionId),
+    id: extra.versionId, project_id: extra.projectId });
+  await w.entities.ProjectSharePilotGrant.create({ ...tables.ProjectSharePilotGrant.get('grant-2'),
+    id: 'additional-grant', project_id: extra.projectId, version_id: extra.versionId });
+  let reads = 0;
+  for (const entity of ['User', 'AccountMembership', 'Account']) {
+    const filter = w.entities[entity].filter;
+    w.entities[entity].filter = (query, ...args) => {
+      if (Object.values(query).includes(existing.owner.user) || Object.values(query).includes(existing.owner.account)) reads++;
+      return filter(query, ...args);
+    };
+  }
+  assert.equal((await w.serve({ action: 'list' })).data.projects.length, 3);
+  assert.equal(reads, 3, 'two shares from the same dealer formerly used six participant reads');
+  await w.entities.AccountMembership.update(existing.owner.membership, { status: 'inactive' });
+  assert.equal((await w.serve({ action: 'list' })).data.projects.length, 1, 'next request still verifies revocation');
+});
+
+test('Projects discovery waits for departing release and skips an obsolete mount', async () => {
+  const w = await world();
+  let finishRelease;
+  const releasePending = new Promise(resolve => { finishRelease = resolve; });
+  const { root, tree } = await mountDiscovery(w, () => releasePending);
+  const user = { id: PAIR.recipient.user, account_id: PAIR.recipient.account };
+  await act(async () => root.update(tree(user)));
+  assert.equal(w.sent.filter(call => call.action === 'list').length, 0);
+  await act(async () => root.update(tree(null)));
+  await act(async () => root.update(tree(user)));
+  await act(async () => finishRelease());
+  assert.equal(w.sent.filter(call => call.action === 'list').length, 1);
+  await act(async () => root.unmount());
+  delete globalThis.__r11Discovery;
+});
+
+test('holder polling merges focus and visibility and ignores old account results', async () => {
+  const reactUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
+  const holder = await import(toUrl((await read('../src/components/state/projectEditingStatusStore.js'))
+    .replace('from "react"', `from "${reactUrl}"`)
+    .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')));
+  const pending = [];
+  holder.injectClient({ functions: { invoke: () => new Promise(resolve => pending.push(resolve)) } });
+  const oldDocument = globalThis.document;
+  const oldWindow = globalThis.window;
+  globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  globalThis.window = new EventTarget();
+  let root;
+  const wait = () => Promise.resolve();
+  function Poll({ scope }) {
+    holder.useProjectEditingStatus([PAIR.projectId], scope, wait);
+    return null;
+  }
+  try {
+    await act(async () => { root = create(element(Poll, { scope: 'first account' })); });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      void holder.refreshEditingStatus([PAIR.projectId]);
+    });
+    assert.equal(pending.length, 1, 'one request for initial mount, wake events and concurrent refresh');
+    await act(async () => {
+      holder.resetProjectEditingStatus();
+      root.update(element(Poll, { scope: 'second account' }));
+    });
+    assert.equal(pending.length, 2);
+    await act(async () => pending[1]({ data: { holder_role: 'recipient', editing_enabled: true } }));
+    await act(async () => pending[0]({ data: { holder_role: 'owner', editing_enabled: false } }));
+    assert.equal(holder.getProjectEditingHolder(PAIR.projectId), 'recipient');
+    assert.equal(holder.getProjectEditingAvailable(PAIR.projectId), true);
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    assert.equal(pending.length, 3, 'a later refresh still performs a fresh read');
+    await act(async () => pending[2]({ data: { holder_role: null } }));
+  } finally {
+    if (root) await act(async () => root.unmount());
+    globalThis.document = oldDocument;
+    globalThis.window = oldWindow;
+  }
+});
+
