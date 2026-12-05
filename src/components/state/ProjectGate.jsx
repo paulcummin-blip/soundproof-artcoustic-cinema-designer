@@ -1,5 +1,6 @@
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
 import {buildFailureDetail} from "@/components/state/projectReadFailureMeta";
+import { runPilotReopenRetry } from "@/components/state/pilotRequestCoordination";
 // ProjectGate.jsx
 // --------------------------------
 // Renders project-dependent content ONLY when the canonical hydration state
@@ -85,7 +86,7 @@ export default function ProjectGate({ children, requiresDesign = true }) {
 
   React.useEffect(() => {
     const failed = opening.checklist.filter(row => row.status === 'failed');
-    if (hydration.status === 'failed' || failed.length) {
+    if (hydration.failureType !== 'rate_limited' && (hydration.status === 'failed' || failed.length)) {
       const failureContext = {
         failureType: hydration.failureType,
         operation: hydration.failureOperation,
@@ -109,7 +110,7 @@ export default function ProjectGate({ children, requiresDesign = true }) {
       projectId:hydration.projectId,versionId:hydration.identity?.activeVersionId,
       detail:`No opening progress for 120 seconds. Pending: ${opening.holdLabels.join(', ')}`}),120000);
     return ()=>clearTimeout(timer);
-  }, [hydration.projectId,hydration.identity?.activeVersionId,hydration.status,hydration.error,
+  }, [hydration.projectId,hydration.identity?.activeVersionId,hydration.status,hydration.error,hydration.failureType,
     opening.holding, opening.phase, JSON.stringify(opening.checklist.map(row=>[row.key,row.status]))]);
 
   // One line per opening decision, so a support conversation can see exactly which
@@ -173,7 +174,14 @@ export default function ProjectGate({ children, requiresDesign = true }) {
         <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 18 }}>
           <button
             type="button"
-            onClick={() => retryProjectHydration()}
+            onClick={() => {
+              if (hydration.failureType === "rate_limited" &&
+                  (hydration.failureBackendCode?.startsWith("PILOT_") || hydration.failureTransportCode === "RATE_LIMIT_WAIT")) {
+                void runPilotReopenRetry(retryProjectHydration).catch(() => {});
+              } else {
+                retryProjectHydration();
+              }
+            }}
             style={{
               padding: "8px 16px",
               borderRadius: 6,

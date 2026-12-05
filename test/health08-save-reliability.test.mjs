@@ -59,7 +59,8 @@ test('a rejected telemetry delivery does not change or block the save result', a
   const fs = await import('node:fs/promises');
   let source = await fs.readFile(new URL('../src/components/systemHealth/saveReliabilityMonitor.js', import.meta.url), 'utf8');
   source = source.replace(/import .*base44Client.*\n/, 'const base44 = { functions: { invoke: async () => { throw new Error("offline"); } } };\n')
-    .replace(/import .*clientExperienceMonitor.*\n/, 'const frontendBuildId = null; const reportClientFailure = () => {};\n')
+    .replace(/import .*clientExperienceMonitor.*\n/, 'const frontendBuildId = null; const reportClientFailure = () => {}; const shouldDeferMonitoring = () => false;\n')
+    .replace("'../../lib/rateLimitCoordination.js'", JSON.stringify(new URL('../src/lib/rateLimitCoordination.js', import.meta.url).href))
     .replace("'@/components/state/saveReliabilityEvidence'", JSON.stringify(new URL('../src/components/state/saveReliabilityEvidence.js', import.meta.url).href))
     .replace('setTimeout(flush, pending.length >= LIMIT ? 0 : 15000)', 'setTimeout(flush, 0)')
     .replace('location.hostname', '"localhost"');

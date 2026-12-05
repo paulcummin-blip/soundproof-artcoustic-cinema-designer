@@ -8,6 +8,8 @@
 // Never infers a value that is not present on the error object. Absent
 // metadata stays null and never classifies a failure.
 
+import { hasRateLimit } from "../../lib/rateLimitCoordination.js";
+
 /**
  * Extract the structured HTTP status from a failed entity/function read.
  * Returns null when no numeric status is present.
@@ -22,11 +24,10 @@ export function extractHttpStatus(error) {
  * Returns null when not present.
  */
 export function extractRetryAfter(error) {
-  const headers = error?.response?.headers;
-  if (!headers) return null;
-  const raw = typeof headers.get === "function"
-    ? headers.get("retry-after")
-    : headers["retry-after"] || headers["Retry-After"];
+  const headers = error?.originalError?.response?.headers ?? error?.response?.headers;
+  const data = error?.response?.data ?? error?.data;
+  const raw = data?.retry_after ?? headers?.get?.("retry-after") ??
+    headers?.["retry-after"] ?? headers?.["Retry-After"];
   if (raw == null) return null;
   return String(raw).slice(0, 32) || null;
 }
@@ -68,6 +69,7 @@ export function classifyReadFailure(error, { nullReturnType = false } = {}) {
   if (!error && nullReturnType) return "not_found";
 
   if (!error) return "unknown";
+  if (hasRateLimit(error)) return "rate_limited";
 
   const httpStatus = extractHttpStatus(error);
 
@@ -82,7 +84,6 @@ export function classifyReadFailure(error, { nullReturnType = false } = {}) {
     return "transport_failure";
   }
 
-  if (httpStatus === 429) return "rate_limited";
   if (httpStatus === 403) return "access_denied";
   if (httpStatus === 404) return "not_found_http";
   if (httpStatus >= 500) return "server_error";

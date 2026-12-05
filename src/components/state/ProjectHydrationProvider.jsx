@@ -19,6 +19,7 @@ import { resetSharedListLoaded, resetGrantActive } from "@/components/state/shar
 import { resetProjectEditingStatus } from "@/components/state/projectEditingStatusStore";
 import { clearEditingControl } from "@/components/state/editingControlStore";
 import { resetPilotRequests } from "@/components/state/pilotRequestCoordination";
+import { buildReadFailureContext } from "@/components/state/projectReadFailureMeta";
 import {
   beginProjectHydration,
   setProjectIdentity,
@@ -104,7 +105,8 @@ export default function ProjectHydrationProvider({ children }) {
         if (cancelled) return;
         failProjectHydration(
           activeProjectId,
-          error?.message || "Project could not be loaded"
+          error?.message || "Project could not be loaded",
+          buildReadFailureContext(error, { operation: "project_identity" }),
         );
       }
     })();

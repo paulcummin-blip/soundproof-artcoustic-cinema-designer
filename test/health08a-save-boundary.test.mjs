@@ -27,7 +27,8 @@ test('missing electronic owner and owner preflight rejection report exactly one 
 test('a real manual measurement survives same-tab navigation, while an unchanged design creates no measurement', async () => {
   const code = (await source('../src/components/systemHealth/saveReliabilityMonitor.js'))
     .replace(/import .*base44Client.*\n/, 'const base44 = { functions: { invoke: async (name, body) => recorded.push(body.samples) } };\n')
-    .replace(/import .*clientExperienceMonitor.*\n/, 'const frontendBuildId = null; const reportClientFailure = () => {};\n')
+    .replace(/import .*clientExperienceMonitor.*\n/, 'const frontendBuildId = null; const reportClientFailure = () => {}; const shouldDeferMonitoring = () => false;\n')
+    .replace("'../../lib/rateLimitCoordination.js'", JSON.stringify(new URL('../src/lib/rateLimitCoordination.js', import.meta.url).href))
     .replace("'@/components/state/saveReliabilityEvidence'", JSON.stringify(new URL('../src/components/state/saveReliabilityEvidence.js', import.meta.url).href))
     .replace('location.hostname', '"localhost"');
   const harness = `export const recorded = [];

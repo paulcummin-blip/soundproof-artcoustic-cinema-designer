@@ -172,9 +172,8 @@ export function failDesignHydration(projectId, error, {
   });
 }
 
-export function failProjectHydration(projectId, error) {
-  if (state.projectId !== projectId) return;
-  publish({ error: error || "Project could not be loaded" });
+export function failProjectHydration(projectId, error, context) {
+  failDesignHydration(projectId, error, context);
 }
 
 export function markIdentityMissing(projectId) {
