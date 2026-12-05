@@ -20,12 +20,15 @@
 //                confirms renewal of the same session and fence.
 
 import { base44 } from "@/api/base44Client";
+import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { hasRateLimit } from "@/lib/rateLimitCoordination";
 import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";
 
 let state = {
   projectId: null,
   session: null,
   fence: null,
+  expiresAt: null,
   status: "idle",
   holderInfo: null,
   error: null,
@@ -44,7 +47,8 @@ export function subscribeEditingControl(listener) {
 
 export function clearEditingControl() {
   cancelRenewalRetry();
-  set({ projectId: null, session: null, fence: null, status: "idle", holderInfo: null, error: null });
+  clearTimeout(expiryTimer);
+  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", holderInfo: null, error: null });
 }
 
 function genSession() {
@@ -57,13 +61,14 @@ function genSession() {
 // Retry unavailable responses once with the exact original request. Acquire
 // is idempotent for this actor/session while its lease remains live.
 async function invokeWithUnavailableRetry(payload, isCurrent) {
+  const options = { isCurrent, priority: 0 };
   try {
-    return await base44.functions.invoke("projectSharePilot", payload);
+    return await invokePilotRequest(base44, payload, options);
   } catch (err) {
     if ((err?.response?.status ?? err?.status) !== 503) throw err;
     await new Promise(resolve => setTimeout(resolve, 300));
     if (!isCurrent()) throw err;
-    return base44.functions.invoke("projectSharePilot", payload);
+    return invokePilotRequest(base44, payload, options);
   }
 }
 
@@ -72,7 +77,8 @@ async function invokeWithUnavailableRetry(payload, isCurrent) {
 // a new editor never edits a design that predates the previous editor's save.
 export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   const session = genSession();
-  set({ projectId: String(projectId), session, status: "acquiring", fence: null, holderInfo: null, error: null });
+  clearTimeout(expiryTimer);
+  set({ projectId: String(projectId), session, status: "acquiring", fence: null, expiresAt: null, holderInfo: null, error: null });
   try {
     // Non-mutating probe: never attempt to acquire for a project where the
     // server reports collaborative editing as disabled (separate server switch).
@@ -102,7 +108,12 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
     if (state.session !== session) return { acquired: false, superseded: true };
     const data = res?.data || {};
     if (data.acquired) {
-      set({ status: "syncing", fence: data.fence });
+      if (!Number.isFinite(data.expiresAt) || data.expiresAt <= Date.now()) {
+        set({ status: "expired", fence: data.fence });
+        return { acquired: false, expired: true };
+      }
+      set({ status: "syncing", fence: data.fence, expiresAt: data.expiresAt });
+      armExpiry(session, data.fence, data.expiresAt);
       if (beforeEditing) {
         try { await beforeEditing(); }
         catch (err) {
@@ -139,6 +150,18 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
 const RENEW_RETRY_DELAYS_MS = [1000, 2000, 4000]; // bounded fast retries per episode
 let renewInFlight = null;
 let renewRetryTimer = null;
+let expiryTimer = null;
+
+function armExpiry(session, fence, expiresAt) {
+  clearTimeout(expiryTimer);
+  expiryTimer = setTimeout(() => {
+    if (canRenewEditingControl(state.projectId, session, fence) && state.expiresAt === expiresAt) {
+      cancelRenewalRetry();
+      set({ status: "expired" });
+    }
+  }, Math.max(0, expiresAt - Date.now()));
+  expiryTimer?.unref?.();
+}
 
 function cancelRenewalRetry() {
   if (renewRetryTimer) clearTimeout(renewRetryTimer);
@@ -187,14 +210,22 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
     action: "renew", stage, correlationId, status, code, authority, projectId,
   });
   try {
-    const res = await base44.functions.invoke("projectSharePilot", {
+    const res = await invokePilotRequest(base44, {
       action: "renew", project_id: String(projectId), session, fence, correlation_id: correlationId,
-    });
+    }, { priority: 0, deadline: state.expiresAt ?? Infinity, isCurrent });
     if (!isCurrent()) return "stale";
     const data = res?.data || {};
     const verdict = validateRenewal(data, session, fence);
     if (verdict === "valid") {
-      if (state.status === "verifying") set({ status: "editing", error: null, retriesExhausted: false });
+      if (data.expiresAt <= Date.now()) {
+        set({ status: "expired" });
+        return "lost";
+      }
+      set({
+        expiresAt: data.expiresAt,
+        ...(state.status === "verifying" ? { status: "editing", error: null, retriesExhausted: false } : {}),
+      });
+      armExpiry(session, fence, data.expiresAt);
       return "renewed";
     }
     if (verdict === "unverified") {
@@ -211,10 +242,14 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
     return "lost";
   } catch (err) {
     if (!isCurrent()) return "stale";
+    if (state.expiresAt !== null && state.expiresAt <= Date.now()) {
+      set({ status: "expired" });
+      return "lost";
+    }
     const status = err?.response?.status ?? err?.status ?? null;
     const data = err?.response?.data ?? err?.data;
     if (isRetryableFailure(err)) {
-      report("transport", "uncertain", status, data?.error);
+      if (!hasRateLimit(err)) report("transport", "uncertain", status, data?.error);
       return "retry";
     }
     if (data?.error === "EXPIRED") {
@@ -234,6 +269,10 @@ export async function renewEditingControl(projectId, expectedSession = state.ses
   if (renewInFlight || renewRetryTimer) return; // one episode at a time
   const session = expectedSession;
   const isCurrent = () => canRenewEditingControl(projectId, session, fence);
+  if (state.expiresAt !== null && state.expiresAt <= Date.now()) {
+    set({ status: "expired" });
+    return { renewed: false, lost: true };
+  }
   const outcome = await runRenewalAttempt(projectId, session, fence, isCurrent);
   if (outcome === "renewed") return { renewed: true };
   if (outcome !== "retry" || !isCurrent()) return { renewed: false, lost: outcome === "lost" };
@@ -275,11 +314,11 @@ const codeOf = (err) => (err?.response?.data ?? err?.data)?.error;
 //   { held: true }                     the server still records THIS fence as holder
 //   { held: false, reason }            control is not held under this fence
 //   { unknown: true, accessEnded? }    could not establish it
-async function reconcileHolder(projectId, fence, correlationId) {
+async function reconcileHolder(projectId, fence, correlationId, isCurrent) {
   try {
-    const res = await base44.functions.invoke("projectSharePilot", {
+    const res = await invokePilotRequest(base44, {
       action: "holder", project_id: String(projectId), correlation_id: correlationId,
-    });
+    }, { priority: 0, isCurrent });
     const data = res?.data || {};
     const h = data.holder || null;
     if (!h) return { held: false, reason: "no_holder" };
@@ -289,7 +328,7 @@ async function reconcileHolder(projectId, fence, correlationId) {
   } catch (err) {
     const status = statusOf(err);
     if (status === 403 || status === 404) return { unknown: true, accessEnded: true };
-    return { unknown: true };
+    return { unknown: true, rateLimited: hasRateLimit(err) };
   }
 }
 
@@ -310,20 +349,22 @@ export async function releaseEditingControl(projectId, session = state.session) 
 async function runRelease(projectId, session, fence) {
   let lastStatus = null;
   const reportedFailures = new Set();
+  const isCurrent = () => state.session === session && state.fence === fence && state.status === "releasing";
   for (let attempt = 0; attempt <= RELEASE_RETRY_DELAYS_MS.length; attempt++) {
     const correlationId = newCorrelationId();
     try {
-      await base44.functions.invoke("projectSharePilot", {
+      await invokePilotRequest(base44, {
         action: "release", project_id: String(projectId), session, fence, correlation_id: correlationId,
-      });
+      }, { priority: 0, isCurrent });
       return { released: true };
     } catch (err) {
       lastStatus = statusOf(err);
+      if (!isCurrent() || err?.code === "RATE_LIMIT_WAIT") return { released: false, unresolved: true, status: lastStatus };
       // An unresolved admitted save is never overridden: the server refuses release.
       if (codeOf(err) === "RECOVERY_REQUIRED") return { released: false, recoveryRequired: true };
       const code = codeOf(err);
       const failureKey = JSON.stringify([lastStatus, code]);
-      if (!reportedFailures.has(failureKey)) {
+      if (!hasRateLimit(err) && !reportedFailures.has(failureKey)) {
         reportedFailures.add(failureKey);
         reportEditingFailure({
           action: "release", stage: "release_request", correlationId, status: lastStatus,
@@ -332,7 +373,7 @@ async function runRelease(projectId, session, fence) {
       }
       // The response may have been lost after a successful release, or the request
       // may have been refused: establish the real holder before doing anything else.
-      const holder = await reconcileHolder(projectId, fence, newCorrelationId());
+      const holder = await reconcileHolder(projectId, fence, newCorrelationId(), isCurrent);
       if (holder.accessEnded) return { released: false, accessEnded: true };
       if (holder.held === false) {
         return holder.reason === "superseded"
@@ -340,6 +381,9 @@ async function runRelease(projectId, session, fence) {
           : { released: true, reconciled: true };
       }
       if (holder.held === true && holder.pending) return { released: false, recoveryRequired: true };
+      if (holder.unknown && (hasRateLimit(err) || holder.rateLimited)) {
+        return { released: false, unresolved: true, status: lastStatus };
+      }
       // Still held (or unknown): retry the same release with the same session and fence.
       if (attempt < RELEASE_RETRY_DELAYS_MS.length) await sleep(RELEASE_RETRY_DELAYS_MS[attempt]);
     }
@@ -369,16 +413,18 @@ async function saveSharedProjectNow(projectId, changes, revision) {
     return { saved: false, error: "Editing control is not held. Reload the project to acquire editing control." };
   }
   const correlationId = newCorrelationId();
+  const { session, fence, expiresAt } = state;
+  const isCurrent = () => state.session === session && state.fence === fence && state.status === "editing";
   try {
-    const res = await base44.functions.invoke("projectSharePilot", {
+    const res = await invokePilotRequest(base44, {
       action: "save",
       project_id: String(projectId),
-      session: state.session,
-      fence: state.fence,
+      session,
+      fence,
       changes,
       revision: revision || null,
       correlation_id: correlationId,
-    });
+    }, { priority: 0, isCurrent, deadline: expiresAt ?? Infinity });
     const data = res?.data || {};
     if (data.saved) return { saved: true, saveId: data.save_id, revision: data.revision };
     if (data.error === "IN_USE") {
@@ -392,6 +438,15 @@ async function saveSharedProjectNow(projectId, changes, revision) {
     return { saved: false, error: data.error || "Save failed." };
   } catch (err) {
     const data = err?.response?.data ?? err?.data;
+    if (err?.name === "AbortError") {
+      return { saved: false, error: "Editing authority changed or expired before saving. Your edits are preserved." };
+    }
+    if (hasRateLimit(err)) {
+      if (isCurrent() && data?.write_not_started !== true && err?.code !== "RATE_LIMIT_WAIT") {
+        set({ status: "error", error: "The save outcome could not be verified. Your edits are preserved. Check the saved design before retrying." });
+      }
+      return { saved: false, error: "The service is rate limited. Your edits are preserved." };
+    }
     reportEditingFailure({
       action: "save", stage: "save_request", correlationId,
       status: err?.response?.status ?? err?.status ?? null, code: data?.error,
