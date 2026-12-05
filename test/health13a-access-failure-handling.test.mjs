@@ -654,3 +654,80 @@ test('authorised shared reopen retries a temporary configuration failure once an
     (error) => error.response.status === 403);
   assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);
 });
+
+test('opening the same shared card discards the retained hydration and loads the saved design before rendering it', async () => {
+  const w = await world();
+  await w.shared.loadSharedSummaries();
+  const { transformSync } = await import('esbuild');
+  const hooksUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
+  const room = { activeVersionId: PAIR.versionId, isProjectHydrationReady: true,
+    roomDims: { widthM: 4, lengthM: 5 } };
+  const fixtures = {
+    ...w.shared,
+    useActiveProjectId: () => PAIR.projectId,
+    setActiveProjectId: () => {},
+    useAppState: () => room,
+    isCommercialHydrationComplete: () => true,
+    getActiveCommercialAuthority: () => ({}),
+    clearCommercialEdits: () => {},
+    createCommercialAuthority: () => ({}),
+    markCommercialHydrated: () => ({}),
+    normaliseCommercialSelections: () => ({}),
+    setActiveCommercialAuthority: () => {},
+    createSaveBaseline: (project, version) => ({ project, version }),
+    buildReadFailureContext: () => ({}),
+    mergeProjectAndVersion: (project, version) => ({ ...project, design: version.design_state }),
+    hydrateProjectIntoAppState: (project) => {
+      room.roomDims.widthM = project.room_width;
+      room.design = project.design;
+    },
+    base44: { entities: w.entities },
+    createPortal: (node) => node,
+    useNavigate: () => (href) => { fixtures.href = href; },
+    ChevronDown: () => null, Check: () => null, Plus: () => null, AlertCircle: () => null,
+    truncateVersionName: (name) => name, findNextEmptySlot: () => 2, NEW_VERSION_DEFAULT_NAME: 'New',
+  };
+  globalThis.__r12Open = fixtures;
+  const load = async (path) => {
+    const source = (await read(path))
+      .replace('from "react"', `from "${hooksUrl}"`)
+      .replace(/import\s+\{([^}]+)\}\s+from\s+"(?:@[^"]+|react-dom|react-router-dom|lucide-react)";/g,
+        'const {$1} = globalThis.__r12Open;')
+      .replace('import VersionCollisionNotice from "./VersionCollisionNotice";', 'const VersionCollisionNotice = () => null;');
+    return import(toUrl(transformSync(source, { loader: 'jsx', format: 'esm' }).code));
+  };
+  let root;
+  try {
+    const state = await load('../src/components/state/projectHydrationStore.js');
+    Object.assign(fixtures, state, await load('../src/components/state/projectReadCache.js'));
+    state.beginProjectHydration(PAIR.projectId);
+    const oldProject = await fixtures.readProjectRecord(PAIR.projectId);
+    const oldVersion = await fixtures.readProjectVersionRecord(PAIR.versionId);
+    state.completeDesignHydration(PAIR.projectId, {
+      activeVersionId: PAIR.versionId, saveBaseline: { project: oldProject, version: oldVersion },
+    });
+
+    await w.entities.Project.update(PAIR.projectId, { room_width: 4.23 });
+    await w.entities.ProjectVersion.update(PAIR.versionId, { design_state: { subwooferInstances: [{ id: 'latest' }] } });
+    const Dropdown = (await load('../src/components/versions/OpenVersionDropdown.jsx')).default;
+    const Hydrator = (await load('../src/components/state/ProjectDesignHydrator.jsx')).default;
+    await act(async () => {
+      root = create(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
+        versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: true }));
+    });
+    const open = root.root.findAllByType('button').find((button) => button.props.title === 'Open the current version');
+    assert.ok(open);
+    await act(async () => { open.props.onClick(); });
+    assert.match(fixtures.href, /shared=1/);
+    assert.equal(state.getProjectHydration().design, 'pending');
+    assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);
+    await act(async () => { root.update(element(Hydrator, { projectId: PAIR.projectId })); });
+    assert.equal(state.getProjectHydration().design, 'loaded');
+    assert.equal(room.roomDims.widthM, 4.23);
+    assert.equal(room.design.subwooferInstances[0].id, 'latest');
+    assert.notEqual(state.getProjectHydration().identity.saveBaseline.version.updated_date, oldVersion.updated_date);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    delete globalThis.__r12Open;
+  }
+});
