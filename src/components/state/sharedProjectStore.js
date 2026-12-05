@@ -12,6 +12,7 @@
 // participants without a round-trip.
 
 import { base44 } from "@/api/base44Client";
+import { newCorrelationId } from "@/components/state/correlationId";
 
 // --- Pilot participant identity (mirrors the backend handler) ---
 // Each pair binds a project, owner and recipient. Pair 0 is the existing
@@ -187,7 +188,7 @@ export function fetchSharedRecord(projectId) {
   const requestedVersion = viewVersionByProject.get(id) || null;
   const promise = base44.functions
     .invoke("projectSharePilot", {
-      action: "read_shared", project_id: id,
+      action: "read_shared", project_id: id, correlation_id: newCorrelationId(),
       ...(requestedVersion ? { version_id: requestedVersion } : {}),
     })
     .then((res) => {
@@ -221,23 +222,72 @@ export function invalidateSharedRecord(projectId) {
 
 // --- List loading (for Projects page) ---
 
+// HEALTH-13A: the list outcome is one of four distinct states, never conflated:
+//   ok           - verified retrieval (the list may legitimately be empty)
+//   unavailable  - temporary retrieval or access-verification failure; any projects
+//                  still held are PREVIOUSLY verified (stale), not newly verified
+//   denied       - confirmed access denial: the list is cleared (fail closed)
+//   idle         - not yet requested
+let listState = { status: "idle", stale: false, correlationId: null };
+let listEpoch = 0;
+const LIST_RETRY_DELAYS_MS = [500, 1500];
+const LIST_DENIED_STATUSES = new Set([401, 403, 404]);
+
+function setListState(next) {
+  listState = { ...listState, ...next };
+  emit();
+}
+
+export function getSharedListState() {
+  return listState;
+}
+
+const httpStatus = (err) => err?.response?.status ?? err?.status ?? null;
+const heldSummaries = () => [...sharedSummaries.values()];
+
+async function runListLoad(epoch) {
+  for (let attempt = 0; ; attempt++) {
+    const correlationId = newCorrelationId();
+    try {
+      const res = await base44.functions.invoke("projectSharePilot", { action: "list", correlation_id: correlationId });
+      if (epoch !== listEpoch) return [];
+      const projects = res?.data?.projects;
+      if (!Array.isArray(projects)) {
+        setListState({ status: "unavailable", stale: sharedSummaries.size > 0, correlationId });
+        return heldSummaries();
+      }
+      setSharedSummaries(projects);
+      setListState({ status: "ok", stale: false, correlationId });
+      return projects;
+    } catch (err) {
+      if (epoch !== listEpoch) return [];
+      const status = httpStatus(err);
+      if (LIST_DENIED_STATUSES.has(status)) {
+        // Confirmed denial or revocation: nothing previously held may remain.
+        setSharedSummaries([]);
+        setListState({ status: "denied", stale: false, correlationId });
+        return [];
+      }
+      // Bounded automatic retry for transport failures and 5xx only. A 429 is never
+      // retried automatically so the existing rate-limit protections stay in force.
+      const retryable = !status || status >= 500;
+      if (retryable && attempt < LIST_RETRY_DELAYS_MS.length) {
+        await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_DELAYS_MS[attempt]));
+        if (epoch !== listEpoch) return [];
+        continue;
+      }
+      setListState({ status: "unavailable", stale: sharedSummaries.size > 0, correlationId });
+      return heldSummaries();
+    }
+  }
+}
+
 export function loadSharedSummaries() {
   if (loadingPromise) return loadingPromise;
-  loadingPromise = base44.functions
-    .invoke("projectSharePilot", { action: "list" })
-    .then((res) => {
-      const projects = res?.data?.projects || [];
-      setSharedSummaries(projects);
-      return projects;
-    })
-    .catch(() => {
-      // Fail closed: no shared projects on error.
-      setSharedSummaries([]);
-      return [];
-    })
-    .finally(() => {
-      loadingPromise = null;
-    });
+  const epoch = listEpoch;
+  loadingPromise = runListLoad(epoch).finally(() => {
+    if (epoch === listEpoch) loadingPromise = null;
+  });
   return loadingPromise;
 }
 
@@ -248,6 +298,8 @@ export function isSharedListLoaded() {
 export function resetSharedListLoaded() {
   loaded = false;
   loadingPromise = null;
+  listEpoch++;
+  listState = { status: "idle", stale: false, correlationId: null };
   sharedSummaries.clear();
   sharedRecords.clear();
   sharedProjectByVersionId.clear();

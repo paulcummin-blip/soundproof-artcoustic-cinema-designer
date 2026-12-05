@@ -33,6 +33,6 @@ test('editor release drains all submitted saves and uses the departing fence', a
   signals[0]({ data: { saved: true } });
   await first;
   await release;
-  assert.deepEqual(calls.at(-1), { action: 'release', project_id: 'fixture', session, fence: 7 });
+  assert.deepEqual(calls.at(-1), { action: 'release', project_id: 'fixture', session, fence: 7, correlation_id: 'corr-test' });
   assert.equal(store.getEditingControlState().status, 'idle');
 });

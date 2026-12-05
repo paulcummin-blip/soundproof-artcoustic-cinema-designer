@@ -9,10 +9,7 @@ import { reportClientFailure } from "@/components/systemHealth/clientExperienceM
 export const EDITING_DIAGNOSTIC_CODE = "DESIGN_SAVE_FAILED";
 const SAFE_CODE = /^[A-Z0-9_]{2,60}$/;
 
-export function newCorrelationId() {
-  try { return crypto?.randomUUID?.() || `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; }
-  catch { return `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; }
-}
+export { newCorrelationId } from "@/components/state/correlationId";
 
 export function reportEditingFailure({ action, stage, correlationId, status, code, authority, projectId }) {
   const safeCode = SAFE_CODE.test(String(code || "")) ? code : "NO_BACKEND_CODE";

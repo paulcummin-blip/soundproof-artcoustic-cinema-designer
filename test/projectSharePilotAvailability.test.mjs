@@ -35,7 +35,9 @@ test('loadSharedSummaries populates the store from the list action', async () =>
   resetStore();
   base44.functions.invoke = async (name, payload) => {
     assert.equal(name, 'projectSharePilot');
-    assert.deepEqual(payload, { action: 'list' });
+    assert.equal(payload.action, 'list');
+    assert.match(payload.correlation_id, /^[a-zA-Z0-9-]{8,100}$/);
+    assert.deepEqual(Object.keys(payload).sort(), ['action', 'correlation_id']);
     return { data: { projects: [{ id: PROJECT_ID, name: 'Test Project', active_version_id: VERSION_ID, read_only: true }] } };
   };
   const projects = await store.loadSharedSummaries();
@@ -92,7 +94,9 @@ test('fetchSharedRecord caches the full project and version from read_shared', a
   base44.functions.invoke = async (name, payload) => {
     callCount++;
     assert.equal(name, 'projectSharePilot');
-    assert.deepEqual(payload, { action: 'read_shared', project_id: PROJECT_ID });
+    assert.equal(payload.action, 'read_shared');
+    assert.equal(payload.project_id, PROJECT_ID);
+    assert.match(payload.correlation_id, /^[a-zA-Z0-9-]{8,100}$/);
     return { data: { project: mockProject, version: mockVersion } };
   };
   const data1 = await store.fetchSharedRecord(PROJECT_ID);

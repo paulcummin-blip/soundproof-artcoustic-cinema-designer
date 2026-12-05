@@ -23,6 +23,8 @@ import {
   buildProjectEditPayload,
   refreshProjectIdentityAfterEdit,
 } from "@/components/projects/projectEditSync";
+import SharedListUnavailableNotice from "@/components/projects/SharedListUnavailableNotice";
+import useSharedListState from "@/components/projects/useSharedListState";
 import {
   loadSharedSummaries,
   setSharedViewVersion,
@@ -189,6 +191,15 @@ export default function ProjectsPage() {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [sharedProjects, setSharedProjects] = useState([]);
   const pilotParticipant = isPilotRecipient(user);
+  const sharedListState = useSharedListState();
+  const [sharedRetrying, setSharedRetrying] = useState(false);
+  const sharedListUnavailable = pilotParticipant && sharedListState.status === "unavailable";
+  const retrySharedList = () => {
+    setSharedRetrying(true);
+    loadSharedSummaries()
+      .then((summaries) => setSharedProjects(summaries || []))
+      .finally(() => setSharedRetrying(false));
+  };
   const pilotOwner = isPilotOwner(user);
   // The pilot owner's active sharing grant, shared with ShareControl via the
   // sharedProjectStore. Drives the "Shared with Artcoustic" status filter.
@@ -1289,6 +1300,15 @@ export default function ProjectsPage() {
         </div>
       )}
 
+      {sharedListUnavailable && (
+        <SharedListUnavailableNotice
+          stale={sharedListState.stale}
+          onRetry={retrySharedList}
+          retrying={sharedRetrying}
+          style={{ marginTop: 16 }}
+        />
+      )}
+
       {/* Grid or empty */}
       {loading ? (
         <div
@@ -1351,7 +1371,9 @@ export default function ProjectsPage() {
           }}
         >
           {sourceFilter === "shared"
-            ? "No projects have been shared with you."
+            ? (sharedListUnavailable
+              ? "Shared projects are temporarily unavailable. Retry."
+              : "No projects have been shared with you.")
             : sourceFilter === "my" && pilotParticipant
               ? "You have no projects of your own yet. Create one to begin."
               : "No projects yet. Create one to begin."}

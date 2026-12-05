@@ -9,6 +9,7 @@ import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
+import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord } from '../../shared/sharePilotDiagnostics.js';
 
 // Each pilot pair is independently authorised with its own project, version,
 // owner and recipient. The handler matches the incoming project_id to the
@@ -284,7 +285,25 @@ export function parseSharedEditingFlag(value) {
 // saves can still be safely settled or recovered after editing is disabled.
 const EDITING_CREATION_ACTIONS = new Set(['acquire', 'renew', 'save']);
 
-export async function handlePilot(request, { enabled, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false, notify = null }) {
+// HEALTH-13A: public responses stay generic; when a request fails, one bounded
+// diagnostic naming the first failed stage is handed to the optional `diagnose`
+// callback. It runs after the response is decided and can never alter or delay it.
+export async function handlePilot(request, options) {
+  const ctx = { stage: 'start' };
+  const response = await handlePilotCore(request, options, ctx);
+  if (typeof options?.diagnose === 'function' && response.status >= 400) {
+    try {
+      const data = await response.clone().json().catch(() => null);
+      if (shouldRecord(response.status, data?.error)) {
+        const diagnostic = buildPilotDiagnostic(ctx, response.status, data?.error);
+        Promise.resolve(options.diagnose(diagnostic)).catch(() => {});
+      }
+    } catch { /* diagnostics must never affect the response */ }
+  }
+  return response;
+}
+
+async function handlePilotCore(request, { enabled, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false, notify = null }, ctx) {
   // NOTIFY-01: fire-and-forget, called only after a grant has become active.
   // It can never throw into, delay or reverse the sharing response.
   const fireShareNotification = (args) => {
@@ -295,10 +314,16 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
   if (enabled !== true) return reply(404, { error: 'PILOT_DISABLED' });
   if (request.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' });
   try {
+    ctx.stage = 'authenticate';
     const session = await authenticate();
     if (!session) return reply(401, { error: 'SIGN_IN_REQUIRED' });
+    ctx.account_id = session.account_id;
 
+    ctx.stage = 'request_validation';
     const body = await request.json().catch(() => null);
+    if (body && typeof body.action === 'string') ctx.action = body.action;
+    if (body && typeof body.correlation_id === 'string') ctx.correlation_id = body.correlation_id;
+    if (body && typeof body.project_id === 'string') ctx.project_id = body.project_id;
     if (!body || !ALL_ACTIONS.has(body.action)) return denied();
     // Editing actions carry additional fields (session, fence, save_id, changes,
     // revision) beyond the original action/project_id pair.
@@ -310,8 +335,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       : body.action === 'activate_controlled_save'
         ? ['action', 'project_id', 'project_revision', 'version_revision']
         : (body.action === 'open' || body.action === 'read_shared' || body.action === 'controlled_save_status')
-          ? ['action', 'project_id', 'version_id']
-          : ['action', 'project_id'];
+          ? ['action', 'project_id', 'version_id', 'correlation_id']
+          : ['action', 'project_id', 'correlation_id'];
     if (body.version_id !== undefined && (typeof body.version_id !== 'string' || !body.version_id)) return denied();
     if (Object.keys(body).some(key => !allowedKeys.includes(key))) return denied();
     // SHARE-02R8: optional diagnostic correlation id (older sessions omit it). It is
@@ -324,10 +349,12 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // LIST — recipient action. Returns all active shared projects for the
     // session user across all pilot pairs where they are the recipient.
     if (action === 'list') {
+      ctx.stage = 'list_scope';
       if (session.role !== 'user' || body.project_id !== undefined) return denied();
       const recipientPairs = PILOT_PAIRS.filter(p => p.recipient.user === session.id);
       const dealerAuths = DEALER_SHARE_AUTHORISATIONS.filter(a => a.recipient.user === session.id);
       if (recipientPairs.length === 0 && dealerAuths.length === 0) return denied();
+      ctx.stage = 'list_recipient_participant';
       const recipientAccount = await participant(entities, (recipientPairs[0] || dealerAuths[0]).recipient);
       if (!recipientAccount) return denied();
       // Dealer-account shares: one pair per project with an active grant.
@@ -375,17 +402,20 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // All other actions require a project_id matching a pilot pair.
     const projectId = body.project_id;
     if (typeof projectId !== 'string' || !projectId) return denied();
+    ctx.stage = 'pair_resolution';
     const resolvedPair = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
     if (!resolvedPair) return denied();
     // SHARE-02K: the version is NOT part of the share. The target version is the
     // one requested (validated against this exact project and owner account by the
     // reads below) or else the project's current active version.
+    ctx.stage = 'project_scope';
     const projectRow = await one(entities.Project, { id: resolvedPair.projectId, account_id: resolvedPair.owner.account });
     const targetVersionId = body.version_id || projectRow?.active_version_id || null;
     if (!projectRow || !targetVersionId) return denied();
     const pair = { ...resolvedPair, versionId: targetVersionId };
     const scope = scopeFor(pair);
 
+    ctx.stage = 'identity_check';
     const isOwnerAction = OWNER_ACTIONS.has(action);
     const isCutoverAction = action === 'controlled_save_status' || action === 'activate_controlled_save';
     const isEditingAction = EDITING_ACTIONS.has(action);
@@ -403,10 +433,13 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (session.id !== identity.user) return denied();
     }
 
+    ctx.stage = 'session_role';
     if (session.role !== (identity.role ?? 'user')) return denied();
+    ctx.stage = 'acting_participant';
     const actingAccount = await participant(entities, identity);
     if (!actingAccount) return denied();
 
+    ctx.stage = 'grant_lookup';
     const allGrants = await findGrants(entities, scope);
     const grant = canonicalGrant(allGrants);
     const duplicateGrants = false; // legacy per-version records are one project-level share
@@ -528,13 +561,16 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // recovery. The saveWithEditingControl module admits, writes and
     // settles each save through the shared authority.
     if (EDITING_ACTIONS.has(action)) {
+      ctx.stage = 'editing_gate';
       const editingPermitted = sharedEditingEnabled === true && pair.editable === true;
       if (EDITING_CREATION_ACTIONS.has(action) && !editingPermitted) {
         return reply(403, { error: 'EDITING_DISABLED' });
       }
+      ctx.stage = 'editing_grant_state';
       if (!grant || grant.active !== true || duplicateGrants) return denied();
       if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
 
+      ctx.stage = 'controlled_boundary';
       const requiresBoundary = EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted);
       const records = requiresBoundary ? await readEditingRecords(entities, pair) : null;
       const boundaryReady = records && (action === 'save' ? controlledFlagsSet(records) : controlledEditingReady(records));
@@ -542,6 +578,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         return reply(409, { error: 'CONTROLLED_SAVE_NOT_READY' });
       }
 
+      ctx.stage = 'editing_transition';
       const currentGrant = grantState(grant);
       const adapters = editingAdapters(entities, pair);
       const actor = session.id;
@@ -569,8 +606,10 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       }
 
       if (action === 'acquire') {
+        ctx.stage = 'acquire_transition';
         if (!editSession) return denied();
         const result = await adapters.transition(currentGrant, { action: 'acquire', actor, session: editSession, fence: 0 });
+        await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         if (result.status === 'ok') return reply(200, { acquired: true, fence: result.grant.fence, expiresAt: result.grant.holder?.expiresAt ?? null });
         if (result.status === 'in_use') {
           const h = currentGrant.holder;
@@ -595,16 +634,20 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       }
 
       if (action === 'release') {
+        ctx.stage = 'release_transition';
         if (!editSession || fence === null) return denied();
         const result = await adapters.transition(currentGrant, { action: 'release', actor, session: editSession, fence });
+        await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         if (result.status === 'ok') return reply(200, { released: true });
         if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED' });
         return denied();
       }
 
       if (action === 'renew') {
+        ctx.stage = 'renew_transition';
         if (!editSession || fence === null) return denied();
         const result = await adapters.transition(currentGrant, { action: 'renew', actor, session: editSession, fence });
+        await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         // SHARE-02R6: echo the verified session and fence so the client can validate
         // the returned authority before it restores editing.
         if (result.status === 'ok') {
@@ -663,6 +706,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       }
 
       if (action === 'save') {
+        ctx.stage = 'save_transition';
         if (!editSession || fence === null) return denied();
         const saveId = body.save_id || (crypto.randomUUID ? crypto.randomUUID() : `save-${Date.now()}-${Math.random().toString(36).slice(2)}`);
         const changes = body.changes || null;
@@ -678,6 +722,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           { grant: currentGrant, actor, session: editSession, fence, saveId, changes, revision },
           adapters,
         );
+        if (result.status !== 'saved') await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         if (result.status === 'saved') {
           const saved = await one(entities.ProjectVersion, {
             id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account,
@@ -698,14 +743,18 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // OPEN / READ_SHARED — recipient actions requiring an active grant.
     // Duplicate grants are fail-closed: the recipient cannot open until the
     // owner re-grants from a clean single-grant state.
+    ctx.stage = 'open_grant_state';
     if (!grant || grant.active !== true || duplicateGrants) return denied();
     if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
+    ctx.stage = 'owner_participant';
     const ownerAccount = await participant(entities, pair.owner);
     if (!ownerAccount) return denied();
     const project = projectRow;
     // The requested version must belong to this exact project and owner account.
+    ctx.stage = 'version_scope';
     const version = await one(entities.ProjectVersion, { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account });
     if (!version) return denied();
+    ctx.stage = 'grant_generation_recheck';
     const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
     if (!current) return denied();
 
@@ -732,7 +781,8 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       design_state: version.design_state,
     };
     return reply(200, { project: safeProject, version: safeVersion });
-  } catch {
+  } catch (error) {
+    ctx.dependency = safeErrorName(error);
     return reply(503, { error: 'PILOT_UNAVAILABLE' });
   }
 }

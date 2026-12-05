@@ -78,7 +78,7 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
     // server reports collaborative editing as disabled (separate server switch).
     const isCurrent = () => state.session === session;
     const probe = await invokeWithUnavailableRetry(
-      { action: "holder", project_id: String(projectId) }, isCurrent,
+      { action: "holder", project_id: String(projectId), correlation_id: newCorrelationId() }, isCurrent,
     ).catch(err => {
       const status = err?.response?.status ?? err?.status;
       if (status === 403 || status === 404) return null;
@@ -93,6 +93,7 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
       action: "acquire",
       project_id: String(projectId),
       session,
+      correlation_id: newCorrelationId(),
     }, isCurrent).catch((err) => {
       const data = err?.response?.data ?? err?.data;
       if (data?.error === "IN_USE" || data?.error === "RECOVERY_REQUIRED") return { data };
@@ -247,6 +248,43 @@ function scheduleRenewalRetry(projectId, session, fence, isCurrent, index) {
   }, RENEW_RETRY_DELAYS_MS[index]);
 }
 
+// --- Release (HEALTH-13A) ---
+//
+// Release confirms before it reports. A release that fails or whose response is
+// lost is reconciled against the authoritative holder (read-only `holder` action)
+// using this session's own fence: it is only ever retried while the server still
+// shows THIS fence as the holder, so a newer session or fencing generation is
+// never released. Local authority is never extended: the local state is cleared
+// when the attempt ends, whatever the outcome. An admitted unresolved save keeps
+// blocking release server-side and is reported, never overridden.
+
+const RELEASE_RETRY_DELAYS_MS = [400, 1200, 2500];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const statusOf = (err) => err?.response?.status ?? err?.status ?? null;
+const codeOf = (err) => (err?.response?.data ?? err?.data)?.error;
+
+// Asks the server who holds control now. Returns:
+//   { held: true }                     the server still records THIS fence as holder
+//   { held: false, reason }            control is not held under this fence
+//   { unknown: true, accessEnded? }    could not establish it
+async function reconcileHolder(projectId, fence, correlationId) {
+  try {
+    const res = await base44.functions.invoke("projectSharePilot", {
+      action: "holder", project_id: String(projectId), correlation_id: correlationId,
+    });
+    const data = res?.data || {};
+    const h = data.holder || null;
+    if (!h) return { held: false, reason: "no_holder" };
+    if (h.fence !== fence) return { held: false, reason: "superseded" };
+    if (typeof h.expiresAt === "number" && h.expiresAt <= Date.now()) return { held: false, reason: "expired" };
+    return { held: true, pending: !!data.pending };
+  } catch (err) {
+    const status = statusOf(err);
+    if (status === 403 || status === 404) return { unknown: true, accessEnded: true };
+    return { unknown: true };
+  }
+}
+
 export async function releaseEditingControl(projectId) {
   if (state.projectId !== String(projectId) || !state.session || state.fence === null) return;
   const session = state.session;
@@ -255,15 +293,43 @@ export async function releaseEditingControl(projectId) {
   // to release while a save is pending.
   set({ status: "releasing" });
   await Promise.allSettled([...inFlightSaves]);
-  try {
-    await base44.functions.invoke("projectSharePilot", {
-      action: "release",
-      project_id: String(projectId),
-      session,
-      fence,
-    });
-  } catch { /* best-effort release */ }
+  const result = await runRelease(projectId, session, fence);
   if (state.session === session) clearEditingControl();
+  return result;
+}
+
+async function runRelease(projectId, session, fence) {
+  let lastStatus = null;
+  for (let attempt = 0; attempt <= RELEASE_RETRY_DELAYS_MS.length; attempt++) {
+    const correlationId = newCorrelationId();
+    try {
+      await base44.functions.invoke("projectSharePilot", {
+        action: "release", project_id: String(projectId), session, fence, correlation_id: correlationId,
+      });
+      return { released: true };
+    } catch (err) {
+      lastStatus = statusOf(err);
+      // An unresolved admitted save is never overridden: the server refuses release.
+      if (codeOf(err) === "RECOVERY_REQUIRED") return { released: false, recoveryRequired: true };
+      reportEditingFailure({
+        action: "release", stage: "release_request", correlationId, status: lastStatus,
+        code: codeOf(err), authority: "uncertain", projectId,
+      });
+      // The response may have been lost after a successful release, or the request
+      // may have been refused: establish the real holder before doing anything else.
+      const holder = await reconcileHolder(projectId, fence, newCorrelationId());
+      if (holder.accessEnded) return { released: false, accessEnded: true };
+      if (holder.held === false) {
+        return holder.reason === "superseded"
+          ? { released: false, superseded: true }
+          : { released: true, reconciled: true };
+      }
+      if (holder.held === true && holder.pending) return { released: false, recoveryRequired: true };
+      // Still held (or unknown): retry the same release with the same session and fence.
+      if (attempt < RELEASE_RETRY_DELAYS_MS.length) await sleep(RELEASE_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  return { released: false, unresolved: true, status: lastStatus };
 }
 
 // Save a shared-project design through the server's authorised save operation.

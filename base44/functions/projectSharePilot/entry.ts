@@ -6,6 +6,11 @@ import { notifyProjectShared } from '../../shared/shareNotification/notifyProjec
 import { sendPushover } from '../../shared/shareNotification/pushover.js';
 import { recordNotificationFailure } from '../../shared/shareNotification/recordNotificationFailure.js';
 
+import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
+import { createDiagnosticThrottle } from '../../shared/sharePilotDiagnostics.js';
+
+const diagnosticThrottle = createDiagnosticThrottle();
+
 export default async function (request: Request) {
   const client = createClientFromRequest(request);
   const entities = client.asServiceRole.entities;
@@ -35,8 +40,28 @@ export default async function (request: Request) {
       onFailure: (failure) => recordNotificationFailure(client, failure),
     }));
   };
+  // HEALTH-13A: bounded administrator-visible evidence of the first failed check.
+  // Low severity (never an alert e-mail), throttled, and never able to affect the response.
+  const diagnose = (d) => {
+    if (!diagnosticThrottle(`${d.action}|${d.stage}|${d.http_status}|${d.error_code}|${d.project_id}`)) return;
+    waitUntil(recordSystemIncident(client, {
+      component: 'share_pilot',
+      operation: `projectSharePilot:${d.action}`,
+      error_code: d.error_code,
+      severity: 'low',
+      account_id: d.account_id,
+      project_id: d.project_id,
+      http_status: d.http_status,
+      operation_id: d.correlation_id,
+      stage_failed: d.stage,
+      grouping_scope: `share_pilot:${d.action}:${d.stage}`,
+      diagnostic_summary: d.summary,
+      error_detail: d.summary,
+    }).catch(() => {}));
+  };
   return handlePilot(request, {
     enabled,
+    diagnose,
     sharedEditingEnabled,
     controlledSaveCutoverEnabled,
     authenticate: () => client.auth.me(),
