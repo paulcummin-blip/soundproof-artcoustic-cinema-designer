@@ -573,7 +573,20 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           const label = h ? (h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer')) : null;
           return reply(409, { error: 'IN_USE', holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label } : null });
         }
-        if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED', pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null });
+        if (result.status === 'recovery_required') {
+          // SHARE-02R2: an unresolved PLACEMENT-CACHE write by this same actor is
+          // quarantined (permanently ineligible) and released, so it cannot keep the
+          // project locked. Anything else (design save, publication) stays blocked.
+          const q = currentGrant.pending?.actor === actor
+            ? await quarantineAndRelease(entities, { grantId: currentGrant.id, actor, clearHolder: true })
+            : { status: 'denied' };
+          if (q.status === 'quarantined') {
+            const fresh = await adapters.readGrant(currentGrant.id);
+            const retry = fresh ? await adapters.transition(fresh, { action: 'acquire', actor, session: editSession, fence: 0 }) : null;
+            if (retry?.status === 'ok') return reply(200, { acquired: true, fence: retry.grant.fence, expiresAt: retry.grant.holder?.expiresAt ?? null, cache_quarantined: true });
+          }
+          return reply(409, { error: 'RECOVERY_REQUIRED', pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null });
+        }
         return denied();
       }
 
