@@ -14,7 +14,7 @@ import { observeSaveEvidence } from './saveReliabilityEvidence.js';
 // fencing internally.
 
 import { base44 } from "@/api/base44Client";
-import { isPilotProject, isSharedProject } from "@/components/state/sharedProjectStore";
+import { isPilotProject, isSharedProject, rememberSharedSaveRevision } from "@/components/state/sharedProjectStore";
 import { invalidateProjectRead, invalidateProjectVersionRead } from "@/components/state/projectReadCache";
 import { getEditingControlState, saveSharedProject, formatSaveError, getEditingControlMessage } from "@/components/state/editingControlStore";
 
@@ -90,6 +90,7 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
       throw error;
     }
     // Evict the pre-save read pair only after an authoritative acknowledgement.
+    rememberSharedSaveRevision(projectId, baseline?.version?.id, result.revision);
     invalidateProjectRead(projectId);
     if (baseline?.version?.id) invalidateProjectVersionRead(baseline.version.id);
     observeSaveEvidence(baseline, "acknowledged");

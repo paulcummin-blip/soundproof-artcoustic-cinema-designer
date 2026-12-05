@@ -165,6 +165,14 @@ export function getSharedVersionRecord(versionId) {
 // SHARE-02K: the recipient may view any version of a shared project. The chosen
 // version is session-only; the server validates it against the exact project.
 const viewVersionByProject = new Map();
+const savedRevisions = new Map();
+
+export function rememberSharedSaveRevision(projectId, versionId, revision) {
+  const savedAt = Date.parse(revision);
+  if (!projectId || !versionId || !Number.isFinite(savedAt)) return;
+  const key = `${projectId}:${versionId}`;
+  savedRevisions.set(key, Math.max(savedAt, savedRevisions.get(key) ?? 0));
+}
 
 export function setSharedViewVersion(projectId, versionId) {
   const id = String(projectId);
@@ -216,6 +224,10 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
           (requestedVersion ? data.version?.id !== requestedVersion : data.version?.id !== data.project.active_version_id) ||
           !design || typeof design !== "object" || Array.isArray(design) || !Object.keys(design).length) {
         throw new Error("Shared project record unavailable.");
+      }
+      const savedAt = savedRevisions.get(`${id}:${data.version.id}`);
+      if (savedAt !== undefined && !(Date.parse(data.version.updated_date) >= savedAt)) {
+        throw new Error("The latest saved design is temporarily unavailable. Retry opening the project.");
       }
       // The viewed version is presented as the project's working version so the
       // normal hydration path loads it; the owner's own active pointer is untouched.
@@ -324,6 +336,7 @@ export function resetSharedListLoaded() {
   sharedProjectByVersionId.clear();
   pendingReadShared.clear();
   viewVersionByProject.clear();
+  savedRevisions.clear();
   emit();
 }
 
