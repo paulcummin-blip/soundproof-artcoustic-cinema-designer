@@ -5,7 +5,7 @@ import { buildPlatformAdminAccessContext } from '@/lib/platformAdminAccessContex
 import { appParams, clearAppParamAuthFallback } from '@/lib/app-params';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 
-import { retryAuthRequest, isUnexpectedAuthFailure, authFailureStatus, authCorrelationId } from '@/lib/authRecovery';
+import { retryAuthRequest, isUnexpectedAuthFailure, authFailureStatus, authCorrelationId, runAccountAccessCheck, resetAccountAccessRequests, hasRateLimit } from '@/lib/authRecovery';
 import { reportClientFailure, setExperienceContext } from '@/components/systemHealth/clientExperienceMonitor';
 
 const AuthContext = createContext();
@@ -36,7 +36,7 @@ export const AuthProvider = ({ children }) => {
   const checkStage = useRef('public_settings');
   const correlationId = useRef(null);
   const reportAuthFailure = (error) => {
-    if (!isUnexpectedAuthFailure(error) || error?.response?.data?.incident_reference || error?.data?.incident_reference) return;
+    if (hasRateLimit(error) || !isUnexpectedAuthFailure(error) || error?.response?.data?.incident_reference || error?.data?.incident_reference) return;
     reportClientFailure({
       code: 'AUTHENTICATION_CONTEXT_FAILED',
       operation: checkStage.current,
@@ -193,9 +193,9 @@ export const AuthProvider = ({ children }) => {
       let accessContext = null;
       try {
         checkStage.current = 'getAccountAccessContext';
-        const response = await retryAuthRequest(() => base44.functions.invoke('getAccountAccessContext', {
+        const response = await retryAuthRequest(() => runAccountAccessCheck(() => base44.functions.invoke('getAccountAccessContext', {
           correlation_id: correlationId.current,
-        }));
+        })));
         accessContext = response?.data || null;
       } catch (accessError) {
         reportAuthFailure(accessError);
@@ -341,9 +341,9 @@ export const AuthProvider = ({ children }) => {
     // If verification previously failed, keep the block until a check succeeds.
     accessRefreshFlight.current = (async () => {
       try {
-        const response = await base44.functions.invoke('getAccountAccessContext', {
+        const response = await runAccountAccessCheck(() => base44.functions.invoke('getAccountAccessContext', {
           correlation_id: authCorrelationId(),
-        });
+        }));
         const context = response?.data;
         if (!context || typeof context.allowed !== 'boolean') throw new Error('Incomplete account verification response');
         if (!context.allowed) {
@@ -399,6 +399,7 @@ export const AuthProvider = ({ children }) => {
   }, [isAuthenticated, user?.id, user?.role]);
 
   const logout = (shouldRedirect = true) => {
+    resetAccountAccessRequests();
     setAccessRefreshState(null);
     clearAppParamAuthFallback();
     setUser(null);
