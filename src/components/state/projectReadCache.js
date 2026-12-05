@@ -10,7 +10,6 @@ import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import {
   isSharedProject,
   isSharedVersion,
-  getSharedProjectRecord,
   getSharedVersionRecord,
   getSharedProjectIdByVersion,
   fetchSharedRecord,
@@ -62,29 +61,15 @@ export function readProjectRecord(projectId, options) {
   // RLS and would deny the recipient). The backend revalidates the grant,
   // participant, project identity and version on every call.
   //
-  // CHECK #1: When forceSharedRefresh is true (the hydration/opening path),
-  // the sharedRecords cache is bypassed so a revoked grant is always caught
-  // server-side. The singleFlight deduplicates concurrent calls within the
-  // same render cycle, so only one backend round-trip happens per open.
   if (isSharedProject(id)) {
-    const key = `shared:${id}`;
-    const force = options?.forceSharedRefresh === true;
-    if (!force) {
-      const cached = getSharedProjectRecord(id);
-      if (cached) return Promise.resolve(cached);
-    } else {
-      // Invalidate the cache entry and the single-flight slot so the
-      // backend call is guaranteed to run.
-      invalidateSharedRecord(id);
-      projectReads.delete(key);
-    }
-    return singleFlight(projectReads, key, async () => {
-      counters.Project += 1;
-      readHistory.push({ entity: "Project", key: id });
-      publishCounters();
-      await fetchSharedRecord(id);
-      return getSharedProjectRecord(id);
-    }, options);
+    return fetchSharedRecord(id, {
+      refresh: options?.forceSharedRefresh === true,
+      onRead: () => {
+        counters.Project += 1;
+        readHistory.push({ entity: "Project", key: id });
+        publishCounters();
+      },
+    }).then(({ project }) => project);
   }
   return singleFlight(projectReads, id, async () => {
     counters.Project += 1;
@@ -147,8 +132,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
 
 export function invalidateProjectRead(projectId) {
   projectReads.delete(normalise(projectId));
-  projectReads.delete(`shared:${normalise(projectId)}`);
-  if (isSharedProject(projectId)) invalidateSharedRecord(projectId);
+  invalidateSharedRecord(projectId);
 }
 
 export function invalidateProjectVersionRead(versionId) {

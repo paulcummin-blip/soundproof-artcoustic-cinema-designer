@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { secrets, waitUntil } from 'base44:runtime';
 import { handlePilot, parseSharedEditingFlag, SHARED_EDITING_ENV, CONTROLLED_SAVE_CUTOVER_ENV } from './handler.js';
-import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
+import { readSharePilotConfiguration } from '../../shared/pilotShareFlag.js';
 import { notifyProjectShared } from '../../shared/shareNotification/notifyProjectShared.js';
 import { sendPushover } from '../../shared/shareNotification/pushover.js';
 import { recordNotificationFailure } from '../../shared/shareNotification/recordNotificationFailure.js';
@@ -15,9 +15,8 @@ export default async function (request: Request) {
   const client = createClientFromRequest(request);
   const entities = client.asServiceRole.entities;
   // Read the master switch from the protected SystemConfig singleton on every
-  // request. Missing/false/unreadable resolves to disabled (fail closed). This
-  // replaces the SOUND_PROOF_SHARE_PILOT_ENABLED environment variable.
-  const enabled = await readSharePilotEnabled(entities);
+  // request. Only an explicitly verified true permits authority checks.
+  const pilotConfiguration = await readSharePilotConfiguration(entities);
   // Collaborative editing is a separate server-side switch. Missing, empty or
   // anything other than "true" resolves to disabled (fail closed).
   let sharedEditingEnabled = false;
@@ -60,7 +59,8 @@ export default async function (request: Request) {
     }).catch(() => {}));
   };
   return handlePilot(request, {
-    enabled,
+    enabled: pilotConfiguration.status === 'enabled',
+    pilotConfiguration,
     diagnose,
     sharedEditingEnabled,
     controlledSaveCutoverEnabled,

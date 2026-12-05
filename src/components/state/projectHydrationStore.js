@@ -93,12 +93,12 @@ export function resetProjectHydration() {
 
 // A new project is being opened. An already-hydrated project keeps its state so
 // navigation between pages does not re-enter a loading shell.
-export function beginProjectHydration(projectId, { name = null } = {}) {
+export function beginProjectHydration(projectId, { name = null, reopen = false } = {}) {
   if (!projectId) {
     resetProjectHydration();
     return;
   }
-  if (state.projectId === projectId) {
+  if (!reopen && state.projectId === projectId) {
     if (!name) return;
     publish({
       // Keep a known name so the loading shell can be project-specific.

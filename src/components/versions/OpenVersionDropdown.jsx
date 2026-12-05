@@ -17,6 +17,8 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, Check, Plus, AlertCircle } from "lucide-react";
 import { setActiveProjectId } from "@/components/state/project-session";
+import { beginProjectHydration } from "@/components/state/projectHydrationStore";
+import { invalidateProjectRead } from "@/components/state/projectReadCache";
 import {
   truncateVersionName,
   NEW_VERSION_DEFAULT_NAME,
@@ -123,7 +125,9 @@ export default function OpenVersionDropdown({
   const navigateToDesigner = () => {
     const url = `/RoomDesigner?project=${encodeURIComponent(projectId)}`;
     if (readOnly) {
-      // Keep the read route explicit if the in-memory share summary is gone.
+      // Revalidate this explicit open even when the same project is still active.
+      invalidateProjectRead(projectId);
+      beginProjectHydration(projectId, { name: projectName, reopen: true });
       navigate(`${url}&shared=1`);
       setActiveProjectId(projectId);
       return;

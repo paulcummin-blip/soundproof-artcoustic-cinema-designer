@@ -74,6 +74,7 @@ export default function ProjectDesignHydrator({ projectId }) {
     // only when the commercial editing baseline survived as well. Otherwise the
     // authoritative project/version is re-read to rebuild that baseline safely.
     const alreadyHydrated =
+      !isSharedProject(projectId) &&
       activeProjectId === projectId &&
       app?.isProjectHydrationReady === true &&
       Number.isFinite(Number(app?.roomDims?.widthM)) &&

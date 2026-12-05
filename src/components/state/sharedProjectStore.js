@@ -119,8 +119,8 @@ export function setSharedSummaries(summaries) {
   }
   loaded = true;
   // Invalidate any cached full records for projects no longer shared.
-  for (const pid of [...sharedRecords.keys()]) {
-    if (!sharedSummaries.has(pid)) sharedRecords.delete(pid);
+  for (const pid of new Set([...sharedRecords.keys(), ...pendingReadShared.keys()])) {
+    if (!sharedSummaries.has(pid)) invalidateSharedRecord(pid);
   }
   emit();
 }
@@ -172,26 +172,43 @@ export function setSharedViewVersion(projectId, versionId) {
   if ((viewVersionByProject.get(id) || null) === next) return;
   if (next) viewVersionByProject.set(id, next);
   else viewVersionByProject.delete(id);
-  sharedRecords.delete(id);
+  invalidateSharedRecord(id);
 }
 
 export function getSharedViewVersion(projectId) {
   return viewVersionByProject.get(String(projectId)) || null;
 }
 
-export function fetchSharedRecord(projectId) {
+export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
   const id = String(projectId);
-  const cached = sharedRecords.get(id);
-  if (cached) return Promise.resolve(cached);
   const existing = pendingReadShared.get(id);
   if (existing) return existing;
+  const cached = sharedRecords.get(id);
+  if (!refresh && cached) return Promise.resolve(cached);
+  if (refresh) sharedRecords.delete(id);
+
   const requestedVersion = viewVersionByProject.get(id) || null;
-  const promise = base44.functions
-    .invoke("projectSharePilot", {
-      action: "read_shared", project_id: id, correlation_id: newCorrelationId(),
-      ...(requestedVersion ? { version_id: requestedVersion } : {}),
+  const payload = {
+    action: "read_shared", project_id: id, correlation_id: newCorrelationId(),
+    ...(requestedVersion ? { version_id: requestedVersion } : {}),
+  };
+  const promise = Promise.resolve()
+    .then(async () => {
+      onRead?.();
+      try {
+        return await base44.functions.invoke("projectSharePilot", payload);
+      } catch (error) {
+        const response = error?.response;
+        if (response?.status !== 503 || response.data?.error !== "PILOT_CONFIG_UNAVAILABLE") throw error;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (pendingReadShared.get(id) !== promise) throw error;
+        return base44.functions.invoke("projectSharePilot", payload);
+      }
     })
     .then((res) => {
+      if (pendingReadShared.get(id) !== promise) {
+        throw new Error("The project selection changed while its saved design was loading.");
+      }
       const data = res?.data;
       const design = data?.version?.design_state;
       if (String(data?.project?.id) !== id || String(data?.version?.project_id) !== id ||
@@ -210,14 +227,16 @@ export function fetchSharedRecord(projectId) {
       return data;
     })
     .finally(() => {
-      pendingReadShared.delete(id);
+      if (pendingReadShared.get(id) === promise) pendingReadShared.delete(id);
     });
   pendingReadShared.set(id, promise);
   return promise;
 }
 
 export function invalidateSharedRecord(projectId) {
-  sharedRecords.delete(String(projectId));
+  const id = String(projectId);
+  sharedRecords.delete(id);
+  pendingReadShared.delete(id);
 }
 
 // --- List loading (for Projects page) ---

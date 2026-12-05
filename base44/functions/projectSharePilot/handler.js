@@ -303,7 +303,7 @@ export async function handlePilot(request, options) {
   return response;
 }
 
-async function handlePilotCore(request, { enabled, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false, notify = null }, ctx) {
+async function handlePilotCore(request, { enabled, pilotConfiguration, authenticate, service, sharedEditingEnabled = false, controlledSaveCutoverEnabled = false, notify = null }, ctx) {
   // NOTIFY-01: fire-and-forget, called only after a grant has become active.
   // It can never throw into, delay or reverse the sharing response.
   const fireShareNotification = (args) => {
@@ -311,7 +311,8 @@ async function handlePilotCore(request, { enabled, authenticate, service, shared
     try { Promise.resolve(notify(args)).catch(() => {}); } catch { /* ignore */ }
   };
   const denied = () => reply(403, { error: 'PILOT_DENIED' });
-  if (enabled !== true) return reply(404, { error: 'PILOT_DISABLED' });
+  const configurationUnavailable = pilotConfiguration?.status === 'unavailable';
+  if (enabled !== true && !configurationUnavailable) return reply(404, { error: 'PILOT_DISABLED' });
   if (request.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' });
   try {
     ctx.stage = 'authenticate';
@@ -344,6 +345,11 @@ async function handlePilotCore(request, { enabled, authenticate, service, shared
     if (body.correlation_id !== undefined &&
         (typeof body.correlation_id !== 'string' || !/^[a-zA-Z0-9-]{8,100}$/.test(body.correlation_id))) return denied();
     const action = body.action;
+    if (configurationUnavailable) {
+      ctx.stage = 'pilot_configuration';
+      ctx.dependency = pilotConfiguration.reason;
+      return reply(503, { error: 'PILOT_CONFIG_UNAVAILABLE' });
+    }
     const entities = service();
 
     // LIST — recipient action. Returns all active shared projects for the

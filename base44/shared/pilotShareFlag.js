@@ -10,9 +10,8 @@
  *
  * Resolution happens on the server, from the SystemConfig record, on every
  * pilot request, so a browser cannot enable the pilot for itself and a stale
- * environment variable can never leave it on. The read fails closed: a missing
- * record, a missing field, a non-true value, or any retrieval error all resolve
- * to disabled.
+ * environment variable can never leave it on. Unverifiable configuration
+ * fails closed without reporting a confirmed switch-off.
  *
  * This switch is an ADDITIONAL gate only. It never replaces the pilot's
  * immutable participant, account, project, version, grant-generation or
@@ -24,24 +23,24 @@
 /** The SystemConfig field the flag lives in. */
 export const SHARE_PILOT_FLAG_FIELD = 'share_pilot_enabled';
 
-/**
- * Read the pilot master switch from the SystemConfig singleton, server-side.
- *
- * Returns true ONLY when the singleton record exists AND its
- * `share_pilot_enabled` field is strictly true. Returns false for a missing
- * record, a missing/false field, or any retrieval error — fail closed.
- *
- * @param {Object} serviceEntities — base44.asServiceRole.entities (must expose SystemConfig)
- * @returns {Promise<boolean>}
- */
-export async function readSharePilotEnabled(serviceEntities) {
+/** Read the live singleton without reusing an earlier authorization decision. */
+export async function readSharePilotConfiguration(serviceEntities) {
   try {
-    const result = await serviceEntities.SystemConfig.filter({}, { limit: 1 });
-    const record = (Array.isArray(result) ? result : (result?.items || []))[0] || null;
-    return record?.[SHARE_PILOT_FLAG_FIELD] === true;
+    const result = await serviceEntities.SystemConfig.filter({}, '-created_date', 2);
+    const rows = Array.isArray(result) ? result : result?.items;
+    if (!Array.isArray(rows)) return { status: 'unavailable', reason: 'config_response_invalid' };
+    if (rows.length !== 1) return { status: 'unavailable', reason: 'config_singleton_unverified' };
+    const enabled = rows[0]?.[SHARE_PILOT_FLAG_FIELD];
+    if (typeof enabled !== 'boolean') return { status: 'unavailable', reason: 'config_value_unverified' };
+    return { status: enabled ? 'enabled' : 'disabled' };
   } catch {
-    return false; // fail closed: configuration cannot be retrieved
+    return { status: 'unavailable', reason: 'config_read_failed' };
   }
+}
+
+// Other consumers need only a strict fail-closed authorization predicate.
+export async function readSharePilotEnabled(serviceEntities) {
+  return (await readSharePilotConfiguration(serviceEntities)).status === 'enabled';
 }
 
 /**
