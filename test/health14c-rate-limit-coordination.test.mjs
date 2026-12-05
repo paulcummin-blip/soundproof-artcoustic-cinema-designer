@@ -201,4 +201,3 @@ test('client monitoring neither reports a verified throttle twice nor flushes un
     assert.deepEqual(calls, ['unrelated-render']);
   } finally { resetPilotRequests(); }
 });
-

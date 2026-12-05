@@ -15,4 +15,3 @@ export function runPilotReopenRetry(reopen, isCurrent) {
 export function invokePilotRequest(client, payload, options) {
   return requests.run(payload.action, () => client.functions.invoke("projectSharePilot", payload), options);
 }
-

@@ -104,4 +104,3 @@ export function createRequestCoordinator({
     [...perAction.values()].some(until => until > now());
   return { run, reset, isCoolingDown };
 }
-
