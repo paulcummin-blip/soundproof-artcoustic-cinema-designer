@@ -26,10 +26,16 @@ import {
   requestCount,
   onCountEnd,
 } from '@/components/library/projectAssetsRefreshState';
+import {
+  readAssetsCache,
+  writeAssetsCache,
+  ensureAssetsCacheInvalidation,
+} from './projectAssetsSessionCache';
 
 const asItems = (page) => (Array.isArray(page) ? page : (page?.items || []));
 
-export function useProjectWorkflowAssets({ projectId = null, enabled = true } = {}) {
+export function useProjectWorkflowAssets({ projectId = null, enabled = true, eagerCounts = true } = {}) {
+  ensureAssetsCacheInvalidation();
   const [exports, setExports] = useState([]);
   const [images, setImages] = useState([]);
   const [versions, setVersions] = useState([]);
@@ -103,9 +109,11 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true } = 
       if (resultData) {
         const expItems = asItems(resultData.exportPage);
         const imgItems = asItems(resultData.imagePage);
+        const verItems = asItems(resultData.versionPage);
+        writeAssetsCache(currentProjectId, { exports: expItems, images: imgItems, versions: verItems });
         setExports(expItems);
         setImages(imgItems);
-        setVersions(asItems(resultData.versionPage));
+        setVersions(verItems);
         // Derive counts from the loaded records so the heading total always
         // matches exactly what the expanded list shows.
         setExportCount(expItems.filter((e) => e?.file_uri || e?.file_url).length);
@@ -183,13 +191,25 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true } = 
   // Read on project switch or when the section is expanded. The full record
   // read only runs when enabled; counts always run.
   useEffect(() => {
-    refreshCounts();
+    if (eagerCounts) refreshCounts();
     if (enabled) {
-      load();
+      const cached = projectId ? readAssetsCache(projectId) : null;
+      if (cached) {
+        setExports(cached.exports);
+        setImages(cached.images);
+        setVersions(cached.versions);
+        setExportCount(cached.exports.filter((e) => e?.file_uri || e?.file_url).length);
+        setImageCount(cached.images.filter((i) => i?.file_url).length);
+        setCountLoaded(true);
+        setLoaded(true);
+        setLoading(false);
+      } else {
+        load();
+      }
     } else {
       setLoading(false);
     }
-  }, [projectId, enabled, load, refreshCounts]);
+  }, [projectId, enabled, eagerCounts, load, refreshCounts]);
 
   // A document or image stored while this section is open is listed as soon
   // as it exists. When the full records are loaded (enabled), the coalesced
@@ -200,15 +220,15 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true } = 
     if (!projectIdRef.current || storedProjectId !== projectIdRef.current) return;
     if (enabled) {
       load({ silent: true });
-    } else {
+    } else if (eagerCounts) {
       refreshCounts();
     }
-  }), [enabled, load, refreshCounts]);
+  }), [enabled, eagerCounts, load, refreshCounts]);
 
   const totalCount = exportCount + imageCount;
   return {
     exports, images, versions, loading, loaded, error,
-    refresh: () => { refreshCounts(); if (enabled) load({ silent: true }); },
+    refresh: () => { if (eagerCounts) refreshCounts(); if (enabled) load({ silent: true }); },
     exportCount, imageCount, totalCount, countLoaded,
   };
 }

@@ -28,6 +28,7 @@ import { resolveIssuedDocumentUrl } from '@/components/library/issuedDocument/is
 import { ISSUED_DOCUMENT_LABEL, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { standardFilenameForExportRecord } from './standardAssetFilename';
 import AssetDeleteButton from './AssetDeleteButton';
+import { assetFetchPolicy } from './projectAssetsSessionCache';
 import { formatAssetDate, formatAssetTimestamp, sortAssetsByCreatedDesc } from './assetTimestamp';
 
 /** Human-friendly label for a document type, falling back to the raw value. */
@@ -210,7 +211,9 @@ export default function ProjectAssetsSection({ projectId, projectName, compact =
   const [requested, setRequested] = useState(false);
   const [downloadPending, setDownloadPending] = useState(false);
   // Cards must not fan out three requests for every project on page load.
-  const { exports, images, versions, loading, loaded, error, refresh, totalCount, countLoaded } = useProjectWorkflowAssets({ projectId, enabled: !compact || requested || alwaysLoad });
+  // HEALTH-14A: collapsed cards make no asset requests; data loads on expand.
+  const { loadRecords, eagerCounts } = assetFetchPolicy({ compact, requested, alwaysLoad });
+  const { exports, images, versions, loading, loaded, error, refresh, totalCount, countLoaded } = useProjectWorkflowAssets({ projectId, enabled: loadRecords, eagerCounts });
 
   const versionNameById = new Map();
   for (const v of versions) {
@@ -280,7 +283,7 @@ export default function ProjectAssetsSection({ projectId, projectName, compact =
 
   // Same enabling rule as before: needs assets and no error (a not-yet-loaded
   // list loads first, then downloads).
-  const downloadEnabled = !error && !zipping && (loaded ? totalAssets > 0 : (headingCount ?? 0) > 0);
+  const downloadEnabled = !error && !zipping && (loaded ? totalAssets > 0 : (headingCount ?? (loadRecords ? 0 : 1)) > 0);
 
   const labelClass = compact
     ? 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[#625143]'
@@ -298,7 +301,7 @@ export default function ProjectAssetsSection({ projectId, projectName, compact =
             ? <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: '#625143' }} />
             : <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: '#625143' }} />}
           <Package className="w-3.5 h-3.5 shrink-0" style={{ color: '#213428' }} />
-          <span className={`${labelClass} whitespace-nowrap`}>Project Assets{headingCount != null ? ` (${headingCount})` : !error ? ' (…)' : ''}</span>
+          <span className={`${labelClass} whitespace-nowrap`}>Project Assets{headingCount != null ? ` (${headingCount})` : !error && loadRecords ? ' (…)' : ''}</span>
         </span>
         <span
           role="button"
