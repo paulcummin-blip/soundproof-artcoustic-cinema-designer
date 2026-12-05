@@ -1,7 +1,7 @@
 {
   "name": "Stage1PlacementCache",
   "type": "object",
-  "description": "Persistent Stage 1 subwoofer placement optimisation cache for a project version. Product-independent, P14-independent geometric placement search authority. Clearly separate from canonical completed bass authority, eight-target P14 cache, and applied-layout bass result. SECURITY-01: service-only. Reached solely through the sharedEngineeringPersistence function, which verifies ownership (or an active share) through the stored Project and ProjectVersion and enforces exclusive editing control on controlled-save versions. SHARE-02R2: a reconstructable cache; rows are eligible only when not quarantined (see cache_op_id and EngineeringCacheQuarantine).",
+  "description": "Persistent Stage 1 subwoofer placement optimisation cache for a project version. Product-independent, P14-independent geometric placement search authority. Clearly separate from canonical completed bass authority, eight-target P14 cache, and applied-layout bass result. SECURITY-01: service-only. Reached solely through the sharedEngineeringPersistence function, which verifies ownership (or an active share) through the stored Project and ProjectVersion and enforces exclusive editing control on controlled-save versions. SHARE-02R2/R3: a reconstructable cache; a stamped row is eligible only with positive evidence of acceptance (cache_accepted_op_id equals cache_op_id) and when not pending or quarantined (see EngineeringCacheQuarantine).",
   "properties": {
     "project_id": {
       "type": "string",
@@ -16,6 +16,11 @@
       "type": "string",
       "nullable": true,
       "description": "SHARE-02R2: identity of the server operation that last wrote this row, stamped by sharedEngineeringPersistence. Null on historical rows (eligible unless matched by a quarantine plan digest). A row whose cache_op_id has an EngineeringCacheQuarantine marker is never returned for engineering use."
+    },
+    "cache_accepted_op_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "SHARE-02R3: positive evidence of acceptance. Set by sharedEngineeringPersistence to the row's cache_op_id only after the write was verified landed and settled (or in the same write for an uncontrolled project). A stamped row is eligible only when this equals cache_op_id. Never set by a caller."
     },
     "version_id": {
       "type": "string",

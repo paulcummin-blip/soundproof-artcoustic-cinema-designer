@@ -25,7 +25,7 @@ import {
   markStage2Error,
   adoptStage2Request,
 } from "./stage2PlacementStore";
-import { hydrateStage2PlacementCache, isStage2CacheValid, isRawTransferCacheValid } from "./stage2PlacementPersistence";
+import { hydrateStage2PlacementCache, isStage2CacheValid, isRawTransferCacheValid, selectStage2Candidate } from "./stage2PlacementPersistence";
 import { setCachedRawTransfer } from "./stage2RawTransferCache";
 import { buildPromotionPlan } from "./stage2FinalistPromotion";
 import { getStage1State, subscribeStage1 } from "../stage1/stage1PlacementStore";
@@ -122,7 +122,7 @@ export function useStage2PlacementOptimiser({
   );
 
   const [hydrationDone, setHydrationDone] = useState(false);
-  const [hydratedCache, setHydratedCache] = useState(null);
+  const [hydratedState, setHydratedCache] = useState(null);
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
 
   // Compute P14 target from splConfig
@@ -251,6 +251,14 @@ export function useStage2PlacementOptimiser({
     return () => { cancelled = true; };
   }, [projectId, versionId]);
 
+  // SHARE-02R3: validate eligible candidates before selecting. A newer invalid
+  // record never hides an older eligible one valid for the fingerprint.
+  const hydratedCache = useMemo(() => selectStage2Candidate(hydratedState, fingerprint), [hydratedState, fingerprint]);
+  const rawCache = useMemo(
+    () => selectStage2Candidate(hydratedState, placementFingerprint, isRawTransferCacheValid),
+    [hydratedState, placementFingerprint],
+  );
+
   // Restore from persisted cache when valid. No longer requires the 8/8 P14
   // family — Stage 2 only needs the authoritative selected P14 result and
   // valid placement/raw authority.
@@ -279,15 +287,15 @@ export function useStage2PlacementOptimiser({
   // must NOT be reused (placement will be recomputed).
   useEffect(() => {
     if (!hydrationDone || !placementFingerprint) return;
-    if (!isRawTransferCacheValid(hydratedCache, placementFingerprint)) return;
-    const persisted = hydratedCache.raw_transfers;
+    if (!isRawTransferCacheValid(rawCache, placementFingerprint)) return;
+    const persisted = rawCache.raw_transfers;
     if (!persisted || typeof persisted !== "object") return;
     for (const [finalistId, rawTransfer] of Object.entries(persisted)) {
       if (rawTransfer && typeof rawTransfer === "object") {
         setCachedRawTransfer(projectId, versionId, placementFingerprint, finalistId, rawTransfer);
       }
     }
-  }, [hydrationDone, hydratedCache, placementFingerprint]);
+  }, [hydrationDone, rawCache, placementFingerprint]);
 
   // Schedule / cancel for the explicit request. No 8/8 gate — the selected
   // P14 target is the only target evaluated for this requested layout search.

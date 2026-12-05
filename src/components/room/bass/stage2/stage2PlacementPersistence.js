@@ -21,34 +21,53 @@ import { hasStage2ConfirmationCoverage } from "./stage2ConfirmationCoverage";
 export async function hydrateStage2PlacementCache(projectId, versionId) {
   if (!projectId || !versionId) return null;
   try {
-    const records = await engineeringEntity("Stage2PlacementCache", projectId, versionId).filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
-    const record = Array.isArray(records) ? records[0] : null;
-    if (!record) return null;
-    return {
-      recordId: record.id,
-      stage2_cache_version: record.stage2_cache_version,
-      stage2_ranking_version: record.stage2_ranking_version,
-      stage2_canonical_version: record.stage2_canonical_version,
-      current_fingerprint: record.current_fingerprint,
-      status: record.status,
-      one_sub_result: record.one_sub_result || null,
-      two_sub_result: record.two_sub_result || null,
-      three_sub_result: record.three_sub_result || null,
-      four_sub_result: record.four_sub_result || null,
-      overall_best: record.overall_best || null,
-      canonical_jobs_run: record.canonical_jobs_run || 0,
-      total_runtime_ms: record.total_runtime_ms || 0,
-      b_eligible: record.b_eligible || false,
-      b_evaluated: record.b_evaluated || false,
-      b_eligibility_reason: record.b_eligibility_reason || null,
-      b_failed_candidates: record.b_failed_candidates || [],
-      b_result: record.b_result || null,
-      placement_fingerprint: record.placement_fingerprint || null,
-      raw_transfers: record.raw_transfers || null,
-    };
+    // Only eligible rows (accepted, not pending, not quarantined) come back, newest
+    // first. The newest is the default; the rest are alternates for validate-then-select.
+    const records = await engineeringEntity("Stage2PlacementCache", projectId, versionId).filter(bassDbFilter(projectId, versionId), "-updated_date", 5);
+    const list = (Array.isArray(records) ? records : []).filter(Boolean).map(mapStage2Record);
+    if (!list.length) return null;
+    return { ...list[0], alternates: list.slice(1) };
   } catch {
     return null;
   }
+}
+
+function mapStage2Record(record) {
+  return {
+    recordId: record.id,
+    stage2_cache_version: record.stage2_cache_version,
+    stage2_ranking_version: record.stage2_ranking_version,
+    stage2_canonical_version: record.stage2_canonical_version,
+    current_fingerprint: record.current_fingerprint,
+    status: record.status,
+    one_sub_result: record.one_sub_result || null,
+    two_sub_result: record.two_sub_result || null,
+    three_sub_result: record.three_sub_result || null,
+    four_sub_result: record.four_sub_result || null,
+    overall_best: record.overall_best || null,
+    canonical_jobs_run: record.canonical_jobs_run || 0,
+    total_runtime_ms: record.total_runtime_ms || 0,
+    b_eligible: record.b_eligible || false,
+    b_evaluated: record.b_evaluated || false,
+    b_eligibility_reason: record.b_eligibility_reason || null,
+    b_failed_candidates: record.b_failed_candidates || [],
+    b_result: record.b_result || null,
+    placement_fingerprint: record.placement_fingerprint || null,
+    raw_transfers: record.raw_transfers || null,
+  };
+}
+
+/**
+ * SHARE-02R3: validate before selecting. A newer invalid eligible record must not
+ * hide an older eligible one that is valid for the fingerprint. `isValid` is
+ * isStage2CacheValid (confirmation fingerprint) or isRawTransferCacheValid
+ * (placement fingerprint). With no valid candidate the newest is returned and
+ * the existing workflow recalculates.
+ */
+export function selectStage2Candidate(hydrated, fingerprint, isValid = isStage2CacheValid) {
+  if (!hydrated) return hydrated;
+  const list = [hydrated, ...(Array.isArray(hydrated.alternates) ? hydrated.alternates : [])];
+  return list.find((c) => isValid(c, fingerprint)) || hydrated;
 }
 
 /**

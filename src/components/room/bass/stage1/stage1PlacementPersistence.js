@@ -68,28 +68,47 @@ function buildPersistedCache(existing, fingerprint, results, status) {
 export async function hydrateStage1PlacementCache(projectId, versionId, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   if (!projectId || !versionId) return null;
   try {
-    const records = await entity.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
-    const record = Array.isArray(records) ? records[0] : null;
-    if (!record) return null;
-    return {
-      recordId: record.id,
-      stage1_cache_version: record.stage1_cache_version,
-      placement_algorithm_version: record.placement_algorithm_version,
-      family_policy_version: record.family_policy_version,
-      modal_physics_version: record.modal_physics_version,
-      current_fingerprint: record.current_fingerprint,
-      status: record.status,
-      completed_by_fingerprint: record.completed_by_fingerprint || {},
-      one_sub_result: record.one_sub_result || null,
-      two_sub_result: record.two_sub_result || null,
-      three_sub_result: record.three_sub_result || null,
-      four_sub_result: record.four_sub_result || null,
-      a_prohibition_validation: record.a_prohibition_validation || "PASS",
-      b_evaluated: record.b_evaluated || false,
-    };
+    // The server returns only eligible rows (accepted, not pending, not quarantined),
+    // newest first. Several may exist; the newest is the default and the rest are
+    // kept as alternates so selectStage1Candidate can validate before it selects.
+    const records = await entity.filter(bassDbFilter(projectId, versionId), "-updated_date", 5);
+    const list = (Array.isArray(records) ? records : []).filter(Boolean).map(mapStage1Record);
+    if (!list.length) return null;
+    return { ...list[0], alternates: list.slice(1) };
   } catch {
     return null;
   }
+}
+
+function mapStage1Record(record) {
+  return {
+    recordId: record.id,
+    stage1_cache_version: record.stage1_cache_version,
+    placement_algorithm_version: record.placement_algorithm_version,
+    family_policy_version: record.family_policy_version,
+    modal_physics_version: record.modal_physics_version,
+    current_fingerprint: record.current_fingerprint,
+    status: record.status,
+    completed_by_fingerprint: record.completed_by_fingerprint || {},
+    one_sub_result: record.one_sub_result || null,
+    two_sub_result: record.two_sub_result || null,
+    three_sub_result: record.three_sub_result || null,
+    four_sub_result: record.four_sub_result || null,
+    a_prohibition_validation: record.a_prohibition_validation || "PASS",
+    b_evaluated: record.b_evaluated || false,
+  };
+}
+
+/**
+ * SHARE-02R3: validate candidates BEFORE choosing. The newest eligible record
+ * must not hide an older eligible record that is valid for this fingerprint.
+ * When none is valid the newest is returned so the existing workflow sees an
+ * invalid cache and recalculates.
+ */
+export function selectStage1Candidate(hydrated, fingerprint) {
+  if (!hydrated) return hydrated;
+  const list = [hydrated, ...(Array.isArray(hydrated.alternates) ? hydrated.alternates : [])];
+  return list.find((c) => isStage1CacheValid(c, fingerprint)) || hydrated;
 }
 
 /**
@@ -207,7 +226,7 @@ export async function syncStage1PlacementCache(projectId, versionId, fingerprint
 export async function saveRepairedResponse(projectId, versionId, option, evidence, seats, signal, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   const field = resultField[option.quantity];
   for (let attempt = 0; attempt < 3; attempt++) {
-    const saved = await hydrateStage1PlacementCache(projectId, versionId, entity);
+    const saved = selectStage1Candidate(await hydrateStage1PlacementCache(projectId, versionId, entity), option.fingerprint);
     if (signal.aborted) throw new Error("Response recovery cancelled.");
     if (!isStage1CacheValid(saved, option.fingerprint)) throw new Error("The saved discovery could not be verified.");
     const bucket = replaceRecommendation(saved[field], option, evidence);

@@ -3,7 +3,7 @@
 // Starts only for a fingerprint-bound Optimise/Compare request.
 // Hydrates from DB on reopen; starts 0 workers if cache is valid.
 
-import { useEffect, useSyncExternalStore, useRef, useState } from "react";
+import { useEffect, useSyncExternalStore, useRef, useState, useMemo } from "react";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import {
   stage1PlacementController,
@@ -12,7 +12,7 @@ import {
   publishHydratedStage1,
   markStage1Idle,
 } from "./stage1PlacementStore";
-import { hydrateStage1PlacementCache, isStage1CacheValid, restoreRecommendationBuckets } from "./stage1PlacementPersistence";
+import { hydrateStage1PlacementCache, isStage1CacheValid, restoreRecommendationBuckets, selectStage1Candidate } from "./stage1PlacementPersistence";
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "../best-layout/bestSubLayoutPhysicsSnapshot";
 import { STAGE1_START_DELAY_MS } from "./stage1Constants";
 import { useIsDragActive } from "@/components/state/userInteractionStore";
@@ -42,7 +42,7 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   const fingerprintRef = useRef(null);
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
   const [hydrationDone, setHydrationDone] = useState(false);
-  const [hydratedCache, setHydratedCache] = useState(null);
+  const [hydratedState, setHydratedCache] = useState(null);
 
   // Compute fingerprint (product-independent, P14-independent)
   const baseFingerprint = computeStage1Fingerprint({
@@ -59,6 +59,9 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   const fingerprint = baseFingerprint && scope
     ? `${baseFingerprint}|sel:${scope}`
     : (baseFingerprint && recScope ? `${baseFingerprint}|rec:${recScope.join(",")}` : baseFingerprint);
+
+  // SHARE-02R3: validate eligible candidates against the current fingerprint before selecting.
+  const hydratedCache = useMemo(() => selectStage1Candidate(hydratedState, fingerprint), [hydratedState, fingerprint]);
 
   // ── Hydration on mount / project change ──────────────────────────────
   useEffect(() => {

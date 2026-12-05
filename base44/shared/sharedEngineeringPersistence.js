@@ -17,7 +17,7 @@ import { authoriseSharedEngineeringRead, one } from './sharedProjectAuthority.js
 import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
 import { ENGINEERING_WRITE, digestOf, pickFields } from './engineeringWriteOutcome.mjs';
 import { readGrant } from './editingGrantStore.js';
-import { CACHE_OP_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
+import { CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
 import { quarantineAndRelease } from './engineeringCacheQuarantine.js';
 import { createCachePhaseRecorder, recordCacheWriteEvent } from './systemHealth/engineeringCachePhases.js';
 
@@ -28,7 +28,9 @@ export const SHARED_ENGINEERING_ENTITIES = {
   OptimiserRunHistory: { account: true, deny: [], queryKeys: ['run_id'], deletable: true },
 };
 
-const SYSTEM_FIELDS = ['id', 'created_date', 'updated_date', 'created_by_id', 'created_by', 'is_sample'];
+// cache_op_id / cache_accepted_op_id are server-owned: a caller can never forge
+// an operation identity or acceptance evidence.
+const SYSTEM_FIELDS = ['id', 'created_date', 'updated_date', 'created_by_id', 'created_by', 'is_sample', 'cache_op_id', 'cache_accepted_op_id'];
 const MAX_LIMIT = 100;
 const MAX_DELETE = 50;
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -116,10 +118,12 @@ export async function performSharedEngineeringOperation(entities, {
     const implicit = pw && pw.entity === ENGINEERING_WRITE && pw.cacheEntity === name && pw.stamped !== true && pw.digest
       ? [{ operation_id: pending.id, stamped: false, plan_op: pw.op, plan_fields: pw.fields, plan_digest: pw.digest }] : [];
     const quarantines = placement ? [...(await loadQuarantine(entities, identity, name)), ...implicit] : [];
-    const fetchLimit = quarantines.length || pendingId ? Math.min(limit + quarantines.length + 2, MAX_LIMIT) : limit;
+    // Ineligible rows (unaccepted, pending, quarantined) are screened out below, so
+    // fetch a few extra candidates so they cannot crowd out an eligible one.
+    const fetchLimit = placement ? Math.min(limit + quarantines.length + 10, MAX_LIMIT) : limit;
     // A projection still carries account_id (and the op id) so the screens below hold.
     const found = fields
-      ? await table.filter(query, sort, fetchLimit, 0, [...new Set([...fields, 'account_id', ...(placement ? [CACHE_OP_FIELD, ...(quarantines.some((q) => q.stamped !== true) ? ['project_id', 'version_id', ...quarantines.flatMap((q) => (Array.isArray(q.plan_fields) ? q.plan_fields.map((p) => String(p).split('.')[0]) : []))] : [])] : [])])])
+      ? await table.filter(query, sort, fetchLimit, 0, [...new Set([...fields, 'account_id', ...(placement ? [CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, ...(quarantines.some((q) => q.stamped !== true) ? ['project_id', 'version_id', ...quarantines.flatMap((q) => (Array.isArray(q.plan_fields) ? q.plan_fields.map((p) => String(p).split('.')[0]) : []))] : [])] : [])])])
       : await table.filter(query, sort, fetchLimit);
     const rows = Array.isArray(found) ? found : [];
     // A row stamped with another account is never returned; legacy rows without a
@@ -151,7 +155,7 @@ export async function performSharedEngineeringOperation(entities, {
     if (!data) return fail(400, 'INVALID_REQUEST');
     const fields = Object.keys(data);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), fields, digest: await digestOf(pickFields(data, fields)), ...stampPlan };
-    perform = async (opId) => ({ body: { record: await table.create(stamp ? { ...data, [CACHE_OP_FIELD]: opId } : data) } });
+    perform = async (opId, accept = false) => ({ body: { record: await table.create(stamp ? { ...data, ...stampOf(opId, accept) } : data) } });
   } else if (op === 'update') {
     const id = str(body?.id);
     const data = sanitise(body?.data, spec, scope);
@@ -159,11 +163,11 @@ export async function performSharedEngineeringOperation(entities, {
     const existing = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name)))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     delete data.project_id; delete data.version_id; delete data.account_id;
     const fields = Object.keys(data);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: id, fields, digest: await digestOf(pickFields(data, fields)), ...stampPlan };
-    perform = async (opId) => ({ body: { record: await table.update(id, stamp ? { ...data, [CACHE_OP_FIELD]: opId } : data) } });
+    perform = async (opId, accept = false) => ({ body: { record: await table.update(id, stamp ? { ...data, ...stampOf(opId, accept) } : data) } });
   } else if (op === 'update_many') {
     const q = body?.query;
     const set = body?.update?.$set;
@@ -175,12 +179,12 @@ export async function performSharedEngineeringOperation(entities, {
     const existing = (await table.filter({ id: str(q.id), ...identity }, '-updated_date', 1))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name)))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     const fields = Object.keys(set);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)), ...stampPlan };
     // The caller's own comparison predicate is preserved; only identity is added.
-    perform = async (opId) => {
-      const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: stamp ? { ...set, [CACHE_OP_FIELD]: opId } : set });
+    perform = async (opId, accept = false) => {
+      const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: stamp ? { ...set, ...stampOf(opId, accept) } : set });
       return { body: { result }, noop: result?.updated === 0 };
     };
   } else {
@@ -197,7 +201,8 @@ export async function performSharedEngineeringOperation(entities, {
     };
   }
 
-  if (!controlled) return { status: 200, ...(await perform(newSaveId())) };
+  // An ordinary uncontrolled write has no settlement step: it is accepted in the same write.
+  if (!controlled) return { status: 200, ...(await perform(newSaveId(), true)) };
 
   if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
   let shared = ctx.shared;
@@ -233,6 +238,7 @@ export async function performSharedEngineeringOperation(entities, {
   if (admission.resumed) {
     const prior = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, onPhase: (p) => recorder.phase(p) });
     if (prior.status !== 'unverified') {
+      if (prior.status === 'settled' && stamp) await acceptCacheOperation(table, identity, admission.saveId);
       await recorder.close(prior.status === 'settled' ? 'completed' : 'failed', { committed: true, errorCode: prior.status === 'settled' ? null : 'SETTLEMENT_UNCERTAIN' });
       return { status: 200, body: { resumed: true, editing_settled: prior.status === 'settled' } };
     }
@@ -254,6 +260,7 @@ export async function performSharedEngineeringOperation(entities, {
     await recorder.close('failed', { errorCode: 'OUTCOME_UNCERTAIN' });
     return fail(409, 'WRITE_UNVERIFIED', { save_id: admission.saveId });
   }
+  if (settled.status === 'settled' && stamp) await acceptCacheOperation(table, identity, admission.saveId);
   await recorder.close(settled.status === 'settled' ? 'completed' : 'failed', { committed: true, errorCode: settled.status === 'settled' ? null : 'SETTLEMENT_UNCERTAIN' });
   return { status: 200, body: { ...outcome.body, editing_settled: settled.status === 'settled' } };
 }
@@ -266,6 +273,19 @@ async function pendingOperation(entities, ctx, session, projectId, versionId, sh
   if (!sh?.grant?.id) return null;
   const grant = await readGrant(entities, sh.grant.id);
   return grant?.pending ?? null;
+}
+
+const stampOf = (opId, accept) => (accept ? { [CACHE_OP_FIELD]: opId, [CACHE_ACCEPT_FIELD]: opId } : { [CACHE_OP_FIELD]: opId });
+
+// SHARE-02R3: positive evidence of acceptance, written only after the operation's
+// result was verified landed and settled. Best effort: if it fails the row simply
+// stays ineligible and the cache is rebuilt, which is always safe.
+async function acceptCacheOperation(table, identity, opId) {
+  try {
+    await table.updateMany({ ...identity, [CACHE_OP_FIELD]: opId }, { $set: { [CACHE_ACCEPT_FIELD]: opId } });
+  } catch {
+    // leave unaccepted
+  }
 }
 
 const planScope = (scope) => ({ projectId: scope.projectId, versionId: scope.versionId, accountId: scope.accountId });

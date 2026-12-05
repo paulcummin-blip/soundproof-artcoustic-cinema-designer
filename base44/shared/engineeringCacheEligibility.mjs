@@ -21,10 +21,21 @@ export async function loadQuarantine(entities, { project_id, version_id }, cache
   return (Array.isArray(rows) ? rows : []).filter((r) => r.project_id === project_id && r.version_id === version_id && r.cache_entity === cacheEntity);
 }
 
-export async function isRowEligible(row, quarantines, pendingOpId = null) {
+// SHARE-02R3: an operation id alone proves nothing. A stamped row is eligible only
+// with positive evidence of acceptance: the server records `cache_accepted_op_id`
+// equal to the row's own `cache_op_id` once the write was verified landed and
+// settled (or, for an ordinary uncontrolled project, in the same write). A later
+// write re-stamps cache_op_id, so the row is ineligible again until that write
+// is itself accepted.
+export const CACHE_ACCEPT_FIELD = 'cache_accepted_op_id';
+
+// `requireAcceptance: false` is for write screening only: an unaccepted row may be
+// overwritten (that is how it is repaired) but a quarantined one never.
+export async function isRowEligible(row, quarantines, pendingOpId = null, { requireAcceptance = true } = {}) {
   const opId = row?.[CACHE_OP_FIELD];
   if (opId) {
     if (pendingOpId && opId === pendingOpId) return false;
+    if (requireAcceptance && row?.[CACHE_ACCEPT_FIELD] !== opId) return false;
     return !quarantines.some((q) => q.operation_id === opId);
   }
   for (const q of quarantines) {
@@ -36,7 +47,6 @@ export async function isRowEligible(row, quarantines, pendingOpId = null) {
 }
 
 export async function filterEligible(rows, quarantines, pendingOpId = null) {
-  if (!quarantines.length && !pendingOpId) return rows;
   const kept = [];
   for (const row of rows) if (await isRowEligible(row, quarantines, pendingOpId)) kept.push(row);
   return kept;
