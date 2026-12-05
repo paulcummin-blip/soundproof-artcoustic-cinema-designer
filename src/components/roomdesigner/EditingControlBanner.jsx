@@ -151,6 +151,23 @@ export default function EditingControlBanner() {
     );
   }
 
+  // Status: verifying — temporary renewal failure, not a loss of authority
+  if (ecState.status === "verifying") {
+    return (
+      <div role="status" style={{
+        display: "flex", alignItems: "center", gap: 10,
+        padding: "8px 16px",
+        background: AMBER_BG, borderBottom: `1px solid ${AMBER_BORDER}`,
+        fontFamily: FONT_BODY, fontSize: 13, color: AMBER, fontWeight: 500,
+      }}>
+        <span>
+          <strong style={{ fontWeight: 700 }}>Re-verifying editing control</strong>
+          {" — "}your work is preserved. Saving is paused and will resume automatically once confirmed.
+        </span>
+      </div>
+    );
+  }
+
   // Status: acquiring — subtle loading indicator
   if (ecState.status === "acquiring") {
     return (

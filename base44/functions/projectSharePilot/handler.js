@@ -601,7 +601,16 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
       if (action === 'renew') {
         if (!editSession || fence === null) return denied();
         const result = await adapters.transition(currentGrant, { action: 'renew', actor, session: editSession, fence });
-        if (result.status === 'ok') return reply(200, { renewed: true, expiresAt: result.grant.holder?.expiresAt ?? null });
+        // SHARE-02R6: echo the verified session and fence so the client can validate
+        // the returned authority before it restores editing.
+        if (result.status === 'ok') {
+          return reply(200, {
+            renewed: true,
+            session: result.grant.holder?.session ?? null,
+            fence: result.grant.holder?.fence ?? null,
+            expiresAt: result.grant.holder?.expiresAt ?? null,
+          });
+        }
         if (result.status === 'expired') return reply(409, { error: 'EXPIRED' });
         return denied();
       }

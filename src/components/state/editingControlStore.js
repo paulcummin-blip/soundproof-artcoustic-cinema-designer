@@ -13,9 +13,14 @@
 //   editing    — editing control held (saves route through the server)
 //   in_use     — another editor holds control (saves blocked)
 //   expired    — lease expired (saves blocked, reload to reacquire)
-//   error      — acquire/renew failed (saves blocked)
+//   error      — acquire failed, or editing authority confirmed lost (saves blocked)
+//   verifying  — SHARE-02R6: a renewal failed for a temporary reason (transport,
+//                429, 5xx). Authority is uncertain: saves blocked, session and
+//                fence kept, bounded retry, editing restored only when the server
+//                confirms renewal of the same session and fence.
 
 import { base44 } from "@/api/base44Client";
+import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";
 
 let state = {
   projectId: null,
@@ -38,6 +43,7 @@ export function subscribeEditingControl(listener) {
 }
 
 export function clearEditingControl() {
+  cancelRenewalRetry();
   set({ projectId: null, session: null, fence: null, status: "idle", holderInfo: null, error: null });
 }
 
@@ -127,32 +133,117 @@ export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   }
 }
 
-export async function renewEditingControl(projectId) {
-  if (state.projectId !== String(projectId) || !state.session || state.fence === null || state.status === "releasing") return;
-  const { session, fence } = state;
-  const isCurrent = () => state.session === session && state.fence === fence && state.status !== "releasing";
+// --- Renewal (SHARE-02R6) ---
+
+const RENEW_RETRY_DELAYS_MS = [1000, 2000, 4000]; // bounded fast retries per episode
+let renewInFlight = false;
+let renewRetryTimer = null;
+
+function cancelRenewalRetry() {
+  if (renewRetryTimer) clearTimeout(renewRetryTimer);
+  renewRetryTimer = null;
+  renewInFlight = false;
+}
+
+// Temporary: no response, HTTP 429 or 5xx. Anything else the server answered
+// with is authoritative.
+export function isRetryableFailure(err) {
+  const status = err?.response?.status ?? err?.status;
+  if (!status) return true;
+  return status === 429 || status >= 500;
+}
+
+// The returned authority must name this exact session and fence and carry a
+// finite expiry. A bare successful HTTP response is never enough.
+export function validateRenewal(data, session, fence) {
+  if (data?.renewed !== true) return "rejected";
+  if (data.session !== session || data.fence !== fence) return "mismatch";
+  if (typeof data.expiresAt !== "number" || !Number.isFinite(data.expiresAt)) return "unverified";
+  return "valid";
+}
+
+// One renewal attempt. Returns "renewed" | "retry" | "lost" | "stale".
+async function attemptRenewal(projectId, session, fence, isCurrent) {
+  const correlationId = newCorrelationId();
+  const report = (stage, authority, status, code) => reportEditingFailure({
+    action: "renew", stage, correlationId, status, code, authority, projectId,
+  });
   try {
     const res = await base44.functions.invoke("projectSharePilot", {
-      action: "renew",
-      project_id: String(projectId),
-      session,
-      fence,
+      action: "renew", project_id: String(projectId), session, fence, correlation_id: correlationId,
     });
-    if (!isCurrent()) return;
+    if (!isCurrent()) return "stale";
     const data = res?.data || {};
-    if (data.renewed) return { renewed: true };
-    if (data.error === "EXPIRED") {
-      set({ status: "expired", fence: null });
-      return { expired: true };
+    const verdict = validateRenewal(data, session, fence);
+    if (verdict === "valid") {
+      if (state.status === "verifying") set({ status: "editing", error: null, retriesExhausted: false });
+      return "renewed";
     }
-    // Any other failure: mark as error so saves stop.
-    set({ status: "error", error: data.error || "Could not renew editing control." });
-    return { error: data.error };
+    if (verdict === "unverified") {
+      report("validate_authority", "uncertain", 200, "AUTHORITY_UNVERIFIED");
+      return "retry";
+    }
+    if (data.error === "EXPIRED") {
+      report("renew_response", "lost", 200, "EXPIRED");
+      set({ status: "expired", fence: null });
+      return "lost";
+    }
+    report("validate_authority", "lost", 200, verdict === "mismatch" ? "SESSION_OR_FENCE_MISMATCH" : data.error);
+    set({ status: "error", error: data.error || "Editing session was superseded." });
+    return "lost";
   } catch (err) {
-    if (!isCurrent()) return;
-    set({ status: "error", error: err?.message || "Could not renew editing control." });
-    return { error: err?.message };
+    if (!isCurrent()) return "stale";
+    const status = err?.response?.status ?? err?.status ?? null;
+    const data = err?.response?.data ?? err?.data;
+    if (isRetryableFailure(err)) {
+      report("transport", "uncertain", status, data?.error);
+      return "retry";
+    }
+    if (data?.error === "EXPIRED") {
+      report("renew_response", "lost", status, "EXPIRED");
+      set({ status: "expired", fence: null });
+      return "lost";
+    }
+    report("renew_response", "lost", status, data?.error);
+    set({ status: "error", error: data?.error || err?.message || "Could not renew editing control." });
+    return "lost";
   }
+}
+
+export async function renewEditingControl(projectId) {
+  if (state.projectId !== String(projectId) || !state.session || state.fence === null || state.status === "releasing") return;
+  if (renewInFlight || renewRetryTimer) return; // one episode at a time
+  const { session, fence } = state;
+  const isCurrent = () => state.session === session && state.fence === fence && state.status !== "releasing";
+  renewInFlight = true;
+  let outcome;
+  try {
+    outcome = await attemptRenewal(projectId, session, fence, isCurrent);
+  } finally {
+    renewInFlight = false;
+  }
+  if (outcome === "renewed") return { renewed: true };
+  if (outcome !== "retry") return { renewed: false, lost: outcome === "lost" };
+  // Temporary failure: keep the session and fence, block saving, retry boundedly.
+  if (state.status === "editing") set({ status: "verifying", error: null, retriesExhausted: false });
+  scheduleRenewalRetry(projectId, session, fence, isCurrent, 0);
+  return { renewed: false, verifying: true };
+}
+
+function scheduleRenewalRetry(projectId, session, fence, isCurrent, index) {
+  if (index >= RENEW_RETRY_DELAYS_MS.length) {
+    if (isCurrent()) set({ retriesExhausted: true });
+    return;
+  }
+  renewRetryTimer = setTimeout(async () => {
+    renewRetryTimer = null;
+    if (!isCurrent() || state.status !== "verifying") return;
+    renewInFlight = true;
+    let outcome;
+    try { outcome = await attemptRenewal(projectId, session, fence, isCurrent); }
+    finally { renewInFlight = false; }
+    if (outcome === "retry" && isCurrent()) scheduleRenewalRetry(projectId, session, fence, isCurrent, index + 1);
+  }, RENEW_RETRY_DELAYS_MS[index]);
 }
 
 export async function releaseEditingControl(projectId) {
@@ -189,9 +280,13 @@ export function saveSharedProject(projectId, changes, revision) {
 }
 
 async function saveSharedProjectNow(projectId, changes, revision) {
+  if (state.status === "verifying" && state.projectId === String(projectId)) {
+    return { saved: false, verifying: true, error: "Editing control is being re-verified. Your edits are preserved; saving resumes automatically." };
+  }
   if (state.projectId !== String(projectId) || !state.session || state.fence === null || state.status !== "editing") {
     return { saved: false, error: "Editing control is not held. Reload the project to acquire editing control." };
   }
+  const correlationId = newCorrelationId();
   try {
     const res = await base44.functions.invoke("projectSharePilot", {
       action: "save",
@@ -200,6 +295,7 @@ async function saveSharedProjectNow(projectId, changes, revision) {
       fence: state.fence,
       changes,
       revision: revision || null,
+      correlation_id: correlationId,
     });
     const data = res?.data || {};
     if (data.saved) return { saved: true, saveId: data.save_id, revision: data.revision };
@@ -210,9 +306,15 @@ async function saveSharedProjectNow(projectId, changes, revision) {
     if (data.error === "RECOVERY_REQUIRED") return { saved: false, recoveryRequired: true };
     if (data.error === "STALE_REVISION") return { saved: false, staleRevision: true };
     if (data.error === "EDITING_CONFLICT") return { saved: false, conflict: true };
+    reportEditingFailure({ action: "save", stage: "save_response", correlationId, status: 200, code: data.error, authority: "held", projectId });
     return { saved: false, error: data.error || "Save failed." };
   } catch (err) {
     const data = err?.response?.data ?? err?.data;
+    reportEditingFailure({
+      action: "save", stage: "save_request", correlationId,
+      status: err?.response?.status ?? err?.status ?? null, code: data?.error,
+      authority: isRetryableFailure(err) ? "uncertain" : "held", projectId,
+    });
     if (data?.error === "STALE_REVISION") return { saved: false, staleRevision: true };
     if (data?.error === "INVALID_SHARED_FIELDS") {
       return { saved: false, error: "Unsupported shared project fields. Your edits are preserved." };
@@ -229,6 +331,7 @@ export function getEditingControlMessage(ecState) {
     case "acquiring": return "Acquiring editing control…";
     case "syncing": return "Loading the latest saved design…";
     case "in_use": return "Another editor is currently working on this project.";
+    case "verifying": return "Re-verifying editing control. Your work is preserved and saving will resume automatically.";
     case "expired": return "Editing control has expired. Reload the project to reacquire editing control.";
     case "error": return `Editing control error: ${s.error || "unknown"}`;
     default: return "Editing control is not available.";
@@ -237,6 +340,7 @@ export function getEditingControlMessage(ecState) {
 
 export function formatSaveError(result) {
   if (!result) return "Save failed.";
+  if (result.verifying) return "Editing control is being re-verified. Your edits are preserved; saving resumes automatically.";
   if (result.inUse) return "Another editor is currently working on this project. Your edits are preserved.";
   if (result.recoveryRequired) return "A previous save is being recovered. Your edits are preserved. Try again in a moment.";
   if (result.staleRevision) return "The saved design changed since you last loaded it. Your edits are preserved. Reload the saved design before retrying.";
