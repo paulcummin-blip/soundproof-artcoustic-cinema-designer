@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+const coordinationImports = (source) => source
+  .replaceAll("@/components/state/pilotRequestCoordination", new URL("../src/components/state/pilotRequestCoordination.js", import.meta.url).href)
+  .replaceAll("@/lib/rateLimitCoordination", new URL("../src/lib/rateLimitCoordination.js", import.meta.url).href);
 import { editingAuthority } from '../base44/functions/projectSharePilot/editingAuthority.mjs';
 
 test('a lost acquire acknowledgement is retried with the same session and fence', async () => {
@@ -13,7 +16,7 @@ test('a lost acquire acknowledgement is retried with the same session and fence'
     return true;
   } });
   const source = await readFile(new URL('../src/components/state/editingControlStore.js', import.meta.url), 'utf8');
-  const store = await import('data:text/javascript,' + encodeURIComponent(source.replace(
+  const store = await import('data:text/javascript,' + encodeURIComponent(coordinationImports(source).replace(
     'import { base44 } from "@/api/base44Client";',
     'let base44; export function injectClient(client) { base44 = client; }',
   ).replace(
@@ -27,7 +30,7 @@ test('a lost acquire acknowledgement is retried with the same session and fence'
     const result = await transition(grant, { ...request, actor: 'paul' });
     assert.equal(result.status, 'ok');
     if (sessions.length === 1) throw Object.assign(new Error('Unavailable'), { response: { status: 503 } });
-    return { data: { acquired: true, fence: result.grant.fence } };
+    return { data: { acquired: true, fence: result.grant.fence, expiresAt: result.grant.holder.expiresAt } };
   } } });
   const result = await store.acquireEditingControl('project');
   assert.deepEqual(result, { acquired: true, fence: 5 });

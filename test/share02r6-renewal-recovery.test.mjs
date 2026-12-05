@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+const coordinationImports = (source) => source
+  .replaceAll("@/components/state/pilotRequestCoordination", new URL("../src/components/state/pilotRequestCoordination.js", import.meta.url).href)
+  .replaceAll("@/lib/rateLimitCoordination", new URL("../src/lib/rateLimitCoordination.js", import.meta.url).href);
 import { editingAuthority } from '../base44/shared/editingAuthority.mjs';
 
 const source = await readFile(new URL('../src/components/state/editingControlStore.js', import.meta.url), 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function loadStore() {
-  const code = source
+  const code = coordinationImports(source)
     .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
     .replace(
       'import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";',
@@ -16,7 +19,7 @@ async function loadStore() {
   return import('data:text/javascript,' + encodeURIComponent(code + `\n// ${Math.random()}`));
 }
 
-function makeWorld({ now = { t: 1_000_000 } } = {}) {
+function makeWorld({ now = { t: Date.now() } } = {}) {
   let grant = { id: 'g', active: true, owner: 'dealer', recipient: 'paul', fence: 0, revision: 0, holder: null, pending: null };
   const transition = editingAuthority({ now: () => now.t, compareAndSet: async (_id, rev, next) => { if (rev !== grant.revision) return false; grant = next; return true; } });
   const faults = []; // queue of faults consumed by renew calls
@@ -37,7 +40,7 @@ function makeWorld({ now = { t: 1_000_000 } } = {}) {
       throw Object.assign(new Error('403'), { response: { status: 403, data: { error: 'PILOT_DENIED' } } });
     }
     const r = await transition(grant, { ...req, actor: 'paul' });
-    if (r.status === 'ok' && req.action === 'acquire') return { data: { acquired: true, fence: r.grant.fence } };
+    if (r.status === 'ok' && req.action === 'acquire') return { data: { acquired: true, fence: r.grant.fence, expiresAt: r.grant.holder.expiresAt } };
     if (r.status === 'ok' && req.action === 'renew') return { data: { renewed: true, session: r.grant.holder.session, fence: r.grant.holder.fence, expiresAt: r.grant.holder.expiresAt } };
     if (r.status === 'ok' && req.action === 'save') return { data: { saved: true, save_id: 's', revision: 'r' } };
     if (r.status === 'ok') return { data: {} };

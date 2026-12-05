@@ -5,6 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+const coordinationImports = (source) => source
+  .replaceAll("@/components/state/pilotRequestCoordination", new URL("../src/components/state/pilotRequestCoordination.js", import.meta.url).href)
+  .replaceAll("@/lib/rateLimitCoordination", new URL("../src/lib/rateLimitCoordination.js", import.meta.url).href);
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
 import { CLIENT_FAILURES } from '../base44/shared/systemHealth/clientIncidentPolicy.js';
 
@@ -90,7 +93,7 @@ async function world({ actor = PAIR.recipient.user, mutateBody = null } = {}) {
     if (res.status >= 400) throw Object.assign(new Error(`HTTP ${res.status}`), { response: { status: res.status, data } });
     return { data };
   };
-  const code = storeSource
+  const code = coordinationImports(storeSource)
     .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
     .replace('import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";',
       'const { newCorrelationId, reportEditingFailure } = globalThis.__diagnostics;');

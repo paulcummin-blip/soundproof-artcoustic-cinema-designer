@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as rateLimits from '../src/lib/rateLimitCoordination.js';
+import * as upstream from '../base44/shared/sharePilotDiagnostics.js';
 import {transformSync} from 'esbuild';
 const appRoot=process.cwd();
 const root=process.env.ONBOARDING_CANDIDATE || appRoot;
@@ -16,7 +18,7 @@ function load(p,deps,names){
 }
 const portal=load('base44/shared/portalActivationAuthority.js',{...rules,...locks,...constants,secrets:{get:()=>null}},['startSoundProofTermOnFirstClaim']);
 const access=load('base44/shared/accountAccessAuthority.js',{...rules,...portal,validatePilotPortalAccessIfRequired:async()=>({required:false,allowed:true})},['resolveAccountAccess']);
-const recovery=load('src/lib/authRecovery.js',{},['retryAuthRequest','isUnexpectedAuthFailure']);
+const recovery=load('src/lib/authRecovery.js',rateLimits,['retryAuthRequest','isUnexpectedAuthFailure']);
 function storage(values={}){const m=new Map(Object.entries(values));return{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 function boot(origin,stored={}){
  const window={location:new URL(origin+'/'),localStorage:storage(stored),sessionStorage:storage(),history:{replaceState(){}}};
@@ -40,7 +42,7 @@ const incidents=[];
 const incidentPolicy=load('base44/shared/systemHealth/clientIncidentPolicy.js',{},['safeDiagnostic']);
 const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAccountActivityIncident','recordAuthIncident','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
 function endpoint(f,name='getAccountAccessContext'){
- return load('base44/functions/'+name+'/entry.ts',{...access,...incident,createClientFromRequest:()=>f.base44},['handler']).handler;
+ return load('base44/functions/'+name+'/entry.ts',{...access,...incident,...upstream,createClientFromRequest:()=>f.base44},['handler']).handler;
 }
 const request=()=>new Request('https://soundproofcinemadesigner.com/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({correlation_id:'test-correlation-12345'})});
 test('published custom and Base44 domains stay same-origin despite stale cross-domain server setting',()=>{

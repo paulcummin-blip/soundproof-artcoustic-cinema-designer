@@ -5,6 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+const coordinationImports = (source) => source
+  .replaceAll("@/components/state/pilotRequestCoordination", new URL("../src/components/state/pilotRequestCoordination.js", import.meta.url).href)
+  .replaceAll("@/lib/rateLimitCoordination", new URL("../src/lib/rateLimitCoordination.js", import.meta.url).href);
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
 import { readSharePilotConfiguration } from '../base44/shared/pilotShareFlag.js';
 
@@ -101,11 +104,11 @@ async function world({ actor = PAIR.recipient.user, plan = () => null, mutate, r
     if (verdict === 'after') throw fail(503, 'PILOT_UNAVAILABLE');
     return out;
   };
-  const edit = await import(toUrl(editingSource
+  const edit = await import(toUrl(coordinationImports(editingSource)
     .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
     .replace('import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";', 'const { newCorrelationId, reportEditingFailure } = globalThis.__diagnostics;')));
   edit.injectClient({ functions: { invoke: send } });
-  const shared = await import(toUrl(sharedSource
+  const shared = await import(toUrl(coordinationImports(sharedSource)
     .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
     .replace('import { newCorrelationId } from "@/components/state/correlationId";', 'const newCorrelationId = () => `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;')));
   shared.injectClient({ functions: { invoke: send } });
@@ -378,6 +381,7 @@ async function mountDiscovery(w, waitForDepartingEditingRelease = () => Promise.
     useAuth: () => ({ user: React.useContext(identity) }),
     useActiveProjectId: () => null,
     resetProjectEditingStatus: () => {},
+    resetPilotRequests: () => {},
     clearEditingControl: w.edit.clearEditingControl,
     resetProjectHydration: () => {},
   };
@@ -746,7 +750,7 @@ test('administrator evidence distinguishes upstream throttling, service errors a
     });
   };
   await assert.rejects(w.serve(probe), error => {
-    assert.deepEqual(error.response, { status: 503, data: { error: 'PILOT_CONFIG_UNAVAILABLE' } });
+    assert.deepEqual(error.response, { status: 503, data: { error: 'PILOT_CONFIG_UNAVAILABLE', rate_limited: true, retry_after: '2', rate_limit_scope: 'project_share_reads' } });
     return true;
   });
   assert.match(w.diags.at(-1).summary, /upstream_status=429; upstream_code=RATE_LIMIT_EXCEEDED; retry_after=2; upstream_kind=rate_limit/);
@@ -815,7 +819,7 @@ test('Projects discovery waits for departing release and skips an obsolete mount
 
 test('holder polling merges focus and visibility and ignores old account results', async () => {
   const reactUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
-  const holder = await import(toUrl((await read('../src/components/state/projectEditingStatusStore.js'))
+  const holder = await import(toUrl(coordinationImports(await read('../src/components/state/projectEditingStatusStore.js'))
     .replace('from "react"', `from "${reactUrl}"`)
     .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
     .replace('import { newCorrelationId } from "@/components/state/correlationId";', 'const newCorrelationId = () => "holder-test-id";')));

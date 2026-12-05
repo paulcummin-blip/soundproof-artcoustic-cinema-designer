@@ -33,9 +33,7 @@ export async function retryAuthRequest(work, {sleep = ms => new Promise(r => set
       const retryDelay = retryAfterMs(error);
       const verifiedAccessRead = (error?.response?.data ?? error?.data)?.rate_limit_scope === "account_access_reads";
       if (retryDelay != null && retryDelay > (verifiedAccessRead ? 15_000 : 5000)) throw error;
-      // The account coordinator queues each attempt through the same deadline;
-      // other authentication routes use only their own explicit retry hint.
-      await sleep(verifiedAccessRead ? [400, 1000][attempt] : (retryDelay ?? [400, 1000][attempt]));
+      await sleep(Math.max([400, 1000][attempt], retryDelay ?? 0));
     }
   }
 }

@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+const coordinationImports = (source) => source
+  .replaceAll("@/components/state/pilotRequestCoordination", new URL("../src/components/state/pilotRequestCoordination.js", import.meta.url).href)
+  .replaceAll("@/lib/rateLimitCoordination", new URL("../src/lib/rateLimitCoordination.js", import.meta.url).href);
 
 test('editor release drains all submitted saves and uses the departing fence', async () => {
   const source = await readFile(new URL('../src/components/state/editingControlStore.js', import.meta.url), 'utf8');
-  const store = await import('data:text/javascript,' + encodeURIComponent(source.replace(
+  const store = await import('data:text/javascript,' + encodeURIComponent(coordinationImports(source).replace(
     'import { base44 } from "@/api/base44Client";',
     'let base44; export function injectClient(client) { base44 = client; }',
   ).replace(
@@ -16,7 +19,7 @@ test('editor release drains all submitted saves and uses the departing fence', a
   store.injectClient({ functions: { invoke: async (_fn, body) => {
     calls.push(body);
     if (body.action === 'holder') return { data: { editing_enabled: true } };
-    if (body.action === 'acquire') return { data: { acquired: true, fence: 7 } };
+    if (body.action === 'acquire') return { data: { acquired: true, fence: 7, expiresAt: Date.now() + 30_000 } };
     if (body.action === 'save') return new Promise(resolve => signals.push(resolve));
     if (body.action === 'release') return { data: { released: true } };
     throw new Error('Unexpected request');
