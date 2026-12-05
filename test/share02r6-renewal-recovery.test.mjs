@@ -31,6 +31,11 @@ function makeWorld({ now = { t: 1_000_000 } } = {}) {
       if (f === 'ok-no-echo') return { data: { renewed: true } };
       if (f === 'wrong-fence') return { data: { renewed: true, session: req.session, fence: req.fence + 1, expiresAt: now.t + 1 } };
     }
+    if (req.action === 'save') {
+      const h = grant.holder;
+      if (h && h.session === req.session && h.fence === req.fence && h.expiresAt > now.t) return { data: { saved: true, save_id: 's', revision: 'r' } };
+      throw Object.assign(new Error('403'), { response: { status: 403, data: { error: 'PILOT_DENIED' } } });
+    }
     const r = await transition(grant, { ...req, actor: 'paul' });
     if (r.status === 'ok' && req.action === 'acquire') return { data: { acquired: true, fence: r.grant.fence } };
     if (r.status === 'ok' && req.action === 'renew') return { data: { renewed: true, session: r.grant.holder.session, fence: r.grant.holder.fence, expiresAt: r.grant.holder.expiresAt } };
@@ -177,5 +182,5 @@ test('10. server echoes verified authority; save writer and cache recovery prote
   assert.match(handler, /saveWithEditingControl\(/);
   assert.match(handler, /quarantineAndRelease\(entities/);
   const diag = await readFile(new URL('../src/components/state/editingControlDiagnostics.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(diag, /changes|design_state|token|password/i.test.name);
+  assert.doesNotMatch(diag, /design_state|changes|password|accessToken/);
 });

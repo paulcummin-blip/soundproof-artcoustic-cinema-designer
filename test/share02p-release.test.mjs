@@ -7,6 +7,9 @@ test('editor release drains all submitted saves and uses the departing fence', a
   const store = await import('data:text/javascript,' + encodeURIComponent(source.replace(
     'import { base44 } from "@/api/base44Client";',
     'let base44; export function injectClient(client) { base44 = client; }',
+  ).replace(
+    /import \{ newCorrelationId[^\n]*\n/,
+    'const newCorrelationId = () => "corr-test"; const reportEditingFailure = () => {};\n',
   )));
   const signals = [];
   const calls = [];

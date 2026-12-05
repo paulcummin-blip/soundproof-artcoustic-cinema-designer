@@ -16,6 +16,9 @@ test('a lost acquire acknowledgement is retried with the same session and fence'
   const store = await import('data:text/javascript,' + encodeURIComponent(source.replace(
     'import { base44 } from "@/api/base44Client";',
     'let base44; export function injectClient(client) { base44 = client; }',
+  ).replace(
+    /import \{ newCorrelationId[^\n]*\n/,
+    'const newCorrelationId = () => "corr-test"; const reportEditingFailure = () => {};\n',
   )));
   const sessions = [];
   store.injectClient({ functions: { invoke: async (_function, request) => {

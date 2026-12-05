@@ -157,6 +157,7 @@ export function isRetryableFailure(err) {
 // finite expiry. A bare successful HTTP response is never enough.
 export function validateRenewal(data, session, fence) {
   if (data?.renewed !== true) return "rejected";
+  if (data.session == null || data.fence == null) return "unverified";
   if (data.session !== session || data.fence !== fence) return "mismatch";
   if (typeof data.expiresAt !== "number" || !Number.isFinite(data.expiresAt)) return "unverified";
   return "valid";
