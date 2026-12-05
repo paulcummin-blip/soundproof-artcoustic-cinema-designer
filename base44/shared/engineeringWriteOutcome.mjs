@@ -44,6 +44,9 @@ export async function evaluateEngineeringWrite(write, readers) {
   const scoped = rows.filter((r) => r.project_id === write.projectId && r.version_id === write.versionId);
   const fieldsOf = (r) => (write.op === 'update_many' ? pickPaths(r, write.fields) : pickFields(r, write.fields));
   for (const row of scoped) {
+    // SHARE-02R2: a write that stamped its operation id is landed only by a row
+    // carrying that same id; another operation's identical content is not proof.
+    if (write.stamped === true && readers.operationId && row.cache_op_id !== readers.operationId) continue;
     if (await digestOf(fieldsOf(row)) === write.digest) return 'landed';
   }
   return 'uncertain';

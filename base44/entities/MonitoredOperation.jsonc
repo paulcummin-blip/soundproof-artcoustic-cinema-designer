@@ -1,19 +1,54 @@
 {
   "name": "MonitoredOperation",
   "type": "object",
-  "description": "Durable operation lifecycle record for Sound Proof System Health monitoring. Tracks critical operations (proposal generation, report export) from start through completion or failure. Created and updated by trusted backend functions via the service role. Admin and account-scoped dealer read access. Never stores proposal text, client briefs, credentials or confidential content \u2014 only safe diagnostic codes, stage names, timestamps and operation identifiers.",
+  "description": "Durable operation lifecycle record for Sound Proof System Health monitoring. Tracks critical operations (proposal generation, report export, controlled engineering cache writes) from start through completion or failure. Created and updated by trusted backend functions via the service role. Admin and account-scoped dealer read access. Never stores proposal text, client briefs, credentials, engineering payloads or confidential content \u2014 only safe diagnostic codes, stage names, timestamps, operation identifiers and digest prefixes.",
   "properties": {
-    "runtime_environment": { "type": "string", "enum": ["preview", "production"] },
-    "save_source": { "type": "string", "enum": ["manual", "autosave", "electronic"] },
-    "save_outcome": { "type": "string", "enum": ["confirmed", "recovered", "conflict", "failed", "unresolved", "cancelled"] },
-    "elapsed_ms": { "type": "number" },
-    "retry_count": { "type": "number" },
-    "reconciliation_count": { "type": "number" },
-    "frontend_build_id": { "type": "string", "nullable": true },
-    "backend_release_id": { "type": "string", "nullable": true },
+    "runtime_environment": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "production"
+      ]
+    },
+    "save_source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "autosave",
+        "electronic"
+      ]
+    },
+    "save_outcome": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "recovered",
+        "conflict",
+        "failed",
+        "unresolved",
+        "cancelled"
+      ]
+    },
+    "elapsed_ms": {
+      "type": "number"
+    },
+    "retry_count": {
+      "type": "number"
+    },
+    "reconciliation_count": {
+      "type": "number"
+    },
+    "frontend_build_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "backend_release_id": {
+      "type": "string",
+      "nullable": true
+    },
     "operation_id": {
       "type": "string",
-      "description": "Unique operation identifier. For proposal generation, this is the request_id. For report export, a client-generated UUID."
+      "description": "Unique operation identifier. For proposal generation, this is the request_id. For report export, a client-generated UUID. For engineering cache writes, the admitted save/operation id."
     },
     "operation_type": {
       "type": "string",
@@ -21,7 +56,8 @@
         "proposal_generation",
         "report_export",
         "client_request",
-        "design_save"
+        "design_save",
+        "engineering_cache_write"
       ],
       "description": "The type of operation being monitored."
     },
@@ -58,7 +94,7 @@
     },
     "current_stage": {
       "type": "string",
-      "description": "The current stage of the operation (e.g. preparing_evidence, writing_proposal, validating, saving, capturing, uploading, verifying, completed)."
+      "description": "The current stage of the operation (e.g. preparing_evidence, writing_proposal, validating, saving, capturing, uploading, verifying, completed; for engineering cache writes: admitted, write_started, write_returned, write_rejected, readback_started, outcome_verified, outcome_uncertain, settled, settlement_uncertain, quarantined)."
     },
     "stage_timeline": {
       "type": "array",

@@ -45,7 +45,7 @@ const build = ({ active = true, holder } = {}) => ({
     recipient_account_id: PAUL_ACC, recipient_user_id: PAUL, active, generation: 1, revision: 0, fence: 3,
     holder: holder === undefined ? { actor: PAUL, session: 's1', fence: 3, expiresAt: Date.now() + 60000 } : holder, pending: null,
   }]),
-  ProjectAnalysisCache: table(), Stage1PlacementCache: table(), Stage2PlacementCache: table(), OptimiserRunHistory: table(),
+  ProjectAnalysisCache: table(), Stage1PlacementCache: table(), Stage2PlacementCache: table(), OptimiserRunHistory: table(), EngineeringCacheQuarantine: table(), MonitoredOperation: table(),
 });
 const PAUL_S = { id: PAUL, role: 'user', account_id: PAUL_ACC };
 const OWNER_S = { id: OWNER, role: 'user', account_id: CR };
@@ -152,7 +152,10 @@ r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprin
 assert.equal(r.body.error, 'WRITE_UNCERTAIN');
 assert.equal(await establishOutcome(grant(db).pending, readers(db)), 'uncertain', 'untouched records never prove failure');
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'different' }, ...ctl });
-assert.deepEqual([r.status, r.body.error], [409, 'RECOVERY_REQUIRED'], 'a different write cannot bypass the unresolved one');
+// SHARE-02R2: a placement-cache write supersedes an unresolved placement-cache write by
+// quarantining it (it is reconstructable); here the hook still fails, so it is uncertain again.
+assert.deepEqual([r.status, r.body.error], [409, 'WRITE_UNCERTAIN'], 'a different cache write supersedes the quarantined one');
+assert.equal(db.EngineeringCacheQuarantine.rows.length, 1, 'the earlier operation is quarantined, not cleared');
 db[S2].hooks.beforeCommit = null;
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'nope' }, ...ctl });
 assert.deepEqual([r.status, r.body.editing_settled, db[S2].rows.length, grant(db).pending], [200, true, 1, null], 'the identical write resumes, lands once and settles');

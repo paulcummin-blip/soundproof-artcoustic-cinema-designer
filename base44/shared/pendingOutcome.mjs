@@ -27,7 +27,7 @@ export async function establishOutcome(pending, { readVersion, readProject, read
     // SHARE-02Q4A: an admitted engineering cache write is landed only when its
     // exact scoped fields (by digest) are verifiably present in the stored record.
     if (write.entity === ENGINEERING_WRITE) {
-      states.push(await evaluateEngineeringWrite(write, { readEngineeringRecords }));
+      states.push(await evaluateEngineeringWrite(write, { readEngineeringRecords, operationId: pending.id }));
       continue;
     }
     if (write.entity === 'EngineeringPublication') {

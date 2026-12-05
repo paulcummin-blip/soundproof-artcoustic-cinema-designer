@@ -8,6 +8,7 @@ import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
+import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
 
 // Each pilot pair is independently authorised with its own project, version,
 // owner and recipient. The handler matches the incoming project_id to the
@@ -617,7 +618,15 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
         // The pending actor is not trusted to report the outcome: the persisted
         // records must prove it. Uncertain outcomes stay blocked.
         const outcome = await establishOutcome(currentGrant.pending, outcomeReaders(entities));
-        if (outcome === 'uncertain') return reply(409, { error: 'OUTCOME_UNCERTAIN' });
+        if (outcome === 'uncertain') {
+          // SHARE-02R2: an unresolved PLACEMENT-CACHE write is reconstructable. It is
+          // made permanently ineligible first (durable, verified marker), then released.
+          // Design saves and engineering publications return not_quarantinable and
+          // stay blocked exactly as before.
+          const q = await quarantineAndRelease(entities, { grantId: currentGrant.id, actor, clearHolder: true });
+          if (q.status === 'quarantined') return reply(200, { recovered: true, cache_quarantined: true });
+          return reply(409, { error: 'OUTCOME_UNCERTAIN' });
+        }
         const cleared = await compareAndSet(entities, currentGrant.id, currentGrant.revision, {
           ...currentGrant,
           revision: currentGrant.revision + 1,

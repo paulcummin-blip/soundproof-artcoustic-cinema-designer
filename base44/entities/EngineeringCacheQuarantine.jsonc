@@ -1,0 +1,98 @@
+{
+  "name": "EngineeringCacheQuarantine",
+  "type": "object",
+  "description": "SHARE-02R2: durable marker that makes the result of one abandoned or uncertain Stage 1/Stage 2 placement-cache write permanently ineligible for engineering use. Placement caches are reconstructable, non-authoritative inputs. A cache row carrying a quarantined cache_op_id, or (for historical writes that carry no operation identity) a row whose planned fields hash to a quarantined plan digest, is never returned by the engineering cache reader, so a late-arriving write cannot become eligible. Never stores cache payloads: only operation identity, scope, field names and a digest. Service-only: written and read solely by the sharedEngineeringPersistence and projectSharePilot server code after ownership/grant checks.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project the quarantined write was scoped to."
+    },
+    "version_id": {
+      "type": "string",
+      "description": "ProjectVersion the quarantined write was scoped to."
+    },
+    "account_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Owning account from the admitted plan."
+    },
+    "cache_entity": {
+      "type": "string",
+      "enum": [
+        "Stage1PlacementCache",
+        "Stage2PlacementCache"
+      ],
+      "description": "Which placement cache the write targeted."
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "The admitted save/operation identity (the grant's pending id). One marker per operation."
+    },
+    "actor_user_id": {
+      "type": "string",
+      "description": "User who held the pending operation."
+    },
+    "plan_op": {
+      "type": "string",
+      "description": "create, update, update_many or delete_many."
+    },
+    "record_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Target record id for update operations."
+    },
+    "plan_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Field names (or dotted paths) the admitted write planned to set."
+    },
+    "plan_digest": {
+      "type": "string",
+      "nullable": true,
+      "description": "SHA-256 digest of the planned field values. Used to exclude historical rows without an operation identity."
+    },
+    "stamped": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the write stamped cache_op_id on its row, so exclusion is by operation id. False for historical writes, excluded by plan digest."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why it was quarantined (e.g. outcome_uncertain)."
+    },
+    "quarantined_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "project_id",
+    "version_id",
+    "cache_entity",
+    "operation_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__ENGINEERING_CACHE_SERVICE_ONLY__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__ENGINEERING_CACHE_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__ENGINEERING_CACHE_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__ENGINEERING_CACHE_SERVICE_ONLY__"
+      }
+    }
+  }
+}

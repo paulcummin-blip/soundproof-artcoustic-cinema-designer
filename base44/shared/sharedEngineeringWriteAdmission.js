@@ -50,13 +50,18 @@ export async function admitEngineeringWrite(entities, { shared, actor, editSessi
 // Settles only when the persisted records prove the write landed (or the caller
 // holds definitive proof that nothing was written, e.g. a conditional update that
 // matched zero rows). Otherwise the admission stays in place.
-export async function settleEngineeringWrite(entities, { shared, actor, editSession, fence, saveId, write, definitiveNoop = false }) {
+export async function settleEngineeringWrite(entities, { shared, actor, editSession, fence, saveId, write, definitiveNoop = false, onPhase = () => {} }) {
   if (!definitiveNoop) {
+    onPhase('readback_started');
     const readers = { readEngineeringRecords: async (entity, query) => entities[entity].filter(query, '-updated_date', 100) };
     const outcome = await establishOutcome({ id: saveId, plan: { writes: [write] } }, readers);
+    onPhase(outcome === 'landed' ? 'outcome_verified' : 'outcome_uncertain');
     if (outcome !== 'landed') return { status: 'unverified' };
+  } else {
+    onPhase('outcome_verified');
   }
   const settled = await settleSharedPublication(entities, { grantId: shared.grant.id, actor, editSession, fence, saveId });
+  onPhase(settled.status === 'settled' ? 'settled' : 'settlement_uncertain');
   return { status: settled.status === 'settled' ? 'settled' : 'uncertain' };
 }
 

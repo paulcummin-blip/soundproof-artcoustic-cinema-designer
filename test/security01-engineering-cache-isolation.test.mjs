@@ -48,7 +48,7 @@ const build = ({ active = true, holder } = {}) => ({
     recipient_account_id: PAUL_ACC, recipient_user_id: PAUL, active, generation: 1, revision: 0, fence: 3,
     holder: holder === undefined ? { actor: PAUL, session: 's1', fence: 3, expiresAt: Date.now() + 60000 } : holder, pending: null,
   }]),
-  ProjectAnalysisCache: table(), Stage1PlacementCache: table(), Stage2PlacementCache: table(), OptimiserRunHistory: table(),
+  ProjectAnalysisCache: table(), Stage1PlacementCache: table(), Stage2PlacementCache: table(), OptimiserRunHistory: table(), EngineeringCacheQuarantine: table(), MonitoredOperation: table(),
 });
 const A = { id: 'user-a', role: 'user', account_id: 'acc-a' };
 const B = { id: 'user-b', role: 'user', account_id: 'acc-b' };
