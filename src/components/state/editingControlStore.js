@@ -146,9 +146,10 @@ function cancelRenewalRetry() {
   renewInFlight = null;
 }
 
-function isRenewableSession(projectId, session, fence) {
-  return state.projectId === String(projectId) && state.session === session &&
-    state.fence === fence && (state.status === "editing" || state.status === "verifying");
+export function canRenewEditingControl(projectId, session, fence = state.fence) {
+  return !!session && fence !== null && state.projectId === String(projectId) &&
+    state.session === session && state.fence === fence &&
+    (state.status === "syncing" || state.status === "editing" || state.status === "verifying");
 }
 
 async function runRenewalAttempt(projectId, session, fence, isCurrent) {
@@ -229,10 +230,10 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
 
 export async function renewEditingControl(projectId, expectedSession = state.session) {
   const { fence } = state;
-  if (!expectedSession || fence === null || !isRenewableSession(projectId, expectedSession, fence)) return;
+  if (!canRenewEditingControl(projectId, expectedSession, fence)) return;
   if (renewInFlight || renewRetryTimer) return; // one episode at a time
   const session = expectedSession;
-  const isCurrent = () => isRenewableSession(projectId, session, fence);
+  const isCurrent = () => canRenewEditingControl(projectId, session, fence);
   const outcome = await runRenewalAttempt(projectId, session, fence, isCurrent);
   if (outcome === "renewed") return { renewed: true };
   if (outcome !== "retry" || !isCurrent()) return { renewed: false, lost: outcome === "lost" };

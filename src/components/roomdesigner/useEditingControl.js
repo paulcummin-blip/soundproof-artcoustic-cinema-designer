@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   acquireEditingControl,
+  canRenewEditingControl,
   renewEditingControl,
   releaseEditingControl,
   getEditingControlState,
@@ -56,27 +57,24 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
       if (renewTimer !== null) clearInterval(renewTimer);
       renewTimer = null;
     };
-    const canRenew = () => {
-      const current = getEditingControlState();
-      return !cancelled && current.projectId === pid && current.session === session &&
-        (current.status === "editing" || current.status === "verifying");
-    };
+    const canRenew = () => !cancelled && canRenewEditingControl(pid, session);
     const unsubscribe = subscribeEditingControl(() => {
-      if (!canRenew()) stopRenewal();
+      if (!canRenew()) {
+        stopRenewal();
+      } else if (renewTimer === null) {
+        renewTimer = setInterval(() => {
+          if (canRenew()) void renewEditingControl(pid, session);
+        }, RENEW_INTERVAL_MS);
+      }
     });
 
-    queueTransition(async () => {
+    queueTransition(() => {
       if (cancelled) return;
       const acquisition = acquireEditingControl(pid, {
         beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
       });
       session = getEditingControlState().session;
-      await acquisition;
-      if (canRenew()) {
-        renewTimer = setInterval(() => {
-          if (canRenew()) void renewEditingControl(pid, session);
-        }, RENEW_INTERVAL_MS);
-      }
+      return acquisition;
     });
 
     return () => {
