@@ -244,12 +244,14 @@ test('a pending authoritative save keeps blocking release and is never overridde
 });
 
 test('release that keeps failing stops after the bound and reports unresolved, without local authority', async () => {
+  const incidentStart = incidents.length;
   const w = await world({ plan: (p) => (p.action === 'release' ? 'before' : null) });
   await w.edit.acquireEditingControl(PAIR.projectId);
   const result = await w.edit.releaseEditingControl(PAIR.projectId);
   assert.equal(result.unresolved, true);
   assert.equal(result.released, false);
   assert.equal(w.sent.filter((p) => p.action === 'release').length, 4, 'one attempt plus three bounded retries');
+  assert.equal(incidents.slice(incidentStart).filter(incident => incident.operation === 'editing-control:release').length, 1, 'identical failed attempts produce one client diagnostic');
   assert.equal(w.edit.getEditingControlState().status, 'idle');
   assert.equal(w.edit.getEditingControlState().fence, null);
 });
