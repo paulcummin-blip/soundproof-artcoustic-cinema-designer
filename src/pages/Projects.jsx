@@ -27,6 +27,7 @@ import SharedListUnavailableNotice from "@/components/projects/SharedListUnavail
 import useSharedListState from "@/components/projects/useSharedListState";
 import {
   loadSharedSummaries,
+  getSharedListState,
   setSharedViewVersion,
   isPilotRecipient,
   isPilotOwner,
@@ -198,7 +199,10 @@ export default function ProjectsPage() {
   const sharedListUnavailable = pilotParticipant && sharedListState.status === "unavailable";
   const retrySharedList = () => {
     setSharedRetrying(true);
-    loadSharedSummaries().finally(() => setSharedRetrying(false));
+    const { epoch } = getSharedListState();
+    waitForDepartingEditingRelease().then(() => {
+      if (getSharedListState().epoch === epoch) return loadSharedSummaries();
+    }).finally(() => setSharedRetrying(false));
   };
   const pilotOwner = isPilotOwner(user);
   // The pilot owner's active sharing grant, shared with ShareControl via the

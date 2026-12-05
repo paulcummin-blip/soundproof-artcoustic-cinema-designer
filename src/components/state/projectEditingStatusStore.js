@@ -8,6 +8,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
+import { newCorrelationId } from "@/components/state/correlationId";
 
 const BASE_INTERVAL_MS = 25_000;
 const MAX_INTERVAL_MS = 120_000;
@@ -51,7 +52,7 @@ function fetchHolder(projectId, pending) {
   if (pending.has(id)) return pending.get(id);
   const request = (async () => {
     try {
-      const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: id });
+      const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: id, correlation_id: newCorrelationId() });
       if (pending !== pendingHolders) return false;
       setAvailable(id, res?.data?.editing_enabled === true);
       const role = res?.data?.holder_role;
@@ -68,11 +69,11 @@ function fetchHolder(projectId, pending) {
 }
 
 // Resolve false for a failed request or a scope that has been replaced.
-export async function refreshEditingStatus(projectIds) {
+export async function refreshEditingStatus(projectIds, isCurrent = () => true) {
   const pending = pendingHolders;
   let ok = true;
   for (const id of projectIds) {
-    if (pending !== pendingHolders) return false;
+    if (pending !== pendingHolders || !isCurrent()) return false;
     if (!await fetchHolder(id, pending)) ok = false;
   }
   return ok;
@@ -103,7 +104,7 @@ export function useProjectEditingStatus(projectIds, scope, waitForRelease) {
       try {
         await waitForRelease();
         if (stopped || !visible()) return;
-        const ok = await refreshEditingStatus(projectIds);
+        const ok = await refreshEditingStatus(projectIds, () => !stopped && visible());
         delay = ok ? BASE_INTERVAL_MS : Math.min(delay * 2, MAX_INTERVAL_MS);
       } finally {
         running = false;

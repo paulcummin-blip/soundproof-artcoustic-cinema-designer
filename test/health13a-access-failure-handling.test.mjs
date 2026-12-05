@@ -815,7 +815,8 @@ test('holder polling merges focus and visibility and ignores old account results
   const reactUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
   const holder = await import(toUrl((await read('../src/components/state/projectEditingStatusStore.js'))
     .replace('from "react"', `from "${reactUrl}"`)
-    .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')));
+    .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
+    .replace('import { newCorrelationId } from "@/components/state/correlationId";', 'const newCorrelationId = () => "holder-test-id";')));
   const pending = [];
   holder.injectClient({ functions: { invoke: () => new Promise(resolve => pending.push(resolve)) } });
   const oldDocument = globalThis.document;
