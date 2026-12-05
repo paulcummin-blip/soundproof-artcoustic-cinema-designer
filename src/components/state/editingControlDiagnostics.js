@@ -6,6 +6,7 @@
 
 import { reportClientFailure } from "@/components/systemHealth/clientExperienceMonitor";
 
+export const EDITING_DIAGNOSTIC_CODE = "DESIGN_SAVE_FAILED";
 const SAFE_CODE = /^[A-Z0-9_]{2,60}$/;
 
 export function newCorrelationId() {
@@ -15,10 +16,13 @@ export function newCorrelationId() {
 
 export function reportEditingFailure({ action, stage, correlationId, status, code, authority, projectId }) {
   const safeCode = SAFE_CODE.test(String(code || "")) ? code : "NO_BACKEND_CODE";
-  const detail = `action=${action}; stage=${stage}; authority=${authority}; backend_code=${safeCode}; http=${status ?? "none"}`;
+  const safeCorrelation = /^[a-zA-Z0-9-]{8,100}$/.test(String(correlationId || "")) ? correlationId : "none";
+  const detail = `action=${action}; stage=${stage}; authority=${authority}; backend_code=${safeCode}; http=${status ?? "none"}; correlation=${safeCorrelation}`;
   reportClientFailure({
-    // A temporary renewal problem is never reported as confirmed authority loss.
-    code: authority === "lost" ? "EDITING_AUTHORITY_LOST" : "EDITING_CONTROL_REQUEST_FAILED",
+    // SHARE-02R8: one code that already exists in the System Health contract
+    // (and is accepted for collaborative recipients). The authority outcome, never
+    // the code, distinguishes a temporary renewal problem from a confirmed loss.
+    code: EDITING_DIAGNOSTIC_CODE,
     operation: `editing-control:${action}`,
     detail,
     http_status: status ?? undefined,

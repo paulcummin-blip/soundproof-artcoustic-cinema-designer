@@ -306,7 +306,7 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
     // it never widens access: the version must belong to the exact project and
     // owner account on every request.
     const allowedKeys = EDITING_ACTIONS.has(body.action)
-      ? ['action', 'project_id', 'version_id', 'session', 'fence', 'save_id', 'changes', 'revision']
+      ? ['action', 'project_id', 'version_id', 'session', 'fence', 'save_id', 'changes', 'revision', 'correlation_id']
       : body.action === 'activate_controlled_save'
         ? ['action', 'project_id', 'project_revision', 'version_revision']
         : (body.action === 'open' || body.action === 'read_shared' || body.action === 'controlled_save_status')
@@ -314,6 +314,10 @@ export async function handlePilot(request, { enabled, authenticate, service, sha
           : ['action', 'project_id'];
     if (body.version_id !== undefined && (typeof body.version_id !== 'string' || !body.version_id)) return denied();
     if (Object.keys(body).some(key => !allowedKeys.includes(key))) return denied();
+    // SHARE-02R8: optional diagnostic correlation id (older sessions omit it). It is
+    // never used for authorisation, only validated so malformed values are refused.
+    if (body.correlation_id !== undefined &&
+        (typeof body.correlation_id !== 'string' || !/^[a-zA-Z0-9-]{8,100}$/.test(body.correlation_id))) return denied();
     const action = body.action;
     const entities = service();
 
