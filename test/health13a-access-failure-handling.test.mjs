@@ -1,0 +1,360 @@
+// SHARE-02R10 / HEALTH-13A — shared-project discovery states, release recovery and
+// backend diagnostic precision. The real frontend stores run against the real
+// projectSharePilot handler; only the browser transport is replaced.
+// Run: node --test test/health13a-access-failure-handling.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
+
+const PAIR = {
+  projectId: '6b0eaa28633190ecc40e3f2d',
+  versionId: '6b0eaa30e7b3ff56f149d0b6',
+  owner: { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01' },
+  recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
+};
+
+function createStore() {
+  const tables = {};
+  const entity = (name) => {
+    const rows = new Map(); tables[name] = rows;
+    const match = (row, q) => Object.entries(q).every(([k, v]) => {
+      if (v && typeof v === 'object' && v.$ne !== undefined) return row[k] !== v.$ne;
+      if (v && typeof v === 'object' && v.$gt !== undefined) return row[k] != null && String(row[k]) > String(v.$gt);
+      if (v && typeof v === 'object' && v.$in !== undefined) return v.$in.includes(row[k]);
+      return row[k] === v;
+    });
+    return {
+      async filter(q) { return [...rows.values()].filter((r) => match(r, q)); },
+      async create(d) { const id = d.id || `rec-${rows.size + 1}-${Math.random().toString(36).slice(2, 8)}`; const n = new Date().toISOString(); const r = { ...d, id, created_date: n, updated_date: n }; rows.set(id, r); return r; },
+      async update(id, p) { const r = { ...rows.get(id), ...p, updated_date: new Date().toISOString() }; rows.set(id, r); return r; },
+      async updateMany(q, op) {
+        let count = 0;
+        for (const [id, row] of rows.entries()) if (match(row, q)) { rows.set(id, { ...row, ...op.$set, updated_date: new Date().toISOString() }); count++; }
+        return { updated: count };
+      },
+    };
+  };
+  const e = {};
+  for (const n of ['ProjectSharePilotGrant', 'Project', 'ProjectVersion', 'Account', 'AccountMembership', 'User', 'SystemConfig', 'ProjectStatus']) e[n] = entity(n);
+  e._tables = tables;
+  return e;
+}
+
+async function seed(e) {
+  const future = new Date(Date.now() + 86_400_000).toISOString();
+  await e.SystemConfig.create({ id: 'cfg-1', share_pilot_enabled: true, share03_creation_claimed: true });
+  await e.Account.create({ id: PAIR.owner.account, name: 'Internal Test', status: 'active', soundproof_eligible: true, account_type: 'admin', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: future });
+  await e.User.create({ id: PAIR.owner.user, role: 'admin', account_id: PAIR.owner.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
+  await e.Account.create({ id: PAIR.recipient.account, name: 'Artcoustic', status: 'active', soundproof_eligible: true, account_type: 'dealer', dealer_group: 'OTHER_DEALER', soundproof_access_expires_at: future });
+  await e.User.create({ id: PAIR.recipient.user, role: 'user', account_id: PAIR.recipient.account, is_verified: true, disabled: false, soundproof_access_enabled: true });
+  await e.AccountMembership.create({ id: PAIR.recipient.membership, user_id: PAIR.recipient.user, account_id: PAIR.recipient.account, email: 'recip@test', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
+  await e.Project.create({ id: PAIR.projectId, controlled_save: true, name: 'P', account_id: PAIR.owner.account, active_version_id: PAIR.versionId, status: 'active', dolby_config: '5.1.4', room_length: 5, room_width: 4 });
+  await e.ProjectVersion.create({ id: PAIR.versionId, controlled_save: true, project_id: PAIR.projectId, account_id: PAIR.owner.account, version_number: 1, version_name: 'V1', design_state: { subwooferInstances: [] } });
+  await e.ProjectSharePilotGrant.create({
+    id: 'grant-1', project_id: PAIR.projectId, version_id: PAIR.versionId, owner_account_id: PAIR.owner.account, owner_user_id: PAIR.owner.user,
+    recipient_account_id: PAIR.recipient.account, recipient_user_id: PAIR.recipient.user,
+    active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
+  });
+}
+
+const read = (p) => readFile(new URL(p, import.meta.url), 'utf8');
+const editingSource = await read('../src/components/state/editingControlStore.js');
+const sharedSource = await read('../src/components/state/sharedProjectStore.js');
+const diagSource = await read('../src/components/state/editingControlDiagnostics.js');
+const toUrl = (code) => 'data:text/javascript,' + encodeURIComponent(code + `\n// ${Math.random()}`);
+
+const incidents = [];
+globalThis.__incidents = incidents;
+const diagnostics = await import(toUrl(diagSource
+  .replace('import { reportClientFailure } from "@/components/systemHealth/clientExperienceMonitor";', 'const reportClientFailure = (x) => globalThis.__incidents.push(x);')
+  .replace('export { newCorrelationId } from "@/components/state/correlationId";', 'export const newCorrelationId = () => `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;')));
+globalThis.__diagnostics = diagnostics;
+
+// plan(payload) -> 'before' (request never reaches the server, HTTP 503)
+//               | 'after'  (server processes it, the response is lost: HTTP 503)
+//               | 'status:NNN' | null
+async function world({ actor = PAIR.recipient.user, plan = () => null, mutate } = {}) {
+  const entities = createStore();
+  await seed(entities);
+  const sent = [];
+  const diags = [];
+  const session = { id: actor, role: actor === PAIR.owner.user ? 'admin' : 'user', email: 'x@test', account_id: actor === PAIR.owner.user ? PAIR.owner.account : PAIR.recipient.account };
+  const fail = (status, error) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data: { error } } });
+  const serve = async (payload) => {
+    const res = await handlePilot(new Request('https://app/functions/projectSharePilot', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+    }), { enabled: true, sharedEditingEnabled: true, authenticate: async () => session, service: () => entities, diagnose: (d) => diags.push(d) });
+    const data = await res.json();
+    if (res.status >= 400) throw Object.assign(new Error(`HTTP ${res.status}`), { response: { status: res.status, data } });
+    return { data };
+  };
+  const send = async (_fn, payload) => {
+    sent.push(JSON.parse(JSON.stringify(payload)));
+    const verdict = plan(payload, sent.filter((p) => p.action === payload.action).length);
+    if (verdict === 'before') throw fail(503, 'PILOT_UNAVAILABLE');
+    if (verdict && verdict.startsWith('status:')) throw fail(Number(verdict.slice(7)), 'PILOT_DENIED');
+    const out = await serve(payload);
+    if (verdict === 'after') throw fail(503, 'PILOT_UNAVAILABLE');
+    return out;
+  };
+  const edit = await import(toUrl(editingSource
+    .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
+    .replace('import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";', 'const { newCorrelationId, reportEditingFailure } = globalThis.__diagnostics;')));
+  edit.injectClient({ functions: { invoke: send } });
+  const shared = await import(toUrl(sharedSource
+    .replace('import { base44 } from "@/api/base44Client";', 'let base44; export function injectClient(c) { base44 = c; }')
+    .replace('import { newCorrelationId } from "@/components/state/correlationId";', 'const newCorrelationId = () => `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;')));
+  shared.injectClient({ functions: { invoke: send } });
+  if (mutate) mutate(entities);
+  return { edit, shared, sent, diags, entities, serve };
+}
+
+const grantOf = (w) => w.entities._tables.ProjectSharePilotGrant.get('grant-1');
+const ID = /^[a-zA-Z0-9-]{8,100}$/;
+
+test('successful empty shared-project list is a verified, empty state (not a failure)', async () => {
+  const w = await world({ mutate: (e) => e._tables.ProjectSharePilotGrant.set('grant-1', { ...e._tables.ProjectSharePilotGrant.get('grant-1'), active: false }) });
+  const projects = await w.shared.loadSharedSummaries();
+  assert.deepEqual(projects, []);
+  assert.equal(w.shared.getSharedListState().status, 'ok');
+  assert.equal(w.shared.getSharedListState().stale, false);
+  assert.equal(w.diags.length, 0, 'a healthy empty list records no diagnostic');
+});
+
+test('failed list retrieval: bounded retry, retained previously verified list, then Retry recovers', async () => {
+  let down = false;
+  const w = await world({ plan: (p) => (down && p.action === 'list' ? 'before' : null) });
+  assert.equal((await w.shared.loadSharedSummaries()).length, 1);
+  assert.equal(w.shared.getSharedListState().status, 'ok');
+  down = true;
+  const held = await w.shared.loadSharedSummaries();
+  const listCalls = w.sent.filter((p) => p.action === 'list');
+  assert.equal(listCalls.length, 1 + 3, 'one verified load plus one attempt and two bounded retries');
+  assert.equal(held.length, 1, 'previously verified project retained');
+  const state = w.shared.getSharedListState();
+  assert.equal(state.status, 'unavailable');
+  assert.equal(state.stale, true, 'retained data is flagged as not newly verified');
+  assert.equal(w.shared.isSharedProject(PAIR.projectId), true);
+  down = false;
+  assert.equal((await w.shared.loadSharedSummaries()).length, 1);
+  assert.deepEqual({ s: w.shared.getSharedListState().status, st: w.shared.getSharedListState().stale }, { s: 'ok', st: false });
+  for (const c of listCalls) assert.match(c.correlation_id, ID);
+});
+
+test('failed list with nothing previously held reads unavailable, never "no projects shared"', async () => {
+  const w = await world({ plan: () => 'status:503' });
+  assert.deepEqual(await w.shared.loadSharedSummaries(), []);
+  assert.equal(w.shared.getSharedListState().status, 'unavailable');
+  assert.equal(w.shared.getSharedListState().stale, false);
+});
+
+test('429 is never retried automatically (rate-limit protection)', async () => {
+  const w = await world({ plan: () => 'status:429' });
+  await w.shared.loadSharedSummaries();
+  assert.equal(w.sent.filter((p) => p.action === 'list').length, 1);
+  assert.equal(w.shared.getSharedListState().status, 'unavailable');
+});
+
+test('confirmed access revocation clears the list and reads denied', async () => {
+  const w = await world();
+  assert.equal((await w.shared.loadSharedSummaries()).length, 1);
+  const stranger = await world({ actor: 'someone-else' });
+  assert.deepEqual(await stranger.shared.loadSharedSummaries(), []);
+  assert.equal(stranger.shared.getSharedListState().status, 'denied');
+  // Revocation by the owner: the next verified list is empty and the card is gone.
+  await w.entities.ProjectSharePilotGrant.update('grant-1', { active: false });
+  assert.deepEqual(await w.shared.loadSharedSummaries(), []);
+  assert.equal(w.shared.isSharedProject(PAIR.projectId), false);
+  assert.equal(w.shared.getSharedListState().status, 'ok');
+  // A 403 while holding projects clears them (fail closed on confirmed denial).
+  const w2 = await world({ plan: (p, n) => (p.action === 'list' && n > 1 ? 'status:403' : null) });
+  await w2.shared.loadSharedSummaries();
+  assert.deepEqual(await w2.shared.loadSharedSummaries(), []);
+  assert.equal(w2.shared.getSharedListState().status, 'denied');
+  assert.equal(w2.shared.isSharedProject(PAIR.projectId), false);
+});
+
+test('temporary release failure is retried with the same session and fence and confirmed', async () => {
+  const w = await world({ plan: (p, n) => (p.action === 'release' && n === 1 ? 'before' : null) });
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const { session, fence } = w.edit.getEditingControlState();
+  assert.ok(grantOf(w).holder);
+  const result = await w.edit.releaseEditingControl(PAIR.projectId);
+  assert.equal(result.released, true);
+  assert.equal(grantOf(w).holder, null, 'holder cleared on the server');
+  const releases = w.sent.filter((p) => p.action === 'release');
+  assert.equal(releases.length, 2);
+  for (const r of releases) { assert.equal(r.session, session); assert.equal(r.fence, fence); assert.match(r.correlation_id, ID); }
+  assert.equal(w.edit.getEditingControlState().status, 'idle');
+});
+
+test('release response lost after a successful server release is reconciled, not retried blindly', async () => {
+  const w = await world({ plan: (p) => (p.action === 'release' ? 'after' : null) });
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const result = await w.edit.releaseEditingControl(PAIR.projectId);
+  assert.deepEqual({ released: result.released, reconciled: result.reconciled }, { released: true, reconciled: true });
+  assert.equal(w.sent.filter((p) => p.action === 'release').length, 1, 'no second release once the holder is confirmed gone');
+  assert.ok(w.sent.some((p) => p.action === 'holder' && ID.test(p.correlation_id)));
+  assert.equal(grantOf(w).holder, null);
+});
+
+test('a release from an obsolete session or fence never releases the newer holder', async () => {
+  const w = await world();
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const mine = w.edit.getEditingControlState();
+  // The lease lapsed and a newer session took control under a higher fence.
+  const g = grantOf(w);
+  await w.entities.ProjectSharePilotGrant.update('grant-1', {
+    fence: g.fence + 1, revision: g.revision + 1,
+    holder: { actor: PAIR.owner.user, session: 'newer-session-0001', fence: g.fence + 1, expiresAt: Date.now() + 60_000 },
+  });
+  const result = await w.edit.releaseEditingControl(PAIR.projectId);
+  assert.equal(result.superseded, true);
+  assert.equal(result.released, false);
+  assert.equal(grantOf(w).holder.session, 'newer-session-0001', 'newer holder untouched');
+  assert.equal(w.sent.filter((p) => p.action === 'release').length, 1, 'obsolete release is not retried');
+  assert.equal(w.edit.getEditingControlState().status, 'idle', 'no local authority retained');
+  // Backend evidence names the first failed condition.
+  const diag = w.diags.find((d) => d.action === 'release');
+  assert.equal(diag.stage, 'release_transition');
+  assert.match(diag.summary, /session=mismatch/);
+  assert.match(diag.summary, /fence=behind/);
+  assert.match(diag.summary, /actor=other_actor/);
+  assert.match(diag.summary, /grant_transition=not_attempted/);
+  assert.ok(mine.fence < grantOf(w).holder.fence);
+});
+
+test('a pending authoritative save keeps blocking release and is never overridden', async () => {
+  const w = await world();
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const g = grantOf(w);
+  await w.entities.ProjectSharePilotGrant.update('grant-1', {
+    revision: g.revision + 1, pending: { id: 'save-abc', actor: PAIR.recipient.user, fence: g.fence, admittedAt: Date.now(), plan: null },
+  });
+  const result = await w.edit.releaseEditingControl(PAIR.projectId);
+  assert.equal(result.recoveryRequired, true);
+  assert.equal(result.released, false);
+  assert.equal(w.sent.filter((p) => p.action === 'release').length, 1);
+  assert.ok(grantOf(w).holder, 'holder and pending protection preserved');
+  assert.equal(grantOf(w).pending.id, 'save-abc');
+});
+
+test('release that keeps failing stops after the bound and reports unresolved, without local authority', async () => {
+  const w = await world({ plan: (p) => (p.action === 'release' ? 'before' : null) });
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const result = await w.edit.releaseEditingControl(PAIR.projectId);
+  assert.equal(result.unresolved, true);
+  assert.equal(result.released, false);
+  assert.equal(w.sent.filter((p) => p.action === 'release').length, 4, 'one attempt plus three bounded retries');
+  assert.equal(w.edit.getEditingControlState().status, 'idle');
+  assert.equal(w.edit.getEditingControlState().fence, null);
+});
+
+test('renewal denial diagnostics identify the exact failed condition', async () => {
+  const w = await world();
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const { session, fence } = w.edit.getEditingControlState();
+  const call = (p) => w.serve(p).then(() => null, (e) => e.response);
+  // Wrong fence, right session.
+  const wrongFence = await call({ action: 'renew', project_id: PAIR.projectId, session, fence: fence + 5, correlation_id: 'corr-fence-0001' });
+  assert.equal(wrongFence.status, 403); assert.deepEqual(wrongFence.data, { error: 'PILOT_DENIED' });
+  // Expired lease.
+  const g = grantOf(w);
+  await w.entities.ProjectSharePilotGrant.update('grant-1', { revision: g.revision + 1, holder: { ...g.holder, expiresAt: Date.now() - 1000 } });
+  const expired = await call({ action: 'renew', project_id: PAIR.projectId, session, fence, correlation_id: 'corr-lease-0001' });
+  assert.equal(expired.data.error, 'EXPIRED');
+  const byCorr = (id) => w.diags.find((d) => d.correlation_id === id);
+  assert.match(byCorr('corr-fence-0001').summary, /fence=ahead/);
+  assert.match(byCorr('corr-fence-0001').summary, /session=match/);
+  assert.match(byCorr('corr-fence-0001').summary, /revision=unchanged/);
+  assert.match(byCorr('corr-lease-0001').summary, /lease=expired/);
+  assert.equal(byCorr('corr-lease-0001').stage, 'renew_transition');
+  // Grant revision comparison and transition outcome (compare-and-set loss) are distinguishable.
+  const live = grantOf(w);
+  await w.entities.ProjectSharePilotGrant.update('grant-1', { revision: live.revision + 1, holder: { ...live.holder, expiresAt: Date.now() + 30_000 } });
+  const { editingAuthority } = await import('../base44/shared/editingAuthority.mjs');
+  const { annotateTransition } = await import('../base44/shared/sharePilotDiagnostics.js');
+  const stale = { id: 'grant-1', revision: live.revision, owner: PAIR.owner.user, recipient: PAIR.recipient.user, active: true, holder: { ...live.holder, expiresAt: Date.now() + 30_000 }, pending: null, fence: live.fence };
+  const transition = editingAuthority({ compareAndSet: async () => false });
+  const result = await transition(stale, { action: 'renew', actor: PAIR.recipient.user, session, fence });
+  assert.equal(result.status, 'conflict');
+  const ctx = {};
+  await annotateTransition(ctx, async () => ({ ...stale, revision: live.revision + 1 }), stale, result, PAIR.recipient.user, session, fence);
+  assert.equal(ctx.grant_transition, 'conflicted');
+  assert.equal(ctx.revision_outcome, 'advanced');
+  assert.equal(ctx.session_outcome, 'match');
+});
+
+test('diagnostics cover list, holder, acquire, save and shared-project opening, and stay bounded and safe', async () => {
+  const w = await world();
+  const call = (p) => w.serve(p).then((r) => ({ status: 200, data: r.data }), (e) => e.response);
+  const SECRET_SESSION = 'super-secret-session-token-12345';
+  const base = { project_id: PAIR.projectId, correlation_id: 'corr-cover-0001' };
+  // list denied for a non-recipient
+  const stranger = await world({ actor: 'someone-else' });
+  await stranger.serve({ action: 'list', correlation_id: 'corr-list-00001' }).catch(() => {});
+  assert.equal(stranger.diags[0].action, 'list');
+  assert.equal(stranger.diags[0].stage, 'list_scope');
+  assert.equal(stranger.diags[0].correlation_id, 'corr-list-00001');
+  // holder / save / acquire / open failures
+  await call({ action: 'save', ...base, session: SECRET_SESSION, fence: 99, changes: { design_state: { secret_design: true } }, revision: w.entities._tables.ProjectVersion.get(PAIR.versionId).updated_date });
+  await call({ action: 'acquire', ...base, project_id: 'not-a-pilot-project' });
+  await w.entities.ProjectSharePilotGrant.update('grant-1', { active: false });
+  await call({ action: 'open', ...base });
+  await call({ action: 'holder', ...base });
+  await call({ action: 'read_shared', ...base });
+  const byAction = Object.fromEntries(w.diags.map((d) => [d.action, d]));
+  assert.deepEqual(Object.keys(byAction).sort(), ['acquire', 'holder', 'open', 'read_shared', 'save'], w.diags.map((d) => `${d.action}:${d.stage}:${d.http_status}:${d.error_code}`).join(' | '));
+  assert.equal(byAction.acquire.stage, 'pair_resolution');
+  assert.match(byAction.acquire.summary, /dependency_failure=pair_resolution/);
+  assert.equal(byAction.open.stage, 'open_grant_state');
+  assert.equal(byAction.holder.stage, 'editing_grant_state');
+  for (const d of w.diags) {
+    assert.ok(d.summary.length <= 500);
+    assert.ok(!d.summary.includes(SECRET_SESSION), 'no session value');
+    assert.ok(!/secret_design|design_state|token|password|@/i.test(d.summary), 'no payload, token or e-mail');
+    assert.match(d.summary, /action=.*; stage=.*; http=\d+; backend_code=[A-Z_]+; correlation=/);
+  }
+  // Public responses stay generic.
+  const denied = await call({ action: 'holder', ...base });
+  assert.deepEqual(denied.data, { error: 'PILOT_DENIED' });
+});
+
+test('ordinary dealer-owned projects are unaffected: no pilot control, generic denial, no diagnostics noise', async () => {
+  const w = await world();
+  assert.equal(w.shared.isPilotProject('6b0000000000000000dealer1'), false);
+  assert.equal(w.shared.isPilotProject(PAIR.projectId), true);
+  // An ordinary project is never started through the editing store by the designer
+  // hook (it gates on isPilotProject); a stray request is refused generically.
+  const res = await w.serve({ action: 'holder', project_id: '6b0000000000000000dealer1', correlation_id: 'corr-dealer-01' }).catch((e) => e.response);
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.data, { error: 'PILOT_DENIED' });
+  assert.equal(w.edit.getEditingControlState().status, 'idle');
+});
+
+test('correlation ids on release, holder and list requests match their backend diagnostics', async () => {
+  const w = await world();
+  await w.edit.acquireEditingControl(PAIR.projectId);
+  const g = grantOf(w);
+  await w.entities.ProjectSharePilotGrant.update('grant-1', { fence: g.fence + 1, revision: g.revision + 1, holder: { actor: PAIR.owner.user, session: 'newer-session-0002', fence: g.fence + 1, expiresAt: Date.now() + 60_000 } });
+  await w.edit.releaseEditingControl(PAIR.projectId);
+  const release = w.sent.find((p) => p.action === 'release');
+  const diag = w.diags.find((d) => d.action === 'release');
+  assert.equal(diag.correlation_id, release.correlation_id);
+  for (const p of w.sent) assert.match(p.correlation_id, ID, `${p.action} carries a valid correlation id`);
+  // Every envelope the frontend sends is accepted by the real backend validation.
+  assert.equal(w.diags.filter((d) => d.error_code === 'PILOT_DENIED' && d.stage === 'request_validation').length, 0);
+});
+
+test('normal acquire, renew, save and release still work end to end', async () => {
+  const w = await world();
+  assert.equal((await w.edit.acquireEditingControl(PAIR.projectId)).acquired, true);
+  assert.deepEqual(await w.edit.renewEditingControl(PAIR.projectId), { renewed: true });
+  const rev = w.entities._tables.ProjectVersion.get(PAIR.versionId).updated_date;
+  assert.equal((await w.edit.saveSharedProject(PAIR.projectId, { design_state: { subwooferInstances: [{ id: 's1' }] } }, rev)).saved, true);
+  assert.deepEqual(await w.edit.releaseEditingControl(PAIR.projectId), { released: true });
+  assert.equal(grantOf(w).holder, null);
+  assert.equal(w.diags.length, 0, 'a healthy workflow records no diagnostics');
+  assert.equal(w.sent.filter((p) => p.action === 'release').length, 1);
+});

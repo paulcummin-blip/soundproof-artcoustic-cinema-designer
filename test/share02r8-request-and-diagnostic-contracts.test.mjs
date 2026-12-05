@@ -69,6 +69,9 @@ globalThis.__incidents = incidents;
 const diagnostics = await import(toUrl(diagSource.replace(
   'import { reportClientFailure } from "@/components/systemHealth/clientExperienceMonitor";',
   'const reportClientFailure = (x) => globalThis.__incidents.push(x);',
+).replace(
+  'export { newCorrelationId } from "@/components/state/correlationId";',
+  'export const newCorrelationId = () => `c-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;',
 )));
 globalThis.__diagnostics = diagnostics;
 
@@ -140,8 +143,9 @@ test('malformed correlation ids and unsupported fields are still rejected before
   }
   assert.equal((await call(w, { ...base, extra_field: 'x' })).status, 403);
   assert.equal((await call(w, { ...base, correlation_id: 'corr-12345678', extra_field: 'x' })).status, 403);
-  // correlation_id is only an editing-action field.
-  assert.equal((await call(w, { action: 'list', correlation_id: 'corr-12345678' })).status, 403);
+  // HEALTH-13A: list/open/read_shared also carry a valid correlation id; a malformed one is refused.
+  assert.equal((await call(w, { action: 'list', correlation_id: 'corr-12345678' })).status, 200);
+  assert.equal((await call(w, { action: 'list', correlation_id: 'bad id' })).status, 403);
   // The valid request is untouched by the rejected ones.
   assert.equal((await call(w, { ...base, correlation_id: 'corr-12345678' })).status, 200);
 });
