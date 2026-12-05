@@ -13,6 +13,7 @@
 
 import { base44 } from "@/api/base44Client";
 import { newCorrelationId } from "@/components/state/correlationId";
+import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
 
 // --- Pilot participant identity (mirrors the backend handler) ---
 // Each pair binds a project, owner and recipient. Pair 0 is the existing
@@ -203,14 +204,16 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
   const promise = Promise.resolve()
     .then(async () => {
       onRead?.();
+      const isCurrent = () => pendingReadShared.get(id) === promise;
       try {
-        return await base44.functions.invoke("projectSharePilot", payload);
+        return await invokePilotRequest(base44, payload, { isCurrent });
       } catch (error) {
-        const response = error?.response;
-        if (response?.status !== 503 || response.data?.error !== "PILOT_CONFIG_UNAVAILABLE") throw error;
+        const status = httpStatus(error);
+        const data = error?.response?.data ?? error?.data;
+        if (status !== 503 || (data?.error !== "PILOT_CONFIG_UNAVAILABLE" && data?.rate_limit_scope !== "project_share_reads")) throw error;
         await new Promise((resolve) => setTimeout(resolve, 300));
-        if (pendingReadShared.get(id) !== promise) throw error;
-        return base44.functions.invoke("projectSharePilot", payload);
+        if (!isCurrent()) throw error;
+        return invokePilotRequest(base44, payload, { isCurrent });
       }
     })
     .then((res) => {
@@ -280,7 +283,7 @@ async function runListLoad(epoch) {
   for (let attempt = 0; ; attempt++) {
     const correlationId = newCorrelationId();
     try {
-      const res = await base44.functions.invoke("projectSharePilot", { action: "list", correlation_id: correlationId });
+      const res = await invokePilotRequest(base44, { action: "list", correlation_id: correlationId }, { isCurrent: () => epoch === listEpoch });
       if (epoch !== listEpoch) return;
       const projects = res?.data?.projects;
       if (!Array.isArray(projects)) {
@@ -301,7 +304,7 @@ async function runListLoad(epoch) {
       }
       // Bounded automatic retry for transport failures and 5xx only. A 429 is never
       // retried automatically so the existing rate-limit protections stay in force.
-      const retryable = !status || status >= 500;
+      const retryable = err?.code !== "RATE_LIMIT_WAIT" && err?.name !== "AbortError" && (!status || status >= 500);
       if (retryable && attempt < LIST_RETRY_DELAYS_MS.length) {
         await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_DELAYS_MS[attempt]));
         if (epoch !== listEpoch) return;

@@ -9,6 +9,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
 import { newCorrelationId } from "@/components/state/correlationId";
+import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { hasRateLimit } from "@/lib/rateLimitCoordination";
 
 const BASE_INTERVAL_MS = 25_000;
 const MAX_INTERVAL_MS = 120_000;
@@ -52,15 +54,15 @@ function fetchHolder(projectId, pending) {
   if (pending.has(id)) return pending.get(id);
   const request = (async () => {
     try {
-      const res = await base44.functions.invoke("projectSharePilot", { action: "holder", project_id: id, correlation_id: newCorrelationId() });
-      if (pending !== pendingHolders) return false;
+      const res = await invokePilotRequest(base44, { action: "holder", project_id: id, correlation_id: newCorrelationId() }, { background: true });
+      if (!res || pending !== pendingHolders) return false;
       setAvailable(id, res?.data?.editing_enabled === true);
       const role = res?.data?.holder_role;
       setHolder(id, role === "owner" || role === "recipient" ? role
         : res?.data?.unresolved_save ? "reconciling" : null);
       return true;
-    } catch {
-      if (pending === pendingHolders) setHolder(id, null);
+    } catch (error) {
+      if (!hasRateLimit(error) && pending === pendingHolders) setHolder(id, null);
       return false;
     }
   })().finally(() => pending.delete(id));

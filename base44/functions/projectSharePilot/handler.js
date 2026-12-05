@@ -209,7 +209,25 @@ function outcomeReaders(entities) {
   };
 }
 
-const reply = (status, data) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
+const reply = (status, data, headers = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', ...headers } });
+
+// These stages use app service-role entity reads. A throttle on authentication
+// or an editing transition does not establish that it shares the read limit.
+const SERVICE_READ_STAGES = new Set([
+  'pilot_configuration', 'list_recipient_participant', 'pair_resolution',
+  'project_scope', 'acting_participant', 'grant_lookup', 'owner_participant',
+  'version_scope', 'grant_generation_recheck',
+]);
+function unavailable(ctx, error) {
+  if (ctx.upstream?.upstream_status !== 429) return reply(503, { error });
+  const retryAfter = ctx.upstream.retry_after;
+  return reply(503, {
+    error, rate_limited: true,
+    ...(retryAfter != null ? { retry_after: retryAfter } : {}),
+    ...(SERVICE_READ_STAGES.has(ctx.stage) ? { rate_limit_scope: 'project_share_reads' } : {}),
+    ...(ctx.action === 'save' && SERVICE_READ_STAGES.has(ctx.stage) ? { write_not_started: true } : {}),
+  }, retryAfter != null ? { 'Retry-After': retryAfter } : {});
+}
 
 export { canonicalGrant };
 
@@ -349,7 +367,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       ctx.stage = 'pilot_configuration';
       ctx.dependency = pilotConfiguration.reason;
       ctx.upstream = pilotConfiguration.upstream;
-      return reply(503, { error: 'PILOT_CONFIG_UNAVAILABLE' });
+      return unavailable(ctx, 'PILOT_CONFIG_UNAVAILABLE');
     }
     const entities = service();
 
@@ -794,6 +812,6 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
   } catch (error) {
     ctx.dependency = safeErrorName(error);
     ctx.upstream = upstreamFailure(error);
-    return reply(503, { error: 'PILOT_UNAVAILABLE' });
+    return unavailable(ctx, 'PILOT_UNAVAILABLE');
   }
 }

@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { resetSharedListLoaded, resetGrantActive } from "@/components/state/sharedProjectStore";
 import { resetProjectEditingStatus } from "@/components/state/projectEditingStatusStore";
 import { clearEditingControl } from "@/components/state/editingControlStore";
+import { resetPilotRequests } from "@/components/state/pilotRequestCoordination";
 import {
   beginProjectHydration,
   setProjectIdentity,
@@ -41,6 +42,7 @@ export default function ProjectHydrationProvider({ children }) {
   useLayoutEffect(() => {
     if (identity !== identityRef.current) {
       identityRef.current = identity;
+      resetPilotRequests();
       resetSharedListLoaded();
       resetGrantActive();
       resetProjectEditingStatus();

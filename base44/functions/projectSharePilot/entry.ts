@@ -42,6 +42,14 @@ export default async function (request: Request) {
   // HEALTH-13A: bounded administrator-visible evidence of the first failed check.
   // Low severity (never an alert e-mail), throttled, and never able to affect the response.
   const diagnose = (d) => {
+    if (d.upstream_status === 429) {
+      // Retain one correlated log for each action/stage in a throttle window.
+      // Do not query or write incident entities from the saturated path.
+      if (diagnosticThrottle(`rate-limit|${d.action}|${d.stage}|${d.account_id}|${d.project_id}`)) {
+        console.warn(JSON.stringify({ event: 'project_share_rate_limit', summary: d.summary }));
+      }
+      return;
+    }
     if (!diagnosticThrottle(`${d.action}|${d.stage}|${d.http_status}|${d.error_code}|${d.upstream_kind}|${d.upstream_status}|${d.account_id}|${d.project_id}`)) return;
     waitUntil(recordSystemIncident(client, {
       component: 'share_pilot',
