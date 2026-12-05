@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
+import { readSharePilotConfiguration } from '../base44/shared/pilotShareFlag.js';
 
 const PAIR = {
   projectId: '6b0eaa28633190ecc40e3f2d',
@@ -74,7 +75,7 @@ globalThis.__diagnostics = diagnostics;
 // plan(payload) -> 'before' (request never reaches the server, HTTP 503)
 //               | 'after'  (server processes it, the response is lost: HTTP 503)
 //               | 'status:NNN' | null
-async function world({ actor = PAIR.recipient.user, plan = () => null, mutate } = {}) {
+async function world({ actor = PAIR.recipient.user, plan = () => null, mutate, readConfig = false } = {}) {
   const entities = createStore();
   await seed(entities);
   const sent = [];
@@ -82,9 +83,11 @@ async function world({ actor = PAIR.recipient.user, plan = () => null, mutate } 
   const session = { id: actor, role: actor === PAIR.owner.user ? 'admin' : 'user', email: 'x@test', account_id: actor === PAIR.owner.user ? PAIR.owner.account : PAIR.recipient.account };
   const fail = (status, error) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data: { error } } });
   const serve = async (payload) => {
+    const pilotConfiguration = readConfig ? await readSharePilotConfiguration(entities) : null;
     const res = await handlePilot(new Request('https://app/functions/projectSharePilot', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
-    }), { enabled: true, sharedEditingEnabled: true, authenticate: async () => session, service: () => entities, diagnose: (d) => diags.push(d) });
+    }), { enabled: !pilotConfiguration || pilotConfiguration.status === 'enabled', pilotConfiguration,
+      sharedEditingEnabled: true, authenticate: async () => session, service: () => entities, diagnose: (d) => diags.push(d) });
     const data = await res.json();
     if (res.status >= 400) throw Object.assign(new Error(`HTTP ${res.status}`), { response: { status: res.status, data } });
     return { data };
@@ -519,4 +522,135 @@ test('the mounted editor stops its timer on release and an immediate reopen rene
     globalThis.clearInterval = clearIntervalOriginal;
     delete globalThis.__r11Editing;
   }
+});
+
+test('configuration failure is correlated, fails closed and permits bounded recovery on a fresh read', async () => {
+  const w = await world({ readConfig: true });
+  const readConfig = w.entities.SystemConfig.filter;
+  w.entities.SystemConfig.filter = async () => { throw new Error('temporarily unreadable'); };
+  const probe = { action: 'holder', project_id: PAIR.projectId, correlation_id: 'cfg-holder-0001' };
+  await assert.rejects(w.serve(probe), (error) => error.response.status === 503 &&
+    error.response.data.error === 'PILOT_CONFIG_UNAVAILABLE');
+  const diagnostic = w.diags.at(-1);
+  assert.equal(diagnostic.stage, 'pilot_configuration');
+  assert.equal(diagnostic.correlation_id, probe.correlation_id);
+  assert.match(diagnostic.summary, /dependency_failure=config_read_failed/);
+  await assert.rejects(w.serve({ ...probe, action: 'acquire', session: 'configuration-test' }),
+    (error) => error.response.status === 503);
+  assert.equal(grantOf(w).holder, null);
+  assert.equal(grantOf(w).revision, 0);
+  await w.entities.SystemConfig.update('cfg-1', { share_pilot_enabled: false });
+  w.entities.SystemConfig.filter = readConfig;
+  await assert.rejects(w.serve(probe), (error) => error.response.status === 404 &&
+    error.response.data.error === 'PILOT_DISABLED');
+  assert.equal(grantOf(w).holder, null);
+
+  await w.entities.SystemConfig.update('cfg-1', { share_pilot_enabled: true });
+  let reads = 0;
+  w.entities.SystemConfig.filter = (...args) => {
+    if (++reads === 1) throw new Error('transient read failure');
+    return readConfig(...args);
+  };
+  assert.equal((await w.edit.acquireEditingControl(PAIR.projectId)).acquired, true);
+  assert.equal(w.sent.filter((call) => call.action === 'holder').length, 2);
+  assert.ok(grantOf(w).holder);
+  assert.deepEqual(await w.edit.releaseEditingControl(PAIR.projectId), { released: true });
+  assert.equal(grantOf(w).holder, null);
+});
+
+test('save acknowledgement invalidates the old shared Project/Version pair and immediate reopen reads the saved revision', async () => {
+  const w = await world();
+  await w.shared.loadSharedSummaries();
+  const fixtures = {
+    ...w.shared, ...w.edit,
+    base44: { entities: w.entities },
+    observeSaveEvidence: () => {},
+  };
+  globalThis.__r12 = fixtures;
+  const inject = (source) => source
+    .replace(/import\s+\{([^}]+)\}\s+from\s+"@[^"]+";/g, 'const {$1} = globalThis.__r12;')
+    .replace("import { observeSaveEvidence } from './saveReliabilityEvidence.js';", 'const { observeSaveEvidence } = globalThis.__r12;');
+  try {
+    const cache = await import(toUrl(inject(await read('../src/components/state/projectReadCache.js'))));
+    Object.assign(fixtures, cache);
+    const { saveDesignStateRouted } = await import(toUrl(inject(await read('../src/components/state/sharedProjectSave.js'))));
+    const baseline = { project: await cache.readProjectRecord(PAIR.projectId),
+      version: await cache.readProjectVersionRecord(PAIR.versionId) };
+    const originalRevision = baseline.version.updated_date;
+    assert.equal(baseline.project.room_width, 4);
+    assert.equal((await w.edit.acquireEditingControl(PAIR.projectId)).acquired, true);
+    await saveDesignStateRouted(PAIR.projectId, baseline, { subwooferInstances: [{ id: 'new-design' }] },
+      { room_width: 4.23 }, () => {});
+    assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);
+    assert.equal(w.shared.getSharedVersionRecord(PAIR.versionId), null);
+    assert.equal((await w.edit.releaseEditingControl(PAIR.projectId)).released, true);
+
+    const [p, same] = await Promise.all([cache.readProjectRecord(PAIR.projectId, { forceSharedRefresh: true }),
+      cache.readProjectRecord(PAIR.projectId, { forceSharedRefresh: true })]);
+    const v = await cache.readProjectVersionRecord(PAIR.versionId);
+    assert.equal(p, same);
+    assert.equal(p.room_width, 4.23);
+    assert.equal(v.design_state.subwooferInstances[0].id, 'new-design');
+    assert.equal(v.updated_date, baseline.version.updated_date);
+    assert.equal(w.sent.filter(({ action }) => action === 'read_shared').length, 2,
+      'one read before the save and one combined read on reopen');
+
+    w.shared.injectClient({ functions: { invoke: async () => ({ data: {
+      project: { ...p, room_width: 4 }, version: { ...v, updated_date: '2020-01-01T00:00:00Z' },
+    } }) } });
+    assert.notEqual(v.updated_date, originalRevision);
+    await assert.rejects(cache.readProjectRecord(PAIR.projectId, { forceSharedRefresh: true }), /latest saved design/);
+    assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);
+    assert.equal(w.shared.getSharedVersionRecord(PAIR.versionId), null);
+
+    const ownedId = 'owned-regular-project';
+    await w.entities.Project.create({ id: ownedId, room_width: 5.1 });
+    assert.equal((await cache.readProjectRecord(ownedId)).room_width, 5.1);
+    await w.entities.Project.update(ownedId, { room_width: 5.2 });
+    cache.invalidateProjectRead(ownedId);
+    assert.equal((await cache.readProjectRecord(ownedId)).room_width, 5.2);
+  } finally {
+    delete globalThis.__r12;
+  }
+});
+
+test('an invalidated in-flight shared read cannot replace the latest Project/Version pair', async () => {
+  const w = await world();
+  await w.shared.loadSharedSummaries();
+  const latest = (await w.serve({ action: 'read_shared', project_id: PAIR.projectId })).data;
+  const responses = [];
+  w.shared.injectClient({ functions: { invoke: () => new Promise((resolve) => responses.push(resolve)) } });
+  const older = w.shared.fetchSharedRecord(PAIR.projectId);
+  const staleRejected = assert.rejects(older, /selection changed/);
+  await Promise.resolve();
+  w.shared.invalidateSharedRecord(PAIR.projectId);
+  const newer = w.shared.fetchSharedRecord(PAIR.projectId);
+  await Promise.resolve();
+  responses[1]({ data: { ...latest, project: { ...latest.project, room_width: 4.23 } } });
+  await newer;
+  responses[0]({ data: latest });
+  await staleRejected;
+  assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId).room_width, 4.23);
+  assert.equal(w.shared.getSharedVersionRecord(PAIR.versionId).id, PAIR.versionId);
+});
+
+test('authorised shared reopen retries a temporary configuration failure once and uses a fresh verified payload', async () => {
+  const w = await world({ readConfig: true });
+  await w.shared.loadSharedSummaries();
+  const filter = w.entities.SystemConfig.filter;
+  let reads = 0;
+  w.entities.SystemConfig.filter = (...args) => {
+    if (++reads === 1) throw new Error('temporarily unreadable');
+    return filter(...args);
+  };
+  const result = await w.shared.fetchSharedRecord(PAIR.projectId, { refresh: true });
+  assert.equal(result.version.id, PAIR.versionId);
+  const requests = w.sent.filter((call) => call.action === 'read_shared');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].correlation_id, requests[1].correlation_id);
+  assert.equal(grantOf(w).holder, null);
+  await w.entities.ProjectSharePilotGrant.update('grant-1', { active: false });
+  await assert.rejects(w.shared.fetchSharedRecord(PAIR.projectId, { refresh: true }),
+    (error) => error.response.status === 403);
+  assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);
 });

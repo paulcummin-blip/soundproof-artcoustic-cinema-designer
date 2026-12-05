@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readSharePilotEnabled, SHARE_PILOT_FLAG_FIELD, sharePilotFlagPayload } from '../base44/shared/pilotShareFlag.js';
+import { readSharePilotEnabled, readSharePilotConfiguration, SHARE_PILOT_FLAG_FIELD, sharePilotFlagPayload } from '../base44/shared/pilotShareFlag.js';
 
 function mockSystemConfig(rows) {
   let callCount = 0;
@@ -33,6 +33,12 @@ async function run() {
 
   // Read error -> fail closed
   assert.equal(await readSharePilotEnabled(mockSystemConfig(new Error('boom'))), false, 'read error fails closed');
+
+  assert.deepEqual(await readSharePilotConfiguration(mockSystemConfig([{ share_pilot_enabled: true }])), { status: 'enabled' });
+  assert.deepEqual(await readSharePilotConfiguration(mockSystemConfig([{ share_pilot_enabled: false }])), { status: 'disabled' });
+  for (const rows of [[], [{}], [{ share_pilot_enabled: 'true' }], [{}, {}], new Error('read failed')]) {
+    assert.equal((await readSharePilotConfiguration(mockSystemConfig(rows))).status, 'unavailable');
+  }
 
   // Payload normalisation
   const payload = sharePilotFlagPayload({ enabled: 'yes', updatedBy: 'p', updatedAt: 't' });
