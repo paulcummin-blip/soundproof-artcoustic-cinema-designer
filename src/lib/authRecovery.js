@@ -2,6 +2,7 @@ import { createRequestCoordinator, hasRateLimit, retryAfterMs } from './rateLimi
 
 const accessChecks = createRequestCoordinator({ scope: "account_access_reads" });
 export const resetAccountAccessRequests = accessChecks.reset;
+export const isAccountMonitoringDeferred = accessChecks.isCoolingDown;
 export const runAccountAccessCheck = (work) => accessChecks.run("access", work, { priority: 0 });
 export { hasRateLimit };
 

@@ -100,6 +100,8 @@ export function createRequestCoordinator({
     queue.splice(0).forEach(entry => entry.reject(cancelled()));
     pump();
   }
-  return { run, reset };
+  const isCoolingDown = () => active || queue.length > 0 || sharedUntil > now() ||
+    [...perAction.values()].some(until => until > now());
+  return { run, reset, isCoolingDown };
 }
 

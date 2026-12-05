@@ -445,7 +445,7 @@ async function saveSharedProjectNow(projectId, changes, revision) {
       if (isCurrent() && data?.write_not_started !== true && err?.code !== "RATE_LIMIT_WAIT") {
         set({ status: "error", error: "The save outcome could not be verified. Your edits are preserved. Check the saved design before retrying." });
       }
-      return { saved: false, error: "The service is rate limited. Your edits are preserved." };
+      return { saved: false, rateLimited: true, error: "The service is rate limited. Your edits are preserved." };
     }
     reportEditingFailure({
       action: "save", stage: "save_request", correlationId,

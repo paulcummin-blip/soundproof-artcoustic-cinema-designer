@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
-import { frontendBuildId, reportClientFailure } from './clientExperienceMonitor.js';
+import { hasRateLimit } from '../../lib/rateLimitCoordination.js';
+import { frontendBuildId, reportClientFailure, shouldDeferMonitoring } from './clientExperienceMonitor.js';
 import { saveOutcome, trackSaveEvidence } from '@/components/state/saveReliabilityEvidence';
 
 const LIMIT = 20;
@@ -30,6 +31,7 @@ function schedule() {
 async function flush() {
   timer = null;
   if (sending || !pending.length) return;
+  if (shouldDeferMonitoring()) { timer = setTimeout(flush, 15000); return; }
   pending = pending.filter(entry => Date.now() - entry.queuedAt < MAX_AGE_MS);
   const samples = pending.splice(0, LIMIT).map(({ sample }) => sample);
   // Once handed off, an uncertain submission is never replayed.
@@ -55,7 +57,7 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
     finished = true;
     observer.stop();
     try {
-      if (!projectId || !versionId) return;
+      if (!projectId || !versionId || hasRateLimit(error)) return;
       const outcome = saveOutcome(observer.evidence, error, completed);
       if (completed && outcome === "cancelled" && !observer.evidence.dispatched && !observer.evidence.superseded) return;
       const elapsed_ms = Math.max(0, Math.round(performance.now() - start));

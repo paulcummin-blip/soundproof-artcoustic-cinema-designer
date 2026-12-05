@@ -1,4 +1,9 @@
 /* global __SOUND_PROOF_BUILD_ID__ */
+import { isPilotMonitoringDeferred } from "../state/pilotRequestCoordination.js";
+import { isAccountMonitoringDeferred } from "../../lib/authRecovery.js";
+import { hasRateLimit } from "../../lib/rateLimitCoordination.js";
+
+export const shouldDeferMonitoring = () => isPilotMonitoringDeferred() || isAccountMonitoringDeferred();
 import {safeDiagnostic,safeRoute,requestFailureWarrantsAlert} from './clientIncidentPolicy.js';
 export const frontendBuildId = typeof __SOUND_PROOF_BUILD_ID__ === 'string' ? __SOUND_PROOF_BUILD_ID__ : null;
 let transport=null, context={}, queue=[], sending=false, timer=null;
@@ -25,7 +30,7 @@ export function configureExperienceTransport(invoke){
  void flushExperienceIncidents();
 }
 export async function flushExperienceIncidents(){
- if(sending||!transport||!queue.length||(browser()&&navigator.onLine===false))return;
+ if(sending||!transport||!queue.length||shouldDeferMonitoring()||(browser()&&navigator.onLine===false))return;
  sending=true;
  try{
   const item=queue[0];
@@ -45,6 +50,7 @@ export function reportClientFailure({code,operation='application',error,detail,s
   try{
    if(error && typeof error === "object") {handledErrors.add(error);if(error.message)handledMessages.set(error.message,Date.now());}
    if(handledMessages.size>100)handledMessages.delete(handledMessages.keys().next().value);
+   if (hasRateLimit(error)) return;
    const current={...getExperienceContext(),...scope};
    const status=extractHttpStatus(error,detail,http_status);
    const payload={runtime_environment:browser() && /preview|sandbox|localhost/.test(location.hostname)?"preview":"deployed",error_code:code,operation,report_type:scope.reportType || null,test_run_id:scope.testRunId || null,project_id:current.projectId||null,version_id:current.versionId||null,
@@ -66,7 +72,7 @@ export function instrumentClientExperience(client){
   // Capture only operation names; never request arguments, form values or files.
   const operationId=typeof crypto!=='undefined' && crypto.randomUUID ? crypto.randomUUID() : `ux-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let monitorStart=null;
-  const slow=setTimeout(()=>{if(transport)monitorStart=transport('manageMonitoredOperation',{action:'start',operation_id:operationId,operation_type:'client_request',project_id:scope.projectId||null,version_id:scope.versionId||null,initial_stage:operation}).catch(()=>null);},15000);
+  const slow=setTimeout(()=>{if(transport&&!shouldDeferMonitoring())monitorStart=transport('manageMonitoredOperation',{action:'start',operation_id:operationId,operation_type:'client_request',project_id:scope.projectId||null,version_id:scope.versionId||null,initial_stage:operation}).catch(()=>null);},15000);
   const finish=()=>{clearTimeout(slow);clearTimeout(timeout);if(monitorStart)void monitorStart.then(r=>{if(r?.data?.recorded)return transport('manageMonitoredOperation',{action:'complete',operation_id:operationId});}).catch(()=>{});};
   const timeout=setTimeout(()=>reportClientFailure({code:'DATA_REQUEST_STALLED',operation,...scope,detail:'Request has not settled after 120 seconds.'}),120000);
   let result;try{result=fn.apply(owner,args);}catch(error){finish();throw error;}

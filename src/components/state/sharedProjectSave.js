@@ -87,6 +87,7 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
       const error = new Error(formatSaveError(result));
       // Keep the existing UI error classification and annotate telemetry only.
       if (result.staleRevision || result.conflict || result.inUse) error.saveReliabilityConflict = true;
+      if (result.rateLimited) error.code = "RATE_LIMIT_WAIT";
       throw error;
     }
     // Evict the pre-save read pair only after an authoritative acknowledgement.

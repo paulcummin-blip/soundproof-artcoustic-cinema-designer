@@ -1,3 +1,5 @@
+import { hasRateLimit } from "../../lib/rateLimitCoordination.js";
+
 // Only bounded diagnostic metadata crosses the browser/server boundary.
 export const CLIENT_FAILURES = Object.freeze({
  AUTHENTICATION_CONTEXT_FAILED: 'Sound Proof could not complete the authenticated session or account verification.',
@@ -33,7 +35,7 @@ export function safeRoute(value) {
  return /^\/[a-zA-Z0-9/_-]*$/.test(path) ? path.slice(0,160) : '/';
 }
 export function requestFailureWarrantsAlert(error) {
- if (error?.name==='AbortError' || error?.code==='ERR_CANCELED') return false;
+ if (error?.name==='AbortError' || error?.code==='ERR_CANCELED' || hasRateLimit(error)) return false;
  const status=Number(error?.response?.status || error?.status || 0);
- return status===0 || status===408 || status===429 || status>=500;
+ return status===0 || status===408 || status>=500;
 }

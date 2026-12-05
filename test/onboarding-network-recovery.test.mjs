@@ -18,7 +18,7 @@ function load(p,deps,names){
 }
 const portal=load('base44/shared/portalActivationAuthority.js',{...rules,...locks,...constants,secrets:{get:()=>null}},['startSoundProofTermOnFirstClaim']);
 const access=load('base44/shared/accountAccessAuthority.js',{...rules,...portal,validatePilotPortalAccessIfRequired:async()=>({required:false,allowed:true})},['resolveAccountAccess']);
-const recovery=load('src/lib/authRecovery.js',rateLimits,['retryAuthRequest','isUnexpectedAuthFailure']);
+const recovery=load('src/lib/authRecovery.js',rateLimits,['retryAuthRequest','isUnexpectedAuthFailure','runAccountAccessCheck','resetAccountAccessRequests']);
 function storage(values={}){const m=new Map(Object.entries(values));return{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 function boot(origin,stored={}){
  const window={location:new URL(origin+'/'),localStorage:storage(stored),sessionStorage:storage(),history:{replaceState(){}}};
@@ -152,7 +152,7 @@ test('mounted AuthProvider retains login and Retry recovers after bounded sessio
  globalThis.window={location:{search:'',pathname:'/',hash:'',href:'https://soundproofcinemadesigner.com/'}};
  const source=read('src/lib/AuthContext.jsx').replace(/^import[\s\S]*?;\n/gm,'').replace(/\bexport /g,'');
  const code=transformSync(source,{loader:'jsx',format:'esm'}).code;
- const names={React:React.default,createContext:React.createContext,useState:React.useState,useContext:React.useContext,useEffect:React.useEffect,useRef:React.useRef,base44:fake,portalLaunchRejectionMessage:()=>'',buildPlatformAdminAccessContext:()=>({allowed:true}),appParams:{serverUrl:'https://soundproofcinemadesigner.com',appId:'synthetic',token:'synthetic'},clearAppParamAuthFallback:()=>{},createAxiosClient:()=>({get:async()=>({})}),...recovery,authFailureStatus:e=>Number(e?.status||0),authCorrelationId:()=> 'synthetic-mounted-correlation',reportClientFailure:x=>alerts.push(x),setExperienceContext:()=>{}};
+ const names={React:React.default,createContext:React.createContext,useState:React.useState,useContext:React.useContext,useEffect:React.useEffect,useRef:React.useRef,base44:fake,portalLaunchRejectionMessage:()=>'',buildPlatformAdminAccessContext:()=>({allowed:true}),appParams:{serverUrl:'https://soundproofcinemadesigner.com',appId:'synthetic',token:'synthetic'},clearAppParamAuthFallback:()=>{},createAxiosClient:()=>({get:async()=>({})}),...recovery,hasRateLimit:rateLimits.hasRateLimit,authFailureStatus:e=>Number(e?.status||0),authCorrelationId:()=> 'synthetic-mounted-correlation',reportClientFailure:x=>alerts.push(x),setExperienceContext:()=>{}};
  const {AuthProvider,useAuth}=new Function(...Object.keys(names),code+';return {AuthProvider,useAuth};')(...Object.values(names));
  function Probe(){snapshot=useAuth();return null;}
  let renderer;
