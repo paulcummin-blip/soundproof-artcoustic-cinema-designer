@@ -190,8 +190,8 @@ export default function ProjectsPage() {
   // "shared" = shared only. Only pilot participants see the Shared with Me tab.
   const [sourceFilter, setSourceFilter] = useState("all");
   const pilotParticipant = isPilotRecipient(user);
-  const sharedListState = useSharedListState();
-  const { projects: sharedProjects, epoch: sharedListEpoch } = sharedListState;
+  const sharedListState = useSharedListState(pilotParticipant);
+  const { projects: sharedProjects } = sharedListState;
   const [sharedRetrying, setSharedRetrying] = useState(false);
   const sharedListUnavailable = pilotParticipant && sharedListState.status === "unavailable";
   const retrySharedList = () => {
@@ -472,11 +472,6 @@ export default function ProjectsPage() {
       mounted = false;
     };
   }, [loadAllVersions]);
-
-  // Revalidate on entry and whenever the authenticated scope is reset.
-  useEffect(() => {
-    if (pilotParticipant) void loadSharedSummaries();
-  }, [pilotParticipant, sharedListEpoch]);
 
   // SHARE-01 / SHARE-03: check the pilot owner's sharing grant status for each
   // pilot project they own, so the "Shared with Artcoustic" filter has the

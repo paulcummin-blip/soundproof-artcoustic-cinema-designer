@@ -358,3 +358,165 @@ test('normal acquire, renew, save and release still work end to end', async () =
   assert.equal(w.diags.length, 0, 'a healthy workflow records no diagnostics');
   assert.equal(w.sent.filter((p) => p.action === 'release').length, 1);
 });
+// R11 mounts the real React subscriber and identity-reset provider over the
+// same signed request/handler fixture used above.
+const React = await import('react');
+const { act, create } = await import('react-test-renderer');
+const element = React.createElement;
+
+async function mountDiscovery(w) {
+  const identity = React.createContext(null);
+  const hooksUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
+  globalThis.__r11Discovery = {
+    ...w.shared,
+    useAuth: () => ({ user: React.useContext(identity) }),
+    useActiveProjectId: () => null,
+    resetProjectEditingStatus: () => {},
+    clearEditingControl: w.edit.clearEditingControl,
+    resetProjectHydration: () => {},
+  };
+  const provider = await import(toUrl(
+    (await read('../src/components/state/ProjectHydrationProvider.jsx'))
+      .replace('from "react"', `from "${hooksUrl}"`)
+      .replace(/import\s+\{([^}]+)\}\s+from\s+"@[^"]+";/g, 'const {$1} = globalThis.__r11Discovery;'),
+  ));
+  const hook = await import(toUrl(
+    (await read('../src/components/projects/useSharedListState.js'))
+      .replace('from "react"', `from "${hooksUrl}"`)
+      .replace(/import\s+\{([^}]+)\}\s+from\s+"@[^"]+";/g, 'const {$1} = globalThis.__r11Discovery;'),
+  ));
+  function SharedWithMe() {
+    const user = React.useContext(identity);
+    const { status, projects } = hook.default(w.shared.isPilotRecipient(user));
+    return element('section', { status }, projects.map((project) =>
+      element('article', { key: project.id }, project.name),
+    ));
+  }
+  const tree = (user) => element(identity.Provider, { value: user },
+    element(provider.default, null, user && element(SharedWithMe)));
+  const root = create(tree(null));
+  return { root, tree };
+}
+
+async function seedSecondShare(e) {
+  const { PILOT_PAIRS } = await import('../base44/shared/sharedProjectAuthority.js');
+  const pair = PILOT_PAIRS[2];
+  const row = (table, id) => e._tables[table].get(id);
+  await e.Account.create({ ...row('Account', PAIR.recipient.account), id: pair.owner.account, name: 'Second dealer' });
+  await e.User.create({ ...row('User', PAIR.recipient.user), id: pair.owner.user, account_id: pair.owner.account });
+  await e.AccountMembership.create({ ...row('AccountMembership', PAIR.recipient.membership),
+    id: pair.owner.membership, user_id: pair.owner.user, account_id: pair.owner.account });
+  await e.Project.create({ ...row('Project', PAIR.projectId), id: pair.projectId, account_id: pair.owner.account,
+    active_version_id: pair.versionId, name: 'Second shared project' });
+  await e.ProjectVersion.create({ ...row('ProjectVersion', PAIR.versionId), id: pair.versionId,
+    project_id: pair.projectId, account_id: pair.owner.account });
+  await e.ProjectSharePilotGrant.create({ ...row('ProjectSharePilotGrant', 'grant-1'), id: 'grant-2',
+    project_id: pair.projectId, version_id: pair.versionId, owner_account_id: pair.owner.account,
+    owner_user_id: pair.owner.user });
+}
+
+test('identity mount and account refresh render both verified projects through the production list subscription', async () => {
+  const w = await world();
+  await seedSecondShare(w.entities);
+  const { root, tree } = await mountDiscovery(w);
+  const user = { id: PAIR.recipient.user, account_id: PAIR.recipient.account };
+  const rows = () => root.root.findAllByType('article').map((item) => item.children[0]).sort();
+  await act(async () => { root.update(tree(user)); });
+  assert.deepEqual(rows(), ['P', 'Second shared project']);
+  await act(async () => { root.update(tree({ ...user, updated_date: 'refreshed' })); });
+  assert.deepEqual(rows(), ['P', 'Second shared project']);
+  assert.equal(w.sent.filter((call) => call.action === 'list').length, 1);
+  await act(async () => { root.update(tree(null)); });
+  await w.entities.ProjectSharePilotGrant.update('grant-2', { active: false });
+  await act(async () => { root.update(tree(user)); });
+  assert.deepEqual(rows(), ['P']);
+  await act(async () => root.unmount());
+  delete globalThis.__r11Discovery;
+});
+
+test('overlapping consumers share a request and an older identity response cannot restore revoked cards', async () => {
+  const w = await world();
+  await seedSecondShare(w.entities);
+  const pending = [];
+  w.shared.injectClient({ functions: { invoke: (_name, body) => {
+    const response = w.serve(body);
+    return new Promise((resolve, reject) => pending.push(() => response.then(resolve, reject)));
+  } } });
+  const older = w.shared.loadSharedSummaries();
+  assert.equal(w.shared.loadSharedSummaries(), older);
+  assert.equal(pending.length, 1);
+  // Snapshot the old server response before revocation, delay delivery.
+  await new Promise(setImmediate);
+  w.shared.resetSharedListLoaded();
+  await w.entities.ProjectSharePilotGrant.update('grant-2', { active: false });
+  const newer = w.shared.loadSharedSummaries();
+  assert.equal(pending.length, 2);
+  await pending[1]();
+  await newer;
+  assert.deepEqual(w.shared.getSharedListState().projects.map(({ name }) => name), ['P']);
+  await pending[0]();
+  assert.equal(await older, undefined);
+  assert.deepEqual(w.shared.getSharedListState().projects.map(({ name }) => name), ['P']);
+  assert.equal(w.shared.getSharedListState().status, 'ok');
+});
+
+test('the mounted editor stops its timer on release and an immediate reopen renews only its own fence', async () => {
+  const w = await world();
+  globalThis.__r11Editing = { ...w.edit, isPilotProject: w.shared.isPilotProject };
+  const reactUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
+  const hook = await import(toUrl(
+    (await read('../src/components/roomdesigner/useEditingControl.js'))
+      .replace('from "react"', `from "${reactUrl}"`)
+      .replace(/import\s+\{([^}]+)\}\s+from\s+"@[^"]+";/g, 'const {$1} = globalThis.__r11Editing;'),
+  ));
+  function Designer() {
+    const { status } = hook.useEditingControl(PAIR.projectId);
+    return element('main', { status });
+  }
+  const timers = new Map();
+  let nextTimer = 0;
+  const setIntervalOriginal = globalThis.setInterval;
+  const clearIntervalOriginal = globalThis.clearInterval;
+  globalThis.setInterval = (callback, delay) => {
+    assert.equal(delay, 20_000);
+    timers.set(++nextTimer, callback);
+    return nextTimer;
+  };
+  globalThis.clearInterval = (timer) => timers.delete(timer);
+  let root;
+  try {
+    await act(async () => { root = create(element(Designer)); });
+    const previous = grantOf(w).holder;
+    assert.ok(previous);
+    assert.equal(timers.size, 1);
+    const [oldTick] = timers.values();
+    await act(async () => { oldTick(); });
+    assert.equal(w.sent.filter((call) => call.action === 'renew').length, 1);
+    await act(async () => { root.unmount(); root = create(element(Designer)); });
+    const reopened = grantOf(w).holder;
+    assert.ok(reopened);
+    assert.equal(reopened.fence, previous.fence + 1);
+    assert.notEqual(reopened.session, previous.session);
+    assert.equal(timers.size, 1);
+    await act(async () => { oldTick(); });
+    assert.equal(w.sent.filter((call) => call.action === 'renew').length, 1);
+    const [newTick] = timers.values();
+    await act(async () => { newTick(); });
+    assert.equal(w.sent.filter((call) => call.action === 'renew').at(-1).fence, reopened.fence);
+    // Reproduce a normal server denial with no holder. A mounted hook must
+    // neither keep its timer nor send a further renewal for this session.
+    await w.entities.ProjectSharePilotGrant.update('grant-1', { holder: null });
+    await act(async () => { newTick(); });
+    assert.equal(w.edit.getEditingControlState().status, 'error');
+    assert.equal(timers.size, 0);
+    const renewals = w.sent.filter((call) => call.action === 'renew').length;
+    await act(async () => { newTick(); await w.edit.renewEditingControl(PAIR.projectId); });
+    assert.equal(w.sent.filter((call) => call.action === 'renew').length, renewals);
+    await act(async () => { root.unmount(); });
+    assert.equal(grantOf(w).holder, null);
+  } finally {
+    globalThis.setInterval = setIntervalOriginal;
+    globalThis.clearInterval = clearIntervalOriginal;
+    delete globalThis.__r11Editing;
+  }
+});
