@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequestCoordinator, retryAfterMs } from '../src/lib/rateLimitCoordination.js';
+import { retryAuthRequest } from '../src/lib/authRecovery.js';
+
+const scope = 'project_share_reads';
+const rate = (seconds, bucket = scope, extra = {}) => Object.assign(new Error('503'), {
+  response: { status: 503, data: { rate_limited: true, rate_limit_scope: bucket, retry_after: String(seconds), ...extra } },
+});
+const flush = () => new Promise(setImmediate);
+
+function clock() {
+  let time = 100_000;
+  let nextId = 0;
+  const events = new Map();
+  const now = () => time;
+  const requests = createRequestCoordinator({
+    scope, now,
+    schedule: (fn, delay) => { events.set(++nextId, { fn, at: time + delay }); return nextId; },
+    cancel: (id) => events.delete(id),
+  });
+  return {
+    ...requests, now,
+    async advance(delay) {
+      const end = time + delay;
+      while (true) {
+        const [id, event] = [...events.entries()].sort((a, b) => a[1].at - b[1].at)[0] || [];
+        if (!event || event.at > end) break;
+        events.delete(id);
+        time = event.at;
+        event.fn();
+        await flush();
+      }
+      time = end;
+      await flush();
+    },
+  };
+}
+
+for (const seconds of [1, 3, 5, 9]) {
+  test(`verified ${seconds}s Retry-After defers related reads and prioritises saving and release`, async () => {
+    const c = clock();
+    const sent = [];
+    const start = c.now();
+    await assert.rejects(c.run('holder', async () => { throw rate(seconds); }));
+    const list = c.run('list', async () => sent.push(['list', c.now()]));
+    const save = c.run('save', async () => sent.push(['save', c.now()]), { priority: 0 });
+    const release = c.run('release', async () => sent.push(['release', c.now()]), { priority: 0 });
+    assert.equal(await c.run('holder', async () => assert.fail(), { background: true }), null);
+    await c.advance(seconds * 1000 - 1);
+    assert.deepEqual(sent, []);
+    await c.advance(1);
+    await Promise.all([list, save, release]);
+    assert.deepEqual(sent, ['save', 'release', 'list'].map(action => [action, start + seconds * 1000]));
+  });
+}
+
+test('concurrent throttles extend the shared cooldown and queued recovery probes run serially', async () => {
+  const c = clock();
+  const sent = [];
+  const start = c.now();
+  const first = c.run('holder', async () => { throw rate(1); });
+  const second = c.run('read_shared', async () => { throw rate(3); });
+  await Promise.allSettled([first, second]);
+  let probe;
+  const a = c.run('holder', () => new Promise((resolve, reject) => {
+    sent.push(['holder', c.now()]);
+    probe = () => reject(rate(5));
+  })).catch(error => error);
+  const b = c.run('list', async () => sent.push(['list', c.now()]));
+  await c.advance(3000);
+  assert.deepEqual(sent, [['holder', start + 3000]]);
+  probe();
+  await a;
+  await c.advance(4999);
+  assert.equal(sent.length, 1);
+  await c.advance(1);
+  await b;
+  assert.deepEqual(sent[1], ['list', start + 8000]);
+});
+
+test('action-only limits, stale scopes and expiry never admit a queued write', async () => {
+  const c = clock();
+  await assert.rejects(c.run('holder', async () => { throw rate(9, 'unverified'); }));
+  assert.equal(await c.run('save', async () => 'unrelated'), 'unrelated');
+  await assert.rejects(c.run('list', async () => { throw rate(9); }));
+  const expired = assert.rejects(c.run('save', async () => assert.fail(), { deadline: c.now() + 2000 }), { name: 'AbortError' });
+  await c.advance(2000);
+  await expired;
+  const stale = assert.rejects(c.run('release', async () => assert.fail()), { name: 'AbortError' });
+  c.reset();
+  await stale;
+  await c.advance(9000);
+  assert.equal(await c.run('read_shared', async () => 'fresh'), 'fresh');
+});
+
+test('authority verification preserves its three-attempt cap and honors all bounded server hints', async () => {
+  const delays = [];
+  let attempts = 0;
+  await assert.rejects(retryAuthRequest(async () => {
+    attempts++;
+    throw rate(attempts === 1 ? 9 : 5, 'account_access_reads');
+  }, { sleep: async ms => delays.push(ms) }));
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [9000, 5000]);
+  const err = { originalError: { response: { headers: { 'Retry-After': 'Sat, 05 Dec 2026 19:00:09 GMT' } } } };
+  assert.equal(retryAfterMs(err, Date.parse('2026-12-05T19:00:00Z')), 9000);
+  assert.equal(retryAfterMs({ response: { headers: { 'Retry-After': '−1' } } }), null);
+});
+
+async function editingStore(client) {
+  const url = new URL('../src/components/state/editingControlStore.js', import.meta.url);
+  const source = (await readFile(url, 'utf8'))
+    .replace('import { base44 } from "@/api/base44Client";', 'let base44; export const attach = (client) => { base44 = client; };')
+    .replace(/import \{ newCorrelationId, reportEditingFailure \}[^\n]*/, 'export const reports = []; const newCorrelationId = () => "correlation-id"; const reportEditingFailure = (x) => reports.push(x);')
+    .replace('@/components/state/pilotRequestCoordination', new URL('../src/components/state/pilotRequestCoordination.js', import.meta.url).href + '?' + Math.random())
+    .replace('@/lib/rateLimitCoordination', new URL('../src/lib/rateLimitCoordination.js', import.meta.url).href);
+  const store = await import('data:text/javascript,' + encodeURIComponent(source));
+  store.attach(client);
+  await store.acquireEditingControl('fixture');
+  return store;
+}
+
+test('uncertain throttled writes are submitted once, without a client report or an automatic replay', async () => {
+  const actions = [];
+  const store = await editingStore({ functions: { invoke: async (_fn, req) => {
+    actions.push(req.action);
+    if (req.action === 'holder') return { data: { editing_enabled: true } };
+    if (req.action === 'acquire') return { data: { acquired: true, fence: 1, expiresAt: Date.now() + 30_000 } };
+    throw rate(9, undefined, { rate_limit_scope: undefined });
+  } } });
+  try {
+    const draft = { name: 'unsaved' };
+    assert.equal((await store.saveSharedProject('fixture', draft, 'rev')).saved, false);
+    assert.equal(store.getEditingControlState().status, 'error');
+    assert.equal((await store.saveSharedProject('fixture', draft, 'rev')).saved, false);
+    assert.equal(actions.filter(a => a === 'save').length, 1);
+    assert.equal(store.reports.length, 0);
+    assert.deepEqual(draft, { name: 'unsaved' });
+  } finally { store.clearEditingControl(); }
+});
+
+test('a known lease expiring before Retry-After cannot dispatch another renewal or a save', async () => {
+  const actions = [];
+  const store = await editingStore({ functions: { invoke: async (_fn, req) => {
+    actions.push(req.action);
+    if (req.action === 'holder') return { data: { editing_enabled: true } };
+    if (req.action === 'acquire') return { data: { acquired: true, fence: 1, expiresAt: Date.now() + 65 } };
+    throw rate(1);
+  } } });
+  try {
+    assert.equal((await store.renewEditingControl('fixture')).verifying, true);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(store.getEditingControlState().status, 'expired');
+    assert.equal((await store.saveSharedProject('fixture', {}, 'rev')).saved, false);
+    assert.deepEqual(actions, ['holder', 'acquire', 'renew']);
+    assert.deepEqual(store.reports, []);
+  } finally { store.clearEditingControl(); }
+});
+
