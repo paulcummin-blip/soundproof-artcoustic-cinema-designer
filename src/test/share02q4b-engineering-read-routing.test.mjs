@@ -51,6 +51,7 @@ const build = ({ active = true } = {}) => ({
     { id: 'a-legacy', project_id: 'a-proj', version_id: 'a-ver', current_fingerprint: 'fp.a', status: 'complete' },
   ]),
   Stage2PlacementCache: table([{ id: 'legacy2', project_id: P, version_id: V, current_fingerprint: 'fp2', status: 'complete' }]),
+  EngineeringCacheQuarantine: table(), MonitoredOperation: table(),
   ProjectAnalysisCache: table([{
     id: 'pac1', project_id: P, version_id: V, account_id: CR, status: 'complete', current_fingerprint: 'b1',
     completed_by_fingerprint: { b1: { ok: 1 } }, engineering_publications: { big: { x: 1 } },
