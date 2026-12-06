@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedDocumentDesign, readSharedIssuedDocuments } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 /**
  * ensureSpeakerDesignForVersion.js
  * ---------------------------------
@@ -139,7 +141,9 @@ async function runEnsureSpeakerDesign({
     //    export exists for a different design fingerprint. A stale document for a
     //    changed design is never reused.
     if (engineeringFingerprint) {
-      const page = await base44.entities.ProjectAssetExport.filter(
+      const page = isSharedProject(projectId)
+        ? await readSharedIssuedDocuments(projectId, versionId)
+        : await base44.entities.ProjectAssetExport.filter(
         { project_id: projectId, document_type: 'speaker_design', version_id: versionId },
         { sort: '-exported_at', limit: 50 },
       );
@@ -147,7 +151,7 @@ async function runEnsureSpeakerDesign({
       const match = records.find((record) => {
         const fp = record?.source_fingerprints?.engineeringFingerprint || null;
         const hasFile = !!(record?.file_uri || record?.file_url);
-        return fp === engineeringFingerprint && hasFile;
+        return record?.document_type === 'speaker_design' && fp === engineeringFingerprint && hasFile;
       });
       if (match) {
         notifyReportSourceStored({ projectId, versionId });
@@ -166,13 +170,19 @@ async function runEnsureSpeakerDesign({
     let project = null;
     let version = null;
 
+    if (isSharedProject(projectId)) {
+      ({ project, version } = await readSharedDocumentDesign(projectId, versionId));
+    }
+
     if (!Array.isArray(groups) || groups.length === 0) {
+      if (!project || !version) {
       const [projectPage, versionPage] = await Promise.all([
         base44.entities.Project.filter({ id: projectId }),
         base44.entities.ProjectVersion.filter({ id: versionId }),
       ]);
       project = firstRecord(projectPage);
       version = firstRecord(versionPage);
+      }
       if (!project || !version) {
         throw new Error('The project or version could not be read.');
       }

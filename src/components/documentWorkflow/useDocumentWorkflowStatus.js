@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedIssuedDocuments } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 /**
  * useDocumentWorkflowStatus
  * --------------------------
@@ -114,7 +116,12 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
     setVerificationError(null);
     (async () => {
       try {
-        const [exportPage, versionPage] = await Promise.all([
+        const shared = isSharedProject(projectId) && versionId
+          ? await readSharedIssuedDocuments(projectId, versionId)
+          : null;
+        const [exportPage, versionPage] = shared
+          ? [shared.items, [{ id: versionId, published_fingerprint: shared.published_fingerprint }]]
+          : await Promise.all([
           base44.entities.ProjectAssetExport.filter(
             { project_id: projectId },
             { sort: '-exported_at', limit: 200 },

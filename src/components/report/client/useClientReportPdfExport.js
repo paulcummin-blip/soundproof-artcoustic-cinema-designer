@@ -1,3 +1,4 @@
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 /**
  * useClientReportPdfExport
  * ------------------------
@@ -255,7 +256,7 @@ export function useClientReportPdfExport({
     if (issuedDocument?.documentType === 'project') {
       updateProgress({ stage: 'registration', message: 'Confirming report storage registration…' });
       await ensureReportRegistration({ attempt: registrationRef.current,
-        invoke: body => base44.functions.invoke('manageMonitoredOperation', body),
+        invoke: body => base44.functions.invoke('manageMonitoredOperation', { ...body, ...documentEditingFields(issuedDocument.projectId) }),
         projectId: issuedDocument.projectId, versionId: issuedDocument.versionId,
       });
     } else {

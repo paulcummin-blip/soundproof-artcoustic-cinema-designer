@@ -1,3 +1,7 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
+import { readSharedDocumentDesign, readSharedIssuedDocuments } from './sharedIssuedDocuments';
+import { ensureReportRegistration } from '@/components/report/client/reportOperationRegistration';
 /**
  * recordIssuedExport.js
  * ---------------------
@@ -194,7 +198,9 @@ async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry
   issued.accountId = await resolveIssuedDocumentAccountId({
     projectId: issued.projectId,
     accountId: issued.accountId,
-    readProject: readProjectOwnership,
+    readProject: isSharedProject(issued.projectId)
+      ? async () => (await readSharedDocumentDesign(issued.projectId, issued.versionId)).project
+      : readProjectOwnership,
   });
 
   let captured;
@@ -288,15 +294,34 @@ async function persistHeldPdf(pendingKey, onProgress, telemetry = null) {
   const entry = peekPendingExport(pendingKey);
   if (!entry) throw new Error(RETRY_UNAVAILABLE_REASON);
   const update = patch => updatePendingExport(pendingKey, patch);
-  const receiptApi = entry.issued?.documentType === 'project' && entry.issued?.uploadOperationId
-    ? reportUploadReceiptApi({ entry, update, invoke: body => base44.functions.invoke('manageMonitoredOperation', body) })
+  const issued = entry.issued;
+  const shared = isSharedProject(issued.projectId);
+  const invokeReceipt = body => base44.functions.invoke('manageMonitoredOperation', {
+    ...body, ...documentEditingFields(issued.projectId),
+  });
+  if (shared) {
+    if (!issued.uploadOperationId) {
+      issued.uploadOperationId = 'shared-document-' + crypto.randomUUID();
+      issued.recordRecoveryVersion = 1;
+      update({ issued });
+    }
+    const registration = entry.registration || { operationId: issued.uploadOperationId };
+    update({ registration });
+    await ensureReportRegistration({ attempt: registration, invoke: invokeReceipt,
+      projectId: issued.projectId, versionId: issued.versionId });
+  }
+  const receiptApi = (shared || issued?.documentType === 'project') && issued?.uploadOperationId
+    ? reportUploadReceiptApi({ entry, update, invoke: invokeReceipt })
     : null;
   return saveIssuedArtifact({
     entry, onProgress, verifyFile: verifyStoredPdf,
     update: patch => updatePendingExport(pendingKey, patch),
     api: {
       upload: (blob, filename) => uploadIssuedPdf({ blob, filename }),
-      find: query => base44.entities.ProjectAssetExport.filter(query, { limit: 2 }),
+      find: async query => shared
+        ? (await readSharedIssuedDocuments(issued.projectId, issued.versionId)).items
+            .filter(row => Object.entries(query).every(([key, value]) => row[key] === value))
+        : base44.entities.ProjectAssetExport.filter(query, { limit: 2 }),
       create: row => base44.entities.ProjectAssetExport.create(row),
       ...receiptApi,
     },
