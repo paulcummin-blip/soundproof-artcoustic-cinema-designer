@@ -9,6 +9,8 @@
  */
 
 import { base44 } from '@/api/base44Client';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { invokePilotRequest } from '@/components/state/pilotRequestCoordination';
 import { notifyReportSourceStored } from '@/components/proposal/sourceAuthority/reportSourceSignal';
 import { resolveEvidenceWrite, selectCanonicalReportSnapshot } from '@/components/report/reportSnapshotCanonical';
 
@@ -32,10 +34,16 @@ function stableEvidence(value) {
 export async function loadReportSnapshot({ projectId, versionId, reportType, currentFingerprint = null }) {
   if (!projectId || !versionId || !reportType) return null;
 
-  const result = await base44.entities.ReportSnapshot.filter(
-    { project_id: projectId, version_id: versionId, report_type: reportType },
-    { sort: '-generated_at', limit: 50 },
-  );
+  const result = reportType === 'project' && isSharedProject(projectId)
+    ? (await invokePilotRequest(base44, {
+        action: 'read_project_report',
+        project_id: projectId,
+        version_id: versionId,
+      })).data
+    : await base44.entities.ReportSnapshot.filter(
+        { project_id: projectId, version_id: versionId, report_type: reportType },
+        { sort: '-generated_at', limit: 50 },
+      );
   // A filter with options returns a page; tolerate a plain array as well.
   const items = Array.isArray(result) ? result : (result?.items || []);
   // The CANONICAL row for this version and report type: complete evidence first,

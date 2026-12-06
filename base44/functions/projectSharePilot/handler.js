@@ -31,7 +31,7 @@ const ADMIN_CUTOVER = { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8
 // helpers live in shared/sharedProjectAuthority.js (SHARE-02Q1).
 
 const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);
-const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared']);
+const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared', 'read_project_report']);
 const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
 const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS, ...EDITING_ACTIONS]);
 
@@ -353,7 +353,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       ? ['action', 'project_id', 'version_id', 'session', 'fence', 'save_id', 'changes', 'revision', 'correlation_id']
       : body.action === 'activate_controlled_save'
         ? ['action', 'project_id', 'project_revision', 'version_revision']
-        : (body.action === 'open' || body.action === 'read_shared' || body.action === 'controlled_save_status')
+        : (body.action === 'open' || body.action === 'read_shared' || body.action === 'read_project_report' || body.action === 'controlled_save_status')
           ? ['action', 'project_id', 'version_id', 'correlation_id']
           : ['action', 'project_id', 'correlation_id'];
     if (body.version_id !== undefined && (typeof body.version_id !== 'string' || !body.version_id)) return denied();
@@ -782,9 +782,26 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     ctx.stage = 'version_scope';
     const version = await one(entities.ProjectVersion, { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account });
     if (!version) return denied();
+
+    let reportSnapshots;
+    if (action === 'read_project_report') {
+      if (!body.version_id || pair.editable !== true || sharedEditingEnabled !== true) return denied();
+      ctx.stage = 'project_report_read';
+      reportSnapshots = await entities.ReportSnapshot.filter({
+        account_id: pair.owner.account,
+        project_id: pair.projectId,
+        version_id: version.id,
+        report_type: 'project',
+      }, '-generated_at', 50);
+    }
+
     ctx.stage = 'grant_generation_recheck';
     const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
     if (!current) return denied();
+
+    if (action === 'read_project_report') {
+      return reply(200, { items: reportSnapshots });
+    }
 
     if (action === 'open') {
       const summary = await buildSummary(entities, pair, project, version, ownerAccount);
