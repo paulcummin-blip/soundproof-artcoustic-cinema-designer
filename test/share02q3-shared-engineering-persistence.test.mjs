@@ -165,3 +165,20 @@ assert.equal((await run(db, OWNER_S, { entity: 'ProjectAnalysisCache', op: 'filt
 assert.equal((await run(db, OWNER_S, { entity: 'Stage2PlacementCache', op: 'filter', query: {} }, true)).status, 200);
 
 console.log('SHARE-02Q3 tests passed');
+// A rejected create is uncertain. Keep the safe upstream evidence for the
+// operator without disclosing it to the caller or releasing the pending write.
+db = build();
+db.Stage2PlacementCache.create = async () => {
+  throw Object.assign(new Error('private upstream message'), {
+    code: 'RATE_LIMITED',
+    response: { status: 429, headers: { 'retry-after': '5' } },
+  });
+};
+r = await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'f-rejected' }, ...ctl });
+assert.equal(r.status, 409);
+assert.doesNotMatch(JSON.stringify(r.body), /RATE_LIMITED|retry_after|private upstream message/);
+const rejected = db.MonitoredOperation.rows.find((row) => row.current_stage === 'write_rejected');
+assert.equal(rejected?.error_code, 'WRITE_UNCERTAIN');
+assert.match(rejected.diagnostic_summary, /upstream_status=429 upstream_code=RATE_LIMITED retry_after=5 upstream_kind=rate_limit/);
+assert.doesNotMatch(rejected.diagnostic_summary, /private upstream message/);
+assert.ok(db.ProjectSharePilotGrant.rows[0].pending);
