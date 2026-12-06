@@ -250,7 +250,7 @@ Object.assign(fixtureGrant, { active: true, fence: 5, revision: 5, pending: null
   holder: { actor: PAUL, session: 'documents', fence: 5, expiresAt: Date.now() + 60_000 } });
 const record = { ...identity, report_type: 'project', report_schema_version: 1, generated_at: TS,
   source_fingerprints: { engineeringFingerprint: fingerprint },
-  payload: { reportEvidence: completeEvidence({ reportType: 'project', versionId: 'fv1' }) } };
+  payload: { reportEvidence: completeEvidence({ reportType: 'project', versionId: 'fv1', fingerprint }) } };
 record.payload.reportEvidence.identity.project_id = FIXTURE;
 const save = async (request = body) => saveSharedReportSnapshot({
   scope: await resolveDocumentAccess(caller, PAUL_U, request, true), user: PAUL_U, body: { ...request, record },
