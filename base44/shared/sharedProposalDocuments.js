@@ -48,7 +48,7 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
       await requireReportPublication(fresh, fingerprint);
       await requireDocumentContext(fresh, contextRevision);
       if (prior && !prior.id) throw documentError(409, 'The proposal record could not be verified.');
-      return writeSharedDocument({ scope: fresh, user, body, record, previous: prior, entity, type: {} });
+      return writeSharedDocument({ scope: fresh, user, body: { ...body, context_revision: contextRevision }, record, previous: prior, entity, type: {} });
     });
     writes = next.catch(() => {});
     return next;

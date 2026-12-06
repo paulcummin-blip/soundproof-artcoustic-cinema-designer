@@ -30,7 +30,7 @@ export async function sharedReportNarrativeAccess(base44, user, body, write) {
         await requireReportPublication(fresh, selected.source_fingerprints?.engineeringFingerprint);
         await requireDocumentContext(fresh, patch.payload.design_intent.context_revision || body.context_revision);
         return writeSharedReportSnapshot({
-          scope: fresh, user, body, previous: selected,
+          scope: fresh, user, body: { ...body, context_revision: patch.payload.design_intent.context_revision || body.context_revision }, previous: selected,
           record: { payload: { ...selected.payload, design_intent: patch.payload.design_intent } },
         });
       },

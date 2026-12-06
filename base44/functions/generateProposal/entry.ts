@@ -330,7 +330,7 @@ export default async function(req) {
     const savedReportPage = await entities.ReportSnapshot.filter(
       { project_id, version_id: { $in: resolvedVersionIds }, report_type: 'project' },
       { sort: '-generated_at', limit: 50 });
-    const savedReportRows = savedReportPage.items;
+    const savedReportRows = Array.isArray(savedReportPage) ? savedReportPage : savedReportPage.items;
     const savedReportByKey = selectCanonicalReportSnapshotsByKey(
       Array.isArray(savedReportRows) ? savedReportRows : [],
       {
@@ -448,12 +448,15 @@ export default async function(req) {
           { project_id, version_id: versionId },
           { limit: 1 },
         );
-        const contextRecord = (contextPage?.items || [])[0] || null;
+        const contextRows = Array.isArray(contextPage) ? contextPage : contextPage?.items || [];
+        if (sharedAccess && contextRows.length > 1) throw new Error('The saved Design Context is ambiguous.');
+        const contextRecord = contextRows[0] || null;
         sharedAccess?.setContextRevision(contextRevision(contextRecord));
         const contextItems = Array.isArray(contextRecord?.context_items) ? contextRecord.context_items : [];
         const recordedIntent = recordedIntentFromContext(contextItems);
         if (recordedIntent.length > 0) recordedIntentByVersion.set(versionId, recordedIntent);
-      } catch {
+      } catch (error) {
+        if (sharedAccess) throw error;
         // A context that cannot be read is simply no recorded intent: the
         // writer describes the arrangement without inventing a motivation.
       }

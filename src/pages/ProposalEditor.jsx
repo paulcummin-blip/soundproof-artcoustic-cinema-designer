@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readProjectRecord } from '@/components/state/projectReadCache';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate, Navigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -80,6 +82,9 @@ import { useToast } from '@/components/ui/ToastProvider';
 export default function ProposalEditor() {
   const [searchParams] = useSearchParams();
   const proposalId = searchParams.get('proposalId');
+  const sharedProjectId = searchParams.get('projectId');
+  const sharedVersionId = searchParams.get('versionId');
+  const shared = isSharedProject(sharedProjectId) && !!sharedVersionId;
   const navigate = useNavigate();
 
   const [proposal, setProposal] = useState(null);
@@ -204,7 +209,7 @@ export default function ProposalEditor() {
   const loadProjectContext = useCallback(async (proposalRecord) => {
     const [projectResult, brandResult, coverResult, accountResult] = await Promise.allSettled([
       proposalRecord.project_id
-        ? base44.entities.Project.filter({ id: proposalRecord.project_id })
+        ? (shared ? readProjectRecord(proposalRecord.project_id).then(row => [row]) : base44.entities.Project.filter({ id: proposalRecord.project_id }))
         : Promise.resolve([]),
       proposalRecord.account_id
         ? base44.entities.BrandAsset.filter({ account_id: proposalRecord.account_id })
@@ -251,7 +256,7 @@ export default function ProposalEditor() {
       logoUrl: presentation.dealerLogo,
       projectImages,
     });
-  }, []);
+  }, [shared]);
 
   // ── Load proposal + sections by ID ──
   const load = useCallback(async () => {
@@ -261,14 +266,17 @@ export default function ProposalEditor() {
     }
     setLoading(true);
     try {
-      const proposalRecord = await base44.entities.Proposal.get(proposalId);
+      const sharedRecord = shared ? (await base44.functions.invoke('readSharedProposalDocument', {
+        project_id: sharedProjectId, version_id: sharedVersionId, proposal_id: proposalId,
+      })).data : null;
+      const proposalRecord = shared ? sharedRecord?.proposal : await base44.entities.Proposal.get(proposalId);
       setProposal(proposalRecord);
       setLoadError(null);
       setLoadErrorDetail(null);
       if (proposalRecord) {
         setClientBrief(proposalRecord.client_brief || '');
         await loadProjectContext(proposalRecord);
-        const sectionResults = await base44.entities.ProposalSection.filter({
+        const sectionResults = shared ? sharedRecord.sections : await base44.entities.ProposalSection.filter({
           proposal_id: proposalRecord.id,
         });
         // The document's own order authority: the report type's section
@@ -295,7 +303,7 @@ export default function ProposalEditor() {
     } finally {
       setLoading(false);
     }
-  }, [proposalId, loadProjectContext]);
+  }, [proposalId, loadProjectContext, shared, sharedProjectId, sharedVersionId]);
 
   useEffect(() => {
     load();
@@ -336,7 +344,7 @@ export default function ProposalEditor() {
   const editDraftsRef = useRef({});
   const editBaselinesRef = useRef({});
   const archivedRef = useRef(false);
-  archivedRef.current = isArchived(proposal?.status);
+  archivedRef.current = shared || isArchived(proposal?.status);
 
   // Manual edit applies to one section at a time. Selecting another section
   // leaves edit mode and drops the draft, so Cancel semantics stay honest.
@@ -721,7 +729,7 @@ export default function ProposalEditor() {
   };
 
   // ── Archived read-only + restore ──
-  const archived = isArchived(proposal?.status);
+  const archived = shared || isArchived(proposal?.status);
 
   // The sections as the server holds them, re-read after every editorial action, so
   // the body, the stamps and the editorial marker the Undo action reads are the

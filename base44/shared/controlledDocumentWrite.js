@@ -53,6 +53,20 @@ export async function writeSharedDocument({ scope, user, body, record, previous,
   if (admission.status !== 'ok') {
     throw documentError(admission.code === 'RECOVERY_REQUIRED' ? 409 : 403, admission.code);
   }
+  try {
+    const versions = await entities.ProjectVersion.filter({ id: version.id, project_id: project.id,
+      account_id: project.account_id }, '-updated_date', 2);
+    if (versions.length !== 1 || versions[0].published_fingerprint !== version.published_fingerprint
+      || versions[0].updated_date !== version.updated_date) {
+      throw documentError(409, 'The design changed before the document write.');
+    }
+    await requireDocumentContext(scope, body.context_revision);
+  } catch (error) {
+    if ((await settleEngineeringWrite(entities, { ...authority, saveId, definitiveNoop: true })).status !== 'settled') {
+      throw documentError(409, 'Document write admission needs verification.');
+    }
+    throw error;
+  }
   if (previous) {
     const update = await entities[entity].updateMany(
       { ...identity, id: previous.id, updated_date: previous.updated_date }, { $set: row },
