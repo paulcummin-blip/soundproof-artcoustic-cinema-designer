@@ -16,7 +16,7 @@
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-import { ENGINEERING_WRITE, evaluateEngineeringWrite } from './engineeringWriteOutcome.mjs';
+import { DOCUMENT_WRITE, ENGINEERING_WRITE, evaluateEngineeringWrite } from './engineeringWriteOutcome.mjs';
 
 export async function establishOutcome(pending, { readVersion, readProject, readCache, readEngineeringRecords, now = Date.now }) {
   const writes = pending?.plan?.writes;
@@ -26,7 +26,7 @@ export async function establishOutcome(pending, { readVersion, readProject, read
   for (const write of writes) {
     // SHARE-02Q4A: an admitted engineering cache write is landed only when its
     // exact scoped fields (by digest) are verifiably present in the stored record.
-    if (write.entity === ENGINEERING_WRITE) {
+    if (write.entity === ENGINEERING_WRITE || write.entity === DOCUMENT_WRITE) {
       states.push(await evaluateEngineeringWrite(write, { readEngineeringRecords, operationId: pending.id }));
       continue;
     }

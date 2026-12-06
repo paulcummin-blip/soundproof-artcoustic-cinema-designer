@@ -6,6 +6,7 @@
 // records prove nothing (an in-flight request may still commit), so anything not
 // verifiably present is 'uncertain' and editing stays protected.
 
+export const DOCUMENT_WRITE = 'ControlledReportSnapshotWrite';
 export const ENGINEERING_WRITE = 'EngineeringCacheWrite';
 export const ENGINEERING_WRITE_ENTITIES = ['ProjectAnalysisCache', 'Stage1PlacementCache', 'Stage2PlacementCache', 'OptimiserRunHistory'];
 
@@ -33,8 +34,13 @@ export const readPath = (record, path) => String(path).split('.').reduce((o, k) 
 export const pickPaths = (record, paths) => Object.fromEntries(paths.map((p) => [p, readPath(record, p)]));
 
 export async function evaluateEngineeringWrite(write, readers) {
-  if (typeof readers?.readEngineeringRecords !== 'function' || !ENGINEERING_WRITE_ENTITIES.includes(write?.cacheEntity)) return 'uncertain';
-  const scope = { project_id: write.projectId, version_id: write.versionId };
+  const document = write?.entity === DOCUMENT_WRITE;
+  const allowed = document ? write.cacheEntity === 'ReportSnapshot' && !!write.accountId && readers.operationId
+    : ENGINEERING_WRITE_ENTITIES.includes(write?.cacheEntity);
+  if (typeof readers?.readEngineeringRecords !== 'function' || !allowed) return 'uncertain';
+  const scope = { project_id: write.projectId, version_id: write.versionId, ...(document && {
+    account_id: write.accountId, report_type: 'project', document_operation_id: readers.operationId,
+  }) };
   if (write.op === 'delete_many') {
     const ids = Array.isArray(write.ids) ? write.ids : [];
     const left = (await readers.readEngineeringRecords(write.cacheEntity, { ...scope, id: { $in: ids } })) || [];
@@ -47,6 +53,7 @@ export async function evaluateEngineeringWrite(write, readers) {
     // SHARE-02R2: a write that stamped its operation id is landed only by a row
     // carrying that same id; another operation's identical content is not proof.
     if (write.stamped === true && readers.operationId && row.cache_op_id !== readers.operationId) continue;
+    if (document && (row.account_id !== write.accountId || row.report_type !== 'project' || row.document_operation_id !== readers.operationId)) continue;
     if (await digestOf(fieldsOf(row)) === write.digest) return 'landed';
   }
   return 'uncertain';

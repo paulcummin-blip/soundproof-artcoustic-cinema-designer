@@ -34,5 +34,5 @@ export async function resolveDesignContextAccess(base44, user, { projectId, vers
     if (pending) return { status: 409, error: 'Wait for the current save to settle before saving Design Context.' };
   }
 
-  return { project: shared.project, version: shared.version, entities: service, viaShared: true };
+  return { project: shared.project, version: shared.version, entities: service, viaShared: true, shared };
 }
