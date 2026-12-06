@@ -25,6 +25,7 @@ import { compareScreeningResults } from "../stage1/stage1Screening";
 import { finalistKey, verifiedFinalist } from "../stage1/stage1FinalistEvidence";
 import { getFamilyDisplayMetadata } from "../stage1/stage1FamilyRegistry";
 import { buildRecommendationVerdict, markPreferredPractical } from "./stage1RecommendationVerdict";
+import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualification";
 
 const QUANTITY_BUCKETS = [
   { quantity: 1, key: "one_sub_result" },
@@ -167,6 +168,11 @@ function buildStage1Option(finalist, quantity, placementKind, fingerprint, conte
     fingerprint, evidenceKey: key, ready,
     screening: ready ? formatScreeningMetrics(finalist.screening) : null,
     responseEvidence: ready ? finalist.responseEvidence : null,
+    // 20–120 Hz qualified response of THIS finalist, only when keyed to it.
+    qualificationCurves: ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
+      ? finalist.qualification.curves || null : null,
+    qualificationFailures: ready && finalist.qualification?.key === key
+      ? (finalist.qualification.failures || []).map((f) => ({ parameter: f.parameter, group: f.group, hz: f.hz })) : [],
     placementKind,
     // ADI-03: qualification verdict. A side-wall alternative (result = null)
     // is comparative evidence only and carries no verdict.

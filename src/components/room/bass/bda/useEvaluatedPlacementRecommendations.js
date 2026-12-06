@@ -67,7 +67,7 @@ import {
 } from "../stage1/stage1PlacementStore";
 import { buildStage1Recommendations } from "./stage1RecommendationSelection";
 import {
-  buildStage1PreviewFromEvidence,
+  buildStage1PreviewFromQualification,
   normalisePreviewsForDisplay,
 } from "./stage1ResponseRecovery";
 
@@ -336,7 +336,9 @@ export function useEvaluatedPlacementRecommendations({
   const two = useStage1ResponseRepair(stage1Options[1], projectId, versionId, context);
   const four = useStage1ResponseRepair(stage1Options[2], projectId, versionId, context);
   const stage1Previews = useMemo(() => {
-    const raw = stage1Options.map(option => buildStage1PreviewFromEvidence(option, seatingPositions));
+    // The graph shows the finalist's qualified 20–120 Hz evidence (no fallback
+    // to the 20–80 Hz screening curves).
+    const raw = stage1Options.map(option => buildStage1PreviewFromQualification(option));
     return { ...normalisePreviewsForDisplay(raw), repairs: { 1: one, 2: two, 4: four } };
   }, [stage1Options, seatingPositions, one, two, four]);
 

@@ -117,6 +117,34 @@ export function buildStage1PreviewFromEvidence(option, seatingPositions) {
 }
 
 /**
+ * Build the card preview from the finalist's QUALIFIED 20–120 Hz response
+ * (the same evidence that decided its verdict). Never falls back to the
+ * 20–80 Hz screening curves and never extrapolates: no evidence, no graph.
+ */
+export function buildStage1PreviewFromQualification(option) {
+  const c = option?.qualificationCurves;
+  if (!option?.ready || !c || !Array.isArray(c.frequencies) || c.frequencies.length < 3 ||
+      !Array.isArray(c.rsp) || c.rsp.length !== c.frequencies.length) return null;
+  const toCurve = (spl) => c.frequencies.map((frequency, i) => ({ frequency, spl: Number(spl[i]) }));
+  const seats = (c.seats || []).filter((s) => Array.isArray(s.spl) && s.spl.length === c.frequencies.length);
+  const group = (name) => seats.filter((s) => s.priority === name).map((s) => toCurve(s.spl));
+  const primary = group("primary");
+  const secondary = group("secondary");
+  return {
+    evidenceKey: option.evidenceKey,
+    rspCurve: toCurve(c.rsp),
+    primaryAverage: averageCurves(primary),
+    primaryBand: envelopeCurves(primary),
+    secondaryBand: envelopeCurves(secondary),
+    primaryCount: primary.length,
+    secondaryCount: secondary.length,
+    frequencies: c.frequencies,
+    markers: (option.qualificationFailures || []).filter((f) => Number.isFinite(f.hz))
+      .map((f) => ({ hz: f.hz, parameter: f.parameter, group: f.group })),
+  };
+}
+
+/**
  * Normalise a set of preview curves to a common reference for honest visual
  * comparison. Each curve set is shifted so its RSP curve's mean (in the
  * display band) is 0 dB. The raw curve shapes are preserved — no flattening,
@@ -149,6 +177,10 @@ export function normalisePreviewsForDisplay(rawPreviews) {
         min: shift(preview.primaryBand?.min),
         max: shift(preview.primaryBand?.max),
       },
+      secondaryBand: preview.secondaryBand
+        ? { min: shift(preview.secondaryBand.min), max: shift(preview.secondaryBand.max) }
+        : undefined,
+      markers: preview.markers,
       primaryCount: preview.primaryCount,
       secondaryCount: preview.secondaryCount,
       frequencies: preview.frequencies,
@@ -159,7 +191,8 @@ export function normalisePreviewsForDisplay(rawPreviews) {
   let yMin = Infinity;
   let yMax = -Infinity;
   for (const p of previews) {
-    for (const curve of [p.rspCurve, p.primaryAverage, p.primaryBand?.min, p.primaryBand?.max]) {
+    for (const curve of [p.rspCurve, p.primaryAverage, p.primaryBand?.min, p.primaryBand?.max,
+      p.secondaryBand?.min, p.secondaryBand?.max]) {
       for (const point of (curve || [])) {
         if (Number.isFinite(point.spl)) {
           yMin = Math.min(yMin, point.spl);

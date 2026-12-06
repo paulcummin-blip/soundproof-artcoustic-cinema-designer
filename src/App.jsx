@@ -200,7 +200,8 @@ function App() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
-        <Router>
+        {/* Commit navigation promptly so a departing designer cannot retain its route during background renders. */}
+        <Router unstable_useTransitions={false}>
           <NavigationTracker />
           <ExperienceContext />
           <ProjectHydrationProvider>

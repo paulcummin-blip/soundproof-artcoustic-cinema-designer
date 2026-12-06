@@ -36,6 +36,9 @@ import { formatWholeNumberDb, roundDbValue } from "@/components/utils/splDisplay
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
+import Stage1QualificationRows from "./Stage1QualificationRows";
+import Stage1CriteriaNote from "./Stage1CriteriaNote";
+import { floorDb, UNABLE_TEXT } from "./stage1QualificationDisplay";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
 
@@ -120,8 +123,16 @@ function MetricRow({ label, value, hint }) {
   );
 }
 
+// Screening spreads follow the same whole-dB, rounded-down convention as the
+// qualification rows; unavailable evidence reads "Unable to assess".
 function formatDb(value) {
-  return formatWholeNumberDb(value, { fallback: "NOT CALCULATED" });
+  const whole = floorDb(value);
+  return whole === null ? UNABLE_TEXT : `${whole} dB`;
+}
+
+function formatScreeningDepression(depression) {
+  const text = formatDepression(depression);
+  return text === "NOT CALCULATED" ? UNABLE_TEXT : text;
 }
 
 export function formatDepression(depression) {
@@ -141,7 +152,7 @@ function screeningRows(screening) {
     <MetricRow
       key="rspdep"
       label="Deepest RSP depression"
-      value={formatDepression(rspDep)}
+      value={formatScreeningDepression(rspDep)}
       hint="Stage 1 screening: actual deepest RSP depression in the 20–80 Hz band (same metric as the ≥8 dB broad-depression detector, shown at any depth)"
     />,
   );
@@ -151,7 +162,7 @@ function screeningRows(screening) {
     <MetricRow
       key="pridep"
       label="Deepest Primary depression"
-      value={formatDepression(priDep)}
+      value={formatScreeningDepression(priDep)}
       hint="Stage 1 screening: actual deepest depression across primary seats in the 20–80 Hz band (same metric as the ≥8 dB broad-depression detector, shown at any depth)"
     />,
   );
@@ -232,7 +243,7 @@ function Stage1Card({
     );
   }
   return (
-    <div className={`flex flex-col rounded-lg border p-3 transition-all ${
+    <div className={`flex h-full flex-col rounded-lg border p-3 transition-all ${
       isSelected || isApplied
         ? "border-2 border-[#213428] bg-[#F3F1EC]"
         : "border border-[#D9D5CE] bg-white hover:border-[#BFB9AE]"
@@ -263,9 +274,19 @@ function Stage1Card({
           yMax={responseYMax}
         />
       </div>
-      <div className="mt-2 space-y-0.5">
-        {option.ready ? screeningRows(option.screening) : <MetricRow label="Acoustic evidence" value="NOT CALCULATED" />}
+      <div className="mt-2">
+        {option.ready
+          ? <Stage1QualificationRows recommendation={option.recommendation} />
+          : <MetricRow label="Acoustic evidence" value={UNABLE_TEXT} />}
       </div>
+      {option.ready && (
+        <details className="mt-2 text-[10px]" data-stage1-screening-context="true">
+          <summary className="cursor-pointer text-[9px] font-semibold uppercase tracking-[0.06em] text-[#8A7B6A]">
+            Screening context · 20–80 Hz
+          </summary>
+          <div className="mt-1 space-y-0.5">{screeningRows(option.screening)}</div>
+        </details>
+      )}
       <div className="mt-auto pt-2.5 flex items-center gap-2">
         {isSelected && !isApplied ? (
           <>
@@ -495,11 +516,7 @@ export default function Stage1LayoutCards({
         <p className="text-[11px] text-[#625143]">No wall arrangements discovered for this room. Manual placement remains available.</p>
       )}
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
-      {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
-        <p className="text-[11px] leading-relaxed text-[#8B8378]" data-stage1-guidance-note="true">
-          Stage 1 identifies the most promising subwoofer arrangements based on predicted acoustic performance. Final performance will depend on the selected subwoofers and their installed positions. The full bass calculation provides a more detailed, product-specific assessment.
-        </p>
-      )}
+      {!discovering && !waiting && !orderedOptions.every((o) => !o) && <Stage1CriteriaNote />}
     </div>
   );
 }
