@@ -20,11 +20,12 @@ export async function resolveDocumentAccess(base44, user, body, write = false) {
 }
 
 export async function requireDocumentContext(scope, expected) {
-  if (expected == null) return;
   const record = await readContextRecord(scope.entities, scope.project.id, scope.version.id, scope.project.account_id);
-  if (contextRevision(record) !== expected) {
+  const revision = contextRevision(record);
+  if (expected != null && revision !== expected) {
     throw documentError(409, 'The saved Design Context changed. Review it before generating again.');
   }
+  return revision;
 }
 
 // The admission is recorded on the same grant that protects design and engineering
@@ -64,7 +65,7 @@ export async function writeSharedDocument({ scope, user, body, record, previous,
       || versions[0].updated_date !== version.updated_date) {
       throw documentError(409, 'The design changed before the document write.');
     }
-    await requireDocumentContext(scope, body.context_revision);
+    if (body.context_revision != null) await requireDocumentContext(scope, body.context_revision);
     if (!previous && entity === 'ReportSnapshot') {
       const reports = await entities.ReportSnapshot.filter(identity, { limit: 50 });
       const rows = Array.isArray(reports) ? reports : reports?.items;

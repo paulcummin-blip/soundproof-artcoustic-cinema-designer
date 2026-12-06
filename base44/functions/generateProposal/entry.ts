@@ -451,7 +451,7 @@ export default async function(req) {
         const contextRows = Array.isArray(contextPage) ? contextPage : contextPage?.items || [];
         if (sharedAccess && contextRows.length > 1) throw new Error('The saved Design Context is ambiguous.');
         const contextRecord = contextRows[0] || null;
-        sharedAccess?.setContextRevision(contextRevision(contextRecord));
+        sharedAccess?.confirmContextRevision(contextRevision(contextRecord));
         const contextItems = Array.isArray(contextRecord?.context_items) ? contextRecord.context_items : [];
         const recordedIntent = recordedIntentFromContext(contextItems);
         if (recordedIntent.length > 0) recordedIntentByVersion.set(versionId, recordedIntent);

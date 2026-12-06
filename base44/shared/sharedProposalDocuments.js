@@ -1,4 +1,5 @@
 import { documentError, requireDocumentContext, resolveDocumentAccess, writeSharedDocument } from './controlledDocumentWrite.js';
+import { selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
 import { requireReportPublication } from './saveSharedReportSnapshot.js';
 
 const items = result => Array.isArray(result) ? result : result?.items || [];
@@ -39,8 +40,13 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
     throw documentError(409, 'Create the current Technical Report and Speaker Design before generating a proposal.');
   }
 
+  const reports = items(await entities.ReportSnapshot.filter({}, { limit: 50 }));
+  const report = selectCanonicalReportSnapshot(reports, { reportType: 'project', currentFingerprint: fingerprint });
+  if (!report || report.source_fingerprints?.engineeringFingerprint !== fingerprint) {
+    throw documentError(409, 'The current Technical Report snapshot could not be verified.');
+  }
   const proposalIds = new Set();
-  let contextRevision;
+  let contextRevision = await requireDocumentContext(scope, report.context_revision ?? report.payload?.design_intent?.context_revision);
   let writes = Promise.resolve();
   function save(entity, record, prior = null) {
     const next = writes.then(async () => {
@@ -63,7 +69,9 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
     return save(entity, patch, rows[0]);
   }
   return {
-    setContextRevision: value => { contextRevision = value; },
+    confirmContextRevision: value => {
+      if (value !== contextRevision) throw documentError(409, 'Design Context changed before proposal generation.');
+    },
     entities: {
       ...entities,
       Proposal: {

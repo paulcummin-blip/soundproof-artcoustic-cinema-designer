@@ -1,7 +1,7 @@
 // Private-file receipts for the EXISTING report operation. No new file store,
 // document authority or expiry-based lock takeover. A lost storage receipt is
 // explicitly uncertain; it is never permission to upload again.
-import { resolveDocumentAccess, writeSharedIssuedDocument } from './controlledDocumentWrite.js';
+import { requireDocumentContext, resolveDocumentAccess, writeSharedIssuedDocument } from './controlledDocumentWrite.js';
 import { requireReportPublication } from './saveSharedReportSnapshot.js';
 import { reconcileReportRecord } from './reportRecordRecovery.js';
 
@@ -61,13 +61,16 @@ export async function handleReportUpload({ service, caller, user, body, file = n
         const fresh = await resolveDocumentAccess(caller, user, documentBody, true);
         const fingerprint = row.source_fingerprints?.engineeringFingerprint;
         await requireReportPublication(fresh, fingerprint);
+        let revision = null;
         if (type === 'project') {
           const snapshots = rows(await service.entities.ReportSnapshot.filter({ ...identity, id: row.source_record_id, report_type: 'project' }, '-created_date', 2));
           if (snapshots.length !== 1 || snapshots[0].source_fingerprints?.engineeringFingerprint !== fingerprint) {
             throw fail('REPORT_SOURCE_MISMATCH', 422);
           }
+          revision = await requireDocumentContext(fresh, snapshots[0].context_revision
+            ?? snapshots[0].payload?.design_intent?.context_revision);
         }
-        return writeSharedIssuedDocument({ scope: fresh, user, body: documentBody, record: row });
+        return writeSharedIssuedDocument({ scope: fresh, user, body: { ...documentBody, context_revision: revision }, record: row });
       },
     } } };
     return reconcileReportRecord({ operations, operation, caller: assetCaller, body, receipt, now, documentType: type });

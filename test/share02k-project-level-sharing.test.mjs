@@ -293,6 +293,7 @@ try {
   await assert.rejects(save({ ...body, version_id: 'fv2' }), error => [400, 404].includes(error.status));
   const snapshot = await save();
   assert.equal(snapshot.account_id, CR);
+  assert.equal(snapshot.context_revision, body.context_revision);
   assert.equal(snapshot.payload.reportEvidence.identity.source_fingerprint, fingerprint);
   assert.equal(fixtureGrant.pending, null);
   const narrative = await sharedReportNarrativeAccess(caller, PAUL_U, body, true);
@@ -336,7 +337,7 @@ try {
   }
   assert.equal(uploads.size, 2);
   const generation = await sharedProposalGenerationAccess(caller, PAUL_U, body);
-  generation.setContextRevision(body.context_revision);
+  generation.confirmContextRevision(body.context_revision);
   const proposal = await generation.entities.Proposal.create({ status: 'generating' });
   const [section] = await generation.entities.ProposalSection.bulkCreate([{ proposal_id: proposal.id, body: '' }]);
   await generation.entities.ProposalSection.update(section.id, { body: 'Validated client copy' });

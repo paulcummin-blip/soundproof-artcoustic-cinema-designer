@@ -26,6 +26,7 @@
       ],
       "description": "Which report this snapshot is. One saved report per project version and report type. 'project' = the consolidated Project Report (the client-facing engineering document; this is the type the Project Report route writes). 'visual' = legacy Visual Report identity, retained so reports saved under it remain readable history; it is no longer written. 'technical' = Technical Report. 'system_design_summary' = System Design Summary."
     },
+    "context_revision": { "type": "string", "description": "Confirmed Design Context revision used to generate this report." },
     "report_schema_version": {
       "type": "integer",
       "default": 1,

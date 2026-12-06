@@ -32,7 +32,7 @@ export async function saveSharedReportSnapshot({ scope, user, body }) {
   }
   const fingerprint = input.source_fingerprints?.engineeringFingerprint;
   await requireReportPublication(scope, fingerprint);
-  await requireDocumentContext(scope, body.context_revision);
+  const revision = await requireDocumentContext(scope, body.context_revision);
   const result = await entities.ReportSnapshot.filter({
     account_id: project.account_id, project_id: project.id, version_id: version.id, report_type: 'project',
   }, { sort: '-generated_at', limit: 50 });
@@ -56,10 +56,11 @@ export async function saveSharedReportSnapshot({ scope, user, body }) {
   const generationKeys = ['generated_at', 'generated_by', 'status', 'status_reason', 'status_updated_at'];
   const generation = Object.fromEntries(generationKeys.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
   return writeSharedReportSnapshot({
-    scope, user, body, previous,
+    scope, user, body: { ...body, context_revision: revision }, previous,
     record: {
       ...generation,
       report_schema_version: 1,
+      context_revision: revision,
       source_fingerprints: input.source_fingerprints,
       payload: { ...input.payload, design_intent: previous?.payload?.design_intent ?? null },
     },
