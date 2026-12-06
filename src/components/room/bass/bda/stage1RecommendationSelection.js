@@ -24,6 +24,7 @@
 import { compareScreeningResults } from "../stage1/stage1Screening";
 import { finalistKey, verifiedFinalist } from "../stage1/stage1FinalistEvidence";
 import { getFamilyDisplayMetadata } from "../stage1/stage1FamilyRegistry";
+import { buildRecommendationVerdict, markPreferredPractical } from "./stage1RecommendationVerdict";
 
 const QUANTITY_BUCKETS = [
   { quantity: 1, key: "one_sub_result" },
@@ -147,7 +148,7 @@ function formatScreeningMetrics(screening) {
  * Build a compact Stage 1 recommendation option from a finalist.
  * @private
  */
-function buildStage1Option(finalist, quantity, placementKind, fingerprint, context) {
+function buildStage1Option(finalist, quantity, placementKind, fingerprint, context, result = null) {
   if (!finalist) return null;
   const key = finalistKey(finalist, quantity, fingerprint);
   if (!key || !context?.roomDims) return null;
@@ -167,6 +168,9 @@ function buildStage1Option(finalist, quantity, placementKind, fingerprint, conte
     screening: ready ? formatScreeningMetrics(finalist.screening) : null,
     responseEvidence: ready ? finalist.responseEvidence : null,
     placementKind,
+    // ADI-03: qualification verdict. A side-wall alternative (result = null)
+    // is comparative evidence only and carries no verdict.
+    recommendation: result ? buildRecommendationVerdict(result, finalist, key, ready) : null,
     isStage1: true,
   };
 }
@@ -195,7 +199,7 @@ export function buildStage1Recommendations(stage1State, context) {
     const result = stage1State[bucket.key];
     const finalists = Array.isArray(result?.finalists) ? result.finalists : [];
     const chosen = recommendationTarget(result);
-    const option = buildStage1Option(chosen, bucket.quantity, "practical", runFingerprint, context);
+    const option = buildStage1Option(chosen, bucket.quantity, "practical", runFingerprint, context, result);
     if (option) {
       const alternative = finalists.filter(isSideWallArrangement)
         .filter(f => verifiedFinalist(f, bucket.quantity, runFingerprint, context.seatingPositions))
@@ -205,6 +209,7 @@ export function buildStage1Recommendations(stage1State, context) {
     options.push(option);
   }
 
+  markPreferredPractical(options);
   return options;
 }
 export function recommendationTarget(result) {

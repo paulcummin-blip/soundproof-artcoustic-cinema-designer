@@ -35,6 +35,7 @@ import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecomm
 import { formatWholeNumberDb, roundDbValue } from "@/components/utils/splDisplayFormatter";
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
+import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
 
@@ -247,6 +248,7 @@ function Stage1Card({
           <span className="rounded-full bg-[#213428] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">Applied</span>
         )}
       </div>
+      <Stage1RecommendationStatus recommendation={option.recommendation} />
       <div className="mt-1.5">
         <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
       </div>

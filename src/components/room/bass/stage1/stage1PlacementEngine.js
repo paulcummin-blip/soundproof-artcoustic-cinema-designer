@@ -21,7 +21,7 @@ import {
   STAGE1_REFINEMENT_SIDE_WALL_SUB_CAP,
 } from "./stage1Constants";
 import { generateStage1Candidates, generateFineCandidates } from "./stage1CandidateGenerator";
-import { verifiedFinalist } from "./stage1FinalistEvidence";
+import { verifiedFinalist, finalistKey } from "./stage1FinalistEvidence";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { compareScreeningResults } from "./stage1Screening";
 import { FAMILY_IDS } from "./stage1FamilyRegistry";
@@ -30,6 +30,7 @@ import { validateAProhibition } from "./stage1GeometryValidator";
 import { runBoundedConfirmations } from "../improveBassV2/runBoundedConfirmations.js";
 import { isWallReferencePoint, COORDINATE_SPACE } from "../stage2/installableWallCentreAuthority";
 import { dedupeByPhysicalArrangement } from "./stage1PhysicalArrangementFingerprint";
+import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 
 const round = (v, d = 3) => Number(Number(v || 0).toFixed(d));
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -405,6 +406,8 @@ export async function runStage1SearchForQuantity({
     // Compact 20–80 Hz response evidence shared by the preview graph and the
     // displayed metrics. Null for finalists without a refinement pass.
     responseEvidence: f.responseEvidence || null,
+    // ADI-03 provisional acoustic qualification (compact, keyed to the evidence).
+    qualification: f.qualification || null,
     searchTier: f.searchTier,
     symmetryState: f.symmetryState,
     seedDisplacement: f.seedDisplacement,
@@ -415,9 +418,16 @@ export async function runStage1SearchForQuantity({
   const fingerprint = computeStage1Fingerprint({roomDims, rspPosition, seatingPositions, physicsOptions});
   const practical = refinementResults.filter(f => isFrontRearArrangement(f) &&
     verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareScreeningResults);
-  const target = practical[0] || refinementPool.find(isFrontRearArrangement);
+  // ADI-03: the first practical candidate that QUALIFIES is recommended; a
+  // failing top-ranked candidate continues to the next. When none qualifies the
+  // best-ranked practical candidate is still pinned so its plan and curve stay
+  // visible, but the quantity is reported Not Recommended / Unable to Assess.
+  const qualified = selectQualifiedCandidate(practical, f => finalistKey(f, quantity, fingerprint));
+  const target = qualified.target || practical[0] || refinementPool.find(isFrontRearArrangement);
   const retained = finalists.some(f => f.id === target?.id);
   return {
+    recommendationStatus: qualified.status,
+    qualificationSummary: { ...qualified.counts, criteriaVersion: QUALIFICATION_CRITERIA_VERSION },
     recommendationId: target?.id ?? null,
     recommendationFinalist: target && !retained ? compact(target) : null,
     quantity,

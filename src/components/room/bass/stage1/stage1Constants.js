@@ -14,7 +14,7 @@
 // detector (fractional-octave smoothing and reference windows, interpolated
 // bandwidth crossings). Cached v4 results are rejected once because the
 // screening metrics and response evidence are materially different.
-export const STAGE1_PLACEMENT_ALGORITHM_VERSION = "stage1-placement-v5-refined-screening";
+export const STAGE1_PLACEMENT_ALGORITHM_VERSION = "stage1-placement-v6-qualified-recommendation";
 // v3: the three-source family set was added, so a cached Stage 1 result written
 // under v2 has no three_sub_result and is not a current family policy.
 export const STAGE1_FAMILY_POLICY_VERSION = "stage1-family-policy-v3-three-source";

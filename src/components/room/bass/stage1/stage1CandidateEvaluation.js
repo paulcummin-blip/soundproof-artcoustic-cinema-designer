@@ -27,6 +27,7 @@ import {
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { finalistKey } from "./stage1FinalistEvidence";
 import { screenCandidate } from "./stage1Screening";
+import { qualifyStage1Response } from "./stage1AcousticQualification";
 
 /**
  * Build the engine options for Stage 1 screening (wider mode range than the
@@ -131,6 +132,14 @@ export function evaluateCandidate(candidate, context, options = {}) {
     const key = finalistKey(candidate, sources.length, context.fingerprint);
     result.screening = { ...screening, key };
     result.responseEvidence = { ...buildResponseEvidence(transfer), key, ppo: pointsPerOctave };
+    // ADI-03: qualify from the FULL refined response (15–200 Hz), not the
+    // 20–80 Hz preview retained above. Compact record only.
+    result.qualification = qualifyStage1Response({
+      rspCurve: transfer.rspCurve,
+      seatCurves: transfer.seatCurves,
+      seatingPositions,
+      key,
+    });
   }
   return result;
 }
