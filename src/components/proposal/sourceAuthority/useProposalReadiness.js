@@ -1,3 +1,6 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedDocumentDesign, readSharedIssuedDocuments } from '@/components/library/issuedDocument/sharedIssuedDocuments';
+import { readSharedProjectReportRows } from '@/components/report/sharedProjectReportRead';
 /**
  * useProposalReadiness
  * --------------------
@@ -190,12 +193,22 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
 
     (async () => {
       try {
+        const shared = isSharedProject(projectId);
+        const sharedDesigns = shared ? await Promise.all(ids.map(async (versionId) => {
+          const [{ project, version }, documents, snapshots] = await Promise.all([
+            readSharedDocumentDesign(projectId, versionId),
+            readSharedIssuedDocuments(projectId, versionId),
+            readSharedProjectReportRows(projectId, versionId),
+          ]);
+          return { project, version: { ...version, published_fingerprint: documents.published_fingerprint },
+            documents: documents.items, snapshots };
+        })) : [];
         const [projectRecords, versionRecords, snapshotPage, durableReads, cacheRecords, speakerDesignPage] = await Promise.all([
           // The project's own active-version pointer is the first authority the
           // shared canonical selection rule reads.
-          runReadinessRead('project details', () => base44.entities.Project.filter({ id: projectId })),
-          runReadinessRead('design versions', () => base44.entities.ProjectVersion.filter({ project_id: projectId })),
-          runReadinessRead('Project Report snapshot', () => base44.entities.ReportSnapshot.filter(
+          shared ? sharedDesigns.map(entry => entry.project) : runReadinessRead('project details', () => base44.entities.Project.filter({ id: projectId })),
+          shared ? sharedDesigns.map(entry => entry.version) : runReadinessRead('design versions', () => base44.entities.ProjectVersion.filter({ project_id: projectId })),
+          shared ? sharedDesigns.flatMap(entry => entry.snapshots) : runReadinessRead('Project Report snapshot', () => base44.entities.ReportSnapshot.filter(
             { project_id: projectId, version_id: { $in: ids } },
             { sort: '-generated_at', limit: 200 },
           )),
@@ -210,7 +223,7 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
           // Project Report export already writes to Project Library beside the
           // report. Read from the records that exist: no second store is created
           // and reading exports nothing.
-          runReadinessRead('Speaker Design export', () => base44.entities.ProjectAssetExport.filter(
+          shared ? sharedDesigns.flatMap(entry => entry.documents).filter(row => row.document_type === 'speaker_design') : runReadinessRead('Speaker Design export', () => base44.entities.ProjectAssetExport.filter(
             { project_id: projectId, document_type: 'speaker_design', version_id: { $in: ids } },
             { sort: '-exported_at', limit: 200 },
           )),

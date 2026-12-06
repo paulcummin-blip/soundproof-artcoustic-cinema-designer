@@ -1,3 +1,4 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { base44 } from '@/api/base44Client';
 
 // Every selected version is read through the server's strict saved-report reader.
@@ -19,6 +20,7 @@ export async function buildSelectedVersionSnapshots({
   const ids = (versionIds || []).filter(Boolean);
   if (!projectId || !ids.length) return [];
   const response = await base44.functions.invoke('readProposalReportEvidence', {
+    shared: isSharedProject(projectId),
     project_id: projectId, version_ids: ids,
   });
   if (response.data?.error) throw new Error(response.data.error);

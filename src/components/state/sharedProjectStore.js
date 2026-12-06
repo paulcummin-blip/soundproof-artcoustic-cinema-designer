@@ -147,7 +147,7 @@ export function isSharedProject(projectId) {
 function sharedReportRequest(projectId) {
   if (!PILOT_PROJECT_IDS.has(projectId) || typeof window === "undefined") return null;
   const { pathname, search } = window.location;
-  if (!/^\/RP22(?:Client)?Report\/?$/i.test(pathname)) return null;
+  if (!/^\/(?:RP22(?:Client)?Report|ProposalCentre|ProposalEditor)\/?$/i.test(pathname)) return null;
   const params = new URLSearchParams(search);
   if (params.get("shared") !== "1" || params.get("projectId") !== projectId) return null;
   const versionId = params.get("versionId");

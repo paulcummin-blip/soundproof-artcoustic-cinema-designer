@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedDocumentDesign } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 import { useState, useEffect, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { runReadinessRead } from '@/components/proposal/sourceAuthority/proposalReadDeadline';
@@ -38,7 +40,10 @@ export default function useCanonicalProjectVersions(projectId) {
 
     (async () => {
       try {
-        const [versionRecords, projectRecords] = await Promise.all([
+        const shared = isSharedProject(projectId)
+          ? await readSharedDocumentDesign(projectId, new URLSearchParams(window.location.search).get('versionId'))
+          : null;
+        const [versionRecords, projectRecords] = shared ? [[shared.version], [shared.project]] : await Promise.all([
           runReadinessRead('design versions', () => base44.entities.ProjectVersion.filter({ project_id: projectId })),
           runReadinessRead('project details', () => base44.entities.Project.filter({ id: projectId })),
         ]);

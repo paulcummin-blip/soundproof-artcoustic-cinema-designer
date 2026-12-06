@@ -1,3 +1,6 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
+import { readProjectRecord } from '@/components/state/projectReadCache';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -76,7 +79,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const [restoredDraft] = useState(() => (regenerateFrom || !initialProjectId ? null : readWizardDraft({ projectId: initialProjectId, versionId: initialVersionId })));
   const [step, setStep] = useState(regenerateFrom ? 2 : (restoredDraft?.step ?? (initialVersionId ? 2 : 0)));
   const [selectedProjectId, setSelectedProjectId] = useState(regenerateFrom?.project_id || restoredDraft?.projectId || initialProjectId || null);
-  const [proposalType, setProposalType] = useState(regenerateFrom?.proposal_type || restoredDraft?.proposalType || (initialVersionId ? 'system_summary' : null));
+  const [proposalType, setProposalType] = useState(regenerateFrom?.proposal_type || restoredDraft?.proposalType || (initialVersionId ? (isSharedProject(initialProjectId) ? 'single' : 'system_summary') : null));
   const [selectedVersionIds, setSelectedVersionIds] = useState(() => {
     if (!regenerateFrom) {
       return Array.isArray(restoredDraft?.selectedVersionIds)
@@ -93,7 +96,9 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   useEffect(() => {
     let cancelled = false;
     setProjectIdentity(null);
-    if (selectedProjectId) base44.entities.Project.filter({ id: selectedProjectId }).then((page) => {
+    if (selectedProjectId) (isSharedProject(selectedProjectId)
+      ? readProjectRecord(selectedProjectId).then(row => [row].filter(Boolean))
+      : base44.entities.Project.filter({ id: selectedProjectId })).then((page) => {
       const rows = Array.isArray(page) ? page : (page?.items || []);
       if (!cancelled) setProjectIdentity(rows.find((row) => row.id === selectedProjectId) || null);
     }).catch(() => { if (!cancelled) setProjectIdentity(null); });
@@ -572,7 +577,9 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         // A regeneration creates a NEW linked revision. The original proposal is
         // never modified.
         parent_proposal_id: parentProposalId,
-        account_id: accountId,
+        ...(isSharedProject(selectedProjectId)
+          ? { shared: true, ...documentEditingFields(selectedProjectId) }
+          : { account_id: accountId }),
         narrative_goal: 'luxury_cinema',
         client_brief: clientBrief,
         // The designer's own answers to ADI's clarification questions. They are

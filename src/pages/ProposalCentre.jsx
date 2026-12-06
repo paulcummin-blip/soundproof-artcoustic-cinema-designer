@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -58,6 +60,8 @@ export default function ProposalCentre() {
   // never silently resumed.
   const [showWizard, setShowWizard] = useState(() => isCreateEntry || isSidebarEntry);
   const [regenerateFrom, setRegenerateFrom] = useState(null);
+  const shared = isSharedProject(entryProjectId);
+  const editing = useEditingControl(shared && showWizard ? entryProjectId : null);
   const entryContext = useProposalEntryContext(entryProjectId, entryVersionId);
   const accountId = user?.access_context?.account?.id || user?.account_id || null;
 
@@ -75,7 +79,13 @@ export default function ProposalCentre() {
 
   const handleCreated = (proposalId) => {
     setRegenerateFrom(null);
-    navigate(`/ProposalEditor?proposalId=${proposalId}`);
+    const params = new URLSearchParams({ proposalId });
+    if (shared) {
+      params.set('projectId', entryProjectId);
+      params.set('versionId', entryVersionId);
+      params.set('shared', '1');
+    }
+    navigate(`/ProposalEditor?${params}`);
   };
 
   /** Open the wizard — from scratch, or as a regeneration of a saved proposal. */
@@ -85,6 +95,9 @@ export default function ProposalCentre() {
   };
 
   // ── Wizard view ──
+  if (showWizard && shared && editing.status !== 'editing') {
+    return <p role="status">Editing control is required to generate a proposal. Current status: {editing.status}.</p>;
+  }
   if (showWizard) {
     return (
       <div className="min-h-screen bg-[#FBFAF7]">

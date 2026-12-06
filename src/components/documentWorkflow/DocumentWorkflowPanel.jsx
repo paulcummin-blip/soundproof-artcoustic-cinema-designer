@@ -218,7 +218,10 @@ export default function DocumentWorkflowPanel({
     params.set('create', '1');
     params.set('projectId', projectId);
     if (versionId) params.set('versionId', versionId);
-    window.location.assign(`/ProposalCentre?${params.toString()}`);
+    if (isSharedProject(projectId)) {
+      params.set('shared', '1');
+      navigate(`/ProposalCentre?${params.toString()}`);
+    } else window.location.assign(`/ProposalCentre?${params.toString()}`);
   };
 
   const openProposalCentre = () => {

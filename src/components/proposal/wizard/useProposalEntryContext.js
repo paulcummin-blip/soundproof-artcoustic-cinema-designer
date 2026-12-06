@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedDocumentDesign } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
@@ -14,7 +16,9 @@ export default function useProposalEntryContext(projectId, versionId) {
     }
     (async () => {
       try {
-        const page = await base44.entities.ProjectVersion.filter({ id: versionId });
+        const page = isSharedProject(projectId)
+          ? [(await readSharedDocumentDesign(projectId, versionId)).version]
+          : await base44.entities.ProjectVersion.filter({ id: versionId });
         const versions = Array.isArray(page) ? page : (page?.items || []);
         const version = versions.find((item) => item.id === versionId);
         if (!version?.project_id || (projectId && version.project_id !== projectId)) {
