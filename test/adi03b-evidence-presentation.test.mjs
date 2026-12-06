@@ -38,9 +38,12 @@ test("a marginal failure is not disguised by rounding", () => {
   const secondary = rows.find((r) => r.id === "secondary");
   assert.equal(secondary.valueText, "±6 dB");
   assert.equal(secondary.status, "fail");
-  assert.match(secondary.detail, /above the 6 dB limit/);
+  assert.equal(secondary.detail, "Marginally exceeds the provisional limit");
   assert.equal(rows.find((r) => r.id === "primary").status, "pass");
-  assert.match(buildVerdictSummary(verdict(q(), "not_recommended")), /Secondary seat vs RSP ±6 dB at 120 Hz exceeds ±6 dB \(marginal, shown rounded down\)/);
+  assert.equal(
+    buildVerdictSummary(verdict(q(), "not_recommended")),
+    "Not met: Secondary seat vs RSP at 120 Hz — Marginally exceeds the provisional limit.",
+  );
 });
 
 test("a clear failure names the failed criterion with its value and frequency", () => {
@@ -51,6 +54,7 @@ test("a clear failure names the failed criterion with its value and frequency", 
   assert.equal(secondary.hzText, "at 120 Hz");
   assert.equal(secondary.detail, "");
   assert.equal(secondary.limitText, "Limit ±6 dB");
+  assert.equal(buildVerdictSummary(verdict(failing, "not_recommended")), "Not met: Secondary seat vs RSP ±8 dB at 120 Hz exceeds ±6 dB.");
 });
 
 test("a qualifying card shows its actual passing values and the same rows as a failing card", () => {
