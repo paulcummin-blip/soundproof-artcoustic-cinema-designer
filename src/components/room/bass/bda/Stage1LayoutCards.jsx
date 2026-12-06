@@ -495,6 +495,11 @@ export default function Stage1LayoutCards({
         <p className="text-[11px] text-[#625143]">No wall arrangements discovered for this room. Manual placement remains available.</p>
       )}
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
+      {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
+        <p className="text-[11px] leading-relaxed text-[#8B8378]" data-stage1-guidance-note="true">
+          Stage 1 identifies the most promising subwoofer arrangements based on predicted acoustic performance. Final performance will depend on the selected subwoofers and their installed positions. The full bass calculation provides a more detailed, product-specific assessment.
+        </p>
+      )}
     </div>
   );
 }

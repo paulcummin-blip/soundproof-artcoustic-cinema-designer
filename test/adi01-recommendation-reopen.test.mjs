@@ -37,9 +37,10 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
   for (const [field,q] of [["one_sub_result",1],["two_sub_result",2],["four_sub_result",4]]) {
     const sources=Array.from({length:q},(_,i)=>({xNorm:(i+1)/(q+1),yNorm:i%2}));
     const candidate={id:"fixture-"+q,familyId:"RP22_C",sources};
-    const {screening,responseEvidence}=evaluateCandidate(candidate,prepared,{pointsPerOctave:32,returnResponseEvidence:true});
+    const {screening,responseEvidence,qualification}=evaluateCandidate(candidate,prepared,{pointsPerOctave:32,returnResponseEvidence:true});
     results[field]={quantity:q,status:"complete",candidateCount:q,aProhibitionValidation:"PASS",recommendationId:candidate.id,
-      finalists:[{...candidate,screening,responseEvidence}]};
+      recommendationStatus:qualification.status==="qualifies"?"recommended":"not_recommended",
+      finalists:[{...candidate,screening,responseEvidence,qualification}]};
   }
   let row, reads=0, searches=0, workerStarts=0, evaluations=0, failOnce=true;
   globalThis.adi01TestEntity={
