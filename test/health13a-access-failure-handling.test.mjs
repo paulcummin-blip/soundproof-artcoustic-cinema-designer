@@ -877,3 +877,38 @@ test('holder polling merges focus and visibility and ignores old account results
   }
 });
 
+
+test('cold shared report handoff reads its exact version through the grant and rejects revocation', async () => {
+  const w = await world();
+  const oldWindow = globalThis.window;
+  const versionId = '6b1000000000000000000018';
+  const route = new URLSearchParams({
+    projectId: PAIR.projectId,
+    versionId,
+    shared: '1',
+    ctxRev: 'confirmed-context',
+  });
+  try {
+    await w.entities.ProjectVersion.create({
+      ...w.entities._tables.ProjectVersion.get(PAIR.versionId),
+      id: versionId,
+      version_name: 'Report design',
+    });
+    globalThis.window = { location: { pathname: '/RP22ClientReport', search: '?' + route } };
+    assert.equal(w.shared.isSharedProject(PAIR.projectId), true);
+    assert.equal(w.shared.isSharedProject('other-project'), false);
+    const record = await w.shared.fetchSharedRecord(PAIR.projectId);
+    assert.equal(record.version.id, versionId);
+    assert.equal(record.version.version_name, 'Report design');
+    assert.equal(w.shared.getSharedVersionRecord(versionId).id, versionId);
+    assert.equal(w.sent[0].version_id, versionId);
+    assert.equal(route.get('ctxRev'), 'confirmed-context');
+
+    await w.entities.ProjectSharePilotGrant.update('grant-1', { active: false });
+    await assert.rejects(w.shared.fetchSharedRecord(PAIR.projectId, { refresh: true }),
+      error => error.response.status === 403);
+    assert.equal(w.shared.getSharedVersionRecord(versionId), null);
+  } finally {
+    globalThis.window = oldWindow;
+  }
+});
