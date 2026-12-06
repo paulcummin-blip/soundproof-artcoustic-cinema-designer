@@ -234,6 +234,21 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
     secondarySummary?.worstDb ?? 0,
   );
 
+  // Presentation evidence only (never read by qualification or ranking): the
+  // refined 20–120 Hz response of THIS finalist, sampled on its own grid with
+  // no extrapolation, so the card graph shows the band that decided the verdict.
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const bandGrid = rsp.filter((p) => p.frequency >= startHz - 1e-6 && p.frequency <= endHz + 1e-6);
+  const curves = {
+    frequencies: bandGrid.map((p) => round2(p.frequency)),
+    rsp: bandGrid.map((p) => round2(p.spl)),
+    seats: seatInputs.map((s) => ({
+      seatId: s.seatId,
+      priority: (priorityById.get(s.seatId) || PRIMARY) === PRIMARY ? "primary" : "secondary",
+      spl: bandGrid.map((p) => round2(interpolate(s.curve, p.frequency))),
+    })),
+  };
+
   return {
     version: QUALIFICATION_CRITERIA_VERSION,
     provisional: true,
@@ -243,6 +258,8 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
     anchorDb: Number(anchorDb),
     p19: { deviationDb: p19.maxAbsDeviationDb, hz: p19.worstFrequencyHz, level: p19Level },
     p20: { primary: primarySummary, secondary: secondarySummary },
+    p20Limit: { provisionalDb: PROVISIONAL_P20_LIMIT_DB },
+    curves,
     failures,
     unableReason: null,
     worstDeviationDb,

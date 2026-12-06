@@ -25,6 +25,12 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
   const q = finalist?.qualification;
   const valid = Boolean(ready && q && q.version === QUALIFICATION_CRITERIA_VERSION && q.key && q.key === evidenceKey);
   const base = { provisional: true, band: q?.band || null, summary: result?.qualificationSummary || null };
+  // The values that decided the verdict, for display. Only ever the finalist's
+  // own keyed qualification, and only when it completed assessment.
+  const evidence = valid && q.status !== QUALIFICATION_STATUS.UNABLE
+    ? { p19: q.p19, p20: q.p20, failures: q.failures || [], limit: q.p20Limit?.provisionalDb ?? null }
+    : null;
+  base.evidence = evidence;
 
   if (!valid) {
     return { ...base, status: RECOMMENDATION_STATUS.UNABLE, reasons: [q?.unableReason || LEGACY_REASON], worstDeviationDb: null };
@@ -60,8 +66,24 @@ export function markPreferredPractical(options) {
     worstDeviationDb: o.recommendation?.worstDeviationDb,
   }));
   const preferred = selectPreferredQuantity(entries);
+  // Annotation only: how the preferred quantity compares with the smallest
+  // qualifying one, so the dealer can see the actual acoustic benefit.
+  const qualifying = entries.filter((e) => e.status === "recommended" && Number.isFinite(e.worstDeviationDb))
+    .sort((a, b) => a.quantity - b.quantity);
+  const smallest = qualifying[0] || null;
+  const preferredEntry = qualifying.find((e) => e.quantity === preferred) || null;
+  const larger = qualifying.filter((e) => smallest && e.quantity > smallest.quantity);
   (options || []).forEach((o) => {
-    if (o?.recommendation) o.recommendation = { ...o.recommendation, preferred: o.quantity === preferred };
+    if (!o?.recommendation) return;
+    let preference = null;
+    if (o.quantity === preferred && preferredEntry && smallest) {
+      preference = preferredEntry.quantity === smallest.quantity
+        ? { basis: "smallest", worstDeviationDb: preferredEntry.worstDeviationDb,
+            largerWorstDeviationDb: larger.length ? Math.min(...larger.map((e) => e.worstDeviationDb)) : null }
+        : { basis: "benefit", worstDeviationDb: preferredEntry.worstDeviationDb,
+            comparedQuantity: smallest.quantity, comparedWorstDeviationDb: smallest.worstDeviationDb };
+    }
+    o.recommendation = { ...o.recommendation, preferred: o.quantity === preferred, preference };
   });
   return options;
 }

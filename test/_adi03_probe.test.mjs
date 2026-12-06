@@ -14,7 +14,7 @@ for(const r of rooms){
   const all=[res.recommendationFinalist,...res.finalists].filter(Boolean);
   console.log(r.w+"x"+r.l,q+"sub",res.recommendationStatus,JSON.stringify(res.qualificationSummary),"pinned",res.recommendationId);
   const seen=new Set();
-  for(const f of all){ if(seen.has(f.id))continue; seen.add(f.id); const k=f.qualification; if(k) console.log("   ",f.id,k.status,k.p19&&("P19 "+k.p19.deviationDb.toFixed(1)),k.p20&&("pri "+(k.p20.primary?.worstDb.toFixed(1))+" sec "+(k.p20.secondary?.worstDb.toFixed(1))),k.unableReason||""); }
+  for(const f of all){ if(seen.has(f.id))continue; seen.add(f.id); const k=f.qualification; if(k) console.log("   ",f.id,"pinned="+(f.id===res.recommendationId),"keyMatch="+(k.key===f.responseEvidence?.key),"evN="+(f.responseEvidence?.rspCurve?.length),k.status,JSON.stringify(k.p20),k.p19&&("P19 "+k.p19.deviationDb.toFixed(1)),k.p20&&("pri "+(k.p20.primary?.worstDb.toFixed(1))+" sec "+(k.p20.secondary?.worstDb.toFixed(1))),k.unableReason||""); }
  }
 }
 });
