@@ -77,6 +77,14 @@ import { isStructurallyCompleteBassContract } from "@/components/room/bass/compl
  * (completedAtMs) is unchanged.
  */
 
+// Only a confirmed fingerprint mismatch lets the designer start a fresh run
+// instead of recovering a completed plan. Missing identity remains unverified.
+export function isPreviousDesignPlan(plan, currentFingerprint) {
+  return typeof currentFingerprint === "string" && currentFingerprint.length > 0
+    && typeof plan?.designFingerprint === "string" && plan.designFingerprint.length > 0
+    && currentFingerprint !== plan.designFingerprint;
+}
+
 /** Workflow phases that qualify for a targeted recovery retry. */
 export const POST_APPLY_FAILURE_PHASES = new Set(["recalculating", "publishing"]);
 

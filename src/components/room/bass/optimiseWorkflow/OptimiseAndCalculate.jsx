@@ -122,7 +122,7 @@ import AdiOptimiserResults from "./AdiOptimiserResults.jsx";
 import { useLeverApplyActions } from "./useLeverApplyActions.js";
 import { mergeAppliedLeverRecords } from "../optimiserPlan/optimiserApplyProvenance.js";
 import { buildElectronicApplyDecision } from "./electronicApplyDecision.js";
-import { attemptRecoveryRetry, resolveRecoveryFailurePhase } from "./recoveryRetry.js";
+import { attemptRecoveryRetry, isPreviousDesignPlan, resolveRecoveryFailurePhase } from "./recoveryRetry.js";
 import { verifyRecalculationScheduling } from "./verifyRecalculationScheduling.js";
 import { buildVerificationFailureDiagnostics } from "./verificationFailureDiagnostics.js";
 
@@ -1587,13 +1587,17 @@ export default function OptimiseAndCalculate({
   const runCalibrationAutoApply = useCallback(() => {
     if (recoveryBusy) return;
     const plan = getOptimiserPlanAuthority(projectId, versionId);
-    if (plan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED) {
+    const phase = resolveRecoveryFailurePhase(workflowState, lastErrorPhaseRef.current);
+    const planSaveFailed = phase === "plan-save" || plan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED;
+    if (planSaveFailed && !isPreviousDesignPlan(plan, sharedRef.current?.cacheKey)) {
       void handleRecoveryRetry();
       return;
     }
+    if (bassActionDisabled || !hasCanonicalInstances) return;
     handleResetRef.current();
     setTimeout(() => handleStartRef.current(), 50);
-  }, [projectId, versionId, handleRecoveryRetry, recoveryBusy]);
+  }, [projectId, versionId, handleRecoveryRetry, recoveryBusy, workflowState.failurePhase,
+    bassActionDisabled, hasCanonicalInstances]);
 
   useEffect(() => {
     if (!registerRecalculate) return;
@@ -1681,6 +1685,8 @@ export default function OptimiseAndCalculate({
   // ── Render ──
   const status = workflowState.status;
   const isError = status === "error";
+  const previousDesignSaveFailed = isPreviousDesignPlan(savedJointPlan, shared?.cacheKey)
+    && (workflowState.failurePhase === "plan-save" || savedJointPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED);
   const isCancelledState = status === "cancelled";
   const isComplete = status === "complete";
   // ADI workflow is actively running (or wrapping up) when the workflow store
@@ -1832,15 +1838,17 @@ export default function OptimiseAndCalculate({
             <AlertCircle className="h-4 w-4 text-red-700" />
             <span className="text-[12px] font-semibold text-red-800">Optimisation incomplete</span>
           </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-red-700">{workflowState.error}</p>
+          <p className="mt-1 text-[10px] leading-relaxed text-red-700">
+            {previousDesignSaveFailed ? "The retained plan belongs to an earlier design. Run ADI for the current design." : workflowState.error}
+          </p>
           <button
             type="button"
-            onClick={handleRecoveryRetry}
-            disabled={recoveryBusy}
+            onClick={previousDesignSaveFailed ? runCalibrationAutoApply : handleRecoveryRetry}
+            disabled={recoveryBusy || (previousDesignSaveFailed && bassActionDisabled)}
             className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-            {recoveryBusy ? "Retrying…" : "Retry"}
+            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimiser" : "Retry"}
           </button>
         </div>
       )}
