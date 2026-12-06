@@ -7,6 +7,7 @@ import Renderer, {act} from "react-test-renderer";
 import { prepareStage1Context, evaluateCandidate } from "@/components/room/bass/stage1/stage1CandidateEvaluation";
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from "@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot";
 import { syncStage1PlacementCache } from "@/components/room/bass/stage1/stage1PlacementPersistence";
+import { STAGE1_PLACEMENT_ALGORITHM_VERSION } from "@/components/room/bass/stage1/stage1Constants";
 
 const require=createRequire(import.meta.url);
 const project="adi01-test", version="v1";
@@ -33,7 +34,7 @@ const bundle=(await build({stdin:{resolveDir:process.cwd(),contents:`
     b.onLoad({filter:/.*/,namespace:"fixture"},a=>({contents:stubs[a.path]}));
   }}]})).outputFiles[0].text;
 
-test("fresh runtime reuses persisted cards; model and P14 keep discovery; one failed worker can retry",async t=>{
+test("qualified cards restore, a response worker can retry, and legacy evidence migrates once", { timeout: 10_000 }, async t => {
   const prepared=prepareStage1Context(ctx), fingerprint=prepared.fingerprint+"|rec:1,2,4";
   const results={};
   for (const [field,q] of [["one_sub_result",1],["two_sub_result",2],["four_sub_result",4]]) {
@@ -45,6 +46,10 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
       finalists:[{...candidate,screening,responseEvidence,qualification}]};
   }
   let row, reads=0, searches=0, workerStarts=0, evaluations=0, failOnce=true;
+  let discoveryRuns = 0;
+  let migrationWrites = 0;
+  let finishMigration;
+  const migrationSaved = new Promise(resolve => { finishMigration = resolve; });
   globalThis.adi01TestEntity={
     filter:async()=>{reads++;return row?[structuredClone(row)]:[];},
     create:async p=>{row={id:"fixture",...structuredClone(p)};},
@@ -57,10 +62,17 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
     }
   };
   const cache = globalThis.adi01TestEntity;
-  globalThis.adi01TestInvoke = async (name, { entity, op, project_id, version_id, query, update }) => {
+  globalThis.adi01TestInvoke = async (name, { entity, op, project_id, version_id, query, update, id, data }) => {
     assert.equal(name, "sharedEngineeringPersistence");
     assert.deepEqual([entity, project_id, version_id], ["Stage1PlacementCache", project, version]);
     if (op === "filter") return { data: { records: await cache.filter() } };
+    if (op === "update") {
+      assert.equal(id, row.id);
+      migrationWrites++;
+      row = { ...row, ...structuredClone(data) };
+      finishMigration();
+      return { data: { record: structuredClone(row) } };
+    }
     assert.equal(op, "update_many");
     return { data: { result: await cache.updateMany(query, update) } };
   };
@@ -70,6 +82,15 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
     constructor(){workerStarts++;this.handlers={};}
     addEventListener(name,callback){this.handlers[name]=callback;}
     postMessage(m){queueMicrotask(()=>{
+      if (m.payload) {
+        discoveryRuns++;
+        assert.equal(m.fingerprint, fingerprint);
+        this.onmessage({ data: {
+          type: "complete", requestId: m.requestId, fingerprint: m.fingerprint,
+          result: { results: structuredClone(results) },
+        } });
+        return;
+      }
       if(m.type==="init"){this.context=prepareStage1Context(m.context);this.handlers.message({data:{type:"ready",requestId:m.requestId}});return;}
       evaluations++;
       if(failOnce){failOnce=false;this.handlers.error({message:"Fixture response worker interrupted"});return;}
@@ -80,11 +101,15 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
   };
   t.after(()=>{globalThis.Worker=previousWorker;delete globalThis.adi01TestEntity;delete globalThis.adi01TestInvoke;});
   let view,rec;
-  const start=async()=>{
+  const start = async ({ allowSearch = false } = {}) => {
     const module={exports:{}};
     new Function("require","module","exports",bundle)(require,module,module.exports);
     const {useRec,controller}=module.exports;
-    controller.schedule=()=>{searches++;};
+    const schedule = controller.schedule.bind(controller);
+    controller.schedule = request => {
+      searches++;
+      if (allowSearch) schedule(request);
+    };
     function Panel({model,level}){
       rec=useRec({...ctx,frontSubsCfg:{model},subwooferInstances:[],appState:{activeVersionId:version,
         splConfig:{selectedP14TargetBasis:"minimum",selectedP14Level:level}}});return null;
@@ -118,4 +143,37 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
   assert.deepEqual(rec.stage1Options.map(o => o.recommendation), verdicts);
   assert.equal(evaluations,2);assert.equal(workerStarts,2);assert.equal(searches,0);assert.ok(reads>=3);
   await close();
+
+  // Simulate evidence saved before v7 included the qualification-band curves.
+  row.placement_algorithm_version = "stage1-placement-v6-qualified-recommendation";
+  const legacyFingerprint = "stage1:v1:legacy|rec:1,2,4";
+  const legacyResults = row.completed_by_fingerprint[fingerprint];
+  row.current_fingerprint = legacyFingerprint;
+  row.completed_by_fingerprint = { [legacyFingerprint]: legacyResults };
+  for (const field of Object.keys(results)) {
+    delete row[field].finalists[0].qualification.curves;
+    delete legacyResults[field].finalists[0].qualification.curves;
+  }
+
+  await start({ allowSearch: true });
+  await act(async () => { await migrationSaved; });
+  assert.equal(rec.stage1Status, "complete");
+  assert.equal(row.placement_algorithm_version, STAGE1_PLACEMENT_ALGORITHM_VERSION);
+  assert.equal(row.current_fingerprint, fingerprint);
+  assert.equal(searches, 1);
+  assert.equal(discoveryRuns, 1);
+  assert.equal(migrationWrites, 1);
+  await close();
+
+  for (let reopen = 0; reopen < 2; reopen++) {
+    await start();
+    assert.equal(rec.stage1Status, "complete");
+    assert.deepEqual(rec.stage1Options.map(o => o.evidenceKey), original);
+    assert.deepEqual(rec.stage1Options.map(o => o.recommendation), verdicts);
+    assert.ok(rec.stage1Options.every(o => o.qualificationCurves?.frequencies?.length > 0));
+    await close();
+  }
+  assert.equal(searches, 1);
+  assert.equal(migrationWrites, 1);
+  assert.equal(evaluations, 2, "current-version reopens did not repair or rediscover evidence");
 });
