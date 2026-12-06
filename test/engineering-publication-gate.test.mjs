@@ -91,7 +91,9 @@ test('Acknowledged durable publication survives a cold read; mismatched or missi
 test('Debounce depends on semantic summary, not render object identity', () => {
   const hook = fs.readFileSync(new URL('../src/components/proposal/engineeringAuthority/useEngineeringPublicationEffect.js', import.meta.url), 'utf8');
   assert.match(hook, /const summaryKey = JSON.stringify\(engineeringSummary\)/);
-  const dependencies = hook.match(/\}, \[projectId, versionId[^\]]+\]\);/)[0];
+  const debounceEffect = hook.match(/const publicationKey = [^\n]+\n  useEffect\(\(\) => \{[\s\S]*?\}, (\[projectId, versionId[^\]]+\])\);/);
+  assert.ok(debounceEffect, 'the publication effect and its dependency list are present');
+  const dependencies = debounceEffect[1];
   assert.match(dependencies, /summaryKey/);
   assert.doesNotMatch(dependencies, /engineeringSummary/);
   assert.match(hook, /PUBLICATION_ATTEMPT.CANCELLED/);
