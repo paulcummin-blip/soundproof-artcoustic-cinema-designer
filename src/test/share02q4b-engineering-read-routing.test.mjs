@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { performSharedEngineeringOperation } from '../base44/shared/sharedEngineeringPersistence.js';
-import { auditEngineeringCacheOwnership } from '../base44/shared/engineeringCacheOwnership.js';
+import { performSharedEngineeringOperation } from '../../base44/shared/sharedEngineeringPersistence.js';
+import { auditEngineeringCacheOwnership } from '../../base44/shared/engineeringCacheOwnership.js';
 
 const CR = '6afeca03dd5d3a51b1bf7d1b';
 const OWNER = '6b103d3c574489d675628ed6';
