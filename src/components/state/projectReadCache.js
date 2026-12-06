@@ -86,17 +86,19 @@ export function readProjectVersionRecord(versionId, options) {
   // record (loaded alongside the project via read_shared). If the version
   // is shared but not yet cached, trigger the full shared record fetch.
   if (isSharedVersion(id)) {
+    const force = options?.force === true;
     const cached = getSharedVersionRecord(id);
-    if (cached) return Promise.resolve(cached);
+    if (!force && cached?.id === id) return Promise.resolve(cached);
     const pid = getSharedProjectIdByVersion(id);
     if (pid) {
-      return singleFlight(versionReads, id, async () => {
-        counters.ProjectVersion += 1;
-        readHistory.push({ entity: "ProjectVersion", key: id });
-        publishCounters();
-        await fetchSharedRecord(pid);
-        return getSharedVersionRecord(id);
-      }, options);
+      return fetchSharedRecord(pid, {
+        refresh: force,
+        onRead: () => {
+          counters.ProjectVersion += 1;
+          readHistory.push({ entity: "ProjectVersion", key: id });
+          publishCounters();
+        },
+      }).then(({ version }) => version?.id === id ? version : null);
     }
   }
   return singleFlight(versionReads, id, async () => {

@@ -602,6 +602,21 @@ test('save acknowledgement invalidates the old shared Project/Version pair and i
     assert.equal(w.sent.filter(({ action }) => action === 'read_shared').length, 2,
       'one read before the save and one combined read on reopen');
 
+    // Electronic receipt guards use force to read the current saved version.
+    // A warm shared cache must not satisfy that request.
+    await w.entities.ProjectVersion.update(PAIR.versionId, {
+      design_state: { subwooferInstances: [{ id: 'later-saved-design' }] },
+    });
+    assert.equal((await cache.readProjectVersionRecord(PAIR.versionId)).design_state.subwooferInstances[0].id, 'new-design');
+    const [fresh, concurrent] = await Promise.all([
+      cache.readProjectVersionRecord(PAIR.versionId, { force: true }),
+      cache.readProjectVersionRecord(PAIR.versionId, { force: true }),
+    ]);
+    assert.equal(fresh, concurrent);
+    assert.equal(fresh.design_state.subwooferInstances[0].id, 'later-saved-design');
+    assert.equal(w.sent.filter(({ action }) => action === 'read_shared').length, 3,
+      'concurrent forced version reads share one grant-checked refresh');
+
     w.shared.injectClient({ functions: { invoke: async () => ({ data: {
       project: { ...p, room_width: 4 }, version: { ...v, updated_date: '2020-01-01T00:00:00Z' },
     } }) } });
