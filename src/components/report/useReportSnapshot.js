@@ -16,6 +16,7 @@
  * Read/write only — no engineering value is computed, copied or re-graded here.
  */
 
+import { readSharedProjectReportRows } from './sharedProjectReportRead';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
@@ -112,6 +113,7 @@ export function useReportSnapshot({
     loadReportSnapshot({
       projectId, versionId, reportType,
       currentFingerprint: currentFp.engineeringFingerprint,
+      readRows: reportType === 'project' && isSharedProject(projectId) ? readSharedProjectReportRows : null,
     })
       .then((row) => { if (!cancelled) setSaved(row || null); })
       .catch((error) => {

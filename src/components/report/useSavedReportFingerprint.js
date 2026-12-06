@@ -18,6 +18,7 @@
  * Read-only: scoped entity reads, no writes, no recalculation.
  */
 
+import { readSharedProjectReportRows } from './sharedProjectReportRead';
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { readProjectRecord } from '@/components/state/projectReadCache';
@@ -116,7 +117,10 @@ export function useSavedReportFingerprint({
           const version = await base44.entities.ProjectVersion.get(resolvedVersionId);
           currentFingerprint = version.published_fingerprint || null;
         }
-        const saved = await loadReportSnapshot({ projectId, versionId: resolvedVersionId, reportType, currentFingerprint });
+        const saved = await loadReportSnapshot({
+          projectId, versionId: resolvedVersionId, reportType, currentFingerprint,
+          readRows: reportType === 'project' && isSharedProject(projectId) ? readSharedProjectReportRows : null,
+        });
         const fingerprint = saved ? frozenReportRead(saved, currentFingerprint).fingerprint : null;
         const presentationOnlyMove = fingerprint && currentFingerprint && fingerprint !== currentFingerprint
           ? await resolvePresentationOnlyMove(projectId, resolvedVersionId, fingerprint)

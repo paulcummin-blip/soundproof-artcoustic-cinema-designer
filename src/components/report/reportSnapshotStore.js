@@ -9,8 +9,6 @@
  */
 
 import { base44 } from '@/api/base44Client';
-import { isSharedProject } from '@/components/state/sharedProjectStore';
-import { invokePilotRequest } from '@/components/state/pilotRequestCoordination';
 import { notifyReportSourceStored } from '@/components/proposal/sourceAuthority/reportSourceSignal';
 import { resolveEvidenceWrite, selectCanonicalReportSnapshot } from '@/components/report/reportSnapshotCanonical';
 
@@ -31,15 +29,11 @@ function stableEvidence(value) {
  *   version holds now. With it, the row frozen against that authority outranks
  *   any newer duplicate that is stale or incomplete.
  */
-export async function loadReportSnapshot({ projectId, versionId, reportType, currentFingerprint = null }) {
+export async function loadReportSnapshot({ projectId, versionId, reportType, currentFingerprint = null, readRows = null }) {
   if (!projectId || !versionId || !reportType) return null;
 
-  const result = reportType === 'project' && isSharedProject(projectId)
-    ? (await invokePilotRequest(base44, {
-        action: 'read_project_report',
-        project_id: projectId,
-        version_id: versionId,
-      })).data
+  const result = readRows
+    ? await readRows(projectId, versionId)
     : await base44.entities.ReportSnapshot.filter(
         { project_id: projectId, version_id: versionId, report_type: reportType },
         { sort: '-generated_at', limit: 50 },
