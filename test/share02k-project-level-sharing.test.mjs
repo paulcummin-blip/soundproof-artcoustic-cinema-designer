@@ -177,10 +177,14 @@ const { buildAtomicParameterIndex } = await import('../base44/shared/engineering
 const { completePublication } = await import('./fixtures/reportEngineeringPublication.mjs');
 const { completeEvidence } = await import('../src/test/fixtures/reportSnapshotFixtures.mjs');
 const { saveSharedReportSnapshot } = await import('../base44/shared/saveSharedReportSnapshot.js');
-const { resolveDocumentAccess, writeSharedIssuedDocument } = await import('../base44/shared/controlledDocumentWrite.js');
+const { resolveDocumentAccess } = await import('../base44/shared/controlledDocumentWrite.js');
 const { sharedReportNarrativeAccess } = await import('../base44/shared/sharedReportNarrativeAccess.js');
 const { sharedProposalGenerationAccess, sharedProposalReadScope } = await import('../base44/shared/sharedProposalDocuments.js');
 const { contextRevision } = await import('../base44/shared/designContext/designContextPersistence.js');
+const { handleReportUpload } = await import('../base44/shared/reportUploadRecovery.js');
+const { signIssuedDocumentRecord } = await import('../base44/shared/issuedDocumentRead.js');
+const { reportUploadReceiptApi } = await import('../src/components/library/issuedDocument/reportUploadReceipt.js');
+const { saveIssuedArtifact } = await import('../src/components/library/issuedDocument/issuedExportDurability.js');
 const fingerprint = 'eng:v1:c19ceb2efb6c3d9c';
 const project = db.Project.rows.find(row => row.id === FIXTURE);
 project.roomDims = '{"widthM":5.18,"lengthM":7.29,"heightM":2.8}';
@@ -243,6 +247,34 @@ for (const entity of Object.values(db)) {
 }
 const absent = { get: async () => null, filter: async () => [] };
 const caller = { entities: { Project: absent, ProjectVersion: absent }, asServiceRole: { entities: db } };
+const uploads = new Map();
+const operations = [];
+const getPath = (row, key) => key.split('.').reduce((current, part) => current?.[part], row);
+const matchesOperation = (row, query) => Object.entries(query).every(([key, value]) =>
+  value?.$in ? value.$in.includes(getPath(row, key)) : getPath(row, key) === value);
+db.MonitoredOperation = {
+  filter: async query => operations.filter(row => matchesOperation(row, query)).map(row => structuredClone(row)),
+  updateMany: async (query, patch) => {
+    const row = operations.find(op => matchesOperation(op, query));
+    if (!row) return { updated: 0 };
+    for (const [path, value] of Object.entries(patch.$set)) {
+      const parts = path.split('.');
+      const key = parts.pop();
+      const container = parts.reduce((current, part) => current[part] ??= {}, row);
+      container[key] = value;
+    }
+    return { updated: 1 };
+  },
+};
+caller.integrations = { Core: { UploadPrivateFile: async ({ file }) => {
+  const file_uri = 'private/' + file.name;
+  uploads.set(file_uri, new Uint8Array(await file.arrayBuffer()));
+  return { file_uri };
+} } };
+caller.asServiceRole.integrations = { Core: { CreateFileSignedUrl: async ({ file_uri }) => {
+  assert.ok(uploads.has(file_uri));
+  return { signed_url: 'https://storage.invalid/signed' };
+} } };
 const previousDeno = globalThis.Deno;
 globalThis.Deno = { env: { get: () => 'true' } };
 const body = { project_id: FIXTURE, version_id: 'fv1', editing_session: 'documents', editing_fence: 5, context_revision: contextRevision(context) };
@@ -271,13 +303,38 @@ try {
   assert.deepEqual(restored.payload.design_intent, designIntent);
   assert.deepEqual(restored.payload.reportEvidence, snapshot.payload.reportEvidence);
   await assert.rejects(sharedProposalGenerationAccess(caller, PAUL_U, body), /before generating a proposal/);
+  const issued = [];
   for (const type of ['project', 'speaker_design']) {
-    const scope = await resolveDocumentAccess(caller, PAUL_U, body, true);
-    await writeSharedIssuedDocument({ scope, user: PAUL_U, body, record: {
-      document_type: type, file_uri: 'private/' + type,
-      source_fingerprints: { engineeringFingerprint: fingerprint }, source_record_id: snapshot.id,
-    } });
+    const operationId = 'report-upload-' + type;
+    operations.push({
+      id: operationId, operation_id: operationId, operation_type: 'report_export', initiated_by: PAUL,
+      ...identity, report_upload: null, report_record: null,
+    });
+    const entry = {
+      issued: { projectId: FIXTURE, versionId: 'fv1', accountId: CR,
+        selectedVersionIds: ['fv1'], documentType: type, uploadOperationId: operationId,
+        recordRecoveryVersion: 1, sourceRecordId: type === 'project' ? snapshot.id : null,
+        sourceFingerprints: { engineeringFingerprint: fingerprint } },
+      filename: type + '.pdf', blob: new Blob(['%PDF-1.7 fixture bytes']), pageCount: 1,
+      attemptStartedAt: TS,
+    };
+    const invoke = async value => ({ data: await handleReportUpload({ service: caller.asServiceRole, caller,
+      user: { ...PAUL_U, soundproof_access_enabled: true, access_level: 'FULL_ACCESS' },
+      body: { ...value, ...body }, file: value.file }) });
+    const scope = await resolveDocumentAccess(caller, PAUL_U, body);
+    const saved = await saveIssuedArtifact({
+      entry,
+      api: { ...reportUploadReceiptApi({ invoke, entry, update: patch => Object.assign(entry, patch) }),
+        find: query => scope.entities.ProjectAssetExport.filter({ ...query, ...identity }),
+      },
+      verifyFile: async (uri, pdf) => assert.deepEqual(uploads.get(uri), new Uint8Array(await pdf.arrayBuffer())),
+    });
+    issued.push(saved);
+    assert.equal(saved.account_id, CR);
+    assert.equal(saved.source_fingerprints.engineeringFingerprint, fingerprint);
+    assert.equal(await signIssuedDocumentRecord(caller.asServiceRole, scope, saved.id), 'https://storage.invalid/signed');
   }
+  assert.equal(uploads.size, 2);
   const generation = await sharedProposalGenerationAccess(caller, PAUL_U, body);
   generation.setContextRevision(body.context_revision);
   const proposal = await generation.entities.Proposal.create({ status: 'generating' });
@@ -294,6 +351,9 @@ try {
   const dealerScope = await resolveDocumentAccess(owner, OWNER_F, body);
   assert.equal(dealerScope.project.account_id, CR);
   assert.equal((await dealerScope.entities.ProjectAssetExport.filter(identity)).length, 2);
+  assert.equal(await signIssuedDocumentRecord(caller.asServiceRole, dealerScope, issued[0].id), 'https://storage.invalid/signed');
+  const forged = await db.ProjectAssetExport.create({ ...issued[0], id: 'forged', file_uri: issued[1].file_uri });
+  await assert.rejects(signIssuedDocumentRecord(caller.asServiceRole, dealerScope, forged.id), error => error.status === 409);
   await assert.rejects(save(), error => error.status === 403);
   fixtureGrant.holder = { actor: PAUL, session: 'documents', fence: 5, expiresAt: Date.now() - 1 };
   await assert.rejects(save(), error => error.status === 403);
