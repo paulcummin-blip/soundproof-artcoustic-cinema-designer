@@ -16,7 +16,9 @@ const ctx={roomDims:{widthM:4.5,lengthM:6,heightM:2.4},rspPosition:{x:2.25,y:3,z
 // Keep the real recommendation hook, hydration, scheduler and response repair.
 // Isolate the entity transport, active project and downstream product assessment.
 const stubs={
-  "@/api/base44Client":"export const base44={entities:{get Stage1PlacementCache(){return globalThis.adi01TestEntity}}};",
+  "@/api/base44Client": `export const base44 = { functions: {
+    invoke: (...args) => globalThis.adi01TestInvoke(...args)
+  } };`,
   "@/components/state/project-session":'export const useActiveProjectId=()=>"adi01-test";',
   "../stage2/useStage2PlacementOptimiser":'const idle={status:"idle"}; export const useStage2PlacementOptimiser=()=>idle;',
   "../best-layout/bestSubLayoutLiveInputs":"export const useBestSubLayoutLiveInputs=()=>null;",
@@ -54,7 +56,15 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
       return {updated:1};
     }
   };
-  assert.ok(await syncStage1PlacementCache(project,version,fingerprint,results,null,globalThis.adi01TestEntity));
+  const cache = globalThis.adi01TestEntity;
+  globalThis.adi01TestInvoke = async (name, { entity, op, project_id, version_id, query, update }) => {
+    assert.equal(name, "sharedEngineeringPersistence");
+    assert.deepEqual([entity, project_id, version_id], ["Stage1PlacementCache", project, version]);
+    if (op === "filter") return { data: { records: await cache.filter() } };
+    assert.equal(op, "update_many");
+    return { data: { result: await cache.updateMany(query, update) } };
+  };
+  assert.ok(await syncStage1PlacementCache(project,version,fingerprint,results,null,cache));
   const previousWorker=globalThis.Worker;
   globalThis.Worker=class{
     constructor(){workerStarts++;this.handlers={};}
@@ -68,7 +78,7 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
     });}
     terminate(){}
   };
-  t.after(()=>{globalThis.Worker=previousWorker;delete globalThis.adi01TestEntity;});
+  t.after(()=>{globalThis.Worker=previousWorker;delete globalThis.adi01TestEntity;delete globalThis.adi01TestInvoke;});
   let view,rec;
   const start=async()=>{
     const module={exports:{}};
@@ -86,9 +96,13 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
   const Panel=await start();
   assert.equal(rec.stage1Status,"complete");
   const original=rec.stage1Options.map(o=>o.evidenceKey);
-  for(const [model,level] of [["sub2-12",2],["sub4-12",4]]){
+  const verdicts = rec.stage1Options.map(o => o.recommendation);
+  assert.ok(verdicts.some(v => v.status === "recommended"), "the saved fixture must include a qualified recommendation");
+  for (const [model,level] of [["sub2-12",null],["sub2-12",2],["sub4-12",2],["sub4-12",4]]) {
     await act(async()=>view.update(React.createElement(Panel,{model,level})));
+    assert.equal(rec.stage1Status, "complete");
     assert.deepEqual(rec.stage1Options.map(o=>o.evidenceKey),original);
+    assert.deepEqual(rec.stage1Options.map(o=>o.recommendation),verdicts);
   }
   assert.equal(workerStarts,0);assert.equal(searches,0);await close();
   for(const copy of [row,row.completed_by_fingerprint[fingerprint]])copy.two_sub_result.finalists[0].responseEvidence=null;
@@ -101,6 +115,7 @@ test("fresh runtime reuses persisted cards; model and P14 keep discovery; one fa
   assert.equal(rec.stage1Status,"complete");
   assert.equal(evaluations,2);assert.equal(workerStarts,2);
   await close();await start();assert.equal(rec.stage1Status,"complete");
+  assert.deepEqual(rec.stage1Options.map(o => o.recommendation), verdicts);
   assert.equal(evaluations,2);assert.equal(workerStarts,2);assert.equal(searches,0);assert.ok(reads>=3);
   await close();
 });
