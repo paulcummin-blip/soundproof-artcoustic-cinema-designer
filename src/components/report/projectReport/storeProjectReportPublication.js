@@ -1,3 +1,4 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { boundedExportRead } from '@/components/library/issuedDocument/issuedExportDurability';
 /**
  * storeProjectReportPublication.js
@@ -164,23 +165,27 @@ export async function storeProjectReportPublication({
   if (reportIdentity?.documentType && reportSnapshot?.nodeHtml) {
     tasks.push({
       key: PUBLICATION_DOCUMENT.PROJECT_REPORT,
-      promise: storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress }),
+      run: () => storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress }),
     });
   }
 
   if (speakerDesignParams?.groups?.length > 0 && speakerDesignParams?.projectId) {
     tasks.push({
       key: PUBLICATION_DOCUMENT.SPEAKER_DESIGN,
-      promise: boundedExportRead(() => storeCompanionDocument({ params: speakerDesignParams }), 'Speaker Design storage', 180000),
+      run: () => boundedExportRead(() => storeCompanionDocument({ params: speakerDesignParams }), 'Speaker Design storage', 180000),
     });
   }
 
-  const results = await Promise.all(
-    tasks.map(async (task) => {
-      try { return { key: task.key, ...(await task.promise) }; }
-      catch (error) { return { key: task.key, ok: false, error: describeError(error) }; }
-    }),
-  );
+  const store = async (task) => {
+    try { return { key: task.key, ...(await task.run()) }; }
+    catch (error) { return { key: task.key, ok: false, error: describeError(error) }; }
+  };
+  const results = [];
+  if (isSharedProject(projectId)) {
+    for (const task of tasks) results.push(await store(task));
+  } else {
+    results.push(...await Promise.all(tasks.map(store)));
+  }
 
   const stored = results.filter((r) => r.ok).map((r) => r.key);
   const failed = results.filter((r) => !r.ok).map((r) => ({ key: r.key, error: r.error }));

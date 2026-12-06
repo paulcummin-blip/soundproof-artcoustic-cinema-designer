@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { reportRow, completeEvidence, incompleteEvidence } from '../src/test/fixtures/reportSnapshotFixtures.mjs';
 
 const source = fs.readFileSync('src/components/report/reportSnapshotStore.js', 'utf8');
 async function storeWith(rows, { dropEvidence = false, failUpdate = false } = {}) {
@@ -25,6 +26,7 @@ async function storeWith(rows, { dropEvidence = false, failUpdate = false } = {}
   // Test the actual storage module with an in-memory database, not a copied implementation.
   const moduleSource = source
     .replace("import { base44 } from '@/api/base44Client';", 'const base44 = globalThis.__snapshotTestClient;')
+    .replace("'@/components/report/reportSnapshotCanonical'", JSON.stringify(new URL('../src/components/report/reportSnapshotCanonical.js', import.meta.url).href))
     .replace("import { notifyReportSourceStored } from '@/components/proposal/sourceAuthority/reportSourceSignal';", 'const notifyReportSourceStored = globalThis.__snapshotTestNotify;');
   globalThis.__snapshotTestClient = { entities: { ReportSnapshot: api } };
   globalThis.__snapshotTestNotify = entry => calls.push(['notify', entry]);
@@ -32,9 +34,10 @@ async function storeWith(rows, { dropEvidence = false, failUpdate = false } = {}
   return { ...mod, calls };
 }
 const row = (id, generated_at, version_id = 'v4', report_type = 'technical') => ({
-  id, generated_at, project_id: 'marquee', version_id, report_type, status: 'current', payload: {},
+  ...reportRow({ id, generatedAt: generated_at, versionId: version_id, reportType: report_type }),
+  payload: { proposalSource: { cached: true } },
 });
-const record = { ...row(undefined, '2026-10-05'), payload: { reportEvidence: { evidence_version: 1, proposal_ready: true, room: { width_m: 5.18 } } } };
+const record = { ...row(undefined, '2026-10-05'), payload: { reportEvidence: completeEvidence({ versionId: 'v4' }) } };
 
 test('same canonical newest row is loaded and saved despite old duplicate/current rows', async () => {
   const rows = [row('old', '2026-10-01'), row('latest', '2026-10-04'), row('other-version', '2026-10-06', 'v1')];
@@ -73,8 +76,19 @@ test('first report creates once and verifies stored row', async () => {
   assert.equal(rows.length, 1);
 });
 
-test('incomplete offline legacy evidence cannot stop the ready refresh', () => {
-  const hook = fs.readFileSync('src/components/report/useReportSnapshot.js', 'utf8');
-  const offline = hook.slice(hook.indexOf('const stored = saved.payload?.proposalSource;'));
-  assert.match(offline, /const parity = checkReportEvidenceParity[\s\S]*?if \(!parity.passed\) return;[\s\S]*?saveReportSnapshot/);
+test('incomplete offline legacy evidence cannot stop the ready refresh', async () => {
+  const legacy = { ...row('legacy', '2026-10-04'), payload: {
+    proposalSource: { cached: true },
+    reportEvidence: incompleteEvidence({ versionId: 'v4' }),
+  } };
+  const rows = [legacy];
+  const mod = await storeWith(rows);
+  const saved = await mod.saveReportSnapshot({ record });
+  assert.equal(saved.id, legacy.id);
+  assert.deepEqual(saved.payload.reportEvidence, record.payload.reportEvidence);
+  assert.equal(rows.length, 1);
+  assert.equal(mod.calls.filter(c => c[0] === 'notify').length, 1);
+  const refused = await mod.saveReportSnapshot({ record: legacy });
+  assert.deepEqual(refused.payload.reportEvidence, record.payload.reportEvidence);
+  assert.equal(mod.calls.filter(c => c[0] === 'update').length, 1);
 });

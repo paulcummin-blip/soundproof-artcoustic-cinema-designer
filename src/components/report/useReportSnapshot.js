@@ -326,7 +326,7 @@ export function useReportSnapshot({
       // report save so the designer is never blocked, and it reuses a matching
       // stored PDF instead of duplicating one. Only the Project Report owns the
       // companion schedule — the Technical Report is its own document.
-      if (isProjectReportType(reportType) && written?.id) {
+      if (isProjectReportType(reportType) && written?.id && !isSharedProject(projectId)) {
         void ensureSpeakerDesignForVersion({
           projectId,
           versionId,
