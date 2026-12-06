@@ -27,6 +27,7 @@ import React from 'react';
 import { FileText, Speaker, Presentation, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { REPORT_ROUTE } from '@/components/report/reportLibraryContext';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { ensureSpeakerDesignForVersion } from '@/components/report/speakerDesign/ensureSpeakerDesignForVersion';
 import { openIssuedDocument, downloadIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { REPORT_AUTOPRINT_PARAM, REPORT_UPDATE_PARAM, REPORT_AUTOSTORE_PARAM, REPORT_REGENERATE_INTENT_PARAM } from '@/components/report/reportActionIntent';
@@ -164,6 +165,7 @@ export default function DocumentWorkflowPanel({
     const params = new URLSearchParams();
     params.set('projectId', projectId);
     if (versionId) params.set('versionId', versionId);
+    if (isSharedProject(projectId)) params.set('shared', '1');
     if (options.updateReport) params.set(REPORT_UPDATE_PARAM, '1');
     if (options.autoPrint) params.set(REPORT_AUTOPRINT_PARAM, '1');
     if (options.autoStore) params.set(REPORT_AUTOSTORE_PARAM, '1');

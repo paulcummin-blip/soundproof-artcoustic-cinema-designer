@@ -137,8 +137,21 @@ export function isSharedProject(projectId) {
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
   // Route to the grant-checked read; the hint itself confers no access.
-  return /^\/RoomDesigner\/?$/i.test(pathname) &&
-    params.get("project") === id && params.get("shared") === "1";
+  return (/^\/RoomDesigner\/?$/i.test(pathname) &&
+    params.get("project") === id && params.get("shared") === "1") ||
+    sharedReportRequest(id) !== null;
+}
+
+// Document generation opens a new page, where the in-memory shared summaries
+// are absent. Carry the exact report selection into the existing shared read.
+function sharedReportRequest(projectId) {
+  if (!PILOT_PROJECT_IDS.has(projectId) || typeof window === "undefined") return null;
+  const { pathname, search } = window.location;
+  if (!/^\/RP22(?:Client)?Report\/?$/i.test(pathname)) return null;
+  const params = new URLSearchParams(search);
+  if (params.get("shared") !== "1" || params.get("projectId") !== projectId) return null;
+  const versionId = params.get("versionId");
+  return versionId ? { versionId } : null;
 }
 
 export function isSharedVersion(versionId) {
@@ -192,11 +205,10 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
   const id = String(projectId);
   const existing = pendingReadShared.get(id);
   if (existing) return existing;
+  const requestedVersion = sharedReportRequest(id)?.versionId || viewVersionByProject.get(id) || null;
   const cached = sharedRecords.get(id);
-  if (!refresh && cached) return Promise.resolve(cached);
-  if (refresh) sharedRecords.delete(id);
-
-  const requestedVersion = viewVersionByProject.get(id) || null;
+  if (!refresh && cached && (!requestedVersion || cached.version?.id === requestedVersion)) return Promise.resolve(cached);
+  if (cached) sharedRecords.delete(id);
   const payload = {
     action: "read_shared", project_id: id, correlation_id: newCorrelationId(),
     ...(requestedVersion ? { version_id: requestedVersion } : {}),

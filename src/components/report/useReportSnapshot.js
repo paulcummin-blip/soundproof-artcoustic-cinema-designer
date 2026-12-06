@@ -19,6 +19,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readProjectVersionRecord } from '@/components/state/projectReadCache';
 import captureReportProposalSource from './captureReportProposalSource';
 import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
 import { publishSavedReportFingerprint } from './useSavedReportFingerprint';
@@ -140,8 +142,10 @@ export function useReportSnapshot({
 
     setSaving(true);
     try {
-      const version = await base44.entities.ProjectVersion.get(versionId);
-      if (version?.project_id !== projectId) throw new Error('Report version does not belong to this project.');
+      const version = isSharedProject(projectId)
+        ? await readProjectVersionRecord(versionId, { force: true })
+        : await base44.entities.ProjectVersion.get(versionId);
+      if (version?.id !== versionId || version.project_id !== projectId) throw new Error('Report version does not belong to this project.');
 
       // ── DURABLE AUTHORITY GATE ───────────────────────────────────────────
       // A report snapshot may only exist when the engineering assessment has

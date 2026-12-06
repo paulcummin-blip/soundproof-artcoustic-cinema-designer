@@ -21,6 +21,7 @@
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { readProjectRecord } from '@/components/state/projectReadCache';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { fetchDurablePublication } from '@/components/engineering/versionedEngineeringAuthority';
 import { engineeringDifferenceIsPresentationOnly } from './designIdentityComparison';
 import { loadReportSnapshot } from './reportSnapshotStore';
@@ -104,8 +105,17 @@ export function useSavedReportFingerprint({
           if (!cancelled) setState({ fingerprint: null, versionId: null, resolved: true });
           return;
         }
-        const version = await base44.entities.ProjectVersion.get(resolvedVersionId);
-        const currentFingerprint = version.published_fingerprint || null;
+        let currentFingerprint;
+        if (isSharedProject(projectId)) {
+          const durable = await fetchDurablePublication(projectId, resolvedVersionId);
+          if (durable.readState !== 'success' || !durable.version) {
+            throw new Error(durable.error || 'The shared engineering publication could not be verified.');
+          }
+          currentFingerprint = durable.version.published_fingerprint || null;
+        } else {
+          const version = await base44.entities.ProjectVersion.get(resolvedVersionId);
+          currentFingerprint = version.published_fingerprint || null;
+        }
         const saved = await loadReportSnapshot({ projectId, versionId: resolvedVersionId, reportType, currentFingerprint });
         const fingerprint = saved ? frozenReportRead(saved, currentFingerprint).fingerprint : null;
         const presentationOnlyMove = fingerprint && currentFingerprint && fingerprint !== currentFingerprint
