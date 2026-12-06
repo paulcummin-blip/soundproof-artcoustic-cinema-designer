@@ -51,7 +51,7 @@ function seatRow(id, label, summary, limitDb, failed) {
     valueText: formatDeviationDb(summary.worstDb),
     hzText: hzText(summary.worstHz).trim(),
     limitText: `Limit ±${limitDb} dB`,
-    detail: marginal ? `Just above the ${limitDb} dB limit (shown rounded down).` : "",
+    detail: marginal ? "Marginally exceeds the provisional limit" : "",
   };
 }
 
@@ -94,8 +94,10 @@ export function buildVerdictSummary(recommendation) {
   if (!failedRows.length) return recommendation.reasons?.[0] || "";
   const names = { rsp: "RSP from target", primary: "Primary seat vs RSP", secondary: "Secondary seat vs RSP" };
   const parts = failedRows.map((r) => {
+    const criterion = `${names[r.id]}${r.hzText ? ` ${r.hzText}` : ""}`;
+    if (r.detail) return `${criterion} — ${r.detail}`;
     const limit = r.limitText.replace(/^Limit /, "").replace(/ \(.*\)$/, "");
-    return `${names[r.id]} ${r.valueText}${r.hzText ? ` ${r.hzText}` : ""} exceeds ${limit}${r.detail ? " (marginal, shown rounded down)" : ""}`;
+    return `${names[r.id]} ${r.valueText}${r.hzText ? ` ${r.hzText}` : ""} exceeds ${limit}`;
   });
   return `Not met: ${parts.join("; ")}.`;
 }
