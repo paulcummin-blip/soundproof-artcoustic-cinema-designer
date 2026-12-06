@@ -1,5 +1,6 @@
 import { collaborativeTelemetryAccount } from '../../shared/systemHealth/collaborativeTelemetryScope.js';
 import { recordSaveSamples } from '../../shared/systemHealth/saveReliability.js';
+import { resolveDocumentAccess } from '../../shared/controlledDocumentWrite.js';
 import { handleReportUpload } from '../../shared/reportUploadRecovery.js';
 import {loadOwnedProject,loadOwnedProjectVersion} from "../../shared/publishedEngineeringRead.js";
 import {safeDiagnostic} from "../../shared/systemHealth/clientIncidentPolicy.js";
@@ -66,7 +67,10 @@ export default async function(req) {
     if (action === 'start') {
       if (!['proposal_generation','report_export','client_request'].includes(body.operation_type)) return Response.json({error:'Invalid operation type'},{status:400});
       body.account_id=user.account_id || null;
-      if (body.project_id) {
+      if (reportRegistration && body.editing_session) {
+        const scope = await resolveDocumentAccess(base44, user, body, true);
+        body.account_id = scope.project.account_id;
+      } else if (body.project_id) {
         const access={isMasterAdmin:user.role==='admin',user};
         const owned=body.version_id
           ? await loadOwnedProjectVersion(base44.asServiceRole,body.project_id,body.version_id,access)

@@ -12,13 +12,13 @@ const stable = value => JSON.stringify(value && typeof value === 'object'
     : Object.fromEntries(Object.keys(value).sort().map(k => [k, JSON.parse(stable(value[k]))]))
   : value ?? null);
 
-export async function reconcileReportRecord({ operations, operation, caller, body, receipt, now }) {
+export async function reconcileReportRecord({ operations, operation, caller, body, receipt, now, documentType = 'project' }) {
   const row = body.row;
   if (!row || Object.keys(row).some(key => !fields.includes(key)) ||
       row.project_id !== operation.project_id || row.version_id !== operation.version_id ||
-      (row.account_id || null) !== (operation.account_id || null) || row.document_type !== 'project' ||
+      (row.account_id || null) !== (operation.account_id || null) || row.document_type !== documentType ||
       stable(row.selected_version_ids) !== stable([operation.version_id]) ||
-      !row.source_record_id || !row.source_fingerprints?.engineeringFingerprint ||
+      (documentType === 'project' && !row.source_record_id) || !row.source_fingerprints?.engineeringFingerprint ||
       !row.filename || !Number.isFinite(Date.parse(row.exported_at))) throw fail('INVALID_REPORT_RECORD_IDENTITY');
   if (receipt?.state !== 'stored' || receipt.file_uri !== row.file_uri) throw fail('REPORT_UPLOAD_RECEIPT_REQUIRED');
   const identity = stable(row);
@@ -33,7 +33,7 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
   const find = async () => {
     const matches = rows(await caller.entities.ProjectAssetExport.filter({
       project_id: operation.project_id, version_id: operation.version_id,
-      document_type: 'project', file_uri: receipt.file_uri,
+      document_type: documentType, file_uri: receipt.file_uri,
     }, '-created_date', 2));
     if (matches.length > 1) throw fail('DUPLICATE_REPORT_RECORDS');
     if (matches.length && !fields.every(key => stable(matches[0][key]) === stable(row[key]))) throw fail('REPORT_RECORD_IDENTITY_CONFLICT');

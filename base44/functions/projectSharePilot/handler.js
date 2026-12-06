@@ -205,7 +205,7 @@ function outcomeReaders(entities) {
     readProject: async (id) => (await entities.Project.filter({ id }, '-created_date', 2))?.find((r) => r.id === id) || null,
     readCache: async (projectId, versionId) => (await entities.ProjectAnalysisCache.filter({ project_id: projectId, version_id: versionId }, '-updated_date', 1))?.[0] || null,
     // SHARE-02Q4A: verify an admitted engineering cache write from stored records.
-    readEngineeringRecords: async (entity, query) => ((entity === 'ReportSnapshot' || ENGINEERING_WRITE_ENTITIES.includes(entity)) ? await entities[entity].filter(query, '-updated_date', 100) : []),
+    readEngineeringRecords: async (entity, query) => ((entity === 'ReportSnapshot' || entity === 'ProjectAssetExport' || ENGINEERING_WRITE_ENTITIES.includes(entity)) ? await entities[entity].filter(query, '-updated_date', 100) : []),
   };
 }
 

@@ -1,6 +1,8 @@
 // Private-file receipts for the EXISTING report operation. No new file store,
 // document authority or expiry-based lock takeover. A lost storage receipt is
 // explicitly uncertain; it is never permission to upload again.
+import { resolveDocumentAccess, writeSharedIssuedDocument } from './controlledDocumentWrite.js';
+import { requireReportPublication } from './saveSharedReportSnapshot.js';
 import { reconcileReportRecord } from './reportRecordRecovery.js';
 
 const REFUSED = new Set([400, 401, 403, 404, 413, 415, 422]);
@@ -21,7 +23,16 @@ export async function handleReportUpload({ service, caller, user, body, file = n
   // access flags. Never use service-role ownership alone as authorization.
   const projects = rows(await caller.entities.Project.filter({ id: operation.project_id }, '-created_date', 1));
   const versions = rows(await caller.entities.ProjectVersion.filter({ id: operation.version_id, project_id: operation.project_id }, '-created_date', 1));
-  if (!projects.length || !versions.length || (user.role !== 'admin' && (!operation.account_id || operation.account_id !== user.account_id || projects[0].account_id !== operation.account_id))) throw fail('FORBIDDEN', 403);
+  const owned = projects.length && versions.length && (user.role === 'admin'
+    || (operation.account_id && operation.account_id === user.account_id && projects[0].account_id === operation.account_id));
+  const documentBody = { ...body, project_id: operation.project_id, version_id: operation.version_id,
+    editing_fence: Number(body.editing_fence) };
+  const mutate = !['report_upload_status', 'report_record_status'].includes(body.action);
+  const scope = !owned || body.editing_session
+    ? await resolveDocumentAccess(caller, user, documentBody, mutate)
+    : null;
+  if (!owned && (!scope?.viaShared || scope.project.account_id !== operation.account_id)) throw fail('FORBIDDEN', 403);
+  const shared = scope?.viaShared === true;
   const read = async () => {
     const result = rows(await operations.filter({ id: operation.id }, '-created_date', 1));
     if (result.length !== 1) throw fail('REPORT_OPERATION_UNAVAILABLE');
@@ -36,7 +47,27 @@ export async function handleReportUpload({ service, caller, user, body, file = n
   };
   if (body.action === 'report_upload_status') return view(await read());
   if (['report_record_status', 'report_record_put'].includes(body.action)) {
-    return reconcileReportRecord({ operations, operation, caller, body, receipt: await read(), now });
+    const receipt = await read();
+    if (!shared) return reconcileReportRecord({ operations, operation, caller, body, receipt, now });
+    const type = body.row?.document_type;
+    if (!['project', 'speaker_design'].includes(type)) throw fail('INVALID_REPORT_RECORD_IDENTITY', 400);
+    const identity = { project_id: operation.project_id, version_id: operation.version_id, account_id: operation.account_id };
+    const assetCaller = { entities: { ProjectAssetExport: {
+      filter: query => service.entities.ProjectAssetExport.filter({ ...query, ...identity }, '-created_date', 2),
+      create: async row => {
+        const fresh = await resolveDocumentAccess(caller, user, documentBody, true);
+        const fingerprint = row.source_fingerprints?.engineeringFingerprint;
+        await requireReportPublication(fresh, fingerprint);
+        if (type === 'project') {
+          const snapshots = rows(await service.entities.ReportSnapshot.filter({ ...identity, id: row.source_record_id, report_type: 'project' }, '-created_date', 2));
+          if (snapshots.length !== 1 || snapshots[0].source_fingerprints?.engineeringFingerprint !== fingerprint) {
+            throw fail('REPORT_SOURCE_MISMATCH', 422);
+          }
+        }
+        return writeSharedIssuedDocument({ scope: fresh, user, body: documentBody, record: row });
+      },
+    } } };
+    return reconcileReportRecord({ operations, operation, caller: assetCaller, body, receipt, now, documentType: type });
   }
   if (body.action === 'report_upload_recover') {
     const receipt = await read();

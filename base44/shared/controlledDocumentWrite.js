@@ -27,16 +27,24 @@ export async function requireDocumentContext(scope, expected) {
 
 // The admission is recorded on the same grant that protects design and engineering
 // saves. Ambiguous writes remain pending until the stamped record is read back.
-export async function writeSharedReportSnapshot({ scope, user, body, record, previous }) {
+export function writeSharedReportSnapshot(input) {
+  return writeSharedDocument({ ...input, entity: 'ReportSnapshot', type: { report_type: 'project' } });
+}
+
+export function writeSharedIssuedDocument(input) {
+  return writeSharedDocument({ ...input, entity: 'ProjectAssetExport', type: { document_type: input.record.document_type } });
+}
+
+async function writeSharedDocument({ scope, user, body, record, previous, entity, type }) {
   const { shared, entities, project, version } = scope;
-  const identity = { project_id: project.id, version_id: version.id, account_id: project.account_id, report_type: 'project' };
+  const identity = { project_id: project.id, version_id: version.id, account_id: project.account_id, ...type };
   if (previous && (Object.entries(identity).some(([key, value]) => previous[key] !== value) || !previous.updated_date)) {
     throw documentError(409, 'The saved report could not be verified.');
   }
   const saveId = crypto.randomUUID();
   const row = { ...record, ...identity, document_operation_id: saveId };
   const write = {
-    entity: DOCUMENT_WRITE, cacheEntity: 'ReportSnapshot', op: previous ? 'update' : 'create',
+    entity: DOCUMENT_WRITE, cacheEntity: entity, op: previous ? 'update' : 'create',
     projectId: project.id, versionId: version.id, accountId: project.account_id,
     recordId: previous?.id, fields: Object.keys(row), digest: await digestOf(row),
   };
@@ -46,7 +54,7 @@ export async function writeSharedReportSnapshot({ scope, user, body, record, pre
     throw documentError(admission.code === 'RECOVERY_REQUIRED' ? 409 : 403, admission.code);
   }
   if (previous) {
-    const update = await entities.ReportSnapshot.updateMany(
+    const update = await entities[entity].updateMany(
       { ...identity, id: previous.id, updated_date: previous.updated_date }, { $set: row },
     );
     if (update?.updated === 0) {
@@ -54,12 +62,12 @@ export async function writeSharedReportSnapshot({ scope, user, body, record, pre
       throw documentError(409, 'The saved report changed. Reopen it before retrying.');
     }
   } else {
-    await entities.ReportSnapshot.create(row);
+    await entities[entity].create(row);
   }
   if ((await settleEngineeringWrite(entities, { ...authority, saveId })).status !== 'settled') {
     throw documentError(409, 'The report write needs verification before another save.');
   }
-  const stored = await entities.ReportSnapshot.filter({ ...identity, document_operation_id: saveId }, '-updated_date', 2);
+  const stored = await entities[entity].filter({ ...identity, document_operation_id: saveId }, '-updated_date', 2);
   if (!Array.isArray(stored) || stored.length !== 1) throw documentError(409, 'The saved report could not be read back.');
   return stored[0];
 }

@@ -102,6 +102,7 @@ export function useAutoDesignIntentReason(projectId, versionId) {
 }
 
 async function readSnapshot(projectId, versionId) {
+  if (isSharedProject(projectId)) return (await readSharedProjectReportRows(projectId, versionId))[0] || null;
   const page = await base44.entities.ReportSnapshot.filter(
     { project_id: projectId, version_id: versionId, report_type: 'project' },
     { limit: 1 },
