@@ -3,6 +3,8 @@
   "type": "object",
   "description": "One GPT proposal generation attempt, kept forever as an immutable audit record \u2014 whether it passed, failed validation, or never reached the provider. The record carries the frozen proposal evidence pack it was generated from, the exact GPT input, the output if one arrived, the validation result and every rejection, the report snapshot IDs, evidence fingerprints and engineering fingerprints, and who created it and when. Append-only: a regeneration, a retry, or an attempt against changed evidence is a new record linked to the previous one by retry_of_generation_id, and nothing is ever overwritten or deleted \u2014 the schema refuses both. The 'superseded' status is derived at read time from a newer valid generation for the same proposal and is never written. Only a record with status 'valid_generated' may be used to issue, export, complete or send a proposal in later phases.",
   "properties": {
+    "document_operation_id": { "type": "string" },
+    "version_id": { "type": "string" },
     "generation_id": {
       "type": "string",
       "description": "Stable identifier of this generation attempt, derived from the attempt itself (proposal, place in the chain, evidence pack fingerprint, input and output fingerprints, status and time) so the same attempt can never be stored twice."

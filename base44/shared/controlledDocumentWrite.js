@@ -35,7 +35,7 @@ export function writeSharedIssuedDocument(input) {
   return writeSharedDocument({ ...input, entity: 'ProjectAssetExport', type: { document_type: input.record.document_type } });
 }
 
-async function writeSharedDocument({ scope, user, body, record, previous, entity, type }) {
+export async function writeSharedDocument({ scope, user, body, record, previous, entity, type }) {
   const { shared, entities, project, version } = scope;
   const identity = { project_id: project.id, version_id: version.id, account_id: project.account_id, ...type };
   if (previous && (Object.entries(identity).some(([key, value]) => previous[key] !== value) || !previous.updated_date)) {

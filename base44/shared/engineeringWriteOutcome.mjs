@@ -7,6 +7,7 @@
 // verifiably present is 'uncertain' and editing stays protected.
 
 export const DOCUMENT_WRITE = 'ControlledDocumentWrite';
+export const DOCUMENT_WRITE_ENTITIES = ['ReportSnapshot', 'ProjectAssetExport', 'Proposal', 'ProposalSection', 'ProposalGeneration'];
 export const ENGINEERING_WRITE = 'EngineeringCacheWrite';
 export const ENGINEERING_WRITE_ENTITIES = ['ProjectAnalysisCache', 'Stage1PlacementCache', 'Stage2PlacementCache', 'OptimiserRunHistory'];
 
@@ -35,7 +36,7 @@ export const pickPaths = (record, paths) => Object.fromEntries(paths.map((p) => 
 
 export async function evaluateEngineeringWrite(write, readers) {
   const document = write?.entity === DOCUMENT_WRITE;
-  const allowed = document ? ['ReportSnapshot', 'ProjectAssetExport'].includes(write.cacheEntity) && !!write.accountId && readers.operationId
+  const allowed = document ? DOCUMENT_WRITE_ENTITIES.includes(write.cacheEntity) && !!write.accountId && readers.operationId
     : ENGINEERING_WRITE_ENTITIES.includes(write?.cacheEntity);
   if (typeof readers?.readEngineeringRecords !== 'function' || !allowed) return 'uncertain';
   const scope = { project_id: write.projectId, version_id: write.versionId, ...(document && {

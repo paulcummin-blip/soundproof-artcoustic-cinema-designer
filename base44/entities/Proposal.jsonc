@@ -3,6 +3,7 @@
   "type": "object",
   "description": "A client-facing design report with frozen per-version comparison evidence.",
   "properties": {
+    "document_operation_id": { "type": "string" },
     "project_id": {
       "type": "string",
       "description": "ID of the parent Project."
