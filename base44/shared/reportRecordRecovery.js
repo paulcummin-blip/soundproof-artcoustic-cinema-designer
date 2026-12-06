@@ -43,9 +43,17 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
     const record = await find();
     return record ? { state: 'stored', asset_id: record.id } : null;
   };
+  const markStored = async (saved) => {
+    try {
+      await operations.updateMany({ id: operation.id, 'report_record.identity_hash': identityHash }, { $set: {
+        'report_record.state': 'stored', 'report_record.asset_id': saved.asset_id, 'report_record.stored_at': now(),
+      } });
+    } catch { /* A later read reconciles the original asset without a new write. */ }
+    return saved;
+  };
   let claim = await readClaim();
   const existing = await readback();
-  if (existing) return existing;
+  if (existing) return claim && claim.state !== 'stored' ? markStored(existing) : existing;
   if (body.action === 'report_record_status') return { state: claim?.state === 'stored' ? 'unknown' : claim?.state || 'ready' };
   if (!claim) {
     await operations.updateMany({ id: operation.id, report_record: null }, { $set: {
@@ -63,7 +71,7 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
   } catch (error) {
     // A committed write can lose its acknowledgement. Read before deciding.
     const existing = await readback();
-    if (existing) return existing;
+    if (existing) return markStored(existing);
     const state = refused.has(Number(error?.response?.status || error?.status)) ? 'refused' : 'unknown';
     await operations.updateMany({ id: operation.id, 'report_record.state': 'writing' }, { $set: {
       'report_record.state': state,
@@ -73,11 +81,5 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
   }
   const saved = await readback();
   if (!saved) return { state: 'unknown' };
-  // The asset readback, rather than this advisory receipt, proves completion.
-  try {
-    await operations.updateMany({ id: operation.id, 'report_record.identity_hash': identityHash }, { $set: {
-      'report_record.state': 'stored', 'report_record.asset_id': saved.asset_id, 'report_record.stored_at': now(),
-    } });
-  } catch { /* A later read reconciles the original asset without a new write. */ }
-  return saved;
+  return markStored(saved);
 }

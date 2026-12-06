@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readProjectRecord } from '@/components/state/projectReadCache';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -39,9 +41,10 @@ export default function useReportFilenameIdentity(project) {
   // here is what keeps a frozen report project from costing the filename its
   // dealer, client name and reference.
   const projectQuery = useQuery({
-    queryKey: ['report-filename-project', projectId],
+    queryKey: ['report-filename-project', projectId, isSharedProject(projectId)],
     enabled: !!projectId,
     queryFn: async () => {
+      if (isSharedProject(projectId)) return readProjectRecord(projectId);
       const page = await base44.entities.Project.filter({ id: projectId }, { limit: 1, fields: PROJECT_IDENTITY_FIELDS });
       return page?.items?.[0] || null;
     },

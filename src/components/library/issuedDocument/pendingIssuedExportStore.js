@@ -24,7 +24,7 @@ const MAX_HELD_ATTEMPTS = 5;
 const held = new Map();
 const RECOVERY_KEY = 'soundproof.pending-issued-export.v1';
 const metadataKeys = ['key', 'identity', 'issued', 'filename', 'pageCount', 'attemptStartedAt',
-  'fileUri', 'previewStatus', 'rendering', 'uploadStarted', 'recordStarted', 'uploadSha256', 'uploadSize'];
+  'fileUri', 'previewStatus', 'rendering', 'uploadStarted', 'recordStarted', 'registration', 'uploadSha256', 'uploadSize'];
 function persistRecovery() {
   try {
     if (typeof window === 'undefined') return;
