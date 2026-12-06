@@ -1,5 +1,5 @@
 import { isSharedProject } from '@/components/state/sharedProjectStore';
-import { readSharedProjectReportRows } from '../sharedProjectReportRead';
+import { readSharedProjectReport } from '../sharedProjectReportRead';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import {reportClientFailure} from '@/components/systemHealth/clientExperienceMonitor';
 /**
@@ -102,7 +102,7 @@ export function useAutoDesignIntentReason(projectId, versionId) {
 }
 
 async function readSnapshot(projectId, versionId) {
-  if (isSharedProject(projectId)) return (await readSharedProjectReportRows(projectId, versionId))[0] || null;
+  if (isSharedProject(projectId)) return readSharedProjectReport(projectId, versionId);
   const page = await base44.entities.ReportSnapshot.filter(
     { project_id: projectId, version_id: versionId, report_type: 'project' },
     { limit: 1 },

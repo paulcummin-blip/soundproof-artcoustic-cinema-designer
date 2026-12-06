@@ -1,3 +1,5 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedProjectReport } from '../sharedProjectReportRead';
 /**
  * useReportDesignIntent.js
  * ------------------------
@@ -29,7 +31,9 @@ export function useReportDesignIntent({ projectId, versionId }) {
     }
     setState((previous) => ({ ...previous, loading: true }));
     try {
-      const page = await base44.entities.ReportSnapshot.filter(
+      const page = isSharedProject(projectId)
+        ? { items: [await readSharedProjectReport(projectId, versionId)] }
+        : await base44.entities.ReportSnapshot.filter(
         { project_id: projectId, version_id: versionId, report_type: REPORT_TYPE_PROJECT },
         { limit: 1 },
       );

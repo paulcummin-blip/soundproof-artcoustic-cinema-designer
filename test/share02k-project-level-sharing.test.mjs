@@ -297,9 +297,16 @@ try {
   assert.equal(snapshot.payload.reportEvidence.identity.source_fingerprint, fingerprint);
   assert.equal(fixtureGrant.pending, null);
   const narrative = await sharedReportNarrativeAccess(caller, PAUL_U, body, true);
-  const selected = (await narrative.ReportSnapshot.filter()).items[0];
-  const designIntent = { status: 'accepted', text: 'Accepted fixture narrative', context_revision: body.context_revision };
-  await narrative.ReportSnapshot.update(selected.id, { payload: { design_intent: designIntent } });
+  const { commitReportDesignIntent } = await import('../base44/shared/reportDesignIntent/commitReportDesignIntent.js');
+  const designIntent = { status: 'accepted',
+    text: 'The seating is set around the main listening position so the loudspeaker layout can maintain consistent levels across both rows.',
+    evidence_fingerprints: record.source_fingerprints, context_revision: body.context_revision };
+  const commit = narrativeRecord => commitReportDesignIntent({
+    entities: narrative, projectId: FIXTURE, versionId: 'fv1', narrativeRecord,
+  });
+  await assert.rejects(commit({ ...designIntent, evidence_fingerprints: { engineeringFingerprint: 'stale' } }),
+    error => error.status === 409);
+  assert.equal((await commit(designIntent)).snapshot_id, snapshot.id);
   const restored = (await narrative.ReportSnapshot.filter()).items[0];
   assert.deepEqual(restored.payload.design_intent, designIntent);
   assert.deepEqual(restored.payload.reportEvidence, snapshot.payload.reportEvidence);

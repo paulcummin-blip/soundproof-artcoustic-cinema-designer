@@ -1,3 +1,4 @@
+import { designIntentEvidenceFingerprints } from './reportDesignIntent/reportDesignIntentRecord.js';
 import { documentError, requireDocumentContext, resolveDocumentAccess, writeSharedReportSnapshot } from './controlledDocumentWrite.js';
 import { requireReportPublication } from './saveSharedReportSnapshot.js';
 import { selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
@@ -25,6 +26,12 @@ export async function sharedReportNarrativeAccess(base44, user, body, write) {
       update: async (id, patch) => {
         if (!write || !selected || id !== selected.id || !patch.payload?.design_intent) {
           throw documentError(403, 'The report narrative cannot be saved.');
+        }
+        const intent = patch.payload.design_intent;
+        const expected = designIntentEvidenceFingerprints(selected.source_fingerprints);
+        const supplied = designIntentEvidenceFingerprints(intent.evidence_fingerprints);
+        if (!expected.engineeringFingerprint || Object.keys(expected).some(key => supplied[key] !== expected[key])) {
+          throw documentError(409, 'The narrative was written for different report evidence.');
         }
         const fresh = await resolveDocumentAccess(base44, user, body, true);
         await requireReportPublication(fresh, selected.source_fingerprints?.engineeringFingerprint);
