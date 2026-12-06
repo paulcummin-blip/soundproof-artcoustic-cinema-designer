@@ -40,7 +40,7 @@ test("a marginal failure is not disguised by rounding", () => {
   assert.equal(secondary.status, "fail");
   assert.match(secondary.detail, /above the 6 dB limit/);
   assert.equal(rows.find((r) => r.id === "primary").status, "pass");
-  assert.match(buildVerdictSummary(verdict(q(), "not_recommended")), /Not met: worst secondary seat vs rsp ±6 dB 120 Hz/i);
+  assert.match(buildVerdictSummary(verdict(q(), "not_recommended")), /Secondary seat vs RSP ±6 dB at 120 Hz exceeds ±6 dB \(marginal, shown rounded down\)/);
 });
 
 test("a clear failure names the failed criterion with its value and frequency", () => {

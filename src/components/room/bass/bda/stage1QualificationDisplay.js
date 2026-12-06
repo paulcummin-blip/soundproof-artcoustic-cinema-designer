@@ -92,7 +92,12 @@ export function buildVerdictSummary(recommendation) {
   const failedRows = rows.filter((r) => r.status === "fail");
   if (recommendation.status === "recommended") return "All qualification criteria met.";
   if (!failedRows.length) return recommendation.reasons?.[0] || "";
-  return `Not met: ${failedRows.map((r) => `${r.label.toLowerCase().replace("rsp from target", "RSP")} ${r.valueText}${r.hzText ? ` ${r.hzText}` : ""}`).join("; ")}.`;
+  const names = { rsp: "RSP from target", primary: "Primary seat vs RSP", secondary: "Secondary seat vs RSP" };
+  const parts = failedRows.map((r) => {
+    const limit = r.limitText.replace(/^Limit /, "").replace(/ \(.*\)$/, "");
+    return `${names[r.id]} ${r.valueText}${r.hzText ? ` ${r.hzText}` : ""} exceeds ${limit}${r.detail ? " (marginal, shown rounded down)" : ""}`;
+  });
+  return `Not met: ${parts.join("; ")}.`;
 }
 
 /** Actual acoustic benefit sentence for the preferred quantity. */
