@@ -1,5 +1,7 @@
+import { readGrant } from './editingGrantStore.js';
+import { selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
 import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
-import { DOCUMENT_WRITE, digestOf } from './engineeringWriteOutcome.mjs';
+import { DOCUMENT_WRITE, DOCUMENT_WRITE_ENTITIES, digestOf } from './engineeringWriteOutcome.mjs';
 import { resolveDesignContextAccess } from './designContext/designContextAccess.js';
 import { contextRevision, readContextRecord } from './designContext/designContextPersistence.js';
 
@@ -37,6 +39,8 @@ export function writeSharedIssuedDocument(input) {
 
 export async function writeSharedDocument({ scope, user, body, record, previous, entity, type }) {
   const { shared, entities, project, version } = scope;
+  if (!DOCUMENT_WRITE_ENTITIES.includes(entity)) throw documentError(400, 'Unsupported document record.');
+
   const identity = { project_id: project.id, version_id: version.id, account_id: project.account_id, ...type };
   if (previous && (Object.entries(identity).some(([key, value]) => previous[key] !== value) || !previous.updated_date)) {
     throw documentError(409, 'The saved report could not be verified.');
@@ -61,22 +65,49 @@ export async function writeSharedDocument({ scope, user, body, record, previous,
       throw documentError(409, 'The design changed before the document write.');
     }
     await requireDocumentContext(scope, body.context_revision);
+    if (!previous && entity === 'ReportSnapshot') {
+      const reports = await entities.ReportSnapshot.filter(identity, { limit: 50 });
+      const rows = Array.isArray(reports) ? reports : reports?.items;
+      if (!Array.isArray(rows) || selectCanonicalReportSnapshot(rows, { reportType: 'project' })) {
+        throw documentError(409, 'The saved report changed. Reopen it before retrying.');
+      }
+    }
+    if (!previous && entity === 'Proposal' && record.creation_request_id) {
+      const existing = await entities.Proposal.filter({
+        ...identity, creation_request_id: record.creation_request_id,
+      }, '-created_date', 2);
+      if (!Array.isArray(existing) || existing.length) throw documentError(409, 'This proposal request already exists.');
+    }
+    const grant = await readGrant(entities, shared.grant.id);
+    if (!grant?.active || grant.pending?.id !== saveId || grant.holder?.session !== body.editing_session
+      || grant.holder?.fence !== body.editing_fence || grant.holder?.actor !== user.id
+      || !(grant.holder?.expiresAt > Date.now())) throw documentError(403, 'Editing control expired before the document write.');
+
   } catch (error) {
     if ((await settleEngineeringWrite(entities, { ...authority, saveId, definitiveNoop: true })).status !== 'settled') {
       throw documentError(409, 'Document write admission needs verification.');
     }
     throw error;
   }
-  if (previous) {
-    const update = await entities[entity].updateMany(
-      { ...identity, id: previous.id, updated_date: previous.updated_date }, { $set: row },
-    );
-    if (update?.updated === 0) {
-      await settleEngineeringWrite(entities, { ...authority, saveId, definitiveNoop: true });
-      throw documentError(409, 'The saved report changed. Reopen it before retrying.');
+  let noWrite = false;
+  try {
+    if (previous) {
+      const update = await entities[entity].updateMany(
+        { ...identity, id: previous.id, updated_date: previous.updated_date }, { $set: row },
+      );
+      noWrite = update?.updated === 0;
+    } else {
+      await entities[entity].create(row);
     }
-  } else {
-    await entities[entity].create(row);
+  } catch {
+    // The SDK may lose the response after committing. The stamped record is
+    // the only evidence of success, so do the same readback as an acknowledged write.
+  }
+  if (noWrite) {
+    if ((await settleEngineeringWrite(entities, { ...authority, saveId, definitiveNoop: true })).status !== 'settled') {
+      throw documentError(409, 'Document write admission needs verification.');
+    }
+    throw documentError(409, 'The saved document changed. Reopen it before retrying.');
   }
   if ((await settleEngineeringWrite(entities, { ...authority, saveId })).status !== 'settled') {
     throw documentError(409, 'The report write needs verification before another save.');
