@@ -148,6 +148,8 @@ assert.equal(r.data.error, 'EDITING_DISABLED');
 
 // The consolidated report read is exact-version and grant-scoped.
 const reportRequest = { action: 'read_project_report', project_id: FIXTURE, version_id: 'fv1' };
+const readSnapshots = db.ReportSnapshot.filter;
+db.ReportSnapshot.filter = async (...args) => ({ items: await readSnapshots(...args) });
 const reportRead = await call(PAUL_U, reportRequest, edit);
 assert.equal(reportRead.status, 200);
 assert.deepEqual(reportRead.data.items.map((row) => row.id), ['report']);
@@ -156,7 +158,6 @@ assert.equal((await call(PAUL_U, { ...reportRequest, version_id: undefined }, ed
 assert.equal((await call(PAUL_U, { ...reportRequest, project_id: 'pB', version_id: 'vB1' }, edit)).status, 403);
 assert.equal((await call(DEALER, reportRequest, edit)).status, 403);
 assert.equal((await call(PAUL_U, reportRequest)).status, 403);
-const readSnapshots = db.ReportSnapshot.filter;
 db.ReportSnapshot.filter = async (...args) => {
   fixtureGrant.active = false;
   fixtureGrant.generation += 1;

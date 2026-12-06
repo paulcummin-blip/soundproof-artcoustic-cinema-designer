@@ -787,12 +787,14 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (action === 'read_project_report') {
       if (!body.version_id || pair.editable !== true || sharedEditingEnabled !== true) return denied();
       ctx.stage = 'project_report_read';
-      reportSnapshots = await entities.ReportSnapshot.filter({
+      const result = await entities.ReportSnapshot.filter({
         account_id: pair.owner.account,
         project_id: pair.projectId,
         version_id: version.id,
         report_type: 'project',
-      }, '-generated_at', 50);
+      }, { sort: '-generated_at', limit: 50 });
+      reportSnapshots = Array.isArray(result) ? result : result?.items;
+      if (!Array.isArray(reportSnapshots)) throw new Error('Unexpected report snapshot response');
     }
 
     ctx.stage = 'grant_generation_recheck';
