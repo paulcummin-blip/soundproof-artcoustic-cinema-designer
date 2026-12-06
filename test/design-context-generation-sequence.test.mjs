@@ -14,7 +14,7 @@ globalThis.__contextSequencingApi={entities:{ReportSnapshot:{filter:async()=>({i
 let source=await fs.readFile(new URL('../src/components/report/projectReport/useAutoDesignIntent.js',import.meta.url),'utf8');
 source=source.replace("from 'react'","from "+JSON.stringify(pathToFileURL(require.resolve('react')).href))
 .replace("import { base44 } from '@/api/base44Client';","const base44 = globalThis.__contextSequencingApi;");
-for(const name of ['autoDesignIntentStorage','autoDesignIntentGate'])source=source.replace("from './"+name+"'","from "+JSON.stringify(new URL('../src/components/report/projectReport/'+name+'.js',import.meta.url).href));
+for(const name of ['autoDesignIntentStorage','autoDesignIntentGate','reportNarrativeCurrent'])source=source.replace("from './"+name+"'","from "+JSON.stringify(new URL('../src/components/report/projectReport/'+name+'.js',import.meta.url).href));
 const {default:useIntent}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const before=()=>new Promise((resolve,reject)=>{resolveReview=resolve;rejectReview=reject;});let api,view;
 function Host(){api=useIntent({projectId:'isolated-sequence',versionId:'v',enabled:true,onBeforeGenerate:before});return null;}
