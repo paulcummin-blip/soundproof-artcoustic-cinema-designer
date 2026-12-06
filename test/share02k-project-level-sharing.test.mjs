@@ -173,6 +173,7 @@ console.log('share02k-project-level-sharing: all assertions passed');
 // Controlled document lifecycle uses the real scoped read, grant admission,
 // stamped write and receipt settlement. The in-memory tables model the Base44
 // overloads and account boundaries without using a hosted project.
+const { buildAtomicParameterIndex } = await import('../base44/shared/engineeringPublicationContract.js');
 const { completePublication } = await import('./fixtures/reportEngineeringPublication.mjs');
 const { completeEvidence } = await import('../src/test/fixtures/reportSnapshotFixtures.mjs');
 const { saveSharedReportSnapshot } = await import('../base44/shared/saveSharedReportSnapshot.js');
@@ -188,9 +189,37 @@ const version = db.ProjectVersion.rows.find(row => row.id === 'fv1');
 version.published_fingerprint = fingerprint;
 const identity = { account_id: CR, project_id: FIXTURE, version_id: 'fv1' };
 const context = { id: 'context', ...identity, updated_at: TS, context_items: [] };
+const publication = completePublication();
+publication.publication_contract_version = 2;
+publication.provenance.bass_fingerprint = 'cal:v8:cbf2c9881a3c211a';
+const summary = publication.engineering_summary;
+const seat = { id: 'seat-r1-c1', row: 1 };
+const speaker = { id: 'lcr-l', role: 'front', model: 'SL-12', position: { x: 0, y: 0, z: 1 } };
+summary.project.seatIds = [seat.id];
+summary.project.reportCounts = { seatResultsByParameter: {} };
+for (let i = 1; i <= 21; i += 1) {
+  summary.parameterAuthority['p' + i] = { state: 'scored', level: 'L2', scope: 'room' };
+  const value = { value: i, state: 'scored', level: 'L2' };
+  summary.roomResultsByParameter[i] = value;
+  if ([10, 20].includes(i)) summary.project.reportCounts.seatResultsByParameter['p' + i] = [
+    { ...value, seatId: seat.id, row: 1, column: 1, priority: 'primary' },
+  ];
+}
+Object.assign(publication.report_snapshot, {
+  seatingPositions: [seat], placedSpeakers: [speaker],
+  report_project: { project_id: FIXTURE, version_id: 'fv1', version_name: 'Original Design', name: 'Fixture',
+    roomDims: project.roomDims, room_width: 5.18, room_length: 7.29, room_height: 2.8,
+    screen_size: 120, screen_width_m: 3.048, aspect_ratio: '2.35:1', dolby_config: '1.1.0',
+    seating_rows: 1, seats_per_row_by_row: [1], seating_positions: [seat], selected_speakers: [speaker],
+    subwooferInstances: [], acoustic_treatment_enabled: false, selected_abfuser_qty: 0 },
+});
+publication.parameter_index = buildAtomicParameterIndex(publication);
+const { auditEngineeringPublication } = await import('../base44/shared/publicationGateAuthority.js');
+const publicationAudit = auditEngineeringPublication(publication, { expectedFingerprint: fingerprint, project });
+assert.deepEqual(publicationAudit.missing_fields, []);
 Object.assign(db, {
   SystemConfig: table([{ share_pilot_enabled: true }]),
-  ProjectAnalysisCache: table([{ ...identity, engineering_publications: { [fingerprint]: completePublication() },
+  ProjectAnalysisCache: table([{ ...identity, engineering_publications: { [fingerprint]: publication },
     completed_by_fingerprint: { bass: {} } }]),
   DesignContext: table([context]),
   ProposalAsset: table([]),

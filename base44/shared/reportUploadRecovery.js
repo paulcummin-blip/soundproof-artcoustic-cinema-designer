@@ -29,7 +29,10 @@ export async function handleReportUpload({ service, caller, user, body, file = n
     editing_fence: Number(body.editing_fence) };
   const mutate = !['report_upload_status', 'report_record_status'].includes(body.action);
   const scope = !owned || body.editing_session
-    ? await resolveDocumentAccess(caller, user, documentBody, mutate)
+    ? await resolveDocumentAccess(caller, user, documentBody, mutate).catch(error => {
+        if (!owned && (!caller.asServiceRole || error.status === 404)) throw fail('FORBIDDEN', 403);
+        throw error;
+      })
     : null;
   if (!owned && (!scope?.viaShared || scope.project.account_id !== operation.account_id)) throw fail('FORBIDDEN', 403);
   const shared = scope?.viaShared === true;
