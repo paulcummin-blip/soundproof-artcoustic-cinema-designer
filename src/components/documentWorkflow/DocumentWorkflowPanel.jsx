@@ -23,6 +23,7 @@
  * For legacy projects, the existing header buttons are used instead (this
  * panel is not rendered).
  */
+import { useNavigate } from 'react-router-dom';
 import React from 'react';
 import { FileText, Speaker, Presentation, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -85,6 +86,7 @@ export default function DocumentWorkflowPanel({
   disabled = false,
   onOpenReport,
 }) {
+  const navigate = useNavigate();
   const { technicalReport, speakerDesign, clientProposal, proposalAvailable, loading, verificationError } = workflowStatus;
   const { count: imageCount, loading: imageCountLoading } = useProjectImageCount(projectId);
 
@@ -177,7 +179,9 @@ export default function DocumentWorkflowPanel({
     if (Array.isArray(options.skipQuestionIds) && options.skipQuestionIds.length > 0) {
       params.set('skipCtx', options.skipQuestionIds.join(','));
     }
-    window.location.assign(`${REPORT_ROUTE.VISUAL}?${params.toString()}`);
+    const destination = `${REPORT_ROUTE.VISUAL}?${params.toString()}`;
+    if (isSharedProject(projectId)) navigate(destination);
+    else window.location.assign(destination);
   };
 
   const handleTechnicalReportAct = async () => {

@@ -1,3 +1,4 @@
+import { sharedReportNarrativeAccess } from '../../shared/sharedReportNarrativeAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { commitReportDesignIntent } from '../../shared/reportDesignIntent/commitReportDesignIntent.js';
@@ -34,7 +35,7 @@ export default async function(req) {
     }
 
     const outcome = await commitReportDesignIntent({
-      entities: base44.entities,
+      entities: await sharedReportNarrativeAccess(base44, user, body, true),
       projectId: project_id || null,
       versionId: version_id || null,
       narrativeRecord: narrative_record || null,
@@ -58,6 +59,6 @@ export default async function(req) {
       text: outcome.text,
     });
   } catch (error) {
-    return Response.json({ error: error?.message || 'The report narrative could not be saved.' }, { status: 500 });
+    return Response.json({ error: error?.message || 'The report narrative could not be saved.' }, { status: error.status || 500 });
   }
 }

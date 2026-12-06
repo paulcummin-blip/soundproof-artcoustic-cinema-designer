@@ -1,3 +1,6 @@
+import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedProjectReportRows } from '../sharedProjectReportRead';
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import {reportClientFailure} from '@/components/systemHealth/clientExperienceMonitor';
 /**
  * useAutoDesignIntent
@@ -163,6 +166,7 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
     let refusalReason = null;
     try {
       const response = await base44.functions.invoke('generateReportDesignIntent', {
+        ...documentEditingFields(projectId),
         project_id: projectId,
         version_id: versionId,
         context_revision: confirmedContextRevision,

@@ -1,3 +1,4 @@
+import { sharedReportNarrativeAccess } from '../../shared/sharedReportNarrativeAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { generateAndSaveReportDesignIntent } from '../../shared/reportDesignIntent/generateAndSaveReportDesignIntent.js';
@@ -129,7 +130,7 @@ export default async function(req) {
       : [];
 
     const coreInput = {
-      entities: base44.entities,
+      entities: await sharedReportNarrativeAccess(base44, user, body, generate_only !== true),
       expectedContextRevision: typeof context_revision === 'string' ? context_revision : null,
       authorityEntities: base44.asServiceRole.entities,
       invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
@@ -298,6 +299,6 @@ export default async function(req) {
       validation_errors: attempt.validation_errors || [],
     });
   } catch (error) {
-    return Response.json({ error: error?.message || 'The report narrative could not be generated.' }, { status: 500 });
+    return Response.json({ error: error?.message || 'The report narrative could not be generated.' }, { status: error.status || 500 });
   }
 }

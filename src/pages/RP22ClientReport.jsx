@@ -99,6 +99,8 @@ import { buildSpeakerDesignRows } from "@/components/report/speakerDesign/speake
 import { reportDateLabel } from "@/components/report/reportFirstPageMeta";
 import { validateReportExportIntegrity } from "@/components/report/reportExportIntegrity";
 
+import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import StoredTechnicalReport from '@/components/report/client/StoredTechnicalReport';
 
 export default function RP22ClientReport() {
@@ -108,6 +110,12 @@ export default function RP22ClientReport() {
   const onStored = useCallback(() => setCompleted(true), []);
   const projectId = params.get('projectId') || params.get('id') || null;
   const versionId = readRequestedVersionId(params);
+  const willGenerate = !completed && (intent.autoStore || intent.updateReport || intent.regenerateIntent);
+  const sharedGeneration = consumed && willGenerate && isSharedProject(projectId);
+  const editing = useEditingControl(sharedGeneration ? projectId : null);
+  if (sharedGeneration && editing.status !== 'editing') {
+    return <p role="status">Editing control is required to generate documents for this shared project. Current status: {editing.status}.</p>;
+  }
   if (!consumed) return <p role="status">Opening Technical Report…</p>;
   if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent)) {
     return <StoredTechnicalReport key={projectId + ':' + versionId} projectId={projectId} requestedVersionId={versionId} downloadOnOpen={intent.exportPdf} />;

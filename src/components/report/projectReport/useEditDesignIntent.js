@@ -22,6 +22,7 @@
  *
  * A failed save retains the designer's entries and surfaces the reason.
  */
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { useCallback, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { isCompleteDesignIntentText } from './designIntentAuthority';
@@ -111,6 +112,7 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
         now: new Date().toISOString(),
       });
       const response = await base44.functions.invoke('commitReportDesignIntent', {
+        ...documentEditingFields(projectId),
         project_id: projectId,
         version_id: versionId,
         narrative_record: record,

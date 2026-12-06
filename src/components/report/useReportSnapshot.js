@@ -16,6 +16,7 @@
  * Read/write only — no engineering value is computed, copied or re-graded here.
  */
 
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { readSharedProjectReportRows } from './sharedProjectReportRead';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
@@ -258,7 +259,9 @@ export function useReportSnapshot({
       const owningAccountId = await resolveIssuedDocumentAccountId({
         projectId,
         accountId,
-        readProject: readProjectOwnership,
+        readProject: isSharedProject(projectId)
+          ? async () => ({ account_id: version.account_id })
+          : readProjectOwnership,
       });
 
       const refreshing = !!saved?.id && !readStoredEvidence(saved);
@@ -291,7 +294,13 @@ export function useReportSnapshot({
         record.status_reason = saved.status_reason ?? record.status_reason;
         record.status_updated_at = saved.status_updated_at ?? record.status_updated_at;
       }
-      const written = await saveReportSnapshot({
+      const written = reportType === 'project' && isSharedProject(projectId)
+        ? (await base44.functions.invoke('saveSharedReportSnapshot', {
+            project_id: projectId, version_id: versionId, record,
+            context_revision: new URLSearchParams(window.location.search).get('ctxRev'),
+            ...documentEditingFields(projectId),
+          })).data?.snapshot
+        : await saveReportSnapshot({
         existing: saved,
         record,
         // The authority the report is being generated from: the write boundary
