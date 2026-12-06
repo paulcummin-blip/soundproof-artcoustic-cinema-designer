@@ -1,3 +1,4 @@
+import { readAcceptedDesignIntent } from './reportDesignIntent/reportDesignIntentRecord.js';
 // Private-file receipts for the EXISTING report operation. No new file store,
 // document authority or expiry-based lock takeover. A lost storage receipt is
 // explicitly uncertain; it is never permission to upload again.
@@ -67,8 +68,11 @@ export async function handleReportUpload({ service, caller, user, body, file = n
           if (snapshots.length !== 1 || snapshots[0].source_fingerprints?.engineeringFingerprint !== fingerprint) {
             throw fail('REPORT_SOURCE_MISMATCH', 422);
           }
-          revision = await requireDocumentContext(fresh, snapshots[0].context_revision
-            ?? snapshots[0].payload?.design_intent?.context_revision);
+          const snapshot = snapshots[0];
+          const narrative = snapshot.payload?.design_intent;
+          revision = await requireDocumentContext(fresh, snapshot.context_revision ?? narrative?.context_revision);
+          if (!readAcceptedDesignIntent(narrative, snapshot.source_fingerprints).displayable
+            || narrative.context_revision !== revision) throw fail('REPORT_NARRATIVE_NOT_CURRENT', 422);
         }
         return writeSharedIssuedDocument({ scope: fresh, user, body: { ...documentBody, context_revision: revision }, record: row });
       },
