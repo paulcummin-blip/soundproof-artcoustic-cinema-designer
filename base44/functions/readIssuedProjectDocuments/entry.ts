@@ -14,12 +14,11 @@ export default async function (request) {
     }
     const body = await request.json();
     const scope = await resolveDocumentAccess(base44, user, body);
-    if (body.record_id) {
-      const signed_url = await signIssuedDocumentRecord(base44.asServiceRole, scope, body.record_id);
-      return Response.json({ signed_url });
-    }
-    const items = await readIssuedDocumentRecords(scope);
-    return Response.json({ items, published_fingerprint: scope.version.published_fingerprint || null });
+    const result = body.record_id
+      ? { signed_url: await signIssuedDocumentRecord(base44.asServiceRole, scope, body.record_id) }
+      : { items: await readIssuedDocumentRecords(scope), published_fingerprint: scope.version.published_fingerprint || null };
+    if (scope.viaShared) await resolveDocumentAccess(base44, user, body);
+    return Response.json(result);
   } catch (error) {
     return Response.json({ error: 'Document retrieval unavailable.' }, { status: error.status || 503 });
   }

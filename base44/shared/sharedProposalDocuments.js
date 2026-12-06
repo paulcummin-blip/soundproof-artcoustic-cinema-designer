@@ -27,7 +27,7 @@ export async function sharedProposalReadScope(base44, user, body, write = false)
 export async function sharedProposalGenerationAccess(base44, user, body) {
   const { scope, entities, identity } = await sharedProposalReadScope(base44, user, body, true);
   if (!scope.viaShared) return null;
-  if ((body.proposal_type || 'single') !== 'single') {
+  if (!['single', 'system_summary'].includes(body.proposal_type || 'single')) {
     throw documentError(400, 'Generate a proposal for one shared design version at a time.');
   }
   const fingerprint = scope.version.published_fingerprint;

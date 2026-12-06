@@ -79,7 +79,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const [restoredDraft] = useState(() => (regenerateFrom || !initialProjectId ? null : readWizardDraft({ projectId: initialProjectId, versionId: initialVersionId })));
   const [step, setStep] = useState(regenerateFrom ? 2 : (restoredDraft?.step ?? (initialVersionId ? 2 : 0)));
   const [selectedProjectId, setSelectedProjectId] = useState(regenerateFrom?.project_id || restoredDraft?.projectId || initialProjectId || null);
-  const [proposalType, setProposalType] = useState(regenerateFrom?.proposal_type || restoredDraft?.proposalType || (initialVersionId ? (isSharedProject(initialProjectId) ? 'single' : 'system_summary') : null));
+  const [proposalType, setProposalType] = useState(regenerateFrom?.proposal_type || restoredDraft?.proposalType || (initialVersionId ? 'system_summary' : null));
   const [selectedVersionIds, setSelectedVersionIds] = useState(() => {
     if (!regenerateFrom) {
       return Array.isArray(restoredDraft?.selectedVersionIds)

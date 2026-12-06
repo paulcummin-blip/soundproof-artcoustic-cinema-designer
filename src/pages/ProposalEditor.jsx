@@ -613,18 +613,18 @@ export default function ProposalEditor() {
   }, [toast]);
 
   const handleSetLock = (section, locked) => {
-    if (!section || archived) return;
+    if (!section || readOnly) return;
     guardedSectionUpdate(section.id, { locked }, 'Section lock');
   };
 
   const handleToggleLock = async () => {
-    if (!activeSection || archived) return;
+    if (!activeSection || readOnly) return;
     await handleSetLock(activeSection, !activeSection.locked);
   };
 
   // ── Manual edit — one section, wording only, no AI ──
   const handleStartEdit = async (section) => {
-    if (!section || archived) return;
+    if (!section || readOnly) return;
     if (section.locked) {
       // Never silently unlock: the designer confirms first.
       const confirmed = window.confirm(
@@ -644,7 +644,7 @@ export default function ProposalEditor() {
   }, []);
 
   const handleSaveEdit = async (section) => {
-    if (!section || archived) return;
+    if (!section || readOnly) return;
     const html = editDraftsRef.current[section.id];
     if (typeof html !== 'string' || html === section.body) {
       // Nothing changed: leave edit mode without writing.
@@ -681,7 +681,7 @@ export default function ProposalEditor() {
   };
 
   const handleToggleVisibility = (sectionId) => {
-    if (archived) return;
+    if (readOnly) return;
     const section = sections.find((s) => s.id === sectionId);
     if (!section) return;
     guardedSectionUpdate(sectionId, { is_enabled: !section.is_enabled }, 'Section visibility');
@@ -711,7 +711,7 @@ export default function ProposalEditor() {
   }, [handleReorderCommit]);
 
   const handleSaveNotes = async (notes) => {
-    if (!activeSection || archived) return;
+    if (!activeSection || readOnly) return;
     setSections((prev) =>
       prev.map((s) => (s.id === activeSection.id ? { ...s, dealer_notes: notes } : s))
     );
@@ -722,14 +722,15 @@ export default function ProposalEditor() {
 
   // ── Save Client Brief to Proposal record ──
   const handleSaveClientBrief = async () => {
-    if (!proposal || archived) return;
+    if (!proposal || readOnly) return;
     await briefSave.run(
       () => base44.entities.Proposal.update(proposal.id, { client_brief: clientBrief })
     );
   };
 
   // ── Archived read-only + restore ──
-  const archived = shared || isArchived(proposal?.status);
+  const archived = isArchived(proposal?.status);
+  const readOnly = shared || archived;
 
   // The sections as the server holds them, re-read after every editorial action, so
   // the body, the stamps and the editorial marker the Undo action reads are the
@@ -759,7 +760,7 @@ export default function ProposalEditor() {
 
   // ── Regeneration — uses Current Report + Client Brief + Dealer Notes + Authoritative data ──
   const handleRegenerate = async (action) => {
-    if (!activeSection || !proposal || archived) return;
+    if (!activeSection || !proposal || readOnly) return;
     if (requiresRegenerationConfirm(activeSection)) {
       const message = activeSection.locked
         ? 'This section is locked. Regeneration will replace your manual edits. Continue?'
@@ -1040,7 +1041,7 @@ export default function ProposalEditor() {
         onToggleVisibility={handleToggleVisibility}
         onReorder={handleReorder}
         onReorderCommit={handleReorderCommit}
-        readOnly={archived || exporting}
+        readOnly={readOnly || exporting}
         proposalType={proposal?.proposal_type}
         approvalByType={approvalByType}
       />
@@ -1055,7 +1056,7 @@ export default function ProposalEditor() {
             blocked. */}
         <ProposalGenerationPanel
           proposal={proposal}
-          readOnly={archived}
+          readOnly={readOnly}
           onBlockedReasonChange={setEditLayerBlockReason}
           onLayerChange={setDocumentLayer}
           documentRevision={JSON.stringify(sections.map(section => [section.id, section.body, section.is_enabled, section.dealer_notes])
@@ -1108,7 +1109,7 @@ export default function ProposalEditor() {
                     : (html, editedAt) => handleDirty(section.id, html, editedAt)
                 }
                 onUnloadSave={editingThisSection ? undefined : (html, editedAt) => handleUnloadSave(section.id, html, editedAt)}
-                editable={isActive && editingThisSection && !archived}
+                editable={isActive && editingThisSection && !readOnly}
                 saveStatus={saveStatuses[section.id] || SAVE_STATUS.IDLE}
               />
             );
@@ -1168,7 +1169,7 @@ export default function ProposalEditor() {
                   </div>
                 )}
 
-                {isActive && def.canEditBody && section.section_type !== 'room_images' && !archived && (
+                {isActive && def.canEditBody && section.section_type !== 'room_images' && !readOnly && (
                   <div className="mb-3">
                     <SectionToolbar
                       section={section}
@@ -1192,7 +1193,7 @@ export default function ProposalEditor() {
                   </div>
                 )}
 
-                {isActive && showNotes && def.canEditBody && !archived && (
+                {isActive && showNotes && def.canEditBody && !readOnly && (
                   <div className="mb-4">
                     <DealerNotesPanel
                       section={section}
@@ -1352,7 +1353,7 @@ export default function ProposalEditor() {
       {showClientBrief && (
         <ProposalClientBriefPanel
           clientBrief={clientBrief}
-          readOnly={archived}
+          readOnly={readOnly}
           onChange={setClientBrief}
           onSave={handleSaveClientBrief}
           saveStatus={briefSave.status}

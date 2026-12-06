@@ -100,7 +100,7 @@ import { reportDateLabel } from "@/components/report/reportFirstPageMeta";
 import { validateReportExportIntegrity } from "@/components/report/reportExportIntegrity";
 
 import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
-import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { fetchSharedRecord, isSharedProject } from '@/components/state/sharedProjectStore';
 import StoredTechnicalReport from '@/components/report/client/StoredTechnicalReport';
 
 export default function RP22ClientReport() {
@@ -112,8 +112,17 @@ export default function RP22ClientReport() {
   const versionId = readRequestedVersionId(params);
   const willGenerate = !completed && (intent.autoStore || intent.updateReport || intent.regenerateIntent);
   const sharedGeneration = consumed && willGenerate && isSharedProject(projectId);
-  const editing = useEditingControl(sharedGeneration ? projectId : null);
-  if (sharedGeneration && editing.status !== 'editing') {
+  const editing = useEditingControl(sharedGeneration ? projectId : null, {
+    reloadLatest: () => fetchSharedRecord(projectId, { refresh: true }),
+  });
+  const [openedGeneration, setOpenedGeneration] = React.useState(null);
+  const generationKey = projectId + ':' + versionId;
+  React.useEffect(() => {
+    if (sharedGeneration && editing.projectId === projectId && editing.status === 'editing') {
+      setOpenedGeneration(generationKey);
+    }
+  }, [sharedGeneration, editing.projectId, editing.status, projectId, generationKey]);
+  if (sharedGeneration && openedGeneration !== generationKey) {
     return <p role="status">Editing control is required to generate documents for this shared project. Current status: {editing.status}.</p>;
   }
   if (!consumed) return <p role="status">Opening Technical Report…</p>;

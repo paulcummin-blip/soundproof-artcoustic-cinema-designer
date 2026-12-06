@@ -62,6 +62,13 @@ export default function ProposalCentre() {
   const [regenerateFrom, setRegenerateFrom] = useState(null);
   const shared = isSharedProject(entryProjectId);
   const editing = useEditingControl(shared && showWizard ? entryProjectId : null);
+  const [openedSharedWizard, setOpenedSharedWizard] = useState(null);
+  const wizardScope = entryProjectId + ':' + entryVersionId;
+  useEffect(() => {
+    if (shared && showWizard && editing.projectId === entryProjectId && editing.status === 'editing') {
+      setOpenedSharedWizard(wizardScope);
+    }
+  }, [shared, showWizard, editing.projectId, editing.status, entryProjectId, wizardScope]);
   const entryContext = useProposalEntryContext(entryProjectId, entryVersionId);
   const accountId = user?.access_context?.account?.id || user?.account_id || null;
 
@@ -95,7 +102,7 @@ export default function ProposalCentre() {
   };
 
   // ── Wizard view ──
-  if (showWizard && shared && editing.status !== 'editing') {
+  if (showWizard && shared && openedSharedWizard !== wizardScope) {
     return <p role="status">Editing control is required to generate a proposal. Current status: {editing.status}.</p>;
   }
   if (showWizard) {
