@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   attemptRecoveryRetry,
   resolveRecoveryFailurePhase,
+  isPreviousDesignPlan,
   isAuthoritativeForFingerprint,
   contractStructurallyComplete,
   POST_APPLY_FAILURE_PHASES,
@@ -990,4 +991,13 @@ test("navigation: failed recovery retains its phase; genuine failures and reset 
   assert.equal(resolveRecoveryFailurePhase(getOptimiseWorkflowState(projectId, versionId), null), null);
   resetWorkflow(projectId, versionId);
   assert.equal(getOptimiseWorkflowState(projectId, versionId).failurePhase, null);
+});
+
+test("only a known different design can supersede a failed plan save", () => {
+  const plan = { designFingerprint: "cal:previous" };
+  assert.equal(isPreviousDesignPlan(plan, "cal:current"), true);
+  assert.equal(isPreviousDesignPlan(plan, "cal:previous"), false);
+  assert.equal(isPreviousDesignPlan(plan, ""), false);
+  assert.equal(isPreviousDesignPlan(plan, null), false);
+  assert.equal(isPreviousDesignPlan({}, "cal:current"), false);
 });

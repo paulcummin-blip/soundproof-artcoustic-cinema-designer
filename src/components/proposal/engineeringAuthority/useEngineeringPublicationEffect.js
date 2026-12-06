@@ -42,7 +42,8 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { PUBLICATION_CONTRACT_VERSION, buildFrozenReportProject } from '../../../../shared/engineeringPublicationContract.js';
 import { useCompletedBassAuthority, isAuthoritativeBassContract, settleCompletedBassPersistence } from '@/components/room/bass/completedBassResultStore';
 import { readBassReconciliationStatus } from '@/components/room/bass/bassReconciliationStatus';
-import { readProjectAnalysisCacheRecord } from '@/components/state/projectReadCache';
+import { readProjectAnalysisCacheRecord, readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { engineeringPublicationPreflight } from '@/components/engineering/engineeringPublicationPreflight';
 import { base44 } from '@/api/base44Client';
 import { ENGINEERING_AUTHORITY_VERSION } from '@/components/proposal/engineeringAuthority';
@@ -124,31 +125,37 @@ export function useEngineeringPublicationEffect({
   durablePublication = null,
 }) {
   // Read selected-version identity only; never substitute its design or project facts.
+  const sharedProject = !!projectId && isSharedProject(projectId);
   const [selectedVersion, setSelectedVersion] = useState(null);
   useEffect(() => {
     let active = true;
     setSelectedVersion(null);
-    if (projectId && versionId) base44.entities.ProjectVersion.get(versionId).then(version => {
-      if (active && version?.project_id === projectId) setSelectedVersion(version);
-    }).catch(() => {});
+    if (projectId && versionId) {
+      const read = sharedProject ? readProjectVersionRecord(versionId) : base44.entities.ProjectVersion.get(versionId);
+      read.then((version) => {
+        if (active && version?.id === versionId && version.project_id === projectId) setSelectedVersion(version);
+      }).catch(() => {});
+    }
     return () => { active = false; };
-  }, [projectId, versionId]);
+  }, [projectId, versionId, sharedProject]);
   // The project's own identity, read from the authoritative project record. Used
   // only to complete the frozen identity when the loaded design state states none.
   const [projectIdentity, setProjectIdentity] = useState(null);
   useEffect(() => {
     let active = true;
     if (!projectId) { setProjectIdentity(null); return () => { active = false; }; }
-    base44.entities.Project.get(projectId).then((project) => {
-      if (active && project) {
+    const read = sharedProject ? readProjectRecord(projectId) : base44.entities.Project.get(projectId);
+    read.then((project) => {
+      if (active && project?.id === projectId) {
         setProjectIdentity({
+          projectId,
           clientName: project.client_name || null,
           projectReference: project.project_reference || null,
         });
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, sharedProject]);
   const designState = useMemo(() => ({ ...assessmentDesignState,
     // PROJECT IDENTITY TRAVELS WITH THE PUBLICATION. The client name and the
     // project reference are frozen with the report facts so the report can print
@@ -156,10 +163,10 @@ export function useEngineeringPublicationEffect({
     // project record is the source when it does not, so a design pinned before
     // the identity reached the designer is never frozen with an empty one — which
     // is what left the cover and the technical overview reading a dash.
-    clientName: assessmentDesignState?.clientName || projectIdentity?.clientName || null,
-    projectReference: assessmentDesignState?.projectReference || projectIdentity?.projectReference || null,
-    versionName: selectedVersion?.id === versionId ? selectedVersion.version_name : null,
-  }), [assessmentDesignState, selectedVersion, projectIdentity, versionId]);
+    clientName: assessmentDesignState?.clientName || (projectIdentity?.projectId === projectId ? projectIdentity.clientName : null) || null,
+    projectReference: assessmentDesignState?.projectReference || (projectIdentity?.projectId === projectId ? projectIdentity.projectReference : null) || null,
+    versionName: selectedVersion?.id === versionId && selectedVersion.project_id === projectId ? selectedVersion.version_name : null,
+  }), [assessmentDesignState, selectedVersion, projectIdentity, projectId, versionId]);
   const completedBassAuthority = useCompletedBassAuthority(projectId || 'free', versionId || 'free');
   const [retrySequence, setRetrySequence] = useState(0);
   const attempt = usePublicationAttempt(projectId, versionId);
