@@ -1,3 +1,5 @@
+import { sharedProposalGenerationAccess } from '../../shared/sharedProposalDocuments.js';
+import { contextRevision } from '../../shared/designContext/designContextPersistence.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { readProposalReportEvidence } from '../../shared/proposalReportEvidenceReader.js';
 import { prepareProposalEvidence, prepareProposalInterpretation } from '../../shared/proposalDraftPipeline.js';
@@ -68,6 +70,7 @@ const PROPOSAL_SOURCE_REQUIRED_MESSAGE =
 export default async function(req) {
   let base44 = null;
   let proposal = null;
+  let sharedAccess = null;
   let sectionRecords = [];
   let incidentContext = null;
   let requestProjectId = null;
@@ -110,9 +113,17 @@ export default async function(req) {
     if (!request_id) return Response.json({ error: 'request_id required' }, { status: 400 });
     if (!project_id) return Response.json({ error: 'project_id required' }, { status: 400 });
 
-    const existing = await base44.entities.Proposal.filter({ creation_request_id: request_id });
+    if (body.shared === true || body.editing_session) {
+      if (Array.isArray(selected_version_ids) && (selected_version_ids.length !== 1
+        || (version_id && version_id !== selected_version_ids[0]))) {
+        return Response.json({ error: 'Exactly one shared version is required.' }, { status: 400 });
+      }
+      sharedAccess = await sharedProposalGenerationAccess(base44, user, { ...body, version_id: requestVersionId });
+    }
+    const entities = sharedAccess?.entities || base44.entities;
+    const existing = await entities.Proposal.filter({ creation_request_id: request_id });
     if (existing?.[0]) {
-      const existingSections = await base44.entities.ProposalSection.filter({ proposal_id: existing[0].id });
+      const existingSections = await entities.ProposalSection.filter({ proposal_id: existing[0].id });
       const expectedSectionCount = resolveSections(existing[0].proposal_type || 'single').length;
       if (existing[0].status === 'generated' && existingSections.length === expectedSectionCount) {
         return Response.json({
@@ -130,7 +141,7 @@ export default async function(req) {
     }
 
     // ── Load project data ──
-    const projects = await base44.entities.Project.filter({ id: project_id });
+    const projects = await entities.Project.filter({ id: project_id });
     const project = projects?.[0];
     if (!project) return Response.json({ error: 'Project not found' }, { status: 404 });
 
@@ -182,7 +193,7 @@ export default async function(req) {
       }, { status: 400 });
     }
 
-    const projectVersions = await base44.entities.ProjectVersion.filter({ project_id });
+    const projectVersions = await entities.ProjectVersion.filter({ project_id });
     const projectVersionIds = new Set((projectVersions || []).map((item) => item.id));
     const invalidVersionIds = resolvedVersionIds.filter((id) => !projectVersionIds.has(id));
     if (invalidVersionIds.length > 0) {
@@ -201,7 +212,7 @@ export default async function(req) {
     let revisionNumber = 1;
     const parentProposalId = typeof parent_proposal_id === 'string' ? parent_proposal_id.trim() : '';
     if (parentProposalId) {
-      const parents = await base44.entities.Proposal.filter({ id: parentProposalId });
+      const parents = await entities.Proposal.filter({ id: parentProposalId });
       parentProposal = parents?.[0] || null;
       if (!parentProposal) {
         return Response.json({
@@ -230,7 +241,7 @@ export default async function(req) {
     // report was written from can be audited later.
     let suppliedSnapshots;
     try {
-      suppliedSnapshots = await readProposalReportEvidence(base44.entities, project_id,
+      suppliedSnapshots = await readProposalReportEvidence(entities, project_id,
         resolvedVersionIds.map((id) => projectVersions.find((version) => version.id === id)),
         // The version's publication history is read through the service role, the
         // same door the version's own published-engineering read uses.
@@ -316,7 +327,7 @@ export default async function(req) {
     // authority, and only then the newest: a stale or incomplete duplicate never
     // displaces the valid Current report, so the gate judges the report the
     // designer actually generated.
-    const savedReportPage = await base44.entities.ReportSnapshot.filter(
+    const savedReportPage = await entities.ReportSnapshot.filter(
       { project_id, version_id: { $in: resolvedVersionIds }, report_type: 'project' },
       { sort: '-generated_at', limit: 50 });
     const savedReportRows = savedReportPage.items;
@@ -433,11 +444,12 @@ export default async function(req) {
     const recordedIntentByVersion = new Map();
     for (const versionId of resolvedVersionIds) {
       try {
-        const contextPage = await base44.entities.DesignContext.filter(
+        const contextPage = await entities.DesignContext.filter(
           { project_id, version_id: versionId },
           { limit: 1 },
         );
         const contextRecord = (contextPage?.items || [])[0] || null;
+        sharedAccess?.setContextRevision(contextRevision(contextRecord));
         const contextItems = Array.isArray(contextRecord?.context_items) ? contextRecord.context_items : [];
         const recordedIntent = recordedIntentFromContext(contextItems);
         if (recordedIntent.length > 0) recordedIntentByVersion.set(versionId, recordedIntent);
@@ -467,7 +479,7 @@ export default async function(req) {
     });
 
     // ── Create Proposal record ──
-    proposal = await base44.entities.Proposal.create({
+    proposal = await entities.Proposal.create({
       project_id,
       account_id: effectiveAccountId,
       creation_request_id: request_id,
@@ -531,7 +543,7 @@ export default async function(req) {
 
     // ── Create 10 ProposalSection records ──
     const sectionDefs = resolveSections(resolvedType);
-    sectionRecords = await base44.entities.ProposalSection.bulkCreate(
+    sectionRecords = await entities.ProposalSection.bulkCreate(
       sectionDefs.map((s, i) => ({
         proposal_id: proposal.id,
         account_id: effectiveAccountId,
@@ -577,7 +589,7 @@ export default async function(req) {
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
-      readOptionGuidance: () => readProjectOptionGuidance(base44.entities, project_id, resolvedVersionIds),
+      readOptionGuidance: () => readProjectOptionGuidance(entities, project_id, resolvedVersionIds),
       // The ADI interpretation Stage 1 has just built for this proposal, handed to
       // the writer as the design story it writes from. It is the same object saved
       // with the proposal above, and the runner still verifies it before it is used.
@@ -622,7 +634,7 @@ export default async function(req) {
     const auditRecord = attempt.valid === true
       ? attempt.record
       : draftAttemptRecord(attempt.record, { draftProposalId: proposal.id });
-    await base44.entities.ProposalGeneration.create(
+    await entities.ProposalGeneration.create(
       generationEntityPayload({ record: auditRecord, accountId: effectiveAccountId }),
     );
 
@@ -725,11 +737,11 @@ export default async function(req) {
       // of ordinary room images never gains an empty options page.
       if (!html) {
         if (section.section_type === PRESENTED_OPTIONS_SECTION_TYPE) {
-          return base44.entities.ProposalSection.update(section.id, { is_enabled: false });
+          return entities.ProposalSection.update(section.id, { is_enabled: false });
         }
         return null;
       }
-      return base44.entities.ProposalSection.update(section.id, {
+      return entities.ProposalSection.update(section.id, {
         body: html,
         ...(summaryHighlightRows && section.section_type === HIGHLIGHTS_SECTION_TYPE
           ? { metadata: { highlight_rows: summaryHighlightRows } }
@@ -744,7 +756,7 @@ export default async function(req) {
     }
 
     // ── Update Proposal status ──
-    await base44.entities.Proposal.update(proposal.id, { status: 'generated' });
+    await entities.Proposal.update(proposal.id, { status: 'generated' });
 
     await completeOperation(base44, { operation_id: request_id, proposal_id: proposal.id });
 
@@ -759,7 +771,9 @@ export default async function(req) {
   } catch (error) {
     console.error('[generateProposal] generation failed', error?.stack || error?.message || error);
     const cleanupSucceeded = proposal?.id
-      ? await rollbackCreatedProposal(base44, proposal.id, sectionRecords)
+      ? sharedAccess
+        ? await sharedAccess.entities.Proposal.update(proposal.id, { status: 'draft' }).then(() => false, () => false)
+        : await rollbackCreatedProposal(base44, proposal.id, sectionRecords)
       : true;
 
     // ── Record a system health incident (fail-open) ──
@@ -817,7 +831,7 @@ export default async function(req) {
       incident_reference: incidentResult?.reference || null,
       incident_recorded: incidentResult?.recorded === true,
       recovery_available: recoveryAvailable,
-    }, { status: 500 });
+    }, { status: error?.status || 500 });
   }
 }
 
