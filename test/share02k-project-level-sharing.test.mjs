@@ -53,6 +53,12 @@ const db = {
     { id: 'fv1', project_id: FIXTURE, account_id: CR, version_number: 1, controlled_save: true, updated_date: TS, design_state: { f: 1 } },
     { id: 'fv2', project_id: FIXTURE, account_id: CR, version_number: 2, design_state: { f: 2 } },
   ]),
+  ReportSnapshot: table([
+    { id: 'report', account_id: CR, project_id: FIXTURE, version_id: 'fv1', report_type: 'project' },
+    { id: 'other-version', account_id: CR, project_id: FIXTURE, version_id: 'fv2', report_type: 'project' },
+    { id: 'other-account', account_id: PAUL_ACC, project_id: FIXTURE, version_id: 'fv1', report_type: 'project' },
+    { id: 'other-type', account_id: CR, project_id: FIXTURE, version_id: 'fv1', report_type: 'technical' },
+  ]),
   ProjectStatus: table([]),
   ProjectSharePilotGrant: table(grants),
 };
@@ -139,6 +145,24 @@ assert.equal(db.ProjectVersion.rows.find((v) => v.id === 'fv2').design_state.f, 
 // Dealer-account shares never become editable.
 r = await call(DEALER, { action: 'acquire', project_id: 'pB', session: 's' }, edit);
 assert.equal(r.data.error, 'EDITING_DISABLED');
+
+// The consolidated report read is exact-version and grant-scoped.
+const reportRequest = { action: 'read_project_report', project_id: FIXTURE, version_id: 'fv1' };
+const reportRead = await call(PAUL_U, reportRequest, edit);
+assert.equal(reportRead.status, 200);
+assert.deepEqual(reportRead.data.items.map((row) => row.id), ['report']);
+assert.equal((await call(PAUL_U, { ...reportRequest, version_id: 'vA1' }, edit)).status, 403);
+assert.equal((await call(PAUL_U, { ...reportRequest, version_id: undefined }, edit)).status, 403);
+assert.equal((await call(PAUL_U, { ...reportRequest, project_id: 'pB', version_id: 'vB1' }, edit)).status, 403);
+assert.equal((await call(DEALER, reportRequest, edit)).status, 403);
+assert.equal((await call(PAUL_U, reportRequest)).status, 403);
+const readSnapshots = db.ReportSnapshot.filter;
+db.ReportSnapshot.filter = async (...args) => {
+  fixtureGrant.active = false;
+  fixtureGrant.generation += 1;
+  return readSnapshots(...args);
+};
+assert.equal((await call(PAUL_U, reportRequest, edit)).status, 403, 'revocation during the read suppresses the report');
 
 // 8. No Project Token or ownership change.
 assert.equal(JSON.stringify(db.Account.rows), tokensBefore);
