@@ -299,7 +299,7 @@ try {
   const narrative = await sharedReportNarrativeAccess(caller, PAUL_U, body, true);
   const { commitReportDesignIntent } = await import('../base44/shared/reportDesignIntent/commitReportDesignIntent.js');
   const designIntent = { status: 'accepted',
-    text: 'The seating is set around the main listening position so the loudspeaker layout can maintain consistent levels across both rows.',
+    text: 'The seating is arranged around the main listening position. This helps the loudspeaker layout maintain consistent levels across both rows.',
     evidence_fingerprints: record.source_fingerprints, context_revision: body.context_revision };
   const commit = narrativeRecord => commitReportDesignIntent({
     entities: narrative, projectId: FIXTURE, versionId: 'fv1', narrativeRecord,
