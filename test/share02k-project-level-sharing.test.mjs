@@ -170,3 +170,108 @@ assert.equal(JSON.stringify(db.Account.rows), tokensBefore);
 assert.equal(db.Project.rows.find((p) => p.id === 'pB').account_id, CR);
 
 console.log('share02k-project-level-sharing: all assertions passed');
+// Controlled document lifecycle uses the real scoped read, grant admission,
+// stamped write and receipt settlement. The in-memory tables model the Base44
+// overloads and account boundaries without using a hosted project.
+const { completePublication } = await import('./fixtures/reportEngineeringPublication.mjs');
+const { completeEvidence } = await import('../src/test/fixtures/reportSnapshotFixtures.mjs');
+const { saveSharedReportSnapshot } = await import('../base44/shared/saveSharedReportSnapshot.js');
+const { resolveDocumentAccess, writeSharedIssuedDocument } = await import('../base44/shared/controlledDocumentWrite.js');
+const { sharedReportNarrativeAccess } = await import('../base44/shared/sharedReportNarrativeAccess.js');
+const { sharedProposalGenerationAccess, sharedProposalReadScope } = await import('../base44/shared/sharedProposalDocuments.js');
+const { contextRevision } = await import('../base44/shared/designContext/designContextPersistence.js');
+const fingerprint = 'eng:v1:c19ceb2efb6c3d9c';
+const project = db.Project.rows.find(row => row.id === FIXTURE);
+project.roomDims = '{"widthM":5.18,"lengthM":7.29,"heightM":2.8}';
+project.screen_size = 120;
+const version = db.ProjectVersion.rows.find(row => row.id === 'fv1');
+version.published_fingerprint = fingerprint;
+const identity = { account_id: CR, project_id: FIXTURE, version_id: 'fv1' };
+const context = { id: 'context', ...identity, updated_at: TS, context_items: [] };
+Object.assign(db, {
+  SystemConfig: table([{ share_pilot_enabled: true }]),
+  ProjectAnalysisCache: table([{ ...identity, engineering_publications: { [fingerprint]: completePublication() },
+    completed_by_fingerprint: { bass: {} } }]),
+  DesignContext: table([context]),
+  ProposalAsset: table([]),
+  ProjectAssetExport: table([]),
+  ReportSnapshot: table([]),
+  Proposal: table([]),
+  ProposalSection: table([]),
+  ProposalGeneration: table([]),
+});
+const oldMatch = match;
+for (const entity of Object.values(db)) {
+  const find = entity.filter;
+  entity.filter = async (query, options) => {
+    const exact = Object.fromEntries(Object.entries(query).filter(([, v]) => !v?.$in));
+    const rows = (await find(exact)).filter(row => Object.entries(query).every(([k, v]) =>
+      v?.$in ? v.$in.includes(row[k]) : oldMatch(row, { [k]: v })));
+    return options && typeof options === 'object' ? { items: rows.slice(0, options.limit) } : rows;
+  };
+  const create = entity.create;
+  entity.create = row => create({ updated_date: TS, ...row });
+}
+const absent = { get: async () => null, filter: async () => [] };
+const caller = { entities: { Project: absent, ProjectVersion: absent }, asServiceRole: { entities: db } };
+const previousDeno = globalThis.Deno;
+globalThis.Deno = { env: { get: () => 'true' } };
+const body = { project_id: FIXTURE, version_id: 'fv1', editing_session: 'documents', editing_fence: 5, context_revision: contextRevision(context) };
+Object.assign(fixtureGrant, { active: true, fence: 5, revision: 5, pending: null,
+  holder: { actor: PAUL, session: 'documents', fence: 5, expiresAt: Date.now() + 60_000 } });
+const record = { ...identity, report_type: 'project', report_schema_version: 1, generated_at: TS,
+  source_fingerprints: { engineeringFingerprint: fingerprint },
+  payload: { reportEvidence: completeEvidence({ reportType: 'project', versionId: 'fv1' }) } };
+record.payload.reportEvidence.identity.project_id = FIXTURE;
+const save = async (request = body) => saveSharedReportSnapshot({
+  scope: await resolveDocumentAccess(caller, PAUL_U, request, true), user: PAUL_U, body: { ...request, record },
+});
+try {
+  await assert.rejects(save({ ...body, editing_fence: 4 }), error => error.status === 403);
+  await assert.rejects(save({ ...body, context_revision: 'stale' }), error => error.status === 409);
+  await assert.rejects(save({ ...body, version_id: 'fv2' }), error => [400, 404].includes(error.status));
+  const snapshot = await save();
+  assert.equal(snapshot.account_id, CR);
+  assert.equal(snapshot.payload.reportEvidence.identity.source_fingerprint, fingerprint);
+  assert.equal(fixtureGrant.pending, null);
+  const narrative = await sharedReportNarrativeAccess(caller, PAUL_U, body, true);
+  const selected = (await narrative.ReportSnapshot.filter()).items[0];
+  const designIntent = { status: 'accepted', text: 'Accepted fixture narrative', context_revision: body.context_revision };
+  await narrative.ReportSnapshot.update(selected.id, { payload: { design_intent: designIntent } });
+  const restored = (await narrative.ReportSnapshot.filter()).items[0];
+  assert.deepEqual(restored.payload.design_intent, designIntent);
+  assert.deepEqual(restored.payload.reportEvidence, snapshot.payload.reportEvidence);
+  await assert.rejects(sharedProposalGenerationAccess(caller, PAUL_U, body), /before generating a proposal/);
+  for (const type of ['project', 'speaker_design']) {
+    const scope = await resolveDocumentAccess(caller, PAUL_U, body, true);
+    await writeSharedIssuedDocument({ scope, user: PAUL_U, body, record: {
+      document_type: type, file_uri: 'private/' + type,
+      source_fingerprints: { engineeringFingerprint: fingerprint }, source_record_id: snapshot.id,
+    } });
+  }
+  const generation = await sharedProposalGenerationAccess(caller, PAUL_U, body);
+  generation.setContextRevision(body.context_revision);
+  const proposal = await generation.entities.Proposal.create({ status: 'generating' });
+  const [section] = await generation.entities.ProposalSection.bulkCreate([{ proposal_id: proposal.id, body: '' }]);
+  await generation.entities.ProposalSection.update(section.id, { body: 'Validated client copy' });
+  await generation.entities.ProposalGeneration.create({ proposal_id: proposal.id });
+  await generation.entities.Proposal.update(proposal.id, { status: 'generated' });
+  assert.equal(fixtureGrant.pending, null);
+  fixtureGrant.holder = null;
+  const read = await sharedProposalReadScope(caller, PAUL_U, body);
+  assert.equal((await read.entities.Proposal.filter({ id: proposal.id })).items?.[0]?.status
+    || (await read.entities.Proposal.filter({ id: proposal.id }))[0]?.status, 'generated');
+  const owner = { entities: { ...db, Project: { get: async () => project }, ProjectVersion: { get: async () => version } }, asServiceRole: { entities: db } };
+  const dealerScope = await resolveDocumentAccess(owner, OWNER_F, body);
+  assert.equal(dealerScope.project.account_id, CR);
+  assert.equal((await dealerScope.entities.ProjectAssetExport.filter(identity)).length, 2);
+  await assert.rejects(save(), error => error.status === 403);
+  fixtureGrant.holder = { actor: PAUL, session: 'documents', fence: 5, expiresAt: Date.now() - 1 };
+  await assert.rejects(save(), error => error.status === 403);
+  fixtureGrant.active = false;
+  await assert.rejects(save(), error => error.status === 404);
+  await assert.rejects(sharedProposalReadScope(caller, PAUL_U, body), error => error.status === 404);
+} finally {
+  if (previousDeno === undefined) delete globalThis.Deno;
+  else globalThis.Deno = previousDeno;
+}
