@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normaliseContextItems,mergeContextItems,buildContextRecord} from '../base44/shared/designContext/designContextModel.js';
+import {resolveDesignContextAccess} from '../base44/shared/designContext/designContextAccess.js';
+import {normaliseProjectContext} from '../base44/shared/designContext/designContextModel.js';
 import {contextRevision,persistedContextContains,readContextRecord} from '../base44/shared/designContext/designContextPersistence.js';
 const source=readFileSync('base44/functions/saveDesignContext/entry.ts','utf8').replace(/^import[\s\S]*?from '[^']+';\n/gm,'').replace('export default async function(req)','return async function(req)');
 let record,mode,writeCount=0,checks=0;
@@ -10,7 +12,7 @@ filter:async()=>mode==='malformed'?{}:{items:record?[record]:[]},
 create:async data=>{writeCount++;if(mode==='throw')throw Error('network failure');if(mode==='unsuccessful')return{ok:false};if(mode==='no-readback')return{id:'ctx'};record={id:'ctx',...data};return record},
 update:async(id,data)=>{writeCount++;if(mode==='throw')throw Error('network failure');if(mode==='unsuccessful')return{ok:false};if(mode==='stale')return{id};record={...record,...data};return record}
 }}};
-const handler=new Function('createClientFromRequest','resolveAccountAccess','normaliseContextItems','mergeContextItems','buildContextRecord','contextRevision','persistedContextContains','readContextRecord',source)(()=>base44,async()=>({allowed:true,capabilities:{soundProof:true}}),normaliseContextItems,mergeContextItems,buildContextRecord,contextRevision,persistedContextContains,readContextRecord);
+const handler=new Function('createClientFromRequest','resolveAccountAccess','normaliseContextItems','mergeContextItems','buildContextRecord','contextRevision','persistedContextContains','readContextRecord','resolveDesignContextAccess','normaliseProjectContext',source)(()=>base44,async()=>({allowed:true,capabilities:{soundProof:true}}),normaliseContextItems,mergeContextItems,buildContextRecord,contextRevision,persistedContextContains,readContextRecord,resolveDesignContextAccess,normaliseProjectContext);
 const saved={question_id:'saved',question:'Why retain?',area:'seating',status:'answered',answer:'Keep access to the door.',decision_fingerprint:'fp0'};
 const answer={question_id:'new',question:'Why here?',area:'subwoofers',status:'answered',answer:'The front and rear locations are intended to moderate room modes.',decision_fingerprint:'fp1'};
 const call=()=>handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({project_id:'p',version_id:'v',context_items:[answer]})}));
