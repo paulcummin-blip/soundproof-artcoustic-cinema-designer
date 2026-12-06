@@ -1,3 +1,5 @@
+import { readContextRecord } from '../../shared/designContext/designContextPersistence.js';
+import { resolveDesignContextAccess } from '../../shared/designContext/designContextAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { discoverDesignContextQuestions } from '../../shared/designContext/designContextDiscovery.js';
@@ -33,20 +35,23 @@ export default async function(req) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
 
-    const project = await base44.entities.Project.get(project_id).catch(() => null);
-    if (!project?.id) return Response.json({ error: 'That project was not found.' }, { status: 404 });
+    const scope = await resolveDesignContextAccess(base44, user, {
+      projectId: project_id, versionId: version_id,
+    });
+    if (scope.status) return Response.json({ error: scope.error }, { status: scope.status });
+    const { project, version, entities, viaShared } = scope;
 
-    const version = await base44.entities.ProjectVersion.get(version_id).catch(() => null);
-    if (!version?.id || String(version.project_id || '') !== String(project_id)) {
-      return Response.json({ error: 'That design version is not part of this project.' }, { status: 404 });
+    if (body.read_only === true) {
+      const record = await readContextRecord(entities, project_id, version_id, viaShared ? project.account_id : null);
+      return Response.json({ ok: true, record });
     }
 
     // Read the saved design context for this version.
-    const contextPage = await base44.entities.DesignContext.filter(
-      { project_id, version_id },
+    const contextPage = await entities.DesignContext.filter(
+      { project_id, version_id, ...(viaShared ? { account_id: project.account_id } : {}) },
       { limit: 1 },
     );
-    const savedRecord = (contextPage?.items || [])[0] || null;
+    const savedRecord = (Array.isArray(contextPage) ? contextPage : contextPage?.items || [])[0] || null;
     const savedItems = Array.isArray(savedRecord?.context_items) ? savedRecord.context_items : [];
 
     // Discover questions from the current design state.
@@ -86,6 +91,7 @@ export default async function(req) {
 
     return Response.json({
       ok: true,
+      shared_context: viaShared,
       questions: questionsToAsk,
       saved_items: savedForReview,
       project_context: typeof savedRecord?.project_context === 'string' ? savedRecord.project_context.trim() : null,

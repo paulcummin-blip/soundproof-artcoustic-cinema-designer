@@ -26,7 +26,7 @@ export default async function(req) {
     versionId ||= owned.project.active_version_id || null;
    } catch(error) {
     if(error.code==='FORBIDDEN') {
-     const collaborativeAccount = ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED'].includes(code)
+     const collaborativeAccount = ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED', 'ADI_OPTIMISATION_FAILED'].includes(code)
       ? await collaborativeTelemetryAccount(base44.asServiceRole.entities,user,projectId,versionId) : null;
      if(!collaborativeAccount) return Response.json({error:'FORBIDDEN'},{status:403});
      accountId=collaborativeAccount;

@@ -10,13 +10,14 @@ const normaliseOptionalText = v => {
  *  The optional free-text Project Context is saved alongside the items and verified the same way;
  *  it never overwrites or discards existing question answers. A non-empty project_context forces a
  *  save even when there are no items, so the designer's note is never lost. */
-export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null }) {
+export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null, shared = false, editingControl }) {
   const normalisedContext = normaliseOptionalText(projectContext);
   let acknowledgedRevision = null;
   if (items.length || normalisedContext !== null) {
     const response = await base44.functions.invoke('saveDesignContext', {
       project_id: projectId, version_id: versionId, context_items: items,
       project_context: normalisedContext,
+      ...(editingControl?.projectId === projectId ? { editing_session: editingControl.session, editing_fence: editingControl.fence } : {}),
     });
     const data = response?.data;
     if (data?.ok !== true || data.saved !== true || data.verified !== true || !data.context_revision) {
@@ -24,7 +25,17 @@ export async function saveAndVerifyDesignContext({ base44, projectId, versionId,
     }
     acknowledgedRevision = data.context_revision;
   }
-  const record = await readContextRecord(base44.entities, projectId, versionId);
+  let entities = base44.entities;
+  if (shared) {
+    entities = { DesignContext: { filter: async () => {
+      const response = await base44.functions.invoke('discoverDesignContextQuestions', {
+        project_id: projectId, version_id: versionId, read_only: true,
+      });
+      if (response?.data?.ok !== true) throw new Error('The saved Design Context could not be read.');
+      return response.data.record ? [response.data.record] : [];
+    } } };
+  }
+  const record = await readContextRecord(entities, projectId, versionId);
   const revision = contextRevision(record);
   const confirmedContext = normaliseOptionalText(record?.project_context);
   if (!persistedContextContains(record, items) || confirmedContext !== normalisedContext

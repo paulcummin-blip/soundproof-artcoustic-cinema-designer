@@ -17,6 +17,7 @@ import { authoriseSharedEngineeringRead, one } from './sharedProjectAuthority.js
 import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
 import { ENGINEERING_WRITE, digestOf, pickFields } from './engineeringWriteOutcome.mjs';
 import { readGrant } from './editingGrantStore.js';
+import { upstreamFailure } from './sharePilotDiagnostics.js';
 import { CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
 import { quarantineAndRelease } from './engineeringCacheQuarantine.js';
 import { createCachePhaseRecorder, recordCacheWriteEvent } from './systemHealth/engineeringCachePhases.js';
@@ -249,10 +250,10 @@ export async function performSharedEngineeringOperation(entities, {
   try {
     outcome = await perform(admission.saveId);
     recorder.phase('write_returned');
-  } catch {
+  } catch (error) {
     // The mutation may or may not have committed: the admission stays in place.
     recorder.phase('write_rejected');
-    await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN' });
+    await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN', upstream: upstreamFailure(error) });
     return fail(409, 'WRITE_UNCERTAIN', { save_id: admission.saveId });
   }
   const settled = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: outcome.noop === true, onPhase: (p) => recorder.phase(p) });

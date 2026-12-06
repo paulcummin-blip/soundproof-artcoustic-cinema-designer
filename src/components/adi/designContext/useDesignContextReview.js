@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { getEditingControlState } from '@/components/state/editingControlStore';
 import DesignContextDialog from './DesignContextDialog';
 import { saveAndVerifyDesignContext } from './saveAndVerifyDesignContext';
 
@@ -15,6 +16,7 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
   const pendingRef = useRef(null);
   const savingRef = useRef(false);
   const discoveredRef = useRef(false);
+  const sharedContextRef = useRef(false);
   const discoverRef = useRef(null);
   const skippedQuestionIdsRef = useRef([]);
   const confirmedRevisionRef = useRef(null);
@@ -50,11 +52,12 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
         const data = response?.data;
         if (data?.ok !== true) throw new Error('Design Context could not be loaded. Please retry.');
         discoveredRef.current = true;
+        sharedContextRef.current = data.shared_context === true;
         setQuestions(data.questions || []);
         setSavedItems(data.saved_items || []);
         setProjectContext(typeof data.project_context === 'string' ? data.project_context : '');
         if (!(data.questions || []).length && !(data.saved_items || []).length) {
-          const revision = await saveAndVerifyDesignContext({ base44, projectId, versionId });
+          const revision = await saveAndVerifyDesignContext({ base44, projectId, versionId, shared: sharedContextRef.current });
           if (!resolverRef.current) return;
           confirmedRevisionRef.current = revision;
           setStatus('idle');
@@ -86,7 +89,10 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
         status: row.status, answer: row.status === 'answered' ? (row.answer || '').trim() : null,
         decision_fingerprint: row.decision_fingerprint }));
     try {
-      const revision = await saveAndVerifyDesignContext({ base44, projectId, versionId, items, projectContext: projectContextText });
+      const revision = await saveAndVerifyDesignContext({
+        base44, projectId, versionId, items, projectContext: projectContextText,
+        shared: sharedContextRef.current, editingControl: getEditingControlState(),
+      });
       if (!resolverRef.current) return;
       confirmedRevisionRef.current = revision;
       skippedQuestionIdsRef.current = skippedIds;

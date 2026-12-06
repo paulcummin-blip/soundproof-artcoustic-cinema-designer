@@ -27,12 +27,12 @@ export function persistedContextContains(record, submitted) {
   return (submitted || []).every(item => (record?.context_items || []).some(saved =>
     JSON.stringify(contextItemValue(saved)) === JSON.stringify(contextItemValue(item))));
 }
-export async function readContextRecord(entities, projectId, versionId) {
+export async function readContextRecord(entities, projectId, versionId, accountId = null) {
   const rows = contextRows(await entities.DesignContext.filter(
-    { project_id: projectId, version_id: versionId }, { limit: 2 }));
+    { project_id: projectId, version_id: versionId, ...(accountId ? { account_id: accountId } : {}) }, { limit: 2 }));
   if (rows.length > 1) throw new Error('Multiple saved Design Context records were found. Generation has stopped.');
   const record = rows[0] || null;
-  if (record && (record.project_id !== projectId || record.version_id !== versionId || !Array.isArray(record.context_items))) {
+  if (record && (record.project_id !== projectId || record.version_id !== versionId || (accountId && record.account_id !== accountId) || !Array.isArray(record.context_items))) {
     throw new Error('The saved Design Context does not match this design. Please retry saving.');
   }
   return record;

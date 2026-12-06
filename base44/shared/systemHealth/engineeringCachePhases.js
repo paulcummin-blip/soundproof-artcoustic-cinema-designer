@@ -34,11 +34,14 @@ export function createCachePhaseRecorder(entities, ctx) {
       rowId = row?.id || null;
     },
     // state: completed | failed. errorCode is a short machine code, never a payload.
-    async close(state, { errorCode = null, committed = null } = {}) {
+    async close(state, { errorCode = null, committed = null, upstream = {} } = {}) {
+      const metadata = [errorCode ? `code=${errorCode}` : '',
+        ...Object.entries(upstream).map(([key, value]) => `${key}=${value}`),
+      ].filter(Boolean).join(' ');
       const patch = {
         ...base(), state, error_code: errorCode, data_committed: committed,
         completed_at: state === 'completed' ? nowIso() : null,
-        diagnostic_summary: summary(errorCode ? `code=${errorCode}` : ''),
+        diagnostic_summary: summary(metadata),
       };
       if (rowId) return safe(() => entities.MonitoredOperation.update(rowId, patch));
       return safe(() => entities.MonitoredOperation.create({ ...patch, started_at: nowIso() }));

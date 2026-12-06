@@ -1,3 +1,4 @@
+import { resolveDesignContextAccess } from '../../shared/designContext/designContextAccess.js';
 import { contextRevision, persistedContextContains, readContextRecord } from '../../shared/designContext/designContextPersistence.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -35,13 +36,12 @@ export default async function(req) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
 
-    const project = await base44.entities.Project.get(project_id).catch(() => null);
-    if (!project?.id) return Response.json({ error: 'That project was not found.' }, { status: 404 });
-
-    const version = await base44.entities.ProjectVersion.get(version_id).catch(() => null);
-    if (!version?.id || String(version.project_id || '') !== String(project_id)) {
-      return Response.json({ error: 'That design version is not part of this project.' }, { status: 404 });
-    }
+    const scope = await resolveDesignContextAccess(base44, user, {
+      projectId: project_id, versionId: version_id, write: true, editingEnabled: globalThis.Deno?.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED'),
+      editSession: body.editing_session, fence: body.editing_fence,
+    });
+    if (scope.status) return Response.json({ error: scope.error }, { status: scope.status });
+    const { project, entities, viaShared } = scope;
 
     const accountId = project.account_id || accessContext.user?.account_id || accessContext.account?.id || null;
     if (!accountId) {
@@ -55,7 +55,7 @@ export default async function(req) {
     const incomingProjectContext = normaliseProjectContext(project_context);
 
     // Read the existing record, if any.
-    const existing = await readContextRecord(base44.entities, project_id, version_id);
+    const existing = await readContextRecord(entities, project_id, version_id, viaShared ? accountId : null);
     const existingItems = Array.isArray(existing?.context_items) ? existing.context_items : [];
 
     // Merge: new items replace existing ones with the same question_id;
@@ -74,20 +74,20 @@ export default async function(req) {
 
     let saved;
     if (existing?.id) {
-      saved = await base44.entities.DesignContext.update(existing.id, {
+      saved = await entities.DesignContext.update(existing.id, {
         context_items: mergedItems,
         project_context: incomingProjectContext,
         updated_at: now,
         updated_by: user?.full_name || user?.email || null,
       });
     } else {
-      saved = await base44.entities.DesignContext.create(recordBody);
+      saved = await entities.DesignContext.create(recordBody);
     }
 
     if (!saved?.id || saved?.ok === false || saved?.success === false) {
       return Response.json({ ok:false, saved:false, error:'Saving your answers was unsuccessful. Please retry saving.' }, { status:409 });
     }
-    const confirmed = await readContextRecord(base44.entities, project_id, version_id);
+    const confirmed = await readContextRecord(entities, project_id, version_id, viaShared ? accountId : null);
     const confirmedProjectContext = normaliseProjectContext(confirmed?.project_context);
     if (!confirmed || confirmed.updated_at !== now || !persistedContextContains(confirmed, mergedItems)
       || confirmedProjectContext !== incomingProjectContext) {
