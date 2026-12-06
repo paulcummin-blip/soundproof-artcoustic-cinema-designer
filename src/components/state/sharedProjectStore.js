@@ -45,7 +45,7 @@ const sharedSummaries = new Map();
 const sharedRecords = new Map();
 // sharedProjectByVersionId: Map<versionId, projectId>
 const sharedProjectByVersionId = new Map();
-// pendingReadShared: Map<projectId, Promise<{project, version}>>
+// pendingReadShared: Map<projectId, { requestedVersion, promise }>
 const pendingReadShared = new Map();
 
 let loaded = false;
@@ -203,9 +203,10 @@ export function getSharedViewVersion(projectId) {
 
 export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
   const id = String(projectId);
-  const existing = pendingReadShared.get(id);
-  if (existing) return existing;
   const requestedVersion = sharedReportRequest(id)?.versionId || viewVersionByProject.get(id) || null;
+  const existing = pendingReadShared.get(id);
+  if (existing && existing.requestedVersion === requestedVersion) return existing.promise;
+  if (existing) pendingReadShared.delete(id);
   const cached = sharedRecords.get(id);
   if (!refresh && cached && (!requestedVersion || cached.version?.id === requestedVersion)) return Promise.resolve(cached);
   if (cached) sharedRecords.delete(id);
@@ -216,7 +217,7 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
   const promise = Promise.resolve()
     .then(async () => {
       onRead?.();
-      const isCurrent = () => pendingReadShared.get(id) === promise;
+      const isCurrent = () => pendingReadShared.get(id)?.promise === promise;
       try {
         return await invokePilotRequest(base44, payload, { isCurrent });
       } catch (error) {
@@ -229,7 +230,7 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
       }
     })
     .then((res) => {
-      if (pendingReadShared.get(id) !== promise) {
+      if (pendingReadShared.get(id)?.promise !== promise) {
         throw new Error("The project selection changed while its saved design was loading.");
       }
       const data = res?.data;
@@ -254,9 +255,9 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
       return data;
     })
     .finally(() => {
-      if (pendingReadShared.get(id) === promise) pendingReadShared.delete(id);
+      if (pendingReadShared.get(id)?.promise === promise) pendingReadShared.delete(id);
     });
-  pendingReadShared.set(id, promise);
+  pendingReadShared.set(id, { requestedVersion, promise });
   return promise;
 }
 
