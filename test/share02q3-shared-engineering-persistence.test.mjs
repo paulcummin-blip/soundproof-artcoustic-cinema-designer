@@ -49,8 +49,14 @@ const build = ({ active = true, holder, pending = null } = {}) => ({
 const PAUL_S = { id: PAUL, role: 'user', account_id: PAUL_ACC };
 const OWNER_S = { id: OWNER, role: 'user', account_id: CR };
 const ctl = { editing_session: 's1', editing_fence: 3 };
+// ADI-STORAGE-01: Stage 2 raw transfers are held in private file storage.
+const files = new Map();
+const storage = {
+  put: async (bytes) => { const uri = `mp/private/t/${files.size + 1}`; files.set(uri, new Uint8Array(bytes)); return uri; },
+  get: async (uri) => new Uint8Array(files.get(uri)),
+};
 const run = (db, session, body, flag = true) => performSharedEngineeringOperation(db, {
-  session, sharedEditingEnabled: flag,
+  session, sharedEditingEnabled: flag, storage,
   body: { project_id: P, version_id: V, ...body },
 });
 const OWNER_CTL = { editing_session: 'o1', editing_fence: 3 };
@@ -58,7 +64,7 @@ const ownerHolds = () => ({ actor: OWNER, session: 'o1', fence: 3, expiresAt: Da
 
 // ── Stage 2 evidence: create, retrieve, update, by collaborator ──────────────
 let db = build();
-let r = await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { project_id: 'forged', version_id: 'forged', current_fingerprint: 'f1', status: 'complete', raw_transfers: { a: 1 } }, ...ctl });
+let r = await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { project_id: 'forged', version_id: 'forged', current_fingerprint: 'f1', status: 'complete', placement_fingerprint: 'pf1', raw_transfers: { a: { v: 1 } } }, ...ctl });
 assert.equal(r.status, 200);
 assert.deepEqual([db.Stage2PlacementCache.rows[0].project_id, db.Stage2PlacementCache.rows[0].version_id], [P, V], 'identity is forced to the authorised scope');
 r = await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'filter', query: { project_id: P, version_id: V } });

@@ -1,7 +1,7 @@
 {
   "name": "Stage2PlacementCache",
   "type": "object",
-  "description": "Persistent Stage 2 subwoofer placement canonical evaluation cache for a project version. Product-aware, P14-aware canonical P19/P20 ranking of Stage 1 finalists. Clearly separate from Stage 1 placement search, applied-layout canonical authority, and eight-target P14 cache. SECURITY-01: service-only. Reached solely through the sharedEngineeringPersistence function, which verifies ownership (or an active share) through the stored Project and ProjectVersion and enforces exclusive editing control on controlled-save versions. SHARE-02R2/R3: a reconstructable cache; a stamped row is eligible only with positive evidence of acceptance (cache_accepted_op_id equals cache_op_id) and when not pending or quarantined (see EngineeringCacheQuarantine).",
+  "description": "Persistent Stage 2 subwoofer placement canonical evaluation cache for a project version. Product-aware, P14-aware canonical P19/P20 ranking of Stage 1 finalists. Clearly separate from Stage 1 placement search, applied-layout canonical authority, and eight-target P14 cache. SECURITY-01: service-only. Reached solely through the sharedEngineeringPersistence function, which verifies ownership (or an active share) through the stored Project and ProjectVersion and enforces exclusive editing control on controlled-save versions. SHARE-02R2/R3: a reconstructable cache; a stamped row is eligible only with positive evidence of acceptance (cache_accepted_op_id equals cache_op_id) and when not pending or quarantined (see EngineeringCacheQuarantine). ADI-STORAGE-01: this record holds compact metadata, canonical results and finalist rankings only; the multi-megabyte raw transfer evidence is held in private file storage and referenced by raw_transfers_ref.",
   "properties": {
     "project_id": {
       "type": "string",
@@ -116,8 +116,18 @@
     },
     "raw_transfers": {
       "type": "object",
-      "description": "Persistent P14-independent raw modal transfer cache. Map of finalistId \u2192 rawTransfer object. Keyed by placement_fingerprint. Each rawTransfer contains: { finalistId, familyId, quantity, coordinates, selectedProduct, rspRawCurve, perSeatRawCurves, sources, usableLfHz, transitionHz, seatPriorityMap }. On cold reopen, these are restored to the in-memory cache so P14 switches reuse them without recomputing placement. Null when no raw transfers have been persisted.",
+      "description": "LEGACY inline raw modal transfer cache. Valid legacy rows stay readable with no migration. New writes never store the map here (it is multi-megabyte and exceeds the entity record limit): it lives in private file storage and is referenced by raw_transfers_ref. Null on new records. On a legacy record: map of finalistId \u2192 rawTransfer, keyed by placement_fingerprint.",
       "nullable": true
+    },
+    "raw_transfers_ref": {
+      "type": "object",
+      "nullable": true,
+      "description": "ADI-STORAGE-01: server-owned reference to the complete raw-transfer evidence held in PRIVATE file storage (lossless JSON, gzip). Holds schema_version, format, file_uri (private, never returned to callers), sha256 of the stored bytes, stored_bytes, raw_bytes, entry_count, placement_fingerprint, project_id, version_id, account_id, cache_op_id and stored_at. Written by sharedEngineeringPersistence only after the file was uploaded, read back and digest-verified; never accepted from a caller. A row is usable only when the reference binds to this row's project, version, account, placement fingerprint, digest and cache_op_id, and the row is accepted and not quarantined."
+    },
+    "raw_transfers_sha256": {
+      "type": "string",
+      "nullable": true,
+      "description": "ADI-STORAGE-01: SHA-256 of the stored evidence file bytes, held on the row so the write outcome and quarantine plan digest cover the exact evidence. Server-owned."
     }
   },
   "required": [

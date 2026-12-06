@@ -47,6 +47,15 @@ async function invoke(entity, op, projectId, versionId, extra) {
   return res?.data ?? res;
 }
 
+/**
+ * ADI-STORAGE-01: restore the complete accepted evidence file of one eligible cache
+ * record through the authorised server operation (owner or active collaborator).
+ * The server re-verifies binding and digest; the file URI never reaches the browser.
+ */
+export async function readEngineeringEvidence(entity, projectId, versionId, recordId) {
+  return invoke(entity, "read_evidence", projectId, versionId, { id: recordId });
+}
+
 function sharedEntity(entity, projectId, defaultVersionId) {
   const scopeOf = (obj) => String(obj?.version_id || defaultVersionId || "");
   return {

@@ -21,11 +21,16 @@ import { upstreamFailure } from './sharePilotDiagnostics.js';
 import { CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
 import { quarantineAndRelease } from './engineeringCacheQuarantine.js';
 import { createCachePhaseRecorder, recordCacheWriteEvent } from './systemHealth/engineeringCachePhases.js';
+import {
+  prepareEvidence, storeEvidence, loadVerifiedEvidence, publicRef, bytesToBase64, definitiveNotCommitted,
+  EvidenceIntegrityError,
+} from './stage2EvidenceStorage.js';
 
 export const SHARED_ENGINEERING_ENTITIES = {
   ProjectAnalysisCache: { account: true, deny: ['engineering_publications'], queryKeys: [] },
   Stage1PlacementCache: { account: true, deny: [], queryKeys: [], ownerAccess: true, updatableMany: true },
-  Stage2PlacementCache: { account: true, deny: [], queryKeys: [], ownerAccess: true, updatableMany: true },
+  // ADI-STORAGE-01: Stage 2 raw transfers are held in private file storage (`evidence`).
+  Stage2PlacementCache: { account: true, deny: [], queryKeys: [], ownerAccess: true, updatableMany: true, evidence: true },
   OptimiserRunHistory: { account: true, deny: [], queryKeys: ['run_id'], deletable: true },
 };
 
@@ -72,18 +77,22 @@ export async function resolveOwnerContext(entities, { ownerAccountId, isMasterAd
   };
 }
 
+// A stored reference never leaves the server with its private file URI.
+const shapeRow = (row) => (row && row.raw_transfers_ref ? { ...row, raw_transfers_ref: publicRef(row.raw_transfers_ref) } : row);
+
 export async function performSharedEngineeringOperation(entities, {
-  session, body, sharedEditingEnabled, sharePilotEnabled = true, ownerAccountId, isMasterAdmin = false,
+  session, body, sharedEditingEnabled, sharePilotEnabled = true, ownerAccountId, isMasterAdmin = false, storage = null,
 }) {
   const name = str(body?.entity);
   const spec = SHARED_ENGINEERING_ENTITIES[name];
   const op = str(body?.op);
   const projectId = str(body?.project_id);
   const versionId = str(body?.version_id);
-  if (!spec || !['filter', 'create', 'update', 'update_many', 'delete_many'].includes(op) || !projectId || !versionId) {
+  if (!spec || !['filter', 'create', 'update', 'update_many', 'delete_many', 'read_evidence'].includes(op) || !projectId || !versionId) {
     return fail(400, 'INVALID_REQUEST');
   }
   if (op === 'update_many' && !spec.updatableMany) return fail(400, 'INVALID_REQUEST');
+  if (op === 'read_evidence' && !spec.evidence) return fail(400, 'INVALID_REQUEST');
 
   let ctx = null;
   if (spec.ownerAccess) {
@@ -102,6 +111,41 @@ export async function performSharedEngineeringOperation(entities, {
   const table = entities[name];
   const foreign = (row) => spec.ownerAccess && str(row?.account_id) && str(row.account_id) !== ctx.accountId;
 
+  // SHARE-02R2: which rows are barred right now (pending operation, quarantine markers).
+  const eligibilityContext = async () => {
+    const pending = await pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled);
+    const pendingId = pending?.id ?? null;
+    const pw = pending?.plan?.writes?.length === 1 ? pending.plan.writes[0] : null;
+    // A historical (unstamped) unresolved plan is treated like a marker until resolved.
+    const implicit = pw && pw.entity === ENGINEERING_WRITE && pw.cacheEntity === name && pw.stamped !== true && pw.digest
+      ? [{ operation_id: pending.id, stamped: false, plan_op: pw.op, plan_fields: pw.fields, plan_digest: pw.digest }] : [];
+    return { pendingId, quarantines: [...(await loadQuarantine(entities, identity, name)), ...implicit] };
+  };
+
+  // ADI-STORAGE-01: restore the complete accepted raw-transfer evidence of ONE
+  // eligible row. Same owner/collaborator authority as every read above; a revoked
+  // collaborator never reaches this line. The private file is re-verified end to end.
+  if (op === 'read_evidence') {
+    const id = str(body?.id);
+    if (!id) return fail(400, 'INVALID_REQUEST');
+    const row = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
+    if (!row || foreign(row)) return fail(404, 'NOT_FOUND');
+    const { pendingId, quarantines } = await eligibilityContext();
+    if (!(await isRowEligible(row, quarantines, pendingId))) return fail(409, 'CACHE_RECORD_INELIGIBLE');
+    if (!row.raw_transfers_ref) return fail(404, 'NO_EVIDENCE');
+    try {
+      const bytes = await loadVerifiedEvidence(storage, row, scope);
+      const ref = row.raw_transfers_ref;
+      return { status: 200, body: {
+        encoding: 'gzip+base64', payload: bytesToBase64(bytes), sha256: ref.sha256, raw_bytes: ref.raw_bytes,
+        entry_count: ref.entry_count, placement_fingerprint: ref.placement_fingerprint, schema_version: ref.schema_version,
+      } };
+    } catch (error) {
+      if (error instanceof EvidenceIntegrityError) return fail(422, 'EVIDENCE_INVALID', { reason: error.code });
+      return fail(503, 'EVIDENCE_UNAVAILABLE');
+    }
+  }
+
   if (op === 'filter') {
     const query = { ...identity };
     for (const key of spec.queryKeys) if (str(body?.query?.[key])) query[key] = str(body.query[key]);
@@ -112,13 +156,7 @@ export async function performSharedEngineeringOperation(entities, {
     // SHARE-02R2: a placement-cache row is eligible only when it is not
     // quarantined. Matching project/version/fingerprint is never enough.
     const placement = spec.ownerAccess === true;
-    const pending = placement ? await pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled) : null;
-    const pendingId = pending?.id ?? null;
-    const pw = pending?.plan?.writes?.length === 1 ? pending.plan.writes[0] : null;
-    // A historical (unstamped) unresolved plan is treated like a marker until resolved.
-    const implicit = pw && pw.entity === ENGINEERING_WRITE && pw.cacheEntity === name && pw.stamped !== true && pw.digest
-      ? [{ operation_id: pending.id, stamped: false, plan_op: pw.op, plan_fields: pw.fields, plan_digest: pw.digest }] : [];
-    const quarantines = placement ? [...(await loadQuarantine(entities, identity, name)), ...implicit] : [];
+    const { pendingId, quarantines } = placement ? await eligibilityContext() : { pendingId: null, quarantines: [] };
     // Ineligible rows (unaccepted, pending, quarantined) are screened out below, so
     // fetch a few extra candidates so they cannot crowd out an eligible one.
     const fetchLimit = placement ? Math.min(limit + quarantines.length + 10, MAX_LIMIT) : limit;
@@ -131,7 +169,7 @@ export async function performSharedEngineeringOperation(entities, {
     // stamp are owned through their verified project/version identity.
     const owned = rows.filter((r) => !foreign(r));
     const eligible = await filterEligible(owned, quarantines, pendingId);
-    const kept = eligible.slice(0, limit);
+    const kept = eligible.slice(0, limit).map(shapeRow);
     return { status: 200, body: { records: kept, withheld: rows.length - kept.length } };
   }
 
@@ -151,12 +189,34 @@ export async function performSharedEngineeringOperation(entities, {
   const stamp = spec.ownerAccess === true;
   const stampPlan = stamp ? { stamped: true } : {};
 
+  // ADI-STORAGE-01: the evidence file is uploaded and verified INSIDE perform, before
+  // the row is written, so the row only ever references a stored, verified file. The
+  // plan digest covers `raw_transfers_sha256`, so readback still proves the exact
+  // evidence. A new file never overwrites an older one: each write has its own.
+  let evidence = null;
+  let evidenceFingerprint = null;
+  const withEvidence = async (data, opId) => {
+    if (!evidence) return data;
+    return { ...data, raw_transfers_ref: await storeEvidence(storage, evidence, { scope, placementFingerprint: evidenceFingerprint, opId }) };
+  };
+  const planFields = (data) => Object.keys(data).filter((k) => k !== 'raw_transfers_ref');
+
   if (op === 'create') {
     const data = sanitise(body?.data, spec, scope);
     if (!data) return fail(400, 'INVALID_REQUEST');
-    const fields = Object.keys(data);
+    if (spec.evidence) {
+      const prepared = await prepareEvidence(data);
+      if (prepared.error) return fail(400, prepared.error);
+      evidence = prepared.evidence;
+      evidenceFingerprint = str(data.placement_fingerprint);
+      if (evidence && !storage) return fail(503, 'EVIDENCE_STORAGE_UNAVAILABLE');
+    }
+    const fields = planFields(data);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), fields, digest: await digestOf(pickFields(data, fields)), ...stampPlan };
-    perform = async (opId, accept = false) => ({ body: { record: await table.create(stamp ? { ...data, ...stampOf(opId, accept) } : data) } });
+    perform = async (opId, accept = false) => {
+      const record = await withEvidence(data, opId);
+      return { body: { record: shapeRow(await table.create(stamp ? { ...record, ...stampOf(opId, accept) } : record)) } };
+    };
   } else if (op === 'update') {
     const id = str(body?.id);
     const data = sanitise(body?.data, spec, scope);
@@ -166,9 +226,21 @@ export async function performSharedEngineeringOperation(entities, {
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
     if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     delete data.project_id; delete data.version_id; delete data.account_id;
-    const fields = Object.keys(data);
+    if (spec.evidence) {
+      // The reference must bind to the fingerprint the row will carry after this write.
+      if ((data.raw_transfers_gz || data.raw_transfers) && !str(data.placement_fingerprint) && str(existing.placement_fingerprint)) data.placement_fingerprint = existing.placement_fingerprint;
+      const prepared = await prepareEvidence(data);
+      if (prepared.error) return fail(400, prepared.error);
+      evidence = prepared.evidence;
+      evidenceFingerprint = str(data.placement_fingerprint);
+      if (evidence && !storage) return fail(503, 'EVIDENCE_STORAGE_UNAVAILABLE');
+    }
+    const fields = planFields(data);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: id, fields, digest: await digestOf(pickFields(data, fields)), ...stampPlan };
-    perform = async (opId, accept = false) => ({ body: { record: await table.update(id, stamp ? { ...data, ...stampOf(opId, accept) } : data) } });
+    perform = async (opId, accept = false) => {
+      const record = await withEvidence(data, opId);
+      return { body: { record: shapeRow(await table.update(id, stamp ? { ...record, ...stampOf(opId, accept) } : record)) } };
+    };
   } else if (op === 'update_many') {
     const q = body?.query;
     const set = body?.update?.$set;
@@ -203,7 +275,16 @@ export async function performSharedEngineeringOperation(entities, {
   }
 
   // An ordinary uncontrolled write has no settlement step: it is accepted in the same write.
-  if (!controlled) return { status: 200, ...(await perform(newSaveId(), true)) };
+  if (!controlled) {
+    try {
+      return { status: 200, ...(await perform(newSaveId(), true)) };
+    } catch (error) {
+      // Certain not to have committed: a clear refusal instead of a generic failure.
+      const refused = stamp ? definitiveNotCommitted(error) : null;
+      if (!refused) throw error;
+      return fail(refused === 'RECORD_TOO_LARGE' ? 413 : 502, refused);
+    }
+  }
 
   if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
   let shared = ctx.shared;
@@ -251,8 +332,22 @@ export async function performSharedEngineeringOperation(entities, {
     outcome = await perform(admission.saveId);
     recorder.phase('write_returned');
   } catch (error) {
-    // The mutation may or may not have committed: the admission stays in place.
     recorder.phase('write_rejected');
+    // ADI-STORAGE-01: a reconstructable placement-cache write is released ONLY when it is
+    // certain that no entity record was committed: a failure of the evidence phase (which
+    // precedes the entity write) or the structured HTTP 413 entity_record_too_large
+    // refusal. It goes through the existing fenced settlement as a definitive no-op, so
+    // a rejected cache write never blocks later design saves or publication. Timeouts,
+    // network failures, ambiguous errors and anything else fall through as uncertain.
+    const refused = stamp ? definitiveNotCommitted(error) : null;
+    if (refused) {
+      const released = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: true, onPhase: (p) => recorder.phase(p) });
+      if (released.status === 'settled') {
+        await recorder.close('failed', { errorCode: refused, committed: false, upstream: upstreamFailure(error) });
+        return fail(refused === 'RECORD_TOO_LARGE' ? 413 : 502, refused, { save_id: admission.saveId, editing_settled: true });
+      }
+    }
+    // The mutation may or may not have committed: the admission stays in place.
     await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN', upstream: upstreamFailure(error) });
     return fail(409, 'WRITE_UNCERTAIN', { save_id: admission.saveId });
   }

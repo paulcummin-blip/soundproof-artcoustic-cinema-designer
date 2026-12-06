@@ -3,7 +3,8 @@
 // Separate from Stage 1 placement search, applied-layout canonical authority,
 // and eight-target P14 cache.
 
-import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
+import { engineeringEntity, readEngineeringEvidence } from "@/components/state/engineeringEntityAccess";
+import { encodeEvidence, decodeEvidence, canCompressEvidence } from "./stage2EvidenceCodec";
 import { bassDbFilter } from "../bassCacheKey";
 import {
   STAGE2_CACHE_VERSION,
@@ -24,11 +25,31 @@ export async function hydrateStage2PlacementCache(projectId, versionId) {
     // Only eligible rows (accepted, not pending, not quarantined) come back, newest
     // first. The newest is the default; the rest are alternates for validate-then-select.
     const records = await engineeringEntity("Stage2PlacementCache", projectId, versionId).filter(bassDbFilter(projectId, versionId), "-updated_date", 5);
-    const list = (Array.isArray(records) ? records : []).filter(Boolean).map(mapStage2Record);
+    // ADI-STORAGE-01: complete raw-transfer evidence is restored from private storage
+    // (through the same authorised gateway) before hydration is reported done, so a
+    // valid cache is reused without recalculating placement.
+    const list = await Promise.all((Array.isArray(records) ? records : []).filter(Boolean).map(mapStage2Record)
+      .map((record) => attachStage2Evidence(projectId, versionId, record)));
     if (!list.length) return null;
     return { ...list[0], alternates: list.slice(1) };
   } catch {
     return null;
+  }
+}
+
+// A record whose evidence lives in private storage restores it here. Missing,
+// corrupt, mismatched or incomplete evidence marks the record unavailable: it is
+// then never treated as a valid cache and the design is recalculated. A legacy
+// record carrying inline raw_transfers is used as it is.
+async function attachStage2Evidence(projectId, versionId, record) {
+  const ref = record.raw_transfers_ref;
+  if (!ref || record.raw_transfers) return record;
+  try {
+    const response = await readEngineeringEvidence("Stage2PlacementCache", projectId, versionId, record.recordId);
+    if (response?.placement_fingerprint !== record.placement_fingerprint || response?.sha256 !== ref.sha256) throw new Error("EVIDENCE_MISMATCH");
+    return { ...record, raw_transfers: await decodeEvidence(response) };
+  } catch {
+    return { ...record, evidence_unavailable: true };
   }
 }
 
@@ -54,6 +75,7 @@ function mapStage2Record(record) {
     b_result: record.b_result || null,
     placement_fingerprint: record.placement_fingerprint || null,
     raw_transfers: record.raw_transfers || null,
+    raw_transfers_ref: record.raw_transfers_ref || null,
   };
 }
 
@@ -80,6 +102,8 @@ export function isStage2CacheValid(hydrated, fingerprint) {
   if (hydrated.stage2_canonical_version !== STAGE2_CANONICAL_VERSION) return false;
   if (hydrated.current_fingerprint !== fingerprint) return false;
   if (hydrated.status !== "complete") return false;
+  // Stored evidence that cannot be restored and verified is never authoritative.
+  if (hydrated.evidence_unavailable) return false;
   // Confirmation coverage safeguard: a saved result produced before the
   // front/rear coverage safeguard may have a side/mixed raw winner with no
   // front/rear canonical receipt (Room B: RP22_G winner, five G
@@ -141,16 +165,21 @@ export async function syncStage2PlacementCache(projectId, versionId, fingerprint
       placement_fingerprint: placementFingerprint || null,
       raw_transfers: rawTransfers || null,
     };
+    // ADI-STORAGE-01: the large raw-transfer map travels losslessly compressed and is
+    // stored by the server in private file storage; the entity keeps compact metadata.
+    const wire = rawTransfers && typeof rawTransfers === "object" && Object.keys(rawTransfers).length && canCompressEvidence()
+      ? { ...payload, raw_transfers: null, raw_transfers_gz: await encodeEvidence(rawTransfers) }
+      : payload;
     const cache = engineeringEntity("Stage2PlacementCache", projectId, versionId);
     if (existingRecordId) {
-      await cache.update(existingRecordId, payload);
+      await cache.update(existingRecordId, wire);
     } else {
       const records = await cache.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
       const record = Array.isArray(records) ? records[0] : null;
       if (record?.id) {
-        await cache.update(record.id, payload);
+        await cache.update(record.id, wire);
       } else {
-        await cache.create(payload);
+        await cache.create(wire);
       }
     }
     return payload;
