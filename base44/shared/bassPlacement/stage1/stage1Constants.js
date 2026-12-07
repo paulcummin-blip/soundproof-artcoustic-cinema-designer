@@ -1,0 +1,123 @@
+// stage1Constants.js
+// Stage 1 Subwoofer Placement Optimiser — versions, caps, tolerances.
+// Product-independent, P14-independent, EQ-independent geometric search.
+
+// v2: the ranking comparator is now a deterministic transitive banded-key
+// sort (no circular preferences, no generation-order dependence). Finalist
+// selection can differ from v1, so cached v1 results are rejected once.
+// v3: physical-arrangement deduplication collapses finalists that place
+// subwoofers at the same cabinet centres regardless of search-family name,
+// before the shortlist limit is applied. Finalist selection can differ from
+// v2, so cached v2 results are rejected once.
+// v5: validated two-resolution screening. 8 PPO discovery followed by 32 PPO
+// refinement of a bounded candidate pool, with a frequency-defined null
+// detector (fractional-octave smoothing and reference windows, interpolated
+// bandwidth crossings). Cached v4 results are rejected once because the
+// screening metrics and response evidence are materially different.
+export const STAGE1_PLACEMENT_ALGORITHM_VERSION = "stage1-placement-v8-best-available";
+// v3: the three-source family set was added, so a cached Stage 1 result written
+// under v2 has no three_sub_result and is not a current family policy.
+export const STAGE1_FAMILY_POLICY_VERSION = "stage1-family-policy-v3-three-source";
+export const STAGE1_CACHE_VERSION = 3;
+
+// Frequency domain for positional consistency screening (RP22 §7.1).
+// This is NOT the canonical P19/P20 assessment band — Stage 2 owns that.
+export const STAGE1_SCREENING_FREQ_MIN_HZ = 20;
+export const STAGE1_SCREENING_FREQ_MAX_HZ = 80;
+// Discovery resolution (coarse + fine search). Retained from validation.
+export const STAGE1_POINTS_PER_OCTAVE = 8;
+// Refinement resolution for the bounded finalist pool. The validated approach
+// re-evaluates 12–15 candidates per quantity at 32 PPO and uses the refined
+// response evidence for both the preview curves and the displayed metrics, so
+// the graph and the numbers always describe the same response.
+export const STAGE1_REFINEMENT_POINTS_PER_OCTAVE = 32;
+// Bounded refinement pool: the top discovery candidates re-evaluated at the
+// refinement resolution. Capped at 15 (within the validated 12–15 range).
+export const STAGE1_REFINEMENT_POOL_SIZE = 15;
+// Side-wall sub-cap inside the refinement pool: guarantees credible front/rear
+// candidates are retained independently of side-wall candidates.
+export const STAGE1_REFINEMENT_SIDE_WALL_SUB_CAP = 6;
+
+// Source height fallback (acoustic centre Z). Product-independent.
+export const STAGE1_FALLBACK_SOURCE_HEIGHT_M = 0.05;
+
+// Auto-start delay after geometry settles (ms).
+export const STAGE1_START_DELAY_MS = 600;
+export const STAGE1_DEBOUNCE_MS = 250;
+
+// Candidate budgets (normal hard caps).
+// Three sources have no canonical RP22 family set, so their budget is the
+// tightest of the multi-source budgets (64 normal / 96 fallback): it bounds the
+// added wall-position search rather than opening a combinatorial one. The family
+// set itself generates ~35 coarse candidates.
+export const STAGE1_CANDIDATE_BUDGETS = Object.freeze({
+  1: { normal: 96, fallback: 160 },
+  2: { normal: 128, fallback: 240, allocation: { C_FRONT_PAIR: 48, RP22_F: 40, RP22_G: 40 } },
+  3: { normal: 64, fallback: 96 },
+  4: { normal: 192, fallback: 280, allocation: { RP22_C: 72, RP22_E: 60, RP22_D: 60 } },
+});
+
+// Finalist count per quantity.
+// Bounded concurrency for Stage 1 independent candidate evaluation (coarse +
+// fine phases). The phase barrier (coarse completes before fine starts) is
+// preserved — only evaluations WITHIN each phase run concurrently.
+export const STAGE1_CONCURRENCY = 3;
+
+export const STAGE1_FINALIST_COUNT = Object.freeze({
+  1: 5,
+  2: 5,
+  3: 5,
+  4: 5,
+});
+
+// Diversity: minimum normalised displacement between finalists of the same family.
+export const STAGE1_DIVERSITY_MIN_DISPLACEMENT_NORM = 0.03;
+
+// A-prohibition tolerance (normalised).
+export const STAGE1_A_PROHIBITION_TOLERANCE_NORM = 0.05;
+
+// Frequency-defined broad depression / null detector (validated method).
+// Smoothing and reference windows are fixed in fractional-octave terms so the
+// detector represents the same physical bandwidth at every resolution and
+// narrow simulated features can never dominate practical recommendations.
+//   smoothingFractionOctave  — half-width of the moving-average smoothing window
+//   shoulderFractionOctave   — half-width of the reference shoulder window
+//   broadDepthDb             — minimum depth for a broad depression
+//   severeDepthDb             — depth at which a broad depression is severe
+//   minBandwidthFractionOctave — minimum qualifying bandwidth (interpolated)
+export const STAGE1_NULL_RULE = Object.freeze({
+  smoothingFractionOctave: 1 / 8,
+  shoulderFractionOctave: 1 / 2,
+  broadDepthDb: 8,
+  severeDepthDb: 10,
+  minBandwidthFractionOctave: 1 / 8,
+});
+
+// Screening variation tolerance (dB) for lexicographic tie comparison.
+export const STAGE1_TIE_TOLERANCE = Object.freeze({
+  variationDb: 0.15,
+  smoothnessDb: 0.15,
+  coherenceDb: 0.15,
+  efficiencyDb: 0.1,
+});
+
+// Local search parameters.
+export const STAGE1_LOCAL_SEARCH = Object.freeze({
+  coarseStep: 0.05,
+  fineStep: 0.01,
+  fineRadius: 0.04,
+  coarseRange: { min: 0.15, max: 0.35 },
+  sideWallRange: { min: 0.15, max: 0.85 },
+  frontWallRange: { min: 0.10, max: 0.90 },
+});
+
+// Lexicographic ranking priorities (ordered).
+export const STAGE1_RANKING_PRIORITIES = Object.freeze([
+  "primarySevereProblemCount",
+  "worstPrimarySpatialVariation",
+  "primaryResponseSmoothness",
+  "primaryRspCoherence",
+  "secondarySpatialConsistency",
+  "efficiencyIndicator",
+  "familyPreferenceRank",
+]);

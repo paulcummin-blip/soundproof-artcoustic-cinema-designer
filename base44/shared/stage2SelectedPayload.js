@@ -1,4 +1,4 @@
-import { hasStage2ConfirmationCoverage } from '../../src/components/room/bass/stage2/stage2ConfirmationCoverage.js';
+import { hasStage2ConfirmationCoverage } from './bassPlacement/stage2/stage2ConfirmationCoverage.js';
 import { EvidenceIntegrityError, gunzipBytes, publicRef } from './stage2EvidenceStorage.js';
 
 const identityFields = [
