@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAppState } from "@/components/AppStateProvider";
+import { getSaveMode } from "@/components/state/sharedProjectSave";
+import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { selectCandidateFromPool } from "@/components/utils/bassOperatingEnvelopeOptimiser";
 import { useAuthoritativeBassResponse } from "./useAuthoritativeBassResponse";
 import { createBassBackgroundAnalysisStore } from "./bassBackgroundAnalysisStore";
@@ -66,6 +68,7 @@ const LEGACY_STATUS = { idle: "IDLE", queued: "QUEUED", calculating: "CALCULATIN
 
 export default function BassBackgroundAnalysisOwner({ children, scopeId = "free", versionId = "free", engineeringPublication = null }) {
   const appState = useAppState();
+  const editingControl = useEditingControlState();
   // Ephemeral graph workload only; never persisted into design/engineering state.
   const previewSelectionContext = JSON.stringify([scopeId, versionId]);
   const [previewSelectionRequest, setPreviewSelectionRequest] = useState(null);
@@ -619,7 +622,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   // clearGeometryReflow, which sets both flags false).
   const geometryReadyForCalculation = !geometryReflowInProgress;
 
-  const canCalculate = isProjectHydrationReady
+  const canCalculate = getSaveMode(scopeId, editingControl) !== "blocked"
+    && isProjectHydrationReady
     && bassAuthorityHydrationSettled
     && bassGeometryReady
     && geometryReadyForCalculation
@@ -1679,7 +1683,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   }, [controller, lifecycle.resultFingerprint, lifecycle.activeJobId, optimisationResult]);
   const onCalculate = useCallback(
     ({ collectDiagnostics = false } = {}) => {
-      if (!canCalculate) return { action: "blocked" };
+      if (!canCalculate || getSaveMode(scopeId) === "blocked") return { action: "blocked" };
       setTargetSweepArmed(true);
       clearPublicationTrace();
       setColdReloadRecovered(false);
