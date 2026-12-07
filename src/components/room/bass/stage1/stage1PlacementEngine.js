@@ -423,7 +423,9 @@ export async function runStage1SearchForQuantity({
   // best-ranked practical candidate is still pinned so its plan and curve stay
   // visible, but the quantity is reported Not Recommended / Unable to Assess.
   const qualified = selectQualifiedCandidate(practical, f => finalistKey(f, quantity, fingerprint));
-  const target = qualified.target || practical[0] || refinementPool.find(isFrontRearArrangement);
+  // ADI-02: with no qualifier, pin the best available (least-deviating, fully
+  // assessed) practical candidate rather than the top screening rank.
+  const target = qualified.target || qualified.bestAvailable || practical[0] || refinementPool.find(isFrontRearArrangement);
   const retained = finalists.some(f => f.id === target?.id);
   return {
     recommendationStatus: qualified.status,

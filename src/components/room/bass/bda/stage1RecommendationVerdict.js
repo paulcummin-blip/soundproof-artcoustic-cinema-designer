@@ -17,6 +17,8 @@ import {
   QUALIFICATION_STATUS,
   RECOMMENDATION_STATUS,
   selectPreferredQuantity,
+  selectBestAvailableQuantity,
+  bestAvailableScore,
 } from "../stage1/stage1AcousticQualification";
 
 const LEGACY_REASON = "This saved discovery has no acoustic qualification evidence. Re-run the layout search.";
@@ -85,5 +87,40 @@ export function markPreferredPractical(options) {
     }
     o.recommendation = { ...o.recommendation, preferred: o.quantity === preferred, preference };
   });
+  markRecommendationTiers(options, preferred);
   return options;
+}
+
+// ADI-02: presentation tier for every card. The underlying verdict status is
+// never altered: a Best Available card is still Not Recommended acoustically.
+//   preferred | recommended | best_available | less_suitable | unable
+function markRecommendationTiers(options, preferredQuantity) {
+  const list = (options || []).filter((o) => o?.recommendation);
+  const anyQualifies = list.some((o) => o.recommendation.status === RECOMMENDATION_STATUS.RECOMMENDED);
+  const scored = list
+    .filter((o) => o.recommendation.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED && o.ready)
+    .map((o) => ({ quantity: o.quantity, score: bestAvailableScore(o.recommendation.evidence) }));
+  const bestQuantity = anyQualifies ? null : selectBestAvailableQuantity(scored);
+  list.forEach((o) => {
+    const rec = o.recommendation;
+    let tier;
+    if (rec.status === RECOMMENDATION_STATUS.UNABLE) tier = "unable";
+    else if (rec.status === RECOMMENDATION_STATUS.RECOMMENDED) tier = o.quantity === preferredQuantity ? "preferred" : "recommended";
+    else if (bestQuantity !== null && o.quantity === bestQuantity) tier = "best_available";
+    else tier = "less_suitable";
+    const preference = tier === "best_available"
+      ? { basis: "best_available", worstDeviationDb: rec.worstDeviationDb }
+      : rec.preference;
+    o.recommendation = { ...rec, tier, preference };
+  });
+}
+
+/**
+ * True only when real evidence shows no arrangement qualifies and a Best
+ * Available arrangement was identified from validly assessed candidates.
+ */
+export function showChallengingRoomAdvisory(options) {
+  const list = (options || []).filter((o) => o?.recommendation);
+  if (list.some((o) => o.recommendation.status === RECOMMENDATION_STATUS.RECOMMENDED)) return false;
+  return list.some((o) => o.recommendation.tier === "best_available");
 }

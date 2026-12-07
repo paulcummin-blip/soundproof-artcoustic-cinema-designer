@@ -292,7 +292,81 @@ export function selectQualifiedCandidate(rankedPractical, keyOf) {
   if (target) status = RECOMMENDATION_STATUS.RECOMMENDED;
   else if (!list.length || counts.unable > 0) status = RECOMMENDATION_STATUS.UNABLE;
   else status = RECOMMENDATION_STATUS.NOT_RECOMMENDED;
-  return { target, status, counts };
+  // ADI-02: when nothing qualifies but every candidate was validly assessed,
+  // identify the least-deviating one. This is a ranking of real evidence; it
+  // never changes a verdict or threshold.
+  let bestAvailable = null;
+  if (!target && status === RECOMMENDATION_STATUS.NOT_RECOMMENDED) {
+    let bestScore = null;
+    for (const candidate of list) {
+      const score = bestAvailableScore(candidate.qualification);
+      if (score && (!bestScore || compareBestAvailable(score, bestScore) < 0)) {
+        bestAvailable = candidate;
+        bestScore = score;
+      }
+    }
+  }
+  return { target, bestAvailable, status, counts };
+}
+
+// ---------------------------------------------------------------------------
+// ADI-02: best-available ranking. Applies only among arrangements that were
+// fully assessed and did NOT qualify. Uses the real magnitude of the existing
+// deviations (never a count of failed parameters), in the priority order:
+//   1. RSP and Primary seating response quality (worst of P19 and Primary P20)
+//   2. Primary seating consistency
+//   3. Secondary seating response quality and consistency
+// Deviations are compared in whole-dB bands so a sub-dB difference is treated
+// as equivalent and the next priority (then the existing front/rear screening
+// rank) decides. These are ARTCOUSTIC provisional ranking tolerances, not
+// acceptance thresholds, and no qualification threshold is altered.
+// ---------------------------------------------------------------------------
+export const PROVISIONAL_SECONDARY_BENEFIT_DB = 3;
+
+export function bestAvailableScore(evidence) {
+  if (!evidence || !finite(evidence.p19?.deviationDb)) return null;
+  const primaryGroup = evidence.p20?.primary;
+  const secondaryGroup = evidence.p20?.secondary;
+  if (primaryGroup && !finite(primaryGroup.worstDb)) return null;
+  if (secondaryGroup && !finite(secondaryGroup.worstDb)) return null;
+  const p19 = Number(evidence.p19.deviationDb);
+  const primary = primaryGroup ? Number(primaryGroup.worstDb) : 0;
+  const secondary = secondaryGroup ? Number(secondaryGroup.worstDb) : 0;
+  return { main: Math.max(p19, primary), primary, secondary };
+}
+
+/** Negative when `a` is the better arrangement. */
+export function compareBestAvailable(a, b) {
+  for (const key of ["main", "primary", "secondary"]) {
+    const diff = Math.floor(a[key]) - Math.floor(b[key]);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/**
+ * Best available quantity when none qualifies: the smallest quantity, unless a
+ * larger one clearly improves RSP/Primary response, or holds Primary and
+ * clearly improves Secondary. Never favours more subwoofers automatically.
+ *
+ * @param {Array<{quantity:number,score:object|null}>} entries
+ * @returns {number|null}
+ */
+export function selectBestAvailableQuantity(entries) {
+  const list = (Array.isArray(entries) ? entries : []).filter((e) => e?.score)
+    .sort((a, b) => a.quantity - b.quantity);
+  if (!list.length) return null;
+  let preferred = list[0];
+  for (const entry of list.slice(1)) {
+    const mainGain = preferred.score.main - entry.score.main;
+    const secondaryGain = preferred.score.secondary - entry.score.secondary;
+    const primaryHeld = entry.score.primary <= preferred.score.primary + 1;
+    if (mainGain >= PROVISIONAL_MEANINGFUL_BENEFIT_DB
+      || (mainGain > -1 && primaryHeld && secondaryGain >= PROVISIONAL_SECONDARY_BENEFIT_DB)) {
+      preferred = entry;
+    }
+  }
+  return preferred.quantity;
 }
 
 /**

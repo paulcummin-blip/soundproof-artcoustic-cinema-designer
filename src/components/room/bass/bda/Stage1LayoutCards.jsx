@@ -26,6 +26,8 @@
 // ---------------------------------------------------------------------------
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
+import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
 import { inspectLayoutApplication, recordSubwooferLayoutOutcome } from "@/components/systemHealth/subwooferLayoutDiagnostics";
 import {
   buildQuantityApplyInstances,
@@ -515,6 +517,7 @@ export default function Stage1LayoutCards({
       {!discovering && orderedOptions.every((o) => !o) && !waiting && (
         <p className="text-[11px] text-[#625143]">No wall arrangements discovered for this room. Manual placement remains available.</p>
       )}
+      {!discovering && showChallengingRoomAdvisory(orderedOptions) && <Stage1ChallengingRoomAdvisory />}
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && <Stage1CriteriaNote />}
     </div>

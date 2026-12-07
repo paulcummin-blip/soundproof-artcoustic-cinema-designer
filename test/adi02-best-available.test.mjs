@@ -1,0 +1,105 @@
+// ADI-02: best-available recommendation tiers. Pure ranking/presentation logic
+// over existing qualification evidence; no threshold or physics is touched.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { markPreferredPractical, showChallengingRoomAdvisory } from "@/components/room/bass/bda/stage1RecommendationVerdict";
+import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "@/components/room/bass/stage1/stage1AcousticQualification";
+
+const ev = (p19, primary, secondary) => ({
+  p19: { deviationDb: p19 },
+  p20: { primary: primary === null ? null : { worstDb: primary }, secondary: secondary === null ? null : { worstDb: secondary } },
+  failures: [],
+});
+const opt = (quantity, status, worst, evidence) => ({
+  quantity, ready: true,
+  recommendation: { status, worstDeviationDb: worst, evidence, reasons: [] },
+});
+const tiers = (os) => os.map((o) => o.recommendation.tier);
+
+test("twelve-seat style: none qualify, a best available is named, never favouring 4 by default", () => {
+  const os = markPreferredPractical([
+    opt(1, "not_recommended", 11, ev(9, 11, 12)),
+    opt(2, "not_recommended", 10, ev(8, 10, 9)),
+    opt(4, "not_recommended", 10, ev(8, 10, 8)),
+  ]);
+  assert.deepEqual(tiers(os), ["less_suitable", "best_available", "less_suitable"]);
+  assert.equal(showChallengingRoomAdvisory(os), true);
+});
+
+test("none qualify, four give a substantial RSP/Primary improvement", () => {
+  const os = markPreferredPractical([
+    opt(1, "not_recommended", 14, ev(14, 14, 15)),
+    opt(2, "not_recommended", 12, ev(12, 12, 13)),
+    opt(4, "not_recommended", 8, ev(8, 8, 9)),
+  ]);
+  assert.deepEqual(tiers(os), ["less_suitable", "less_suitable", "best_available"]);
+});
+
+test("Primary outranks Secondary: a better Secondary does not beat a clearly worse Primary", () => {
+  const os = markPreferredPractical([
+    opt(2, "not_recommended", 7, ev(6, 7, 14)),
+    opt(4, "not_recommended", 12, ev(6, 12, 3)),
+  ]);
+  assert.equal(os[0].recommendation.tier, "best_available");
+});
+
+test("one sub sufficient: qualifying 1 is preferred, no best available, no advisory", () => {
+  const os = markPreferredPractical([
+    opt(1, "recommended", 4, ev(3, 4, 4)),
+    opt(2, "recommended", 3.5, ev(3, 3.5, 3)),
+    opt(4, "not_recommended", 9, ev(9, 9, 9)),
+  ]);
+  assert.deepEqual(tiers(os), ["preferred", "recommended", "less_suitable"]);
+  assert.equal(showChallengingRoomAdvisory(os), false);
+});
+
+test("two preferred when it is a meaningful improvement over one", () => {
+  const os = markPreferredPractical([
+    opt(1, "recommended", 6, ev(5, 6, 6)),
+    opt(2, "recommended", 3, ev(3, 3, 3)),
+    opt(4, "recommended", 2.5, ev(2, 2.5, 2)),
+  ]);
+  assert.deepEqual(tiers(os), ["recommended", "preferred", "recommended"]);
+});
+
+test("unable evidence is never a result and never best available", () => {
+  const os = markPreferredPractical([
+    { quantity: 1, ready: false, recommendation: { status: "unable", worstDeviationDb: null, evidence: null, reasons: [] } },
+    opt(2, "not_recommended", 9, ev(9, 9, 9)),
+  ]);
+  assert.equal(os[0].recommendation.tier, "unable");
+  assert.equal(os[1].recommendation.tier, "best_available");
+  const allUnable = markPreferredPractical([
+    { quantity: 1, ready: false, recommendation: { status: "unable", worstDeviationDb: null, evidence: null, reasons: [] } },
+  ]);
+  assert.equal(showChallengingRoomAdvisory(allUnable), false);
+});
+
+test("primary-only seating (no secondary group) ranks on primary", () => {
+  const os = markPreferredPractical([
+    opt(2, "not_recommended", 9, ev(5, 9, null)),
+    opt(4, "not_recommended", 8, ev(5, 8, null)),
+  ]);
+  assert.equal(os[0].recommendation.tier, "best_available");
+});
+
+test("candidate level: least-deviating assessed candidate, not screening rank or failure count", () => {
+  const key = (c) => c.id;
+  const cand = (id, p19, primary, secondary, nFail) => ({
+    id,
+    qualification: {
+      version: QUALIFICATION_CRITERIA_VERSION, key: id, status: "does_not_qualify",
+      p19: { deviationDb: p19 }, p20: { primary: { worstDb: primary }, secondary: { worstDb: secondary } },
+      failures: new Array(nFail).fill({}),
+    },
+  });
+  const r = selectQualifiedCandidate([cand("a", 12, 12, 12, 3), cand("b", 7, 7, 15, 3), cand("c", 8, 8, 8, 1)], key);
+  assert.equal(r.status, "not_recommended");
+  assert.equal(r.bestAvailable.id, "b");
+});
+
+test("candidate level: an unassessed candidate keeps the quantity Unable, no best available", () => {
+  const r = selectQualifiedCandidate([{ id: "a", qualification: null }], (c) => c.id);
+  assert.equal(r.status, "unable");
+  assert.equal(r.bestAvailable, null);
+});

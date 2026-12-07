@@ -107,6 +107,9 @@ export function buildPreferenceText(recommendation) {
   const p = recommendation?.preference;
   if (!p) return "";
   const worst = formatDeviationDb(p.worstDeviationDb);
+  if (p.basis === "best_available") {
+    return `Best arrangement found among those assessed (worst ${worst}). The acoustic criteria are not achieved.`;
+  }
   if (p.basis === "benefit") {
     return `Worst deviation improves from ${formatDeviationDb(p.comparedWorstDeviationDb)} with ${p.comparedQuantity} sub${p.comparedQuantity === 1 ? "" : "s"} to ${worst}.`;
   }
