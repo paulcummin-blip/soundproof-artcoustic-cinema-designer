@@ -1,3 +1,4 @@
+import { readEngineeringPublishTrigger } from "@/components/engineering/engineeringPublishTrigger";
 // BassPerformanceStrip — THE authoritative P14/P18/P19/P20 result band.
 //
 // The primary output of the Bass Design Assistant. Strong horizontal
@@ -77,7 +78,9 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   // The band keeps only the action that is NOT a calculation: retrying a save
   // that did not land. Calculate / Recalculate lives in the permanent button
   // below, so the two are never shown as duplicate controls.
-  const stateAction = saveFailed && !readOnly ? autoPublication.retrySave : null;
+  const stateAction = readOnly ? null : authorityState.retryPublicationOnly
+    ? readEngineeringPublishTrigger(shared?.scopeId, shared?.versionId)
+    : saveFailed ? autoPublication.retrySave : null;
   // The design moved on (or a recalculation failed and the previous published
   // result is retained): say so, beside the button that fixes it. The condition
   // is read from the same authority state that decides currency — there is no

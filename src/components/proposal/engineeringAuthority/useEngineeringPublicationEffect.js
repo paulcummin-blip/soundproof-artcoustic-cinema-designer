@@ -58,7 +58,10 @@ import {
   computeEngineeringFingerprint,
 } from '@/components/proposal/engineeringAuthority/engineeringFingerprint';
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
-import { refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
+import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
+import { bassCacheKey } from '@/components/room/bass/bassCacheKey';
+import { currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
+import { fetchDurablePublication, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
 import { statesBassAuthority } from '@/components/engineering/versionedEngineeringAuthority';
@@ -246,6 +249,7 @@ export function useEngineeringPublicationEffect({
       publisherRegistered: true,
     });
     let started = false;
+    let bassVerified = false;
     let cancelled = false;
     debounceTimerRef.current = setTimeout(async () => {
       started = true;
@@ -266,62 +270,85 @@ export function useEngineeringPublicationEffect({
             return;
           }
           if (written === false) throw new Error(readBassReconciliationStatus(projectId, versionId)?.writeError || 'The current bass assessment could not be saved. Retry publication.');
-          const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
-          if (cancelled) {
-            recordPublicationAttemptGuarded(projectId, versionId, {
-              status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
-              message: 'Publication cancelled during bass verification: the assessment changed before the write settled.',
-            });
-            return;
-          }
-          if (record?.current_fingerprint !== bassFingerprint
-            || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
-            throw new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.');
-          }
         }
-        // Read the presentation payload at fire time so it reflects the most
-        // recent settled handoff publication.
-        const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
-        recordPublicationAttempt(projectId, versionId, {
-          status: PUBLICATION_ATTEMPT.PUBLISHING,
-          fingerprint: engineeringFingerprint,
-          publisherRegistered: true,
-        });
-        const response = await base44.functions.invoke('publishEngineering', {
-          project_id: projectId,
-          version_id: versionId,
-          engineering_summary: engineeringSummary,
-          engineering_fingerprint: engineeringFingerprint,
-          publication_contract_version: PUBLICATION_CONTRACT_VERSION,
-          // SHARE-02Q2: a collaborator proves current editing control; the server
-          // ignores these for ordinary owner publication.
-          ...(() => {
-            const ec = getEditingControlState();
-            return ec.status === 'editing' && ec.session && String(ec.projectId) === String(projectId)
-              ? { editing_session: ec.session, editing_fence: ec.fence }
-              : {};
-          })(),
-          ...(reportSnapshot ? { report_snapshot: reportSnapshot } : {}),
-          engine_version: ENGINEERING_AUTHORITY_VERSION,
-          rp22_version: String(RP22_BASS_METRIC_SCHEMA_VERSION),
-          algorithm_version: String(BASS_ANALYSIS_CONTRACT_VERSION),
-          publication_reason: 'auto-settled',
-          provenance: {
-            snapshot_version: ENGINEERING_SNAPSHOT_VERSION,
-            instance_authority_version: INSTANCE_AUTHORITY_VERSION,
-            summary_schema_version: ENGINEERING_SUMMARY_SCHEMA_VERSION,
-            bass_fingerprint: bassFingerprint
-              || completedBassAuthority?.contract?.job?.resultFingerprint
-              || null,
-          },
-        });
+        const publishAfterCache = async () => {
+          if (cancelled) return null;
+          if (bassFingerprint) {
+            const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+            if (cancelled) {
+              recordPublicationAttemptGuarded(projectId, versionId, {
+                status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
+                message: 'Publication cancelled during bass verification: the assessment changed before the write settled.',
+              });
+              return;
+            }
+            if (record?.current_fingerprint !== bassFingerprint
+              || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
+              throw new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.');
+            }
+            bassVerified = true;
+          }
+          if (isSharedProject(projectId)) {
+            const saved = await fetchDurablePublication(projectId, versionId, { force: true });
+            if (cancelled) return null;
+            const current = currentEngineeringPublication(saved, { projectId, versionId, engineeringFingerprint, bassFingerprint });
+            if (current && !isLegacyP17Publication(current)) {
+              return { data: saved, reused: true };
+            }
+            if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
+          }
+          // Read the presentation payload at fire time so it reflects the most
+          // recent settled handoff publication.
+          const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
+          recordPublicationAttempt(projectId, versionId, {
+            status: PUBLICATION_ATTEMPT.PUBLISHING,
+            fingerprint: engineeringFingerprint,
+            publisherRegistered: true,
+          });
+          return base44.functions.invoke('publishEngineering', {
+            project_id: projectId,
+            version_id: versionId,
+            engineering_summary: engineeringSummary,
+            engineering_fingerprint: engineeringFingerprint,
+            publication_contract_version: PUBLICATION_CONTRACT_VERSION,
+            // SHARE-02Q2: a collaborator proves current editing control; the server
+            // ignores these for ordinary owner publication.
+            ...(() => {
+              const ec = getEditingControlState();
+              return ec.status === 'editing' && ec.session && String(ec.projectId) === String(projectId)
+                ? { editing_session: ec.session, editing_fence: ec.fence }
+                : {};
+            })(),
+            ...(reportSnapshot ? { report_snapshot: reportSnapshot } : {}),
+            engine_version: ENGINEERING_AUTHORITY_VERSION,
+            rp22_version: String(RP22_BASS_METRIC_SCHEMA_VERSION),
+            algorithm_version: String(BASS_ANALYSIS_CONTRACT_VERSION),
+            publication_reason: 'auto-settled',
+            provenance: {
+              snapshot_version: ENGINEERING_SNAPSHOT_VERSION,
+              instance_authority_version: INSTANCE_AUTHORITY_VERSION,
+              summary_schema_version: ENGINEERING_SUMMARY_SCHEMA_VERSION,
+              bass_fingerprint: bassFingerprint
+                || completedBassAuthority?.contract?.job?.resultFingerprint
+                || null,
+            },
+          });
+        };
+        // The P14 target-bank writer and the completed-result writer share
+        // this lock. Hold it through readback and publication admission.
+        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);
         // The effect may have been superseded while the backend call was in
         // flight. Do NOT process the response — a newer effect run owns the
         // current attempt state. The guarded recorder would block a stale
         // terminal overwrite anyway, but returning here avoids a spurious
         // refresh/readers notification for a fingerprint that is no longer
         // current.
-        if (cancelled) return;
+        if (cancelled) {
+          recordPublicationAttemptGuarded(projectId, versionId, {
+            status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
+          });
+          return;
+        }
         // The acknowledgement is the server's audit of the STORED publication,
         // read back by fingerprint. Only an acknowledged write counts as
         // published — a request that returned without one does not, and the
@@ -329,7 +356,7 @@ export function useEngineeringPublicationEffect({
         const body = response?.data || response || {};
         const acknowledgement = body.acknowledgement || null;
         if (acknowledgement?.durably_published === true) {
-          refreshEngineeringPublicationReaders(projectId, versionId);
+          if (!response?.reused) refreshEngineeringPublicationReaders(projectId, versionId);
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
@@ -344,6 +371,7 @@ export function useEngineeringPublicationEffect({
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.FAILED,
             fingerprint: engineeringFingerprint,
+            publicationOnly: bassVerified,
             missing: acknowledgement?.missing || [],
             httpStatus: response?.status || null,
             gates: preflight.gates,
@@ -361,6 +389,7 @@ export function useEngineeringPublicationEffect({
         recordPublicationAttemptGuarded(projectId, versionId, {
           status: PUBLICATION_ATTEMPT.FAILED,
           fingerprint: engineeringFingerprint,
+          publicationOnly: bassVerified,
           message: err?.response?.data?.message || err?.message || 'The engineering assessment could not be saved.',
           missing: err?.response?.data?.acknowledgement?.missing || [],
           httpStatus: err?.response?.status || null,

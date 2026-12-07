@@ -315,6 +315,11 @@ export function resolveBassAuthorityState({
     // Saving is blocked: ONE status, with ONE short explanation. The attempt's
     // internal field names are never shown, and the status is not repeated on
     // each parameter result.
+    if (attemptStatus === ATTEMPT.FAILED && matchingAttempt.publicationOnly === true) {
+      return { ...withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED),
+        message: "The bass result is saved. Engineering publication could not be verified.",
+        actionLabel: "Retry publication", retryPublicationOnly: true, attention: true };
+    }
     if (attemptStatus === ATTEMPT.FAILED || attemptStatus === ATTEMPT.NOT_READY) {
       // An absent whole-design summary before minimum system selection is not
       // a failed P14 calculation. Keep the publication gate closed and name
