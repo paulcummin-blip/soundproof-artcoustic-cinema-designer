@@ -112,6 +112,7 @@ export async function performSharedEngineeringOperation(entities, {
     if (!shared) return fail(403, 'FORBIDDEN');
     ctx = { via: 'shared', shared, accountId: shared.pair.owner.account, controlled: true };
   }
+  if (ctx.controlled && sharePilotUnavailable) return fail(503, 'ENGINEERING_PREREQUISITE_UNAVAILABLE');
   const scope = { projectId, versionId, accountId: ctx.accountId };
   const identity = { project_id: projectId, version_id: versionId };
   const table = entities[name];
@@ -164,7 +165,7 @@ export async function performSharedEngineeringOperation(entities, {
     const limit = Math.min(Math.max(Number(body?.limit) || 1, 1), MAX_LIMIT);
     const sort = typeof body?.sort === 'string' && /^-?[a-z_]+$/.test(body.sort) ? body.sort : '-updated_date';
     const fields = Array.isArray(body?.fields) && body.fields.length && body.fields.length <= 20
-      && body.fields.every((f) => typeof f === 'string' && /^[a-z_]+$/.test(f)) ? body.fields : null;
+      && body.fields.every((f) => typeof f === 'string' && /^[a-z_][a-z_0-9]*$/.test(f)) ? body.fields : null;
     // SHARE-02R2: a placement-cache row is eligible only when it is not
     // quarantined. Matching project/version/fingerprint is never enough.
     const placement = spec.ownerAccess === true;
@@ -385,10 +386,11 @@ export async function performSharedEngineeringOperation(entities, {
 // operation that is still pending is not used until it settles.
 async function pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled) {
   let sh = ctx.shared;
-  if (!sh && ctx.controlled && sharePilotEnabled === true) sh = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+  if (!sh && ctx.controlled && sharePilotEnabled === true) sh = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
   if (!sh?.grant?.id) return null;
   const grant = await readGrant(entities, sh.grant.id);
-  return grant?.pending ?? null;
+  if (!grant) throw new Error('The placement cache grant could not be verified.');
+  return grant.pending ?? null;
 }
 
 const stampOf = (opId, accept) => (accept ? { [CACHE_OP_FIELD]: opId, [CACHE_ACCEPT_FIELD]: opId } : { [CACHE_OP_FIELD]: opId });
