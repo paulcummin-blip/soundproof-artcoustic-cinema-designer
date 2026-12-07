@@ -1,3 +1,5 @@
+import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
+import { isPlanPersistenceFailure, planPersistenceTitle } from "../optimiserPlan/optimiserPlanConstants.js";
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
 import { adiIntegrationNeedsReview } from "../bassAssessmentBasis";
 import { evaluateCurrentIntegration } from "./evaluateCurrentIntegration";
@@ -1106,18 +1108,16 @@ export default function OptimiseAndCalculate({
         recordRunTiming(projectId, versionId, RUN_TIMING.SAVE_COMPLETED, { at: planSavedAt });
         trace.planSave = "acknowledged";
       } catch (saveAckError) {
+        const failure = completedPlanFailure(saveAckError);
         trace.planSave = "failed";
-        recordIssue("plan-save", "The version save was not acknowledged.", "save_failure");
-        const saveFailReason = saveAckError?.message
-          || "The optimiser plan is ready, but its version save was not acknowledged. Retry saving the project.";
+        recordIssue("plan-save", failure.message, failure.status);
+        const saveFailReason = failure.message;
         const existingCompleted = getOptimiserPlanAuthority(projectId, versionId);
         if (existingCompleted && existingCompleted.run?.runId === activeRun.runId) {
           setOptimiserPlanAuthority(projectId, versionId, {
             ...existingCompleted,
             failure: {
-              status: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-              category: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-              message: saveFailReason,
+              ...failure,
               publicationError: null,
               attempts: null,
               at: new Date().toISOString(),
@@ -1133,7 +1133,7 @@ export default function OptimiseAndCalculate({
           publicationError: saveFailReason,
         }).catch(() => null);
         setWorkflowError(projectId, versionId,
-          "The optimisation completed, but its results could not be saved. " + saveFailReason, "plan-save");
+          "The completed ADI result has been retained. " + saveFailReason, "plan-save", failure.status);
         lastErrorPhaseRef.current = "plan-save";
         return;
       }
@@ -1185,7 +1185,8 @@ export default function OptimiseAndCalculate({
           await waitForOptimiserPlanSave(projectId, versionId, activeRun.runId);
           if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
         } catch (error) {
-          setWorkflowError(projectId, versionId, error.message, "plan-save");
+          const failure = completedPlanFailure(error);
+          setWorkflowError(projectId, versionId, failure.message, "plan-save", failure.status);
           lastErrorPhaseRef.current = "plan-save";
           logRunHistory({terminalStatus: "failed", publicationStatus: "not_attempted", publicationError: error.message}).catch(() => null);
           return;
@@ -1327,7 +1328,7 @@ export default function OptimiseAndCalculate({
     // recovery orchestrator instead of falling back to handleReset.
     const phase = resolveRecoveryFailurePhase(workflowState, lastErrorPhaseRef.current);
     const completed = getOptimiserPlanAuthority(projectId, versionId);
-    if (phase === "plan-save" || completed?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED) {
+    if (phase === "plan-save" || isPlanPersistenceFailure(completed?.failure?.status)) {
       if (recoveryBusy) return;
       setRecoveryBusy(true);
       const originalError = completed?.failure?.message || workflowState.error;
@@ -1350,10 +1351,10 @@ export default function OptimiseAndCalculate({
       } catch (error) {
         if (completed) setOptimiserPlanAuthority(projectId, versionId, {
           ...completed,
-          failure:{...completed.failure, status:OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-            category:OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED, message:error.message, originalError},
+          failure:{...completed.failure, ...completedPlanFailure(error), originalError},
         });
-        setWorkflowError(projectId, versionId, "The completed plan is retained. Retry saving: " + error.message, "plan-save");
+        setWorkflowError(projectId, versionId, "The completed plan is retained. " + error.message,
+          "plan-save", completedPlanFailure(error).status);
         lastErrorPhaseRef.current = "plan-save";
       } finally { setRecoveryBusy(false); }
       return;
@@ -1453,7 +1454,7 @@ export default function OptimiseAndCalculate({
   const handleTimeoutRetry = useCallback(() => {
     const phase = resolveRecoveryFailurePhase(workflowState, lastErrorPhaseRef.current);
     if (phase === "plan-save" || phase === "recalculating" || phase === "publishing" ||
-        getOptimiserPlanAuthority(projectId, versionId)?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED) {
+        isPlanPersistenceFailure(getOptimiserPlanAuthority(projectId, versionId)?.failure?.status)) {
       handleRecoveryRetry();
     } else {
       handleReset();
@@ -1494,7 +1495,7 @@ export default function OptimiseAndCalculate({
     if (recoveryBusy || readOnly) return;
     const plan = getOptimiserPlanAuthority(projectId, versionId);
     const phase = resolveRecoveryFailurePhase(workflowState, lastErrorPhaseRef.current);
-    const planSaveFailed = phase === "plan-save" || plan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED;
+    const planSaveFailed = phase === "plan-save" || isPlanPersistenceFailure(plan?.failure?.status);
     if (planSaveFailed && !isPreviousDesignPlan(plan, sharedRef.current?.cacheKey)) {
       void handleRecoveryRetry();
       return;
@@ -1592,7 +1593,7 @@ export default function OptimiseAndCalculate({
   const status = workflowState.status;
   const isError = status === "error";
   const previousDesignSaveFailed = isPreviousDesignPlan(savedJointPlan, shared?.cacheKey)
-    && (workflowState.failurePhase === "plan-save" || savedJointPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED);
+    && (workflowState.failurePhase === "plan-save" || isPlanPersistenceFailure(savedJointPlan?.failure?.status));
   const isCancelledState = status === "cancelled";
   const isComplete = status === "complete";
   // ADI workflow is actively running (or wrapping up) when the workflow store
@@ -1695,7 +1696,7 @@ export default function OptimiseAndCalculate({
           versionId={versionId}
           currentDesignFingerprint={shared?.cacheKey || null}
           onRunAgain={readOnly ? null : runCalibrationAutoApply}
-          runAgainLabel={recoveryBusy ? "Retrying save…" : savedJointPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED ? "Save ADI Result" : undefined}
+          runAgainLabel={recoveryBusy ? "Retrying save…" : isPlanPersistenceFailure(savedJointPlan?.failure?.status) ? "Save ADI Result" : undefined}
           saveBusy={recoveryBusy}
           readOnly={readOnly}
           handleApplyLever={readOnly ? null : handleApplyLever}
@@ -1750,7 +1751,7 @@ export default function OptimiseAndCalculate({
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-red-700" />
             <span className="text-[12px] font-semibold text-red-800">
-              {workflowState.failurePhase === "plan-save" ? "ADI result not saved" : "Optimisation incomplete"}
+              {workflowState.failurePhase === "plan-save" ? planPersistenceTitle(workflowState.failureKind) : "Optimisation incomplete"}
             </span>
           </div>
           <p className="mt-1 text-[10px] leading-relaxed text-red-700">
@@ -1763,7 +1764,8 @@ export default function OptimiseAndCalculate({
             className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : "Retry"}
+            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save"
+              && workflowState.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED ? "Save ADI Result" : "Retry"}
           </button>
         </div>
       )}

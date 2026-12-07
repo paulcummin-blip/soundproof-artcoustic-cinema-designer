@@ -1,3 +1,4 @@
+import { isPlanPersistenceFailure, planPersistenceTitle } from "./optimiserPlanConstants.js";
 // resolveAdiOptimiserJourney.js
 // ---------------------------------------------------------------------------
 // The ADI optimiser journey — one answer to four questions:
@@ -405,9 +406,12 @@ export function resolveAdiOptimiserJourney({
     // claims an analysis completed when it did not.
     const planSaveFailed =
       publicationFailure.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED;
+    const planVerificationBlocked = !planSaveFailed && isPlanPersistenceFailure(publicationFailure.status);
     return build(ADI_OPTIMISER_JOURNEY_STATE.PUBLICATION_FAILED, {
-      message: planSaveFailed ? ADI_PLAN_SAVE_FAILURE_MESSAGE : ADI_PUBLICATION_FAILURE_MESSAGE,
-      explanation: planSaveFailed ? ADI_PLAN_SAVE_FAILURE_DETAIL : ADI_PUBLICATION_FAILURE_DETAIL,
+      message: planVerificationBlocked ? planPersistenceTitle(publicationFailure.status)
+        : planSaveFailed ? ADI_PLAN_SAVE_FAILURE_MESSAGE : ADI_PUBLICATION_FAILURE_MESSAGE,
+      explanation: planVerificationBlocked ? publicationFailure.message
+        : planSaveFailed ? ADI_PLAN_SAVE_FAILURE_DETAIL : ADI_PUBLICATION_FAILURE_DETAIL,
       notes: [],
       // RETRY ADI runs the same optimiser again: the one action that can save it.
       action: ADI_OPTIMISER_ACTION.RERUN,

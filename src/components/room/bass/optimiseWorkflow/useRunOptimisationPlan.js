@@ -1,3 +1,4 @@
+import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
 // useRunOptimisationPlan.js
 // ---------------------------------------------------------------------------
 // The Bass Optimiser run — EVIDENCE ONLY.
@@ -186,10 +187,9 @@ export default function useRunOptimisationPlan({
         terminalOutcome: extra.terminalOutcome || null,
         // Plan-save failure: persisted with the record so a reload restores the
         // same terminal state, with retry / keep-current actions.
-        failure: extra.planSaveFailed
+        failure: extra.persistenceFailure
           ? {
-            status: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-            category: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
+            ...extra.persistenceFailure,
             message: reason,
             publicationError: null,
             attempts: null,
@@ -398,7 +398,7 @@ export default function useRunOptimisationPlan({
         const reason = "The optimiser returned no usable result for this design. Re-run the Optimisation Plan.";
         // The evaluated result could not be saved: the one failure the optimiser
         // still owns, and the only one that may state itself as a failed run.
-        saveRunFailure(reason, { planSaveFailed: true });
+        saveRunFailure(reason);
         logRunHistory({
           terminalStatus: "evaluation_incomplete",
           publicationStatus: "not_attempted",
@@ -449,16 +449,14 @@ export default function useRunOptimisationPlan({
         savedAt = await waitForOptimiserPlanSave(projectId, versionId, activeRun.runId);
         if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
       } catch (saveAckError) {
-        const saveFailReason = saveAckError?.message
-          || "The optimiser plan is ready, but its version save was not acknowledged. Retry saving the project.";
+        const failure = completedPlanFailure(saveAckError);
+        const saveFailReason = failure.message;
         const existingCompleted = getOptimiserPlanAuthority(projectId, versionId);
         const completedWithSaveFailure = (existingCompleted && existingCompleted.run?.runId === activeRun.runId)
           ? {
             ...existingCompleted,
             failure: {
-              status: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-              category: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-              message: saveFailReason,
+              ...failure,
               publicationError: null,
               attempts: null,
               at: new Date().toISOString(),
@@ -471,7 +469,7 @@ export default function useRunOptimisationPlan({
         } else {
           // No completed evidence survived in the authority — fall back to the
           // run-failure record so the terminal state is still persisted.
-          saveRunFailure(saveFailReason, { planSaveFailed: true });
+          saveRunFailure(saveFailReason, { persistenceFailure: failure });
         }
         // ── SAVE/PERSISTENCE FAILURE — NOT A PUBLICATION FAILURE ──
         // The plan was built but its version save was not acknowledged. This is

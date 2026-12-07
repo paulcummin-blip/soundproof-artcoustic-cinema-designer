@@ -227,7 +227,7 @@ export async function syncStage1PlacementCache(projectId, versionId, fingerprint
 export async function saveRepairedResponse(projectId, versionId, option, evidence, seats, signal, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   const field = resultField[option.quantity];
   for (let attempt = 0; attempt < 3; attempt++) {
-    const saved = selectStage1Candidate(await hydrateStage1PlacementCache(projectId, versionId, entity), option.fingerprint);
+    const saved = selectStage1Candidate(await hydrateStage1PlacementCache(projectId, versionId, entity, { throwOnFailure: true }), option.fingerprint);
     if (signal.aborted) throw new Error("Response recovery cancelled.");
     if (!isStage1CacheValid(saved, option.fingerprint)) throw new Error("The saved discovery could not be verified.");
     const bucket = replaceRecommendation(saved[field], option, evidence);

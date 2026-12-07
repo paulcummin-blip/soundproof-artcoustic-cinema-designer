@@ -1291,7 +1291,7 @@ appState, // Pass appState directly for setters
         }
       };
       try {
-        setAutosaveStatus("saving");
+        if (!saveCompletedPlan) setAutosaveStatus("saving");
         const writePlan = async plan => {
           if (!current()) throw persistenceError(OUTCOME.ADMISSION_DENIED, "The project changed before saving the completed plan.");
           // The canonical readback may prove the flush already committed the
@@ -1317,10 +1317,8 @@ appState, // Pass appState directly for setters
       } catch(error) {
         if(current()) {
           bucket.lastError = error?.message;
-          if (!saveCompletedPlan || error?.persistenceOutcome !== OUTCOME.VERIFICATION_UNAVAILABLE || bucket.dirty) {
+          if (!saveCompletedPlan || error?.persistenceOutcome === OUTCOME.FAILED) {
             setAutosaveStatus(error?.code === DESIGN_CONFLICT ? "conflict" : "error");
-          } else {
-            setAutosaveStatus("saved");
           }
         }
         throw error;

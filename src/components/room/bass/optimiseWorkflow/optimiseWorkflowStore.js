@@ -98,7 +98,7 @@ export function setComplete(projectId, versionId, autoApplied, recommendations, 
   });
 }
 
-export function setWorkflowError(projectId, versionId, error, failurePhase = null) {
+export function setWorkflowError(projectId, versionId, error, failurePhase = null, failureKind = null) {
   return publish(projectId, versionId, {
     status: "error",
     error: error || "Optimisation could not be completed.",
@@ -107,6 +107,7 @@ export function setWorkflowError(projectId, versionId, error, failurePhase = nul
     // post-apply recalculation/publication failure (route to recovery) from a
     // genuine optimiser failure (route to reset). Survives component unmount.
     failurePhase: failurePhase || null,
+    failureKind,
   });
 }
 
