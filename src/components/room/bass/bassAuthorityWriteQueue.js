@@ -2,6 +2,7 @@ import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import { invalidateProjectAnalysisCacheRead, readProjectRecord } from "@/components/state/projectReadCache";
 import { publishBassReconciliationStatus } from "./bassReconciliationStatus";
 import { persistBassAuthorityDurably } from "./durableBassWrite";
+import { PERSISTENCE_OUTCOME as OUTCOME, verificationError } from "./persistenceOutcome.js";
 import { withBassCacheWriteLock } from "./bassCacheWriteLock";
 
 /**
@@ -71,7 +72,7 @@ function describeWriteFailure(error, operation, payload) {
 export function queueBassAuthorityWrite(key, signature, record, payload) {
   if (!key || key === "free::free" || !payload) return Promise.resolve(null);
   const [projectId, versionId] = String(key).split("::");
-  publishBassReconciliationStatus(projectId, versionId, { writeAttempted: true, writePending: true, writePendingFingerprint: payload.current_fingerprint, writeSucceeded: null, writeError: null });
+  publishBassReconciliationStatus(projectId, versionId, { writeAttempted: false, writePending: true, writePendingFingerprint: payload.current_fingerprint, writeSucceeded: null, writeError: null, persistenceOutcome: null, writeFailedFingerprint: null });
   let pending = pendingWrites.get(key);
   if (!pending) {
     pending = { record: null, payload: null, signature: null, resolvers: [], timer: null, firstQueuedAt: 0 };
@@ -107,28 +108,34 @@ async function flushQueuedBassAuthorityWrite(key) {
   const chain = (writeChains.get(key) || Promise.resolve()).then(async () => {
     const [projectId, versionId] = String(key).split("::");
     try {
-      const project = await readProjectRecord(projectId);
-      if (!project) throw new Error("The owning project could not be verified.");
+      let project;
+      try { project = await readProjectRecord(projectId); }
+      catch (error) { throw verificationError("The owning project could not be verified.", error); }
+      if (!project) throw verificationError("The owning project could not be verified.");
       const receipt = await withBassCacheWriteLock(key, () => persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId), payload, { accountId: project.account_id }));
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
-        writePending: false, writeSucceeded: true, writeError: null, writeFailedFingerprint: null,
+        writePending: false, writeAttempted: receipt.disposition !== "verified-existing",
+        writeSucceeded: true, writeError: null, writeFailedFingerprint: null, persistenceOutcome: null,
         writeDisposition: receipt.disposition, verifiedRecordId: receipt.row.id,
         verifiedFingerprint: receipt.fingerprint, verifiedAt: new Date().toISOString(),
       });
       return true;
     } catch (e) {
-      // The promotion did not persist: the in-memory authority stays current for
-      // this session, and the next open must reconcile again. Never silent and
-      // never speculative — the failed operation, the server's own response and
-      // the payload size are reported so the failure can be acted on.
-      const operation = describeWriteOperation(record);
+      const kind = e?.persistenceOutcome || OUTCOME.FAILED;
+      const attempted = kind === OUTCOME.FAILED || kind === OUTCOME.OUTCOME_UNVERIFIED;
+      const operation = kind === OUTCOME.VERIFICATION_UNAVAILABLE ? "Verify saved bass evidence"
+        : kind === OUTCOME.ADMISSION_DENIED ? "Verify editing authority"
+        : describeWriteOperation(record);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
-        writePending: false, writeSucceeded: false,
+        writePending: false, writeAttempted: attempted,
+        writeSucceeded: kind === OUTCOME.FAILED ? false : null,
+        persistenceOutcome: kind,
+        ...(kind === OUTCOME.VERIFICATION_UNAVAILABLE ? { readStatus: "unavailable", readError: e.message } : {}),
         writeOperation: operation,
         writeError: describeWriteFailure(e, operation, payload),
         writeResponse: describeWriteResponse(e),
-        writePayloadBytes: payloadBytes(payload),
+        writePayloadBytes: attempted ? payloadBytes(payload) : null,
         writeFailedFingerprint: payload?.current_fingerprint || null,
       });
       return false;

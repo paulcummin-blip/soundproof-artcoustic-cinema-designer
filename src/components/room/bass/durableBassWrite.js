@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError } from './persistenceOutcome.js';
 import { buildPersistedBassAuthority, isAuthoritativeBassContract } from './completedBassResultPersistence';
 
 const fields = ['id', 'project_id', 'version_id', 'account_id', 'status', 'current_fingerprint',
@@ -25,7 +26,9 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
     if (rows.length === 100) throw new Error('Bass persistence found too many cache records to reconcile safely.');
     return rows;
   };
-  const before = await read();
+  let before;
+  try { before = await read(); }
+  catch (error) { throw verificationError('Existing bass evidence could not be verified.', error); }
   // Reuse the freshest durable row, not a captured null/old row from before a queued write.
   const target = before[0] || null;
   const completed = Object.assign({}, payload.completed_by_fingerprint || {},
@@ -41,26 +44,35 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
   // A fresh read is a valid no-op receipt; a session signature or old object is not.
   const currentClaims = before.filter(row => row.status === 'complete' && row.current_fingerprint === fp);
   if (currentClaims.some(row => desired && !same(row.completed_by_fingerprint?.[fp], desired) && row.id !== target?.id))
-    throw new Error('Conflicting completed bass records exist for the same fingerprint.');
+    throw verificationError('Conflicting completed bass records exist for the same fingerprint.');
   if (target && matches(target)) return { row: target, disposition: 'verified-existing', fingerprint: fp };
   let writeError = null;
   let response = null;
   try {
     response = target?.id ? await entity.update(target.id, write) : await entity.create(write);
-    if (response?.error || response?.success === false) writeError = new Error(response?.message || response?.error || 'Bass save was unsuccessful.');
+    if (response?.error || response?.success === false) writeError = persistenceError(
+      OUTCOME.FAILED, response?.message || response?.error || 'Bass save was unsuccessful.',
+    );
   } catch (error) { writeError = error; }
   // Also reconcile a committed write whose HTTP acknowledgement was lost. Never create again here.
   let after;
   try { after = await read(); }
   catch (error) {
-    throw new Error('Bass save outcome is unverified. Retry Save will reconcile storage before writing: ' + error.message);
+    const kind = writeError ? classifyPersistenceWrite(writeError) : OUTCOME.OUTCOME_UNVERIFIED;
+    throw persistenceError(kind, kind === OUTCOME.OUTCOME_UNVERIFIED
+      ? 'Bass save outcome is unverified. Retry Save will reconcile storage before writing: ' + error.message
+      : writeError.message, kind === OUTCOME.OUTCOME_UNVERIFIED ? error : writeError);
   }
   const id = target?.id || response?.id;
   const verified = after.find(row => (!id || row.id === id) && matches(row));
   const conflicting = after.some(row => row.id !== verified?.id && row.status === 'complete'
     && row.current_fingerprint === fp && !same(row.completed_by_fingerprint?.[fp], verified?.completed_by_fingerprint?.[fp]));
-  if (!verified || conflicting) throw new Error(conflicting
-    ? 'Conflicting completed bass records exist for the same fingerprint. No current authority was accepted.'
-    : 'Bass save could not be verified by durable readback' + (writeError ? ': ' + writeError.message : '.'));
+  if (!verified || conflicting) {
+    const kind = conflicting ? OUTCOME.OUTCOME_UNVERIFIED
+      : writeError ? classifyPersistenceWrite(writeError) : OUTCOME.FAILED;
+    throw persistenceError(kind, conflicting
+      ? 'Conflicting completed bass records exist for the same fingerprint. No current authority was accepted.'
+      : 'Bass save could not be verified by durable readback' + (writeError ? ': ' + writeError.message : '.'), writeError);
+  }
   return { row: verified, disposition: writeError ? 'reconciled-after-uncertain-write' : 'verified-readback', fingerprint: fp };
 }
