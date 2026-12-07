@@ -270,6 +270,18 @@ describe("4 · live state and hydrated state are ONE authority", () => {
     );
   });
 
+  it("retains each persistence phase when an ADI record is restored", () => {
+    for (const status of [
+      OPTIMISER_FAILURE_STATUS.PLAN_VERIFICATION_UNAVAILABLE,
+      OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED,
+      OPTIMISER_FAILURE_STATUS.PLAN_OUTCOME_UNVERIFIED,
+      OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
+    ]) {
+      const plan = { ...PLAN_SAVE_FAILURE_PLAN, failure: { ...PLAN_SAVE_FAILURE_PLAN.failure, status, category: status } };
+      assert.equal(planViewOf(serializeOptimiserPlan(plan)).failure.status, status);
+    }
+  });
+
   it("restores the same normal result, with the secondary publication beside it", () => {
     const saved = { ...TERMINAL_PLAN, recommendationPublication: REFUSED_PUBLICATION };
     const restored = planViewOf(serializeOptimiserPlan(saved));

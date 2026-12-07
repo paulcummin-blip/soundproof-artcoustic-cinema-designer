@@ -331,3 +331,32 @@ test("ADI preserves the exact run across failed preflight, unknown write outcome
   assert.deepEqual(stored, plan);
   assert.equal(writes, 1);
 });
+
+
+test("publication preflight, blocked admission, uncertain acknowledgement and confirmed failure are distinct", () => {
+  const fixture = app({});
+  const bassFingerprint = "bass:verified";
+  const engineeringFingerprint = "engineering:verified";
+  const inputs = {
+    projectId: "p", versionId: "v", engineeringFingerprint,
+    publicationBassFingerprint: bassFingerprint,
+    completedBassAuthority: {
+      authorityStatus: "AUTHORITATIVE", currentFingerprint: bassFingerprint,
+      contract: { job: { resultFingerprint: bassFingerprint } },
+    },
+  };
+  for (const [failureKind, publicationRequestSent, label] of [
+    ["verification_unavailable", false, "Engineering verification unavailable"],
+    ["admission_denied", false, "Engineering publication blocked"],
+    ["outcome_unverified", true, "Engineering publication unverified"],
+    ["persistence_failed", true, "Engineering publication failed"],
+  ]) {
+    assert.equal(fixture.resolveBassAuthorityState({
+      ...inputs,
+      publicationAttempt: { status: "failed", fingerprint: engineeringFingerprint, failureKind, publicationRequestSent },
+    }).label, label);
+  }
+  assert.equal(fixture.resolveBassAuthorityState({
+    ...inputs, durable: { readState: "failed" }, preflightReady: true,
+  }).label, "Engineering verification unavailable");
+});
