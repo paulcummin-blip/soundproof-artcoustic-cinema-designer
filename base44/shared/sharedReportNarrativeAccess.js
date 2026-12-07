@@ -11,7 +11,15 @@ export async function sharedReportNarrativeAccess(base44, user, body, write) {
   let selected;
   return {
     Project: { get: async id => id === project.id ? project : null },
-    ProjectVersion: { get: async id => id === version.id ? version : null },
+    ProjectVersion: {
+      get: async id => id === version.id ? version : null,
+      // The evidence reader selects by project and version IDs. Return only
+      // the exact version already authorised for this narrative request.
+      filter: async query => ({
+        items: query?.project_id === project.id && Array.isArray(query.id?.$in)
+          && query.id.$in.includes(version.id) ? [version] : [],
+      }),
+    },
     ProposalAsset: { filter: async () => entities.ProposalAsset.filter({
       project_id: project.id, account_id: project.account_id,
     }, { limit: 100 }) },

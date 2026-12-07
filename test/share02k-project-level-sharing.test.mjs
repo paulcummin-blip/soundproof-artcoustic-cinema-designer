@@ -297,6 +297,9 @@ try {
   assert.equal(snapshot.payload.reportEvidence.identity.source_fingerprint, fingerprint);
   assert.equal(fixtureGrant.pending, null);
   const narrative = await sharedReportNarrativeAccess(caller, PAUL_U, body, true);
+  assert.deepEqual((await narrative.ProjectVersion.filter({ project_id: FIXTURE, id: { $in: ['fv1', 'fv2'] } })).items.map(row => row.id), ['fv1']);
+  assert.deepEqual((await narrative.ProjectVersion.filter({ project_id: 'pA', id: { $in: ['fv1'] } })).items, []);
+
   const { commitReportDesignIntent } = await import('../base44/shared/reportDesignIntent/commitReportDesignIntent.js');
   const designIntent = { status: 'accepted',
     text: 'The seating is arranged around the main listening position. This helps the loudspeaker layout maintain consistent levels across both rows.',
