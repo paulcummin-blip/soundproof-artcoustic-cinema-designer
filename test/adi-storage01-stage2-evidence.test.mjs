@@ -28,8 +28,13 @@ const tooLarge = (row) => {
 };
 const table = (rows = []) => ({
   rows,
-  filter: async (q = {}, _s, limit = 100) => rows.filter((r) => matches(r, q)).slice(0, limit).map((r) => structuredClone(r)),
-  create: async (d) => { const row = { id: `n${++seq}`, ...structuredClone(d) }; tooLarge(row); rows.push(row); return structuredClone(row); },
+  filter: async (q = {}, sort, limit = 100, _skip, fields) => {
+    const found = rows.filter(r => matches(r, q));
+    if (sort === '-updated_date') found.sort((a, b) => String(b.updated_date || '').localeCompare(String(a.updated_date || '')));
+    return found.slice(0, limit).map(row => structuredClone(fields
+      ? Object.fromEntries(fields.filter(key => key in row).map(key => [key, row[key]])) : row));
+  },
+  create: async (d) => { const row = { id: `n${++seq}`, updated_date: TS, ...structuredClone(d) }; tooLarge(row); rows.push(row); return structuredClone(row); },
   update: async (id, d) => { const row = rows.find((r) => r.id === id); const next = { ...row, ...structuredClone(d) }; tooLarge(next); Object.assign(row, next); return structuredClone(row); },
   deleteMany: async (q) => { const hit = rows.filter((r) => matches(r, q)); hit.forEach((r) => rows.splice(rows.indexOf(r), 1)); return { deleted: hit.length }; },
   updateMany: async (q, u) => { const hit = rows.filter((r) => matches(r, q)); hit.forEach((r) => Object.assign(r, u.$set)); return { updated: hit.length }; },
@@ -103,7 +108,14 @@ export const engineeringEntity = (name, p, v) => ({
   create: async (data) => (await globalThis.__gw({ entity: name, op: 'create', project_id: p, version_id: v, data })).record,
   update: async (id, data) => (await globalThis.__gw({ entity: name, op: 'update', project_id: p, version_id: v, id, data })).record,
 });
-export const readEngineeringEvidence = (entity, p, v, id) => globalThis.__gw({ entity, op: 'read_evidence', project_id: p, version_id: v, id });
+export const readStage2Candidates = (p, v, fields) => globalThis.__gw({
+  entity: 'Stage2PlacementCache', op: 'filter', project_id: p, version_id: v,
+  sort: '-updated_date', limit: 5, fields, candidate_metadata: true,
+});
+export const readStage2Candidate = (p, v, id, revision) => globalThis.__gw({
+  entity: 'Stage2PlacementCache', op: 'read_evidence', project_id: p, version_id: v, id,
+  include_record: true, expected_revision: revision,
+});
 `;
 const bundled = await build({
   entryPoints: ['src/components/room/bass/stage2/stage2PlacementPersistence.js'],
@@ -115,13 +127,16 @@ const bundled = await build({
 });
 const mod = { exports: {} };
 new Function('module', 'exports', bundled.outputFiles[0].text)(mod, mod.exports);
-const { syncStage2PlacementCache, hydrateStage2PlacementCache, isRawTransferCacheValid, isStage2CacheValid } = mod.exports;
+const { syncStage2PlacementCache, readStage2PlacementCache, isRawTransferCacheValid, isStage2CacheValid } = mod.exports;
 
 // ── fixture ──────────────────────────────────────────────────────────────────
 const fx = JSON.parse(readFileSync(new URL('./_live-smoke-data.json', import.meta.url), 'utf8')).stage2;
 const rawTransfers = fx.raw_transfers;
 const results = { four_sub_result: fx.four_sub_result, overall_best: fx.overall_best, b_evaluated: fx.b_evaluated };
 const FP = fx.current_fingerprint, PFP = fx.placement_fingerprint;
+const readCache = (project, version, fingerprint = FP, placementFingerprint = PFP) =>
+  readStage2PlacementCache(project, version, { fingerprint, placementFingerprint });
+const hydrateStage2PlacementCache = async (...args) => (await readCache(...args)).cache;
 const sync = (project, version, id) => syncStage2PlacementCache(project, version, FP, results, PFP, rawTransfers, id);
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const report = {};
@@ -186,7 +201,7 @@ const small = { G: { finalistId: 'G', quantity: 2, perSeatRawCurves: [[1, 2]] } 
 S.db.Stage2PlacementCache.rows.push({ id: 'legacy', project_id: P2, version_id: V2, account_id: CR, status: 'complete', current_fingerprint: 'lf', placement_fingerprint: 'lp', raw_transfers: small, stage2_cache_version: hydrated.stage2_cache_version, updated_date: '2020-01-01' });
 S.db.Stage2PlacementCache.rows.splice(0, 1); // only the legacy row
 const getsBefore = S.storage.gets;
-const legacy = await hydrateStage2PlacementCache(P2, V2);
+const legacy = await hydrateStage2PlacementCache(P2, V2, 'lf', 'lp');
 assert.deepEqual(legacy.raw_transfers, small);
 assert.ok(isRawTransferCacheValid(legacy, 'lp'));
 assert.equal(S.storage.gets, getsBefore, 'no file read for a legacy record');
@@ -194,11 +209,9 @@ assert.equal(S.storage.gets, getsBefore, 'no file read for a legacy record');
 // ── 3. Missing / corrupt / mismatched / incomplete evidence fails safely ─────
 const fresh = async () => { S.db = build44(); S.session = OWNER_S; S.storage = memStorage(); assert.ok(await sync(P2, V2)); return S.db.Stage2PlacementCache.rows[0]; };
 const expectUnavailable = async (label) => {
-  const h = await hydrateStage2PlacementCache(P2, V2);
-  assert.equal(h.raw_transfers, null, `${label}: no evidence returned`);
-  assert.equal(h.evidence_unavailable, true, label);
-  assert.ok(!isRawTransferCacheValid(h, PFP), `${label}: not raw-valid`);
-  assert.ok(!isStage2CacheValid(h, FP), `${label}: never a valid cache`);
+  const read = await readCache(P2, V2);
+  assert.ok(['stale', 'unavailable'].includes(read.status), label);
+  assert.equal(read.cache, null, `${label}: no eligible evidence returned`);
 };
 row = await fresh(); S.storage.files.delete(row.raw_transfers_ref.file_uri); await expectUnavailable('missing file');
 row = await fresh(); S.storage.tamperGet = (b) => { b[b.length >> 1] ^= 0xff; return b; }; await expectUnavailable('corrupt file');
@@ -427,3 +440,44 @@ await assert.rejects(S.db.Stage2PlacementCache.create({ ...results, raw_transfer
 
 console.log('ADI-STORAGE-01 measurements', JSON.stringify({ ...report, inlineRecordBytes: inlineBytes, recordLimitBytes: RECORD_LIMIT }));
 console.log('ADI-STORAGE-01 tests passed');
+
+// The discovery response remains compact even with historical ineligible payloads.
+row = await fresh();
+const original = structuredClone(row);
+for (let n = 1; n <= 4; n++) {
+  S.db.Stage2PlacementCache.rows.push({
+    ...original, id: 'newer-' + n, updated_date: '2026-12-05T10:00:0' + n + '.000Z',
+    current_fingerprint: 'another-confirmation-' + n, placement_fingerprint: 'another-placement-' + n,
+  });
+}
+const candidates = await gateway({
+  entity: 'Stage2PlacementCache', op: 'filter', sort: '-updated_date', limit: 5, candidate_metadata: true,
+  fields: ['id', 'updated_date', 'status', 'current_fingerprint', 'placement_fingerprint'],
+}, { project: P2, version: V2 });
+assert.equal(candidates.body.records.length, 5);
+assert.ok(!JSON.stringify(candidates.body).includes('four_sub_result'));
+assert.ok(!JSON.stringify(candidates.body).includes('raw_transfers'));
+const beforeSelect = S.storage.gets;
+assert.ok(isRawTransferCacheValid(await hydrateStage2PlacementCache(P2, V2), PFP));
+assert.equal(S.storage.gets - beforeSelect, 1, 'only the compatible candidate fetches private evidence');
+
+const newer = S.db.Stage2PlacementCache.rows.at(-1);
+Object.assign(newer, original, {
+  id: 'newer-exact', updated_date: '2026-12-06T10:00:00.000Z',
+  raw_transfers_ref: { ...original.raw_transfers_ref, sha256: 'corrupt' },
+});
+const beforeFallback = S.storage.gets;
+assert.ok(isRawTransferCacheValid(await hydrateStage2PlacementCache(P2, V2), PFP));
+assert.ok(S.storage.gets - beforeFallback <= 2, 'the older exact record is checked after definitive invalidity');
+
+newer.raw_transfers_ref = original.raw_transfers_ref;
+S.storage.failGet = true;
+const beforeThrottle = S.storage.gets;
+const unavailable = await readCache(P2, V2);
+assert.equal(unavailable.status, 'unavailable');
+assert.equal(S.storage.gets - beforeThrottle, 1, 'a temporary failure does not try older evidence');
+assert.equal((await readCache('unknown', 'version')).status, 'denied');
+S.storage.failGet = false;
+S.db.Stage2PlacementCache.rows.length = 0;
+assert.equal((await readCache(P2, V2)).status, 'missing');
+console.log('PASS Stage 2 compact selection, corrupt fallback, unavailable preference, isolation and missing evidence');
