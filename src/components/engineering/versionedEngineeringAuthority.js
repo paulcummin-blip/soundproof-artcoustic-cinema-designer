@@ -24,6 +24,7 @@
 
 import { invalidateProjectVersionRead, invalidateProjectAnalysisCacheRead } from '@/components/state/projectReadCache';
 import { isExplicitNotApplicable } from '../../../shared/assessmentTerminal.js';
+import { getSharedReadContext } from '@/components/state/sharedProjectStore';
 import { base44 } from '@/api/base44Client';
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
 import {
@@ -59,6 +60,7 @@ export function isAuthorityAvailable(state) {
 }
 
 const durablePublicationReads = new Map();
+let publicationReadContext = null;
 const pendingPublicationReads = new Set();
 const publicationReaders = new Map();
 let durablePublicationReadCount = 0;
@@ -98,6 +100,11 @@ export function fetchDurablePublication(
     });
   }
 
+  const context = getSharedReadContext();
+  if (publicationReadContext !== context) {
+    durablePublicationReads.clear();
+    publicationReadContext = context;
+  }
   const key = publicationReadKey(projectId, versionId, engineeringFingerprint);
   const existing = durablePublicationReads.get(key);
   if (existing && (!force || (joinPending && pendingPublicationReads.has(existing)))) return existing;
@@ -111,6 +118,7 @@ export function fetchDurablePublication(
         version_id: versionId,
         ...(engineeringFingerprint ? { engineering_fingerprint: engineeringFingerprint } : {}),
       });
+      if (getSharedReadContext() !== context) throw new Error('The engineering evidence access context changed.');
       const data = response?.data || response || null;
       if (!data || data.error) {
         throw new Error(data?.message || data?.error || 'Saved engineering results could not be read.');

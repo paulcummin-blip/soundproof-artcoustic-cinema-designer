@@ -52,29 +52,25 @@ async function invoke(entity, op, projectId, versionId, extra) {
   return data;
 }
 
-/**
- * ADI-STORAGE-01: restore the complete accepted evidence file of one eligible cache
- * record through the authorised server operation (owner or active collaborator).
- * The server re-verifies binding and digest; the file URI never reaches the browser.
- */
-export async function readEngineeringEvidence(entity, projectId, versionId, recordId) {
-  return invoke(entity, "read_evidence", projectId, versionId, { id: recordId });
-}
-
 const pendingEvidenceReads = new Map();
 
 // Join only in-flight reads under the same authenticated browser context and
 // request authority. The server authorises every new request independently.
 function readEngineeringOnce(entity, op, projectId, versionId, extra) {
   const context = getSharedReadContext();
-  const control = getEditingControlState();
-  const holding = control.status === "editing" && String(control.projectId) === String(projectId);
-  const key = JSON.stringify([context, getSaveMode(projectId), projectId, versionId,
-    holding ? [control.session, control.fence] : null, entity, op, extra]);
+  const requestAuthority = () => {
+    const control = getEditingControlState();
+    const holding = control.status === "editing" && String(control.projectId) === String(projectId);
+    return JSON.stringify([getSaveMode(projectId, control), holding ? [control.session, control.fence] : null]);
+  };
+  const authority = requestAuthority();
+  const key = JSON.stringify([context, authority, projectId, versionId, entity, op, extra]);
   const existing = context.identity && pendingEvidenceReads.get(key);
   if (existing) return existing;
   const pending = invoke(entity, op, projectId, versionId, extra).then(result => {
-    if (getSharedReadContext() !== context) throw new Error("The evidence access context changed.");
+    if (getSharedReadContext() !== context || requestAuthority() !== authority) {
+      throw new Error("The evidence access context changed.");
+    }
     return result;
   }).finally(() => {
     if (pendingEvidenceReads.get(key) === pending) pendingEvidenceReads.delete(key);

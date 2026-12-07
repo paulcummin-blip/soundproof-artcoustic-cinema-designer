@@ -60,7 +60,8 @@ export default function ProjectHydrationProvider({ children }) {
   const isShared = !!activeProjectId && isSharedProject(activeProjectId);
   const sharedNavigation = isShared && !/^\/Projects\/?$/i.test(location.pathname) ? navigation : null;
   useEffect(() => {
-    if (!activeProjectId || (isShared && !sharedNavigation)) {
+    if (isShared && !sharedNavigation) return undefined;
+    if (!activeProjectId) {
       resetProjectHydration();
       return undefined;
     }
