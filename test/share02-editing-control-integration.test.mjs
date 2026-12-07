@@ -589,7 +589,7 @@ async function run() {
     const retained = findPublication(cache, reopened.published_fingerprint);
     assert.equal(retained?.provenance?.bass_fingerprint, plan.completion.resultFingerprint);
     const exports = ["project", "speaker_design", "proposal"].map(document_type => ({
-      document_type, version_id: versionId, file_uri: \`private/\${document_type}\`,
+      document_type, version_id: versionId, file_uri: "private/" + document_type,
       source_fingerprints: { engineeringFingerprint },
     }));
     const current = resolveWorkflowStatus({ exports, versionId, engineeringFingerprint: retained.engineering_fingerprint });
