@@ -119,8 +119,6 @@ export function useStage2PlacementOptimiser({
   const lastRead = useRef(null);
   const scope = JSON.stringify([projectId, versionId]);
   const explicitReadRequest = recScope ? null : requestId;
-  const read = cacheRead?.scope === scope ? cacheRead.result : null;
-  const hydratedState = read?.cache || null;
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
 
   // Compute P14 target from splConfig
@@ -229,26 +227,29 @@ export function useStage2PlacementOptimiser({
     return base;
   }, [stage1Fingerprint, stage1Finalists, selectedSubModel, p14Target, subwooferBottomHeightM, resolvedAmplifierPowerPerSubW, scopeQuantity, recScope]);
 
-  const previous = lastRead.current;
+  const readScope = JSON.stringify([scope, fingerprint, placementFingerprint]);
+  const read = cacheRead?.scope === readScope ? cacheRead.result : null;
+  const hydratedState = read?.cache || null;
+  const previous = lastRead.current?.scope === readScope ? lastRead.current : null;
   const previousEvidence = classifyStage2Evidence(previous?.result, fingerprint, placementFingerprint);
   const retryUnavailable = !!explicitReadRequest && explicitReadRequest !== previous?.request
     && (previousEvidence === "unavailable" || previousEvidence === "denied");
   // Retry an unavailable read when the designer explicitly starts another request.
   useEffect(() => {
-    if (previous?.scope === scope && !retryUnavailable) return undefined;
+    if ((previous && !retryUnavailable) || (!fingerprint && !placementFingerprint && projectId && projectId !== "free")) return undefined;
 
     let cancelled = false;
     setCacheRead(null);
     const load = !projectId || projectId === "free"
       ? Promise.resolve({ status: "missing", cache: null })
-      : readStage2PlacementCache(projectId, versionId);
+      : readStage2PlacementCache(projectId, versionId, { fingerprint, placementFingerprint });
     load.then((result) => {
       if (cancelled) return;
-      lastRead.current = { scope, request: explicitReadRequest, result };
-      setCacheRead({ scope, result });
+      lastRead.current = { scope: readScope, request: explicitReadRequest, result };
+      setCacheRead({ scope: readScope, result });
     });
     return () => { cancelled = true; };
-  }, [projectId, versionId, scope, explicitReadRequest, retryUnavailable]);
+  }, [projectId, versionId, readScope, fingerprint, placementFingerprint, explicitReadRequest, retryUnavailable]);
 
   const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
   const hydrationDone = !!read && !retryUnavailable;
