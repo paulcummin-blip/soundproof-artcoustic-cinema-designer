@@ -1,11 +1,11 @@
-import { authoriseSharedEngineeringRead } from '../sharedProjectAuthority.js';
+import { authoriseSharedEngineeringRead, resolveSharedEvidenceRead } from '../sharedProjectAuthority.js';
 import { readSharePilotEnabled } from '../pilotShareFlag.js';
 import { parseEditingFlag } from '../sharedEngineeringPublication.js';
 
 // Preserve the authenticated entity path for ordinary owned designs. For the
 // editable pilot, the server verifies the exact shared version before using the
 // corresponding service entities. Read-only shares do not gain context access.
-export async function resolveDesignContextAccess(base44, user, { projectId, versionId, write, editingEnabled, editSession, fence }) {
+export async function resolveDesignContextAccess(base44, user, { projectId, versionId, write, editingEnabled, editSession, fence, distinguishReadFailure = false }) {
   const owned = base44.entities;
   const project = await owned.Project.get(projectId).catch(() => null);
   const version = project?.id ? await owned.ProjectVersion.get(versionId).catch(() => null) : null;
@@ -14,9 +14,16 @@ export async function resolveDesignContextAccess(base44, user, { projectId, vers
   if (ownedVersion && !controlled) return { project, version, entities: owned, viaShared: false };
 
   const service = base44.asServiceRole?.entities;
-  const shared = service && await readSharePilotEnabled(service)
-    ? await authoriseSharedEngineeringRead(service, user, projectId, versionId)
+  const evidenceRead = !write && distinguishReadFailure && service
+    ? await resolveSharedEvidenceRead(service, user, projectId, versionId)
     : null;
+  if (evidenceRead?.status === 'unavailable') {
+    return { status: 503, error: 'Document verification unavailable.' };
+  }
+  const shared = evidenceRead ? evidenceRead.scope
+    : service && await readSharePilotEnabled(service)
+      ? await authoriseSharedEngineeringRead(service, user, projectId, versionId)
+      : null;
   if (shared?.pair?.editable !== true ||
       shared.project.controlled_save !== true || shared.version.controlled_save !== true) {
     if (ownedVersion && !write) return { project, version, entities: owned, viaShared: false };

@@ -1,3 +1,5 @@
+import { readSharePilotConfiguration } from './pilotShareFlag.js';
+
 // Project-level sharing authority shared by projectSharePilot and
 // readPublishedEngineering (SHARE-02Q1). Extracted verbatim from the pilot
 // handler so that exactly one implementation of pair resolution, participant
@@ -133,7 +135,7 @@ export function scopeFor(pair) {
 // { project, version } for an authenticated owner or collaborator of an actively
 // shared project at the exact project/version/owner account, or null (denied).
 // Read-only; never writes or widens any entity permission.
-export async function authoriseSharedEngineeringRead(entities, session, projectId, versionId) {
+export async function authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict = false } = {}) {
   try {
     if (!session?.id || typeof projectId !== 'string' || !projectId || typeof versionId !== 'string' || !versionId) return null;
     const resolved = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
@@ -156,7 +158,23 @@ export async function authoriseSharedEngineeringRead(entities, session, projectI
     if (!version) return null;
     const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
     return current ? { project, version, pair, grant: current } : null;
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return null;
+  }
+}
+
+// Read authority is independent of the editing lease. A failed dependency
+// cannot grant access, and it cannot establish that access was denied.
+export async function resolveSharedEvidenceRead(entities, session, projectId, versionId) {
+  const config = await readSharePilotConfiguration(entities);
+  if (config.status !== 'enabled') {
+    return { status: config.status === 'unavailable' ? 'unavailable' : 'denied' };
+  }
+  try {
+    const scope = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
+    return scope ? { status: 'allowed', scope } : { status: 'denied' };
+  } catch {
+    return { status: 'unavailable' };
   }
 }

@@ -156,6 +156,10 @@ export function refreshEngineeringPublicationReaders(projectId, versionId) {
   invalidateDurablePublicationRead(projectId, versionId);
   invalidateProjectVersionRead(versionId);
   invalidateProjectAnalysisCacheRead(projectId, versionId);
+  notifyDurablePublicationReaders(projectId, versionId);
+}
+
+export function notifyDurablePublicationReaders(projectId, versionId) {
   for (const listener of publicationReaders.get(publicationReadKey(projectId, versionId)) || []) listener();
 }
 

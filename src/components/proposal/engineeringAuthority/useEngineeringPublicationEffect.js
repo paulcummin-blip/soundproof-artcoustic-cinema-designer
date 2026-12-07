@@ -61,7 +61,7 @@ import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff'
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { bassCacheKey } from '@/components/room/bass/bassCacheKey';
 import { currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
-import { fetchDurablePublication, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
+import { fetchDurablePublication, notifyDurablePublicationReaders, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
 import { statesBassAuthority } from '@/components/engineering/versionedEngineeringAuthority';
@@ -356,7 +356,8 @@ export function useEngineeringPublicationEffect({
         const body = response?.data || response || {};
         const acknowledgement = body.acknowledgement || null;
         if (acknowledgement?.durably_published === true) {
-          if (!response?.reused) refreshEngineeringPublicationReaders(projectId, versionId);
+          if (response?.reused) notifyDurablePublicationReaders(projectId, versionId);
+          else refreshEngineeringPublicationReaders(projectId, versionId);
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,

@@ -9,11 +9,11 @@ export function documentError(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-export async function resolveDocumentAccess(base44, user, body, write = false) {
+export async function resolveDocumentAccess(base44, user, body, write = false, { distinguishReadFailure = false } = {}) {
   const scope = await resolveDesignContextAccess(base44, user, {
     projectId: body.project_id, versionId: body.version_id, write,
     editingEnabled: globalThis.Deno?.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED'),
-    editSession: body.editing_session, fence: body.editing_fence,
+    editSession: body.editing_session, fence: body.editing_fence, distinguishReadFailure,
   });
   if (scope.status) throw documentError(scope.status, scope.error);
   return scope;

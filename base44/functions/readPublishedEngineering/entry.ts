@@ -8,8 +8,7 @@ import {
   cleanPublicationForResponse,
 } from '../../shared/publishedEngineeringAuthority.js';
 import { auditEngineeringPublication } from '../../shared/publicationGateAuthority.js';
-import { authoriseSharedEngineeringRead } from '../../shared/sharedProjectAuthority.js';
-import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
+import { resolveSharedEvidenceRead } from '../../shared/sharedProjectAuthority.js';
 import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEvidence.js';
 
 /**
@@ -79,8 +78,10 @@ export default async function(req) {
       const code = err?.code || 'OWNERSHIP_FAILED';
       // SHARE-02Q1: a non-owner may read only through the project-level sharing
       // authority (active grant, exact project/version/owner account).
-      if (code === 'FORBIDDEN' && (await readSharePilotEnabled(service.entities))) {
-        const shared = await authoriseSharedEngineeringRead(service.entities, sessionUser, projectId, versionId);
+      if (code === 'FORBIDDEN') {
+        const read = await resolveSharedEvidenceRead(service.entities, sessionUser, projectId, versionId);
+        if (read.status === 'unavailable') return Response.json({ error: 'VERIFICATION_UNAVAILABLE' }, { status: 503 });
+        const shared = read.scope;
         if (shared) {
           project = shared.project;
           version = shared.version;

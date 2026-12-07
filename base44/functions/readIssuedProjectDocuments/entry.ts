@@ -13,11 +13,11 @@ export default async function (request) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
     const body = await request.json();
-    const scope = await resolveDocumentAccess(base44, user, body);
+    const scope = await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
     const result = body.record_id
       ? { signed_url: await signIssuedDocumentRecord(base44.asServiceRole, scope, body.record_id) }
       : { items: await readIssuedDocumentRecords(scope), published_fingerprint: scope.version.published_fingerprint || null };
-    if (scope.viaShared) await resolveDocumentAccess(base44, user, body);
+    if (scope.viaShared) await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
     return Response.json(result);
   } catch (error) {
     return Response.json({ error: 'Document retrieval unavailable.' }, { status: error.status || 503 });
