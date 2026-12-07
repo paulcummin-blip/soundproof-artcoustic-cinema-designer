@@ -44,13 +44,16 @@ function publishCounters() {
   }
 }
 
-function singleFlight(map, key, loader, { force = false } = {}) {
+function singleFlight(map, key, loader, { force = false, forgetFailure = false } = {}) {
   if (!key) return Promise.resolve(null);
   if (force) map.delete(key);
   const existing = map.get(key);
   if (existing) return existing;
   const promise = Promise.resolve().then(loader);
   map.set(key, promise);
+  if (forgetFailure) {
+    promise.catch(() => { if (map.get(key) === promise) map.delete(key); });
+  }
   return promise;
 }
 
@@ -128,8 +131,9 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
       "-updated_date",
       1,
     );
-    return Array.isArray(rows) && rows.length ? rows[0] : null;
-  }, options);
+    if (!Array.isArray(rows)) throw new Error("Bass evidence response could not be verified.");
+    return rows[0] ?? null;
+  }, { ...options, forgetFailure: true });
 }
 
 export function invalidateProjectRead(projectId, versionId) {

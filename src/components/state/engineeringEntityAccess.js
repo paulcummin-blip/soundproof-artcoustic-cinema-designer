@@ -68,8 +68,8 @@ function sharedEntity(entity, projectId, defaultVersionId) {
       const data = await call(entity, "filter", projectId, scopeOf(query), {
         query, sort, limit: max, ...(Array.isArray(projection) ? { fields: projection } : {}),
       });
-      const records = Array.isArray(data?.records) ? data.records : [];
-      return options ? { items: records } : records;
+      if (!Array.isArray(data?.records)) throw new Error("Engineering evidence response could not be verified.");
+      return options ? { items: data.records } : data.records;
     },
     async create(record) {
       return (await call(entity, "create", projectId, scopeOf(record), { data: record })).record;

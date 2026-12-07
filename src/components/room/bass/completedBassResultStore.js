@@ -433,8 +433,28 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
   syncSignatures.set(key, signature);
   const dbFilter = bassDbFilter(projectId, versionId);
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
+    let record;
     try {
-      const record = await readProjectAnalysisCacheRecord(projectId, versionId);
+      record = await readProjectAnalysisCacheRecord(projectId, versionId);
+    } catch (error) {
+      syncSignatures.delete(key);
+      publishBassReconciliationStatus(projectId, versionId, {
+        readStatus: "unavailable", readError: error?.message || String(error),
+      });
+      return null;
+    }
+    const saved = resolvePersistedBassAuthority(key, buildHydratedPersistedWrapper(record), {
+      bankTargets: parseTargetCacheBank(record?.target_cache).targets,
+    });
+    publishBassReconciliationStatus(projectId, versionId, {
+      readStatus: record ? "verified" : "missing", readError: null,
+      savedFingerprint: saved?.authoritative ? saved.currentFingerprint : null,
+    });
+    if (saved?.authoritative && saved.currentFingerprint === currentFingerprint
+        && canonicalSavedValue(saved.contract) === canonicalSavedValue(compactContract)) {
+      return memoryByProject.get(key) || setMemory(projectId, versionId, saved);
+    }
+    try {
       const existing = record ? {
         version: record.completed_cache_version,
         instanceAuthorityVersion: record.instance_authority_version,
@@ -455,8 +475,8 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
       };
       // Await the durable outcome; promotion itself has already notified readers.
       publishBassReconciliationStatus(projectId, versionId, { writeAttempted: true });
-      const saved = await queueBassAuthorityWrite(key, signature, record, payload);
-      if (!saved) syncSignatures.delete(key);
+      const persistedSuccessfully = await queueBassAuthorityWrite(key, signature, record, payload);
+      if (!persistedSuccessfully) syncSignatures.delete(key);
       const resolved = resolvePersistedBassAuthority(key, persisted);
       if (resolved?.authoritative) {
         return setMemory(projectId, versionId, resolved);
@@ -609,6 +629,10 @@ export async function hydrateCompletedBassAuthority(projectId, versionId, { forc
     // still recognised as a saved contract for this design instead of stale.
     const bank = parseTargetCacheBank(record?.target_cache);
     const next = resolvePersistedBassAuthority(key, persisted, { bankTargets: bank.targets });
+    publishBassReconciliationStatus(projectId, versionId, {
+      readStatus: record ? "verified" : "missing", readError: null,
+      savedFingerprint: next?.authoritative ? next.currentFingerprint : null,
+    });
     if (current?.authoritative && current?.contract && !next?.authoritative) {
       return current;
     }
@@ -617,9 +641,11 @@ export async function hydrateCompletedBassAuthority(projectId, versionId, { forc
     }
     return setMemory(projectId, versionId, next);
   } catch (e) {
-    if (current?.authoritative && current?.contract) {
-      return current;
-    }
+    publishBassReconciliationStatus(projectId, versionId, {
+      readStatus: "unavailable", readError: e?.message || String(e),
+    });
+    const retained = memoryByProject.get(key);
+    if (retained?.authoritative && retained?.contract) return retained;
     return setMemory(projectId, versionId, {
       ...(current || emptyAuthority(projectId, versionId)),
       projectId: key,
@@ -787,6 +813,9 @@ export async function reconcileBassAuthorityWithPersisted(projectId, versionId, 
   try {
     record = await readProjectAnalysisCacheRecord(projectId, versionId);
   } catch (e) {
+    publishBassReconciliationStatus(projectId, versionId, {
+      readStatus: "unavailable", readError: e?.message || String(e),
+    });
     return { matched: false, fingerprint, source: null, reason: "cache-record-unavailable" };
   }
   // The identity may have moved while the record was being read (hydration still
@@ -831,13 +860,16 @@ export async function reconcileBassAuthorityWithPersisted(projectId, versionId, 
   // Durable: status complete + current_fingerprint = the matched contract. The
   // write queue reports its own outcome into the reconciliation status, so a
   // failed persistence surfaces instead of silently leaving the row stale.
-  await syncCachedCompactBassAuthority(projectId, versionId, match.contract);
+  const alreadySaved = record?.status === "complete" && record?.current_fingerprint === fingerprint;
+  if (!alreadySaved) await syncCachedCompactBassAuthority(projectId, versionId, match.contract);
   publishBassReconciliationStatus(projectId, versionId, {
     matched: true,
     matchSource: match.source,
     matchedFingerprint: fingerprint,
     matchedTargetKey: match.targetKey || null,
-    writeAttempted: true,
+    readStatus: "verified",
+    readError: null,
+    ...(alreadySaved ? { savedFingerprint: fingerprint } : {}),
     authorityStatusAfter: BASS_AUTHORITY_STATUS.AUTHORITATIVE,
     authorityCurrentFingerprintAfter: fingerprint,
   });
@@ -848,7 +880,7 @@ export async function reconcileBassAuthorityWithPersisted(projectId, versionId, 
     targetKey: match.targetKey || null,
     reason: null,
     contract: match.contract,
-    writeAttempted: true,
+    writeAttempted: readBassReconciliationStatus(projectId, versionId)?.writeAttempted === true && !alreadySaved,
   };
 }
 
