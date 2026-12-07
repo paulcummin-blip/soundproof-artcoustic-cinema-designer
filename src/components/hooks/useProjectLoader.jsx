@@ -35,10 +35,11 @@ import {
 import { checkDestructiveSave } from "@/components/state/destructiveSaveTripwire";
 import { useAppliedCalibrationAuthority } from "@/components/room/bass/appliedCalibrationAuthority/appliedCalibrationAuthorityStore.js";
 import { serializeAppliedCalibration } from "@/components/room/bass/appliedCalibrationAuthority/appliedCalibrationPersistence.js";
-import { useOptimiserPlanAuthority, getOptimiserPlanAuthority } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
+import { useOptimiserPlanAuthority, getOptimiserPlanAuthority, subscribeOptimiserPlan } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
 import { serializeOptimiserPlan, acknowledgeOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
 import { sameCompletedPlan, planSaveDeadline, joinDesignAutosave } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
 import { engineeringIdentity, sharedFromSignature, checkPlanDesignCompatibility } from "@/components/room/bass/optimiserPlan/planDesignCompatibility.js";
+import { observePlanBinding, bindPersistedPlan, planMatchesIdentity, selectOutgoingPlan } from "@/components/room/bass/optimiserPlan/planBinding.js";
 import {
   COMMERCIAL_BLOCK_REASON,
   clearCommercialEdits,
@@ -251,6 +252,16 @@ appState, // Pass appState directly for setters
       showPrices: appState?.showPrices,
       difficultyMultiplier: appState?.difficultyMultiplier,
     });
+    // Outgoing payload boundary: a completed ADI plan rides on this payload only
+    // when it is bound to this payload's engineering inputs. Otherwise the
+    // previously stored plan stays and the rest of the payload saves normally.
+    if (projectData?.optimiser_plan) {
+      projectData.optimiser_plan = selectOutgoingPlan(
+        globalThis[`__rdAutosaveRefs_${activeProjectId || projectIdState || ""}`],
+        projectData.optimiser_plan,
+        engineeringIdentity(buildDesignState(projectData), buildSharedUpdate(projectData)),
+      );
+    }
     return projectData;
   }, [
     projectNameState, appState, frontSubsCfg, rearSubsCfg, screen,
@@ -617,6 +628,10 @@ appState, // Pass appState directly for setters
         rLoad.lastSavedSharedSig = (() => { try { return JSON.stringify(buildSharedUpdate(loadedProjectData)); } catch { return ""; } })();
         rLoad.lastQueuedSig = loadedSig;
         rLoad.dirty = false;
+        try {
+          bindPersistedPlan(rLoad, loadedProjectData.optimiser_plan,
+            engineeringIdentity(buildDesignState(loadedProjectData), buildSharedUpdate(loadedProjectData)));
+        } catch { bindPersistedPlan(rLoad, loadedProjectData.optimiser_plan, null); }
         // preserve saveToken if already set by a prior save in this session
       }
       } else {
@@ -947,6 +962,7 @@ appState, // Pass appState directly for setters
           );
           if (!saveScopeCurrent()) throw new Error("The edited version changed during save.");
           if (savedVersionId) {
+            r.persistedPlan = designState.optimiser_plan || null;
             acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designState.optimiser_plan);
           }
         } else {
@@ -969,6 +985,7 @@ appState, // Pass appState directly for setters
               }));
               throw error;
             }
+            r.persistedPlan = designState.optimiser_plan || null;
             acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designState.optimiser_plan);
           }
         }
@@ -1226,6 +1243,26 @@ appState, // Pass appState directly for setters
   electronicSaveLiveRef.current = { buildSharedProjectPayload, appState };
   const electronicEditingControl = useEditingControlState();
   const electronicSaveProjectId = activeProjectId || projectIdState;
+  // Bind each newly written ADI plan result to the engineering identity live at
+  // the moment the optimiser wrote it (completion, validated auto-apply result).
+  useEffect(() => {
+    const projectId = electronicSaveProjectId;
+    const versionId = appState?.activeVersionId;
+    if (!projectId || !versionId) return undefined;
+    const observe = () => {
+      const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
+      const plan = getOptimiserPlanAuthority(projectId, versionId);
+      if (!bucket || !plan) return;
+      let identity = null;
+      try {
+        const data = electronicSaveLiveRef.current.buildSharedProjectPayload();
+        identity = engineeringIdentity(buildDesignState(data), buildSharedUpdate(data));
+      } catch { identity = null; }
+      observePlanBinding(bucket, plan, identity);
+    };
+    observe();
+    return subscribeOptimiserPlan(observe);
+  }, [electronicSaveProjectId, appState?.activeVersionId]);
   const electronicSaveMode = getSaveMode(electronicSaveProjectId, electronicEditingControl);
   useEffect(() => {
     const projectId = electronicSaveProjectId;
@@ -1249,7 +1286,6 @@ appState, // Pass appState directly for setters
         const data = electronicSaveLiveRef.current.buildSharedProjectPayload();
         return engineeringIdentity(buildDesignState(data), buildSharedUpdate(data));
       };
-      const identityWhenSaveBegan = saveCompletedPlan ? liveEngineeringIdentity() : null;
       const waitStart = Date.now();
       while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
       if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
@@ -1330,14 +1366,16 @@ appState, // Pass appState directly for setters
           // edits are acceptable only while the live engineering inputs are
           // unchanged since this save began AND the stored design already carries
           // them. Otherwise the plan is retained, not attached.
-          if (bucket.dirty) {
-            const verdict = checkPlanDesignCompatibility({
-              startedWith: identityWhenSaveBegan,
-              live: liveEngineeringIdentity(),
-              stored: engineeringIdentity(row.design_state, sharedFromSignature(bucket.lastSavedSharedSig)),
-            });
-            if (!verdict.ok) throw persistenceError(OUTCOME.ADMISSION_DENIED, verdict.reason);
-          }
+          const liveIdentity = liveEngineeringIdentity();
+          const verdict = checkPlanDesignCompatibility({
+            // The run's own validated identity, never one captured at Save time.
+            startedWith: planMatchesIdentity(bucket, plan, liveIdentity) ? liveIdentity : null,
+            live: liveIdentity,
+            stored: bucket.dirty
+              ? engineeringIdentity(row.design_state, sharedFromSignature(bucket.lastSavedSharedSig))
+              : liveIdentity,
+          });
+          if (!verdict.ok) throw persistenceError(OUTCOME.ADMISSION_DENIED, verdict.reason);
           // Merge only the plan into the freshly read version; geometry,
           // electronics and historical engineering publications are untouched.
           const planState = {...row.design_state, optimiser_plan:plan};
@@ -1346,6 +1384,7 @@ appState, // Pass appState directly for setters
           } else {
             await saveDesignConditionally(saveBaselineRef.current, planState, () => { if (!current()) throw new Error("The project changed during the ADI save."); });
           }
+          bucket.persistedPlan = plan;
         };
         const result=await work({readback,persist,current,readVersion:read,writePlan});
         if(current() && !bucket.dirty) setAutosaveStatus("saved");
@@ -1520,6 +1559,7 @@ appState, // Pass appState directly for setters
           savedProject = { id: effectiveProjectId };
           if (!saveScopeCurrent()) throw new Error("The edited version changed during save.");
           if (savedVersionId) {
+            rMS.persistedPlan = designStateMS.optimiser_plan || null;
             acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designStateMS.optimiser_plan);
           }
         } else {
@@ -1544,6 +1584,7 @@ appState, // Pass appState directly for setters
               }));
               throw error;
             }
+            rMS.persistedPlan = designStateMS.optimiser_plan || null;
             acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designStateMS.optimiser_plan);
           }
         }
