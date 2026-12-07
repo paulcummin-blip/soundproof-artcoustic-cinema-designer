@@ -80,6 +80,8 @@ export function recordPublicationAttempt(projectId, versionId, attempt) {
     httpStatus: attempt?.httpStatus || null,
     assessmentComplete: attempt?.assessmentComplete === true,
     publicationOnly: attempt?.publicationOnly === true,
+    failureKind: attempt?.failureKind || null,
+    publicationRequestSent: attempt?.publicationRequestSent === true,
     publisherRegistered: attempt?.publisherRegistered === true,
     at: new Date().toISOString(),
   };

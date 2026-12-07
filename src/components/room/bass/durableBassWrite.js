@@ -15,11 +15,11 @@ const same = (a, b) => canonicalSavedValue(a) === canonicalSavedValue(b);
 export async function persistBassAuthorityDurably(entity, payload, { accountId = null } = {}) {
   const query = { project_id: payload.project_id, version_id: payload.version_id };
   if (!query.project_id || !query.version_id || query.project_id === 'free' || query.version_id === 'free')
-    throw new Error('A saved project and version are required.');
+    throw persistenceError(OUTCOME.ADMISSION_DENIED, 'A saved project and version are required.');
   const fp = payload.current_fingerprint;
   const desired = payload.completed_by_fingerprint?.[fp];
   if (payload.status === 'complete' && (!desired || desired.job?.resultFingerprint !== fp || !isAuthoritativeBassContract(desired)))
-    throw new Error('The completed bass contract does not match its authority fingerprint.');
+    throw persistenceError(OUTCOME.ADMISSION_DENIED, 'The completed bass contract does not match its authority fingerprint.');
   const read = async () => {
     const rows = await entity.filter(query, '-updated_date', 100, 0, fields);
     if (!Array.isArray(rows)) throw new Error('Bass persistence read returned an invalid response.');

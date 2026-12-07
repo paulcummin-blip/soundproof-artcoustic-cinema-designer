@@ -80,7 +80,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   // below, so the two are never shown as duplicate controls.
   const stateAction = readOnly ? null : authorityState.retryPublicationOnly
     ? readEngineeringPublishTrigger(shared?.scopeId, shared?.versionId)
-    : saveFailed ? autoPublication.retrySave : null;
+    : (saveFailed || authorityState.retryPersistence) ? autoPublication.retrySave : null;
   // The design moved on (or a recalculation failed and the previous published
   // result is retained): say so, beside the button that fixes it. The condition
   // is read from the same authority state that decides currency — there is no

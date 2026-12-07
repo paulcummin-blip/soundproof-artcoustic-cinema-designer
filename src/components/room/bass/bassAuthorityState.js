@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME } from "./persistenceOutcome.js";
 /**
  * bassAuthorityState.js
  * ---------------------
@@ -43,7 +44,6 @@
  */
 
 import { BASS_AUTHORITY_STATUS } from "./completedBassResultStore";
-import { resolveOverallProjectWaiting } from "./overallProjectWaiting";
 
 export const BASS_AUTHORITY_STATE = Object.freeze({
   CALCULATING: "calculating",
@@ -318,63 +318,42 @@ export function resolveBassAuthorityState({
     if (attemptStatus === ATTEMPT.PUBLISHING) {
       return withCopy(BASS_AUTHORITY_STATE.PUBLISHING);
     }
-    // Saving is blocked: ONE status, with ONE short explanation. The attempt's
-    // internal field names are never shown, and the status is not repeated on
-    // each parameter result.
-    if (attemptStatus === ATTEMPT.FAILED && (matchingAttempt.publicationOnly === true
-      || durableWrite?.writeSucceeded === true || durableWrite?.savedFingerprint === currentFingerprint)) {
+    const scopedWriteOutcome = durableWrite?.writeFailedFingerprint === currentFingerprint
+      ? durableWrite.persistenceOutcome : null;
+    if (scopedWriteOutcome === OUTCOME.ADMISSION_DENIED || scopedWriteOutcome === OUTCOME.OUTCOME_UNVERIFIED) {
+      const blocked = scopedWriteOutcome === OUTCOME.ADMISSION_DENIED;
+      return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+        label: blocked ? "Bass save blocked" : "Bass save outcome unverified",
+        message: blocked ? "Verify editing control before retrying the bass save."
+          : "The save outcome could not be verified. Retry to check storage before writing.",
+        actionLabel: blocked ? "Retry save" : "Verify save", retryPersistence: true, attention: true };
+    }
+    if (scopedWriteOutcome === OUTCOME.VERIFICATION_UNAVAILABLE) {
+      return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
+    }
+    if (attemptStatus === ATTEMPT.FAILED) {
+      if (matchingAttempt.failureKind === OUTCOME.VERIFICATION_UNAVAILABLE && !matchingAttempt.publicationOnly) {
+        return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
+      }
+      const blocked = matchingAttempt.failureKind === OUTCOME.ADMISSION_DENIED;
+      const confirmed = matchingAttempt.failureKind === OUTCOME.FAILED && matchingAttempt.publicationRequestSent;
       return { ...withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED),
-        message: "The bass result is saved. Engineering publication could not be verified.",
+        label: blocked ? "Engineering publication blocked"
+          : confirmed ? "Engineering publication failed" : "Engineering publication unverified",
+        message: blocked ? "Verify editing control before retrying publication."
+          : confirmed ? "The engineering assessment could not be published."
+            : "Engineering publication could not be verified.",
         actionLabel: "Retry publication", retryPublicationOnly: true, attention: true };
     }
-    if (attemptStatus === ATTEMPT.FAILED || attemptStatus === ATTEMPT.NOT_READY) {
-      // An absent whole-design summary before minimum system selection is not
-      // a failed P14 calculation. Keep the publication gate closed and name
-      // the actual prerequisite, without changing the completed bass evidence.
-      if (attemptStatus === ATTEMPT.NOT_READY
-        && failedGates(matchingAttempt).some(gate => gate.key === 'minimum_system')) {
+    if (attemptStatus === ATTEMPT.NOT_READY) {
+      if (failedGates(matchingAttempt).some(gate => gate.key === 'minimum_system')) {
         return { ...withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED),
           message: 'Select the front speakers, surrounds and at least one subwoofer to complete the engineering assessment.' };
       }
-      // Only a bass-domain parameter may be named here. A blocker outside
-      // P14/P18/P19/P20 is not a bass problem, so it is never presented as one.
-      if (hasBassDomainBlocker(matchingAttempt)) {
-        return {
-          code: BASS_AUTHORITY_STATE.SAVE_FAILED,
-          ...BASS_AUTHORITY_SAVE_FAILED_COPY,
-          message: bassDomainBlockNote(matchingAttempt) || BASS_AUTHORITY_SAVE_FAILED_COPY.message,
-          attention: true,
-        };
-      }
-      // Preserve the existing save-failure decision for the no-gate-detail case,
-      // but keep overall project explanations in Project Report rather than
-      // returning them to the bass UI.
-      const waiting = resolveOverallProjectWaiting({ attempt: matchingAttempt });
-      if (waiting.complete && failedGates(matchingAttempt).length === 0) {
-        return {
-          code: BASS_AUTHORITY_STATE.SAVE_FAILED,
-          ...BASS_AUTHORITY_SAVE_FAILED_COPY,
-          attention: true,
-        };
-      }
-      // Non-bass failed gates: the engineering design is not eligible. A
-      // NOT_READY preflight blocked the publication before any write was
-      // attempted, so the bass result is saved and correct but the full
-      // engineering assessment is not publishable. An actual FAILED attempt is
-      // a genuine publication failure; NOT_READY is the design not being
-      // eligible yet. They must never be presented as Current, and NOT_READY
-      // must never be presented as an active save.
-      if (attemptStatus === ATTEMPT.NOT_READY) {
-        return withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED);
-      }
-      // FAILED with a non-bass reason: a genuine publication failure. The bass
-      // band speaks only in the bass domain, so the non-bass reason is kept in
-      // the publication diagnostics and Project Report, not named here.
-      return {
-        code: BASS_AUTHORITY_STATE.SAVE_FAILED,
-        ...BASS_AUTHORITY_SAVE_FAILED_COPY,
-        attention: true,
-      };
+      const bassNote = bassDomainBlockNote(matchingAttempt);
+      return bassNote
+        ? { ...withCopy(BASS_AUTHORITY_STATE.UPDATE_REQUIRED), message: bassNote }
+        : withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED);
     }
     if (durableWrite?.readStatus === "unavailable") return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
     // CANCELLED, or no matching attempt yet: the publication has not

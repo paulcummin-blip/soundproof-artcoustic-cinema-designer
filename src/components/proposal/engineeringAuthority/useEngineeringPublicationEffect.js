@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite } from "@/components/room/bass/persistenceOutcome";
 /**
  * useEngineeringPublicationEffect.js
  * ---------------------------------
@@ -252,6 +253,8 @@ export function useEngineeringPublicationEffect({
     });
     let started = false;
     let bassVerified = false;
+    let publicationRequestSent = false;
+    let failureKind = OUTCOME.VERIFICATION_UNAVAILABLE;
     let cancelled = false;
     debounceTimerRef.current = setTimeout(async () => {
       started = true;
@@ -271,7 +274,11 @@ export function useEngineeringPublicationEffect({
             });
             return;
           }
-          if (written === false) throw new Error(readBassReconciliationStatus(projectId, versionId)?.writeError || 'The current bass assessment could not be saved. Retry publication.');
+          if (written === false) {
+            const bass = readBassReconciliationStatus(projectId, versionId);
+            failureKind = bass?.persistenceOutcome || OUTCOME.VERIFICATION_UNAVAILABLE;
+            throw new Error(bass?.writeError || 'The current bass evidence could not be verified.');
+          }
         }
         const publishAfterCache = async () => {
           if (cancelled) return null;
@@ -305,6 +312,7 @@ export function useEngineeringPublicationEffect({
                 && control.projectId === String(projectId) && control.session === session
                 && control.fence === fence && control.expiresAt > Date.now();
             };
+            failureKind = OUTCOME.ADMISSION_DENIED;
             if (!isCurrent()) throw new Error('Editing control must be verified before publication.');
             const holder = await invokePilotRequest(base44, {
               action: 'holder', project_id: projectId, correlation_id: newCorrelationId(),
@@ -322,6 +330,7 @@ export function useEngineeringPublicationEffect({
             fingerprint: engineeringFingerprint,
             publisherRegistered: true,
           });
+          publicationRequestSent = true;
           return base44.functions.invoke('publishEngineering', {
             project_id: projectId,
             version_id: versionId,
@@ -390,6 +399,8 @@ export function useEngineeringPublicationEffect({
             status: PUBLICATION_ATTEMPT.FAILED,
             fingerprint: engineeringFingerprint,
             publicationOnly: bassVerified,
+            failureKind: body?.error ? classifyPersistenceWrite({ response: response || { data: body } }) : OUTCOME.OUTCOME_UNVERIFIED,
+            publicationRequestSent,
             missing: acknowledgement?.missing || [],
             httpStatus: response?.status || null,
             gates: preflight.gates,
@@ -408,13 +419,15 @@ export function useEngineeringPublicationEffect({
           status: PUBLICATION_ATTEMPT.FAILED,
           fingerprint: engineeringFingerprint,
           publicationOnly: bassVerified,
-          message: err?.response?.data?.message || err?.message || 'The engineering assessment could not be saved.',
+          failureKind: publicationRequestSent ? classifyPersistenceWrite(err) : failureKind,
+          publicationRequestSent,
+          message: err?.response?.data?.message || err?.message || 'Engineering publication could not be verified.',
           missing: err?.response?.data?.acknowledgement?.missing || [],
           httpStatus: err?.response?.status || null,
           assessmentComplete: preflight.assessmentComplete,
           gates: preflight.gates,
         });
-        console.error('[publishEngineering] DB publish failed:', err?.message || err);
+        console.error('[publishEngineering] attempt stopped:', err?.message || err);
       }
     }, retrySequence ? 0 : PUBLISH_DEBOUNCE_MS);
 
