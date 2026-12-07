@@ -1,6 +1,5 @@
 import { observeSaveEvidence } from './saveReliabilityEvidence.js';
 import { base44 } from "@/api/base44Client";
-import { markEngineeringPublicationIntent } from "@/components/engineering/engineeringPublicationIntentStore";
 import { stableStringify } from "@/components/proposal/engineeringAuthority/engineeringFingerprint";
 
 // Uses the existing records and permissions. No new revision field or lock.
@@ -61,13 +60,6 @@ export async function assertDesignUnchanged(baseline, projectId, versionId, clie
   }
   return row;
 }
-// ADI-ARCH-01 Gate 1: only a design write that actually reached storage is a
-// genuine reason to republish engineering. A no-op save records nothing.
-function markDesignWrite(baseline, kind, patch) {
-  if (kind === "version" && patch && "design_state" in patch) {
-    markEngineeringPublicationIntent(baseline?.project?.id, baseline?.version?.id, "design-saved");
-  }
-}
 async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   assertSaveBaseline(baseline, baseline?.project?.id, baseline?.version?.id);
   const entity = client.entities[kind === "version" ? "ProjectVersion" : "Project"];
@@ -102,7 +94,6 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   } catch (error) { failure = error; }
   if (result?.updated === 1) {
     observeSaveEvidence(baseline, "acknowledged");
-    markDesignWrite(baseline, kind, patch);
     baseline[kind] = wireCopy({ ...row, ...patch });
     return baseline[kind];
   }
@@ -119,7 +110,6 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
     if (definitiveRejection) observeSaveEvidence(baseline, "alreadyPresent");
     observeSaveEvidence(baseline, "acknowledged");
     observeSaveEvidence(baseline, "recovered");
-    markDesignWrite(baseline, kind, patch);
     baseline[kind] = observed;
     return observed;
   }

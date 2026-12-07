@@ -78,7 +78,7 @@ function fnv1a32Seeded(str, offsetBasis) {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-function fingerprint64(canonical) {
+export function fingerprint64(canonical) {
   const str = stableStringify(canonical);
   const hashA = fnv1a32Seeded(str, 0x811c9dc5);
   const hashB = fnv1a32Seeded(str, 0x40007a67);

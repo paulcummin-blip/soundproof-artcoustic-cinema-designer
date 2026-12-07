@@ -76,12 +76,12 @@ import {
   readPublicationAttempt,
   usePublicationAttempt,
 } from '@/components/engineering/publicationAcknowledgementStore';
-import {
-  markEngineeringPublicationIntent,
-  readEngineeringPublicationIntent,
-  clearEngineeringPublicationIntent,
-} from '@/components/engineering/engineeringPublicationIntentStore';
 import { decideAutoPublication } from '@/components/engineering/autoPublicationDecision';
+import {
+  computeEngineeringInputsFingerprint,
+  computeReportFactsFingerprint,
+  reportFactsHydrated,
+} from '@/components/engineering/engineeringIdentity';
 
 const PUBLISH_DEBOUNCE_MS = 2000;
 
@@ -188,6 +188,17 @@ export function useEngineeringPublicationEffect({
 
   // Compute the full engineering fingerprint from the design state + versions.
   // This is memoized so it only changes when the design state actually changes.
+  const explicitRequestRef = useRef(false);
+  const identityLoaded = projectIdentity?.projectId === projectId;
+  // The engineering inputs alone: the existing fingerprint logic without the
+  // frozen report facts, so derived placement noise never moves it.
+  const inputsFingerprint = useMemo(() => computeEngineeringInputsFingerprint(designState, {
+    engineVersion: ENGINEERING_AUTHORITY_VERSION,
+    rp22Version: String(RP22_BASS_METRIC_SCHEMA_VERSION),
+    algorithmVersion: String(BASS_ANALYSIS_CONTRACT_VERSION),
+    instanceAuthorityVersion: INSTANCE_AUTHORITY_VERSION,
+    summarySchemaVersion: ENGINEERING_SUMMARY_SCHEMA_VERSION,
+  }), [designState]);
   const engineeringFingerprint = useMemo(() => {
     if (!designState) return null;
     return computeEngineeringFingerprint(designState, {
@@ -274,10 +285,23 @@ export function useEngineeringPublicationEffect({
           force: retrySequence > 0, joinPending: true,
         });
         if (cancelled) return;
+        // The report facts as they stand now, from the same settled snapshot a
+        // publication would freeze. Compared only once fully hydrated.
+        const settledPriceData = readDesignReviewHandoff(projectId, versionId, { preferStored: false })?.priceData || null;
+        const currentIdentity = {
+          inputsFingerprint,
+          reportFactsFingerprint: computeReportFactsFingerprint(designState, settledPriceData),
+          bassFingerprint: bassFingerprint || null,
+          hydrated: reportFactsHydrated({ identityLoaded, designState, priceData: settledPriceData }),
+        };
         const current = currentEngineeringPublication(saved, { projectId, versionId, engineeringFingerprint, bassFingerprint });
-        if (current && !isLegacyP17Publication(current)) {
+        // An exact fingerprint match is reused unless the publication is stamped
+        // and a fully loaded pricing or identity fact has since changed.
+        const stampedFacts = current?.provenance?.report_facts_fingerprint || null;
+        const factsChanged = !!stampedFacts && currentIdentity.hydrated
+          && stampedFacts !== currentIdentity.reportFactsFingerprint;
+        if (current && !isLegacyP17Publication(current) && !factsChanged && !explicitRequestRef.current) {
           lastPublishedFingerprintRef.current = publicationKey;
-          clearEngineeringPublicationIntent(projectId, versionId, startedAt);
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: engineeringFingerprint,
@@ -288,14 +312,14 @@ export function useEngineeringPublicationEffect({
           return;
         }
         if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
-        // ADI-ARCH-01 Gate 1: a verified prior durable publication is never
-        // replaced by a passive reopen, editing acquisition, read retry or
-        // derived-state drift. Only a genuine saved change, an explicit request,
-        // a first/unverified publication or an uncertain write may publish.
+        // A verified prior durable publication is never replaced by a passive
+        // reopen, editing acquisition, read retry or derived-state drift. The
+        // decision reads only durable evidence: the identities stamped in the
+        // prior publication's provenance against the current hydrated identities.
         const decision = decideAutoPublication({
-          saved, projectId, versionId, engineeringFingerprint,
-          intent: readEngineeringPublicationIntent(projectId, versionId),
-          lastAttempt: readPublicationAttempt(projectId, versionId),
+          saved, projectId, versionId,
+          explicit: explicitRequestRef.current === true,
+          current: currentIdentity,
           isLegacy: isLegacyP17Publication,
         });
         if (!decision.publish) {
@@ -304,7 +328,9 @@ export function useEngineeringPublicationEffect({
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: decision.prior.engineering_fingerprint,
             publishedAt: saved?.version?.published_at || decision.prior.published_at || null,
-            message: 'Saved engineering authority verified. The saved design is unchanged, so nothing was republished.',
+            message: decision.reason === 'report-facts-not-hydrated'
+              ? 'Saved engineering authority verified. Waiting for project details to finish loading before comparing them.'
+              : 'Saved engineering authority verified. The saved design is unchanged, so nothing was republished.',
             gates: preflight.gates,
             assessmentComplete: preflight.assessmentComplete,
             publisherRegistered: true,
@@ -404,6 +430,10 @@ export function useEngineeringPublicationEffect({
               bass_fingerprint: bassFingerprint
                 || completedBassAuthority?.contract?.job?.resultFingerprint
                 || null,
+              // Durable link to the exact saved inputs and report facts this
+              // publication represents. Read back by every browser and session.
+              engineering_inputs_fingerprint: inputsFingerprint,
+              report_facts_fingerprint: computeReportFactsFingerprint(designState, reportSnapshot?.priceData),
             },
           });
         };
@@ -430,7 +460,7 @@ export function useEngineeringPublicationEffect({
         const acknowledgement = body.acknowledgement || null;
         if (acknowledgement?.durably_published === true) {
           refreshEngineeringPublicationReaders(projectId, versionId);
-          clearEngineeringPublicationIntent(projectId, versionId, startedAt);
+          explicitRequestRef.current = false;
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
@@ -491,7 +521,7 @@ export function useEngineeringPublicationEffect({
       // / FAILED if the backend responded. Either way the attempt never stays
       // stranded in PUBLISHING.
     };
-  }, [projectId, versionId, ready, isPublishable, summaryKey, engineeringFingerprint, bassFingerprint, preflightKey, retrySequence]);
+  }, [projectId, versionId, ready, isPublishable, summaryKey, engineeringFingerprint, inputsFingerprint, identityLoaded, bassFingerprint, preflightKey, retrySequence]);
 
   // The manual publish action, and the SAME action other surfaces ask for when a
   // completed result is not yet published (the bass result band's "Publish
@@ -518,7 +548,10 @@ export function useEngineeringPublicationEffect({
       message: 'Publishing the current assessment.', gates: preflight.gates,
       assessmentComplete: preflight.assessmentComplete,
     });
-    if (request?.passive !== true) markEngineeringPublicationIntent(projectId, versionId, 'explicit-publish');
+    // A user-initiated request (click, Retry save, legacy refresh) is the only
+    // in-session reason to publish over a verified publication. It is a request
+    // flag, never an authority: durable evidence decides everything else.
+    if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
   }, [projectId, versionId, engineeringFingerprint, preflightKey]);
