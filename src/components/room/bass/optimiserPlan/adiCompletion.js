@@ -12,13 +12,17 @@
 
 export const ADI_COMPLETION_SCHEMA = 1;
 
-/** Outcomes that are NOT a completed optimisation. */
-const INCOMPLETE_OUTCOMES = new Set(["failed", "evaluation_incomplete", "cancelled", "blocked"]);
+const COMPLETED_OUTCOMES = new Set([
+  "actionable_plan", "non_actionable_winner", "non_actionable_electronic",
+  "trade_off", "no_useful_improvement",
+]);
 
 /** Stamp a record with its completion identity (record's own identity is used). */
 export function stampCompletion(record, { outcome, electronicChangesApplied = false } = {}) {
   if (!record || typeof record !== "object") return record;
-  const complete = !!outcome && !INCOMPLETE_OUTCOMES.has(outcome) && !record.failure;
+  const complete = COMPLETED_OUTCOMES.has(outcome) && !record.failure
+    && Boolean(record.run?.runId && record.projectId && record.versionId
+      && record.designFingerprint && record.resultFingerprint);
   return {
     ...record,
     completion: {
@@ -37,13 +41,24 @@ export function stampCompletion(record, { outcome, electronicChangesApplied = fa
 }
 
 /** Does the record's completion bind to this exact project, version and run? */
-export function isVerifiedCompletion(plan, { projectId, versionId } = {}) {
+export function isVerifiedCompletion(plan, { projectId, versionId, currentDesignFingerprint = plan?.designFingerprint } = {}) {
   const c = plan?.completion;
-  if (!c || c.complete !== true || !c.runId) return false;
-  return c.runId === plan.run?.runId
+  if (!c || c.schemaVersion !== ADI_COMPLETION_SCHEMA || c.complete !== true || !c.runId
+    || !COMPLETED_OUTCOMES.has(c.outcome) || plan.failure || !c.resultFingerprint
+    || !currentDesignFingerprint || c.designFingerprint !== currentDesignFingerprint) return false;
+  return Boolean(projectId && versionId) && c.runId === plan.run?.runId
     && c.projectId === projectId && c.versionId === versionId
     && c.designFingerprint === plan.designFingerprint
     && c.resultFingerprint === plan.resultFingerprint;
+}
+
+// Older completed records stay usable. Receipt derivation still requires an
+// explicit completion stamp, so it never upgrades a legacy or failed record.
+export function canRetainApplicableResult(plan, ids) {
+  if (isVerifiedCompletion(plan, ids)) return true;
+  return !plan?.completion && !plan?.failure && Boolean(ids.currentDesignFingerprint)
+    && plan?.designFingerprint === ids.currentDesignFingerprint
+    && (COMPLETED_OUTCOMES.has(plan.terminalOutcome) || COMPLETED_OUTCOMES.has(plan.run?.outcome));
 }
 
 /**

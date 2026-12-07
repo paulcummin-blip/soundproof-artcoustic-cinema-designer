@@ -102,7 +102,7 @@ import {
 // save acknowledgement and run history row carries a non-null runId regardless
 // of entry button, winner or terminal outcome.
 import { beginOptimiserRun, getLatestOptimiserRun } from "@/components/room/bass/optimiserPlan/optimiserRunAuthority.js";
-import { persistOptimiserRunHistory, updateOptimiserRunHistoryPublication } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
+import { persistOptimiserRunHistory } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
 import {
   RUN_TIMING,
   beginRunTimings,
@@ -114,7 +114,7 @@ import {
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import { OPTIMISER_FAILURE_STATUS, OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { waitForOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
-import { stampCompletion, deriveNoChangeReceipt } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
+import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
@@ -638,6 +638,9 @@ export default function OptimiseAndCalculate({
     };
     const saveRunFailure = (reason, extra = {}) => {
       const current = sharedRef.current;
+      if (canRetainApplicableResult(getOptimiserPlanAuthority(projectId, versionId), {
+        projectId, versionId, currentDesignFingerprint: current?.cacheKey || null,
+      })) return;
       const evidence = buildOptimiserRunEvidence({
         identity: {
           projectId,
@@ -818,7 +821,9 @@ export default function OptimiseAndCalculate({
           baselineParity: result.baselineParity || null,
           runIdentity: activeRun,
         });
-        if (blockedEvidence) saveTracedRecord(blockedEvidence);
+        if (blockedEvidence && !canRetainApplicableResult(getOptimiserPlanAuthority(projectId, versionId), {
+          projectId, versionId, currentDesignFingerprint: sharedRef.current?.cacheKey || null,
+        })) saveTracedRecord(blockedEvidence);
         logRunHistory({
           terminalStatus: "blocked",
           publicationStatus: "not_attempted",

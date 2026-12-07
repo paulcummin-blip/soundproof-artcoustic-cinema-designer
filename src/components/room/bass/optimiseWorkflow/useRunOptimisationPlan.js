@@ -34,7 +34,7 @@ import { waitForOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/o
 import { mergeAppliedLeverRecords } from "@/components/room/bass/optimiserPlan/optimiserApplyProvenance.js";
 import { buildOptimiserPlan } from "@/components/room/bass/optimiserPlan/buildOptimiserPlan.js";
 import { buildOptimiserResultForSave } from "@/components/room/bass/optimiserPlan/optimiserPlanSave.js";
-import { stampCompletion } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
+import { stampCompletion, canRetainApplicableResult } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { buildOptimiserRunEvidence } from "@/components/room/bass/optimiserPlan/buildOptimiserRunEvidence.js";
 import { resolveCanonicalTerminalOutcome } from "@/components/room/bass/optimiserPlan/resolveCanonicalTerminalOutcome.js";
 import { resolveCalibrationApplicationPlan } from "./adiCalibrationCandidateSelection.js";
@@ -52,7 +52,7 @@ import {
   recordRunTiming,
   runTimingAt,
 } from "@/components/room/bass/optimiserPlan/optimiserRunTimings.js";
-import { persistOptimiserRunHistory, updateOptimiserRunHistoryPublication } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
+import { persistOptimiserRunHistory } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import {
   buildRecommendationPublicationRecord,
@@ -116,7 +116,6 @@ export default function useRunOptimisationPlan({
     // Once the plan is saved and acknowledged, the run is terminal. A later
     // publication failure must NOT relabel it as "failed" or erase its history.
     let optimiserCompleted = false;
-    let historyPreWritten = false;
     // The terminal status the optimiser's own outcome determined, tracked so the
     // catch block can record it for a completed run without referencing
     // try-scoped variables.
@@ -168,6 +167,9 @@ export default function useRunOptimisationPlan({
     // happened.
     const saveRunFailure = (reason, extra = {}) => {
       const current = sharedRef.current;
+      if (canRetainApplicableResult(getOptimiserPlanAuthority(projectId, versionId), {
+        projectId, versionId, currentDesignFingerprint: current?.cacheKey || null,
+      })) return;
       const evidence = buildOptimiserRunEvidence({
         identity: {
           projectId,
@@ -489,53 +491,11 @@ export default function useRunOptimisationPlan({
       // event, not an optimiser failure.
       optimiserCompleted = true;
 
-      // ── PRE-WRITE THE RUN HISTORY BEFORE THE TERMINAL UI ──
-      // The run is terminal. Write the durable history row NOW with
-      // publicationStatus "pending", so a later publication failure can never
-      // erase this completed run's record. The row is finalised in place by
-      // the success path or the catch block.
-      // ONE CANONICAL TERMINAL OUTCOME: history, presentation and saved result
-      // all read the same value, so a run can never state NON_ACTIONABLE_WINNER
-      // in its saved evidence, TRADE_OFF on its panel and NO_USEFUL_IMPROVEMENT
-      // in its history row at the same time.
-      runTerminalStatus = resolveCanonicalTerminalOutcome({
-        actionability,
-        calibrationDecision,
-      });
-      // PRE-WRITE HISTORY — awaited so the row exists before the terminal UI
-      // is released and before the publication's later status update can target
-      // it. BOTH the project-version save AND this history row must be durable
-      // before the terminal card is shown. A failure is surfaced separately as
-      // a history persistence failure, never silently converted into another
-      // state.
-      {
-        const historyResult = await logRunHistory({
-          terminalStatus: runTerminalStatus,
-          publicationStatus: "pending",
-        });
-        if (historyResult?.ok === false) {
-          console.warn("[useRunOptimisationPlan] history pre-write failed:",
-            historyResult?.error || "unknown",
-            "— publication will create the row from scratch.");
-          historyPreWritten = false;
-        } else {
-          historyPreWritten = true;
-        }
-      }
-
-      // ── 2. THE TERMINAL AUTHORITY — RELEASED AFTER SAVE + HISTORY ──
-      // The terminal UI is released ONLY after BOTH the project-version save
-      // acknowledgement (waitForOptimiserPlanSave above) AND the history row
-      // pre-write have landed. The run is terminal here — from its own durable
-      // plan, never from a publication that has not happened yet.
-      // `userTerminalAt` is this instant, and it never waits for the secondary
-      // publication below.
+      // Readback confirmed the canonical result. History and publication are
+      // diagnostic or secondary work, and cannot hold or rewrite completion.
+      runTerminalStatus = resolveCanonicalTerminalOutcome({ actionability, calibrationDecision });
       recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
       recordRunTiming(projectId, versionId, RUN_TIMING.UI_READY_WRITTEN);
-      setOptimiserPlanAuthority(projectId, versionId, mergeAppliedLeverRecords(
-        getOptimiserPlanAuthority(projectId, versionId),
-        { ...runRecord, timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)), runtimeBreakdown },
-      ));
       setStatus("complete");
 
       // ── 3. THE RECOMMENDATION PUBLICATION — SECONDARY, NEVER BLOCKING ──
@@ -563,50 +523,12 @@ export default function useRunOptimisationPlan({
         runId: activeRun.runId,
       });
 
-      // ONE further write — after the terminal boundary, caused once by the
-      // publication and never repeated — carrying what it did. It changes no
-      // result, no design value and no readiness of anything: a reload restores
-      // the same terminal state, with the publication's outcome beside it.
-      setOptimiserPlanAuthority(projectId, versionId, mergeAppliedLeverRecords(
-        getOptimiserPlanAuthority(projectId, versionId),
-        {
-          ...runRecord,
-          timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
-          runtimeBreakdown: { ...runtimeBreakdown, timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)), publication: publicationDiagnostics },
-          recommendationPublication,
-        },
-      ));
-
-      // Finalise the pre-written "pending" row in place with the publication's
-      // real outcome. When the pre-write did not land, create the row from
-      // scratch so the run's terminal record carries the outcome either way.
-      const finaliseHistory = (status, errorMsg, fingerprints = recommendationPublication.fingerprints) => {
-        if (historyPreWritten) {
-          return updateOptimiserRunHistoryPublication({
-            runId: activeRun.runId,
-            projectId,
-            versionId,
-            terminalStatus: runTerminalStatus,
-            publicationStatus: status,
-            publicationError: errorMsg || null,
-            publicationCompletedAt: new Date().toISOString(),
-            fingerprintsPublished: fingerprints,
-            runtimeBreakdown: {
-              ...runtimeBreakdown,
-              runId: activeRun.runId,
-              timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
-              publication: publicationDiagnostics,
-            },
-          }).then((res) => {
-            if (res?.ok === false && res?.error === "row_not_found") {
-              return logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: status, publicationError: errorMsg || null });
-            }
-            return res;
-          }).catch(() => null);
-        }
-        return logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: status, publicationError: errorMsg || null }).catch(() => null);
-      };
-      finaliseHistory(recommendationPublication.status, recommendationPublication.error);
+      logRunHistory({
+        terminalStatus: runTerminalStatus,
+        publicationStatus: recommendationPublication.status,
+        publicationError: recommendationPublication.error,
+        fingerprintsPublished: recommendationPublication.fingerprints,
+      }).catch(() => null);
     } catch (err) {
       const reason = err?.message || "The optimiser could not complete. Re-run the Optimisation Plan.";
       if (optimiserCompleted) {
@@ -614,26 +536,11 @@ export default function useRunOptimisationPlan({
         // The plan was saved and the run is terminal. The error is from the
         // secondary publication, not the optimiser. Do NOT overwrite the
         // completed plan with failure evidence.
-        if (historyPreWritten) {
-          Promise.resolve(updateOptimiserRunHistoryPublication({
-            runId: activeRun.runId,
-            projectId,
-            versionId,
-            publicationStatus: "failed",
-            publicationError: reason,
-            publicationCompletedAt: new Date().toISOString(),
-          })).then((res) => {
-            if (res?.ok === false && res?.error === "row_not_found") {
-              logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: "failed", publicationError: reason }).catch(() => null);
-            }
-          }).catch(() => null);
-        } else {
-          logRunHistory({
-            terminalStatus: runTerminalStatus,
-            publicationStatus: "failed",
-            publicationError: reason,
-          }).catch(() => null);
-        }
+        logRunHistory({
+          terminalStatus: runTerminalStatus,
+          publicationStatus: "failed",
+          publicationError: reason,
+        }).catch(() => null);
         setStatus("failed");
         setError("The optimisation completed, but the recommendation could not be published.");
       } else {
