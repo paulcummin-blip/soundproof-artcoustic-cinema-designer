@@ -212,7 +212,14 @@ export function publicationIntent(intended) {
 export function matchesPublicationIntent(intent, stored) {
   if (!intent || !stored) return false;
   const sp = stored.provenance || null;
-  if (sp?.engineering_inputs_fingerprint !== intent.engineering_inputs_fingerprint) return false;
-  if (sp?.report_facts_fingerprint !== intent.report_facts_fingerprint) return false;
+  // Normalize absent stored stamps to null before the exact comparisons, the
+  // same way publicationIntent normalizes absent intended stamps to null. A
+  // legacy record carries only bass_fingerprint (or no stamps at all): its
+  // engineering_inputs_fingerprint / report_facts_fingerprint read as undefined
+  // and must compare equal to the null intent stamps, not mismatch.
+  const storedInputs = (sp && sp.engineering_inputs_fingerprint) ?? null;
+  const storedFacts = (sp && sp.report_facts_fingerprint) ?? null;
+  if (storedInputs !== intent.engineering_inputs_fingerprint) return false;
+  if (storedFacts !== intent.report_facts_fingerprint) return false;
   return digestJson(stored.report_snapshot) === intent.report_snapshot_digest;
 }
