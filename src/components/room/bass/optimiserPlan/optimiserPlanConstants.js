@@ -29,7 +29,23 @@ export const OPTIMISER_PLAN_VERSION = 3;
  */
 export const OPTIMISER_FAILURE_STATUS = Object.freeze({
   PLAN_SAVE_FAILED: "plan_save_failed",
+  PLAN_VERIFICATION_UNAVAILABLE: "plan_verification_unavailable",
+  PLAN_SAVE_BLOCKED: "plan_save_blocked",
+  PLAN_OUTCOME_UNVERIFIED: "plan_outcome_unverified",
 });
+
+export function isPlanPersistenceFailure(status) {
+  return Object.values(OPTIMISER_FAILURE_STATUS).includes(status);
+}
+
+export function planPersistenceTitle(status) {
+  switch (status) {
+    case OPTIMISER_FAILURE_STATUS.PLAN_VERIFICATION_UNAVAILABLE: return "ADI result verification unavailable";
+    case OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED: return "ADI save blocked";
+    case OPTIMISER_FAILURE_STATUS.PLAN_OUTCOME_UNVERIFIED: return "ADI save outcome unverified";
+    default: return "ADI result not saved";
+  }
+}
 
 /**
  * Evidence status of a single lever. This is the honest classification of what

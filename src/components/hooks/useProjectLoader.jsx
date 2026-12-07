@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME, persistenceError, verificationError } from "@/components/room/bass/persistenceOutcome.js";
 import { shouldArmDesignAutosave } from "@/components/state/autosaveIntent";
 import { useEditingControlState } from '@/components/roomdesigner/useEditingControl';
 import { beginSaveMeasurement } from '@/components/systemHealth/saveReliabilityMonitor';
@@ -1212,7 +1213,7 @@ appState, // Pass appState directly for setters
     // When editing is blocked, do not register persistence callbacks.
     if (electronicSaveMode === "blocked") return;
     return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}, measure) => {
-      if (getSaveMode(projectId) === "blocked") throw new Error(getSaveBlockedMessage(projectId));
+      if (getSaveMode(projectId) === "blocked") throw persistenceError(OUTCOME.ADMISSION_DENIED, getSaveBlockedMessage(projectId));
       const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
       if (!bucket) throw new Error("The save owner is not ready.");
       assertSaveBaseline(saveBaselineRef.current, projectId, versionId);
@@ -1225,7 +1226,11 @@ appState, // Pass appState directly for setters
       if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
       // SHARE-02B: for server-routed saves, the server fences internally.
       if (getSaveMode(projectId) !== "server") {
-        await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId);
+        try { await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId); }
+        catch (error) {
+          if (!saveCompletedPlan || error?.code === DESIGN_CONFLICT) throw error;
+          throw verificationError("The saved design could not be verified.", error);
+        }
       }
       // A completed optimisation is an explicit save action, even when the
       // read-only opening gate never observed an input event (or HMR re-armed
@@ -1233,15 +1238,17 @@ appState, // Pass appState directly for setters
       // never attach a current plan to an older stored design.
       let alreadySaved = false;
       if (saveCompletedPlan) {
-        const savedVersion = await planSaveDeadline("plan-read-before-design-save", () => readProjectVersionRecord(versionId, {force:true}));
+        let savedVersion;
+        try { savedVersion = await planSaveDeadline("plan-read-before-design-save", () => readProjectVersionRecord(versionId, {force:true})); }
+        catch (error) { throw verificationError("The saved version could not be verified before saving ADI results.", error); }
         if (savedVersion?.id !== versionId || savedVersion.project_id !== projectId ||
             getOptimiserPlanAuthority(projectId, versionId)?.run?.runId !== saveCompletedPlan.run.runId) {
-          throw new Error("The version or optimisation run changed before saving.");
+          throw verificationError("The version or optimisation run changed before saving.");
         }
         const savedPlan = savedVersion.design_state?.optimiser_plan;
         if (savedPlan?.run?.runId !== saveCompletedPlan.run.runId &&
             Date.parse(savedPlan?.run?.startedAt) > Date.parse(saveCompletedPlan.run.startedAt)) {
-          throw new Error("A newer optimisation is already saved; the older plan was retained without overwriting it.");
+          throw persistenceError(OUTCOME.ADMISSION_DENIED, "A newer optimisation is already saved; the older plan was retained without overwriting it.");
         }
         alreadySaved = sameCompletedPlan(savedPlan, saveCompletedPlan);
       }
@@ -1286,12 +1293,15 @@ appState, // Pass appState directly for setters
       try {
         setAutosaveStatus("saving");
         const writePlan = async plan => {
-          if (!current()) throw new Error("The project changed before saving the completed plan.");
+          if (!current()) throw persistenceError(OUTCOME.ADMISSION_DENIED, "The project changed before saving the completed plan.");
           // The canonical readback may prove the flush already committed the
           // exact result even while a newer design intent keeps the queue dirty.
           // A separate plan write must still wait for that design to be saved.
-          if (bucket.dirty) throw new Error(bucket.lastError || "The current design save did not complete. The ADI result is available to save again.");
-          const row = await read();
+          if (bucket.dirty) throw persistenceError(OUTCOME.ADMISSION_DENIED,
+            "The current design save is still unresolved. The ADI result has been retained.");
+          let row;
+          try { row = await read(); }
+          catch (error) { throw verificationError("The saved version could not be verified before writing the ADI plan.", error); }
           // Merge only the plan into the freshly read version; geometry,
           // electronics and historical engineering publications are untouched.
           const planState = {...row.design_state, optimiser_plan:plan};
@@ -1307,7 +1317,11 @@ appState, // Pass appState directly for setters
       } catch(error) {
         if(current()) {
           bucket.lastError = error?.message;
-          setAutosaveStatus(error?.code === DESIGN_CONFLICT ? "conflict" : "error");
+          if (!saveCompletedPlan || error?.persistenceOutcome !== OUTCOME.VERIFICATION_UNAVAILABLE || bucket.dirty) {
+            setAutosaveStatus(error?.code === DESIGN_CONFLICT ? "conflict" : "error");
+          } else {
+            setAutosaveStatus("saved");
+          }
         }
         throw error;
       } finally {

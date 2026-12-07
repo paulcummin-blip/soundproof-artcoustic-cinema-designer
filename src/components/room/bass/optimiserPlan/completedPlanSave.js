@@ -1,3 +1,17 @@
+import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError } from "../persistenceOutcome.js";
+import { OPTIMISER_FAILURE_STATUS as STATUS } from "./optimiserPlanConstants.js";
+
+export function completedPlanFailure(error) {
+  const kind = error?.persistenceOutcome || classifyPersistenceWrite(error);
+  const status = {
+    [OUTCOME.VERIFICATION_UNAVAILABLE]: STATUS.PLAN_VERIFICATION_UNAVAILABLE,
+    [OUTCOME.ADMISSION_DENIED]: STATUS.PLAN_SAVE_BLOCKED,
+    [OUTCOME.OUTCOME_UNVERIFIED]: STATUS.PLAN_OUTCOME_UNVERIFIED,
+    [OUTCOME.FAILED]: STATUS.PLAN_SAVE_FAILED,
+  }[kind];
+  return { status, category: status, message: error?.message || "The ADI save outcome could not be verified." };
+}
+
 // Completed-plan persistence only. No search, calculation, apply or publication.
 const stable = value => JSON.stringify(sort(value));
 function sort(value) {
@@ -27,7 +41,7 @@ export function joinDesignAutosave(bucket, save) {
 
 export async function saveCompletedPlan({projectId, versionId, plan, readVersion, writePlan, current, deadlineMs = 20000, onStage = () => {}}) {
   if (!plan?.run?.runId || plan.projectId !== projectId || plan.versionId !== versionId ||
-      !plan.designFingerprint) throw new Error("The completed plan has no matching project, version or design identity.");
+      !plan.designFingerprint) throw persistenceError(OUTCOME.ADMISSION_DENIED, "The completed plan has no matching project, version or design identity.");
   const bounded = (stage, work) => {
     onStage(stage);
     return planSaveDeadline(stage, work, deadlineMs);
@@ -39,11 +53,14 @@ export async function saveCompletedPlan({projectId, versionId, plan, readVersion
     if (!current()) throw new Error("The design changed during plan persistence.");
     return row.design_state?.optimiser_plan || null;
   };
-  const existing = await read("plan-read-before-save");
+  let existing;
+  try { existing = await read("plan-read-before-save"); }
+  catch (error) { throw verificationError("The saved version could not be verified. " + error.message, error); }
   if (sameCompletedPlan(existing, plan)) return {at: Date.now(), reused: true};
   if (existing?.run?.runId !== plan.run.runId &&
       Date.parse(existing?.run?.startedAt) > Date.parse(plan.run.startedAt)) {
-    throw new Error("A newer optimisation is saved for this version; the older plan was retained without overwriting it.");
+    throw persistenceError(OUTCOME.ADMISSION_DENIED,
+      "A newer optimisation is saved for this version; the older plan was retained without overwriting it.");
   }
   let writeError;
   try { await bounded("plan-version-update", () => writePlan(plan)); }
@@ -52,9 +69,13 @@ export async function saveCompletedPlan({projectId, versionId, plan, readVersion
   // a Retry must reuse an exact stored result rather than create another run.
   let saved;
   try { saved = await read("plan-readback-verification"); }
-  catch (error) { throw new Error([writeError?.message, error.message].filter(Boolean).join(" / ")); }
+  catch (error) {
+    const kind = writeError ? classifyPersistenceWrite(writeError) : OUTCOME.OUTCOME_UNVERIFIED;
+    throw persistenceError(kind, [writeError?.message, error.message].filter(Boolean).join(" / "), writeError || error);
+  }
   if (!sameCompletedPlan(saved, plan)) {
-    throw new Error(writeError?.message || "The version update returned, but readback did not contain the exact completed plan.");
+    throw persistenceError(writeError ? classifyPersistenceWrite(writeError) : OUTCOME.FAILED,
+      writeError?.message || "The version update returned, but readback did not contain the exact completed plan.", writeError);
   }
   return {at: Date.now(), reused: false, acknowledgementRecovered: !!writeError};
 }
