@@ -14,6 +14,17 @@ export function planSaveDeadline(stage, work, deadlineMs = 20000) {
     timer = setTimeout(() => reject(new Error(stage + " timed out; persistence is not yet verified.")), deadlineMs);
   })]).finally(() => clearTimeout(timer));
 }
+// Take part in the autosave already running for this version rather than
+// returning early and treating its in-flight lock as a changed design.
+export function joinDesignAutosave(bucket, save) {
+  if (bucket.autosaveTask) return bucket.autosaveTask;
+  const task = save();
+  bucket.autosaveTask = task;
+  const clear = () => { if (bucket.autosaveTask === task) bucket.autosaveTask = null; };
+  task.then(clear, clear);
+  return task;
+}
+
 export async function saveCompletedPlan({projectId, versionId, plan, readVersion, writePlan, current, deadlineMs = 20000, onStage = () => {}}) {
   if (!plan?.run?.runId || plan.projectId !== projectId || plan.versionId !== versionId ||
       !plan.designFingerprint) throw new Error("The completed plan has no matching project, version or design identity.");

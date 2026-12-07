@@ -35,7 +35,7 @@ import { useAppliedCalibrationAuthority } from "@/components/room/bass/appliedCa
 import { serializeAppliedCalibration } from "@/components/room/bass/appliedCalibrationAuthority/appliedCalibrationPersistence.js";
 import { useOptimiserPlanAuthority, getOptimiserPlanAuthority } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
 import { serializeOptimiserPlan, acknowledgeOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
-import { sameCompletedPlan, planSaveDeadline } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
+import { sameCompletedPlan, planSaveDeadline, joinDesignAutosave } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
 import {
   COMMERCIAL_BLOCK_REASON,
   clearCommercialEdits,
@@ -778,7 +778,7 @@ appState, // Pass appState directly for setters
       return;
     }
 
-    const trySaveNow = async ({ captureCurrentIntent = false } = {}) => {
+    const performAutosave = async ({ captureCurrentIntent = false } = {}) => {
       if (!effectiveProjectId) return;
       if (isHydratingRef.current) return;
 
@@ -1020,6 +1020,7 @@ appState, // Pass appState directly for setters
       }
     };
 
+    const trySaveNow = options => joinDesignAutosave(r, () => performAutosave(options));
     autosaveAttemptRef.current = { projectId: effectiveProjectId, run: trySaveNow };
     const runLatestSave = () => {
       const current = autosaveAttemptRef.current;
@@ -1252,7 +1253,8 @@ appState, // Pass appState directly for setters
         if (saveCompletedPlan) await planSaveDeadline("evaluated-design-save", () => autosaveAttemptRef.current?.run({ captureCurrentIntent: true }));
         else await autosaveAttemptRef.current?.run();
       }
-      if (bucket.inFlight || !current()) throw new Error("The project changed before the ADI save.");
+      if (!current()) throw new Error("The project changed before the ADI save.");
+      if (bucket.inFlight) throw new Error("Another design save is still in progress.");
       bucket.inFlight = true;
       if (bucket.debounceId) clearTimeout(bucket.debounceId);
       measure.attachBaseline(saveBaselineRef.current);

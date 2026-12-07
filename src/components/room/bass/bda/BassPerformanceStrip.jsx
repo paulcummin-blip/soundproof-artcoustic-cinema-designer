@@ -47,7 +47,7 @@ function splitPillContent(resultText) {
   };
 }
 
-export default function BassPerformanceStrip({ placementPreviewActive = false }) {
+export default function BassPerformanceStrip({ placementPreviewActive = false, readOnly = false }) {
   const { shared, authorityState } = useSharedBassAuthorityState();
   const interaction = useGraphInteraction();
   const [clock, setClock] = useState(Date.now());
@@ -60,7 +60,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false })
   const autoPublication = useBassAuthorityAutoPublication({
     projectId: shared?.scopeId,
     versionId: shared?.versionId,
-    stateCode: authorityState.code,
+    stateCode: readOnly ? null : authorityState.code,
     resultFingerprint: shared?.completedBassAuthority?.currentFingerprint || null,
   });
   const saveFailed = authorityState.code === BASS_AUTHORITY_STATE.SAVE_FAILED;
@@ -71,13 +71,13 @@ export default function BassPerformanceStrip({ placementPreviewActive = false })
   // authoritative calculation, saving and publication workflow.
   // The control is always present; it is only disabled while the design is not
   // calculable (no subs, no seats) or a calculation is already running.
-  const canCalculate = shared?.canCalculate === true;
+  const canCalculate = !readOnly && shared?.canCalculate === true;
   const hasResult = !!shared?.completedBassAuthority?.contract?.job?.resultFingerprint;
   const calculate = typeof shared?.onCalculate === "function" ? shared.onCalculate : null;
   // The band keeps only the action that is NOT a calculation: retrying a save
   // that did not land. Calculate / Recalculate lives in the permanent button
   // below, so the two are never shown as duplicate controls.
-  const stateAction = saveFailed ? autoPublication.retrySave : null;
+  const stateAction = saveFailed && !readOnly ? autoPublication.retrySave : null;
   // The design moved on (or a recalculation failed and the previous published
   // result is retained): say so, beside the button that fixes it. The condition
   // is read from the same authority state that decides currency — there is no
