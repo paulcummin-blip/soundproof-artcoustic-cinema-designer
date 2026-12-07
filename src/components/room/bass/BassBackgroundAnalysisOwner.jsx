@@ -635,6 +635,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     && seatingPositions.length > 0;
 
   const lastSettledBassInput = useRef(null);
+  const changedBassInput = useRef(null);
 
   // Observe identity only. This path deliberately has no worker start and no
   // debounce: a design change can cancel/invalidate work, but never schedules
@@ -682,6 +683,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       && (previousInput.baseDesignFingerprint !== baseDesignFingerprint || previousInput.cacheKey !== cacheKey);
     if (identityDecisionEligible && bassAuthorityHydrationSettled && baseDesignFingerprint && cacheKey) {
       lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey };
+      if (engineeringInputChanged) changedBassInput.current = lastSettledBassInput.current;
+      else if (previousInput?.projectId !== scopeId || previousInput?.versionId !== versionId) changedBassInput.current = null;
     }
     const observedBaseDesign = completedBassAuthority?.contract?.fingerprints?.baseDesign || null;
     const physicalDesignChanged = identityDecisionEligible
@@ -1294,9 +1297,11 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // expected full result fingerprint. requested = the selected P14 target
       // identity. publishCachedCompactBassContract rejects any contract that
       // doesn't match both, or lacks the graph payload, or isn't AUTHORITATIVE.
-      const cachePublished = publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested, {
-        persist: manualRequestMatchesCurrent,
-      });
+      const changed = changedBassInput.current;
+      const persist = manualRequestMatchesCurrent || (changed?.projectId === scopeId
+        && changed?.versionId === versionId && changed?.cacheKey === cacheKey);
+      const cachePublished = publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested, { persist });
+      if (cachePublished && persist) changedBassInput.current = null;
       if (cachePublished) {
         captureBassIdentity({
           projectId: scopeId,
@@ -1406,7 +1411,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
               publishedAuthorityBaseDesignFingerprint: completedBassAuthority?.contract?.fingerprints?.baseDesign || null,
             });
             if (!protectsPublishedAuthority) {
-              setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, restoredContract, { immediate: true });
+              setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, restoredContract, { persist: false });
             }
           }
         }

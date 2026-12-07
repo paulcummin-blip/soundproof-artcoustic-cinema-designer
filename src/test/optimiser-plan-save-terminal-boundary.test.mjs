@@ -249,8 +249,8 @@ describe("3 · a failed plan save is still a terminal failure", () => {
     const helper = hook.indexOf("const saveRunFailure = (reason, extra = {}) => {");
     assert.ok(helper > -1, "every fresh run writes a durable terminal record");
     const block = hook.slice(helper, helper + 1600);
-    assert.ok(block.includes("failure: extra.planSaveFailed"));
-    assert.ok(block.includes("status: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED"));
+    assert.ok(block.includes("failure: extra.persistenceFailure"));
+    assert.ok(block.includes("...extra.persistenceFailure"));
     assert.ok(block.includes("setOptimiserPlanAuthority(projectId, versionId, evidence)"));
   });
 });

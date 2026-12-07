@@ -214,7 +214,7 @@ export function getTargetCacheProgress(projectId, versionId, baseDesignFingerpri
 /**
  * Store a compact contract for a target. Resets the cache if the design changed.
  */
-export function setTargetCacheEntry(projectId, versionId, baseDesignFingerprint, targetKey, compactContract, { deferPersistence = false, immediate = false } = {}) {
+export function setTargetCacheEntry(projectId, versionId, baseDesignFingerprint, targetKey, compactContract, { deferPersistence = false, immediate = false, persist = true } = {}) {
   if (!baseDesignFingerprint || !targetKey || !compactContract) return false;
   if (!isAuthoritativeBassContract(compactContract)) {
     // TEMPORARY DIAGNOSTIC — capture the exact rejection reason for failed
@@ -268,7 +268,7 @@ export function setTargetCacheEntry(projectId, versionId, baseDesignFingerprint,
   }
   cache.targets[targetKey] = compactContract;
   notify();
-  scheduleSync(projectId, versionId, { deferPersistence, immediate });
+  if (persist) scheduleSync(projectId, versionId, { deferPersistence, immediate });
   return true;
 }
 

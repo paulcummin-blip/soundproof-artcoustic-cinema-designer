@@ -225,7 +225,7 @@ describe("1 · a failed plan save is terminal, a failed secondary publication is
 
   it("is wired in the run: a failed PLAN SAVE sets a terminal status and returns", () => {
     const hook = source(RUN_HOOK);
-    const guard = hook.indexOf("saveRunFailure(reason, { planSaveFailed: true })");
+    const guard = hook.indexOf("saveRunFailure(saveFailReason, { persistenceFailure: failure })");
     assert.ok(guard > -1, "a result that cannot be saved is the run's own failure");
     const block = hook.slice(guard, guard + 700);
     assert.ok(block.includes('setStatus("failed")'));

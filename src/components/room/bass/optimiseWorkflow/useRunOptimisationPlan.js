@@ -471,16 +471,10 @@ export default function useRunOptimisationPlan({
           // run-failure record so the terminal state is still persisted.
           saveRunFailure(saveFailReason, { persistenceFailure: failure });
         }
-        // ── SAVE/PERSISTENCE FAILURE — NOT A PUBLICATION FAILURE ──
-        // The plan was built but its version save was not acknowledged. This is
-        // a persistence failure, not a bass publication failure: the run's own
-        // terminal status is "failed" and the publication never started. The
-        // completed evidence is preserved on top so the designer sees SAVE
-        // FAILED with the full evaluated run still attached.
+        // History records the exact persistence phase. Publication has not started.
         logRunHistory({
-          terminalStatus: "failed",
+          terminalStatus: failure.status,
           publicationStatus: "not_attempted",
-          publicationError: saveFailReason,
         });
         setStatus("failed");
         setError(saveFailReason);
