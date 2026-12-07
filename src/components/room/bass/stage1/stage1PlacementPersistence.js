@@ -3,6 +3,7 @@
 // Clearly separate from canonical completed bass authority.
 
 import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
+import { findPlacementWriteTarget, verifyPersistencePrerequisite, writePlacementCache, PERSISTENCE_OUTCOME as OUTCOME, persistenceError, verificationError } from "../persistenceOutcome.js";
 import { bassDbFilter } from "../bassCacheKey";
 import {
   STAGE1_CACHE_VERSION,
@@ -72,7 +73,8 @@ export async function hydrateStage1PlacementCache(projectId, versionId, entity =
     // newest first. Several may exist; the newest is the default and the rest are
     // kept as alternates so selectStage1Candidate can validate before it selects.
     const records = await entity.filter(bassDbFilter(projectId, versionId), "-updated_date", 5);
-    const list = (Array.isArray(records) ? records : []).filter(Boolean).map(mapStage1Record);
+    if (!Array.isArray(records)) throw new Error("Invalid Stage 1 evidence response.");
+    const list = records.filter(Boolean).map(mapStage1Record);
     if (!list.length) return null;
     return { ...list[0], alternates: list.slice(1) };
   } catch (error) {
@@ -197,29 +199,12 @@ export function restoreRecommendationBuckets(saved, fingerprint, seats) {
  */
 export async function syncStage1PlacementCache(projectId, versionId, fingerprint, results, existingRecordId, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   if (!projectId || !versionId || !fingerprint || !results) return null;
-  try {
-    const existing = existingRecordId ? { id: existingRecordId } : null;
-    const persisted = buildPersistedCache(existing, fingerprint, results, "complete");
-    const payload = {
-      ...bassDbFilter(projectId, versionId),
-      ...persisted,
-    };
-    if (existingRecordId) {
-      await entity.update(existingRecordId, payload);
-    } else {
-      // Check if a record already exists (avoid duplicates)
-      const records = await entity.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
-      const record = Array.isArray(records) ? records[0] : null;
-      if (record?.id) {
-        await entity.update(record.id, payload);
-      } else {
-        await entity.create(payload);
-      }
-    }
-    return persisted;
-  } catch {
-    return null;
-  }
+  const scope = bassDbFilter(projectId, versionId);
+  const persisted = buildPersistedCache(null, fingerprint, results, "complete");
+  const payload = { ...scope, ...persisted };
+  const id = existingRecordId || await findPlacementWriteTarget(entity, scope, "Stage 1");
+  await writePlacementCache(() => id ? entity.update(id, payload) : entity.create(payload), "Stage 1");
+  return persisted;
 }
 
 // Repair only the chosen quantity, in both existing representations. Guard
@@ -227,17 +212,23 @@ export async function syncStage1PlacementCache(projectId, versionId, fingerprint
 export async function saveRepairedResponse(projectId, versionId, option, evidence, seats, signal, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
   const field = resultField[option.quantity];
   for (let attempt = 0; attempt < 3; attempt++) {
-    const saved = selectStage1Candidate(await hydrateStage1PlacementCache(projectId, versionId, entity, { throwOnFailure: true }), option.fingerprint);
+    const hydrated = await verifyPersistencePrerequisite(
+      () => hydrateStage1PlacementCache(projectId, versionId, entity, { throwOnFailure: true }),
+      "The saved discovery could not be checked. Retry response recovery.",
+    );
+    const saved = selectStage1Candidate(hydrated, option.fingerprint);
     if (signal.aborted) throw new Error("Response recovery cancelled.");
-    if (!isStage1CacheValid(saved, option.fingerprint)) throw new Error("The saved discovery could not be verified.");
+    if (!isStage1CacheValid(saved, option.fingerprint)) throw verificationError("The saved discovery does not match this response. Reload the saved design.");
     const bucket = replaceRecommendation(saved[field], option, evidence);
     if (verifiedFinalist(recommendationTarget(saved[field]), option.quantity, option.fingerprint, seats)) return saved[field];
     const mirror = "completed_by_fingerprint." + saved.current_fingerprint + "." + field;
     const match = { id: saved.recordId, status: "complete", current_fingerprint: saved.current_fingerprint, [field]: saved[field] };
-    const result = await entity.updateMany(match, { $set: { [field]: bucket, [mirror]: bucket } });
+    const result = await writePlacementCache(() => entity.updateMany(match, {
+      $set: { [field]: bucket, [mirror]: bucket },
+    }), "Stage 1 response");
     if (result?.updated === 1) return bucket;
   }
-  throw new Error("The saved recommendation changed while its response was being recovered.");
+  throw persistenceError(OUTCOME.ADMISSION_DENIED, "The saved recommendation changed during recovery. Reload the saved design.");
 }
 
 /**

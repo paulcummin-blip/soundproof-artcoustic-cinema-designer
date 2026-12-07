@@ -1,3 +1,4 @@
+import { getSharedReadContext, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 // useStage2PlacementOptimiser.js
 // React hook for explicit Stage 2 canonical placement evaluation.
 //
@@ -117,10 +118,9 @@ export function useStage2PlacementOptimiser({
 
   const [cacheRead, setCacheRead] = useState(null);
   const lastRead = useRef(null);
-  const scope = JSON.stringify([projectId, versionId]);
+  const accessContext = useSyncExternalStore(subscribeSharedProjects, getSharedReadContext, getSharedReadContext);
+  const scope = JSON.stringify([accessContext.generation, projectId, versionId]);
   const explicitReadRequest = recScope ? null : requestId;
-  const read = cacheRead?.scope === scope ? cacheRead.result : null;
-  const hydratedState = read?.cache || null;
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
 
   // Compute P14 target from splConfig
@@ -229,29 +229,33 @@ export function useStage2PlacementOptimiser({
     return base;
   }, [stage1Fingerprint, stage1Finalists, selectedSubModel, p14Target, subwooferBottomHeightM, resolvedAmplifierPowerPerSubW, scopeQuantity, recScope]);
 
-  const previous = lastRead.current;
+  const readScope = JSON.stringify([scope, fingerprint, placementFingerprint]);
+  const read = cacheRead?.scope === readScope ? cacheRead.result : null;
+  const hydratedState = read?.cache || null;
+  const previous = lastRead.current?.scope === readScope ? lastRead.current : null;
   const previousEvidence = classifyStage2Evidence(previous?.result, fingerprint, placementFingerprint);
   const retryUnavailable = !!explicitReadRequest && explicitReadRequest !== previous?.request
     && (previousEvidence === "unavailable" || previousEvidence === "denied");
   // Retry an unavailable read when the designer explicitly starts another request.
   useEffect(() => {
-    if (previous?.scope === scope && !retryUnavailable) return undefined;
+    if ((previous && !retryUnavailable) || (!fingerprint && !placementFingerprint && projectId && projectId !== "free")) return undefined;
 
     let cancelled = false;
     setCacheRead(null);
     const load = !projectId || projectId === "free"
       ? Promise.resolve({ status: "missing", cache: null })
-      : readStage2PlacementCache(projectId, versionId);
+      : readStage2PlacementCache(projectId, versionId, { fingerprint, placementFingerprint });
     load.then((result) => {
-      if (cancelled) return;
-      lastRead.current = { scope, request: explicitReadRequest, result };
-      setCacheRead({ scope, result });
+      if (cancelled || getSharedReadContext() !== accessContext) return;
+      lastRead.current = { scope: readScope, request: explicitReadRequest, result };
+      setCacheRead({ scope: readScope, result });
     });
     return () => { cancelled = true; };
-  }, [projectId, versionId, scope, explicitReadRequest, retryUnavailable]);
+  }, [projectId, versionId, accessContext, readScope, fingerprint, placementFingerprint, explicitReadRequest, retryUnavailable]);
 
   const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
   const hydrationDone = !!read && !retryUnavailable;
+  const waitingForStage1Identity = !fingerprint && !placementFingerprint && !stage1EvidenceMatches;
   const evidenceBlocked = evidenceStatus === "unavailable" || evidenceStatus === "denied";
   const verifiedInMemory = evidenceStatus !== "denied" && !!fingerprint
     && state.status === "complete" && state.fingerprint === fingerprint;
@@ -305,7 +309,7 @@ export function useStage2PlacementOptimiser({
   // Schedule / cancel for the explicit request. No 8/8 gate — the selected
   // P14 target is the only target evaluated for this requested layout search.
   useEffect(() => {
-    if (!hydrationDone) return;
+    if (!hydrationDone && !waitingForStage1Identity) return;
 
     // Recommendation gate: when the recommendation UI is not active, cancel
     // any pending/active evaluation and stay idle. This eliminates speculative
@@ -444,16 +448,16 @@ export function useStage2PlacementOptimiser({
       delay: STAGE2_START_DELAY_MS,
       ownerRequestId: requestId,
     });
-  }, [fingerprint, placementFingerprint, confirmationFingerprint, projectId, versionId, hydrationDone, currentQuantity, enabled, requestId, isInteracting, resolvedAmplifierPowerPerSubW, recScope, stage1State?.status, stage1State?.ownerRequestId, stage1State?.fingerprint, expectedStage1Fingerprint, stage1EvidenceMatches, evidenceStatus, evidenceBlocked]);
+  }, [fingerprint, placementFingerprint, confirmationFingerprint, projectId, versionId, hydrationDone, currentQuantity, enabled, requestId, isInteracting, waitingForStage1Identity, resolvedAmplifierPowerPerSubW, recScope, stage1State?.status, stage1State?.ownerRequestId, stage1State?.fingerprint, expectedStage1Fingerprint, stage1EvidenceMatches, evidenceStatus, evidenceBlocked]);
 
   useEffect(() => {
-    if (!hydrationDone || !enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
+    if ((!hydrationDone && !waitingForStage1Identity) || !enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
     return watchStage1Prerequisite(projectId, versionId, {
       ownerRequestId: String(requestId),
       expectedFingerprint: expectedStage1Fingerprint,
       readStage1: () => getStage1State(projectId, versionId),
     });
-  }, [hydrationDone, enabled, requestId, expectedStage1Fingerprint, stage1EvidenceMatches, projectId, versionId]);
+  }, [hydrationDone, waitingForStage1Identity, enabled, requestId, expectedStage1Fingerprint, stage1EvidenceMatches, projectId, versionId]);
 
   // Expose the COMPUTED fingerprint (derived from current inputs via useMemo
   // above) alongside the STORED store state. The stored `state.fingerprint` is

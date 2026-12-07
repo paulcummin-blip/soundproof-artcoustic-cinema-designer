@@ -249,8 +249,8 @@ describe("3 · a failed plan save is still a terminal failure", () => {
     const helper = hook.indexOf("const saveRunFailure = (reason, extra = {}) => {");
     assert.ok(helper > -1, "every fresh run writes a durable terminal record");
     const block = hook.slice(helper, helper + 1600);
-    assert.ok(block.includes("failure: extra.planSaveFailed"));
-    assert.ok(block.includes("status: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED"));
+    assert.ok(block.includes("failure: extra.persistenceFailure"));
+    assert.ok(block.includes("...extra.persistenceFailure"));
     assert.ok(block.includes("setOptimiserPlanAuthority(projectId, versionId, evidence)"));
   });
 });
@@ -268,6 +268,18 @@ describe("4 · live state and hydrated state are ONE authority", () => {
       ADI_OPTIMISER_JOURNEY_STATE.PUBLICATION_FAILED,
       "a reload states the failure that was actually reached, never a different result",
     );
+  });
+
+  it("retains each persistence phase when an ADI record is restored", () => {
+    for (const status of [
+      OPTIMISER_FAILURE_STATUS.PLAN_VERIFICATION_UNAVAILABLE,
+      OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED,
+      OPTIMISER_FAILURE_STATUS.PLAN_OUTCOME_UNVERIFIED,
+      OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
+    ]) {
+      const plan = { ...PLAN_SAVE_FAILURE_PLAN, failure: { ...PLAN_SAVE_FAILURE_PLAN.failure, status, category: status } };
+      assert.equal(planViewOf(serializeOptimiserPlan(plan)).failure.status, status);
+    }
   });
 
   it("restores the same normal result, with the secondary publication beside it", () => {

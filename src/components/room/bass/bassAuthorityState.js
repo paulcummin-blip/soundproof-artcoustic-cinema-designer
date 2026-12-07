@@ -332,8 +332,11 @@ export function resolveBassAuthorityState({
       return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
     }
     if (attemptStatus === ATTEMPT.FAILED) {
-      if (matchingAttempt.failureKind === OUTCOME.VERIFICATION_UNAVAILABLE && !matchingAttempt.publicationOnly) {
-        return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
+      if (matchingAttempt.failureKind === OUTCOME.VERIFICATION_UNAVAILABLE) {
+        return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+          label: "Engineering verification unavailable",
+          message: "The saved engineering evidence could not be verified.",
+          actionLabel: "Retry verification", retryPublicationOnly: true, attention: true };
       }
       const blocked = matchingAttempt.failureKind === OUTCOME.ADMISSION_DENIED;
       const confirmed = matchingAttempt.failureKind === OUTCOME.FAILED && matchingAttempt.publicationRequestSent;
@@ -355,7 +358,11 @@ export function resolveBassAuthorityState({
         ? { ...withCopy(BASS_AUTHORITY_STATE.UPDATE_REQUIRED), message: bassNote }
         : withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED);
     }
-    if (durableWrite?.readStatus === "unavailable") return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
+    if (durable?.readState === "failed" || durableWrite?.readStatus === "unavailable") {
+      return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+        label: "Engineering verification unavailable",
+        actionLabel: "Retry verification", retryPublicationOnly: true, attention: true };
+    }
     // CANCELLED, or no matching attempt yet: the publication has not
     // acknowledged the saved result. When the engineering preflight reports
     // not_ready, no save is active and the design is not eligible — this is

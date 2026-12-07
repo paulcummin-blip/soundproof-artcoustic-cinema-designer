@@ -109,7 +109,7 @@ function confirmationReceiptIds(quantitySnapshot) {
  * receipt is a coverage gap — the saved result is incomplete under the current
  * policy.
  *
- * @param {object} hydrated — hydrated Stage 2 cache (from hydrateStage2PlacementCache)
+ * @param {object} hydrated — hydrated Stage 2 cache (from readStage2PlacementCache)
  * @returns {{ complete: boolean, gaps: Record<number, {qty:number, missingFinalistId:string, familyId:string}> }}
  *   complete = true when no coverage gaps exist (or none can be determined
  *   because raw_transfers is absent).

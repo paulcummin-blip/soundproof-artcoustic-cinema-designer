@@ -10,6 +10,7 @@
 
 import { base44 } from "@/api/base44Client";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
+import { getSharedReadContext } from "@/components/state/sharedProjectStore";
 import { getEditingControlState } from "@/components/state/editingControlStore";
 
 // SHARE-02Q4A: a controlled project admits one engineering write at a time, so a
@@ -44,16 +45,50 @@ async function invoke(entity, op, projectId, versionId, extra) {
     entity, op, project_id: String(projectId), version_id: String(versionId), ...extra,
     ...(holding ? { editing_session: ec.session, editing_fence: ec.fence } : {}),
   });
-  return res?.data ?? res;
+  const data = res?.data ?? res;
+  if (WRITE_OPS.has(op) && data?.editing_settled === false) {
+    throw Object.assign(new Error("Engineering write settlement could not be verified."), { code: "WRITE_UNVERIFIED" });
+  }
+  return data;
 }
 
-/**
- * ADI-STORAGE-01: restore the complete accepted evidence file of one eligible cache
- * record through the authorised server operation (owner or active collaborator).
- * The server re-verifies binding and digest; the file URI never reaches the browser.
- */
-export async function readEngineeringEvidence(entity, projectId, versionId, recordId) {
-  return invoke(entity, "read_evidence", projectId, versionId, { id: recordId });
+const pendingEvidenceReads = new Map();
+
+// Join only in-flight reads under the same authenticated browser context and
+// request authority. The server authorises every new request independently.
+function readEngineeringOnce(entity, op, projectId, versionId, extra) {
+  const context = getSharedReadContext();
+  const requestAuthority = () => {
+    const control = getEditingControlState();
+    const holding = control.status === "editing" && String(control.projectId) === String(projectId);
+    return JSON.stringify([getSaveMode(projectId, control), holding ? [control.session, control.fence] : null]);
+  };
+  const authority = requestAuthority();
+  const key = JSON.stringify([context, authority, projectId, versionId, entity, op, extra]);
+  const existing = context.identity && pendingEvidenceReads.get(key);
+  if (existing) return existing;
+  const pending = invoke(entity, op, projectId, versionId, extra).then(result => {
+    if (getSharedReadContext() !== context || requestAuthority() !== authority) {
+      throw new Error("The evidence access context changed.");
+    }
+    return result;
+  }).finally(() => {
+    if (pendingEvidenceReads.get(key) === pending) pendingEvidenceReads.delete(key);
+  });
+  if (context.identity) pendingEvidenceReads.set(key, pending);
+  return pending;
+}
+
+export function readStage2Candidates(projectId, versionId, fields) {
+  return readEngineeringOnce("Stage2PlacementCache", "filter", projectId, versionId, {
+    sort: "-updated_date", limit: 5, fields, candidate_metadata: true,
+  });
+}
+
+export function readStage2Candidate(projectId, versionId, id, revision) {
+  return readEngineeringOnce("Stage2PlacementCache", "read_evidence", projectId, versionId, {
+    id, include_record: true, expected_revision: revision,
+  });
 }
 
 function sharedEntity(entity, projectId, defaultVersionId) {
@@ -65,7 +100,9 @@ function sharedEntity(entity, projectId, defaultVersionId) {
       const sort = options ? options.sort : sortOrOptions;
       const max = options ? options.limit : limit;
       const projection = options ? options.fields : fields;
-      const data = await call(entity, "filter", projectId, scopeOf(query), {
+      const read = entity === "Stage1PlacementCache" && Number(max) === 5 && sort === "-updated_date"
+        ? readEngineeringOnce : call;
+      const data = await read(entity, "filter", projectId, scopeOf(query), {
         query, sort, limit: max, ...(Array.isArray(projection) ? { fields: projection } : {}),
       });
       if (!Array.isArray(data?.records)) throw new Error("Engineering evidence response could not be verified.");

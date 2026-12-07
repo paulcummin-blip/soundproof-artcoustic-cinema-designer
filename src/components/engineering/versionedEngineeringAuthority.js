@@ -24,6 +24,7 @@
 
 import { invalidateProjectVersionRead, invalidateProjectAnalysisCacheRead } from '@/components/state/projectReadCache';
 import { isExplicitNotApplicable } from '../../../shared/assessmentTerminal.js';
+import { getSharedReadContext, isSharedProject } from '@/components/state/sharedProjectStore';
 import { base44 } from '@/api/base44Client';
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
 import {
@@ -59,6 +60,7 @@ export function isAuthorityAvailable(state) {
 }
 
 const durablePublicationReads = new Map();
+let publicationReadContext = null;
 const pendingPublicationReads = new Set();
 const publicationReaders = new Map();
 let durablePublicationReadCount = 0;
@@ -98,7 +100,16 @@ export function fetchDurablePublication(
     });
   }
 
-  const key = publicationReadKey(projectId, versionId, engineeringFingerprint);
+  const scoped = isSharedProject(projectId);
+  const context = getSharedReadContext();
+  if (publicationReadContext?.identity !== context.identity) durablePublicationReads.clear();
+  if (publicationReadContext !== context) {
+    for (const key of durablePublicationReads.keys()) {
+      if (key.startsWith("shared::")) durablePublicationReads.delete(key);
+    }
+    publicationReadContext = context;
+  }
+  const key = (scoped ? "shared::" : "") + publicationReadKey(projectId, versionId, engineeringFingerprint);
   const existing = durablePublicationReads.get(key);
   if (existing && (!force || (joinPending && pendingPublicationReads.has(existing)))) return existing;
 
@@ -111,6 +122,10 @@ export function fetchDurablePublication(
         version_id: versionId,
         ...(engineeringFingerprint ? { engineering_fingerprint: engineeringFingerprint } : {}),
       });
+      const activeContext = getSharedReadContext();
+      if (context.identity !== activeContext.identity || (scoped && context !== activeContext)) {
+        throw new Error('The engineering evidence access context changed.');
+      }
       const data = response?.data || response || null;
       if (!data || data.error) {
         throw new Error(data?.message || data?.error || 'Saved engineering results could not be read.');
@@ -146,7 +161,9 @@ export function fetchDurablePublication(
 }
 
 export function invalidateDurablePublicationRead(projectId, versionId, engineeringFingerprint = null) {
-  durablePublicationReads.delete(publicationReadKey(projectId, versionId, engineeringFingerprint));
+  const key = publicationReadKey(projectId, versionId, engineeringFingerprint);
+  durablePublicationReads.delete(key);
+  durablePublicationReads.delete("shared::" + key);
 }
 export function subscribeDurablePublication(projectId, versionId, listener) {
   const key = publicationReadKey(projectId, versionId);

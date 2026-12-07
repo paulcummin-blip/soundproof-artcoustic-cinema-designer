@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME } from "../persistenceOutcome.js";
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
 import { isPlanPersistenceFailure, planPersistenceTitle } from "../optimiserPlan/optimiserPlanConstants.js";
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
@@ -114,7 +115,7 @@ import {
   runTimingAt,
 } from "@/components/room/bass/optimiserPlan/optimiserRunTimings.js";
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
-import { OPTIMISER_FAILURE_STATUS, OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
+import { OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { waitForOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
 import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
@@ -657,15 +658,6 @@ export default function OptimiseAndCalculate({
         },
         baselineParity: extra.baselineParity || null,
         failureReason: reason,
-        failure: extra.planSaveFailed ? {
-          status: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-          category: OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED,
-          message: reason,
-          publicationError: null,
-          attempts: null,
-          at: new Date().toISOString(),
-          runId: activeRun.runId,
-        } : null,
         runIdentity: activeRun,
       });
       if (evidence) {
@@ -1096,9 +1088,8 @@ export default function OptimiseAndCalculate({
       // The plan is in the in-memory authority; the autosave queue writes it to
       // ProjectVersion.design_state.optimiser_plan and acknowledges it. The run
       // is NOT terminal — and auto-apply / publication do NOT proceed — until the
-      // exact runId is acknowledged from the version writer. A timeout means the
-      // save failed: the completed evidence is preserved with a SAVE FAILED
-      // marker, the run is reported as failed, and the design is not changed.
+      // exact runId is acknowledged from the version writer. The completed
+      // evidence is retained if verification, admission or acknowledgement stops.
       try {
         // The plan is in the in-memory authority; the existing autosave writer
         // persists it into ProjectVersion.design_state and acknowledges the
@@ -1109,7 +1100,7 @@ export default function OptimiseAndCalculate({
         trace.planSave = "acknowledged";
       } catch (saveAckError) {
         const failure = completedPlanFailure(saveAckError);
-        trace.planSave = "failed";
+        trace.planSave = failure.status;
         recordIssue("plan-save", failure.message, failure.status);
         const saveFailReason = failure.message;
         const existingCompleted = getOptimiserPlanAuthority(projectId, versionId);
@@ -1128,9 +1119,8 @@ export default function OptimiseAndCalculate({
         runTerminalStatus = "failed";
         trace.terminalOutcome = "failed";
         logRunHistory({
-          terminalStatus: "failed",
+          terminalStatus: failure.status,
           publicationStatus: "not_attempted",
-          publicationError: saveFailReason,
         }).catch(() => null);
         setWorkflowError(projectId, versionId,
           "The completed ADI result has been retained. " + saveFailReason, "plan-save", failure.status);
@@ -1186,9 +1176,16 @@ export default function OptimiseAndCalculate({
           if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
         } catch (error) {
           const failure = completedPlanFailure(error);
+          const retained = getOptimiserPlanAuthority(projectId, versionId);
+          if (retained?.run?.runId === activeRun.runId) {
+            setOptimiserPlanAuthority(projectId, versionId, {
+              ...retained,
+              failure: { ...failure, at: new Date().toISOString(), runId: activeRun.runId },
+            });
+          }
           setWorkflowError(projectId, versionId, failure.message, "plan-save", failure.status);
           lastErrorPhaseRef.current = "plan-save";
-          logRunHistory({terminalStatus: "failed", publicationStatus: "not_attempted", publicationError: error.message}).catch(() => null);
+          logRunHistory({ terminalStatus: failure.status, publicationStatus: "not_attempted" }).catch(() => null);
           return;
         }
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
@@ -1334,13 +1331,12 @@ export default function OptimiseAndCalculate({
       const originalError = completed?.failure?.message || workflowState.error;
       try {
         if (!completed?.run?.runId || sharedRef.current?.cacheKey !== completed.designFingerprint) {
-          throw new Error("The completed plan belongs to a different design. Restore that design before retrying its save.");
+          throw Object.assign(new Error("The completed plan belongs to a different design. Restore that design before retrying its save."),
+            { persistenceOutcome: OUTCOME.ADMISSION_DENIED });
         }
-        const recovered = {
-          ...completed, failure:null,
-          saveRecovery:{originalError, recoveredAt:new Date().toISOString(), runId:completed.run.runId},
-          terminalTrace:completed.terminalTrace ? {...completed.terminalTrace, planSave:"acknowledged"} : null,
-        };
+        // Reconcile the exact payload originally sent. Adding recovery
+        // metadata before readback would turn a landed save into another write.
+        const recovered = { ...completed, failure: null };
         setOptimiserPlanAuthority(projectId, versionId, recovered);
         await waitForOptimiserPlanSave(projectId, versionId, completed.run.runId);
         if (sharedRef.current?.cacheKey !== completed.designFingerprint) throw new Error("The design changed during save recovery.");
@@ -1764,8 +1760,7 @@ export default function OptimiseAndCalculate({
             className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save"
-              && workflowState.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED ? "Save ADI Result" : "Retry"}
+            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : "Retry"}
           </button>
         </div>
       )}

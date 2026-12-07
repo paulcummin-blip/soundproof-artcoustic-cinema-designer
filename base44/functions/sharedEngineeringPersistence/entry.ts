@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
-import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
+import { readSharePilotConfiguration } from '../../shared/pilotShareFlag.js';
 import { parseEditingFlag } from '../../shared/sharedEngineeringPublication.js';
 import { performSharedEngineeringOperation } from '../../shared/sharedEngineeringPersistence.js';
 
@@ -49,12 +49,14 @@ export default async function(req) {
         return new Uint8Array(await res.arrayBuffer());
       },
     };
+    const sharePilot = await readSharePilotConfiguration(service.entities);
     const result = await performSharedEngineeringOperation(service.entities, {
       session: sessionUser,
       body,
       storage,
       sharedEditingEnabled: parseEditingFlag(Deno.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')),
-      sharePilotEnabled: await readSharePilotEnabled(service.entities),
+      sharePilotEnabled: sharePilot.status === 'enabled',
+      sharePilotUnavailable: sharePilot.status === 'unavailable',
       ownerAccountId: String(access?.user?.account_id || '').trim(),
       isMasterAdmin: access?.isMasterAdmin === true,
     });

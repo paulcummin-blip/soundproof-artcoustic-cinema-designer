@@ -11,11 +11,12 @@
 // via beginDesignHydration / completeDesignHydration / failDesignHydration.
 
 import React, { useEffect, useLayoutEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { readProjectRecord } from "@/components/state/projectReadCache";
+import { readProjectRecord, clearProjectRecordReads } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useAuth } from "@/lib/AuthContext";
-import { resetSharedListLoaded, resetGrantActive } from "@/components/state/sharedProjectStore";
+import { resetSharedListLoaded, resetGrantActive, setSharedReadContext, isSharedProject } from "@/components/state/sharedProjectStore";
 import { resetProjectEditingStatus } from "@/components/state/projectEditingStatusStore";
 import { clearEditingControl } from "@/components/state/editingControlStore";
 import { resetPilotRequests } from "@/components/state/pilotRequestCoordination";
@@ -31,6 +32,8 @@ import {
 export default function ProjectHydrationProvider({ children }) {
   const activeProjectId = useActiveProjectId();
   const { user } = useAuth();
+  const location = useLocation();
+  const navigation = JSON.stringify([location.key, location.pathname, location.search]);
 
   // CHECK #2: Clear the shared-project context when the authenticated user
   // changes (account switch, sign-out, or re-login as a different identity).
@@ -45,13 +48,19 @@ export default function ProjectHydrationProvider({ children }) {
       identityRef.current = identity;
       resetPilotRequests();
       resetSharedListLoaded();
+      clearProjectRecordReads();
+      resetProjectHydration();
       resetGrantActive();
       resetProjectEditingStatus();
       clearEditingControl();
     }
-  }, [identity]);
+    setSharedReadContext(identity, navigation);
+  }, [identity, navigation]);
 
+  const isShared = !!activeProjectId && isSharedProject(activeProjectId);
+  const sharedNavigation = isShared && !/^\/Projects\/?$/i.test(location.pathname) ? navigation : null;
   useEffect(() => {
+    if (isShared && !sharedNavigation) return undefined;
     if (!activeProjectId) {
       resetProjectHydration();
       return undefined;
@@ -62,9 +71,7 @@ export default function ProjectHydrationProvider({ children }) {
 
     (async () => {
       try {
-        // forceSharedRefresh: a shared project is always revalidated server-side
-        // on open, so a revoked grant cannot be bypassed by a stale cache entry.
-        const project = await readProjectRecord(activeProjectId, { forceSharedRefresh: true });
+        const project = await readProjectRecord(activeProjectId);
         if (cancelled) return;
         if (!project) {
           markIdentityMissing(activeProjectId);
@@ -114,7 +121,7 @@ export default function ProjectHydrationProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [activeProjectId]);
+  }, [activeProjectId, identity, isShared, sharedNavigation]);
 
   return children;
 }

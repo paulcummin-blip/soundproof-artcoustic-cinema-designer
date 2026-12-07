@@ -9,7 +9,7 @@ import { useBassAnalysisContract } from "./useBassAnalysisContract";
 import { BassResultsProvider, createBassResultsScope } from "./bassResultsStore";
 import { buildBassResultCacheKey } from "./bassResultAuthority";
 import { BASS_OPTIMISER_VERSIONS, bassOptimiserVersionSignature } from "./bassOptimiserWorkerProtocol";
-import { BASS_AUTHORITY_STATUS, markBassAuthorityBlocked, markBassAuthorityFailed, markBassAuthorityStale, markBassAuthorityUpdating, publishCompletedBassContract, publishCachedCompactBassContract, publishCachedLimitedBassContract, syncPersistentBassAuthority, syncCachedCompactBassAuthority, useCompletedBassAuthority, hasAuthoritativeResult, isAuthoritativeBassContract, isStructurallyCompleteBassContract, getCompletedBassContract, bassContractMatchesRequestedP14 } from "./completedBassResultStore";
+import { BASS_AUTHORITY_STATUS, markBassAuthorityBlocked, markBassAuthorityFailed, markBassAuthorityStale, markBassAuthorityUpdating, publishCompletedBassContract, publishCachedCompactBassContract, publishCachedLimitedBassContract, syncPersistentBassAuthority, useCompletedBassAuthority, hasAuthoritativeResult, isAuthoritativeBassContract, isStructurallyCompleteBassContract, getCompletedBassContract, bassContractMatchesRequestedP14 } from "./completedBassResultStore";
 import { resolveBassLifecycleState, BASS_LIFECYCLE_STATE, BASS_LIFECYCLE_COPY, BASS_COLD_RELOAD_RECOVERY_COPY } from "./bassCalculationLifecycle";
 import { useOptimiseWorkflowState } from "./optimiseWorkflow/optimiseWorkflowStore";
 import { createDiagToken, recordDiagStage } from "./bassDiagTokenTrace";
@@ -634,6 +634,9 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     && sources.length > 0
     && seatingPositions.length > 0;
 
+  const lastSettledBassInput = useRef(null);
+  const changedBassInput = useRef(null);
+
   // Observe identity only. This path deliberately has no worker start and no
   // debounce: a design change can cancel/invalidate work, but never schedules
   // an authoritative replacement.
@@ -675,6 +678,14 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     // only when its dependencies change), which also silently disabled genuine
     // stale-marking after a real design change.
     const identityDecisionEligible = isProjectHydrationReady && identityInputsReady;
+    const previousInput = lastSettledBassInput.current;
+    const engineeringInputChanged = previousInput?.projectId === scopeId && previousInput?.versionId === versionId
+      && (previousInput.baseDesignFingerprint !== baseDesignFingerprint || previousInput.cacheKey !== cacheKey);
+    if (identityDecisionEligible && bassAuthorityHydrationSettled && baseDesignFingerprint && cacheKey) {
+      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey };
+      if (engineeringInputChanged) changedBassInput.current = lastSettledBassInput.current;
+      else if (previousInput?.projectId !== scopeId || previousInput?.versionId !== versionId) changedBassInput.current = null;
+    }
     const observedBaseDesign = completedBassAuthority?.contract?.fingerprints?.baseDesign || null;
     const physicalDesignChanged = identityDecisionEligible
       && bassAuthorityHydrationSettled
@@ -685,7 +696,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
           && completedBassAuthority.currentFingerprint !== cacheKey));
     if (physicalDesignChanged) {
       if (completedBassAuthority.contract) {
-        markBassAuthorityStale(scopeId, versionId, cacheKey);
+        markBassAuthorityStale(scopeId, versionId, cacheKey, { persist: engineeringInputChanged });
       } else {
         markBassAuthorityUpdating(scopeId, versionId, null);
       }
@@ -704,7 +715,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
         // this path persists a fingerprint just like the stale path.
         if (identityDecisionEligible) {
           setColdReloadRecovered(true);
-          markBassAuthorityStale(scopeId, versionId, cacheKey);
+          markBassAuthorityStale(scopeId, versionId, cacheKey, { persist: false });
         }
       } else {
         setColdReloadRecovered(true);
@@ -1286,7 +1297,11 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // expected full result fingerprint. requested = the selected P14 target
       // identity. publishCachedCompactBassContract rejects any contract that
       // doesn't match both, or lacks the graph payload, or isn't AUTHORITATIVE.
-      const cachePublished = publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested);
+      const changed = changedBassInput.current;
+      const persist = manualRequestMatchesCurrent || (changed?.projectId === scopeId
+        && changed?.versionId === versionId && changed?.cacheKey === cacheKey);
+      const cachePublished = publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested, { persist });
+      if (cachePublished && persist) changedBassInput.current = null;
       if (cachePublished) {
         captureBassIdentity({
           projectId: scopeId,
@@ -1396,7 +1411,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
               publishedAuthorityBaseDesignFingerprint: completedBassAuthority?.contract?.fingerprints?.baseDesign || null,
             });
             if (!protectsPublishedAuthority) {
-              setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, restoredContract, { immediate: true });
+              setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, restoredContract, { persist: false });
             }
           }
         }

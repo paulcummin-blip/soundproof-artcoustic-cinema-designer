@@ -16,7 +16,14 @@ const { outputFiles } = await build({
     export { encodeEvidence, sha256Hex, base64ToBytes } from "@/components/room/bass/stage2/stage2EvidenceCodec";
     export { resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
     export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
-    export { hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
+    export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord } from "@/components/state/sharedProjectStore";
+    export { readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
+    export { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
+    export { saveCompletedPlan, completedPlanFailure } from "@/components/room/bass/optimiserPlan/completedPlanSave";
+    export { syncStage1PlacementCache } from "@/components/room/bass/stage1/stage1PlacementPersistence";
+    export { syncStage2PlacementCache } from "@/components/room/bass/stage2/stage2PlacementPersistence";
+    export { setTargetCacheEntry, flushTargetCachePersistence, getPersistenceFailure } from "@/components/room/bass/p14TargetCache";
+    export { publishCachedCompactBassContract, settleCompletedBassPersistence, reconcileBassAuthorityWithPersisted, hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
     export { readBassReconciliationStatus } from "@/components/room/bass/bassReconciliationStatus";
     export { readProjectAnalysisCacheRecord } from "@/components/state/projectReadCache";
     export { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
@@ -51,10 +58,10 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
     requests.push(request.op);
     if (request.op === "filter") {
       if (mode === "list-failure") throw rateLimit(500);
-      return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)] } };
+      return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)], selection_incomplete: false } };
     }
     if (request.op === "read_evidence") {
-      if (mode === "recovered") return { data: { ...encoded, placement_fingerprint: accepted.placement_fingerprint } };
+      if (mode === "recovered") return { data: { ...encoded, placement_fingerprint: accepted.placement_fingerprint, record: accepted } };
       if (mode === "denied") throw Object.assign(new Error("Forbidden"), { status: 403 });
       throw rateLimit(mode === "wrapped-throttle" ? 500 : 429);
     }
@@ -92,7 +99,7 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   encoded = { encoding: "gzip+base64", payload, sha256: await fixture.sha256Hex(fixture.base64ToBytes(payload)),
     raw_bytes: Buffer.byteLength(JSON.stringify(rawEvidence)), entry_count: 1 };
   accepted = {
-    id: "accepted", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
+    id: "accepted", project_id: projectId, version_id: versionId, updated_date: "2026-12-07T10:00:00Z", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
     stage2_cache_version: fixture.STAGE2_CACHE_VERSION, stage2_ranking_version: fixture.STAGE2_RANKING_VERSION,
     stage2_canonical_version: fixture.STAGE2_CANONICAL_VERSION,
     cache_op_id: "settled", cache_accepted_op_id: "settled", raw_transfers_ref: { sha256: encoded.sha256 },
@@ -154,9 +161,9 @@ test("a Stage 1 lookup failure does not start placement work", async () => {
 });
 
 test("bass hydration retains the exact verified contract and does not label a failed read a failed write", async () => {
-  let unavailable = false, writes = 0;
+  let unavailable = false, writes = 0, reads = 0;
   const fixture = app({ entities: { ProjectAnalysisCache: {
-    filter: async () => { if (unavailable) throw rateLimit(500); return [row]; },
+    filter: async () => { reads++; if (unavailable) throw rateLimit(500); return [row]; },
     create: async () => { writes++; }, update: async () => { writes++; },
   }}});
   const fingerprint = "bass:fixture";
@@ -168,7 +175,7 @@ test("bass hydration retains the exact verified contract and does not label a fa
     selectedCandidate: { id: "candidate", achievedP18FrequencyHz: 20, perSeatP20Results: [{ seatId: "seat", variationDbRaw: 1, level: 4 }] },
     productAnalysis: { parameters: { p18: { value: 20 }, p19: { status: "complete", value: 1, level: 4 }, p20: { status: "complete", value: 1, level: 4 } } },
     provenance: { realSeatCount: 1, primarySeatIds: ["seat"] },
-    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }], referenceEq: [{ frequency: 20, spl: 100 }], correctionCurve: [] },
+    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }], referenceEq: [{ frequency: 20, spl: 100 }], canonicalTargetCurve: [{ frequency: 20, spl: 100 }], correctionCurve: [] },
     assessmentEnvelope: { achievedP18FrequencyHz: 20, assessmentStartHz: 20, assessmentEndHz: 120, p19TargetIdentity: "house-curve-target" },
     metricPublication: { canonicalMetricPublicationValid: true },
   };
@@ -178,6 +185,10 @@ test("bass hydration retains the exact verified contract and does not label a fa
     metric_schema_version: fixture.RP22_BASS_METRIC_SCHEMA_VERSION, completed_by_fingerprint: { [fingerprint]: contract } };
   const first = await fixture.hydrateCompletedBassAuthority("p", "v");
   assert.equal(first.authoritative, true);
+  assert.equal(fixture.publishCachedCompactBassContract("p", "v", first.contract, fingerprint), true);
+  await fixture.settleCompletedBassPersistence("p", "v");
+  assert.equal(reads, 1, "passive completed-bass restore makes no save preflight");
+  assert.equal(writes, 0);
   unavailable = true;
   const held = await fixture.hydrateCompletedBassAuthority("p", "v", { force: true });
   assert.equal(held.contract, first.contract);
@@ -189,6 +200,14 @@ test("bass hydration retains the exact verified contract and does not label a fa
   assert.equal(retry.persisted, false);
   assert.notEqual(fixture.readBassReconciliationStatus("p", "v").writeSucceeded, false);
   assert.equal(fixture.resolveBassAuthorityState({ completedBassAuthority: held, durableWrite: observation }).code, "read_unavailable");
+  assert.equal(fixture.setTargetCacheEntry("p", "v", "design-a", "minimum-L2", contract, { persist: false }), true);
+  const beforePassiveBank = reads;
+  await fixture.flushTargetCachePersistence("p", "v");
+  assert.equal(reads, beforePassiveBank);
+  assert.equal(fixture.setTargetCacheEntry("p", "v", "design-a", "minimum-L2", contract, { immediate: true }), true);
+  await fixture.flushTargetCachePersistence("p", "v");
+  assert.equal(fixture.getPersistenceFailure("p", "v").outcome, "verification_unavailable");
+  assert.equal(writes, 0);
   unavailable = false;
   assert.equal((await fixture.readProjectAnalysisCacheRecord("p", "v")).id, "cache", "the failed lookup does not poison the next read");
   await fixture.syncCachedCompactBassAuthority("p", "v", first.contract);
@@ -203,4 +222,141 @@ test("calculated graph mode hides the room-preview legend while retaining the ro
   assert.deepEqual(resolveBassResponseDisplay({
     calculatedAvailable: false, curveDisplayMode: "calculated", roomPreviewActive: true,
   }), { effectiveCurveMode: "room", showPreviewLegend: true });
+});
+
+
+test("parallel private readers join one operation and a changed account starts a new request", async () => {
+  const calls = [];
+  const fixture = app({ functions: { invoke: (_name, request) => new Promise(resolve => calls.push({ request, resolve })) } });
+  fixture.setSharedReadContext("account-a", "open-1");
+  const one = fixture.readStage2Candidates("project", "version", ["id"]);
+  const two = fixture.readStage2Candidates("project", "version", ["id"]);
+  assert.equal(one, two);
+  const privateOne = fixture.readStage2Candidate("project", "version", "candidate", "revision");
+  const privateTwo = fixture.readStage2Candidate("project", "version", "candidate", "revision");
+  assert.equal(privateOne, privateTwo);
+  assert.equal(calls.length, 2);
+  const staleReads = Promise.allSettled([one, privateOne]);
+  fixture.setSharedReadContext("account-b", "open-1");
+  const otherAccount = fixture.readStage2Candidate("project", "version", "candidate", "revision");
+  const otherVersion = fixture.readStage2Candidate("project", "version-2", "candidate", "revision");
+  assert.equal(calls.length, 4);
+  calls.forEach(({ resolve }, index) => resolve({ data: index }));
+  assert.deepEqual((await staleReads).map(result => result.status), ["rejected", "rejected"]);
+  assert.deepEqual(await Promise.all([otherAccount, otherVersion]), [2, 3]);
+});
+
+test("passive shared readers reuse one snapshot while before-edit and new opens read fresh", async () => {
+  const projectId = "shared-project";
+  let reads = 0;
+  const fixture = app({ functions: { invoke: async (_name, payload) => {
+    reads++;
+    const id = payload.version_id || "version";
+    return { data: {
+      project: { id: projectId, active_version_id: "version" },
+      version: { id, project_id: projectId, design_state: { saved: true } },
+    } };
+  }}});
+  fixture.setSharedReadContext("account-a", "open-1");
+  fixture.setSharedSummaries([{ id: projectId, active_version_id: "version", versions: [{ id: "version-2" }] }]);
+  const [first, passive] = await Promise.all([fixture.readProjectRecord(projectId), fixture.readProjectRecord(projectId)]);
+  assert.equal(first, passive);
+  assert.equal((await fixture.readProjectVersionRecord("version")).id, "version");
+  assert.equal(fixture.getSharedVersionRecord("version-2"), null);
+  await fixture.readProjectRecord(projectId);
+  assert.equal(reads, 1);
+  await fixture.readProjectRecord(projectId, { forceSharedRefresh: true });
+  assert.equal(reads, 2);
+  fixture.setSharedReadContext("account-a", "open-2");
+  await fixture.readProjectRecord(projectId);
+  assert.equal(reads, 3);
+  fixture.setSharedViewVersion(projectId, "version-2");
+  assert.equal((await fixture.readProjectRecord(projectId)).active_version_id, "version-2");
+  assert.equal(fixture.getSharedVersionRecord("version"), null);
+  fixture.setSharedReadContext("account-b", "open-2");
+  assert.equal(fixture.getSharedVersionRecord("version-2"), null);
+  await fixture.readProjectRecord(projectId);
+  assert.equal(reads, 5);
+});
+
+test("placement prerequisite failure cannot mutate; admission and uncertainty get different receipts", async () => {
+  let writes = 0, mode = "read-failed";
+  const transport = async (_name, request) => {
+    if (request.op === "filter") {
+      if (mode === "read-failed") throw rateLimit();
+      return { data: { records: [] } };
+    }
+    writes++;
+    if (mode === "blocked") throw Object.assign(new Error("expired"), { status: 403 });
+    if (mode === "uncertain") throw new Error("connection lost");
+    return { data: { record: { id: "saved" }, editing_settled: true } };
+  };
+  const fixture = app({ functions: { invoke: transport } });
+  for (const save of [fixture.syncStage1PlacementCache, fixture.syncStage2PlacementCache]) {
+    const start = writes;
+    mode = "read-failed";
+    await assert.rejects(save("p", "v", "fp", { one_sub_result: {} }), { persistenceOutcome: "verification_unavailable" });
+    assert.equal(writes, start);
+    mode = "blocked";
+    await assert.rejects(save("p", "v", "fp", { one_sub_result: {} }), { persistenceOutcome: "admission_denied" });
+    mode = "uncertain";
+    await assert.rejects(save("p", "v", "fp", { one_sub_result: {} }), { persistenceOutcome: "outcome_unverified" });
+    mode = "authorised";
+    assert.ok(await save("p", "v", "fp", { one_sub_result: {} }));
+    assert.equal(writes, start + 3);
+  }
+});
+
+test("ADI preserves the exact run across failed preflight, unknown write outcome and retry", async () => {
+  const fixture = app({});
+  const plan = { projectId: "p", versionId: "v", designFingerprint: "fp", run: { runId: "r" } };
+  let stored, reads = 0, writes = 0, unavailable = true, failReadback = false;
+  const save = () => fixture.saveCompletedPlan({
+    projectId: "p", versionId: "v", plan, current: () => true,
+    readVersion: async () => {
+      reads++;
+      if (unavailable || (failReadback && reads === 3)) throw rateLimit();
+      return { id: "v", project_id: "p", design_state: { optimiser_plan: stored } };
+    },
+    writePlan: async next => { writes++; stored = structuredClone(next); throw new Error("acknowledgement lost"); },
+  });
+  await assert.rejects(save(), { persistenceOutcome: "verification_unavailable" });
+  assert.equal(writes, 0);
+  unavailable = false;
+  failReadback = true;
+  await assert.rejects(save(), { persistenceOutcome: "outcome_unverified" });
+  assert.equal(writes, 1);
+  const recovered = await save();
+  assert.equal(recovered.reused, true);
+  assert.deepEqual(stored, plan);
+  assert.equal(writes, 1);
+});
+
+
+test("publication preflight, blocked admission, uncertain acknowledgement and confirmed failure are distinct", () => {
+  const fixture = app({});
+  const bassFingerprint = "bass:verified";
+  const engineeringFingerprint = "engineering:verified";
+  const inputs = {
+    projectId: "p", versionId: "v", engineeringFingerprint,
+    publicationBassFingerprint: bassFingerprint,
+    completedBassAuthority: {
+      authorityStatus: "AUTHORITATIVE", currentFingerprint: bassFingerprint,
+      contract: { job: { resultFingerprint: bassFingerprint } },
+    },
+  };
+  for (const [failureKind, publicationRequestSent, label] of [
+    ["verification_unavailable", false, "Engineering verification unavailable"],
+    ["admission_denied", false, "Engineering publication blocked"],
+    ["outcome_unverified", true, "Engineering publication unverified"],
+    ["persistence_failed", true, "Engineering publication failed"],
+  ]) {
+    assert.equal(fixture.resolveBassAuthorityState({
+      ...inputs,
+      publicationAttempt: { status: "failed", fingerprint: engineeringFingerprint, failureKind, publicationRequestSent },
+    }).label, label);
+  }
+  assert.equal(fixture.resolveBassAuthorityState({
+    ...inputs, durable: { readState: "failed" }, preflightReady: true,
+  }).label, "Engineering verification unavailable");
 });

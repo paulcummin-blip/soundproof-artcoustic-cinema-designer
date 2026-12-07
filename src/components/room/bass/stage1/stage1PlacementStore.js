@@ -287,7 +287,10 @@ export class Stage1PlacementController {
     try {
       const { syncStage1PlacementCache } = await import("./stage1PlacementPersistence");
       await syncStage1PlacementCache(projectId, versionId, fingerprint, results, null);
-    } catch { /* non-fatal */ }
+    } catch (error) {
+      // Persistence is diagnostic; keep the calculation in memory.
+      console.warn("Placement cache", error?.persistenceOutcome || "outcome_unverified", error?.message);
+    }
   }
 
   dispose() {

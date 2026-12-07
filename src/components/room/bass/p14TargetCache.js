@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError } from "./persistenceOutcome.js";
 import { withBassCacheWriteLock } from './bassCacheWriteLock';
 import { canonicalSavedValue } from './durableBassWrite';
 // p14TargetCache.js — Persistent P14 background target cache.
@@ -213,7 +214,7 @@ export function getTargetCacheProgress(projectId, versionId, baseDesignFingerpri
 /**
  * Store a compact contract for a target. Resets the cache if the design changed.
  */
-export function setTargetCacheEntry(projectId, versionId, baseDesignFingerprint, targetKey, compactContract, { deferPersistence = false, immediate = false } = {}) {
+export function setTargetCacheEntry(projectId, versionId, baseDesignFingerprint, targetKey, compactContract, { deferPersistence = false, immediate = false, persist = true } = {}) {
   if (!baseDesignFingerprint || !targetKey || !compactContract) return false;
   if (!isAuthoritativeBassContract(compactContract)) {
     // TEMPORARY DIAGNOSTIC — capture the exact rejection reason for failed
@@ -267,7 +268,7 @@ export function setTargetCacheEntry(projectId, versionId, baseDesignFingerprint,
   }
   cache.targets[targetKey] = compactContract;
   notify();
-  scheduleSync(projectId, versionId, { deferPersistence, immediate });
+  if (persist) scheduleSync(projectId, versionId, { deferPersistence, immediate });
   return true;
 }
 
@@ -515,9 +516,14 @@ export function flushTargetCachePersistence(projectId, versionId) {
         if (!Array.isArray(rows) || rows.length === 100) throw new Error('Target-cache records could not be completely read.');
         return rows;
       };
-      const record = (await read())[0] || null;
-      const project = await readProjectRecord(projectId);
-      if (!project) throw new Error('The owning project could not be verified.');
+      let record, project;
+      try {
+        record = (await read())[0] || null;
+        project = await readProjectRecord(projectId);
+        if (!project) throw new Error('The owning project could not be verified.');
+      } catch (error) {
+        throw verificationError('The saved P14 cache could not be checked. Retry verification.', error);
+      }
       const payload = {
         ...dbFilter,
         completed_cache_version: COMPLETED_BASS_CACHE_VERSION,
@@ -533,12 +539,21 @@ export function flushTargetCachePersistence(projectId, versionId) {
         let writeError = null;
         try {
           response = record?.id ? await entity.update(record.id, payload) : await entity.create(payload);
-          if (response?.error || response?.success === false) writeError = new Error(response?.message || 'Target cache save refused.');
+          if (response?.error || response?.success === false) {
+            writeError = persistenceError(OUTCOME.FAILED, response?.message || 'Target cache save refused.');
+          }
         } catch (error) { writeError = error; }
         const id = record?.id || response?.id;
-        const rows = await read();
-        if (!rows.some(row => (!id || row.id === id) && matches(row)))
-          throw new Error('Target cache save has no verified durable readback' + (writeError ? ': ' + writeError.message : '.'));
+        const kind = writeError ? classifyPersistenceWrite(writeError) : null;
+        if (kind === OUTCOME.ADMISSION_DENIED) throw persistenceError(kind, 'P14 cache save was blocked.', writeError);
+        let rows;
+        try { rows = await read(); }
+        catch (error) {
+          throw persistenceError(kind || OUTCOME.OUTCOME_UNVERIFIED, 'The P14 cache save outcome could not be verified.', writeError || error);
+        }
+        if (!rows.some(row => (!id || row.id === id) && matches(row))) {
+          throw persistenceError(kind || OUTCOME.FAILED, 'The P14 cache save has no matching durable readback.', writeError);
+        }
       }
       });
       persistedSignatures.set(key, signature);
@@ -553,10 +568,11 @@ export function flushTargetCachePersistence(projectId, versionId) {
       dirtyProjects.add(key);
       persistenceFailures.set(key, {
         error: e?.message || String(e),
+        outcome: e?.persistenceOutcome || OUTCOME.OUTCOME_UNVERIFIED,
         timestamp: Date.now(),
         targetCount: Object.keys(snapshot?.targets || {}).length,
       });
-      safeConsole.warn("p14-cache", `target_cache persistence FAILED for project ${key}: ${e?.message || e}. ${Object.keys(snapshot?.targets || {}).length} target(s) retained in memory; dirty marker set for retry.`);
+      safeConsole.warn("p14-cache", `target_cache ${e?.persistenceOutcome || OUTCOME.OUTCOME_UNVERIFIED} for project ${key}: ${e?.message || e}. ${Object.keys(snapshot?.targets || {}).length} target(s) retained in memory; dirty marker set for retry.`);
     }
     if (JSON.stringify(ensureCache(projectId, versionId)) !== persistedSignatures.get(key)) {
       dirtyProjects.add(key);

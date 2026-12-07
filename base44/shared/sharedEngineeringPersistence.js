@@ -80,8 +80,26 @@ export async function resolveOwnerContext(entities, { ownerAccountId, isMasterAd
 // A stored reference never leaves the server with its private file URI.
 const shapeRow = (row) => (row && row.raw_transfers_ref ? { ...row, raw_transfers_ref: publicRef(row.raw_transfers_ref) } : row);
 
-export async function performSharedEngineeringOperation(entities, {
-  session, body, sharedEditingEnabled, sharePilotEnabled = true, ownerAccountId, isMasterAdmin = false, storage = null,
+class EngineeringPrerequisiteUnavailable extends Error {}
+
+async function prerequisite(work) {
+  try { return await work(); }
+  catch (error) { throw new EngineeringPrerequisiteUnavailable("Engineering prerequisite unavailable", { cause: error }); }
+}
+
+export async function performSharedEngineeringOperation(entities, args) {
+  try { return await performEngineeringOperation(entities, args); }
+  catch (error) {
+    if (error instanceof EngineeringPrerequisiteUnavailable) {
+      const upstream = upstreamFailure(error.cause);
+      return fail(503, 'ENGINEERING_PREREQUISITE_UNAVAILABLE', { upstream });
+    }
+    throw error;
+  }
+}
+
+async function performEngineeringOperation(entities, {
+  session, body, sharedEditingEnabled, sharePilotEnabled = true, sharePilotUnavailable = false, ownerAccountId, isMasterAdmin = false, storage = null,
 }) {
   const name = str(body?.entity);
   const spec = SHARED_ENGINEERING_ENTITIES[name];
@@ -96,16 +114,23 @@ export async function performSharedEngineeringOperation(entities, {
 
   let ctx = null;
   if (spec.ownerAccess) {
-    ctx = await resolveOwnerContext(
+    ctx = await prerequisite(() => resolveOwnerContext(
       entities, { ownerAccountId: ownerAccountId ?? session?.account_id, isMasterAdmin }, projectId, versionId,
-    );
+    ));
   }
   if (!ctx) {
+    if (sharePilotUnavailable) return fail(503, 'EVIDENCE_UNAVAILABLE');
     if (sharePilotEnabled !== true) return fail(403, 'FORBIDDEN');
-    const shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+    let shared;
+    try {
+      shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
+    } catch {
+      return fail(503, 'EVIDENCE_UNAVAILABLE');
+    }
     if (!shared) return fail(403, 'FORBIDDEN');
     ctx = { via: 'shared', shared, accountId: shared.pair.owner.account, controlled: true };
   }
+  if (ctx.controlled && sharePilotUnavailable) return fail(503, 'ENGINEERING_PREREQUISITE_UNAVAILABLE');
   const scope = { projectId, versionId, accountId: ctx.accountId };
   const identity = { project_id: projectId, version_id: versionId };
   const table = entities[name];
@@ -132,16 +157,24 @@ export async function performSharedEngineeringOperation(entities, {
     if (!row || foreign(row)) return fail(404, 'NOT_FOUND');
     const { pendingId, quarantines } = await eligibilityContext();
     if (!(await isRowEligible(row, quarantines, pendingId))) return fail(409, 'CACHE_RECORD_INELIGIBLE');
-    if (!row.raw_transfers_ref) return fail(404, 'NO_EVIDENCE');
+    const includeRecord = body?.include_record === true;
+    if (includeRecord && (typeof body?.expected_revision !== 'string' || row.updated_date !== body.expected_revision))
+      return fail(409, 'CACHE_RECORD_CHANGED');
+    if (!row.raw_transfers_ref || (includeRecord && row.raw_transfers)) {
+      return includeRecord ? { status: 200, body: { record: shapeRow(row) } } : fail(404, 'NO_EVIDENCE');
+    }
     try {
       const bytes = await loadVerifiedEvidence(storage, row, scope);
       const ref = row.raw_transfers_ref;
       return { status: 200, body: {
         encoding: 'gzip+base64', payload: bytesToBase64(bytes), sha256: ref.sha256, raw_bytes: ref.raw_bytes,
         entry_count: ref.entry_count, placement_fingerprint: ref.placement_fingerprint, schema_version: ref.schema_version,
+        ...(includeRecord ? { record: shapeRow(row) } : {}),
       } };
     } catch (error) {
-      if (error instanceof EvidenceIntegrityError) return fail(422, 'EVIDENCE_INVALID', { reason: error.code });
+      if (error instanceof EvidenceIntegrityError && error.code !== 'FILE_UNAVAILABLE') {
+        return fail(422, 'EVIDENCE_INVALID', { reason: error.code });
+      }
       return fail(503, 'EVIDENCE_UNAVAILABLE');
     }
   }
@@ -152,7 +185,7 @@ export async function performSharedEngineeringOperation(entities, {
     const limit = Math.min(Math.max(Number(body?.limit) || 1, 1), MAX_LIMIT);
     const sort = typeof body?.sort === 'string' && /^-?[a-z_]+$/.test(body.sort) ? body.sort : '-updated_date';
     const fields = Array.isArray(body?.fields) && body.fields.length && body.fields.length <= 20
-      && body.fields.every((f) => typeof f === 'string' && /^[a-z_]+$/.test(f)) ? body.fields : null;
+      && body.fields.every((f) => typeof f === 'string' && /^[a-z_][a-z_0-9]*$/.test(f)) ? body.fields : null;
     // SHARE-02R2: a placement-cache row is eligible only when it is not
     // quarantined. Matching project/version/fingerprint is never enough.
     const placement = spec.ownerAccess === true;
@@ -169,8 +202,16 @@ export async function performSharedEngineeringOperation(entities, {
     // stamp are owned through their verified project/version identity.
     const owned = rows.filter((r) => !foreign(r));
     const eligible = await filterEligible(owned, quarantines, pendingId);
-    const kept = eligible.slice(0, limit).map(shapeRow);
-    return { status: 200, body: { records: kept, withheld: rows.length - kept.length } };
+    const metadataOnly = name === 'Stage2PlacementCache' && body?.candidate_metadata === true && fields;
+    const kept = eligible.slice(0, limit).map(row => {
+      const shaped = shapeRow(row);
+      return metadataOnly ? Object.fromEntries(fields.filter(key => Object.hasOwn(shaped, key)).map(key => [key, shaped[key]])) : shaped;
+    });
+    if (metadataOnly && !Array.isArray(found)) return fail(503, 'EVIDENCE_UNAVAILABLE');
+    return { status: 200, body: {
+      records: kept, withheld: rows.length - kept.length,
+      ...(metadataOnly ? { selection_incomplete: eligible.length > limit || rows.length >= fetchLimit } : {}),
+    } };
   }
 
   // ── Writes ────────────────────────────────────────────────────────────────
@@ -221,10 +262,10 @@ export async function performSharedEngineeringOperation(entities, {
     const id = str(body?.id);
     const data = sanitise(body?.data, spec, scope);
     if (!id || !data) return fail(400, 'INVALID_REQUEST');
-    const existing = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
+    const existing = (await prerequisite(() => table.filter({ id, ...identity }, '-updated_date', 1)))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (stamp && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     delete data.project_id; delete data.version_id; delete data.account_id;
     if (spec.evidence) {
       // The reference must bind to the fingerprint the row will carry after this write.
@@ -249,10 +290,10 @@ export async function performSharedEngineeringOperation(entities, {
         !set || typeof set !== 'object' || !Object.keys(set).length || !Object.keys(set).every(SAFE_SET_KEY)) {
       return fail(400, 'INVALID_REQUEST');
     }
-    const existing = (await table.filter({ id: str(q.id), ...identity }, '-updated_date', 1))?.[0];
+    const existing = (await prerequisite(() => table.filter({ id: str(q.id), ...identity }, '-updated_date', 1)))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (stamp && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     const fields = Object.keys(set);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)), ...stampPlan };
     // The caller's own comparison predicate is preserved; only identity is added.
@@ -288,7 +329,9 @@ export async function performSharedEngineeringOperation(entities, {
 
   if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
   let shared = ctx.shared;
-  if (!shared && sharePilotEnabled === true) shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+  if (!shared && sharePilotEnabled === true) {
+    shared = await prerequisite(() => authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true }));
+  }
   if (!shared) return fail(403, 'EDITING_CONTROL_REQUIRED');
   const actor = session.id;
   const control = { editSession: body?.editing_session, fence: body?.editing_fence };
@@ -365,10 +408,11 @@ export async function performSharedEngineeringOperation(entities, {
 // operation that is still pending is not used until it settles.
 async function pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled) {
   let sh = ctx.shared;
-  if (!sh && ctx.controlled && sharePilotEnabled === true) sh = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+  if (!sh && ctx.controlled && sharePilotEnabled === true) sh = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
   if (!sh?.grant?.id) return null;
   const grant = await readGrant(entities, sh.grant.id);
-  return grant?.pending ?? null;
+  if (!grant) throw new Error('The placement cache grant could not be verified.');
+  return grant.pending ?? null;
 }
 
 const stampOf = (opId, accept) => (accept ? { [CACHE_OP_FIELD]: opId, [CACHE_ACCEPT_FIELD]: opId } : { [CACHE_OP_FIELD]: opId });
