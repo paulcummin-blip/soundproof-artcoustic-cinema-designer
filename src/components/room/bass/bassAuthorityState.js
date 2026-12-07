@@ -54,6 +54,7 @@ export const BASS_AUTHORITY_STATE = Object.freeze({
   PUBLISHING: "publishing",
   CURRENT: "current",
   SAVE_FAILED: "save_failed",
+  READ_UNAVAILABLE: "read_unavailable",
   // Bass results are saved and current, but the full engineering design is not
   // yet eligible for publication (e.g. no 5.1-equivalent loudspeaker system, or
   // a non-bass RP22 gate is outstanding). No publication work is active: the
@@ -77,6 +78,11 @@ export const BASS_AUTHORITY_COPY = Object.freeze({
   [BASS_AUTHORITY_STATE.NEEDS_CALCULATION]: {
     label: "Not yet calculated",
     message: "No bass calculation has been completed for this design. Calculate bass parameters to produce RP22 results.",
+    actionLabel: null,
+  },
+  [BASS_AUTHORITY_STATE.READ_UNAVAILABLE]: {
+    label: "Bass evidence unavailable",
+    message: "Saved bass evidence could not be verified. Reopen the project to try again.",
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.UPDATE_REQUIRED]: {
@@ -315,7 +321,8 @@ export function resolveBassAuthorityState({
     // Saving is blocked: ONE status, with ONE short explanation. The attempt's
     // internal field names are never shown, and the status is not repeated on
     // each parameter result.
-    if (attemptStatus === ATTEMPT.FAILED && matchingAttempt.publicationOnly === true) {
+    if (attemptStatus === ATTEMPT.FAILED && (matchingAttempt.publicationOnly === true
+      || durableWrite?.writeSucceeded === true || durableWrite?.savedFingerprint === currentFingerprint)) {
       return { ...withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED),
         message: "The bass result is saved. Engineering publication could not be verified.",
         actionLabel: "Retry publication", retryPublicationOnly: true, attention: true };
@@ -369,6 +376,7 @@ export function resolveBassAuthorityState({
         attention: true,
       };
     }
+    if (durableWrite?.readStatus === "unavailable") return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
     // CANCELLED, or no matching attempt yet: the publication has not
     // acknowledged the saved result. When the engineering preflight reports
     // not_ready, no save is active and the design is not eligible — this is
@@ -380,6 +388,7 @@ export function resolveBassAuthorityState({
     return withCopy(BASS_AUTHORITY_STATE.CALCULATED_NOT_PUBLISHED);
   }
 
+  if (durableWrite?.readStatus === "unavailable") return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
   // A previous result is retained while the design has moved on: the values on
   // screen are a preview, not the current authority.
   return withCopy(BASS_AUTHORITY_STATE.NEEDS_CALCULATION);

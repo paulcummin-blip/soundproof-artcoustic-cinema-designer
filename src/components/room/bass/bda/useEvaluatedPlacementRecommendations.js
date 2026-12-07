@@ -369,6 +369,7 @@ export function useEvaluatedPlacementRecommendations({
     if (!stage1EvidenceMatches) return "discovering";
     // Stage 1 has matching evidence — Stage 2 needs model + P14 target.
     if (!inputs.canEvaluate) return "awaiting-prerequisites";
+    if (stage2State?.evidenceUnavailable) return "unavailable";
     if (stage2State?.status === "error") return "error";
     // Only a COMPLETED Stage 2 result whose fingerprint matches the current
     // expected fingerprint is displayed as current. A stale complete result
@@ -382,6 +383,7 @@ export function useEvaluatedPlacementRecommendations({
   })();
 
   const waitingReason = (() => {
+    if (status === "unavailable") return "Saved Stage 2 evidence could not be verified.";
     if (status !== "awaiting-prerequisites") return null;
     if (!inputs.hasModel && !inputs.hasP14) return "Select a subwoofer model and design target to evaluate layouts.";
     if (!inputs.hasModel) return "Select a subwoofer model to evaluate layouts.";

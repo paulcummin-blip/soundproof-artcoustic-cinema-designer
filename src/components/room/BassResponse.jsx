@@ -1027,7 +1027,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
         </div>
 
         <div className={engineeringDetailCollapsed ? "mt-2 flex-1 min-h-[400px] relative" : "mt-2"}>
-          {roomPreviewActive && <div className="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-semibold">
+          {effectiveCurveMode === "room" && roomPreviewActive && <div className="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-semibold">
             <span style={{ color: "#16A34A" }}>
               ━━ Preview — {isAllSeatsSelected ? "All seats" : (previewSeatId && !previewSeatUnavailable ? formatSeatPillLabel(previewSeatId) : "RSP")}
             </span>
@@ -1041,7 +1041,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               </span>
             )}
           </div>}
-          {roomPreviewActive && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
+          {effectiveCurveMode === "room" && roomPreviewActive && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-[11px]" style={{ color: "#3E4349" }}>
               {allSeatsPreviewSeries.map((series) => (
                 <span key={series.id} className="inline-flex items-center gap-1.5">

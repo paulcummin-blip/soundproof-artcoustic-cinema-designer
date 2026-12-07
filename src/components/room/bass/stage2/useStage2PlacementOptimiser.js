@@ -22,13 +22,13 @@ import {
   publishHydratedStage2,
   markStage2Idle,
   markStage2Waiting,
-  markStage2Error,
   watchStage1Prerequisite,
   adoptStage2Request,
 } from "./stage2PlacementStore";
 import { readStage2PlacementCache, classifyStage2Evidence, canScheduleStage2FromEvidence, isStage2CacheValid, isRawTransferCacheValid, selectStage2Candidate } from "./stage2PlacementPersistence";
 import { setCachedRawTransfer } from "./stage2RawTransferCache";
 import { buildPromotionPlan } from "./stage2FinalistPromotion";
+import { markBassHeavyActionError } from "../bassHeavyActionStore";
 import { getStage1State, subscribeStage1 } from "../stage1/stage1PlacementStore";
 import { deriveRequestedCalibrationConfig } from "../requestedCalibrationConfig";
 import { MODELS, normaliseModelKey } from "@/components/models/speakers/registry";
@@ -229,13 +229,12 @@ export function useStage2PlacementOptimiser({
     return base;
   }, [stage1Fingerprint, stage1Finalists, selectedSubModel, p14Target, subwooferBottomHeightM, resolvedAmplifierPowerPerSubW, scopeQuantity, recScope]);
 
-  // Hydration on mount / project change
+  const previous = lastRead.current;
+  const previousEvidence = classifyStage2Evidence(previous?.result, fingerprint, placementFingerprint);
+  const retryUnavailable = !!explicitReadRequest && explicitReadRequest !== previous?.request
+    && (previousEvidence === "unavailable" || previousEvidence === "denied");
+  // Retry an unavailable read when the designer explicitly starts another request.
   useEffect(() => {
-    const previous = lastRead.current;
-    const retryUnavailable = explicitReadRequest && explicitReadRequest !== previous?.request
-      && (previous?.result?.status === "unavailable" || previous?.result?.status === "denied"
-        || [previous?.result?.cache, ...(previous?.result?.cache?.alternates || [])]
-          .some((record) => ["unavailable", "denied"].includes(record?.evidenceReadStatus)));
     if (previous?.scope === scope && !retryUnavailable) return undefined;
 
     let cancelled = false;
@@ -249,10 +248,10 @@ export function useStage2PlacementOptimiser({
       setCacheRead({ scope, result });
     });
     return () => { cancelled = true; };
-  }, [projectId, versionId, scope, explicitReadRequest]);
+  }, [projectId, versionId, scope, explicitReadRequest, retryUnavailable]);
 
   const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
-  const hydrationDone = !!read;
+  const hydrationDone = !!read && !retryUnavailable;
   const evidenceBlocked = evidenceStatus === "unavailable" || evidenceStatus === "denied";
   const verifiedInMemory = evidenceStatus !== "denied" && !!fingerprint
     && state.status === "complete" && state.fingerprint === fingerprint;
@@ -386,8 +385,6 @@ export function useStage2PlacementOptimiser({
       return;
     }
 
-    if (!stage1EvidenceMatches || !fingerprint) return;
-
     // If the current state already has this fingerprint and is complete, skip
     const current = getStage2State(projectId, versionId);
     if (current.status === "complete" && current.fingerprint === fingerprint && evidenceStatus !== "denied") {
@@ -397,8 +394,9 @@ export function useStage2PlacementOptimiser({
 
     if (current.status === "updating" && current.ownerRequestId === requestId && current.fingerprint === fingerprint) return;
 
-    if (evidenceBlocked && !recScope && current.ownerRequestId === requestToken && current.status !== "error") {
-      markStage2Error(projectId, versionId, fingerprint, "Saved Stage 2 evidence could not be verified. Run again to retry verification.");
+    if (evidenceBlocked && !recScope) {
+      markBassHeavyActionError(projectId, versionId, requestToken,
+        "Saved Stage 2 evidence could not be verified. Run again to retry verification.");
     }
     if (!canScheduleStage2FromEvidence(evidenceStatus)) return;
 
