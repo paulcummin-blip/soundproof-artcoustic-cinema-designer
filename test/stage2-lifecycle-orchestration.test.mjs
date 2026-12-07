@@ -14,6 +14,7 @@
 // Run: node --experimental-vm-modules test/stage2-lifecycle-orchestration.test.mjs
 
 import assert from "node:assert";
+import { mock } from "node:test";
 
 import { register } from "node:module";
 register("./_alias-loader.mjs", import.meta.url);
@@ -21,7 +22,7 @@ register("./_alias-loader.mjs", import.meta.url);
 const { isStage2ReadyForConsumption, waitForStage2Terminal } = await import(
   "@/components/room/bass/improveBassV2/stage2LifecycleOrchestrator.js"
 );
-const { setStage2StateForTest, markStage2Waiting, publishHydratedStage2, adoptStage2Request } = await import(
+const { setStage2StateForTest, markStage2Waiting, publishHydratedStage2, adoptStage2Request, getStage2State, watchStage1Prerequisite } = await import(
   "@/components/room/bass/stage2/stage2PlacementStore.js"
 );
 const { V2RuntimeMetrics } = await import(
@@ -57,6 +58,120 @@ test("a hydrated background result cannot settle a newly waiting explicit reques
   const result = await waiting;
   assert.equal(result.status, "complete");
   assert.equal(result.stage2.fingerprint, "stage2:explicit|sel:4");
+});
+
+const { Stage1PlacementController, getStage1State } = await import(
+  "@/components/room/bass/stage1/stage1PlacementStore.js"
+);
+
+function withStage1Prerequisite(name, scenario) {
+  const project = "wait-" + name;
+  const version = "version-test";
+  const ownerRequestId = "active-request";
+  const fingerprint = "stage1:verified|sel:4";
+  let stage1 = { status: "updating", ownerRequestId, fingerprint };
+  mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  markStage2Waiting(project, version, null, "waiting_for_stage1", ownerRequestId);
+  const stop = watchStage1Prerequisite(project, version, {
+    ownerRequestId, expectedFingerprint: fingerprint, readStage1: () => stage1,
+  });
+  try {
+    scenario({
+      tick: (ms) => mock.timers.tick(ms),
+      progress: (patch = {}) => {
+        stage1 = { ...stage1, runtimeDiagnostics: { lastCompletedJobAtMs: Date.now() }, ...patch };
+      },
+      read: () => getStage2State(project, version),
+      supersede: () => markStage2Waiting(project, version, null, "waiting_for_stage1", "next-request"),
+    });
+  } finally {
+    stop();
+    mock.timers.reset();
+  }
+}
+
+test("Stage 2 waits past two minutes for progressing Stage 1 and accepts exact completion", () => {
+  withStage1Prerequisite("progress", ({ tick, progress, read }) => {
+    tick(117000);
+    progress();
+    tick(3300);
+    assert.equal(read().phase, "waiting_for_stage1");
+    assert.equal(read().status, "updating");
+    progress({ status: "complete" });
+    tick(120000);
+    assert.equal(read().status, "updating", "the prerequisite watchdog must leave handoff to the Stage 2 hook");
+  });
+});
+
+test("Stage 2 reports stalled work even while unrelated progress notifications arrive", () => {
+  withStage1Prerequisite("stall", ({ tick, progress, read }) => {
+    tick(30000);
+    progress();
+    tick(119999);
+    progress({ runtimeDiagnostics: { lastCompletedJobAtMs: 31000, lastProgressAtMs: Date.now() } });
+    tick(1);
+    assert.match(read().errorMessage, /stopped making progress/);
+  });
+});
+
+for (const mismatch of [{ ownerRequestId: "previous-request" }, { fingerprint: "stage1:stale|sel:4" }]) {
+  test("unrelated work cannot extend or satisfy Stage 2 prerequisite: " + JSON.stringify(mismatch), () => {
+    withStage1Prerequisite(JSON.stringify(mismatch), ({ tick, progress, read }) => {
+      tick(119000);
+      progress(mismatch);
+      tick(1000);
+      assert.match(read().errorMessage, /no matching result/);
+    });
+  });
+}
+
+test("Stage 1 progress cannot extend the absolute deadline", () => {
+  withStage1Prerequisite("absolute", ({ tick, progress, read }) => {
+    for (let i = 0; i < 5; i += 1) {
+      tick(59000);
+      progress();
+    }
+    assert.equal(read().status, "updating");
+    tick(5000);
+    assert.match(read().errorMessage, /safety time limit/);
+  });
+});
+
+test("a superseded Stage 2 waiter cannot fail the replacement request", () => {
+  withStage1Prerequisite("superseded", ({ tick, supersede, read }) => {
+    supersede();
+    tick(120000);
+    assert.equal(read().status, "updating");
+    assert.equal(read().ownerRequestId, "next-request");
+  });
+});
+
+test("Stage 1 duplicate scheduling preserves the current worker generation and progress", () => {
+  const controller = new Stage1PlacementController();
+  const scope = { projectId: "stage1-same-request", versionId: "v1", fingerprint: "stage1:verified|sel:4" };
+  const request = { ...scope, ownerRequestId: "active-request", delay: 10000 };
+  try {
+    controller.schedule(request);
+    const pending = controller.pendingRequest;
+    controller.schedule(request);
+    assert.equal(controller.pendingRequest, pending);
+    clearTimeout(controller.timer);
+    controller.timer = null;
+    controller.pendingRequest = null;
+    const active = { ...scope, requestId: "stage1-1" };
+    controller.activeRequest = active;
+    controller.handleMessage({ ...active, type: "progress", detail: { event: "job_complete" } });
+    const progress = getStage1State(scope.projectId, scope.versionId).runtimeDiagnostics;
+    controller.handleMessage({ ...active, requestId: "stale", type: "progress", detail: { event: "job_complete" } });
+    controller.handleMessage({ ...active, fingerprint: "wrong", type: "progress", detail: { event: "job_complete" } });
+    controller.schedule(request);
+    assert.equal(controller.activeRequest, active);
+    assert.equal(getStage1State(scope.projectId, scope.versionId).runtimeDiagnostics, progress);
+    assert.equal(progress.jobsCompleted, 1);
+    assert.equal(typeof progress.lastCompletedJobAtMs, "number");
+  } finally {
+    controller.cancelActive("test");
+  }
 });
 
 // ── Mock data ────────────────────────────────────────────────────────────
