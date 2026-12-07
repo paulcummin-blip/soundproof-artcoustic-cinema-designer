@@ -108,6 +108,9 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   assert.ok(requests.includes("read_evidence"));
   mode = "recovered";
   tree = await mount(true);
+  for (let attempt = 0; view.status !== "complete" && attempt < 50; attempt++) {
+    await act(async () => new Promise(resolve => setTimeout(resolve, 5)));
+  }
   assert.equal(view.status, "complete", "verified private evidence restores on the next read");
   assert.equal(view.evidenceUnavailable, false);
   assert.equal(scheduling.length, 0);
