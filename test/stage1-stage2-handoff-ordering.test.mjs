@@ -419,4 +419,3 @@ test("a Stage 1 wait timeout only fails its own still-waiting Stage 2 request", 
   assert.equal(getStage2State(projectId, versionId).status, "error");
   assert.match(getStage2State(projectId, versionId).errorMessage, /Stage 1 placement prerequisite missing/);
 });
-
