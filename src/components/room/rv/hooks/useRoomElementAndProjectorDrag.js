@@ -9,6 +9,7 @@
 
 import { useCallback } from "react";
 import { skylightRectM } from "@/components/room/rv/utils/skylightGeometry";
+import { computeProjectorThrow, resolveProjectorBodyDepthM } from "@/components/room/rv/utils/projectorThrowGeometry";
 
 export function useRoomElementAndProjectorDrag({
   onSetRoomElements,

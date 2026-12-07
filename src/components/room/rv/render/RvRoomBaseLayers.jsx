@@ -2,6 +2,7 @@
 
 import React from "react";
 import RvGridLayer from "@/components/room/rv/render/RvGridLayer";
+import { computeProjectorThrow, resolveProjectorBodyDepthM } from "@/components/room/rv/utils/projectorThrowGeometry";
 
 export default function RvRoomBaseLayers(props) {
   const {
