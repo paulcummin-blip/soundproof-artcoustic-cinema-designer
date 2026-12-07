@@ -377,7 +377,7 @@ function describeAppliedLever(lever) {
   return null;
 }
 
-function buildSummary({ planView, dismissedCount }) {
+function buildSummary({ planView, dismissedCount, completionReceipt }) {
   // ── Derive the main summary from the current verified Apply/Undo state ──
   // The six categories remain visible as historical analysis, but their
   // original outcomes are not mistaken for currently outstanding
@@ -435,7 +435,7 @@ function buildSummary({ planView, dismissedCount }) {
     const descs = applied.slice(0, 2).map(describeAppliedLever).filter(Boolean);
     parts.push(`Electronic optimisation applied${descs.length ? `: ${descs.join("; ")}` : "."}`);
   } else {
-    parts.push("Electronic optimisation completed.");
+    parts.push(completionReceipt ? "Electronic optimisation completed with no changes applied." : "Electronic optimisation completed.");
   }
   if (identified.length > 0) {
     parts.push(`${identified.length} improvement${identified.length === 1 ? "" : "s"} available for review${dismissedCount > 0 ? ` (${dismissedCount} dismissed)` : ""}.`);
@@ -646,6 +646,7 @@ function CategoryRow({
 
 export default function AdiOptimiserResults({
   planView,
+  completionReceipt,
   projectId,
   versionId,
   currentDesignFingerprint,
@@ -684,7 +685,7 @@ export default function AdiOptimiserResults({
     },
     () => 0,
   );
-  const summary = buildSummary({ planView, dismissedCount });
+  const summary = buildSummary({ planView, dismissedCount, completionReceipt });
 
   // ── Verified-apply header ──
   // After a verified application, show "ADI optimisation complete" with the

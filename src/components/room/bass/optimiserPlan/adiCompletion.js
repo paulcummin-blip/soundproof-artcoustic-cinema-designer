@@ -46,7 +46,8 @@ export function isVerifiedCompletion(plan, { projectId, versionId, currentDesign
   if (!c || c.schemaVersion !== ADI_COMPLETION_SCHEMA || c.complete !== true || !c.runId
     || !COMPLETED_OUTCOMES.has(c.outcome) || plan.failure || !c.resultFingerprint
     || !currentDesignFingerprint || c.designFingerprint !== currentDesignFingerprint) return false;
-  return Boolean(projectId && versionId) && c.runId === plan.run?.runId
+  return Boolean(projectId && versionId) && plan.projectId === projectId && plan.versionId === versionId
+    && c.runId === plan.run?.runId
     && c.projectId === projectId && c.versionId === versionId
     && c.designFingerprint === plan.designFingerprint
     && c.resultFingerprint === plan.resultFingerprint;
