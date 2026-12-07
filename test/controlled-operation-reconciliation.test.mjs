@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withBassCacheWriteLock } from '../src/components/room/bass/bassCacheWriteLock.js';
-import { currentEngineeringPublication } from '../src/components/engineering/currentEngineeringPublication.js';
+import { canRequestSharedPublication, currentEngineeringPublication } from '../src/components/engineering/currentEngineeringPublication.js';
 import { shouldArmDesignAutosave } from '../src/components/state/autosaveIntent.js';
 import { reconcileSharedSave } from '../src/components/state/sharedSaveOutcome.js';
 
@@ -70,4 +70,16 @@ test('ambiguous save settles only its exact committed operation and live fence',
   assert.equal(await reconcileSharedSave({ ...args, readHolder: async () => ({ active: true, holder: { ...holder, expiresAt: 0 } }) }), null);
   assert.equal(await reconcileSharedSave({ ...args, isCurrent: () => false }), null);
   assert.equal(settled, 1);
+});
+
+
+test('publication does not dispatch against an occupied, unverifiable or superseded grant', () => {
+  const now = 100;
+  const holder = { active: true, editing_enabled: true, holder: { fence: 68, expiresAt: 200 }, pending: null };
+  assert.equal(canRequestSharedPublication(holder, 68, now), true);
+  assert.equal(canRequestSharedPublication({ ...holder, pending: { id: 'cache-write' } }, 68, now), false);
+  assert.equal(canRequestSharedPublication({ ...holder, pending: undefined }, 68, now), false);
+  assert.equal(canRequestSharedPublication(holder, 67, now), false);
+  assert.equal(canRequestSharedPublication(holder, 68, 200), false);
+  assert.equal(canRequestSharedPublication({ ...holder, active: false }, 68, now), false);
 });

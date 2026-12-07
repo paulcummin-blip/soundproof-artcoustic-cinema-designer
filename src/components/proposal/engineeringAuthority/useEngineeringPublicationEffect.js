@@ -60,11 +60,13 @@ import {
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { bassCacheKey } from '@/components/room/bass/bassCacheKey';
-import { currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
+import { canRequestSharedPublication, currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
 import { fetchDurablePublication, notifyDurablePublicationReaders, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
 import { statesBassAuthority } from '@/components/engineering/versionedEngineeringAuthority';
+import { invokePilotRequest } from '@/components/state/pilotRequestCoordination';
+import { newCorrelationId } from '@/components/state/editingControlDiagnostics';
 import { getEditingControlState } from '@/components/state/editingControlStore';
 import {
   PUBLICATION_ATTEMPT,
@@ -296,6 +298,21 @@ export function useEngineeringPublicationEffect({
               return { data: saved, reused: true };
             }
             if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
+            const { session, fence, expiresAt } = getEditingControlState();
+            const isCurrent = () => {
+              const control = getEditingControlState();
+              return !cancelled && control.status === 'editing' && !!session
+                && control.projectId === String(projectId) && control.session === session
+                && control.fence === fence && control.expiresAt > Date.now();
+            };
+            if (!isCurrent()) throw new Error('Editing control must be verified before publication.');
+            const holder = await invokePilotRequest(base44, {
+              action: 'holder', project_id: projectId, correlation_id: newCorrelationId(),
+            }, { isCurrent, deadline: expiresAt, priority: 0 });
+            if (cancelled) return null;
+            if (!isCurrent() || !canRequestSharedPublication(holder?.data, fence)) {
+              throw new Error('A controlled operation is still settling or editing control could not be verified.');
+            }
           }
           // Read the presentation payload at fire time so it reflects the most
           // recent settled handoff publication.

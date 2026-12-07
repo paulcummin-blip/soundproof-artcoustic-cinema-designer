@@ -15,3 +15,11 @@ export function currentEngineeringPublication(read, { projectId, versionId, engi
     && (publication?.provenance?.bass_fingerprint || null) === (bassFingerprint || null)
     ? publication : null;
 }
+
+// Still subject to the server's fenced atomic admission after this probe.
+export function canRequestSharedPublication(holder, fence, now = Date.now()) {
+  return Number.isInteger(fence) && holder?.active === true
+    && holder?.editing_enabled === true && holder?.pending === null
+    && holder?.holder?.fence === fence && Number.isFinite(holder?.holder?.expiresAt)
+    && holder.holder.expiresAt > now;
+}
