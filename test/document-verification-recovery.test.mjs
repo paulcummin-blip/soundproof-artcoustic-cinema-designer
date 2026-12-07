@@ -62,3 +62,50 @@ await act(async()=>{tree=Renderer.create(React.createElement(Host))});
 assert.equal(api.clientProposal.state,'ready','remount resolves stored equivalent sources');
 act(()=>tree.unmount());
 console.log('PASS: pending read, repeated retry guard, explicit failure, fresh retry recovery, missing evidence, material change and remount.');
+
+// Exercise the observed shared-project incident. A Cloudflare origin error
+// is unavailable verification; a subsequent authorised HTTP 200 is an empty list.
+const { setSharedSummaries } = await import('../src/components/state/sharedProjectStore.js');
+const { readPublicationMap } = await import('../src/components/engineering/readPublicationMap.js');
+setSharedSummaries([{ id: 'shared-project', active_version_id: 'shared-version' }]);
+let issuedCalls = 0, sourceCalls = 0, resolveSource;
+base44.functions.invoke = async (name, payload) => {
+  if (name === 'readIssuedProjectDocuments') {
+    assert.deepEqual(payload, { project_id: 'shared-project', version_id: 'shared-version' });
+    issuedCalls++;
+    if (issuedCalls === 1) throw Object.assign(new Error('unknown origin error'), { response: { status: 520 } });
+    return { data: { items: [], published_fingerprint: 'current' } };
+  }
+  if (name !== 'readPublishedEngineering') return { data: {} };
+  assert.deepEqual(payload, { project_id: 'shared-project', version_id: 'shared-version' });
+  sourceCalls++;
+  return new Promise(resolve => { resolveSource = resolve; });
+};
+function SharedHost() {
+  api = useDocumentWorkflowStatus({ projectId: 'shared-project', versionId: 'shared-version' });
+  return null;
+}
+await act(async () => { tree = Renderer.create(React.createElement(SharedHost)); });
+assert.match(api.verificationError, /HTTP 520/);
+assert.equal(api.technicalReport.state, 'verification_unavailable');
+assert.equal(sourceCalls, 0, 'an unavailable document list did not start redundant publication verification');
+await act(async () => api.retry());
+assert.equal(issuedCalls, 2);
+assert.equal(sourceCalls, 1);
+const overlapping = readPublicationMap('shared-project', 'shared-version', ['current'], { force: true });
+assert.equal(sourceCalls, 1, 'overlapping verification shares the exact in-flight publication read');
+const sharedPublication = {
+  engineering_fingerprint: 'current', report_snapshot: { report_project: { project_id: 'shared-project', version_id: 'shared-version' } },
+};
+await act(async () => {
+  resolveSource({ data: { publication: sharedPublication, status: 'published',
+    version: { id: 'shared-version', published_fingerprint: 'current' }, acknowledgement: { durably_published: true } } });
+  await overlapping;
+});
+assert.equal(api.verificationError, null);
+assert.equal(api.technicalReport.record, null);
+assert.notEqual(api.technicalReport.state, 'verification_unavailable');
+assert.equal(api.proposalAvailable, false);
+act(() => tree.unmount());
+setSharedSummaries([]);
+console.log('PASS: shared HTTP 520, verified empty list and exact-version publication read coalescing.');

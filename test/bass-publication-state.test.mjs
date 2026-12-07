@@ -219,3 +219,17 @@ test('scope preserves exact project/version and dispatches only its registered p
   const state=resolve({...current,publicationAttempt:acknowledged,durable,durableWrite:{writePending:true,writePendingFingerprint:'cal:a'}});
   assert.equal(state.code,'calculated_not_published');
 });
+
+test('read availability and publication outcomes remain distinct from cache writes', () => {
+  const readUnavailable = { readStatus: 'unavailable' };
+  assert.equal(resolve({ ...current, durable, durableWrite: readUnavailable }).code, 'current');
+  assert.equal(resolve({ ...current, durableWrite: readUnavailable }).code, 'read_unavailable');
+  assert.equal(resolve({ ...current, durable, durableWrite: {
+    ...readUnavailable, writeSucceeded: false, writeFailedFingerprint: 'cal:a',
+  } }).code, 'save_failed');
+  const failedPublication = resolve({ ...current, durableWrite: { savedFingerprint: 'cal:a' },
+    publicationAttempt: { status: 'failed', fingerprint: 'eng:a' },
+  });
+  assert.equal(failedPublication.retryPublicationOnly, true);
+  assert.match(failedPublication.message, /bass result is saved.*publication/i);
+});
