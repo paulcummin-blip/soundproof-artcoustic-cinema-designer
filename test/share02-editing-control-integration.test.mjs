@@ -571,7 +571,7 @@ async function run() {
       sharedEditingEnabled: true, newSaveId: "overlapping-publication",
     });
     assert.deepEqual(refused, { status: "denied", code: "RECOVERY_REQUIRED" });
-    assert.deepEqual(grant.pending, pending);
+    assert.deepEqual((await entities.ProjectSharePilotGrant.filter({ id: grant.id }))[0].pending, pending);
     const joined = joinDesignAutosave(bucket, () => assert.fail("ADI must join the admitted autosave"));
     assert.equal(joined, autosave);
     finishWrite.resolve();

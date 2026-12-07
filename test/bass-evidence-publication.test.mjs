@@ -17,6 +17,9 @@ import {
   BASS_EVIDENCE_SCHEMA_VERSION,
 } from '@/lib/bassEvidencePublication';
 import frozenReportBass from '@/components/report/frozenReportBass';
+import { buildCanonicalBassResult } from '@/components/room/bass/canonicalBassResult';
+import { isAuthoritativeBassContract } from '@/components/room/bass/completedBassResultPersistence';
+import { BASS_ANALYSIS_CONTRACT_VERSION, RP22_BASS_METRIC_SCHEMA_VERSION } from '@/lib/bassAuthorityVersion';
 
 const BASS_FP = 'cal:v8:fd36b0e67f0396c8|result-schema:34|metric-schema:21';
 const ENG_FP = 'eng:v1:f8e4aeda52213c9c';
@@ -30,7 +33,7 @@ const GRAPH_PAYLOAD = {
   operatingLevelOffsetDb: -2.5,
   roomResponseCurve: [{ frequency: 20, spl: 85 }],
   rawCorrectionCurve: [],
-  referenceEq: [],
+  referenceEq: POST_EQ,
   eqFilterBank: [],
   postEqPerSeatCurves: [],
   maximumSplCurveAfterEq: [],
@@ -44,21 +47,41 @@ const GRAPH_PAYLOAD = {
   designEqFitProfile: null,
   correctionTrace: null,
 };
-const ENVELOPE = { achievedP18FrequencyHz: 22, officialP19WorstFrequencyHz: 31.5, p20WorstSeatId: 'seat-2', assessmentStartHz: 20, assessmentEndHz: 80 };
-const P20_SEATS = [{ seatId: 'seat-1', variationDb: 1.2 }, { seatId: 'seat-2', variationDb: 3.1 }];
+const ENVELOPE = {
+  achievedP18FrequencyHz: 22, officialP19WorstFrequencyHz: 31.5,
+  p20WorstSeatId: 'seat-2', assessmentStartHz: 22, assessmentEndHz: 80,
+  p19TargetIdentity: 'house-curve-target',
+};
+const P20_SEATS = [
+  { seatId: 'seat-1', variationDbRaw: 2.5, level: 4, isPrimary: true },
+  { seatId: 'seat-2', variationDbRaw: 2.5, level: 4, isPrimary: false },
+];
 
-/** An authoritative completed bass contract stored under its result fingerprint. */
+/** Build the same complete authority used by the live report reader. */
 function authoritativeContract(overrides = {}) {
-  return {
+  const contract = {
+    version: BASS_ANALYSIS_CONTRACT_VERSION,
+    metricSchemaVersion: RP22_BASS_METRIC_SCHEMA_VERSION,
     graphPayload: GRAPH_PAYLOAD,
     assessmentEnvelope: ENVELOPE,
-    bassResult: { seatResults: { P20: P20_SEATS } },
+    selectedCandidate: { id: 'cand-1', achievedP18FrequencyHz: 22, perSeatP20Results: P20_SEATS },
+    productAnalysis: { parameters: {
+      p18: { status: 'complete', value: 22 },
+      p19: { status: 'complete', value: 2.5, level: 4 },
+      p20: { status: 'complete', value: 2.5, level: 4 },
+    } },
+    provenance: { realSeatCount: 2, primarySeatIds: ['seat-1'] },
+    metricPublication: { canonicalMetricPublicationValid: true },
     selectedCandidateId: 'cand-1',
     requestedP14TargetDb: 95,
-    job: { resultFingerprint: BASS_FP },
+    job: { status: 'complete', resultFingerprint: BASS_FP, currentJobFingerprint: BASS_FP,
+      metricSchemaVersion: RP22_BASS_METRIC_SCHEMA_VERSION },
     fingerprints: { calibration: 'cal:abc' },
     ...overrides,
   };
+  contract.bassResult = buildCanonicalBassResult(contract);
+  if (!overrides.job) assert.ok(isAuthoritativeBassContract(contract), 'fixture satisfies the real authority gate');
+  return contract;
 }
 
 /** A ProjectAnalysisCache record whose completed_by_fingerprint holds the contract. */
