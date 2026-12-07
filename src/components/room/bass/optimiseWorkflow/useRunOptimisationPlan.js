@@ -43,7 +43,7 @@ import {
   getOptimiserPlanAuthority,
   setOptimiserPlanAuthority,
 } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
-import { beginOptimiserRun } from "@/components/room/bass/optimiserPlan/optimiserRunAuthority.js";
+import { beginOptimiserRun, getLatestOptimiserRun } from "@/components/room/bass/optimiserPlan/optimiserRunAuthority.js";
 import {
   RUN_TIMING,
   beginRunTimings,
@@ -416,9 +416,12 @@ export default function useRunOptimisationPlan({
       // designer already has the result.
       recordRunTiming(projectId, versionId, RUN_TIMING.SAVE_STARTED);
       // ADI-ARCH-01: the canonical record carries its own explicit completion.
-      const runRecord = stampCompletion(persistedPlan || runEvidence, {
-        outcome: resolveCanonicalTerminalOutcome({ actionability, calibrationDecision }),
-      });
+      if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
+      runTerminalStatus = resolveCanonicalTerminalOutcome({ actionability, calibrationDecision });
+      const runRecord = stampCompletion(persistedPlan || runEvidence, { outcome: runTerminalStatus });
+      if (!runRecord.completion.complete) {
+        throw new Error("The optimiser did not return a complete result for this design.");
+      }
       // The engine's own existing runtime telemetry, in the budget's named stages,
       // is saved WITH the run so the split between electronic work and physical or
       // seating advisory work can be read back long after the console log is gone.
@@ -493,7 +496,6 @@ export default function useRunOptimisationPlan({
 
       // Readback confirmed the canonical result. History and publication are
       // diagnostic or secondary work, and cannot hold or rewrite completion.
-      runTerminalStatus = resolveCanonicalTerminalOutcome({ actionability, calibrationDecision });
       recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
       recordRunTiming(projectId, versionId, RUN_TIMING.UI_READY_WRITTEN);
       setStatus("complete");
@@ -541,8 +543,6 @@ export default function useRunOptimisationPlan({
           publicationStatus: "failed",
           publicationError: reason,
         }).catch(() => null);
-        setStatus("failed");
-        setError("The optimisation completed, but the recommendation could not be published.");
       } else {
         // ── GENUINE OPTIMISER FAILURE (before completion) ──
         saveRunFailure(reason);

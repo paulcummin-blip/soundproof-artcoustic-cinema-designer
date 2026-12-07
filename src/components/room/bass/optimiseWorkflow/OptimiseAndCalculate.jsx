@@ -833,12 +833,6 @@ export default function OptimiseAndCalculate({
         return;
       }
 
-      // ── OPTIMISER COMPLETION BOUNDARY ──
-      // The optimiser engine returned a result (not cancelled/error/blocked).
-      // From this point, the run HAS completed — a later publication failure
-      // is a publication lifecycle event, not an optimiser failure.
-      optimiserCompleted = true;
-
       // ── ADI: Consume the optimiser's authoritative result ──────────
       // ADI is a pure reasoning module. It receives the optimiser's
       // selection (with correctability classification attached by the
@@ -988,17 +982,18 @@ export default function OptimiseAndCalculate({
           calibrationDecision: calibrationApplication,
         });
         trace.terminalOutcome = runTerminalStatus;
-        if (["failed", "evaluation_incomplete"].includes(runTerminalStatus)) {
+        const evidence = persistedPlan || runEvidence;
+        const record = evidence && {
+          ...evidence,
+          timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
+        };
+        const completed = stampCompletion(record, { outcome: runTerminalStatus });
+        if (!completed?.completion.complete) {
           recordIssue(traceStage, "Terminal selection reported failed or incomplete evidence.", runTerminalStatus);
+          throw new Error("The optimiser did not return a complete result for this design.");
         }
         traceStage = "plan-save";
-        if (persistedPlan) {
-          const record = { ...persistedPlan, timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)) };
-          saveTracedRecord(willApply ? record : stampCompletion(record, { outcome: runTerminalStatus }));
-        } else if (runEvidence) {
-          const record = { ...runEvidence, timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)) };
-          saveTracedRecord(willApply ? record : stampCompletion(record, { outcome: runTerminalStatus }));
-        }
+        saveTracedRecord(willApply ? record : completed);
         // SAVE_COMPLETED is recorded AFTER the durable save is acknowledged
         // (see waitForOptimiserPlanSave below), not from this in-memory write.
         return { fingerprint, persistedPlan, runEvidence, actionability, decision };
@@ -1142,9 +1137,10 @@ export default function OptimiseAndCalculate({
 
       // History is written by the publication outcome callback. It neither
       // gates the current result nor competes with an electronic save.
-      recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
-
       if(chosen){
+        // A saved preliminary decision can be recovered if application fails.
+        // The completion identity is saved only after verified application.
+        optimiserCompleted = true;
         phaseRef.current="applying";setApplying(projectId,versionId);
         const {prepared,candidate}=chosen;
         const receipt={
@@ -1188,12 +1184,15 @@ export default function OptimiseAndCalculate({
           logRunHistory({terminalStatus: "failed", publicationStatus: "not_attempted", publicationError: error.message}).catch(() => null);
           return;
         }
+        recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const keys = new Set(receipt.changes.map(r => r.label.split(" · ").pop()));
         setComplete(projectId,versionId,{phase:keys.has("Phase"),delay:keys.has("Delay"),
           gain:keys.has("Gain"),polarity:keys.has("Polarity"),calibration:null},recommendations,false);
         publishAdiRecommendationInBackground(postApplyDesignFingerprint,
           persistedPlan ? postApplyRecord : null, persistedPlan ? null : postApplyRecord, adiDecision);
       }else{
+        optimiserCompleted = true;
+        recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const noBenefit=result.status==="complete" && !selection.winner && !rejected.length &&
           !(selection.evaluationIssues||[]).length;
         // ADI-ARCH-01: nothing electronic changed, so no electronic settings or
@@ -1595,6 +1594,9 @@ export default function OptimiseAndCalculate({
   // — never hasCurrentResult or the stale lifecycle state. A completed run
   // returns to the button.
   const adiWorkflowRunning = isCalculating;
+  const retainedResult = canRetainApplicableResult(savedJointPlan, {
+    projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
+  }) && savedJointPlan?.run?.runId !== latestJointRun?.runId;
 
   // ── Build the stage display ──
   // Computed while the run is busy AND after completion, so the cumulative
@@ -1676,9 +1678,12 @@ export default function OptimiseAndCalculate({
         </div>
       )}
 
-      {!adiWorkflowRunning && !isError && !isCancelledState && !isTimedOut && showResultsPanel && (
+      {!adiWorkflowRunning && showResultsPanel && (retainedResult || (!isError && !isCancelledState && !isTimedOut)) && (
         <AdiOptimiserResults
           planView={planView}
+          completionReceipt={deriveNoChangeReceipt(savedJointPlan, {
+            projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
+          })}
           projectId={projectId}
           versionId={versionId}
           currentDesignFingerprint={shared?.cacheKey || null}
@@ -1706,9 +1711,7 @@ export default function OptimiseAndCalculate({
           calculationPhaseLabel={shared?.calculationPhaseLabel}
           isCalculating={isCalculating}
           isComplete={false}
-          receipt={deriveNoChangeReceipt(savedJointPlan, {
-            projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
-          }) || appState?.splConfig?.bassAdiReceipt}
+          receipt={appState?.splConfig?.bassAdiReceipt}
           recommendations={workflowState.recommendations}
           autoApplied={workflowState.autoApplied}
         />
