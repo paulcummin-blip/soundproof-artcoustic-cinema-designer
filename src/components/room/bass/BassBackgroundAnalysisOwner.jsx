@@ -1,3 +1,4 @@
+import { getProjectHydration } from "@/components/state/projectHydrationStore";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAppState } from "@/components/AppStateProvider";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
@@ -679,12 +680,18 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     // stale-marking after a real design change.
     const identityDecisionEligible = isProjectHydrationReady && identityInputsReady;
     const previousInput = lastSettledBassInput.current;
-    const engineeringInputChanged = previousInput?.projectId === scopeId && previousInput?.versionId === versionId
-      && (previousInput.baseDesignFingerprint !== baseDesignFingerprint || previousInput.cacheKey !== cacheKey);
+    const editable = getSaveMode(scopeId, editingControl) !== "blocked";
+    const hydrationBaseline = getProjectHydration().identity?.saveBaseline;
+    const sameEditableDesign = editable && previousInput?.editable && !!hydrationBaseline
+      && previousInput.hydrationBaseline === hydrationBaseline
+      && previousInput.projectId === scopeId && previousInput.versionId === versionId;
     if (identityDecisionEligible && bassAuthorityHydrationSettled && baseDesignFingerprint && cacheKey) {
-      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey };
-      if (engineeringInputChanged) changedBassInput.current = lastSettledBassInput.current;
-      else if (previousInput?.projectId !== scopeId || previousInput?.versionId !== versionId) changedBassInput.current = null;
+      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey, editable, hydrationBaseline, targetKey };
+      if (sameEditableDesign && previousInput.targetKey !== targetKey && previousInput.baseDesignFingerprint === baseDesignFingerprint) {
+        changedBassInput.current = lastSettledBassInput.current;
+      } else if (!sameEditableDesign || (changedBassInput.current && changedBassInput.current.cacheKey !== cacheKey)) {
+        changedBassInput.current = null;
+      }
     }
     const observedBaseDesign = completedBassAuthority?.contract?.fingerprints?.baseDesign || null;
     const physicalDesignChanged = identityDecisionEligible
@@ -696,7 +703,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
           && completedBassAuthority.currentFingerprint !== cacheKey));
     if (physicalDesignChanged) {
       if (completedBassAuthority.contract) {
-        markBassAuthorityStale(scopeId, versionId, cacheKey, { persist: engineeringInputChanged });
+        markBassAuthorityStale(scopeId, versionId, cacheKey, { persist: false });
       } else {
         markBassAuthorityUpdating(scopeId, versionId, null);
       }
@@ -1536,7 +1543,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     {
       const completedContract = getCompletedBassContract(scopeId, versionId);
       const completedResultFp = completedContract?.job?.resultFingerprint || null;
-      const canPersist = jobComplete
+      const canPersist = published && manualRequestMatchesCurrent && jobComplete
         && isAuthoritativeBassContract(completedContract)
         && bassContractMatchesRequestedP14(completedContract, requested)
         && !!completedResultFp
@@ -1655,7 +1662,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     // equals it.
     const completedContract = getCompletedBassContract(scopeId, versionId);
     const resultFingerprint = completedContract?.job?.resultFingerprint || null;
-    const canPersistCurrent = jobComplete
+    const canPersistCurrent = published && manualRequestMatchesCurrent && jobComplete
       && isAuthoritativeBassContract(completedContract)
       && bassContractMatchesRequestedP14(completedContract, requested)
       && !!resultFingerprint

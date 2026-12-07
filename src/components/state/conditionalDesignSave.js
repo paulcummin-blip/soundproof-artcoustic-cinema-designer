@@ -9,6 +9,18 @@ export const DESIGN_CONFLICT = "DESIGN_SAVE_CONFLICT";
 const wireCopy = value => JSON.parse(JSON.stringify(value ?? null));
 const same = (a, b) => stableStringify(wireCopy(a)) === stableStringify(wireCopy(b));
 export const createSaveBaseline = (project, version) => ({ project: wireCopy(project), version: wireCopy(version) });
+
+// Revision-only metadata can advance without changing the design applied in
+// the editor. Still install the new baseline before enabling any mutation.
+export function sameHydratedDesign(previous, fresh) {
+  if (!previous?.project?.id || !previous?.version?.id || !fresh?.version?.id) return false;
+  if (previous.version.id !== fresh.version.id || previous.version.project_id !== fresh.version.project_id
+      || previous.version.account_id !== fresh.version.account_id) return false;
+  const { updated_date: oldRevision, ...oldProject } = previous.project;
+  const { updated_date: newRevision, ...newProject } = fresh.project || {};
+  return same(oldProject, newProject) && same(previous.version.design_state, fresh.version.design_state);
+}
+
 export function assertSaveBaseline(baseline, projectId, versionId) {
   if (baseline?.conflict) throw Object.assign(new Error(baseline.conflict), { code: DESIGN_CONFLICT });
   if (!baseline?.project?.id || !baseline?.version?.id || baseline.project.id !== projectId || baseline.version.id !== versionId ||

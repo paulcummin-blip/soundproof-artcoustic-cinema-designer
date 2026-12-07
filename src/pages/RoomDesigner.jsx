@@ -1227,7 +1227,7 @@ function RoomDesignerWithState() {
     });
 
   // SHARE-02B: manage collaborative editing control for pilot projects.
-  const editingControl = useEditingControl(projectIdState, { reloadLatest: () => reloadProject() });
+  const editingControl = useEditingControl(projectIdState, { reloadLatest: () => reloadProject(undefined, { beforeEditing: true }) });
 
   useEffect(() => {
     if (appState && typeof appState.setSubWarnings === 'function') {

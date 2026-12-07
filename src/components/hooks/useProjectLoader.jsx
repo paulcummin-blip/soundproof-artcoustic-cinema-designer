@@ -7,7 +7,7 @@ import { observeSaveEvidence } from '@/components/state/saveReliabilityEvidence'
 import { useState, useCallback, useEffect, useRef } from "react";
 import { registerElectronicPersistence } from "@/components/room/bass/optimiseWorkflow/electronicPersistence.js";
 import { Project } from "@/entities/Project";
-import { DESIGN_CONFLICT, createSaveBaseline, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
+import { DESIGN_CONFLICT, createSaveBaseline, sameHydratedDesign, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord, readProjectVersionRecord, invalidateProjectRead } from "@/components/state/projectReadCache";
 import { isSharedProject } from "@/components/state/sharedProjectStore";
@@ -324,7 +324,7 @@ appState, // Pass appState directly for setters
   );
 
 
-  const loadProject = useCallback(async (signal, idOverride, forceRefresh = false) => {
+  const loadProject = useCallback(async (signal, idOverride, forceRefresh = false, beforeEditing = false) => {
     const id = idOverride || activeProjectId || projectIdState;
     if (!id) return;
     // Detect that ProjectDesignHydrator (in the ProjectGate loading shell) has
@@ -342,17 +342,16 @@ appState, // Pass appState directly for setters
     if (!wasAlreadyHydrated) {
       appState?.setProjectHydrationReady?.(false);
     }
-    hydrationAuthorityRef.current = createAuthority(id, loadGenerationRef.current);
-    // Commercial hydration restarts with the project: no commercial write is
-    // permitted until the priced selections below have loaded, and edits
-    // recorded for a previous project or version must not leak into this one.
-    commercialAuthorityRef.current = createCommercialAuthority({
-      projectId: id,
-      versionId: null,
-      loadGenerationId: loadGenerationRef.current,
-    });
-    setActiveCommercialAuthority(commercialAuthorityRef.current);
-    clearCommercialEdits();
+    const loadGeneration = loadGenerationRef.current;
+    const beginLocalHydration = () => {
+      hydrationAuthorityRef.current = createAuthority(id, loadGeneration);
+      commercialAuthorityRef.current = createCommercialAuthority({
+        projectId: id, versionId: null, loadGenerationId: loadGeneration,
+      });
+      setActiveCommercialAuthority(commercialAuthorityRef.current);
+      clearCommercialEdits();
+    };
+    if (!beforeEditing) beginLocalHydration();
     if (!wasAlreadyHydrated) {
       setLoadState({ phase: "loading", error: null, name: null });
       // Publish the canonical hydration state so no surface renders this project's
@@ -403,6 +402,26 @@ appState, // Pass appState directly for setters
         }
       }
 
+      if (signal?.aborted || loadGeneration !== loadGenerationRef.current) {
+        throw new DOMException("The design selection changed during refresh.", "AbortError");
+      }
+      const loadedSaveBaseline = createSaveBaseline(p, loadedSaveVersion);
+      const currentCanonical = getProjectHydration();
+      const previousBaseline = saveBaselineRef.current || currentCanonical.identity?.saveBaseline;
+      const sameSharedDesign = isSharedProject(id) && currentCanonical.projectId === id
+        && currentCanonical.design === "loaded" && !currentCanonical.error
+        && sameHydratedDesign(previousBaseline, loadedSaveBaseline);
+      if (beforeEditing && sameSharedDesign) {
+        saveBaselineRef.current = loadedSaveBaseline;
+        activeVersionIdRef.current = loadedSaveVersion.id;
+        hydrationAuthorityRef.current = markLoaded(createAuthority(id, loadGeneration));
+        return;
+      }
+      if (beforeEditing) {
+        autosaveUserArmedRef.current = false;
+        beginLocalHydration();
+      }
+
       // Skip the state overwrite when ProjectDesignHydrator already hydrated —
       // hydrateFromProject would clobber any user change made during the boot
       // re-load window (e.g. the first seat-count change on a new project).
@@ -418,8 +437,7 @@ appState, // Pass appState directly for setters
       const canRetainHydratedDesign = !forceRefresh && !isSharedProject(id) && wasAlreadyHydrated
         && (hydratedVersionId === p.active_version_id || sameLegacyDesignJustVersioned)
         && (!appState?.activeVersionId || appState.activeVersionId === hydratedVersionId);
-      const loadedSaveBaseline = createSaveBaseline(p, loadedSaveVersion);
-      if (!canRetainHydratedDesign) {
+      if (!canRetainHydratedDesign && !(sameSharedDesign && !forceRefresh)) {
         appState?.setProjectHydrationReady?.(false);
         hydrateFromProject(mergedP);
       }
@@ -610,6 +628,7 @@ appState, // Pass appState directly for setters
         failDesignHydration(id, "Project not found", buildReadFailureContext(null, {
           operation: failingOperation, pathway, nullReturnType: true,
         }));
+        if (beforeEditing) throw new Error("The saved project could not be verified before editing.");
       }
     } catch (err) {
       const errMsg = String(err?.message || err || '');
@@ -617,6 +636,7 @@ appState, // Pass appState directly for setters
       // Abort is fine – usually navigating away or changing project.
       // Do NOT enable saving on abort — the new project will set its own authority.
       if (err?.name === "AbortError") {
+        if (beforeEditing) throw err;
         return;
       }
 
@@ -642,10 +662,10 @@ appState, // Pass appState directly for setters
     // NO finally block — saving is enabled ONLY on successful load, never on failure.
   }, [projectIdState, hydrateFromProject, setProjectNameState]);
 
-  const reloadProject = useCallback((signal) => {
+  const reloadProject = useCallback((signal, { beforeEditing = false } = {}) => {
     // No project? nothing to reload.
     if (!projectIdState) return;
-    return loadProject(signal, null, true);
+    return loadProject(signal, null, true, beforeEditing);
   }, [projectIdState, loadProject]);
 
   const handleProjectCreated = useCallback((id) => {
