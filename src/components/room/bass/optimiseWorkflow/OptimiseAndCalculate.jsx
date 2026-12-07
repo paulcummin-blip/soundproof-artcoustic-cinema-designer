@@ -591,10 +591,6 @@ export default function OptimiseAndCalculate({
     // must NOT relabel this run as "failed" or erase its history — the optimiser
     // completed, only the publication failed.
     let optimiserCompleted = false;
-    // The pre-written history row's existence. When true, the catch block updates
-    // the existing row instead of creating a new one — so the completed run's
-    // terminal status survives a publication failure.
-    let historyPreWritten = false;
     const logRunHistory = (facts = {}) => {
       recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
       const timings = getRunTimings(projectId, versionId);
@@ -892,7 +888,7 @@ export default function OptimiseAndCalculate({
       // its failure never relabels a completed run. ONE publication per fingerprint:
       // the no-apply path publishes once against the current fingerprint; the
       // apply path publishes once against the post-recalculation fingerprint.
-      const saveOptimiserPlanForTerminal = () => {
+      const saveOptimiserPlanForTerminal = (willApply) => {
         traceStage = "plan-construction";
         const fingerprint = sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
           || sharedRef.current?.completedBassAuthority?.currentFingerprint
@@ -992,15 +988,11 @@ export default function OptimiseAndCalculate({
         }
         traceStage = "plan-save";
         if (persistedPlan) {
-          saveTracedRecord(stampCompletion({
-            ...persistedPlan,
-            timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
-          }, { outcome: runTerminalStatus }));
+          const record = { ...persistedPlan, timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)) };
+          saveTracedRecord(willApply ? record : stampCompletion(record, { outcome: runTerminalStatus }));
         } else if (runEvidence) {
-          saveTracedRecord(stampCompletion({
-            ...runEvidence,
-            timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
-          }, { outcome: runTerminalStatus }));
+          const record = { ...runEvidence, timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)) };
+          saveTracedRecord(willApply ? record : stampCompletion(record, { outcome: runTerminalStatus }));
         }
         // SAVE_COMPLETED is recorded AFTER the durable save is acknowledged
         // (see waitForOptimiserPlanSave below), not from this in-memory write.
@@ -1011,25 +1003,8 @@ export default function OptimiseAndCalculate({
       // Never throws into the run's try block — a refused publication is its own
       // diagnostic, recorded on the history row, never a run failure.
       const publishAdiRecommendationInBackground = (fingerprint, persistedPlan, runEvidence, decision) => {
-        // Finalise the history row. When the pre-write landed (historyPreWritten),
-        // update it in place. When it did not, create the row from scratch here so
-        // the run's terminal record carries the publication outcome either way.
-        const finaliseHistory = (status, errorMsg) => {
-          if (historyPreWritten) {
-            return updateOptimiserRunHistoryPublication({
-              runId: activeRun.runId, projectId, versionId,
-              publicationStatus: status,
-              publicationError: errorMsg || null,
-              publicationCompletedAt: new Date().toISOString(),
-            }).then((res) => {
-              if (res?.ok === false && res?.error === "row_not_found") {
-                return logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: status, publicationError: errorMsg || null });
-              }
-              return res;
-            }).catch(() => null);
-          }
-          return logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: status, publicationError: errorMsg || null }).catch(() => null);
-        };
+        const finaliseHistory = (status, errorMsg) =>
+          logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: status, publicationError: errorMsg || null }).catch(() => null);
         if (!fingerprint || !result?.recommendation) {
           finaliseHistory("published", null);
           return;
@@ -1061,6 +1036,49 @@ export default function OptimiseAndCalculate({
           });
       };
 
+      // Apply one complete candidate-owned electronic configuration.
+      traceStage="electronic-apply";
+      const selection=result.selection;
+      const baseline=selection.currentResult;
+      const context=electronicContextFromUi(liveElectronicRef.current);
+      const currentCrossover=liveElectronicRef.current.appState?.splConfig?.crossover;
+      const candidates=[
+        ...(selection.electronicCandidates||[]),
+        selection.winner,selection.integrationRecommendation,selection.combinedResult,
+        selection.calibrationResult,selection.gainResult,selection.phaseResult,
+        ...(selection.calibrationDiagnostics?.options||[]).map(o=>o.canonical),
+        ...(selection.gainDiagnostics?.options||[]).map(o=>o.canonical),
+      ].filter(Boolean);
+      const seen=new Set(), eligible=[], rejected=[];
+      for(const candidate of candidates){
+        if(seen.has(candidate.candidateId))continue;
+        seen.add(candidate.candidateId);
+        const prepared=prepareElectronicCandidate({candidate,context,
+          inputIdentity:result.inputIdentityAuthority,cacheKey:sharedRef.current?.cacheKey,currentCrossover,currentEffectiveCrossover:sharedRef.current.authoritative?.crossover});
+        if(!prepared.ok){rejected.push(prepared.reason);continue;}
+        const valid=validateCandidateForRun(candidate,{seats:seatingPositions,
+          sourceIds:context.instances.filter(s=>s.enabled!==false).map(s=>s.id),
+          inputIdentity:result.inputIdentityAuthority});
+        if(!valid.valid){rejected.push("Candidate confirmation is incomplete.");continue;}
+        const decision=resolveCalibrationAutoApply({baseline,candidate:valid.result,
+          objectives:selection.objectives,instances:context.instances,applyValidatedSimulation:true,
+          crossoverChanged:stable(prepared.crossover)!==stable(currentCrossover)});
+        // Preserve the canonical output/extension safety envelope.
+        const safeOutput=candidate.p14AchievedDb>=baseline.p14AchievedDb-0.1 &&
+          canonicalLevel(candidate.p14AchievedLevel)>=canonicalLevel(baseline.p14AchievedLevel) &&
+          candidate.achievedP18Hz<=baseline.achievedP18Hz+0.1;
+        if(decision.decision==="applied" && safeOutput && changedSettings(prepared.before,prepared).length){
+          eligible.push({candidate:valid.result,prepared,decision});
+        }
+      }
+      eligible.sort((a,b)=>a.candidate.achievedP20VariationDb-b.candidate.achievedP20VariationDb ||
+        a.candidate.achievedP19VariationDb-b.candidate.achievedP19VariationDb);
+      const chosen=eligible[0];
+      const summary=buildAutoApplySummary(selection,subInstancesRef.current);
+      const recommendations={
+        subPositions:summary.hasPositions?summary.stageResults?.subPositions?.result:null,
+        seating:summary.hasSeating?summary.stageResults?.seating?.result:null,addSubs:false,
+      };
       // ── 1. SAVE PLAN — the terminal boundary ──
       const {
         fingerprint: planFingerprint,
@@ -1068,7 +1086,7 @@ export default function OptimiseAndCalculate({
         runEvidence: planRunEvidence,
         actionability,
         decision: adiDecision,
-      } = saveOptimiserPlanForTerminal();
+      } = saveOptimiserPlanForTerminal(Boolean(chosen));
 
       // ── 1b. AWAIT DURABLE SAVE ACKNOWLEDGEMENT ──
       // The plan is in the in-memory authority; the autosave queue writes it to
@@ -1117,79 +1135,10 @@ export default function OptimiseAndCalculate({
         return;
       }
 
-      // ── 2. PRE-WRITE HISTORY (awaited so the row exists before any status update) ──
-      // The row MUST exist before any later publication-status update can target
-      // it. A failure to create it is surfaced separately as a history
-      // persistence failure — never silently converted into another lifecycle
-      // state. The terminal UI still releases (the plan is saved), but the
-      // background publication will create the row from scratch on its own
-      // outcome.
+      // History is written by the publication outcome callback. It neither
+      // gates the current result nor competes with an electronic save.
       recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
-      traceStage = "history-save";
-      phaseRef.current = "history";
-      let historyPersistenceError = null;
-      {
-        const historyResult = await logRunHistory({
-          terminalStatus: runTerminalStatus,
-          publicationStatus: "pending",
-        });
-        if (historyResult?.ok === false) {
-          historyPersistenceError = historyResult?.error
-            || "The run history could not be written.";
-          historyPreWritten = false;
-        } else {
-          historyPreWritten = true;
-        }
-      }
-      if (historyPersistenceError) {
-        console.warn("[OptimiseAndCalculate] history pre-write failed:", historyPersistenceError,
-          "— background publication will create the row from scratch.");
-      }
-      phaseRef.current = "idle";
 
-      // Apply one complete candidate-owned electronic configuration.
-      traceStage="electronic-apply";
-      const selection=result.selection;
-      const baseline=selection.currentResult;
-      const context=electronicContextFromUi(liveElectronicRef.current);
-      const currentCrossover=liveElectronicRef.current.appState?.splConfig?.crossover;
-      const candidates=[
-        ...(selection.electronicCandidates||[]),
-        selection.winner,selection.integrationRecommendation,selection.combinedResult,
-        selection.calibrationResult,selection.gainResult,selection.phaseResult,
-        ...(selection.calibrationDiagnostics?.options||[]).map(o=>o.canonical),
-        ...(selection.gainDiagnostics?.options||[]).map(o=>o.canonical),
-      ].filter(Boolean);
-      const seen=new Set(), eligible=[], rejected=[];
-      for(const candidate of candidates){
-        if(seen.has(candidate.candidateId))continue;
-        seen.add(candidate.candidateId);
-        const prepared=prepareElectronicCandidate({candidate,context,
-          inputIdentity:result.inputIdentityAuthority,cacheKey:sharedRef.current?.cacheKey,currentCrossover,currentEffectiveCrossover:sharedRef.current.authoritative?.crossover});
-        if(!prepared.ok){rejected.push(prepared.reason);continue;}
-        const valid=validateCandidateForRun(candidate,{seats:seatingPositions,
-          sourceIds:context.instances.filter(s=>s.enabled!==false).map(s=>s.id),
-          inputIdentity:result.inputIdentityAuthority});
-        if(!valid.valid){rejected.push("Candidate confirmation is incomplete.");continue;}
-        const decision=resolveCalibrationAutoApply({baseline,candidate:valid.result,
-          objectives:selection.objectives,instances:context.instances,applyValidatedSimulation:true,
-          crossoverChanged:stable(prepared.crossover)!==stable(currentCrossover)});
-        // Preserve the canonical output/extension safety envelope.
-        const safeOutput=candidate.p14AchievedDb>=baseline.p14AchievedDb-0.1 &&
-          canonicalLevel(candidate.p14AchievedLevel)>=canonicalLevel(baseline.p14AchievedLevel) &&
-          candidate.achievedP18Hz<=baseline.achievedP18Hz+0.1;
-        if(decision.decision==="applied" && safeOutput && changedSettings(prepared.before,prepared).length){
-          eligible.push({candidate:valid.result,prepared,decision});
-        }
-      }
-      eligible.sort((a,b)=>a.candidate.achievedP20VariationDb-b.candidate.achievedP20VariationDb ||
-        a.candidate.achievedP19VariationDb-b.candidate.achievedP19VariationDb);
-      const chosen=eligible[0];
-      const summary=buildAutoApplySummary(selection,subInstancesRef.current);
-      const recommendations={
-        subPositions:summary.hasPositions?summary.stageResults?.subPositions?.result:null,
-        seating:summary.hasSeating?summary.stageResults?.seating?.result:null,addSubs:false,
-      };
       if(chosen){
         phaseRef.current="applying";setApplying(projectId,versionId);
         const {prepared,candidate}=chosen;
@@ -1205,68 +1154,40 @@ export default function OptimiseAndCalculate({
           expectedEffectiveTuning:clone(candidate.appliedTuning.map(t=>({...t,phaseControlDeg:t.phaseControlDeg??t.phaseAdjust}))),
           beforeLevels:resultLevels(baseline),changes:changedSettings(prepared.before,prepared),
         };
-        const verifiedReceipt=await performElectronicUpdate(receipt);
-        calibrationApplied=true;
-        const keys=new Set(receipt.changes.map(r=>r.label.split(" · ").pop()));
+        const verifiedReceipt = await performElectronicUpdate(receipt);
+        calibrationApplied = true;
+        const postApplyDesignFingerprint = sharedRef.current?.cacheKey || null;
+        const postApplyResultFingerprint = sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
+          || sharedRef.current?.completedBassAuthority?.currentFingerprint || null;
+        if (!postApplyDesignFingerprint || !postApplyResultFingerprint || !(persistedPlan || planRunEvidence)
+            || getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) {
+          throw new Error("The verified electronic result no longer matches the current optimisation.");
+        }
+        const postApplyRecord = stampCompletion({
+          ...(persistedPlan || planRunEvidence),
+          savedAt: new Date().toISOString(),
+          designFingerprint: postApplyDesignFingerprint,
+          resultFingerprint: postApplyResultFingerprint,
+          cacheKey: postApplyDesignFingerprint,
+          decisionApplied: true,
+          electronicApplyDecision: buildElectronicApplyDecision({
+            chosen, receipt: verifiedReceipt || receipt, baseline, runId: activeRun.runId,
+          }),
+        }, { outcome: runTerminalStatus, electronicChangesApplied: true });
+        saveTracedRecord(postApplyRecord);
+        try {
+          await waitForOptimiserPlanSave(projectId, versionId, activeRun.runId);
+        } catch (error) {
+          setWorkflowError(projectId, versionId, error.message, "plan-save");
+          lastErrorPhaseRef.current = "plan-save";
+          logRunHistory({terminalStatus: "failed", publicationStatus: "not_attempted", publicationError: error.message}).catch(() => null);
+          return;
+        }
+        const keys = new Set(receipt.changes.map(r => r.label.split(" · ").pop()));
         setComplete(projectId,versionId,{phase:keys.has("Phase"),delay:keys.has("Delay"),
           gain:keys.has("Gain"),polarity:keys.has("Polarity"),calibration:null},recommendations,false);
-        // ── Re-save the plan with the post-Apply fingerprint, decisionApplied,
-        // and the electronic apply decision ──
-        // The separate applyValidatedSimulation path can legitimately accept a
-        // small same-Level improvement the overall recommendation selector did
-        // not choose. The durable record of THAT decision — the exact candidate,
-        // the verified receipt, and the actual before/after crossover and tuning
-        // settings — is carried into the saved plan so the plan, the published
-        // recommendation, and the completed UI all agree the adjustment was
-        // applied and verified. Publication uses the post-Apply plan evidence,
-        // not the pre-Apply plan. The supporting P19/P20 dB improvement is kept
-        // visible without inventing an RP22 Level upgrade.
-        const postApplyDesignFingerprint=sharedRef.current?.cacheKey||null;
-        const postApplyResultFingerprint=sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
-          ||sharedRef.current?.completedBassAuthority?.currentFingerprint||null;
-        if(persistedPlan&&postApplyResultFingerprint){
-          const electronicApplyDecision=buildElectronicApplyDecision({
-            chosen, receipt:verifiedReceipt||receipt, baseline, runId:activeRun.runId,
-          });
-          const postApplyPlan={
-            ...persistedPlan,
-            savedAt:new Date().toISOString(),
-            designFingerprint:postApplyDesignFingerprint,
-            resultFingerprint:postApplyResultFingerprint,
-            cacheKey:postApplyDesignFingerprint,
-            decisionApplied:true,
-            electronicApplyDecision,
-          };
-          saveTracedRecord(stampCompletion(postApplyPlan, { outcome: runTerminalStatus, electronicChangesApplied: true }));
-          publishAdiRecommendationInBackground(postApplyDesignFingerprint,postApplyPlan,null,adiDecision);
-        }else{
-          publishAdiRecommendationInBackground(sharedRef.current.cacheKey,persistedPlan,planRunEvidence,adiDecision);
-        }
-        // ── Also re-save terminal run evidence (no_useful_improvement) with the
-        // electronic apply decision ──
-        // When the overall selector found no winner (no offerable levers), the
-        // saved record is terminal run evidence, not an actionable plan. The
-        // separate applyValidatedSimulation path can still apply and verify a
-        // candidate. The durable record must carry that decision so the saved
-        // evidence, the published recommendation, and the completed UI all agree
-        // the adjustment was applied — distinct from the overall selector's
-        // no_useful_improvement verdict.
-        if(!persistedPlan&&planRunEvidence&&postApplyResultFingerprint){
-          const electronicApplyDecision=buildElectronicApplyDecision({
-            chosen, receipt:verifiedReceipt||receipt, baseline, runId:activeRun.runId,
-          });
-          const postApplyEvidence={
-            ...planRunEvidence,
-            savedAt:new Date().toISOString(),
-            designFingerprint:postApplyDesignFingerprint,
-            resultFingerprint:postApplyResultFingerprint,
-            cacheKey:postApplyDesignFingerprint,
-            decisionApplied:true,
-            electronicApplyDecision,
-          };
-          saveTracedRecord(stampCompletion(postApplyEvidence, { outcome: runTerminalStatus, electronicChangesApplied: true }));
-          if(postApplyDesignFingerprint) publishAdiRecommendationInBackground(postApplyDesignFingerprint,null,postApplyEvidence,adiDecision);
-        }
+        publishAdiRecommendationInBackground(postApplyDesignFingerprint,
+          persistedPlan ? postApplyRecord : null, persistedPlan ? null : postApplyRecord, adiDecision);
       }else{
         const noBenefit=result.status==="complete" && !selection.winner && !rejected.length &&
           !(selection.evaluationIssues||[]).length;
@@ -1314,25 +1235,11 @@ export default function OptimiseAndCalculate({
         } else {
           userMessage = "The optimisation completed, but a post-engine step could not complete. The saved plan is intact.";
         }
-        if (historyPreWritten) {
-          // Finalise the pre-written "pending" row in place.
-          Promise.resolve(updateOptimiserRunHistoryPublication({
-            runId: activeRun.runId,
-            projectId,
-            versionId,
-            publicationStatus: "failed",
-            publicationError: reason,
-            publicationCompletedAt: new Date().toISOString(),
-          })).catch(() => {});
-        } else {
-          // The pre-write itself did not land. Create the row now with the
-          // correct terminal status — the optimiser's own outcome, not "failed".
-          logRunHistory({
-            terminalStatus: runTerminalStatus,
-            publicationStatus: "failed",
-            publicationError: reason,
-          }).catch(() => null);
-        }
+        logRunHistory({
+          terminalStatus: runTerminalStatus,
+          publicationStatus: "failed",
+          publicationError: reason,
+        }).catch(() => null);
         setWorkflowError(projectId, versionId, userMessage, phase);
         // Record the failure phase so the targeted Retry handler can
         // distinguish a post-apply recalculation/publication failure (which
@@ -1794,7 +1701,9 @@ export default function OptimiseAndCalculate({
           calculationPhaseLabel={shared?.calculationPhaseLabel}
           isCalculating={isCalculating}
           isComplete={false}
-          receipt={appState?.splConfig?.bassAdiReceipt || deriveNoChangeReceipt(savedJointPlan, { projectId, versionId })}
+          receipt={deriveNoChangeReceipt(savedJointPlan, {
+            projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
+          }) || appState?.splConfig?.bassAdiReceipt}
           recommendations={workflowState.recommendations}
           autoApplied={workflowState.autoApplied}
         />
