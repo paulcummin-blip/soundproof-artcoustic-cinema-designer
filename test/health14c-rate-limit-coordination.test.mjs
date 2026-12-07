@@ -130,7 +130,8 @@ async function editingStore(client) {
     .replace('import { base44 } from "@/api/base44Client";', 'let base44; export const attach = (client) => { base44 = client; };')
     .replace(/import \{ newCorrelationId, reportEditingFailure \}[^\n]*/, 'export const reports = []; const newCorrelationId = () => "correlation-id"; const reportEditingFailure = (x) => reports.push(x);')
     .replace('@/components/state/pilotRequestCoordination', new URL('../src/components/state/pilotRequestCoordination.js', import.meta.url).href + '?' + Math.random())
-    .replace('@/lib/rateLimitCoordination', new URL('../src/lib/rateLimitCoordination.js', import.meta.url).href);
+    .replace('@/lib/rateLimitCoordination', new URL('../src/lib/rateLimitCoordination.js', import.meta.url).href)
+    .replace('@/components/state/sharedSaveOutcome', new URL('../src/components/state/sharedSaveOutcome.js', import.meta.url).href);
   const store = await import('data:text/javascript,' + encodeURIComponent(source));
   store.attach(client);
   await store.acquireEditingControl('fixture');
@@ -148,11 +149,43 @@ test('uncertain throttled writes are submitted once, without a client report or 
   try {
     const draft = { name: 'unsaved' };
     assert.equal((await store.saveSharedProject('fixture', draft, 'rev')).saved, false);
-    assert.equal(store.getEditingControlState().status, 'error');
+    const held = store.getEditingControlState();
+    assert.equal(held.status, 'verifying');
+    assert.equal(held.saveOutcomeUnverified, true);
+    assert.equal(store.canRenewEditingControl('fixture', held.session, held.fence), true);
     assert.equal((await store.saveSharedProject('fixture', draft, 'rev')).saved, false);
     assert.equal(actions.filter(a => a === 'save').length, 1);
     assert.equal(store.reports.length, 0);
     assert.deepEqual(draft, { name: 'unsaved' });
+  } finally { store.clearEditingControl(); }
+});
+
+test('a rate-limited save recovers the exact committed revision without replaying the write', async () => {
+  let stampedSaveId;
+  const writes = [];
+  const revision = '2026-12-07T13:28:00Z';
+  const store = await editingStore({ functions: { invoke: async (_fn, req) => {
+    if (req.action === 'holder') return { data: { active: true, editing_enabled: true, pending: null,
+      holder: { actor: 'editor', fence: 1, expiresAt: Date.now() + 30_000 } } };
+    if (req.action === 'acquire') return { data: { acquired: true, fence: 1, expiresAt: Date.now() + 30_000 } };
+    if (req.action === 'save') {
+      writes.push(req);
+      stampedSaveId = req.save_id;
+      throw rate(1, undefined, { rate_limit_scope: undefined });
+    }
+    if (req.action === 'read_shared') return { data: {
+      project: { id: 'fixture' },
+      version: { id: 'saved-version', project_id: 'fixture', updated_date: revision,
+        design_state: { _sharedSaveId: stampedSaveId, _sharedEditBy: 'editor' } },
+    } };
+    assert.fail('unexpected operation ' + req.action);
+  } } });
+  try {
+    const result = await store.saveSharedProject('fixture', { design_state: {} }, '2026-12-07T13:27:00Z', 'saved-version');
+    assert.deepEqual(result, { saved: true, saveId: stampedSaveId, revision });
+    assert.equal(store.getEditingControlState().status, 'editing');
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].save_id, writes[0].correlation_id);
   } finally { store.clearEditingControl(); }
 });
 

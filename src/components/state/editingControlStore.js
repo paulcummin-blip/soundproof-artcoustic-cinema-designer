@@ -400,15 +400,15 @@ async function runRelease(projectId, session, fence) {
 // handles fencing internally.
 const inFlightSaves = new Set();
 
-export function saveSharedProject(projectId, changes, revision) {
-  const run = saveSharedProjectNow(projectId, changes, revision);
+export function saveSharedProject(projectId, changes, revision, versionId) {
+  const run = saveSharedProjectNow(projectId, changes, revision, versionId);
   inFlightSaves.add(run);
   const settled = () => inFlightSaves.delete(run);
   run.then(settled, settled);
   return run;
 }
 
-async function saveSharedProjectNow(projectId, changes, revision) {
+async function saveSharedProjectNow(projectId, changes, revision, versionId) {
   if (state.status === "verifying" && state.projectId === String(projectId)) {
     return { saved: false, verifying: true, error: "Editing control is being re-verified. Your edits are preserved; saving resumes automatically." };
   }
@@ -460,7 +460,7 @@ async function saveSharedProjectNow(projectId, changes, revision) {
         };
         try {
           const result = await reconcileSharedSave({
-            projectId: String(projectId), fence, saveId, revision, sharedFields: changes?.shared_fields,
+            projectId: String(projectId), versionId, fence, saveId, revision, sharedFields: changes?.shared_fields,
             isCurrent: ownsLiveVerification,
             readDesign: () => verify("read_shared"),
             readHolder: () => verify("holder"),

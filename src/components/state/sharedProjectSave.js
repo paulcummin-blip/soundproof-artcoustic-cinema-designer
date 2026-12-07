@@ -81,7 +81,7 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
     // saves whose baseline is missing or no longer current.
     const revision = baseline?.version?.updated_date || null;
     observeSaveEvidence(baseline, "dispatched");
-    const result = await saveSharedProject(projectId, changes, revision);
+    const result = await saveSharedProject(projectId, changes, revision, baseline?.version?.id);
     if (!result.saved) {
       if (result.staleRevision || result.conflict || result.inUse) observeSaveEvidence(baseline, "rejected");
       const error = new Error(formatSaveError(result));
