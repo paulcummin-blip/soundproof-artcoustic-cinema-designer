@@ -153,6 +153,12 @@ export class Stage1PlacementController {
    * Debounces rapid geometry changes.
    */
   schedule({ projectId, versionId, fingerprint, payload, delay, scopeQuantity = null, recommendationQuantities = null, ownerRequestId = null }) {
+    const current = getMemory(projectId, versionId);
+    const request = this.activeRequest || this.pendingRequest;
+    if (fingerprint && current.status === "updating" && current.ownerRequestId === ownerRequestId
+        && request?.projectId === projectId && request.versionId === versionId
+        && request.fingerprint === fingerprint) return;
+
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     this.cancelActive("superseded");
 
@@ -216,6 +222,7 @@ export class Stage1PlacementController {
         runtimeDiagnostics: { ...previous,
           ...(counter ? { [counter]: (previous[counter] || 0) + 1 } : {}),
           lastProgressAtMs: detail.atMs,
+          ...(detail.event === "job_complete" ? { lastCompletedJobAtMs: detail.atMs } : {}),
           events: [...(previous.events || []), detail].slice(-24),
         },
       });

@@ -217,13 +217,47 @@ export function markStage2Waiting(projectId, versionId, fingerprint, phase = "wa
   return markStage2Updating(projectId, versionId, fingerprint, { phase, ownerRequestId });
 }
 
-export function expireStage1PrerequisiteWait(projectId, versionId, ownerRequestId) {
-  const waiting = getStage2State(projectId, versionId);
-  if (!ownerRequestId || waiting.ownerRequestId !== ownerRequestId ||
-      waiting.status !== "updating" || waiting.phase !== "waiting_for_stage1") return false;
-  markStage2Error(projectId, versionId, null,
-    "Stage 1 placement prerequisite missing — no matching result arrived. Re-run the optimisation.");
-  return true;
+// Keep the existing two-minute inactivity allowance. The enclosing
+// optimisation also retains its independent five-minute safety deadline.
+export function watchStage1Prerequisite(projectId, versionId, {
+  ownerRequestId, expectedFingerprint, readStage1,
+  inactivityMs = 120000, maxWaitMs = 300000,
+}) {
+  const startedAt = Date.now();
+  const deadline = startedAt + maxWaitMs;
+  let timer;
+
+  function check() {
+    const waiting = getStage2State(projectId, versionId);
+    if (!ownerRequestId || !expectedFingerprint || waiting.ownerRequestId !== ownerRequestId
+        || waiting.status !== "updating" || waiting.phase !== "waiting_for_stage1") return;
+
+    const stage1 = readStage1();
+    const matches = stage1.fingerprint === expectedFingerprint;
+    // An exact-fingerprint completed result can be reused. Only this
+    // request's worker can extend its inactivity deadline.
+    if (matches && stage1.status === "complete") return;
+    const active = matches && stage1.ownerRequestId === ownerRequestId && stage1.status === "updating";
+    const now = Date.now();
+    const lastCompletion = active ? stage1.runtimeDiagnostics?.lastCompletedJobAtMs : null;
+    const lastProgress = Number.isFinite(lastCompletion) && lastCompletion <= now
+      ? Math.max(startedAt, lastCompletion) : startedAt;
+    const remaining = Math.min(deadline, lastProgress + inactivityMs) - now;
+    if (remaining > 0) {
+      timer = setTimeout(check, remaining);
+      return;
+    }
+
+    const reason = now >= deadline
+      ? "Stage 1 placement search reached its safety time limit."
+      : active
+        ? "Stage 1 placement search stopped making progress."
+        : "Stage 1 placement prerequisite missing — no matching result arrived.";
+    markStage2Error(projectId, versionId, null, reason);
+  }
+
+  check();
+  return () => clearTimeout(timer);
 }
 
 export function markStage2Idle(projectId, versionId) {
