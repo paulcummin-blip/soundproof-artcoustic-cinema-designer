@@ -117,3 +117,8 @@ export function buildAllSeatsPreviewSeries({
     })
     .filter((series) => series.data.length > 0);
 }
+/** The room preview can warm in the background while the calculated curves are displayed. */
+export function resolveBassResponseDisplay({ calculatedAvailable, curveDisplayMode, roomPreviewActive }) {
+  const effectiveCurveMode = calculatedAvailable ? curveDisplayMode : "room";
+  return { effectiveCurveMode, showPreviewLegend: effectiveCurveMode === "room" && roomPreviewActive };
+}

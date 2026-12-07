@@ -168,7 +168,10 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
           setExports([]);
           setEngineeringFingerprint(null);
           setAnalysisCache(null);
-          setVerificationError('The document or version records could not be loaded. Check your connection and retry.');
+          const httpStatus = Number(err?.response?.status || err?.status || 0);
+          setVerificationError(httpStatus
+            ? `The document or version records could not be loaded (HTTP ${httpStatus}). Retry verification.`
+            : 'The document or version records could not be loaded. Check your connection and retry.');
         }
       } finally {
         if (!cancelled) {

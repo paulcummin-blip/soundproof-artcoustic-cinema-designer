@@ -44,7 +44,7 @@ import CombinedResponsePanel from "@/components/room/bass/CombinedResponsePanel"
 import { buildProvisionalCombinedAssessment } from "@/components/room/bass/provisionalCombinedAssessment";
 import { resolveP14TargetSelectionState } from "@/components/room/bass/p14TargetSelectionState";
 import { useGraphInteraction, setGraphInteraction } from "@/components/room/bass/bda/graphInteractionStore";
-import { resolvePreviewSeatId, resolvePreviewCurve, buildAllSeatsPreviewSeries } from "@/components/room/bass/previewSeatCurveAuthority";
+import { resolvePreviewSeatId, resolvePreviewCurve, buildAllSeatsPreviewSeries, resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
 import { applyRoomPreviewDisplaySmoothing } from "@/components/room/bass/roomPreviewDisplaySmoothing";
 import { buildParameterFocus } from "@/components/room/bass/storyteller/parameterFocusOverlays";
 import ParameterFocusBar from "@/components/room/bass/storyteller/ParameterFocusBar";
@@ -561,7 +561,9 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // result is stale (roomPreviewExclusive) or absent; otherwise the designer's
   // choice is honoured. Stale calculated curves are never shown.
   const calculatedAvailable = hasCurrentBassResult && !roomPreviewExclusive;
-  const effectiveCurveMode = (roomPreviewExclusive || !calculatedAvailable) ? "room" : curveDisplayMode;
+  const { effectiveCurveMode, showPreviewLegend } = resolveBassResponseDisplay({
+    calculatedAvailable, curveDisplayMode, roomPreviewActive,
+  });
   const showCalculatedOverlays = effectiveCurveMode === "calculated";
 
   // Room-only series: the live preview curves, or the raw physical response
@@ -1027,7 +1029,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
         </div>
 
         <div className={engineeringDetailCollapsed ? "mt-2 flex-1 min-h-[400px] relative" : "mt-2"}>
-          {effectiveCurveMode === "room" && roomPreviewActive && <div className="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-semibold">
+          {showPreviewLegend && <div className="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-semibold">
             <span style={{ color: "#16A34A" }}>
               ━━ Preview — {isAllSeatsSelected ? "All seats" : (previewSeatId && !previewSeatUnavailable ? formatSeatPillLabel(previewSeatId) : "RSP")}
             </span>
@@ -1041,7 +1043,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               </span>
             )}
           </div>}
-          {effectiveCurveMode === "room" && roomPreviewActive && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
+          {showPreviewLegend && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-[11px]" style={{ color: "#3E4349" }}>
               {allSeatsPreviewSeries.map((series) => (
                 <span key={series.id} className="inline-flex items-center gap-1.5">
