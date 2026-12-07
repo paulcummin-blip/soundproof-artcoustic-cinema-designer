@@ -220,7 +220,6 @@ export function expireStage1PrerequisiteWait(projectId, versionId, ownerRequestI
   const waiting = getStage2State(projectId, versionId);
   if (!ownerRequestId || waiting.ownerRequestId !== ownerRequestId ||
       waiting.status !== "updating" || waiting.phase !== "waiting_for_stage1") return false;
-  stage2PlacementController.cancelAll("stage1-prerequisite-missing");
   markStage2Error(projectId, versionId, null,
     "Stage 1 placement prerequisite missing — no matching result arrived. Re-run the optimisation.");
   return true;
