@@ -154,7 +154,9 @@ export async function performSharedEngineeringOperation(entities, {
         ...(includeRecord ? { record: shapeRow(row) } : {}),
       } };
     } catch (error) {
-      if (error instanceof EvidenceIntegrityError) return fail(422, 'EVIDENCE_INVALID', { reason: error.code });
+      if (error instanceof EvidenceIntegrityError && error.code !== 'FILE_UNAVAILABLE') {
+        return fail(422, 'EVIDENCE_INVALID', { reason: error.code });
+      }
       return fail(503, 'EVIDENCE_UNAVAILABLE');
     }
   }

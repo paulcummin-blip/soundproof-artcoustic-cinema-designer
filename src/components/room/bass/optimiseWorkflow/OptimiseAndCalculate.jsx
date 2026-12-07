@@ -1,3 +1,4 @@
+import { PERSISTENCE_OUTCOME as OUTCOME } from "../persistenceOutcome.js";
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
 import { isPlanPersistenceFailure, planPersistenceTitle } from "../optimiserPlan/optimiserPlanConstants.js";
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
@@ -1327,13 +1328,12 @@ export default function OptimiseAndCalculate({
       const originalError = completed?.failure?.message || workflowState.error;
       try {
         if (!completed?.run?.runId || sharedRef.current?.cacheKey !== completed.designFingerprint) {
-          throw new Error("The completed plan belongs to a different design. Restore that design before retrying its save.");
+          throw Object.assign(new Error("The completed plan belongs to a different design. Restore that design before retrying its save."),
+            { persistenceOutcome: OUTCOME.ADMISSION_DENIED });
         }
-        const recovered = {
-          ...completed, failure:null,
-          saveRecovery:{originalError, recoveredAt:new Date().toISOString(), runId:completed.run.runId},
-          terminalTrace:completed.terminalTrace ? {...completed.terminalTrace, planSave:"acknowledged"} : null,
-        };
+        // Reconcile the exact payload originally sent. Adding recovery
+        // metadata before readback would turn a landed save into another write.
+        const recovered = { ...completed, failure: null };
         setOptimiserPlanAuthority(projectId, versionId, recovered);
         await waitForOptimiserPlanSave(projectId, versionId, completed.run.runId);
         if (sharedRef.current?.cacheKey !== completed.designFingerprint) throw new Error("The design changed during save recovery.");
