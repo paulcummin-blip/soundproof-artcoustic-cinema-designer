@@ -1,3 +1,4 @@
+import { getEngineeringReadScope, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 // stage2PlacementStore.js
 // Controller for Stage 2 canonical placement evaluation.
 // Owns: worker pool (max 2), queue, fingerprint, cancellation, memory cache.
@@ -53,6 +54,7 @@ function emptyState(projectId, versionId) {
     totalRuntimeMs: 0,
     errorMessage: null,
     hydratedFromCache: false,
+    verifiedReadScope: null,
     scopeQuantity: null,
     bEligible: false,
     bEvaluated: false,
@@ -64,13 +66,16 @@ function emptyState(projectId, versionId) {
 
 function getMemory(projectId, versionId) {
   const key = bassCacheKey(projectId, versionId);
-  if (!memoryByProject.has(key)) memoryByProject.set(key, emptyState(projectId, versionId));
-  return memoryByProject.get(key);
+  const saved = memoryByProject.get(key);
+  if (saved && (!saved.verifiedReadScope || saved.verifiedReadScope === getEngineeringReadScope(projectId))) return saved;
+  const next = emptyState(projectId, versionId);
+  memoryByProject.set(key, next);
+  return next;
 }
 
 function setMemory(projectId, versionId, patch) {
   const key = bassCacheKey(projectId, versionId);
-  const prev = memoryByProject.get(key) || emptyState(projectId, versionId);
+  const prev = getMemory(projectId, versionId);
   const next = { ...prev, ...patch };
   memoryByProject.set(key, next);
   notify();
@@ -87,7 +92,8 @@ export function adoptStage2Request(projectId, versionId, ownerRequestId) {
 
 export function subscribeStage2(listener) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  const unsubscribeScope = subscribeSharedProjects(listener);
+  return () => { listeners.delete(listener); unsubscribeScope(); };
 }
 
 // Test-only helper: directly set Stage 2 state for unit tests.
@@ -185,6 +191,7 @@ export function publishHydratedStage2(projectId, versionId, fingerprint, results
     bResult: results?.b_result || null,
     errorMessage: null,
     hydratedFromCache: true,
+    verifiedReadScope: getEngineeringReadScope(projectId),
     scopeQuantity: null,
   });
 }

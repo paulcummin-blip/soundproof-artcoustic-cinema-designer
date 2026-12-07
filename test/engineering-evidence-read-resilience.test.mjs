@@ -363,3 +363,89 @@ test("publication preflight, blocked admission, uncertain acknowledgement and co
     ...inputs, durable: { readState: "failed" }, preflightReady: true,
   }).label, "Engineering verification unavailable");
 });
+
+
+test("acquisition and an unchanged fresh read share in-flight and settled evidence", async () => {
+  const projectId = "6b12c45c7f5ab82cda166a8b";
+  let revision = "r1", authorised = true, saved = true, privateCalls = 0;
+  let complete;
+  const fixture = app({ functions: { invoke: async (name, request) => {
+    if (name === "projectSharePilot") {
+      if (request.action === "holder") return { data: { editing_enabled: true } };
+      if (request.action === "acquire") return { data: { acquired: true, fence: 12, expiresAt: Date.now() + 60000 } };
+      if (request.action === "read_shared") {
+        if (!authorised) throw Object.assign(new Error("Grant revoked"), { status: 403 });
+        return { data: { project: { id: projectId, active_version_id: "v", account_id: "dealer" },
+          version: { id: "v", project_id: projectId, account_id: "dealer", updated_date: revision, design_state: { saved } } } };
+      }
+    }
+    assert.equal(request.op, "read_evidence");
+    assert.equal(request.editing_session, undefined);
+    assert.equal(request.editing_fence, undefined);
+    privateCalls++;
+    return new Promise(resolve => { complete = resolve; });
+  } } });
+  try {
+    fixture.setSharedReadContext("Paul@account", "open");
+    fixture.setSharedSummaries([{ id: projectId, active_version_id: "v" }]);
+    const snapshot = await fixture.readProjectRecord(projectId);
+    const priorVersion = await fixture.readProjectVersionRecord("v");
+    const read = revision => fixture.readStage2Candidate(projectId, "v", "accepted-row", revision, "canonical");
+    const inFlight = read("r1");
+    const result = await fixture.acquireEditingControl(projectId, { beforeEditing: async () => {
+      const fresh = await fixture.readProjectRecord(projectId, { forceSharedRefresh: true });
+      assert.equal(fixture.sameHydratedDesign({ project: snapshot, version: priorVersion },
+        { project: fresh, version: await fixture.readProjectVersionRecord("v") }), true);
+    } });
+    assert.equal(result.acquired, true);
+    assert.equal(read("r1"), inFlight);
+    complete({ data: { verified: "r1" } });
+    assert.deepEqual(await inFlight, { verified: "r1" });
+    assert.equal(read("r1"), inFlight, "the exact verified revision remains usable after editing acquisition");
+    assert.equal(privateCalls, 1);
+
+    revision = "r2";
+    saved = false;
+    const changed = await fixture.readProjectRecord(projectId, { forceSharedRefresh: true });
+    assert.equal(fixture.sameHydratedDesign({ project: snapshot, version: priorVersion },
+      { project: changed, version: await fixture.readProjectVersionRecord("v") }), false);
+    const next = read("r2");
+    assert.equal(privateCalls, 2);
+    complete({ data: { verified: "r2" } });
+    await next;
+    authorised = false;
+    await assert.rejects(fixture.readProjectRecord(projectId, { forceSharedRefresh: true }), /Grant revoked/);
+    await assert.rejects(read("r2"), { status: 403 });
+    assert.equal(privateCalls, 2, "the previous verified record is unavailable after revocation");
+  } finally {
+    fixture.clearEditingControl();
+  }
+});
+
+test("an optional placement read waits through a priority renewal recovery", async () => {
+  let renewals = 0;
+  const operations = [];
+  const fixture = app({ functions: { invoke: async (_name, request) => {
+    const action = request.action || request.op;
+    operations.push(action);
+    if (action === "holder") return { data: { editing_enabled: true } };
+    if (action === "acquire") return { data: { acquired: true, fence: 6, expiresAt: Date.now() + 60000 } };
+    if (action === "renew") {
+      if (++renewals === 1) throw rateLimit(503);
+      return { data: { renewed: true, fence: request.fence, session: request.session, expiresAt: Date.now() + 60000 } };
+    }
+    return { data: { records: [] } };
+  } } });
+  try {
+    fixture.setSharedReadContext("acct", "open");
+    await fixture.acquireEditingControl("project");
+    assert.equal((await fixture.renewEditingControl("project")).verifying, true);
+    const pending = fixture.readStage2Candidates("project", "v", ["id"]);
+    assert.deepEqual(operations, ["holder", "acquire", "renew"]);
+    await pending;
+    assert.deepEqual(operations, ["holder", "acquire", "renew", "renew", "filter"]);
+    assert.equal(fixture.getEditingControlState().fence, 6);
+  } finally {
+    fixture.clearEditingControl();
+  }
+});
