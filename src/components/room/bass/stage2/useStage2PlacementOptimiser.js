@@ -255,6 +255,7 @@ export function useStage2PlacementOptimiser({
 
   const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
   const hydrationDone = !!read && !retryUnavailable;
+  const waitingForStage1Identity = !fingerprint && !placementFingerprint && !stage1EvidenceMatches;
   const evidenceBlocked = evidenceStatus === "unavailable" || evidenceStatus === "denied";
   const verifiedInMemory = evidenceStatus !== "denied" && !!fingerprint
     && state.status === "complete" && state.fingerprint === fingerprint;
@@ -308,7 +309,7 @@ export function useStage2PlacementOptimiser({
   // Schedule / cancel for the explicit request. No 8/8 gate — the selected
   // P14 target is the only target evaluated for this requested layout search.
   useEffect(() => {
-    if (!hydrationDone) return;
+    if (!hydrationDone && !waitingForStage1Identity) return;
 
     // Recommendation gate: when the recommendation UI is not active, cancel
     // any pending/active evaluation and stay idle. This eliminates speculative
@@ -447,16 +448,16 @@ export function useStage2PlacementOptimiser({
       delay: STAGE2_START_DELAY_MS,
       ownerRequestId: requestId,
     });
-  }, [fingerprint, placementFingerprint, confirmationFingerprint, projectId, versionId, hydrationDone, currentQuantity, enabled, requestId, isInteracting, resolvedAmplifierPowerPerSubW, recScope, stage1State?.status, stage1State?.ownerRequestId, stage1State?.fingerprint, expectedStage1Fingerprint, stage1EvidenceMatches, evidenceStatus, evidenceBlocked]);
+  }, [fingerprint, placementFingerprint, confirmationFingerprint, projectId, versionId, hydrationDone, currentQuantity, enabled, requestId, isInteracting, waitingForStage1Identity, resolvedAmplifierPowerPerSubW, recScope, stage1State?.status, stage1State?.ownerRequestId, stage1State?.fingerprint, expectedStage1Fingerprint, stage1EvidenceMatches, evidenceStatus, evidenceBlocked]);
 
   useEffect(() => {
-    if (!hydrationDone || !enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
+    if ((!hydrationDone && !waitingForStage1Identity) || !enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
     return watchStage1Prerequisite(projectId, versionId, {
       ownerRequestId: String(requestId),
       expectedFingerprint: expectedStage1Fingerprint,
       readStage1: () => getStage1State(projectId, versionId),
     });
-  }, [hydrationDone, enabled, requestId, expectedStage1Fingerprint, stage1EvidenceMatches, projectId, versionId]);
+  }, [hydrationDone, waitingForStage1Identity, enabled, requestId, expectedStage1Fingerprint, stage1EvidenceMatches, projectId, versionId]);
 
   // Expose the COMPUTED fingerprint (derived from current inputs via useMemo
   // above) alongside the STORED store state. The stored `state.fingerprint` is

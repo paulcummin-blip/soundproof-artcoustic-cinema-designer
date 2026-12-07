@@ -16,7 +16,14 @@ const { outputFiles } = await build({
     export { encodeEvidence, sha256Hex, base64ToBytes } from "@/components/room/bass/stage2/stage2EvidenceCodec";
     export { resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
     export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
-    export { hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
+    export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord } from "@/components/state/sharedProjectStore";
+    export { readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
+    export { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
+    export { saveCompletedPlan, completedPlanFailure } from "@/components/room/bass/optimiserPlan/completedPlanSave";
+    export { syncStage1PlacementCache } from "@/components/room/bass/stage1/stage1PlacementPersistence";
+    export { syncStage2PlacementCache } from "@/components/room/bass/stage2/stage2PlacementPersistence";
+    export { setTargetCacheEntry, flushTargetCachePersistence, getPersistenceFailure } from "@/components/room/bass/p14TargetCache";
+    export { publishCachedCompactBassContract, settleCompletedBassPersistence, reconcileBassAuthorityWithPersisted, hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
     export { readBassReconciliationStatus } from "@/components/room/bass/bassReconciliationStatus";
     export { readProjectAnalysisCacheRecord } from "@/components/state/projectReadCache";
     export { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
@@ -51,10 +58,10 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
     requests.push(request.op);
     if (request.op === "filter") {
       if (mode === "list-failure") throw rateLimit(500);
-      return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)] } };
+      return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)], selection_incomplete: false } };
     }
     if (request.op === "read_evidence") {
-      if (mode === "recovered") return { data: { ...encoded, placement_fingerprint: accepted.placement_fingerprint } };
+      if (mode === "recovered") return { data: { ...encoded, placement_fingerprint: accepted.placement_fingerprint, record: accepted } };
       if (mode === "denied") throw Object.assign(new Error("Forbidden"), { status: 403 });
       throw rateLimit(mode === "wrapped-throttle" ? 500 : 429);
     }
@@ -92,7 +99,7 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   encoded = { encoding: "gzip+base64", payload, sha256: await fixture.sha256Hex(fixture.base64ToBytes(payload)),
     raw_bytes: Buffer.byteLength(JSON.stringify(rawEvidence)), entry_count: 1 };
   accepted = {
-    id: "accepted", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
+    id: "accepted", project_id: projectId, version_id: versionId, updated_date: "2026-12-07T10:00:00Z", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
     stage2_cache_version: fixture.STAGE2_CACHE_VERSION, stage2_ranking_version: fixture.STAGE2_RANKING_VERSION,
     stage2_canonical_version: fixture.STAGE2_CANONICAL_VERSION,
     cache_op_id: "settled", cache_accepted_op_id: "settled", raw_transfers_ref: { sha256: encoded.sha256 },

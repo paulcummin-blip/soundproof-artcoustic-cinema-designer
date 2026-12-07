@@ -20,6 +20,8 @@ import {
 const projectReads = new Map();
 const versionReads = new Map();
 const analysisReads = new Map();
+const sharedAnalysisReads = new Map();
+let sharedAnalysisContext = null;
 const analysisInvalidationListeners = new Map();
 export function subscribeProjectAnalysisCacheInvalidation(projectId, versionId, listener) {
   const key = pairKey(projectId, versionId);
@@ -125,8 +127,11 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
   if (project !== "free" && version === "free") return Promise.resolve(null);
   const context = getSharedReadContext();
   const shared = isSharedProject(project);
-  const analysisKey = JSON.stringify([shared ? context.generation : null, context.identity, key]);
-  return singleFlight(analysisReads, analysisKey, async () => {
+  if (shared && sharedAnalysisContext !== context) {
+    sharedAnalysisReads.clear();
+    sharedAnalysisContext = context;
+  }
+  return singleFlight(shared ? sharedAnalysisReads : analysisReads, key, async () => {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
     publishCounters();
@@ -155,9 +160,8 @@ export function invalidateProjectVersionRead(versionId) {
 
 export function invalidateProjectAnalysisCacheRead(projectId, versionId) {
   const key = pairKey(projectId, versionId);
-  const context = getSharedReadContext();
-  analysisReads.delete(JSON.stringify([null, context.identity, key]));
-  analysisReads.delete(JSON.stringify([context.generation, context.identity, key]));
+  analysisReads.delete(key);
+  sharedAnalysisReads.delete(key);
   for (const listener of analysisInvalidationListeners.get(key) || []) listener();
 }
 
@@ -169,6 +173,7 @@ export function clearProjectRecordReads() {
   projectReads.clear();
   versionReads.clear();
   analysisReads.clear();
+  sharedAnalysisReads.clear();
 }
 
 export function resetSharedProjectReadsForTest() {
