@@ -13,7 +13,7 @@ const { outputFiles } = await build({
     export { useStage1PlacementOptimiser } from "@/components/room/bass/stage1/useStage1PlacementOptimiser";
     export { stage2PlacementController, setStage2StateForTest } from "@/components/room/bass/stage2/stage2PlacementStore";
     export * from "@/components/room/bass/stage2/stage2Constants";
-    export { encodeEvidence } from "@/components/room/bass/stage2/stage2EvidenceCodec";
+    export { encodeEvidence, sha256Hex, base64ToBytes } from "@/components/room/bass/stage2/stage2EvidenceCodec";
     export { resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
     export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
     export { hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
@@ -87,7 +87,10 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   const fingerprint = view.computedFingerprint;
   assert.ok(fingerprint);
   await act(async () => tree.unmount());
-  encoded = await fixture.encodeEvidence({ one: { response: [1, 2, 3] } });
+  const rawEvidence = { one: { response: [1, 2, 3] } };
+  const payload = await fixture.encodeEvidence(rawEvidence);
+  encoded = { encoding: "gzip+base64", payload, sha256: await fixture.sha256Hex(fixture.base64ToBytes(payload)),
+    raw_bytes: Buffer.byteLength(JSON.stringify(rawEvidence)), entry_count: 1 };
   accepted = {
     id: "accepted", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
     stage2_cache_version: fixture.STAGE2_CACHE_VERSION, stage2_ranking_version: fixture.STAGE2_RANKING_VERSION,
