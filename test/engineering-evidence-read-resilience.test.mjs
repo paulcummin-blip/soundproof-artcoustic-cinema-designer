@@ -21,7 +21,7 @@ const { outputFiles } = await build({
     export { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
     export * from "@/lib/bassAuthorityVersion";` },
   alias: { "@": process.cwd() + "/src" },
-  platform: "node", format: "cjs", bundle: true, write: false, external: ["react"],
+  platform: "node", format: "cjs", bundle: true, write: false, logLevel: "silent", external: ["react"],
   loader: { ".js": "jsx" }, define: { "import.meta.env": "{}", "import.meta.url": JSON.stringify(import.meta.url) },
   plugins: [{ name: "evidence-transport", setup(b) {
     b.onResolve({ filter: /^@\/api\/base44Client$/ }, () => ({ path: "transport", namespace: "fixture" }));
@@ -71,7 +71,7 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
       roomDims: { widthM: 4.26, lengthM: 6, heightM: 2.5 },
       rspPosition: { x: 2, y: 3, z: 1.2 }, seatingPositions: [{ id: "seat", x: 2, y: 3, z: 1.2 }],
       selectedSubModel: "SUB2-12", currentQuantity: 4, subwooferBottomHeightM: 0,
-      splConfig: { selectedP14TargetBasis: "minimum", selectedP14Level: "L2" },
+      splConfig: { selectedP14TargetBasis: "minimum", selectedP14Level: 2 },
     });
     return null;
   }
