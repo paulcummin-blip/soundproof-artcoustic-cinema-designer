@@ -140,16 +140,20 @@ export function useRoomDesignerPlacementOptimisers({
   // Heavy-action status reconciliation: surface Stage 1/2 errors and completion.
   useEffect(() => {
     if (!recommendationsActive || !bassHeavyAction?.requestId) return;
-    if (stage1Optimisation?.status === "error" || stage2Optimisation?.status === "error") {
+    const requestId = bassHeavyAction.requestId;
+    const stage1Failed = stage1Optimisation?.ownerRequestId === requestId && stage1Optimisation.status === "error";
+    const ownsStage2 = stage2Optimisation?.ownerRequestId === requestId;
+    const stage2Failed = ownsStage2 && stage2Optimisation.status === "error";
+    if (stage1Failed || stage2Failed) {
       markBassHeavyActionError(
         projectId,
         versionId,
-        bassHeavyAction.requestId,
-        stage2Optimisation?.errorMessage || stage1Optimisation?.errorMessage,
+        requestId,
+        stage2Failed ? stage2Optimisation.errorMessage : stage1Optimisation.errorMessage,
       );
       return;
     }
-    if (stage2Optimisation?.status === "complete") {
+    if (ownsStage2 && stage2Optimisation.status === "complete") {
       markBassHeavyActionComplete(projectId, versionId, bassHeavyAction.requestId);
       return;
     }
@@ -162,8 +166,10 @@ export function useRoomDesignerPlacementOptimisers({
     versionId,
     bassHeavyAction?.requestId,
     bassHeavyAction?.status,
+    stage1Optimisation?.ownerRequestId,
     stage1Optimisation?.status,
     stage1Optimisation?.errorMessage,
+    stage2Optimisation?.ownerRequestId,
     stage2Optimisation?.status,
     stage2Optimisation?.errorMessage,
   ]);

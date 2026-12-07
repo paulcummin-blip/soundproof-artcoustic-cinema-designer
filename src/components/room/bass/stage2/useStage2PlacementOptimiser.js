@@ -93,6 +93,7 @@ export function useStage2PlacementOptimiser({
   frontOrientation = null,
   rearOrientation = null,
   enabled = true,
+  deferCachedPublication = false,
   requestId = null,
   selectedQuantityOnly = false,
   recommendationQuantities = null,
@@ -263,7 +264,7 @@ export function useStage2PlacementOptimiser({
   // family — Stage 2 only needs the authoritative selected P14 result and
   // valid placement/raw authority.
   useEffect(() => {
-    if (!hydrationDone || !isStage2CacheValid(hydratedCache, fingerprint)) return;
+    if (deferCachedPublication || !hydrationDone || !isStage2CacheValid(hydratedCache, fingerprint)) return;
     publishHydratedStage2(projectId, versionId, fingerprint, {
       placement_fingerprint: hydratedCache.placement_fingerprint,
       one_sub_result: hydratedCache.one_sub_result,
@@ -279,7 +280,7 @@ export function useStage2PlacementOptimiser({
       b_failed_candidates: hydratedCache.b_failed_candidates,
       b_result: hydratedCache.b_result,
     });
-  }, [hydrationDone, hydratedCache, fingerprint, projectId]);
+  }, [deferCachedPublication, hydrationDone, hydratedCache, fingerprint, projectId, versionId]);
 
   // Restore persisted raw transfers to the in-memory cache on cold reopen.
   // Only restores when the placement fingerprint matches — a mismatch means
@@ -386,6 +387,8 @@ export function useStage2PlacementOptimiser({
       adoptStage2Request(projectId, versionId, requestId);
       return;
     }
+
+    if (current.status === "updating" && current.ownerRequestId === requestId && current.fingerprint === fingerprint) return;
 
     // Build promotion plan from Stage 1 finalists
     const promotionPlan = buildPromotionPlan({

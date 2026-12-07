@@ -242,6 +242,7 @@ export function useEvaluatedPlacementRecommendations({
     seatingPositions,
     physicsOptions,
     enabled: stage1Enabled,
+    deferCachedPublication: explicitPlacementRunning,
     requestId: stage1Enabled ? requestId : null,
     recommendationQuantities: RECOMMENDATION_QUANTITIES,
   });
@@ -260,6 +261,7 @@ export function useEvaluatedPlacementRecommendations({
     frontOrientation: inputs.frontOrientation,
     rearOrientation: inputs.rearOrientation,
     enabled: stage2Enabled,
+    deferCachedPublication: explicitPlacementRunning,
     requestId: stage2Enabled ? requestId : null,
     recommendationQuantities: RECOMMENDATION_QUANTITIES,
     expectedStage1Fingerprint: stage2Enabled ? expectedStage1Fingerprint : null,

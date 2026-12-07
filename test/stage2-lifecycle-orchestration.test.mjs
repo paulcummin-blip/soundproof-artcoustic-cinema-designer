@@ -21,7 +21,7 @@ register("./_alias-loader.mjs", import.meta.url);
 const { isStage2ReadyForConsumption, waitForStage2Terminal } = await import(
   "@/components/room/bass/improveBassV2/stage2LifecycleOrchestrator.js"
 );
-const { setStage2StateForTest } = await import(
+const { setStage2StateForTest, markStage2Waiting, publishHydratedStage2, adoptStage2Request } = await import(
   "@/components/room/bass/stage2/stage2PlacementStore.js"
 );
 const { V2RuntimeMetrics } = await import(
@@ -39,6 +39,25 @@ const results = { passed: 0, failed: 0, skipped: 0 };
 function test(name, fn) {
   tests.push({ name, fn });
 }
+
+test("a hydrated background result cannot settle a newly waiting explicit request", async () => {
+  const { requestBassHeavyAction } = await import("@/components/room/bass/bassHeavyActionStore.js");
+  const project = "test-restore-owner";
+  const version = "version-test";
+  const { requestId } = requestBassHeavyAction(project, version, "optimise", "current-design", { selectedQuantityOnly: true });
+  markStage2Waiting(project, version, null, "waiting_for_stage1", requestId);
+  let settled = false;
+  const waiting = waitForStage2Terminal(project, version, { requestId, timeoutMs: 1000 });
+  void waiting.then(() => { settled = true; });
+  publishHydratedStage2(project, version, "stage2:background|rec:1,2,4", { placement_fingerprint: "background-placement" });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  publishHydratedStage2(project, version, "stage2:explicit|sel:4", { placement_fingerprint: "verified-placement" });
+  adoptStage2Request(project, version, requestId);
+  const result = await waiting;
+  assert.equal(result.status, "complete");
+  assert.equal(result.stage2.fingerprint, "stage2:explicit|sel:4");
+});
 
 // ── Mock data ────────────────────────────────────────────────────────────
 
@@ -149,14 +168,15 @@ test("STALE: Stage 2 with old fingerprint → isStage2ReadyForConsumption return
 
 // Test 4: Failed/cancelled Stage 2 → Improve Bass terminates cleanly
 test("FAILED: waitForStage2Terminal resolves with error status on Stage 2 error", async () => {
-  setStage2StateForTest("test-fail", {
+  setStage2StateForTest("test-fail", "version-test", {
     status: "error",
     errorMessage: "Worker crashed",
     placementFingerprint: null,
     fingerprint: null,
   });
 
-  const result = await waitForStage2Terminal("test-fail", {
+  const result = await waitForStage2Terminal("test-fail", "version-test", {
+    timeoutMs: 1000,
     isCancelled: () => false,
     getCurrentFingerprint: () => "fp-1",
     startFingerprint: "fp-1",
@@ -168,14 +188,15 @@ test("FAILED: waitForStage2Terminal resolves with error status on Stage 2 error"
 
 // Test 4b: Cancelled Stage 2 → Improve Bass terminates cleanly
 test("CANCELLED: waitForStage2Terminal resolves with cancelled status on user cancel", async () => {
-  setStage2StateForTest("test-cancel", {
+  setStage2StateForTest("test-cancel", "version-test", {
     status: "running",
     placementFingerprint: null,
     fingerprint: null,
   });
 
   // Simulate user pressing Cancel — isCancelled returns true on first check
-  const result = await waitForStage2Terminal("test-cancel", {
+  const result = await waitForStage2Terminal("test-cancel", "version-test", {
+    timeoutMs: 1000,
     isCancelled: () => true,
     getCurrentFingerprint: () => "fp-1",
     startFingerprint: "fp-1",
@@ -186,13 +207,14 @@ test("CANCELLED: waitForStage2Terminal resolves with cancelled status on user ca
 
 // Test 5: Design fingerprint changes while waiting → result rejected
 test("STALE_WAIT: fingerprint change during Stage 2 wait → stale status", async () => {
-  setStage2StateForTest("test-stale-wait", {
+  setStage2StateForTest("test-stale-wait", "version-test", {
     status: "running",
     placementFingerprint: null,
     fingerprint: null,
   });
 
-  const result = await waitForStage2Terminal("test-stale-wait", {
+  const result = await waitForStage2Terminal("test-stale-wait", "version-test", {
+    timeoutMs: 1000,
     isCancelled: () => false,
     getCurrentFingerprint: () => "changed-fingerprint",
     startFingerprint: "original-fingerprint",
@@ -261,8 +283,8 @@ test("TRANSFERS_REUSED: V2RuntimeMetrics counts stage2TransfersReused correctly"
 
 // Test 9: awaiting_stage2 is a temporary state, not an acoustic authority
 test("AWAITING_STATE: awaiting_stage2 status exists in store but is not an authority", () => {
-  setAwaitingStage2("test-await", { subwooferInstances: mockSubwooferInstances });
-  const state = getImproveBassV2State("test-await");
+  setAwaitingStage2("test-await", "version-test", { subwooferInstances: mockSubwooferInstances });
+  const state = getImproveBassV2State("test-await", "version-test");
   assert.strictEqual(state.status, "awaiting_stage2");
   assert.strictEqual(state.phase, "awaiting_stage2");
   // It must NOT carry acoustic authority fields (winner, confirmedChallengers)

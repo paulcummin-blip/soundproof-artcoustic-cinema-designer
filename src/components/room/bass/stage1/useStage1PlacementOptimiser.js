@@ -28,7 +28,7 @@ import { normaliseRecommendationScope } from "./stage1RecommendationScope";
  * @param {Array} params.seatingPositions — [{ id, x, y, z?, priority? }]
  * @param {object} params.physicsOptions — modal physics options (optional)
  */
-export function useStage1PlacementOptimiser({ projectId, versionId = "free", roomDims, rspPosition, seatingPositions, physicsOptions, enabled = true, requestId = null, scopeQuantity = null, recommendationQuantities = null }) {
+export function useStage1PlacementOptimiser({ projectId, versionId = "free", roomDims, rspPosition, seatingPositions, physicsOptions, enabled = true, deferCachedPublication = false, requestId = null, scopeQuantity = null, recommendationQuantities = null }) {
   const state = useSyncExternalStore(
     subscribeStage1,
     () => getStage1State(projectId, versionId),
@@ -94,9 +94,9 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   // compatibility check below (a full unscoped result still satisfies a scoped
   // request) and for the dependency array, but is NOT the published identity.
   useEffect(() => {
-    if (!hydrationDone || !isStage1CacheValid(hydratedCache, fingerprint)) return;
+    if (deferCachedPublication || !hydrationDone || !isStage1CacheValid(hydratedCache, fingerprint)) return;
     publishHydratedStage1(projectId, versionId, fingerprint, restoreRecommendationBuckets(hydratedCache, fingerprint, seatingPositions));
-  }, [hydrationDone, hydratedCache, fingerprint, baseFingerprint, projectId, versionId]);
+  }, [deferCachedPublication, hydrationDone, hydratedCache, fingerprint, baseFingerprint, projectId, versionId]);
 
   // ── Schedule / cancel search on fingerprint change ───────────────────
   useEffect(() => {
