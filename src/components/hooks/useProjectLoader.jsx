@@ -38,6 +38,7 @@ import { serializeAppliedCalibration } from "@/components/room/bass/appliedCalib
 import { useOptimiserPlanAuthority, getOptimiserPlanAuthority } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
 import { serializeOptimiserPlan, acknowledgeOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
 import { sameCompletedPlan, planSaveDeadline, joinDesignAutosave } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
+import { engineeringIdentity, sharedFromSignature, checkPlanDesignCompatibility } from "@/components/room/bass/optimiserPlan/planDesignCompatibility.js";
 import {
   COMMERCIAL_BLOCK_REASON,
   clearCommercialEdits,
@@ -1243,6 +1244,12 @@ appState, // Pass appState directly for setters
       const current = () => isMountedRef.current && generation === loadGenerationRef.current &&
         activeVersionIdRef.current === versionId &&
         hydrationCanSave(hydrationAuthorityRef.current, projectId, generation);
+      // Live engineering identity, read from the same payload the autosave uses.
+      const liveEngineeringIdentity = () => {
+        const data = electronicSaveLiveRef.current.buildSharedProjectPayload();
+        return engineeringIdentity(buildDesignState(data), buildSharedUpdate(data));
+      };
+      const identityWhenSaveBegan = saveCompletedPlan ? liveEngineeringIdentity() : null;
       const waitStart = Date.now();
       while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
       if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
@@ -1316,14 +1323,21 @@ appState, // Pass appState directly for setters
         if (!saveCompletedPlan) setAutosaveStatus("saving");
         const writePlan = async plan => {
           if (!current()) throw persistenceError(OUTCOME.ADMISSION_DENIED, "The project changed before saving the completed plan.");
-          // The canonical readback may prove the flush already committed the
-          // exact result even while a newer design intent keeps the queue dirty.
-          // A separate plan write must still wait for that design to be saved.
-          if (bucket.dirty) throw persistenceError(OUTCOME.ADMISSION_DENIED,
-            "The current design save is still unresolved. The ADI result has been retained.");
           let row;
           try { row = await read(); }
           catch (error) { throw verificationError("The saved version could not be verified before writing the ADI plan.", error); }
+          // A dirty queue alone is not grounds to reject a plan-only write. Unsaved
+          // edits are acceptable only while the live engineering inputs are
+          // unchanged since this save began AND the stored design already carries
+          // them. Otherwise the plan is retained, not attached.
+          if (bucket.dirty) {
+            const verdict = checkPlanDesignCompatibility({
+              startedWith: identityWhenSaveBegan,
+              live: liveEngineeringIdentity(),
+              stored: engineeringIdentity(row.design_state, sharedFromSignature(bucket.lastSavedSharedSig)),
+            });
+            if (!verdict.ok) throw persistenceError(OUTCOME.ADMISSION_DENIED, verdict.reason);
+          }
           // Merge only the plan into the freshly read version; geometry,
           // electronics and historical engineering publications are untouched.
           const planState = {...row.design_state, optimiser_plan:plan};
