@@ -1,0 +1,192 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
+import React from "react";
+import Renderer, { act } from "react-test-renderer";
+
+const require = createRequire(import.meta.url);
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { useStage2PlacementOptimiser } from "@/components/room/bass/stage2/useStage2PlacementOptimiser";
+    export { publishHydratedStage1, stage1PlacementController } from "@/components/room/bass/stage1/stage1PlacementStore";
+    export { useStage1PlacementOptimiser } from "@/components/room/bass/stage1/useStage1PlacementOptimiser";
+    export { stage2PlacementController, setStage2StateForTest } from "@/components/room/bass/stage2/stage2PlacementStore";
+    export * from "@/components/room/bass/stage2/stage2Constants";
+    export { resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
+    export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
+    export { hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
+    export { readBassReconciliationStatus } from "@/components/room/bass/bassReconciliationStatus";
+    export { readProjectAnalysisCacheRecord } from "@/components/state/projectReadCache";
+    export { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
+    export * from "@/lib/bassAuthorityVersion";` },
+  alias: { "@": process.cwd() + "/src" },
+  platform: "node", format: "cjs", bundle: true, write: false, external: ["react"],
+  loader: { ".js": "jsx" }, define: { "import.meta.env": "{}", "import.meta.url": JSON.stringify(import.meta.url) },
+  plugins: [{ name: "evidence-transport", setup(b) {
+    b.onResolve({ filter: /^@\/api\/base44Client$/ }, () => ({ path: "transport", namespace: "fixture" }));
+    b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+      contents: "export const base44 = globalThis.engineeringEvidenceTestClient;",
+    }));
+  } }],
+});
+
+function app(client) {
+  globalThis.engineeringEvidenceTestClient = client;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", outputFiles[0].text)(require, module, module.exports);
+  return module.exports;
+}
+
+const rateLimit = (status = 429) => Object.assign(new Error("entity_list throttled"), {
+  response: { status, headers: { "retry-after": "3" }, data: { error: "SHARED_ENGINEERING_PERSISTENCE_FAILED" } },
+});
+
+test("a cold Stage 2 evidence failure is neither a miss nor permission to replace the accepted row", async () => {
+  let mode = "unavailable";
+  const requests = [];
+  let accepted;
+  const fixture = app({ functions: { invoke: async (_name, request) => {
+    requests.push(request.op);
+    if (request.op === "filter") {
+      if (mode === "list-failure") throw rateLimit(500);
+      return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)] } };
+    }
+    if (request.op === "read_evidence") {
+      if (mode === "denied") throw Object.assign(new Error("Forbidden"), { status: 403 });
+      throw rateLimit(mode === "wrapped-throttle" ? 500 : 429);
+    }
+    assert.fail("Opening a panel attempted to replace the accepted entity");
+  }}});
+  const scheduling = [];
+  fixture.stage2PlacementController.schedule = (request) => scheduling.push(request);
+  const projectId = "p", versionId = "v", expectedStage1Fingerprint = "stage1:verified";
+  const finalists = [{ id: "one", familyId: "RP22_F", sources: [{ xNorm: 0.5, yNorm: 0.1 }] }];
+  fixture.publishHydratedStage1(projectId, versionId, expectedStage1Fingerprint, { one_sub_result: { finalists } });
+  let view;
+  function Panel({ enabled }) {
+    view = fixture.useStage2PlacementOptimiser({
+      projectId, versionId, expectedStage1Fingerprint, enabled, requestId: enabled ? "bda-rec:fixture" : null,
+      recommendationQuantities: [1, 2, 4],
+      roomDims: { widthM: 4.26, lengthM: 6, heightM: 2.5 },
+      rspPosition: { x: 2, y: 3, z: 1.2 }, seatingPositions: [{ id: "seat", x: 2, y: 3, z: 1.2 }],
+      selectedSubModel: "SUB2-12", currentQuantity: 4, subwooferBottomHeightM: 0,
+      splConfig: { selectedP14TargetBasis: "minimum", selectedP14Level: "L2" },
+    });
+    return null;
+  }
+  async function mount(enabled) {
+    let tree;
+    await act(async () => { tree = Renderer.create(React.createElement(Panel, { enabled })); });
+    return tree;
+  }
+  mode = "missing";
+  let tree = await mount(false);
+  const fingerprint = view.computedFingerprint;
+  assert.ok(fingerprint);
+  await act(async () => tree.unmount());
+  accepted = {
+    id: "accepted", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
+    stage2_cache_version: fixture.STAGE2_CACHE_VERSION, stage2_ranking_version: fixture.STAGE2_RANKING_VERSION,
+    stage2_canonical_version: fixture.STAGE2_CANONICAL_VERSION,
+    cache_op_id: "settled", cache_accepted_op_id: "settled", raw_transfers_ref: { sha256: "digest" },
+  };
+  const original = structuredClone(accepted);
+  for (mode of ["unavailable", "wrapped-throttle", "list-failure", "denied"]) {
+    tree = await mount(true);
+    assert.equal(view.evidenceUnavailable, true, mode);
+    assert.equal(scheduling.length, 0, mode);
+    assert.deepEqual(accepted, original);
+    await act(async () => tree.unmount());
+  }
+  assert.ok(requests.includes("read_evidence"));
+  mode = "list-failure";
+  fixture.setStage2StateForTest(projectId, versionId, { status: "complete", fingerprint });
+  tree = await mount(true);
+  assert.equal(view.status, "complete", "same-fingerprint verified evidence remains available");
+  assert.equal(view.evidenceUnavailable, false);
+  assert.equal(scheduling.length, 0);
+  await act(async () => tree.unmount());
+  fixture.setStage2StateForTest(projectId, versionId, { status: "idle", fingerprint: null, ownerRequestId: null });
+  mode = "missing";
+  tree = await mount(true);
+  assert.equal(scheduling.length, 1, "a successful empty list can schedule");
+  await act(async () => tree.unmount());
+  mode = "unavailable";
+  accepted = { ...original, current_fingerprint: "different", raw_transfers_ref: null };
+  tree = await mount(true);
+  assert.equal(scheduling.length, 2, "confirmed stale fingerprint can schedule");
+  await act(async () => tree.unmount());
+});
+
+test("a Stage 1 lookup failure does not start placement work", async () => {
+  const fixture = app({ functions: { invoke: async () => { throw rateLimit(); } } });
+  let scheduled = 0;
+  fixture.stage1PlacementController.schedule = () => { scheduled++; };
+  let state;
+  function Panel() {
+    state = fixture.useStage1PlacementOptimiser({
+      projectId: "p", versionId: "v", requestId: "bda-rec:fixture", recommendationQuantities: [1, 2, 4],
+      roomDims: { widthM: 4.26, lengthM: 6, heightM: 2.5 },
+      rspPosition: { x: 2, y: 3, z: 1.2 }, seatingPositions: [{ id: "s", x: 2, y: 3, z: 1.2 }],
+    });
+    return null;
+  }
+  let tree;
+  await act(async () => { tree = Renderer.create(React.createElement(Panel)); });
+  assert.equal(state.evidenceUnavailable, true);
+  assert.equal(scheduled, 0);
+  await act(async () => tree.unmount());
+});
+
+test("bass hydration retains the exact verified contract and does not label a failed read a failed write", async () => {
+  let unavailable = false, writes = 0;
+  const fixture = app({ entities: { ProjectAnalysisCache: {
+    filter: async () => { if (unavailable) throw rateLimit(500); return [row]; },
+    create: async () => { writes++; }, update: async () => { writes++; },
+  }}});
+  const fingerprint = "bass:fixture";
+  const contract = {
+    version: fixture.BASS_ANALYSIS_CONTRACT_VERSION, instanceAuthorityVersion: fixture.INSTANCE_AUTHORITY_VERSION,
+    metricSchemaVersion: fixture.RP22_BASS_METRIC_SCHEMA_VERSION, selectedCandidateId: "candidate",
+    job: { status: "complete", resultFingerprint: fingerprint, currentJobFingerprint: fingerprint,
+      metricSchemaVersion: fixture.RP22_BASS_METRIC_SCHEMA_VERSION },
+    selectedCandidate: { id: "candidate", achievedP18FrequencyHz: 20, perSeatP20Results: [{ seatId: "seat", variationDbRaw: 1, level: 4 }] },
+    productAnalysis: { parameters: { p18: { value: 20 }, p19: { status: "complete", value: 1, level: 4 }, p20: { status: "complete", value: 1, level: 4 } } },
+    provenance: { realSeatCount: 1, primarySeatIds: ["seat"] },
+    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }], referenceEq: [{ frequency: 20, spl: 100 }], correctionCurve: [] },
+    assessmentEnvelope: { achievedP18FrequencyHz: 20, assessmentStartHz: 20, assessmentEndHz: 120, p19TargetIdentity: "house-curve-target" },
+    metricPublication: { canonicalMetricPublicationValid: true },
+  };
+  contract.bassResult = fixture.buildCanonicalBassResult(contract);
+  const row = { id: "cache", status: "complete", current_fingerprint: fingerprint,
+    completed_cache_version: fixture.COMPLETED_BASS_CACHE_VERSION, instance_authority_version: fixture.INSTANCE_AUTHORITY_VERSION,
+    metric_schema_version: fixture.RP22_BASS_METRIC_SCHEMA_VERSION, completed_by_fingerprint: { [fingerprint]: contract } };
+  const first = await fixture.hydrateCompletedBassAuthority("p", "v");
+  assert.equal(first.authoritative, true);
+  unavailable = true;
+  const held = await fixture.hydrateCompletedBassAuthority("p", "v", { force: true });
+  assert.equal(held.contract, first.contract);
+  await fixture.syncCachedCompactBassAuthority("p", "v", first.contract);
+  const observation = fixture.readBassReconciliationStatus("p", "v");
+  assert.equal(observation.readStatus, "unavailable");
+  assert.notEqual(observation.writeSucceeded, false);
+  const retry = await fixture.retryBassAuthorityPersistence("p", "v");
+  assert.equal(retry.persisted, false);
+  assert.notEqual(fixture.readBassReconciliationStatus("p", "v").writeSucceeded, false);
+  assert.equal(fixture.resolveBassAuthorityState({ completedBassAuthority: held, durableWrite: observation }).code, "read_unavailable");
+  unavailable = false;
+  assert.equal((await fixture.readProjectAnalysisCacheRecord("p", "v")).id, "cache", "the failed lookup does not poison the next read");
+  await fixture.syncCachedCompactBassAuthority("p", "v", first.contract);
+  assert.equal(writes, 0, "the exact verified existing contract requires no write");
+});
+
+test("calculated graph mode hides the room-preview legend while retaining the room view", () => {
+  const { resolveBassResponseDisplay } = app({});
+  assert.deepEqual(resolveBassResponseDisplay({
+    calculatedAvailable: true, curveDisplayMode: "calculated", roomPreviewActive: true,
+  }), { effectiveCurveMode: "calculated", showPreviewLegend: false });
+  assert.deepEqual(resolveBassResponseDisplay({
+    calculatedAvailable: false, curveDisplayMode: "calculated", roomPreviewActive: true,
+  }), { effectiveCurveMode: "room", showPreviewLegend: true });
+});
