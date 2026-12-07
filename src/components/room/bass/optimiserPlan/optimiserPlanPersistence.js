@@ -122,6 +122,8 @@ export function serializeOptimiserPlan(plan) {
     // from a completed search that found nothing worth applying.
     firstEvaluationIssue: plan.firstEvaluationIssue || null,
     terminalTrace: plan.terminalTrace || null,
+    // ADI-ARCH-01: explicit completion identity of the canonical result.
+    completion: plan.completion || null,
   };
 }
 

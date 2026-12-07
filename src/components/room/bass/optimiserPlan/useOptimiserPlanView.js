@@ -100,7 +100,11 @@ export function useOptimiserPlanView({
     // and returns ABSENT, so the UI shows the Run ADI action instead. The saved
     // evidence is retained (never deleted), only withheld from presentation.
     // Legacy plans (no run.runId) are exempt for backward compatibility.
-    const identitySuppressed = planIdentityIsUnverified(effectivePlan, latestRun);
+    // ADI-ARCH-01: the canonical saved record is the presentation authority.
+    // The diagnostic run history is NOT a prerequisite: a missing, pending or
+    // failed history read no longer withholds an otherwise valid result. A
+    // newer run restored from history still supersedes it (resolvePresentationPlan).
+    const identitySuppressed = false && planIdentityIsUnverified(effectivePlan, latestRun);
     const planForStatus = identitySuppressed ? null : effectivePlan;
 
     const resolved = resolveOptimiserPlanStatus({

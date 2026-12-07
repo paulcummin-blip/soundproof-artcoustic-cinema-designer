@@ -114,6 +114,7 @@ import {
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import { OPTIMISER_FAILURE_STATUS, OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { waitForOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
+import { stampCompletion, deriveNoChangeReceipt } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
@@ -991,15 +992,15 @@ export default function OptimiseAndCalculate({
         }
         traceStage = "plan-save";
         if (persistedPlan) {
-          saveTracedRecord({
+          saveTracedRecord(stampCompletion({
             ...persistedPlan,
             timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
-          });
+          }, { outcome: runTerminalStatus }));
         } else if (runEvidence) {
-          saveTracedRecord({
+          saveTracedRecord(stampCompletion({
             ...runEvidence,
             timings: buildPersistedRunTimings(getRunTimings(projectId, versionId)),
-          });
+          }, { outcome: runTerminalStatus }));
         }
         // SAVE_COMPLETED is recorded AFTER the durable save is acknowledged
         // (see waitForOptimiserPlanSave below), not from this in-memory write.
@@ -1236,7 +1237,7 @@ export default function OptimiseAndCalculate({
             decisionApplied:true,
             electronicApplyDecision,
           };
-          saveTracedRecord(postApplyPlan);
+          saveTracedRecord(stampCompletion(postApplyPlan, { outcome: runTerminalStatus, electronicChangesApplied: true }));
           publishAdiRecommendationInBackground(postApplyDesignFingerprint,postApplyPlan,null,adiDecision);
         }else{
           publishAdiRecommendationInBackground(sharedRef.current.cacheKey,persistedPlan,planRunEvidence,adiDecision);
@@ -1263,29 +1264,16 @@ export default function OptimiseAndCalculate({
             decisionApplied:true,
             electronicApplyDecision,
           };
-          saveTracedRecord(postApplyEvidence);
+          saveTracedRecord(stampCompletion(postApplyEvidence, { outcome: runTerminalStatus, electronicChangesApplied: true }));
           if(postApplyDesignFingerprint) publishAdiRecommendationInBackground(postApplyDesignFingerprint,null,postApplyEvidence,adiDecision);
         }
       }else{
         const noBenefit=result.status==="complete" && !selection.winner && !rejected.length &&
           !(selection.evaluationIssues||[]).length;
-        {
-          const settings={instances:subInstancesRef.current,crossover:currentCrossover};
-          const fingerprint=sharedRef.current.cacheKey;
-          const previousReceipt=liveElectronicRef.current.appState?.splConfig?.bassAdiReceipt;
-          const receipt={schemaVersion:1,status:noBenefit?"no-changes":"not-applied",runId:activeRun.runId,projectId,versionId,
-            diagnostics:{rejected,eligibleCount:eligible.length,candidateCount:candidates.length},
-            restoreReceipt:previousReceipt?.status==="verified"?previousReceipt:previousReceipt?.restoreReceipt??null,
-            resultFingerprint:fingerprint,before:settings,after:settings,changes:[],
-            beforeLevels:resultLevels(baseline),afterLevels:resultLevels(baseline)};
-          await withElectronicPersistence(projectId,versionId,async io=>{
-            if(!io.current() || sharedRef.current.cacheKey!==fingerprint ||
-               !settingsEqual(await io.readback(),settings))throw new Error("The design changed before saving the ADI result.");
-            await io.persist(settings,receipt);
-            if((await io.readback()).receipt?.runId!==receipt.runId)throw new Error("The ADI result could not be read back.");
-            liveElectronicRef.current.appState.updateGlobalSpl({bassAdiReceipt:receipt});
-          });
-        }
+        // ADI-ARCH-01: nothing electronic changed, so no electronic settings or
+        // receipt are rewritten. The explicit completion identity is saved with
+        // the canonical result (design_state.optimiser_plan) above, and the
+        // displayed receipt is derived from that verified record.
         setComplete(projectId,versionId,{phase:false,delay:false,gain:false,calibration:null},recommendations,noBenefit);
         publishAdiRecommendationInBackground(planFingerprint,persistedPlan,planRunEvidence,adiDecision);
       }
@@ -1806,7 +1794,7 @@ export default function OptimiseAndCalculate({
           calculationPhaseLabel={shared?.calculationPhaseLabel}
           isCalculating={isCalculating}
           isComplete={false}
-          receipt={appState?.splConfig?.bassAdiReceipt}
+          receipt={appState?.splConfig?.bassAdiReceipt || deriveNoChangeReceipt(savedJointPlan, { projectId, versionId })}
           recommendations={workflowState.recommendations}
           autoApplied={workflowState.autoApplied}
         />

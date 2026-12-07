@@ -34,6 +34,7 @@ import { waitForOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/o
 import { mergeAppliedLeverRecords } from "@/components/room/bass/optimiserPlan/optimiserApplyProvenance.js";
 import { buildOptimiserPlan } from "@/components/room/bass/optimiserPlan/buildOptimiserPlan.js";
 import { buildOptimiserResultForSave } from "@/components/room/bass/optimiserPlan/optimiserPlanSave.js";
+import { stampCompletion } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { buildOptimiserRunEvidence } from "@/components/room/bass/optimiserPlan/buildOptimiserRunEvidence.js";
 import { resolveCanonicalTerminalOutcome } from "@/components/room/bass/optimiserPlan/resolveCanonicalTerminalOutcome.js";
 import { resolveCalibrationApplicationPlan } from "./adiCalibrationCandidateSelection.js";
@@ -412,7 +413,10 @@ export default function useRunOptimisationPlan({
       // the recommendation publication is secondary work that happens after the
       // designer already has the result.
       recordRunTiming(projectId, versionId, RUN_TIMING.SAVE_STARTED);
-      const runRecord = persistedPlan || runEvidence;
+      // ADI-ARCH-01: the canonical record carries its own explicit completion.
+      const runRecord = stampCompletion(persistedPlan || runEvidence, {
+        outcome: resolveCanonicalTerminalOutcome({ actionability, calibrationDecision }),
+      });
       // The engine's own existing runtime telemetry, in the budget's named stages,
       // is saved WITH the run so the split between electronic work and physical or
       // seating advisory work can be read back long after the console log is gone.
