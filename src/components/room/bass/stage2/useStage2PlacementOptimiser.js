@@ -1,3 +1,4 @@
+import { getSharedReadContext, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 // useStage2PlacementOptimiser.js
 // React hook for explicit Stage 2 canonical placement evaluation.
 //
@@ -117,7 +118,8 @@ export function useStage2PlacementOptimiser({
 
   const [cacheRead, setCacheRead] = useState(null);
   const lastRead = useRef(null);
-  const scope = JSON.stringify([projectId, versionId]);
+  const accessContext = useSyncExternalStore(subscribeSharedProjects, getSharedReadContext, getSharedReadContext);
+  const scope = JSON.stringify([accessContext.generation, projectId, versionId]);
   const explicitReadRequest = recScope ? null : requestId;
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
 
@@ -244,12 +246,12 @@ export function useStage2PlacementOptimiser({
       ? Promise.resolve({ status: "missing", cache: null })
       : readStage2PlacementCache(projectId, versionId, { fingerprint, placementFingerprint });
     load.then((result) => {
-      if (cancelled) return;
+      if (cancelled || getSharedReadContext() !== accessContext) return;
       lastRead.current = { scope: readScope, request: explicitReadRequest, result };
       setCacheRead({ scope: readScope, result });
     });
     return () => { cancelled = true; };
-  }, [projectId, versionId, readScope, fingerprint, placementFingerprint, explicitReadRequest, retryUnavailable]);
+  }, [projectId, versionId, accessContext, readScope, fingerprint, placementFingerprint, explicitReadRequest, retryUnavailable]);
 
   const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
   const hydrationDone = !!read && !retryUnavailable;

@@ -80,7 +80,25 @@ export async function resolveOwnerContext(entities, { ownerAccountId, isMasterAd
 // A stored reference never leaves the server with its private file URI.
 const shapeRow = (row) => (row && row.raw_transfers_ref ? { ...row, raw_transfers_ref: publicRef(row.raw_transfers_ref) } : row);
 
-export async function performSharedEngineeringOperation(entities, {
+class EngineeringPrerequisiteUnavailable extends Error {}
+
+async function prerequisite(work) {
+  try { return await work(); }
+  catch (error) { throw new EngineeringPrerequisiteUnavailable("Engineering prerequisite unavailable", { cause: error }); }
+}
+
+export async function performSharedEngineeringOperation(entities, args) {
+  try { return await performEngineeringOperation(entities, args); }
+  catch (error) {
+    if (error instanceof EngineeringPrerequisiteUnavailable) {
+      const upstream = upstreamFailure(error.cause);
+      return fail(503, 'ENGINEERING_PREREQUISITE_UNAVAILABLE', { upstream });
+    }
+    throw error;
+  }
+}
+
+async function performEngineeringOperation(entities, {
   session, body, sharedEditingEnabled, sharePilotEnabled = true, sharePilotUnavailable = false, ownerAccountId, isMasterAdmin = false, storage = null,
 }) {
   const name = str(body?.entity);
@@ -96,9 +114,9 @@ export async function performSharedEngineeringOperation(entities, {
 
   let ctx = null;
   if (spec.ownerAccess) {
-    ctx = await resolveOwnerContext(
+    ctx = await prerequisite(() => resolveOwnerContext(
       entities, { ownerAccountId: ownerAccountId ?? session?.account_id, isMasterAdmin }, projectId, versionId,
-    );
+    ));
   }
   if (!ctx) {
     if (sharePilotUnavailable) return fail(503, 'EVIDENCE_UNAVAILABLE');
@@ -244,10 +262,10 @@ export async function performSharedEngineeringOperation(entities, {
     const id = str(body?.id);
     const data = sanitise(body?.data, spec, scope);
     if (!id || !data) return fail(400, 'INVALID_REQUEST');
-    const existing = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
+    const existing = (await prerequisite(() => table.filter({ id, ...identity }, '-updated_date', 1)))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (stamp && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     delete data.project_id; delete data.version_id; delete data.account_id;
     if (spec.evidence) {
       // The reference must bind to the fingerprint the row will carry after this write.
@@ -272,10 +290,10 @@ export async function performSharedEngineeringOperation(entities, {
         !set || typeof set !== 'object' || !Object.keys(set).length || !Object.keys(set).every(SAFE_SET_KEY)) {
       return fail(400, 'INVALID_REQUEST');
     }
-    const existing = (await table.filter({ id: str(q.id), ...identity }, '-updated_date', 1))?.[0];
+    const existing = (await prerequisite(() => table.filter({ id: str(q.id), ...identity }, '-updated_date', 1)))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await loadQuarantine(entities, identity, name), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (stamp && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     const fields = Object.keys(set);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)), ...stampPlan };
     // The caller's own comparison predicate is preserved; only identity is added.
@@ -311,7 +329,9 @@ export async function performSharedEngineeringOperation(entities, {
 
   if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
   let shared = ctx.shared;
-  if (!shared && sharePilotEnabled === true) shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+  if (!shared && sharePilotEnabled === true) {
+    shared = await prerequisite(() => authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true }));
+  }
   if (!shared) return fail(403, 'EDITING_CONTROL_REQUIRED');
   const actor = session.id;
   const control = { editSession: body?.editing_session, fence: body?.editing_fence };

@@ -124,7 +124,8 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
   // superseded moments later and doubled every cold-open cache read.
   if (project !== "free" && version === "free") return Promise.resolve(null);
   const context = getSharedReadContext();
-  const analysisKey = JSON.stringify([context.identity, key]);
+  const shared = isSharedProject(project);
+  const analysisKey = JSON.stringify([shared ? context.generation : null, context.identity, key]);
   return singleFlight(analysisReads, analysisKey, async () => {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
@@ -134,7 +135,8 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
       "-updated_date",
       1,
     );
-    if (getSharedReadContext().identity !== context.identity || !Array.isArray(rows)) {
+    const activeContext = getSharedReadContext();
+    if (activeContext.identity !== context.identity || (shared && activeContext !== context) || !Array.isArray(rows)) {
       throw new Error("Bass evidence response could not be verified in the current account.");
     }
     return rows[0] ?? null;
@@ -153,7 +155,9 @@ export function invalidateProjectVersionRead(versionId) {
 
 export function invalidateProjectAnalysisCacheRead(projectId, versionId) {
   const key = pairKey(projectId, versionId);
-  analysisReads.delete(JSON.stringify([getSharedReadContext().identity, key]));
+  const context = getSharedReadContext();
+  analysisReads.delete(JSON.stringify([null, context.identity, key]));
+  analysisReads.delete(JSON.stringify([context.generation, context.identity, key]));
   for (const listener of analysisInvalidationListeners.get(key) || []) listener();
 }
 

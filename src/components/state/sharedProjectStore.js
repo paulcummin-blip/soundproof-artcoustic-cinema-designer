@@ -48,13 +48,14 @@ const sharedProjectByVersionId = new Map();
 // pendingReadShared: Map<projectId, { requestedVersion, promise }>
 const pendingReadShared = new Map();
 
-let readContext = { identity: null, navigation: null };
+let readContext = { identity: null, navigation: null, generation: 0 };
 
 export function setSharedReadContext(identity, navigation) {
   if (identity === readContext.identity && navigation === readContext.navigation) return;
-  readContext = { identity, navigation };
+  readContext = { identity, navigation, generation: readContext.generation + 1 };
   sharedRecords.clear();
   pendingReadShared.clear();
+  emit();
 }
 
 export function getSharedReadContext() {
