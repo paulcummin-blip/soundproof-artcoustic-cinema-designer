@@ -79,6 +79,7 @@ export function recordPublicationAttempt(projectId, versionId, attempt) {
     gates: Array.isArray(attempt?.gates) ? attempt.gates : [],
     httpStatus: attempt?.httpStatus || null,
     assessmentComplete: attempt?.assessmentComplete === true,
+    publicationOnly: attempt?.publicationOnly === true,
     publisherRegistered: attempt?.publisherRegistered === true,
     at: new Date().toISOString(),
   };

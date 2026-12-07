@@ -21,6 +21,7 @@
 
 import { base44 } from "@/api/base44Client";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { reconcileSharedSave } from "@/components/state/sharedSaveOutcome";
 import { hasRateLimit } from "@/lib/rateLimitCoordination";
 import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";
 
@@ -32,6 +33,7 @@ let state = {
   status: "idle",
   holderInfo: null,
   error: null,
+  saveOutcomeUnverified: false,
 };
 
 const listeners = new Set();
@@ -48,7 +50,7 @@ export function subscribeEditingControl(listener) {
 export function clearEditingControl() {
   cancelRenewalRetry();
   clearTimeout(expiryTimer);
-  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", holderInfo: null, error: null });
+  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", holderInfo: null, error: null, saveOutcomeUnverified: false });
 }
 
 function genSession() {
@@ -78,7 +80,7 @@ async function invokeWithUnavailableRetry(payload, isCurrent) {
 export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   const session = genSession();
   clearTimeout(expiryTimer);
-  set({ projectId: String(projectId), session, status: "acquiring", fence: null, expiresAt: null, holderInfo: null, error: null });
+  set({ projectId: String(projectId), session, status: "acquiring", fence: null, expiresAt: null, holderInfo: null, error: null, saveOutcomeUnverified: false });
   try {
     // Non-mutating probe: never attempt to acquire for a project where the
     // server reports collaborative editing as disabled (separate server switch).
@@ -224,7 +226,7 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
       }
       set({
         expiresAt: data.expiresAt,
-        ...(state.status === "verifying" ? { status: "editing", error: null, retriesExhausted: false } : {}),
+        ...(state.status === "verifying" && !state.saveOutcomeUnverified ? { status: "editing", error: null, retriesExhausted: false } : {}),
       });
       armExpiry(session, fence, data.expiresAt);
       return "renewed";
@@ -414,6 +416,7 @@ async function saveSharedProjectNow(projectId, changes, revision) {
     return { saved: false, error: "Editing control is not held. Reload the project to acquire editing control." };
   }
   const correlationId = newCorrelationId();
+  const saveId = correlationId;
   const { session, fence, expiresAt } = state;
   const isCurrent = () => state.session === session && state.fence === fence && state.status === "editing";
   try {
@@ -422,6 +425,7 @@ async function saveSharedProjectNow(projectId, changes, revision) {
       project_id: String(projectId),
       session,
       fence,
+      save_id: saveId,
       changes,
       revision: revision || null,
       correlation_id: correlationId,
@@ -444,7 +448,30 @@ async function saveSharedProjectNow(projectId, changes, revision) {
     }
     if (hasRateLimit(err)) {
       if (isCurrent() && data?.write_not_started !== true && err?.code !== "RATE_LIMIT_WAIT") {
-        set({ status: "error", error: "The save outcome could not be verified. Your edits are preserved. Check the saved design before retrying." });
+        set({ status: "verifying", saveOutcomeUnverified: true, error: null });
+        const ownsLiveVerification = () => state.projectId === String(projectId)
+          && state.session === session && state.fence === fence && state.status === "verifying"
+          && state.saveOutcomeUnverified && state.expiresAt > Date.now();
+        const verify = async (action, fields = {}) => {
+          const response = await invokePilotRequest(base44, {
+            action, project_id: String(projectId), correlation_id: newCorrelationId(), ...fields,
+          }, { priority: 0, isCurrent: ownsLiveVerification, deadline: state.expiresAt ?? Infinity });
+          return response?.data ?? {};
+        };
+        try {
+          const result = await reconcileSharedSave({
+            projectId: String(projectId), fence, saveId, revision, sharedFields: changes?.shared_fields,
+            isCurrent: ownsLiveVerification,
+            readDesign: () => verify("read_shared"),
+            readHolder: () => verify("holder"),
+            settle: async () => (await verify("settle", { session, fence, save_id: saveId })).settled === true,
+          });
+          if (result && ownsLiveVerification()) {
+            set({ status: "editing", saveOutcomeUnverified: false, error: null, retriesExhausted: false });
+            return result;
+          }
+        } catch { /* Leave writes paused when the save outcome cannot be established. */ }
+        return { saved: false, verifying: true, error: "The save outcome is unverified. Your edits are preserved." };
       }
       return { saved: false, rateLimited: true, error: "The service is rate limited. Your edits are preserved." };
     }
@@ -469,7 +496,9 @@ export function getEditingControlMessage(ecState) {
     case "acquiring": return "Acquiring editing control…";
     case "syncing": return "Loading the latest saved design…";
     case "in_use": return "Another editor is currently working on this project.";
-    case "verifying": return "Re-verifying editing control. Your work is preserved and saving will resume automatically.";
+    case "verifying": return s.saveOutcomeUnverified
+      ? "Saving is paused while the previous save is unverified. Your edits are preserved."
+      : "Re-verifying editing control. Your work is preserved and saving will resume automatically.";
     case "expired": return "Editing control has expired. Reload the project to reacquire editing control.";
     case "error": return `Editing control error: ${s.error || "unknown"}`;
     default: return "Editing control is not available.";

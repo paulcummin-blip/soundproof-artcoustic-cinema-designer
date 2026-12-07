@@ -161,8 +161,12 @@ export default function EditingControlBanner() {
         fontFamily: FONT_BODY, fontSize: 13, color: AMBER, fontWeight: 500,
       }}>
         <span>
-          <strong style={{ fontWeight: 700 }}>Re-verifying editing control</strong>
-          {" — "}your work is preserved. Saving is paused and will resume automatically once confirmed.
+          <strong style={{ fontWeight: 700 }}>
+            {ecState.saveOutcomeUnverified ? "Save outcome unverified" : "Re-verifying editing control"}
+          </strong>
+          {" — "}{ecState.saveOutcomeUnverified
+            ? "Your work is preserved. Saving is paused until the previous save can be verified."
+            : "Your work is preserved. Saving is paused and will resume automatically once confirmed."}
         </span>
       </div>
     );

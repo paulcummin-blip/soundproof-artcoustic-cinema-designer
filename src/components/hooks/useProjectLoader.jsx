@@ -1,3 +1,4 @@
+import { shouldArmDesignAutosave } from "@/components/state/autosaveIntent";
 import { useEditingControlState } from '@/components/roomdesigner/useEditingControl';
 import { beginSaveMeasurement } from '@/components/systemHealth/saveReliabilityMonitor';
 import { observeSaveEvidence } from '@/components/state/saveReliabilityEvidence';
@@ -678,7 +679,9 @@ appState, // Pass appState directly for setters
   useEffect(() => {
     autosaveUserArmedRef.current = false;
     if (loadState.phase !== "loaded" || typeof window === "undefined") return;
-    const armAutosave = () => { autosaveUserArmedRef.current = true; };
+    const armAutosave = event => {
+      if (shouldArmDesignAutosave(event)) autosaveUserArmedRef.current = true;
+    };
     window.addEventListener("input", armAutosave, true);
     window.addEventListener("change", armAutosave, true);
     window.addEventListener("pointerup", armAutosave, true);

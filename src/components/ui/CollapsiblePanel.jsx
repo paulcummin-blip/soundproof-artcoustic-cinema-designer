@@ -41,6 +41,7 @@ export function CollapsiblePanel({
   return (
     <div className={cn("bg-white border border-[#DCDBD6] rounded-lg overflow-visible", className)}>
       <button
+        data-design-view-control
         onClick={handleToggle}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
