@@ -16,6 +16,7 @@
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+import { matchesPublicationIntent } from './engineeringPublicationCompatibility.js';
 import { DOCUMENT_WRITE, ENGINEERING_WRITE, evaluateEngineeringWrite } from './engineeringWriteOutcome.mjs';
 
 export async function establishOutcome(pending, { readVersion, readProject, readCache, readEngineeringRecords, now = Date.now }) {
@@ -35,8 +36,14 @@ export async function establishOutcome(pending, { readVersion, readProject, read
       const cache = typeof readCache === 'function' ? await readCache(write.projectId, write.versionId) : null;
       if (!version) return 'uncertain';
       const pointer = version.published_fingerprint === write.fingerprint;
-      const stored = !!cache?.engineering_publications?.[write.fingerprint];
-      if (pointer && stored) states.push('landed');
+      const storedPublication = cache?.engineering_publications?.[write.fingerprint];
+      const stored = !!storedPublication;
+      // A plan carrying the intended publication identity is landed only when that
+      // exact identity (both stamps + report snapshot) is stored: an unchanged key
+      // can still hold the OLD publication. A plan without intent (legacy) keeps
+      // the key-only criterion.
+      const identityLanded = !write.intent || matchesPublicationIntent(write.intent, storedPublication);
+      if (pointer && stored && identityLanded) states.push('landed');
       else if (!pointer && !stored && String(version.updated_date) === String(write.revision)) states.push('not_landed');
       else states.push('uncertain');
       continue;

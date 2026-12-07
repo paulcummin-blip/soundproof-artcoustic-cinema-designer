@@ -24,7 +24,7 @@ import {
   loadReportCalculationFingerprints,
 } from '../../shared/cacheRetentionAuthority.js';
 import { resolveBassEvidenceForPublication } from '../../shared/bassEvidencePublication.js';
-import { classifyCompatibilityWrite, verifyCompatibilityReadback } from '../../shared/engineeringPublicationCompatibility.js';
+import { classifyCompatibilityWrite, verifyCompatibilityReadback, publicationIntent } from '../../shared/engineeringPublicationCompatibility.js';
 import { authoriseSharedEngineeringRead } from '../../shared/sharedProjectAuthority.js';
 import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
 import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEvidence.js';
@@ -261,6 +261,9 @@ export default async function(req) {
         editSession: body?.editing_session,
         fence: body?.editing_fence,
         fingerprint,
+        // The publication that will be stored: compatibility-merged, untouched
+        // existing, or the new incoming entry.
+        intent: publicationIntent(existing ? (compatibility.kind === 'compatibility' ? compatibility.publication : existing) : incomingPublication),
         sharedEditingEnabled: parseEditingFlag(Deno.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')),
         newSaveId: crypto.randomUUID(),
       });

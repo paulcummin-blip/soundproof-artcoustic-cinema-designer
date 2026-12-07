@@ -167,17 +167,52 @@ export function classifyCompatibilityWrite(existing, incoming) {
  */
 export function verifyCompatibilityReadback(intended, stored) {
   if (!intended || !stored) return false;
-  const intendedProvenance = intended.provenance || null;
-  if (!intendedProvenance) return false;
-  const storedProvenance = stored.provenance || null;
-  // Exact intended stamp readback.
-  if (storedProvenance?.engineering_inputs_fingerprint !== intendedProvenance.engineering_inputs_fingerprint) return false;
-  if (storedProvenance?.report_facts_fingerprint !== intendedProvenance.report_facts_fingerprint) return false;
-  // Appropriate verification of the intended report snapshot: the refreshed
-  // report_snapshot (priceData, identity, roomElements/projector) must have
-  // persisted exactly. Authority-bound facts were already guaranteed identical
-  // by the compatibility classification; this catches a metadata refresh that
-  // silently did not land.
-  if (!sameJson(stored.report_snapshot, intended.report_snapshot)) return false;
-  return true;
+  const intent = publicationIntent(intended);
+  if (!intent) return false;
+  return matchesPublicationIntent(intent, stored);
+}
+
+// Stable string digest (cyrb53) of the canonical JSON of a value. Carries the
+// intended report_snapshot inside an admitted save plan without duplicating it.
+function digestJson(value) {
+  const str = JSON.stringify(value ?? null);
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${str.length}:${(h2 >>> 0).toString(16)}${(h1 >>> 0).toString(16)}`;
+}
+
+/**
+ * The intended publication identity carried by an admitted save plan: both
+ * provenance stamps plus a digest of the intended report_snapshot. Null for an
+ * intended publication with no provenance (legacy, unstamped); recovery then
+ * keeps the key-only behaviour and can never confirm a stamped update.
+ */
+export function publicationIntent(intended) {
+  const provenance = intended?.provenance;
+  if (!provenance || typeof provenance !== 'object') return null;
+  return {
+    engineering_inputs_fingerprint: provenance.engineering_inputs_fingerprint ?? null,
+    report_facts_fingerprint: provenance.report_facts_fingerprint ?? null,
+    report_snapshot_digest: digestJson(intended.report_snapshot),
+  };
+}
+
+/**
+ * The single criterion for "the intended publication is durably stored": both
+ * stamps equal and the stored report_snapshot matches the intended digest. Used
+ * by direct write confirmation (verifyCompatibilityReadback) and by interrupted
+ * save recovery (pendingOutcome) so both reach the same conclusion.
+ */
+export function matchesPublicationIntent(intent, stored) {
+  if (!intent || !stored) return false;
+  const sp = stored.provenance || null;
+  if (sp?.engineering_inputs_fingerprint !== intent.engineering_inputs_fingerprint) return false;
+  if (sp?.report_facts_fingerprint !== intent.report_facts_fingerprint) return false;
+  return digestJson(stored.report_snapshot) === intent.report_snapshot_digest;
 }
