@@ -231,7 +231,7 @@ export function publishCompletedBassContract(projectId, versionId, contract) {
  * The compact contract must be authoritative (isAuthoritativeBassContract).
  * This does NOT call compactCompletedBassContract — the input is already compact.
  */
-export function publishCachedCompactBassContract(projectId, versionId, compactContract, expectedFingerprint = null, requestedP14Identity = null) {
+export function publishCachedCompactBassContract(projectId, versionId, compactContract, expectedFingerprint = null, requestedP14Identity = null, { persist = false } = {}) {
   assertNotAuthoritativeReadOnly('publishCachedCompactBassContract', 'publish-cached-compact-bass');
   if (!compactContract || !isAuthoritativeBassContract(compactContract)) return false;
   // Stage 3: cached target must contain the finished graph payload.
@@ -253,7 +253,7 @@ export function publishCachedCompactBassContract(projectId, versionId, compactCo
     exportable: true,
     publicationRejectionReason: null,
   });
-  syncCachedCompactBassAuthority(projectId, versionId, compactContract);
+  if (persist) syncCachedCompactBassAuthority(projectId, versionId, compactContract);
   return true;
 }
 
@@ -328,7 +328,7 @@ export function markBassAuthorityUpdating(projectId, versionId, currentFingerpri
   });
 }
 
-export function markBassAuthorityStale(projectId, versionId, currentFingerprint) {
+export function markBassAuthorityStale(projectId, versionId, currentFingerprint, { persist = true } = {}) {
   assertNotAuthoritativeReadOnly('markBassAuthorityStale', 'mark-bass-stale');
   const key = projectKey(projectId, versionId);
   const previous = memoryByProject.get(key) || emptyAuthority(projectId, versionId);
@@ -353,7 +353,7 @@ export function markBassAuthorityStale(projectId, versionId, currentFingerprint)
     authoritative: false,
     exportable: false,
   });
-  syncStaleBassAuthority(projectId, versionId, currentFingerprint || null);
+  if (persist) syncStaleBassAuthority(projectId, versionId, currentFingerprint || null);
   return next;
 }
 
@@ -872,11 +872,9 @@ export async function reconcileBassAuthorityWithPersisted(projectId, versionId, 
   if (!published) {
     return { matched: false, fingerprint, source: match.source, reason: "saved-contract-rejected-by-authority-gate" };
   }
-  // Durable: status complete + current_fingerprint = the matched contract. The
-  // write queue reports its own outcome into the reconciliation status, so a
-  // failed persistence surfaces instead of silently leaving the row stale.
+  // The exact contract is already durable in the snapshot or P14 bank.
+  // A passive reopen does not rewrite the active pointer.
   const alreadySaved = record?.status === "complete" && record?.current_fingerprint === fingerprint;
-  if (!alreadySaved) await syncCachedCompactBassAuthority(projectId, versionId, match.contract);
   publishBassReconciliationStatus(projectId, versionId, {
     matched: true,
     matchSource: match.source,
@@ -895,7 +893,7 @@ export async function reconcileBassAuthorityWithPersisted(projectId, versionId, 
     targetKey: match.targetKey || null,
     reason: null,
     contract: match.contract,
-    writeAttempted: readBassReconciliationStatus(projectId, versionId)?.writeAttempted === true && !alreadySaved,
+    writeAttempted: false,
   };
 }
 
