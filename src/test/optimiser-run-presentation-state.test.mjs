@@ -539,7 +539,8 @@ describe('TEST 7: persistence', () => {
     expect(hook).toMatch(/persistedPlan \|\| runEvidence/);
     const workflow = read('components/room/bass/optimiseWorkflow/OptimiseAndCalculate.jsx');
     expect(workflow.includes('buildOptimiserResultForSave')).toBe(true);
-    expect(workflow).toMatch(/else if \(runEvidence\)/);
+    expect(workflow).toMatch(/const evidence = persistedPlan \|\| runEvidence/);
+    expect(workflow).toMatch(/saveTracedRecord\(willApply \? record : completed\)/);
     expect(read('components/room/bass/optimiserPlan/optimiserPlanPersistence.js')).toMatch(/terminalOutcome: plan\.terminalOutcome/);
   });
 });

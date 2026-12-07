@@ -235,7 +235,11 @@ describe("1 · a failed plan save is terminal, a failed secondary publication is
   it("records a refused secondary publication as its own diagnostic", () => {
     const hook = source(RUN_HOOK);
     assert.ok(hook.includes("buildRecommendationPublicationRecord({"));
-    assert.ok(hook.includes("recommendationPublication,"));
+    assert.ok(hook.includes("publicationStatus: recommendationPublication.status"));
+    assert.ok(hook.includes("publicationError: recommendationPublication.error"));
+    const secondaryFailure = hook.slice(hook.indexOf("if (optimiserCompleted)"), hook.indexOf("// ── GENUINE OPTIMISER FAILURE"));
+    assert.match(secondaryFailure, /publicationStatus: "failed"/);
+    assert.doesNotMatch(secondaryFailure, /setStatus\("failed"\)|setOptimiserPlanAuthority\(/);
     // The record's failure field is only ever written by a failed plan save.
     assert.equal(hook.includes('status: "publication_failed"'), false);
   });

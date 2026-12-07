@@ -199,7 +199,7 @@ function makeVerify(owner, { preCommitKeyRef, isRestore = false, expected = expe
     const authoritative = owner.sharedRef.current.authoritative;
     if (!recommendationSettingsMatch(authoritative, { crossover: target.crossover, tuning: targetTuning })) return false;
     if (!recommendationResultMatches(owner.sharedRef.current.completedBassAuthority, expected)) return false;
-    return { fingerprint: result.dispatchFingerprint, levels: { p19: 4, primary: 3, secondary: 2 } };
+    return { ok: true, fingerprint: result.dispatchFingerprint, levels: { p19: 4, primary: 3, secondary: 2 } };
   };
 }
 

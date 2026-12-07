@@ -303,14 +303,16 @@ describe("5 · one run publishes once", () => {
     assert.ok(hook.includes("if (runningRef.current || !hasCanonicalInstances) return;"));
   });
 
-  it("writes the run's own record for the publication's outcome, and nothing else", () => {
+  it("writes the canonical result before completion and leaves secondary publication out of that record", () => {
     const hook = source(RUN_HOOK);
-    const writes = hook.match(/^\s+setOptimiserPlanAuthority\(/gm) || [];
-    // The save, the terminal authority, ONE further write for the secondary
-    // publication's outcome, and the save-failure fallback that overlays a
-    // PLAN_SAVE_FAILED failure onto the completed evidence when the version
-    // save is not acknowledged.
-    assert.equal(writes.length, 4);
+    const start = hook.indexOf('setOptimiserPlanAuthority(projectId, versionId, mergeAppliedLeverRecords(');
+    const acknowledged = hook.indexOf('await waitForOptimiserPlanSave(', start);
+    const complete = hook.indexOf('setStatus("complete")', acknowledged);
+    const secondary = hook.indexOf('await publishOptimiserRecommendation(', complete);
+    assert.ok(start >= 0 && start < acknowledged && acknowledged < complete && complete < secondary);
+    const fromCompletion = hook.slice(complete);
+    assert.doesNotMatch(fromCompletion, /setOptimiserPlanAuthority\(|waitForOptimiserPlanSave\(/);
+    assert.match(fromCompletion, /publicationStatus: recommendationPublication\.status/);
   });
 });
 
