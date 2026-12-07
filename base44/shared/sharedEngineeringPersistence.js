@@ -81,7 +81,7 @@ export async function resolveOwnerContext(entities, { ownerAccountId, isMasterAd
 const shapeRow = (row) => (row && row.raw_transfers_ref ? { ...row, raw_transfers_ref: publicRef(row.raw_transfers_ref) } : row);
 
 export async function performSharedEngineeringOperation(entities, {
-  session, body, sharedEditingEnabled, sharePilotEnabled = true, ownerAccountId, isMasterAdmin = false, storage = null,
+  session, body, sharedEditingEnabled, sharePilotEnabled = true, sharePilotUnavailable = false, ownerAccountId, isMasterAdmin = false, storage = null,
 }) {
   const name = str(body?.entity);
   const spec = SHARED_ENGINEERING_ENTITIES[name];
@@ -101,8 +101,14 @@ export async function performSharedEngineeringOperation(entities, {
     );
   }
   if (!ctx) {
+    if (sharePilotUnavailable) return fail(503, 'EVIDENCE_UNAVAILABLE');
     if (sharePilotEnabled !== true) return fail(403, 'FORBIDDEN');
-    const shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId);
+    let shared;
+    try {
+      shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
+    } catch {
+      return fail(503, 'EVIDENCE_UNAVAILABLE');
+    }
     if (!shared) return fail(403, 'FORBIDDEN');
     ctx = { via: 'shared', shared, accountId: shared.pair.owner.account, controlled: true };
   }
@@ -132,13 +138,19 @@ export async function performSharedEngineeringOperation(entities, {
     if (!row || foreign(row)) return fail(404, 'NOT_FOUND');
     const { pendingId, quarantines } = await eligibilityContext();
     if (!(await isRowEligible(row, quarantines, pendingId))) return fail(409, 'CACHE_RECORD_INELIGIBLE');
-    if (!row.raw_transfers_ref) return fail(404, 'NO_EVIDENCE');
+    const includeRecord = body?.include_record === true;
+    if (includeRecord && (typeof body?.expected_revision !== 'string' || row.updated_date !== body.expected_revision))
+      return fail(409, 'CACHE_RECORD_CHANGED');
+    if (!row.raw_transfers_ref || (includeRecord && row.raw_transfers)) {
+      return includeRecord ? { status: 200, body: { record: shapeRow(row) } } : fail(404, 'NO_EVIDENCE');
+    }
     try {
       const bytes = await loadVerifiedEvidence(storage, row, scope);
       const ref = row.raw_transfers_ref;
       return { status: 200, body: {
         encoding: 'gzip+base64', payload: bytesToBase64(bytes), sha256: ref.sha256, raw_bytes: ref.raw_bytes,
         entry_count: ref.entry_count, placement_fingerprint: ref.placement_fingerprint, schema_version: ref.schema_version,
+        ...(includeRecord ? { record: shapeRow(row) } : {}),
       } };
     } catch (error) {
       if (error instanceof EvidenceIntegrityError) return fail(422, 'EVIDENCE_INVALID', { reason: error.code });
@@ -169,8 +181,16 @@ export async function performSharedEngineeringOperation(entities, {
     // stamp are owned through their verified project/version identity.
     const owned = rows.filter((r) => !foreign(r));
     const eligible = await filterEligible(owned, quarantines, pendingId);
-    const kept = eligible.slice(0, limit).map(shapeRow);
-    return { status: 200, body: { records: kept, withheld: rows.length - kept.length } };
+    const metadataOnly = name === 'Stage2PlacementCache' && body?.candidate_metadata === true && fields;
+    const kept = eligible.slice(0, limit).map(row => {
+      const shaped = shapeRow(row);
+      return metadataOnly ? Object.fromEntries(fields.filter(key => Object.hasOwn(shaped, key)).map(key => [key, shaped[key]])) : shaped;
+    });
+    if (metadataOnly && !Array.isArray(found)) return fail(503, 'EVIDENCE_UNAVAILABLE');
+    return { status: 200, body: {
+      records: kept, withheld: rows.length - kept.length,
+      ...(metadataOnly ? { selection_incomplete: eligible.length > limit || rows.length >= fetchLimit } : {}),
+    } };
   }
 
   // ── Writes ────────────────────────────────────────────────────────────────

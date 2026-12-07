@@ -10,6 +10,7 @@
 
 import { base44 } from "@/api/base44Client";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
+import { getSharedReadContext } from "@/components/state/sharedProjectStore";
 import { getEditingControlState } from "@/components/state/editingControlStore";
 
 // SHARE-02Q4A: a controlled project admits one engineering write at a time, so a
@@ -54,6 +55,40 @@ async function invoke(entity, op, projectId, versionId, extra) {
  */
 export async function readEngineeringEvidence(entity, projectId, versionId, recordId) {
   return invoke(entity, "read_evidence", projectId, versionId, { id: recordId });
+}
+
+const pendingEvidenceReads = new Map();
+
+// Join only in-flight reads under the same authenticated browser context and
+// request authority. The server authorises every new request independently.
+function readEngineeringOnce(entity, op, projectId, versionId, extra) {
+  const context = getSharedReadContext();
+  const control = getEditingControlState();
+  const holding = control.status === "editing" && String(control.projectId) === String(projectId);
+  const key = JSON.stringify([context, getSaveMode(projectId), projectId, versionId,
+    holding ? [control.session, control.fence] : null, entity, op, extra]);
+  const existing = context.identity && pendingEvidenceReads.get(key);
+  if (existing) return existing;
+  const pending = invoke(entity, op, projectId, versionId, extra).then(result => {
+    if (getSharedReadContext() !== context) throw new Error("The evidence access context changed.");
+    return result;
+  }).finally(() => {
+    if (pendingEvidenceReads.get(key) === pending) pendingEvidenceReads.delete(key);
+  });
+  if (context.identity) pendingEvidenceReads.set(key, pending);
+  return pending;
+}
+
+export function readStage2Candidates(projectId, versionId, fields) {
+  return readEngineeringOnce("Stage2PlacementCache", "filter", projectId, versionId, {
+    sort: "-updated_date", limit: 5, fields, candidate_metadata: true,
+  });
+}
+
+export function readStage2Candidate(projectId, versionId, id, revision) {
+  return readEngineeringOnce("Stage2PlacementCache", "read_evidence", projectId, versionId, {
+    id, include_record: true, expected_revision: revision,
+  });
 }
 
 function sharedEntity(entity, projectId, defaultVersionId) {

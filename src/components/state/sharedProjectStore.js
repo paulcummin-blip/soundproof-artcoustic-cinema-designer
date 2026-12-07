@@ -48,6 +48,19 @@ const sharedProjectByVersionId = new Map();
 // pendingReadShared: Map<projectId, { requestedVersion, promise }>
 const pendingReadShared = new Map();
 
+let readContext = { identity: null, navigation: null };
+
+export function setSharedReadContext(identity, navigation) {
+  if (identity === readContext.identity && navigation === readContext.navigation) return;
+  readContext = { identity, navigation };
+  sharedRecords.clear();
+  pendingReadShared.clear();
+}
+
+export function getSharedReadContext() {
+  return readContext;
+}
+
 let loaded = false;
 let loadingPromise = null;
 
@@ -171,7 +184,7 @@ export function getSharedVersionRecord(versionId) {
   const pid = sharedProjectByVersionId.get(String(versionId));
   if (!pid) return null;
   const rec = sharedRecords.get(pid);
-  return rec?.version || null;
+  return String(rec?.version?.id) === String(versionId) ? rec.version : null;
 }
 
 // --- Full record fetch (read_shared) ---
