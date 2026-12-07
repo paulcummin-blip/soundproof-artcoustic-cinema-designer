@@ -19,4 +19,3 @@ const SIDE_OR_MIXED_FAMILY_IDS = new Set([
 export function isSideOrMixedWallFamily(familyId) {
   return SIDE_OR_MIXED_FAMILY_IDS.has(familyId);
 }
-
