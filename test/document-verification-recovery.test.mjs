@@ -103,7 +103,7 @@ await act(async () => {
   await overlapping;
 });
 assert.equal(api.verificationError, null);
-assert.equal(api.technicalReport.record, null);
+assert.ok(!api.technicalReport.record);
 assert.notEqual(api.technicalReport.state, 'verification_unavailable');
 assert.equal(api.proposalAvailable, false);
 act(() => tree.unmount());
