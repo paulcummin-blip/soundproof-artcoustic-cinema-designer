@@ -45,7 +45,11 @@ async function invoke(entity, op, projectId, versionId, extra) {
     entity, op, project_id: String(projectId), version_id: String(versionId), ...extra,
     ...(holding ? { editing_session: ec.session, editing_fence: ec.fence } : {}),
   });
-  return res?.data ?? res;
+  const data = res?.data ?? res;
+  if (WRITE_OPS.has(op) && data?.editing_settled === false) {
+    throw Object.assign(new Error("Engineering write settlement could not be verified."), { code: "WRITE_UNVERIFIED" });
+  }
+  return data;
 }
 
 /**
@@ -100,7 +104,9 @@ function sharedEntity(entity, projectId, defaultVersionId) {
       const sort = options ? options.sort : sortOrOptions;
       const max = options ? options.limit : limit;
       const projection = options ? options.fields : fields;
-      const data = await call(entity, "filter", projectId, scopeOf(query), {
+      const read = entity === "Stage1PlacementCache" && Number(max) === 5 && sort === "-updated_date"
+        ? readEngineeringOnce : call;
+      const data = await read(entity, "filter", projectId, scopeOf(query), {
         query, sort, limit: max, ...(Array.isArray(projection) ? { fields: projection } : {}),
       });
       if (!Array.isArray(data?.records)) throw new Error("Engineering evidence response could not be verified.");

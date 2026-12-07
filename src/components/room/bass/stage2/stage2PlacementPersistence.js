@@ -5,6 +5,7 @@
 
 import { engineeringEntity, readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
 import { encodeEvidence, decodeEvidence, canCompressEvidence } from "./stage2EvidenceCodec";
+import { findPlacementWriteTarget, verifyPersistencePrerequisite, writePlacementCache } from "../persistenceOutcome.js";
 import { bassDbFilter } from "../bassCacheKey";
 import { extractBackendCode, extractHttpStatus } from "@/components/state/projectReadFailureMeta";
 import {
@@ -204,48 +205,37 @@ export function isRawTransferCacheValid(hydrated, placementFingerprint) {
  */
 export async function syncStage2PlacementCache(projectId, versionId, fingerprint, results, placementFingerprint, rawTransfers, existingRecordId) {
   if (!projectId || !versionId || !fingerprint || !results) return null;
-  try {
-    const payload = {
-      ...bassDbFilter(projectId, versionId),
-      stage2_cache_version: STAGE2_CACHE_VERSION,
-      stage2_ranking_version: STAGE2_RANKING_VERSION,
-      stage2_canonical_version: STAGE2_CANONICAL_VERSION,
-      current_fingerprint: fingerprint,
-      status: "complete",
-      one_sub_result: results.one_sub_result || null,
-      two_sub_result: results.two_sub_result || null,
-      three_sub_result: results.three_sub_result || null,
-      four_sub_result: results.four_sub_result || null,
-      overall_best: results.overall_best || null,
-      canonical_jobs_run: results.canonical_jobs_run || 0,
-      total_runtime_ms: results.total_runtime_ms || 0,
-      b_eligible: results.b_eligible || false,
-      b_evaluated: results.b_evaluated || false,
-      b_eligibility_reason: results.b_eligibility_reason || null,
-      b_failed_candidates: results.b_failed_candidates || [],
-      b_result: results.b_result || null,
-      placement_fingerprint: placementFingerprint || null,
-      raw_transfers: rawTransfers || null,
-    };
-    // ADI-STORAGE-01: the large raw-transfer map travels losslessly compressed and is
-    // stored by the server in private file storage; the entity keeps compact metadata.
-    const wire = rawTransfers && typeof rawTransfers === "object" && Object.keys(rawTransfers).length && canCompressEvidence()
-      ? { ...payload, raw_transfers: null, raw_transfers_gz: await encodeEvidence(rawTransfers) }
-      : payload;
-    const cache = engineeringEntity("Stage2PlacementCache", projectId, versionId);
-    if (existingRecordId) {
-      await cache.update(existingRecordId, wire);
-    } else {
-      const records = await cache.filter(bassDbFilter(projectId, versionId), "-updated_date", 1);
-      const record = Array.isArray(records) ? records[0] : null;
-      if (record?.id) {
-        await cache.update(record.id, wire);
-      } else {
-        await cache.create(wire);
-      }
-    }
-    return payload;
-  } catch {
-    return null;
-  }
+  const payload = {
+    ...bassDbFilter(projectId, versionId),
+    stage2_cache_version: STAGE2_CACHE_VERSION,
+    stage2_ranking_version: STAGE2_RANKING_VERSION,
+    stage2_canonical_version: STAGE2_CANONICAL_VERSION,
+    current_fingerprint: fingerprint,
+    status: "complete",
+    one_sub_result: results.one_sub_result || null,
+    two_sub_result: results.two_sub_result || null,
+    three_sub_result: results.three_sub_result || null,
+    four_sub_result: results.four_sub_result || null,
+    overall_best: results.overall_best || null,
+    canonical_jobs_run: results.canonical_jobs_run || 0,
+    total_runtime_ms: results.total_runtime_ms || 0,
+    b_eligible: results.b_eligible || false,
+    b_evaluated: results.b_evaluated || false,
+    b_eligibility_reason: results.b_eligibility_reason || null,
+    b_failed_candidates: results.b_failed_candidates || [],
+    b_result: results.b_result || null,
+    placement_fingerprint: placementFingerprint || null,
+    raw_transfers: rawTransfers || null,
+  };
+  // ADI-STORAGE-01: the large raw-transfer map travels losslessly compressed and is
+  // stored by the server in private file storage; the entity keeps compact metadata.
+  const wire = rawTransfers && typeof rawTransfers === "object" && Object.keys(rawTransfers).length && canCompressEvidence()
+    ? { ...payload, raw_transfers: null, raw_transfers_gz: await verifyPersistencePrerequisite(
+      () => encodeEvidence(rawTransfers), "Stage 2 evidence could not be prepared for saving.",
+    ) }
+    : payload;
+  const cache = engineeringEntity("Stage2PlacementCache", projectId, versionId);
+  const id = existingRecordId || await findPlacementWriteTarget(cache, bassDbFilter(projectId, versionId), "Stage 2");
+  await writePlacementCache(() => id ? cache.update(id, wire) : cache.create(wire), "Stage 2");
+  return payload;
 }

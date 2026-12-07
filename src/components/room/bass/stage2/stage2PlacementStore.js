@@ -1386,7 +1386,10 @@ export class Stage2PlacementController {
         rawTransfersObj,
         null,
       );
-    } catch { /* non-fatal */ }
+    } catch (error) {
+      // Persistence is diagnostic; keep the calculation in memory.
+      console.warn("Placement cache", error?.persistenceOutcome || "outcome_unverified", error?.message);
+    }
   }
 }
 
