@@ -15,6 +15,7 @@
 // layer reuses the cached raw transfer and only re-runs the EQ/P14/P18/P19/P20
 // pipeline.
 
+import { getEngineeringReadScope } from "@/components/state/sharedProjectStore";
 import { bassCacheKey } from "../bassCacheKey";
 
 const cache = new Map(); // bassCacheKey(projectId,versionId)::placementFingerprint -> Map(finalistId -> rawTransfer)
@@ -25,7 +26,8 @@ function versionedKey(projectId, versionId, placementFingerprint) {
 
 export function getCachedRawTransfer(projectId, versionId, placementFingerprint, finalistId) {
   if (!placementFingerprint || !finalistId) return null;
-  const byFinalist = cache.get(versionedKey(projectId, versionId, placementFingerprint));
+  const entry = cache.get(versionedKey(projectId, versionId, placementFingerprint));
+  const byFinalist = entry?.scope === getEngineeringReadScope(projectId) ? entry.byFinalist : null;
   if (!byFinalist) return null;
   return byFinalist.get(finalistId) || null;
 }
@@ -33,12 +35,13 @@ export function getCachedRawTransfer(projectId, versionId, placementFingerprint,
 export function setCachedRawTransfer(projectId, versionId, placementFingerprint, finalistId, rawTransfer) {
   if (!placementFingerprint || !finalistId || !rawTransfer) return;
   const vk = versionedKey(projectId, versionId, placementFingerprint);
-  let byFinalist = cache.get(vk);
-  if (!byFinalist) {
-    byFinalist = new Map();
-    cache.set(vk, byFinalist);
+  const scope = getEngineeringReadScope(projectId);
+  let entry = cache.get(vk);
+  if (entry?.scope !== scope) {
+    entry = { scope, byFinalist: new Map() };
+    cache.set(vk, entry);
   }
-  byFinalist.set(finalistId, rawTransfer);
+  entry.byFinalist.set(finalistId, rawTransfer);
 }
 
 export function hasCachedRawTransfer(projectId, versionId, placementFingerprint, finalistId) {
@@ -46,7 +49,8 @@ export function hasCachedRawTransfer(projectId, versionId, placementFingerprint,
 }
 
 export function getCachedRawTransfersForFingerprint(projectId, versionId, placementFingerprint) {
-  const byFinalist = cache.get(versionedKey(projectId, versionId, placementFingerprint));
+  const entry = cache.get(versionedKey(projectId, versionId, placementFingerprint));
+  const byFinalist = entry?.scope === getEngineeringReadScope(projectId) ? entry.byFinalist : null;
   if (!byFinalist) return new Map();
   return new Map(byFinalist);
 }

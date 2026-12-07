@@ -41,8 +41,8 @@
 // front/rear + tie alternate). This is the documented broader-rerun fallback.
 // ---------------------------------------------------------------------------
 
-import { buildPlacementRankingTuple, comparePlacementResults } from "./stage2PlacementRanking";
-import { isSideOrMixedWallFamily } from "./stage2PracticalPlacementPreference";
+import { buildPlacementRankingTuple, comparePlacementResults } from "./stage2PlacementRanking.js";
+import { isSideOrMixedWallFamily } from "./stage2WallFamily.js";
 
 const QUANTITY_KEYS = [
   [1, "one_sub_result"],

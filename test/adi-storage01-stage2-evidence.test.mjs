@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
+import { hasStage2ConfirmationCoverage } from '../src/components/room/bass/stage2/stage2ConfirmationCoverage.js';
 import { performSharedEngineeringOperation } from '../base44/shared/sharedEngineeringPersistence.js';
 import { isDefinitiveRecordTooLarge, definitiveNotCommitted, EvidenceStorageError } from '../base44/shared/stage2EvidenceStorage.js';
 import { encodeEvidence, decodeEvidence } from '../src/components/room/bass/stage2/stage2EvidenceCodec.js';
@@ -112,9 +113,9 @@ export const readStage2Candidates = (p, v, fields) => globalThis.__gw({
   entity: 'Stage2PlacementCache', op: 'filter', project_id: p, version_id: v,
   sort: '-updated_date', limit: 5, fields, candidate_metadata: true,
 });
-export const readStage2Candidate = (p, v, id, revision) => globalThis.__gw({
+export const readStage2Candidate = (p, v, id, revision, variant) => globalThis.__gw({
   entity: 'Stage2PlacementCache', op: 'read_evidence', project_id: p, version_id: v, id,
-  include_record: true, expected_revision: revision,
+  include_record: true, expected_revision: revision, variant,
 });
 `;
 const bundled = await build({
@@ -136,7 +137,8 @@ const results = { four_sub_result: fx.four_sub_result, overall_best: fx.overall_
 const FP = fx.current_fingerprint, PFP = fx.placement_fingerprint;
 const readCache = (project, version, fingerprint = FP, placementFingerprint = PFP) =>
   readStage2PlacementCache(project, version, { fingerprint, placementFingerprint });
-const hydrateStage2PlacementCache = async (...args) => (await readCache(...args)).cache;
+const hydrateStage2PlacementCache = async (project, version, _confirmation = FP, placementFingerprint = PFP) =>
+  (await readStage2PlacementCache(project, version, { placementFingerprint })).cache;
 const sync = (project, version, id) => syncStage2PlacementCache(project, version, FP, results, PFP, rawTransfers, id);
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const report = {};
@@ -182,6 +184,34 @@ assert.ok(!JSON.stringify(hydrated).includes('mp/private'), 'no file URI reaches
 // same validity verdict as an equivalent legacy inline record
 const legacyEquivalent = { ...hydrated, raw_transfers_ref: null };
 assert.equal(isStage2CacheValid(hydrated, FP), isStage2CacheValid(legacyEquivalent, FP));
+
+// Canonical restoration verifies coverage on the server. Only an explicit
+// continuation fetches the complete lossless transfer map.
+const selection = { entity: 'Stage2PlacementCache', op: 'read_evidence', id: row.id,
+  include_record: true, expected_revision: row.updated_date };
+const canonical = await gateway({ ...selection, variant: 'canonical' }, { project: P2, version: V2 });
+assert.equal(canonical.status, 200);
+assert.equal(canonical.body.confirmation_coverage, hasStage2ConfirmationCoverage({ ...row, raw_transfers: rawTransfers }));
+assert.equal(canonical.body.payload, undefined);
+assert.equal(canonical.body.record.raw_transfers, undefined);
+assert.equal(canonical.body.record.raw_transfers_ref, undefined);
+assert.equal(canonical.body.record.four_sub_result.bestFinalist.finalistId, row.four_sub_result.bestFinalist.finalistId);
+assert.equal(canonical.body.record.four_sub_result.bestFinalist.finalOptimisedBassResponse, undefined);
+if (canonical.body.confirmation_coverage) {
+  const passive = await readStage2PlacementCache(P2, V2, { fingerprint: FP, placementFingerprint: PFP, restoreRaw: false });
+  assert.equal(passive.status, 'loaded');
+  assert.ok(isStage2CacheValid(passive.cache, FP));
+  assert.equal(passive.cache.raw_transfers, null);
+}
+const continuation = await gateway({ ...selection, variant: 'raw' }, { project: P2, version: V2 });
+assert.equal(continuation.body.record.four_sub_result, undefined);
+assert.ok(sameJson(await decodeEvidence(continuation.body), rawTransfers));
+assert.ok(!JSON.stringify(continuation.body).includes('mp/private'));
+const badRevision = await gateway({ ...selection, variant: 'canonical', expected_revision: 'older' }, { project: P2, version: V2 });
+assert.equal(badRevision.status, 409);
+S.storage.tamperGet = bytes => { bytes[0] ^= 1; return bytes; };
+assert.equal((await gateway({ ...selection, variant: 'canonical' }, { project: P2, version: V2 })).status, 422);
+S.storage.tamperGet = null;
 
 // A status-only update never disturbs the stored evidence.
 const before = structuredClone(row.raw_transfers_ref);

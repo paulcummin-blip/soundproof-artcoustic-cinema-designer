@@ -1,3 +1,4 @@
+import { canonicalStage2Payload, rawStage2Record } from "./stage2SelectedPayload.js";
 // SHARE-02Q3 + SECURITY-01 — engineering cache persistence.
 // One authorised, fenced path for the engineering caches that the Stage 1/2
 // optimisers, ADI optimisation run history and the completed bass authority read
@@ -160,16 +161,19 @@ async function performEngineeringOperation(entities, {
     const includeRecord = body?.include_record === true;
     if (includeRecord && (typeof body?.expected_revision !== 'string' || row.updated_date !== body.expected_revision))
       return fail(409, 'CACHE_RECORD_CHANGED');
-    if (!row.raw_transfers_ref || (includeRecord && row.raw_transfers)) {
-      return includeRecord ? { status: 200, body: { record: shapeRow(row) } } : fail(404, 'NO_EVIDENCE');
-    }
+    const variant = includeRecord ? body?.variant : undefined;
+    if (variant !== undefined && variant !== 'canonical' && variant !== 'raw') return fail(400, 'INVALID_REQUEST');
     try {
-      const bytes = await loadVerifiedEvidence(storage, row, scope);
+      const needsFile = !!row.raw_transfers_ref && !(includeRecord && row.raw_transfers);
+      const bytes = needsFile ? await loadVerifiedEvidence(storage, row, scope) : null;
+      if (variant === 'canonical') return { status: 200, body: await canonicalStage2Payload(row, bytes) };
+      const record = variant === 'raw' ? rawStage2Record(row) : shapeRow(row);
+      if (!bytes) return includeRecord ? { status: 200, body: { record } } : fail(404, 'NO_EVIDENCE');
       const ref = row.raw_transfers_ref;
       return { status: 200, body: {
         encoding: 'gzip+base64', payload: bytesToBase64(bytes), sha256: ref.sha256, raw_bytes: ref.raw_bytes,
         entry_count: ref.entry_count, placement_fingerprint: ref.placement_fingerprint, schema_version: ref.schema_version,
-        ...(includeRecord ? { record: shapeRow(row) } : {}),
+        ...(includeRecord ? { record } : {}),
       } };
     } catch (error) {
       if (error instanceof EvidenceIntegrityError && error.code !== 'FILE_UNAVAILABLE') {

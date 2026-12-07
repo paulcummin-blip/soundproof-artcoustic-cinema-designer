@@ -47,6 +47,28 @@ const sharedRecords = new Map();
 const sharedProjectByVersionId = new Map();
 // pendingReadShared: Map<projectId, { requestedVersion, promise }>
 const pendingReadShared = new Map();
+const engineeringScopes = new Map();
+const deniedEngineeringScopes = new Set();
+
+export function getEngineeringReadScope(projectId) {
+  const id = String(projectId);
+  return JSON.stringify([readContext.generation, readContext.identity, isSharedProject(id),
+    engineeringScopes.get(id) || null, deniedEngineeringScopes.has(id)]);
+}
+
+export function isEngineeringReadDenied(projectId) {
+  return deniedEngineeringScopes.has(String(projectId));
+}
+
+export function invalidateEngineeringReadAccess(projectId) {
+  const id = String(projectId);
+  if (deniedEngineeringScopes.has(id)) return;
+  deniedEngineeringScopes.add(id);
+  sharedRecords.delete(id);
+  pendingReadShared.delete(id);
+  emit();
+}
+
 
 let readContext = { identity: null, navigation: null, generation: 0 };
 
@@ -55,6 +77,8 @@ export function setSharedReadContext(identity, navigation) {
   readContext = { identity, navigation, generation: readContext.generation + 1 };
   sharedRecords.clear();
   pendingReadShared.clear();
+  engineeringScopes.clear();
+  deniedEngineeringScopes.clear();
   emit();
 }
 
@@ -117,6 +141,7 @@ export function isPilotOwnerProject(user, projectId, projectAccountId = null) {
 // --- Shared summary management ---
 
 export function setSharedSummaries(summaries) {
+  const previousSharedIds = [...sharedSummaries.keys()];
   sharedSummaries.clear();
   sharedProjectByVersionId.clear();
   for (const s of summaries || []) {
@@ -134,8 +159,8 @@ export function setSharedSummaries(summaries) {
   }
   loaded = true;
   // Invalidate any cached full records for projects no longer shared.
-  for (const pid of new Set([...sharedRecords.keys(), ...pendingReadShared.keys()])) {
-    if (!sharedSummaries.has(pid)) invalidateSharedRecord(pid);
+  for (const pid of new Set([...previousSharedIds, ...sharedRecords.keys(), ...pendingReadShared.keys()])) {
+    if (!sharedSummaries.has(pid)) invalidateEngineeringReadAccess(pid);
   }
   emit();
 }
@@ -206,6 +231,7 @@ export function setSharedViewVersion(projectId, versionId) {
   const id = String(projectId);
   const next = versionId ? String(versionId) : null;
   if ((viewVersionByProject.get(id) || null) === next) return;
+  engineeringScopes.delete(id);
   if (next) viewVersionByProject.set(id, next);
   else viewVersionByProject.delete(id);
   invalidateSharedRecord(id);
@@ -274,9 +300,17 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
       const project = { ...data.project, active_version_id: data.version.id };
       data.project = project;
       sharedRecords.set(id, { project, version: data.version });
+      engineeringScopes.set(id, JSON.stringify([project.account_id, data.version.id, data.version.updated_date]));
+      deniedEngineeringScopes.delete(id);
       sharedProjectByVersionId.set(String(data.version.id), id);
       emit();
       return data;
+    })
+    .catch(error => {
+      if ([401, 403].includes(httpStatus(error)) && pendingReadShared.get(id)?.promise === promise) {
+        invalidateEngineeringReadAccess(id);
+      }
+      throw error;
     })
     .finally(() => {
       if (pendingReadShared.get(id)?.promise === promise) pendingReadShared.delete(id);
@@ -289,6 +323,8 @@ export function invalidateSharedRecord(projectId) {
   const id = String(projectId);
   sharedRecords.delete(id);
   pendingReadShared.delete(id);
+  engineeringScopes.delete(id);
+  emit();
 }
 
 // --- List loading (for Projects page) ---

@@ -1,4 +1,4 @@
-import { getSharedReadContext, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
+import { getEngineeringReadScope, isEngineeringReadDenied, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 // useStage2PlacementOptimiser.js
 // React hook for explicit Stage 2 canonical placement evaluation.
 //
@@ -118,8 +118,10 @@ export function useStage2PlacementOptimiser({
 
   const [cacheRead, setCacheRead] = useState(null);
   const lastRead = useRef(null);
-  const accessContext = useSyncExternalStore(subscribeSharedProjects, getSharedReadContext, getSharedReadContext);
-  const scope = JSON.stringify([accessContext.generation, projectId, versionId]);
+  const getScope = () => getEngineeringReadScope(projectId);
+  const accessContext = useSyncExternalStore(subscribeSharedProjects, getScope, getScope);
+  const accessDenied = isEngineeringReadDenied(projectId);
+  const scope = JSON.stringify([accessContext, projectId, versionId]);
   const explicitReadRequest = recScope ? null : requestId;
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
 
@@ -229,7 +231,8 @@ export function useStage2PlacementOptimiser({
     return base;
   }, [stage1Fingerprint, stage1Finalists, selectedSubModel, p14Target, subwooferBottomHeightM, resolvedAmplifierPowerPerSubW, scopeQuantity, recScope]);
 
-  const readScope = JSON.stringify([scope, fingerprint, placementFingerprint]);
+  const restoreRaw = enabled && !!requestId;
+  const readScope = JSON.stringify([scope, fingerprint, placementFingerprint, restoreRaw]);
   const read = cacheRead?.scope === readScope ? cacheRead.result : null;
   const hydratedState = read?.cache || null;
   const previous = lastRead.current?.scope === readScope ? lastRead.current : null;
@@ -244,16 +247,16 @@ export function useStage2PlacementOptimiser({
     setCacheRead(null);
     const load = !projectId || projectId === "free"
       ? Promise.resolve({ status: "missing", cache: null })
-      : readStage2PlacementCache(projectId, versionId, { fingerprint, placementFingerprint });
+      : readStage2PlacementCache(projectId, versionId, { fingerprint, placementFingerprint, restoreRaw });
     load.then((result) => {
-      if (cancelled || getSharedReadContext() !== accessContext) return;
+      if (cancelled || getEngineeringReadScope(projectId) !== accessContext) return;
       lastRead.current = { scope: readScope, request: explicitReadRequest, result };
       setCacheRead({ scope: readScope, result });
     });
     return () => { cancelled = true; };
-  }, [projectId, versionId, accessContext, readScope, fingerprint, placementFingerprint, explicitReadRequest, retryUnavailable]);
+  }, [projectId, versionId, accessContext, readScope, fingerprint, placementFingerprint, restoreRaw, explicitReadRequest, retryUnavailable]);
 
-  const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
+  const evidenceStatus = accessDenied ? "denied" : classifyStage2Evidence(read, fingerprint, placementFingerprint);
   const hydrationDone = !!read && !retryUnavailable;
   const waitingForStage1Identity = !fingerprint && !placementFingerprint && !stage1EvidenceMatches;
   const evidenceBlocked = evidenceStatus === "unavailable" || evidenceStatus === "denied";
@@ -467,7 +470,7 @@ export function useStage2PlacementOptimiser({
   // the recommendation Apply authority compares them to reject a stale
   // candidate whose stored fingerprint no longer matches the current design.
   return {
-    ...state,
+    ...(accessDenied ? { status: "idle", fingerprint: null } : state),
     computedFingerprint: evidenceStatus === "denied" ? null : fingerprint,
     evidenceUnavailable: evidenceBlocked && !verifiedInMemory,
   };

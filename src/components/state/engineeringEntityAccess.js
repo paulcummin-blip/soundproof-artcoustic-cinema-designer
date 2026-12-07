@@ -10,8 +10,8 @@
 
 import { base44 } from "@/api/base44Client";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
-import { getSharedReadContext } from "@/components/state/sharedProjectStore";
-import { getEditingControlState } from "@/components/state/editingControlStore";
+import { getSharedReadContext, getEngineeringReadScope, invalidateEngineeringReadAccess, isEngineeringReadDenied } from "@/components/state/sharedProjectStore";
+import { getEditingControlState, subscribeEditingControl } from "@/components/state/editingControlStore";
 
 // SHARE-02Q4A: a controlled project admits one engineering write at a time, so a
 // session's writes are sent in order, and a write that meets another admitted
@@ -43,7 +43,7 @@ async function invoke(entity, op, projectId, versionId, extra) {
   const holding = ec.status === "editing" && String(ec.projectId) === String(projectId);
   const res = await base44.functions.invoke("sharedEngineeringPersistence", {
     entity, op, project_id: String(projectId), version_id: String(versionId), ...extra,
-    ...(holding ? { editing_session: ec.session, editing_fence: ec.fence } : {}),
+    ...(holding && WRITE_OPS.has(op) ? { editing_session: ec.session, editing_fence: ec.fence } : {}),
   });
   const data = res?.data ?? res;
   if (WRITE_OPS.has(op) && data?.editing_settled === false) {
@@ -52,30 +52,59 @@ async function invoke(entity, op, projectId, versionId, extra) {
   return data;
 }
 
-const pendingEvidenceReads = new Map();
+const evidenceReads = new Map();
+let currentEvidenceContext = null;
 
-// Join only in-flight reads under the same authenticated browser context and
-// request authority. The server authorises every new request independently.
-function readEngineeringOnce(entity, op, projectId, versionId, extra) {
-  const context = getSharedReadContext();
-  const requestAuthority = () => {
-    const control = getEditingControlState();
-    const holding = control.status === "editing" && String(control.projectId) === String(projectId);
-    return JSON.stringify([getSaveMode(projectId, control), holding ? [control.session, control.fence] : null]);
+// Optional evidence may wait while a priority renewal is verifying. It does
+// not occupy the lease coordinator or change any renewal deadline or retry.
+function waitForEditingVerification(projectId) {
+  const verifying = () => {
+    const state = getEditingControlState();
+    return state.projectId === String(projectId) && state.status === "verifying";
   };
-  const authority = requestAuthority();
-  const key = JSON.stringify([context, authority, projectId, versionId, entity, op, extra]);
-  const existing = context.identity && pendingEvidenceReads.get(key);
-  if (existing) return existing;
-  const pending = invoke(entity, op, projectId, versionId, extra).then(result => {
-    if (getSharedReadContext() !== context || requestAuthority() !== authority) {
-      throw new Error("The evidence access context changed.");
-    }
-    return result;
-  }).finally(() => {
-    if (pendingEvidenceReads.get(key) === pending) pendingEvidenceReads.delete(key);
+  if (!verifying()) return null;
+  return new Promise(resolve => {
+    const unsubscribe = subscribeEditingControl(() => {
+      if (verifying()) return;
+      unsubscribe();
+      resolve();
+    });
   });
-  if (context.identity) pendingEvidenceReads.set(key, pending);
+}
+
+function readEngineeringOnce(entity, op, projectId, versionId, extra, { retain = false } = {}) {
+  const context = getSharedReadContext();
+  if (context !== currentEvidenceContext) {
+    evidenceReads.clear();
+    currentEvidenceContext = context;
+  }
+  const id = String(projectId);
+  const scope = getEngineeringReadScope(id);
+  const current = () => getEngineeringReadScope(id) === scope;
+  const deny = () => Object.assign(new Error("Engineering evidence access was denied."), { status: 403 });
+  if (isEngineeringReadDenied(id)) return Promise.reject(deny());
+  for (const [key, entry] of evidenceReads) {
+    if (entry.projectId === id && entry.scope !== scope) evidenceReads.delete(key);
+  }
+  const key = JSON.stringify([scope, id, String(versionId), entity, op, extra]);
+  const existing = context.identity && evidenceReads.get(key);
+  if (existing) return existing.promise;
+  const wait = waitForEditingVerification(id);
+  const send = () => {
+    if (!current()) throw new Error("The evidence access context changed.");
+    return invoke(entity, op, id, versionId, extra);
+  };
+  const discard = () => { if (evidenceReads.get(key)?.promise === pending) evidenceReads.delete(key); };
+  const pending = (wait ? wait.then(send) : invoke(entity, op, id, versionId, extra)).then(result => {
+    if (!current()) throw new Error("The evidence access context changed.");
+    if (!retain) discard();
+    return result;
+  }).catch(error => {
+    discard();
+    if (current() && [401, 403].includes(error?.response?.status ?? error?.status)) invalidateEngineeringReadAccess(id);
+    throw error;
+  });
+  if (context.identity) evidenceReads.set(key, { projectId: id, scope, promise: pending });
   return pending;
 }
 
@@ -85,10 +114,10 @@ export function readStage2Candidates(projectId, versionId, fields) {
   });
 }
 
-export function readStage2Candidate(projectId, versionId, id, revision) {
+export function readStage2Candidate(projectId, versionId, id, revision, variant) {
   return readEngineeringOnce("Stage2PlacementCache", "read_evidence", projectId, versionId, {
-    id, include_record: true, expected_revision: revision,
-  });
+    id, include_record: true, expected_revision: revision, variant,
+  }, { retain: variant === "canonical" });
 }
 
 function sharedEntity(entity, projectId, defaultVersionId) {
