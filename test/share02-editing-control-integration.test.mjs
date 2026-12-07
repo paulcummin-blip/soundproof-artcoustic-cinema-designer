@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
 import { joinDesignAutosave, saveCompletedPlan } from '../src/components/room/bass/optimiserPlan/completedPlanSave.js';
-import { authoriseSharedEngineeringRead } from '../base44/shared/sharedProjectAuthority.js';
+import { authoriseSharedEngineeringRead, resolveSharedEvidenceRead } from '../base44/shared/sharedProjectAuthority.js';
+import { resolveDocumentAccess } from '../base44/shared/controlledDocumentWrite.js';
+import { reconcileSharedSave } from '../src/components/state/sharedSaveOutcome.js';
 import { readIssuedDocumentRecords } from '../base44/shared/issuedDocumentRead.js';
 import { admitSharedPublication } from '../base44/shared/sharedEngineeringPublication.js';
 import { findPublication } from '../base44/shared/publishedEngineeringRead.js';
@@ -560,7 +562,7 @@ async function run() {
     const bucket = {};
     const base = await readVersion();
     const autosave = joinDesignAutosave(bucket, () => call({
-      action: "save", session, fence, revision: base.updated_date,
+      action: "save", session, fence, save_id: "reconciliation-autosave", revision: base.updated_date,
       changes: { design_state: { ...base.design_state, optimiser_plan: plan } },
     }));
     await enteredWrite.promise;
@@ -579,6 +581,22 @@ async function run() {
     assert.equal(joined, autosave);
     finishWrite.resolve();
     assert.equal((await joined).status, 200);
+    const readAction = async action => {
+      const response = await call({ action });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const verify = (overrides = {}) => reconcileSharedSave({
+      projectId, fence, saveId: "reconciliation-autosave", revision: base.updated_date,
+      readDesign: () => readAction("read_shared"),
+      readHolder: () => readAction("holder"),
+      settle: async () => assert.fail("already settled"),
+      isCurrent: () => true, ...overrides,
+    });
+    assert.equal((await verify()).saved, true);
+    assert.equal(await verify({ fence: fence + 1 }), null);
+    assert.equal(await verify({ saveId: "other-operation" }), null);
+    assert.equal(await verify({ isCurrent: () => false }), null);
     const recognised = await saveCompletedPlan({
       projectId, versionId, plan, readVersion, current: () => true,
       writePlan: async () => assert.fail("exact saved result must not be written twice"),
@@ -599,7 +617,36 @@ async function run() {
         file_uri: "private/" + document_type, source_fingerprints: { engineeringFingerprint },
       });
     }
-    const exports = await readIssuedDocumentRecords({ ...scope, entities });
+    const inaccessible = Object.assign(new Error("hidden by owner row policy"), { status: 404 });
+    const client = {
+      entities: { Project: { get: async () => { throw inaccessible; } } },
+      asServiceRole: { entities },
+    };
+    const request = { project_id: projectId, version_id: versionId };
+    const readOptions = { distinguishReadFailure: true };
+    const documentScope = await resolveDocumentAccess(client, makeSession(actor), request, false, readOptions);
+    assert.equal(documentScope.version.id, scope.version.id);
+    assert.equal((await resolveSharedEvidenceRead(entities, makeSession(actor), projectId, versionId)).status, "allowed");
+    assert.equal((await resolveSharedEvidenceRead(entities, makeSession(actor), projectId, "other-version")).status, "denied");
+    assert.deepEqual(await readIssuedDocumentRecords({ ...documentScope, entities: { ...entities,
+      ProjectAssetExport: { filter: async () => [] },
+    } }), []);
+    const readConfig = entities.SystemConfig.filter;
+    entities.SystemConfig.filter = async () => { throw Object.assign(new Error("throttled"), { status: 429 }); };
+    try {
+      assert.equal((await resolveSharedEvidenceRead(entities, makeSession(actor), projectId, versionId)).status, "unavailable");
+      await assert.rejects(resolveDocumentAccess(client, makeSession(actor), request, false, readOptions), { status: 503 });
+    } finally {
+      entities.SystemConfig.filter = readConfig;
+    }
+    const readVersionDependency = entities.ProjectVersion.filter;
+    entities.ProjectVersion.filter = async () => { throw new Error("version dependency unavailable"); };
+    try {
+      assert.equal((await resolveSharedEvidenceRead(entities, makeSession(actor), projectId, versionId)).status, "unavailable");
+    } finally {
+      entities.ProjectVersion.filter = readVersionDependency;
+    }
+    const exports = await readIssuedDocumentRecords(documentScope);
     assert.equal(exports.length, 3);
     const current = resolveWorkflowStatus({ exports, versionId, engineeringFingerprint: retained.engineering_fingerprint });
     assert.equal(current.technicalReport.state, WORKFLOW_STATE.READY);
