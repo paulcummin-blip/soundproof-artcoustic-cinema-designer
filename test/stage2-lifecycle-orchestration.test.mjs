@@ -21,7 +21,7 @@ register("./_alias-loader.mjs", import.meta.url);
 const { isStage2ReadyForConsumption, waitForStage2Terminal } = await import(
   "@/components/room/bass/improveBassV2/stage2LifecycleOrchestrator.js"
 );
-const { setStage2StateForTest, markStage2Waiting, markStage2Updating, getStage2State, expireStage1PrerequisiteWait } = await import(
+const { setStage2StateForTest } = await import(
   "@/components/room/bass/stage2/stage2PlacementStore.js"
 );
 const { V2RuntimeMetrics } = await import(
@@ -39,22 +39,6 @@ const results = { passed: 0, failed: 0, skipped: 0 };
 function test(name, fn) {
   tests.push({ name, fn });
 }
-
-test("a Stage 1 wait timeout only fails its own still-waiting Stage 2 request", () => {
-  const projectId = "stage2-timeout-test";
-  const versionId = "version";
-  markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "background");
-  markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "optimise");
-  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "background"), false);
-  assert.equal(getStage2State(projectId, versionId).ownerRequestId, "optimise");
-  assert.equal(getStage2State(projectId, versionId).status, "updating");
-  markStage2Updating(projectId, versionId, "matching-stage2", { ownerRequestId: "optimise" });
-  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "optimise"), false);
-  markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "retry");
-  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "retry"), true);
-  assert.equal(getStage2State(projectId, versionId).status, "error");
-  assert.match(getStage2State(projectId, versionId).errorMessage, /Stage 1 placement prerequisite missing/);
-});
 
 // ── Mock data ────────────────────────────────────────────────────────────
 

@@ -402,3 +402,21 @@ test("11. The Stage 2 fingerprint from stale A finalists is never equal to the c
   assert.notEqual(scopedA, scopedB,
     "scoped Stage 1 fingerprints embed geometry — A ≠ B");
 });
+test("a Stage 1 wait timeout only fails its own still-waiting Stage 2 request", async () => {
+  const { markStage2Waiting, markStage2Updating, getStage2State, expireStage1PrerequisiteWait } =
+    await import("../src/components/room/bass/stage2/stage2PlacementStore.js");
+  const projectId = "stage2-timeout-test";
+  const versionId = "version";
+  markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "background");
+  markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "optimise");
+  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "background"), false);
+  assert.equal(getStage2State(projectId, versionId).ownerRequestId, "optimise");
+  assert.equal(getStage2State(projectId, versionId).status, "updating");
+  markStage2Updating(projectId, versionId, "matching-stage2", { ownerRequestId: "optimise" });
+  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "optimise"), false);
+  markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "retry");
+  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "retry"), true);
+  assert.equal(getStage2State(projectId, versionId).status, "error");
+  assert.match(getStage2State(projectId, versionId).errorMessage, /Stage 1 placement prerequisite missing/);
+});
+
