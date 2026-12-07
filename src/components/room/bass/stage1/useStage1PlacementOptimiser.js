@@ -17,6 +17,8 @@ import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "../best-layout/bestSubLayoutPhy
 import { STAGE1_START_DELAY_MS } from "./stage1Constants";
 import { useIsDragActive } from "@/components/state/userInteractionStore";
 import { normaliseRecommendationScope } from "./stage1RecommendationScope";
+import { markBassHeavyActionError } from "../bassHeavyActionStore";
+import { extractHttpStatus } from "@/components/state/projectReadFailureMeta";
 
 /**
  * Run Stage 1 placement search for an explicit heavy-action request.
@@ -41,8 +43,11 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
 
   const fingerprintRef = useRef(null);
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
-  const [hydrationDone, setHydrationDone] = useState(false);
-  const [hydratedState, setHydratedCache] = useState(null);
+  const [cacheRead, setCacheRead] = useState(null);
+  const lastRead = useRef(null);
+  const scopeKey = JSON.stringify([projectId, versionId]);
+  const read = cacheRead?.scope === scopeKey ? cacheRead : null;
+  const hydratedState = read?.cache || null;
 
   // Compute fingerprint (product-independent, P14-independent)
   const baseFingerprint = computeStage1Fingerprint({
@@ -63,25 +68,30 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   // SHARE-02R3: validate eligible candidates against the current fingerprint before selecting.
   const hydratedCache = useMemo(() => selectStage1Candidate(hydratedState, fingerprint), [hydratedState, fingerprint]);
 
-  // ── Hydration on mount / project change ──────────────────────────────
+  const explicitReadRequest = recScope ? null : requestId;
+  const previous = lastRead.current;
+  const retryUnavailable = !!explicitReadRequest && explicitReadRequest !== previous?.request && !!previous?.failure;
+  const hydrationDone = !!read && !retryUnavailable;
+  // An explicit request can retry an unavailable read. A background render
+  // cannot turn an unsuccessful lookup into permission to replace the cache.
   useEffect(() => {
-    setHydrationDone(false);
-    setHydratedCache(null);
-    if (!projectId || projectId === "free") {
-      setHydrationDone(true);
-      return;
-    }
-
+    if (previous?.scope === scopeKey && !retryUnavailable) return undefined;
     let cancelled = false;
-    (async () => {
-      const hydrated = await hydrateStage1PlacementCache(projectId, versionId);
+    setCacheRead(null);
+    const load = !projectId || projectId === "free"
+      ? Promise.resolve(null)
+      : hydrateStage1PlacementCache(projectId, versionId, undefined, { throwOnFailure: true });
+    load.then((cache) => ({ cache }), (error) => {
+      const status = extractHttpStatus(error);
+      return { failure: status === 401 || status === 403 ? "denied" : "unavailable" };
+    }).then((result) => {
       if (cancelled) return;
-      setHydratedCache(hydrated || null);
-      setHydrationDone(true);
-    })();
-
+      const settled = { scope: scopeKey, request: explicitReadRequest, ...result };
+      lastRead.current = settled;
+      setCacheRead(settled);
+    });
     return () => { cancelled = true; };
-  }, [projectId, versionId]);
+  }, [projectId, versionId, scopeKey, explicitReadRequest, retryUnavailable]);
 
   // Project geometry can hydrate after the cache query completes. Retain the
   // persisted snapshot and restore as soon as the final fingerprint is known.
@@ -171,7 +181,14 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
     // If the current state already has this fingerprint and is complete, skip
     const current = getStage1State(projectId, versionId);
     // A complete all-quantity result for the same design also satisfies a scoped run.
-    if (current.status === "complete" && (current.fingerprint === fingerprint || current.fingerprint === baseFingerprint)) return;
+    if (read?.failure !== "denied" && current.status === "complete"
+      && (current.fingerprint === fingerprint || current.fingerprint === baseFingerprint)) return;
+
+    if (read?.failure) {
+      if (!recScope) markBassHeavyActionError(projectId, versionId, requestToken,
+        "Saved Stage 1 evidence could not be verified. Run again to retry verification.");
+      return;
+    }
 
     // Schedule the search (cancels any existing pending/active search)
     stage1PlacementController.schedule({
@@ -188,7 +205,7 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
     return () => {
       // Cleanup on unmount — cancel active search
     };
-  }, [fingerprint, baseFingerprint, scope, recScope, projectId, hydrationDone, hydratedCache, enabled, requestId, isInteracting]);
+  }, [fingerprint, baseFingerprint, scope, recScope, projectId, versionId, hydrationDone, hydratedCache, enabled, requestId, isInteracting, read]);
 
   // ── Cleanup on unmount ───────────────────────────────────────────────
   useEffect(() => {
@@ -198,5 +215,7 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
     };
   }, []);
 
-  return state;
+  if (!read?.failure) return state;
+  const retained = read.failure !== "denied" && state.status === "complete" && state.fingerprint === fingerprint;
+  return retained ? state : { ...state, evidenceUnavailable: true };
 }

@@ -234,7 +234,7 @@ export function useEvaluatedPlacementRecommendations({
   // the requestId is shared). When only model/P14 changes, stage1's requestId
   // also changes but stage1's fingerprint is unchanged, so stage1 skips
   // (already complete) while stage2 resets and reschedules.
-  useStage1PlacementOptimiser({
+  const stage1 = useStage1PlacementOptimiser({
     projectId,
     versionId,
     roomDims,
@@ -260,7 +260,7 @@ export function useEvaluatedPlacementRecommendations({
     subwooferBottomHeightM: inputs.subwooferBottomHeightM,
     frontOrientation: inputs.frontOrientation,
     rearOrientation: inputs.rearOrientation,
-    enabled: stage2Enabled,
+    enabled: stage2Enabled && !stage1.evidenceUnavailable,
     deferCachedPublication: explicitPlacementRunning,
     requestId: stage2Enabled ? requestId : null,
     recommendationQuantities: RECOMMENDATION_QUANTITIES,
@@ -304,6 +304,7 @@ export function useEvaluatedPlacementRecommendations({
   // running or about to restart — the UI must show "discovering", never
   // "evaluating".
   const stage1EvidenceMatches = !!expectedStage1Fingerprint
+    && !stage1.evidenceUnavailable
     && stage1State?.status === "complete"
     && stage1State?.fingerprint === expectedStage1Fingerprint;
 
@@ -325,6 +326,7 @@ export function useEvaluatedPlacementRecommendations({
 
   const stage1Status = (() => {
     if (!inputs.geometryReady) return "waiting";
+    if (stage1.evidenceUnavailable) return "unavailable";
     if (stage1State?.status === "error") return "error";
     if (!stage1EvidenceMatches) return "discovering";
     return stage1Options.length === 3 && stage1Options.every(option => option?.ready) ? "complete" : "incomplete";
@@ -383,6 +385,7 @@ export function useEvaluatedPlacementRecommendations({
   })();
 
   const waitingReason = (() => {
+    if (stage1.evidenceUnavailable) return "Saved placement evidence could not be verified.";
     if (status === "unavailable") return "Saved Stage 2 evidence could not be verified.";
     if (status !== "awaiting-prerequisites") return null;
     if (!inputs.hasModel && !inputs.hasP14) return "Select a subwoofer model and design target to evaluate layouts.";

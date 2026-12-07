@@ -65,7 +65,7 @@ function buildPersistedCache(existing, fingerprint, results, status) {
  * @param {string} projectId
  * @returns {Promise<object|null>} persisted cache, or null if not found
  */
-export async function hydrateStage1PlacementCache(projectId, versionId, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId)) {
+export async function hydrateStage1PlacementCache(projectId, versionId, entity = engineeringEntity("Stage1PlacementCache", projectId, versionId), { throwOnFailure = false } = {}) {
   if (!projectId || !versionId) return null;
   try {
     // The server returns only eligible rows (accepted, not pending, not quarantined),
@@ -75,7 +75,8 @@ export async function hydrateStage1PlacementCache(projectId, versionId, entity =
     const list = (Array.isArray(records) ? records : []).filter(Boolean).map(mapStage1Record);
     if (!list.length) return null;
     return { ...list[0], alternates: list.slice(1) };
-  } catch {
+  } catch (error) {
+    if (throwOnFailure) throw error;
     return null;
   }
 }
