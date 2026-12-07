@@ -40,6 +40,7 @@ import { serializeOptimiserPlan, acknowledgeOptimiserPlanSave } from "@/componen
 import { sameCompletedPlan, planSaveDeadline, joinDesignAutosave } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
 import { engineeringIdentity, sharedFromSignature, checkPlanDesignCompatibility } from "@/components/room/bass/optimiserPlan/planDesignCompatibility.js";
 import { observePlanBinding, bindPersistedPlan, planMatchesIdentity, selectOutgoingPlan } from "@/components/room/bass/optimiserPlan/planBinding.js";
+import { hydratedEngineeringProjection } from "@/components/room/bass/optimiserPlan/hydratedEngineeringProjection.js";
 import {
   COMMERCIAL_BLOCK_REASON,
   clearCommercialEdits,
@@ -259,7 +260,7 @@ appState, // Pass appState directly for setters
       projectData.optimiser_plan = selectOutgoingPlan(
         globalThis[`__rdAutosaveRefs_${activeProjectId || projectIdState || ""}`],
         projectData.optimiser_plan,
-        engineeringIdentity(buildDesignState(projectData), buildSharedUpdate(projectData)),
+        hydratedEngineeringProjection(buildDesignState(projectData), buildSharedUpdate(projectData)),
       );
     }
     return projectData;
@@ -552,6 +553,9 @@ appState, // Pass appState directly for setters
           // CRITICAL: restore TV preset state
           tvPresetKey: mergedP?.tv_preset_key ?? null,
           tvWidthMm: Number(mergedP?.tv_width_mm) || null,
+          // The baseline must carry the same screen border thickness hydration
+          // restores, so the stored engineering identity matches the live one.
+          borderThicknessM: Number(mergedP?.border_thickness_m) || 0.08,
         };
         const loadedFrontSubsCfg = _parseMaybe(mergedP?.front_subs_cfg ?? mergedP?.frontSubsCfg, null);
         const loadedRearSubsCfg  = _parseMaybe(mergedP?.rear_subs_cfg  ?? mergedP?.rearSubsCfg,  null);
@@ -618,6 +622,16 @@ appState, // Pass appState directly for setters
           priceMode: loadedCommercial.priceMode,
           showPrices: loadedCommercial.showPrices,
           difficultyMultiplier: loadedCommercial.difficultyMultiplier,
+          // Per-version seating/layout fields the live payload carries from
+          // appState. The baseline must carry the same stored values so its
+          // engineering identity matches the live one on cold reopen.
+          seatingRows: mergedP?.seating_rows,
+          seatsPerRow: mergedP?.seats_per_row,
+          seatSpacing: mergedP?.seat_spacing,
+          mlpBasis: mergedP?.mlp_basis,
+          seatingBlockOffset: mergedP?.seating_block_offset,
+          rowEarHeights: _parseMaybe(mergedP?.row_ear_heights, []),
+          viewingPriority: mergedP?.viewing_priority,
         });
         delete loadedProjectData.name;
         delete loadedProjectData.client_name;
@@ -630,7 +644,7 @@ appState, // Pass appState directly for setters
         rLoad.dirty = false;
         try {
           bindPersistedPlan(rLoad, loadedProjectData.optimiser_plan,
-            engineeringIdentity(buildDesignState(loadedProjectData), buildSharedUpdate(loadedProjectData)));
+            hydratedEngineeringProjection(buildDesignState(loadedProjectData), buildSharedUpdate(loadedProjectData)));
         } catch { bindPersistedPlan(rLoad, loadedProjectData.optimiser_plan, null); }
         // preserve saveToken if already set by a prior save in this session
       }
@@ -1256,7 +1270,7 @@ appState, // Pass appState directly for setters
       let identity = null;
       try {
         const data = electronicSaveLiveRef.current.buildSharedProjectPayload();
-        identity = engineeringIdentity(buildDesignState(data), buildSharedUpdate(data));
+        identity = hydratedEngineeringProjection(buildDesignState(data), buildSharedUpdate(data));
       } catch { identity = null; }
       observePlanBinding(bucket, plan, identity);
     };
@@ -1284,7 +1298,7 @@ appState, // Pass appState directly for setters
       // Live engineering identity, read from the same payload the autosave uses.
       const liveEngineeringIdentity = () => {
         const data = electronicSaveLiveRef.current.buildSharedProjectPayload();
-        return engineeringIdentity(buildDesignState(data), buildSharedUpdate(data));
+        return hydratedEngineeringProjection(buildDesignState(data), buildSharedUpdate(data));
       };
       const waitStart = Date.now();
       while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
@@ -1372,7 +1386,7 @@ appState, // Pass appState directly for setters
             startedWith: planMatchesIdentity(bucket, plan, liveIdentity) ? liveIdentity : null,
             live: liveIdentity,
             stored: bucket.dirty
-              ? engineeringIdentity(row.design_state, sharedFromSignature(bucket.lastSavedSharedSig))
+              ? hydratedEngineeringProjection(row.design_state, sharedFromSignature(bucket.lastSavedSharedSig))
               : liveIdentity,
           });
           if (!verdict.ok) throw persistenceError(OUTCOME.ADMISSION_DENIED, verdict.reason);

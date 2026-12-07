@@ -1502,6 +1502,19 @@ export default function OptimiseAndCalculate({
   }, [projectId, versionId, handleRecoveryRetry, recoveryBusy, workflowState.failurePhase,
     bassActionDisabled, hasCanonicalInstances, readOnly]);
 
+  // Explicit fresh ADI run on the unchanged design — the existing fresh-run
+  // workflow (reset terminal state, then start). Distinct from Retry: it does
+  // not re-attempt the failed save and never auto-applies the retained plan's
+  // evidence. The retained plan stays in the authority and run history until a
+  // new run completes and supersedes it. Available without altering a design
+  // input or discarding retained evidence.
+  const handleRunFreshAdi = useCallback(() => {
+    if (recoveryBusy || readOnly) return;
+    if (bassActionDisabled || !hasCanonicalInstances) return;
+    handleResetRef.current();
+    setTimeout(() => handleStartRef.current(), 50);
+  }, [recoveryBusy, readOnly, bassActionDisabled, hasCanonicalInstances]);
+
   useEffect(() => {
     if (!registerRecalculate) return;
     registerRecalculate(handleCalculateOnly);
@@ -1762,6 +1775,17 @@ export default function OptimiseAndCalculate({
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
             {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : "Retry"}
           </button>
+          {workflowState.failurePhase === "plan-save" && !previousDesignSaveFailed && !readOnly && (
+            <button
+              type="button"
+              onClick={handleRunFreshAdi}
+              disabled={recoveryBusy || bassActionDisabled}
+              className="mt-1 ml-3 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
+            >
+              <Sparkles className="w-3 h-3" />
+              Run ADI Bass Optimisation
+            </button>
+          )}
         </div>
       )}
 
