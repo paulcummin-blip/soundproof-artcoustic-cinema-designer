@@ -80,7 +80,7 @@ function authoritativeContract(overrides = {}) {
     ...overrides,
   };
   contract.bassResult = buildCanonicalBassResult(contract);
-  if (!overrides.job) assert.ok(isAuthoritativeBassContract(contract), 'fixture satisfies the real authority gate');
+  if (!Object.keys(overrides).length) assert.ok(isAuthoritativeBassContract(contract), 'fixture satisfies the real authority gate');
   return contract;
 }
 

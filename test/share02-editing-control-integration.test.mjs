@@ -565,7 +565,7 @@ async function run() {
     assert.ok(pending?.id, "autosave must be admitted before the version update is released");
     assert.equal(pending.fence, fence);
     const refused = await admitSharedPublication(entities, {
-      shared: { project: entities._stores.project.rows.get(projectId), version: base,
+      shared: { project: entities._stores.project.rows.get(projectId), version: initial,
         pair: { ...PAIR, editable: true }, grant },
       actor, editSession: session, fence, fingerprint: engineeringFingerprint,
       sharedEditingEnabled: true, newSaveId: "overlapping-publication",
