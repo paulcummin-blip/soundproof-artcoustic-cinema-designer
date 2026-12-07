@@ -112,9 +112,9 @@ export const readStage2Candidates = (p, v, fields) => globalThis.__gw({
   entity: 'Stage2PlacementCache', op: 'filter', project_id: p, version_id: v,
   sort: '-updated_date', limit: 5, fields, candidate_metadata: true,
 });
-export const readStage2Candidate = (p, v, id, revision) => globalThis.__gw({
+export const readStage2Candidate = (p, v, id, revision, variant) => globalThis.__gw({
   entity: 'Stage2PlacementCache', op: 'read_evidence', project_id: p, version_id: v, id,
-  include_record: true, expected_revision: revision,
+  include_record: true, expected_revision: revision, variant,
 });
 `;
 const bundled = await build({
@@ -136,7 +136,8 @@ const results = { four_sub_result: fx.four_sub_result, overall_best: fx.overall_
 const FP = fx.current_fingerprint, PFP = fx.placement_fingerprint;
 const readCache = (project, version, fingerprint = FP, placementFingerprint = PFP) =>
   readStage2PlacementCache(project, version, { fingerprint, placementFingerprint });
-const hydrateStage2PlacementCache = async (...args) => (await readCache(...args)).cache;
+const hydrateStage2PlacementCache = async (project, version, _confirmation = FP, placementFingerprint = PFP) =>
+  (await readStage2PlacementCache(project, version, { placementFingerprint })).cache;
 const sync = (project, version, id) => syncStage2PlacementCache(project, version, FP, results, PFP, rawTransfers, id);
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const report = {};

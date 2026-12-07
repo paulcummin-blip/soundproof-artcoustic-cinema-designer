@@ -647,6 +647,7 @@ appState, // Pass appState directly for setters
         appState?.setProjectHydrationReady?.(false);
         setLoadState({ phase: "error", error: errMsg, name: null });
         failDesignHydration(id, errMsg, buildReadFailureContext(err, { operation: failingOperation, pathway }));
+        if (beforeEditing) throw err;
         return;
       }
 
@@ -658,6 +659,7 @@ appState, // Pass appState directly for setters
       appState?.setProjectHydrationReady?.(false);
       setLoadState({ phase: "error", error: errMsg, name: null });
       failDesignHydration(id, errMsg, buildReadFailureContext(err, { operation: failingOperation, pathway }));
+      if (beforeEditing) throw err;
     }
     // NO finally block — saving is enabled ONLY on successful load, never on failure.
   }, [projectIdState, hydrateFromProject, setProjectNameState]);

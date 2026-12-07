@@ -16,6 +16,8 @@ const { outputFiles } = await build({
     export { encodeEvidence, sha256Hex, base64ToBytes } from "@/components/room/bass/stage2/stage2EvidenceCodec";
     export { resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
     export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
+    export { acquireEditingControl, clearEditingControl, getEditingControlState, renewEditingControl } from "@/components/state/editingControlStore";
+    export { sameHydratedDesign } from "@/components/state/conditionalDesignSave";
     export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord } from "@/components/state/sharedProjectStore";
     export { readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
     export { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
@@ -61,7 +63,7 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
       return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)], selection_incomplete: false } };
     }
     if (request.op === "read_evidence") {
-      if (mode === "recovered") return { data: { ...encoded, placement_fingerprint: accepted.placement_fingerprint, record: accepted } };
+      if (mode === "recovered") return { data: { record: accepted, confirmation_coverage: true } };
       if (mode === "denied") throw Object.assign(new Error("Forbidden"), { status: 403 });
       throw rateLimit(mode === "wrapped-throttle" ? 500 : 429);
     }
@@ -114,6 +116,7 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   }
   assert.ok(requests.includes("read_evidence"));
   mode = "recovered";
+  fixture.setSharedReadContext("account", "reverified");
   tree = await mount(true);
   for (let attempt = 0; view.status !== "complete" && attempt < 50; attempt++) {
     await act(async () => new Promise(resolve => setTimeout(resolve, 5)));

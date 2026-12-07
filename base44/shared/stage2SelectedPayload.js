@@ -29,8 +29,8 @@ function quantitySummary(bucket) {
   return {
     ...bucket,
     bestFinalist: withoutFinalResponse(bucket.bestFinalist),
-    evaluatedFinalists: bucket.evaluatedFinalists?.map(withoutFinalResponse),
-    rejectedCandidates: bucket.rejectedCandidates?.map(withoutFinalResponse),
+    evaluatedFinalists: Array.isArray(bucket.evaluatedFinalists) ? bucket.evaluatedFinalists.map(withoutFinalResponse) : undefined,
+    rejectedCandidates: Array.isArray(bucket.rejectedCandidates) ? bucket.rejectedCandidates.map(withoutFinalResponse) : undefined,
   };
 }
 
