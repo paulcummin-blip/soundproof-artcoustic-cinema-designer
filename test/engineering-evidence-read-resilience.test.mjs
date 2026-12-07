@@ -13,6 +13,7 @@ const { outputFiles } = await build({
     export { useStage1PlacementOptimiser } from "@/components/room/bass/stage1/useStage1PlacementOptimiser";
     export { stage2PlacementController, setStage2StateForTest } from "@/components/room/bass/stage2/stage2PlacementStore";
     export * from "@/components/room/bass/stage2/stage2Constants";
+    export { encodeEvidence } from "@/components/room/bass/stage2/stage2EvidenceCodec";
     export { resolveBassResponseDisplay } from "@/components/room/bass/previewSeatCurveAuthority";
     export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
     export { hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
@@ -45,7 +46,7 @@ const rateLimit = (status = 429) => Object.assign(new Error("entity_list throttl
 test("a cold Stage 2 evidence failure is neither a miss nor permission to replace the accepted row", async () => {
   let mode = "unavailable";
   const requests = [];
-  let accepted;
+  let accepted, encoded;
   const fixture = app({ functions: { invoke: async (_name, request) => {
     requests.push(request.op);
     if (request.op === "filter") {
@@ -53,6 +54,7 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
       return { data: { records: mode === "missing" ? [] : [structuredClone(accepted)] } };
     }
     if (request.op === "read_evidence") {
+      if (mode === "recovered") return { data: { ...encoded, placement_fingerprint: accepted.placement_fingerprint } };
       if (mode === "denied") throw Object.assign(new Error("Forbidden"), { status: 403 });
       throw rateLimit(mode === "wrapped-throttle" ? 500 : 429);
     }
@@ -85,11 +87,12 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   const fingerprint = view.computedFingerprint;
   assert.ok(fingerprint);
   await act(async () => tree.unmount());
+  encoded = await fixture.encodeEvidence({ one: { response: [1, 2, 3] } });
   accepted = {
     id: "accepted", current_fingerprint: fingerprint, placement_fingerprint: "placement:verified", status: "complete",
     stage2_cache_version: fixture.STAGE2_CACHE_VERSION, stage2_ranking_version: fixture.STAGE2_RANKING_VERSION,
     stage2_canonical_version: fixture.STAGE2_CANONICAL_VERSION,
-    cache_op_id: "settled", cache_accepted_op_id: "settled", raw_transfers_ref: { sha256: "digest" },
+    cache_op_id: "settled", cache_accepted_op_id: "settled", raw_transfers_ref: { sha256: encoded.sha256 },
   };
   const original = structuredClone(accepted);
   for (mode of ["unavailable", "wrapped-throttle", "list-failure", "denied"]) {
@@ -100,8 +103,13 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
     await act(async () => tree.unmount());
   }
   assert.ok(requests.includes("read_evidence"));
+  mode = "recovered";
+  tree = await mount(true);
+  assert.equal(view.status, "complete", "verified private evidence restores on the next read");
+  assert.equal(view.evidenceUnavailable, false);
+  assert.equal(scheduling.length, 0);
+  await act(async () => tree.unmount());
   mode = "list-failure";
-  fixture.setStage2StateForTest(projectId, versionId, { status: "complete", fingerprint });
   tree = await mount(true);
   assert.equal(view.status, "complete", "same-fingerprint verified evidence remains available");
   assert.equal(view.evidenceUnavailable, false);
