@@ -771,6 +771,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     OPTIMISER_VERSION_SIGNATURE,
     isProjectHydrationReady,
     identityInputsReady,
+    editingControl.status,
+    editingControl.session,
   ]);
 
   // FIX 2: Restore lock release — when coherence is observed after a restore
