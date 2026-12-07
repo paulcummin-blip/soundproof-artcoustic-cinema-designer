@@ -1176,10 +1176,13 @@ export default function OptimiseAndCalculate({
           if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
         } catch (error) {
           const failure = completedPlanFailure(error);
-          setOptimiserPlanAuthority(projectId, versionId, {
-            ...postApplyRecord,
-            failure: { ...failure, at: new Date().toISOString(), runId: activeRun.runId },
-          });
+          const retained = getOptimiserPlanAuthority(projectId, versionId);
+          if (retained?.run?.runId === activeRun.runId) {
+            setOptimiserPlanAuthority(projectId, versionId, {
+              ...retained,
+              failure: { ...failure, at: new Date().toISOString(), runId: activeRun.runId },
+            });
+          }
           setWorkflowError(projectId, versionId, failure.message, "plan-save", failure.status);
           lastErrorPhaseRef.current = "plan-save";
           logRunHistory({ terminalStatus: failure.status, publicationStatus: "not_attempted" }).catch(() => null);
