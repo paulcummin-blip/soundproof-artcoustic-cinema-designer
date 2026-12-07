@@ -166,6 +166,7 @@ export function publishHydratedStage2(projectId, versionId, fingerprint, results
     status: "complete",
     fingerprint,
     placementFingerprint,
+    ownerRequestId: null,
     one_sub_result: rehydrated.one_sub_result || null,
     two_sub_result: rehydrated.two_sub_result || null,
     three_sub_result: rehydrated.three_sub_result || null,
