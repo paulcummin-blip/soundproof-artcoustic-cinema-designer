@@ -12,6 +12,7 @@ import {
   isSharedVersion,
   getSharedVersionRecord,
   getSharedProjectIdByVersion,
+  getSharedReadContext,
   fetchSharedRecord,
   invalidateSharedRecord,
 } from "@/components/state/sharedProjectStore";
@@ -122,7 +123,9 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
   // its active version is resolving. Reading project::free is guaranteed to be
   // superseded moments later and doubled every cold-open cache read.
   if (project !== "free" && version === "free") return Promise.resolve(null);
-  return singleFlight(analysisReads, key, async () => {
+  const context = getSharedReadContext();
+  const analysisKey = JSON.stringify([context.identity, key]);
+  return singleFlight(analysisReads, analysisKey, async () => {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
     publishCounters();
@@ -131,7 +134,9 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
       "-updated_date",
       1,
     );
-    if (!Array.isArray(rows)) throw new Error("Bass evidence response could not be verified.");
+    if (getSharedReadContext().identity !== context.identity || !Array.isArray(rows)) {
+      throw new Error("Bass evidence response could not be verified in the current account.");
+    }
     return rows[0] ?? null;
   }, { ...options, forgetFailure: true });
 }
@@ -148,7 +153,7 @@ export function invalidateProjectVersionRead(versionId) {
 
 export function invalidateProjectAnalysisCacheRead(projectId, versionId) {
   const key = pairKey(projectId, versionId);
-  analysisReads.delete(key);
+  analysisReads.delete(JSON.stringify([getSharedReadContext().identity, key]));
   for (const listener of analysisInvalidationListeners.get(key) || []) listener();
 }
 
@@ -156,10 +161,14 @@ export function getSharedProjectReadDiagnostics() {
   return { ...counters, history: [...readHistory] };
 }
 
-export function resetSharedProjectReadsForTest() {
+export function clearProjectRecordReads() {
   projectReads.clear();
   versionReads.clear();
   analysisReads.clear();
+}
+
+export function resetSharedProjectReadsForTest() {
+  clearProjectRecordReads();
   counters.Project = 0;
   counters.ProjectVersion = 0;
   counters.ProjectAnalysisCache = 0;

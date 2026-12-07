@@ -13,7 +13,7 @@
 import React, { useEffect, useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { readProjectRecord } from "@/components/state/projectReadCache";
+import { readProjectRecord, clearProjectRecordReads } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useAuth } from "@/lib/AuthContext";
 import { resetSharedListLoaded, resetGrantActive, setSharedReadContext, isSharedProject } from "@/components/state/sharedProjectStore";
@@ -48,6 +48,8 @@ export default function ProjectHydrationProvider({ children }) {
       identityRef.current = identity;
       resetPilotRequests();
       resetSharedListLoaded();
+      clearProjectRecordReads();
+      resetProjectHydration();
       resetGrantActive();
       resetProjectEditingStatus();
       clearEditingControl();

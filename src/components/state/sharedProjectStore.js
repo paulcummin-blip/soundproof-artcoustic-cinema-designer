@@ -218,7 +218,17 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
   const id = String(projectId);
   const requestedVersion = sharedReportRequest(id)?.versionId || viewVersionByProject.get(id) || null;
   const existing = pendingReadShared.get(id);
-  if (existing && existing.requestedVersion === requestedVersion) return existing.promise;
+  if (existing && existing.requestedVersion === requestedVersion) {
+    if (!refresh || existing.refresh) return existing.promise;
+    // A before-edit reload must begin after any already running passive read.
+    const context = readContext;
+    return existing.promise.catch(() => null).then(() => {
+      if (context !== readContext || requestedVersion !== (sharedReportRequest(id)?.versionId || viewVersionByProject.get(id) || null)) {
+        throw new Error("The project selection changed before the refresh.");
+      }
+      return fetchSharedRecord(id, { refresh: true, onRead });
+    });
+  }
   if (existing) pendingReadShared.delete(id);
   const cached = sharedRecords.get(id);
   if (!refresh && cached && (!requestedVersion || cached.version?.id === requestedVersion)) return Promise.resolve(cached);
@@ -270,7 +280,7 @@ export function fetchSharedRecord(projectId, { refresh = false, onRead } = {}) {
     .finally(() => {
       if (pendingReadShared.get(id)?.promise === promise) pendingReadShared.delete(id);
     });
-  pendingReadShared.set(id, { requestedVersion, promise });
+  pendingReadShared.set(id, { requestedVersion, promise, refresh });
   return promise;
 }
 
