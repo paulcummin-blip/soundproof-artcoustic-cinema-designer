@@ -31,8 +31,7 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
   }
   const historical = await Promise.all(history.map(async fingerprint => {
     const saved = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint, force });
-    assertReadable(saved);
-    return [fingerprint, verified(saved, fingerprint) ? saved.publication : null];
+    return [fingerprint, saved?.readState === "success" && verified(saved, fingerprint) ? saved.publication : null];
   }));
   return Object.fromEntries([[current, result.publication], ...historical.filter(([, publication]) => publication)]);
 }

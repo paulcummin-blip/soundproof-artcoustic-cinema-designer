@@ -152,6 +152,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
           } catch (error) {
             if (!cancelled) {
               setAnalysisCache(null);
+              setEngineeringFingerprint(null);
               const httpStatus = Number(error?.response?.status || error?.status || 0);
               setVerificationError(httpStatus
                 ? `The saved engineering evidence could not be loaded (HTTP ${httpStatus}). Retry when access is restored.`
