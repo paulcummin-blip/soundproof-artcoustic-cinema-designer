@@ -57,9 +57,10 @@ export default function ProjectHydrationProvider({ children }) {
     setSharedReadContext(identity, navigation);
   }, [identity, navigation]);
 
-  const sharedNavigation = isSharedProject(activeProjectId) ? navigation : null;
+  const isShared = !!activeProjectId && isSharedProject(activeProjectId);
+  const sharedNavigation = isShared && !/^\/Projects\/?$/i.test(location.pathname) ? navigation : null;
   useEffect(() => {
-    if (!activeProjectId) {
+    if (!activeProjectId || (isShared && !sharedNavigation)) {
       resetProjectHydration();
       return undefined;
     }
@@ -119,7 +120,7 @@ export default function ProjectHydrationProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [activeProjectId, identity, sharedNavigation]);
+  }, [activeProjectId, identity, isShared, sharedNavigation]);
 
   return children;
 }

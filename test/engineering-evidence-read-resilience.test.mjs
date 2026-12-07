@@ -175,7 +175,7 @@ test("bass hydration retains the exact verified contract and does not label a fa
     selectedCandidate: { id: "candidate", achievedP18FrequencyHz: 20, perSeatP20Results: [{ seatId: "seat", variationDbRaw: 1, level: 4 }] },
     productAnalysis: { parameters: { p18: { value: 20 }, p19: { status: "complete", value: 1, level: 4 }, p20: { status: "complete", value: 1, level: 4 } } },
     provenance: { realSeatCount: 1, primarySeatIds: ["seat"] },
-    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }], referenceEq: [{ frequency: 20, spl: 100 }], correctionCurve: [] },
+    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }], referenceEq: [{ frequency: 20, spl: 100 }], canonicalTargetCurve: [{ frequency: 20, spl: 100 }], correctionCurve: [] },
     assessmentEnvelope: { achievedP18FrequencyHz: 20, assessmentStartHz: 20, assessmentEndHz: 120, p19TargetIdentity: "house-curve-target" },
     metricPublication: { canonicalMetricPublicationValid: true },
   };

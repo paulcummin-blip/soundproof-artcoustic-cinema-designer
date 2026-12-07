@@ -42,33 +42,31 @@ export async function readStage2PlacementCache(projectId, versionId, { fingerpri
     }
     if (!records.length) return { status: incomplete ? "unavailable" : "missing", cache: null };
 
-    const verified = new Map();
-    const load = async (metadata) => {
-      if (!verified.has(metadata.id)) {
-        const response = await get(projectId, versionId, metadata.id, metadata.updated_date);
-        const row = response?.record;
-        if (!row || row.project_id !== projectId || row.version_id !== versionId
-            || !CANDIDATE_FIELDS.every(field => row[field] === metadata[field])) {
-          throw new Error("The Stage 2 candidate changed during verification.");
-        }
-        const record = mapStage2Record(row);
-        if (record.raw_transfers_ref && !record.raw_transfers) {
-          try {
-            if (response.placement_fingerprint !== record.placement_fingerprint
-                || response.sha256 !== record.raw_transfers_ref.sha256) throw new Error("EVIDENCE_MISMATCH");
-            record.raw_transfers = await decodeEvidence(response);
-          } catch {
-            record.evidence_unavailable = true;
-          }
-        }
-        verified.set(metadata.id, record);
+    const selected = new Map();
+    const loadCandidate = async (metadata) => {
+      const response = await get(projectId, versionId, metadata.id, metadata.updated_date);
+      const row = response?.record;
+      if (!row || row.project_id !== projectId || row.version_id !== versionId
+          || !CANDIDATE_FIELDS.every(field => row[field] === metadata[field])) {
+        throw new Error("The Stage 2 candidate changed during verification.");
       }
-      return verified.get(metadata.id);
+      const record = mapStage2Record(row);
+      if (record.raw_transfers_ref && !record.raw_transfers) {
+        try {
+          if (response.placement_fingerprint !== record.placement_fingerprint
+              || response.sha256 !== record.raw_transfers_ref.sha256) throw new Error("EVIDENCE_MISMATCH");
+          record.raw_transfers = await decodeEvidence(response);
+        } catch {
+          record.evidence_unavailable = true;
+        }
+      }
+      return record;
     };
     const find = async (canUse, isValid) => {
       for (const metadata of records.filter(canUse)) {
         let record;
-        try { record = await load(metadata); }
+        if (!selected.has(metadata.id)) selected.set(metadata.id, loadCandidate(metadata));
+        try { record = await selected.get(metadata.id); }
         catch (error) {
           if (readFailureStatus(error) !== "stale") throw error;
           continue;
