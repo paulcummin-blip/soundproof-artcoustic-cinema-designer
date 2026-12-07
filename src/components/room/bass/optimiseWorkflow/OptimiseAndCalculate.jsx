@@ -212,6 +212,7 @@ export default function OptimiseAndCalculate({
   appState,
   amplifierPowerPerSubW,
   disabled,
+  readOnly = false,
   hasResults = false,
   registerRecalculate = null,
 }) {
@@ -1318,6 +1319,7 @@ export default function OptimiseAndCalculate({
   // nothing about a candidate being applied.
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const handleRecoveryRetry = useCallback(async () => {
+    if (readOnly) return;
     // Resolve the failure phase from the component-local ref OR the durable
     // workflow store. A post-apply error then navigate-away/back resets the
     // component-local ref to null; the durable store's failurePhase (written
@@ -1439,7 +1441,7 @@ export default function OptimiseAndCalculate({
       setRecoveryBusy(false);
       phaseRef.current = "idle";
     }
-  }, [projectId, versionId, recoveryBusy, handleReset, workflowState.error, workflowState.failurePhase]);
+  }, [projectId, versionId, recoveryBusy, handleReset, workflowState.error, workflowState.failurePhase, readOnly]);
 
   // ── Timeout Retry routing ──
   // A timeout after the optimiser completed (post-apply recalculation/
@@ -1489,7 +1491,7 @@ export default function OptimiseAndCalculate({
   // authority. Nothing here decides what may be applied: that is the calibration
   // decision's own job.
   const runCalibrationAutoApply = useCallback(() => {
-    if (recoveryBusy) return;
+    if (recoveryBusy || readOnly) return;
     const plan = getOptimiserPlanAuthority(projectId, versionId);
     const phase = resolveRecoveryFailurePhase(workflowState, lastErrorPhaseRef.current);
     const planSaveFailed = phase === "plan-save" || plan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED;
@@ -1501,7 +1503,7 @@ export default function OptimiseAndCalculate({
     handleResetRef.current();
     setTimeout(() => handleStartRef.current(), 50);
   }, [projectId, versionId, handleRecoveryRetry, recoveryBusy, workflowState.failurePhase,
-    bassActionDisabled, hasCanonicalInstances]);
+    bassActionDisabled, hasCanonicalInstances, readOnly]);
 
   useEffect(() => {
     if (!registerRecalculate) return;
@@ -1648,7 +1650,7 @@ export default function OptimiseAndCalculate({
           className="w-full rounded-lg bg-[#213428] px-4 py-3 text-[13px] font-semibold text-white transition-opacity hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2"
         >
           <Sparkles className="h-4 w-4" />
-          Run ADI Bass Optimiser
+          Run ADI Bass Optimisation
         </button>
       )}
 
@@ -1692,11 +1694,12 @@ export default function OptimiseAndCalculate({
           projectId={projectId}
           versionId={versionId}
           currentDesignFingerprint={shared?.cacheKey || null}
-          onRunAgain={runCalibrationAutoApply}
-          runAgainLabel={recoveryBusy ? "Retrying save…" : savedJointPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED ? "Retry saving plan" : undefined}
+          onRunAgain={readOnly ? null : runCalibrationAutoApply}
+          runAgainLabel={recoveryBusy ? "Retrying save…" : savedJointPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_FAILED ? "Save ADI Result" : undefined}
           saveBusy={recoveryBusy}
-          handleApplyLever={handleApplyLever}
-          handleUndoLever={handleUndoLever}
+          readOnly={readOnly}
+          handleApplyLever={readOnly ? null : handleApplyLever}
+          handleUndoLever={readOnly ? null : handleUndoLever}
           leverApplyBusy={leverApplyBusy}
           isRunning={false}
         />
@@ -1723,7 +1726,7 @@ export default function OptimiseAndCalculate({
       )}
 
       {/* Cancel — visibility governed solely by bassCalculationLifecycle */}
-      {canCancel && (
+      {canCancel && !readOnly && (
         <button
           type="button"
           onClick={handleCancel}
@@ -1746,7 +1749,9 @@ export default function OptimiseAndCalculate({
         <div className="rounded-md border border-red-200 bg-red-50 p-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-red-700" />
-            <span className="text-[12px] font-semibold text-red-800">Optimisation incomplete</span>
+            <span className="text-[12px] font-semibold text-red-800">
+              {workflowState.failurePhase === "plan-save" ? "ADI result not saved" : "Optimisation incomplete"}
+            </span>
           </div>
           <p className="mt-1 text-[10px] leading-relaxed text-red-700">
             {previousDesignSaveFailed ? "The retained plan belongs to an earlier design. Run ADI for the current design." : workflowState.error}
@@ -1754,17 +1759,17 @@ export default function OptimiseAndCalculate({
           <button
             type="button"
             onClick={previousDesignSaveFailed ? runCalibrationAutoApply : handleRecoveryRetry}
-            disabled={recoveryBusy || (previousDesignSaveFailed && bassActionDisabled)}
+            disabled={readOnly || recoveryBusy || (previousDesignSaveFailed && bassActionDisabled)}
             className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimiser" : "Retry"}
+            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : "Retry"}
           </button>
         </div>
       )}
 
       {/* ── Cancelled state (only when no published result to restore) ── */}
-      {isCancelledState && !hasResults && (
+      {isCancelledState && !hasResults && !readOnly && (
         <div className="rounded-md border border-[#C1B6AD] bg-[#F1F0EE] p-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-[#4A230F]" />
@@ -1778,7 +1783,7 @@ export default function OptimiseAndCalculate({
       )}
 
       {/* ── Timed out state ── */}
-      {isTimedOut && (
+      {isTimedOut && !readOnly && (
         <div className="rounded-md border border-[#C1B6AD] bg-[#F1F0EE] p-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-[#4A230F]" />

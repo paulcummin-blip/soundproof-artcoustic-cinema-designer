@@ -4,7 +4,7 @@
 //
 // On mount (or when the project changes):
 //   - If the project is a pilot project, acquires editing control from the server.
-//   - Sets up a renew timer (every 20s) to maintain the 30s lease.
+//   - Schedules renewal against the last verified expiry.
 //   - On unmount or project switch, releases editing control.
 //
 // Returns the current editing control state from the store, which components
@@ -21,7 +21,7 @@ import {
 } from "@/components/state/editingControlStore";
 import { isPilotProject } from "@/components/state/sharedProjectStore";
 
-const RENEW_INTERVAL_MS = 20_000;
+const RENEW_LEAD_MS = 25_000;
 // Route remounts share the same client store. Finish cleanup before another
 // mount can replace the departing session's identity or fencing token.
 let transition = Promise.resolve();
@@ -58,19 +58,25 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
     let cancelled = false;
     let session = null;
     let renewTimer = null;
+    let scheduledExpiry = null;
     const stopRenewal = () => {
-      if (renewTimer !== null) clearInterval(renewTimer);
+      if (renewTimer !== null) clearTimeout(renewTimer);
       renewTimer = null;
     };
     const canRenew = () => !cancelled && canRenewEditingControl(pid, session);
     const unsubscribe = subscribeEditingControl(() => {
       if (!canRenew()) {
         stopRenewal();
-      } else if (renewTimer === null) {
-        renewTimer = setInterval(() => {
-          if (canRenew()) void renewEditingControl(pid, session);
-        }, RENEW_INTERVAL_MS);
+        return;
       }
+      const expiry = getEditingControlState().expiresAt;
+      if (!Number.isFinite(expiry) || expiry === scheduledExpiry) return;
+      stopRenewal();
+      scheduledExpiry = expiry;
+      renewTimer = setTimeout(() => {
+        renewTimer = null;
+        if (canRenew()) void renewEditingControl(pid, session);
+      }, Math.max(0, expiry - Date.now() - RENEW_LEAD_MS));
     });
 
     queueTransition(() => {

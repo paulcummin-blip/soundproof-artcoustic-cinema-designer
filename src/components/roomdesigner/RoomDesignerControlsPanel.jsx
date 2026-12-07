@@ -397,11 +397,8 @@ export default function RoomDesignerControlsPanel({
 
         {/* ── Bass Design Assistant — Stage 1 shell ──
             Recommendation-first Bass workspace. Primary bass workflow.
-            Consumes existing shared authority only; does not change maths,
-            grading, or optimiser logic.
-            CHECK #4: hidden entirely for shared read-only projects — the ADI
-            bass optimiser is a mutation action that writes to the design. */}
-        {projectId && !isSharedReadOnly(projectId, ecState) && (
+            Shared read-only sessions can inspect saved engineering evidence. */}
+        {projectId && (
         <CollapsiblePanel
           title="Subwoofer Design"
           icon={<Waves className="w-5 h-5" />}
@@ -417,7 +414,8 @@ export default function RoomDesignerControlsPanel({
               appState={appState}
               frontSubsCfg={frontSubsCfg}
               rearSubsCfg={rearSubsCfg}
-              disabled={isFrozen('bass')}
+              disabled={isFrozen('bass') || isSharedReadOnly(projectId, ecState)}
+              readOnly={isSharedReadOnly(projectId, ecState)}
               roomDims={stableDimensions}
               seatingPositions={seatingPositions}
               subWarnings={subWarnings}

@@ -57,6 +57,7 @@ export default function BassDesignAssistant({
   frontSubsCfg,
   rearSubsCfg,
   disabled,
+  readOnly = false,
   roomDims,
   seatingPositions,
   subWarnings,
@@ -204,6 +205,10 @@ export default function BassDesignAssistant({
     setApplyRecalcPulse((p) => p + 1);
   }, [shared?.fingerprint]);
   useEffect(() => {
+    if (readOnly) {
+      applySettleRef.current = null;
+      return;
+    }
     const settleState = applySettleRef.current;
     if (!settleState?.pending) return;
     if (typeof shared?.onCalculate !== "function") return;
@@ -223,6 +228,7 @@ export default function BassDesignAssistant({
     // "wait" relies on shared-context dep changes to re-run; "release" is
     // terminal and never ticks, so the UI never hangs on "Calculating…".
   }, [
+    readOnly,
     applyRecalcPulse,
     applySettleTick,
     shared?.onCalculate,
@@ -250,6 +256,8 @@ export default function BassDesignAssistant({
         </div>
       </div>
 
+      {readOnly && <p className="text-xs text-[#625143]">Read-only. Saved bass design and results are available to review.</p>}
+
       {/* ── Zone 1: Current Design ── */}
       {layoutChosen && (
         <CurrentDesignBar
@@ -261,7 +269,7 @@ export default function BassDesignAssistant({
           roomDims={roomDims}
           bassLifecycleState={effectiveBassLifecycleState}
           statusText={isPlacementPreview ? "Subwoofer positions changed. Previewing room response only." : null}
-          onChangeSpeakers={() => {
+          onChangeSpeakers={readOnly ? null : () => {
             setTimeout(() => {
               subSelectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             }, 60);
@@ -270,7 +278,7 @@ export default function BassDesignAssistant({
       )}
 
       {/* ── Safe bass design experimentation: Restore / Keep ── */}
-      {layoutChosen && (
+      {layoutChosen && !readOnly && (
         <RestorePreviousDesignBar
           projectId={bdaProjectId}
           versionId={bdaVersionId}
@@ -316,6 +324,7 @@ export default function BassDesignAssistant({
           state is shown. Every P19/P20 value comes from the candidate's own
           canonical evaluation. Apply uses the existing quantity-aware,
           fingerprint-protected authority. */}
+      <fieldset disabled={readOnly} className="min-w-0">
       <Stage1LayoutCards
         projectId={bdaProjectId || recProjectId}
         versionId={bdaVersionId || recVersionId}
@@ -334,6 +343,7 @@ export default function BassDesignAssistant({
         stage1Previews={evaluatedRecommendations.stage1Previews}
         onApplied={handleEvaluatedApplied}
       />
+      </fieldset>
 
       {/* ── Subwoofer Selection — front/rear model, quantity, mounting height,
           orientation and screen-position controls, permanently visible beneath
@@ -420,6 +430,7 @@ export default function BassDesignAssistant({
           hasCanonicalInstances={compat.hasCanonicalInstances}
           appState={appState}
           disabled={disabled}
+          readOnly={readOnly}
           hasResults={hasResults}
         />
       )}

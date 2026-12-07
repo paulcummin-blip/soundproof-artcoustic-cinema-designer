@@ -35,7 +35,8 @@ const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared', 'read_project_
 const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
 const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS, ...EDITING_ACTIONS]);
 
-const EDITING_LEASE_MS = 30_000;
+// Allow the observed 15-second upstream cooldown within a normal renewal window.
+const EDITING_LEASE_MS = 45_000;
 
 // ── SHARE-02 editing-control adapters ──────────────────────────────────────
 // The editingAuthority and saveWithEditingControl modules are pure logic; the
@@ -59,11 +60,12 @@ function isSaveRevision(value) {
     Number.isFinite(Date.parse(value));
 }
 
-async function readEditingRecords(entities, pair) {
+async function readEditingRecords(entities, pair, resolvedProject = null) {
   const projectScope = { id: pair.projectId, account_id: pair.owner.account, active_version_id: pair.versionId };
   const versionScope = { id: pair.versionId, project_id: pair.projectId, account_id: pair.owner.account };
   const [project, version] = await Promise.all([
-    one(entities.Project, projectScope),
+    resolvedProject && Object.entries(projectScope).every(([key, value]) => resolvedProject[key] === value)
+      ? resolvedProject : one(entities.Project, projectScope),
     one(entities.ProjectVersion, versionScope),
   ]);
   return { project, version, projectScope, versionScope };
@@ -600,7 +602,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
 
       ctx.stage = 'controlled_boundary';
       const requiresBoundary = EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted);
-      const records = requiresBoundary ? await readEditingRecords(entities, pair) : null;
+      const records = requiresBoundary ? await readEditingRecords(entities, pair, action === 'renew' ? projectRow : null) : null;
       const boundaryReady = records && (action === 'save' ? controlledFlagsSet(records) : controlledEditingReady(records));
       if (EDITING_CREATION_ACTIONS.has(action) && !boundaryReady) {
         return reply(409, { error: 'CONTROLLED_SAVE_NOT_READY' });

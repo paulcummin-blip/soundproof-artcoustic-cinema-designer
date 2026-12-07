@@ -450,7 +450,7 @@ function buildSummary({ planView, dismissedCount, completionReceipt }) {
 function CategoryRow({
   cat, status, lever, calibLever, planView,
   projectId, versionId, fingerprint,
-  onApply, onUndo, onDismiss, onRestore, applyBusy,
+  onApply, onUndo, onDismiss, onRestore, applyBusy, readOnly,
 }) {
   const dismissedFlag = useRecommendationDismissed(projectId, versionId, cat.leverKey, fingerprint);
   const dismissed = cat.leverKey ? dismissedFlag : false;
@@ -590,6 +590,7 @@ function CategoryRow({
           <button
             type="button"
             onClick={onRestore}
+            disabled={readOnly}
             className="inline-flex items-center gap-1 text-[11px] text-[#625143] underline underline-offset-2 hover:no-underline"
           >
             <RotateCcw className="h-3 w-3" /> Restore
@@ -621,7 +622,7 @@ function CategoryRow({
               {lever?.undoLabel || "Undo"}
             </button>
           )}
-          {isIdentified && !isApplied && (
+          {isIdentified && !isApplied && !readOnly && (
             <button
               type="button"
               onClick={onDismiss}
@@ -651,7 +652,8 @@ export default function AdiOptimiserResults({
   versionId,
   currentDesignFingerprint,
   onRunAgain,
-  runAgainLabel = "Run ADI Again",
+  runAgainLabel = "Run ADI Bass Optimisation",
+  readOnly = false,
   saveBusy = false,
   handleApplyLever,
   handleUndoLever,
@@ -860,6 +862,7 @@ export default function AdiOptimiserResults({
                 onDismiss={() => dismissRecommendation(projectId, versionId, cat.leverKey, fingerprint)}
                 onRestore={() => restoreRecommendation(projectId, versionId, cat.leverKey, fingerprint)}
                 applyBusy={leverApplyBusy}
+                readOnly={readOnly}
               />
             </React.Fragment>
           );
@@ -867,7 +870,7 @@ export default function AdiOptimiserResults({
       </div>
 
       {/* Run again */}
-      <button
+      {onRunAgain && <button
         type="button"
         onClick={onRunAgain}
         disabled={saveBusy}
@@ -876,7 +879,7 @@ export default function AdiOptimiserResults({
       >
         <Sparkles className="h-4 w-4" />
         {runAgainLabel}
-      </button>
+      </button>}
     </div>
   );
 }

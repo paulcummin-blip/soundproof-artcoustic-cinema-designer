@@ -1252,7 +1252,6 @@ appState, // Pass appState directly for setters
         if (saveCompletedPlan) await planSaveDeadline("evaluated-design-save", () => autosaveAttemptRef.current?.run({ captureCurrentIntent: true }));
         else await autosaveAttemptRef.current?.run();
       }
-      if (saveCompletedPlan && !alreadySaved && bucket.dirty) throw new Error(bucket.lastError || "The current design save did not complete; the completed plan is retained for Retry.");
       if (bucket.inFlight || !current()) throw new Error("The project changed before the ADI save.");
       bucket.inFlight = true;
       if (bucket.debounceId) clearTimeout(bucket.debounceId);
@@ -1283,6 +1282,10 @@ appState, // Pass appState directly for setters
         setAutosaveStatus("saving");
         const writePlan = async plan => {
           if (!current()) throw new Error("The project changed before saving the completed plan.");
+          // The canonical readback may prove the flush already committed the
+          // exact result even while a newer design intent keeps the queue dirty.
+          // A separate plan write must still wait for that design to be saved.
+          if (bucket.dirty) throw new Error(bucket.lastError || "The current design save did not complete. The ADI result is available to save again.");
           const row = await read();
           // Merge only the plan into the freshly read version; geometry,
           // electronics and historical engineering publications are untouched.
@@ -1294,7 +1297,7 @@ appState, // Pass appState directly for setters
           }
         };
         const result=await work({readback,persist,current,readVersion:read,writePlan});
-        if(current()) setAutosaveStatus("saved");
+        if(current() && !bucket.dirty) setAutosaveStatus("saved");
         return result;
       } catch(error) {
         if(current()) {
@@ -1306,7 +1309,7 @@ appState, // Pass appState directly for setters
         bucket.inFlight=false;
         // Reconcile the normal save queue with the latest React state. Do not
         // clear newer edits or stamp a signature for a different project.
-        if(current()){
+        if(current() && (!saveCompletedPlan || bucket.dirty)){
           bucket.dirty=true;
           bucket.saveToken=(bucket.saveToken||0)+1;
           bucket.debounceId=setTimeout(()=>autosaveAttemptRef.current?.run(),1000);
