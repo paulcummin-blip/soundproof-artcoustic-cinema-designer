@@ -295,12 +295,19 @@ export function useEngineeringPublicationEffect({
           hydrated: reportFactsHydrated({ identityLoaded, designState, priceData: settledPriceData }),
         };
         const current = currentEngineeringPublication(saved, { projectId, versionId, engineeringFingerprint, bassFingerprint });
-        // An exact fingerprint match is reused unless the publication is stamped
-        // and a fully loaded pricing or identity fact has since changed.
-        const stampedFacts = current?.provenance?.report_facts_fingerprint || null;
-        const factsChanged = !!stampedFacts && currentIdentity.hydrated
-          && stampedFacts !== currentIdentity.reportFactsFingerprint;
-        if (current && !isLegacyP17Publication(current) && !factsChanged && !explicitRequestRef.current) {
+        // ADI-ARCH-01 Blocker 3: the exact-key fast path may short-circuit ONLY
+        // when the prior publication is fully stamped AND every stamp matches the
+        // current hydrated identities AND the request is not explicit. An
+        // unstamped legacy key, a pricing/identity/projector-only change, or an
+        // incomplete hydration falls through to decideAutoPublication, which
+        // either fails closed or requests the bounded same-key compatibility write.
+        const priorStamped = !!(current?.provenance?.engineering_inputs_fingerprint
+          && current?.provenance?.report_facts_fingerprint);
+        const stampsMatch = priorStamped && currentIdentity.hydrated
+          && current.provenance.engineering_inputs_fingerprint === currentIdentity.inputsFingerprint
+          && current.provenance.report_facts_fingerprint === currentIdentity.reportFactsFingerprint
+          && (current.provenance.bass_fingerprint || null) === (currentIdentity.bassFingerprint || null);
+        if (current && !isLegacyP17Publication(current) && stampsMatch && !explicitRequestRef.current) {
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
@@ -324,13 +331,25 @@ export function useEngineeringPublicationEffect({
         });
         if (!decision.publish) {
           if (cancelled) return;
+          // Fail-closed reasons that must surface, not silently acknowledge: an
+          // unavailable or ambiguous durable lookup is recorded as a failed
+          // attempt so the gate stays closed and the designer can retry, while
+          // incomplete hydration / missing inputs are a transient wait.
+          if (decision.reason === 'read-not-verified') {
+            throw new Error('Existing engineering publication could not be verified.');
+          }
+          if (decision.reason === 'prior-unverified-ambiguous-lookup') {
+            throw new Error('The saved engineering authority could not be verified against the current version. Retry publication after verification.');
+          }
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
-            fingerprint: decision.prior.engineering_fingerprint,
-            publishedAt: saved?.version?.published_at || decision.prior.published_at || null,
+            fingerprint: decision.prior?.engineering_fingerprint || engineeringFingerprint,
+            publishedAt: saved?.version?.published_at || decision.prior?.published_at || null,
             message: decision.reason === 'report-facts-not-hydrated'
               ? 'Saved engineering authority verified. Waiting for project details to finish loading before comparing them.'
-              : 'Saved engineering authority verified. The saved design is unchanged, so nothing was republished.',
+              : decision.reason === 'engineering-inputs-not-available'
+                ? 'Saved engineering authority verified. Waiting for the engineering inputs to be ready before comparing them.'
+                : 'Saved engineering authority verified. The saved design is unchanged, so nothing was republished.',
             gates: preflight.gates,
             assessmentComplete: preflight.assessmentComplete,
             publisherRegistered: true,

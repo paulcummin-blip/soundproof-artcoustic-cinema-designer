@@ -150,6 +150,44 @@ function normalizeSpeakersByRole(byRole) {
   return normalized;
 }
 
+/**
+ * ADI-ARCH-01 Blocker 1: the authoritative saved speaker position/aim overrides
+ * used in calculation. A designer drag stamps `positionSource === 'user'` on the
+ * placed speaker; every other position is auto-derived from room/seating/screen
+ * geometry and recomputed on each load, so it is placement NOISE — hashing it is
+ * what let 1 mm of derived drift move a design's engineering identity.
+ *
+ * Only user-positioned speakers enter the fingerprint: a genuine persisted move
+ * changes it; an auto-placement recompute does not. Coordinates are rounded to
+ * the millimetre (3 dp) so a real edit is captured exactly and sub-mm storage
+ * noise is absorbed. Aim is governed by the global aim flags already hashed
+ * (aimFrontWidesAtMLP / aimSideSurroundsAtMLP / aimRearSurroundsAtMLP) plus
+ * lcrAimMode; no per-speaker aim rotation is persisted on a placed speaker.
+ *
+ * Sorted by role for determinism, independent of array order.
+ */
+function normalizeSpeakerOverride(speaker) {
+  if (!speaker || typeof speaker !== "object") return null;
+  if (speaker.positionSource !== "user") return null;
+  const role = speaker.role || null;
+  if (!role) return null;
+  const p = speaker.position || {};
+  return {
+    role,
+    x: num(p.x),
+    y: num(p.y),
+    z: num(p.z),
+  };
+}
+
+function normalizeSpeakerOverrides(placedSpeakers) {
+  if (!Array.isArray(placedSpeakers)) return [];
+  return placedSpeakers
+    .map(normalizeSpeakerOverride)
+    .filter(Boolean)
+    .sort((a, b) => (a.role < b.role ? -1 : a.role > b.role ? 1 : 0));
+}
+
 function normalizeSubwooferInstance(inst) {
   if (!inst || typeof inst !== "object") return null;
   return {
@@ -241,6 +279,56 @@ export function stripLegacySubwooferUiMetadata(value) {
   return out;
 }
 
+/**
+ * ADI-ARCH-01 Blockers 1 & 2: the publication KEY must bind to acoustic
+ * authority only. The frozen report-facts block previously hashed the whole
+ * design state, which let (a) 1 mm of derived placed-speaker drift and
+ * (b) a pricing/identity/projector-only change move the publication key — the
+ * former producing a new publication on every unchanged open, the latter
+ * making a same-key compatibility refresh impossible.
+ *
+ * For fingerprinting only, drop the report-only facts (project identity,
+ * pricing, manual extras, room elements incl. projector) and reduce each
+ * placed speaker to its role/model/manufacturer plus its position ONLY when
+ * the designer moved it (positionSource === 'user'). Auto-derived positions
+ * are recomputed placement noise and are excluded. The report_snapshot
+ * (presentation payload) still carries the full placedSpeakers and room
+ * elements for rendering — only the hash input is reduced.
+ *
+ * The separate `speakerOverrides` canonical field captures user positions
+ * explicitly; this keeps frozenReportFacts acoustic-only without losing the
+ * genuine-edit signal.
+ */
+const REPORT_ONLY_KEYS = new Set([
+  'name', 'clientName', 'projectReference', 'versionName',
+  'priceMode', 'showPrices', 'difficultyMultiplier', 'manualExtras',
+  'roomElements', 'room_elements',
+]);
+
+function fingerprintSafePlacedSpeakers(placedSpeakers) {
+  if (!Array.isArray(placedSpeakers)) return placedSpeakers;
+  return placedSpeakers.map((speaker) => {
+    if (!speaker || typeof speaker !== 'object') return speaker;
+    const { position, ...rest } = speaker;
+    if (speaker.positionSource === 'user' && position && typeof position === 'object') {
+      return { ...rest, position: { x: num(position.x), y: num(position.y), z: num(position.z) } };
+    }
+    return rest;
+  });
+}
+
+export function fingerprintSafeDesignState(value) {
+  const base = stripLegacySubwooferUiMetadata(value);
+  if (!base || typeof base !== 'object' || Array.isArray(base)) return base;
+  const safe = {};
+  for (const [key, val] of Object.entries(base)) {
+    if (REPORT_ONLY_KEYS.has(key)) continue;
+    safe[key] = val;
+  }
+  if (Array.isArray(safe.placedSpeakers)) safe.placedSpeakers = fingerprintSafePlacedSpeakers(safe.placedSpeakers);
+  return safe;
+}
+
 // ---------------------------------------------------------------------------
 // Full Engineering Fingerprint
 // ---------------------------------------------------------------------------
@@ -291,8 +379,8 @@ export function computeEngineeringFingerprint(designState, versions = {}) {
       // exactly as it stands, and the screen key is only replaced when the design
       // actually states a screen.
       frozenReportFacts: screenFacts
-        ? { ...stripLegacySubwooferUiMetadata(ds), screen: withoutDerivedDisplayIdentity(screenFacts) }
-        : stripLegacySubwooferUiMetadata(ds),
+        ? { ...fingerprintSafeDesignState(ds), screen: withoutDerivedDisplayIdentity(screenFacts) }
+        : fingerprintSafeDesignState(ds),
     } : {}),
 
     // Room geometry
@@ -318,6 +406,12 @@ export function computeEngineeringFingerprint(designState, versions = {}) {
     sevenBedLayoutType: ds.sevenBedLayoutType || null,
     enableFrontWides: ds.enableFrontWides === true,
     extraSurroundCount: num(ds.extraSurroundCount, 0),
+
+    // Authoritative saved speaker position overrides used in calculation.
+    // Only designer-moved speakers (positionSource === 'user') enter here; auto-
+    // placed positions are recomputed placement noise and are deliberately
+    // excluded so 1 mm of derived drift never moves the engineering identity.
+    speakerOverrides: normalizeSpeakerOverrides(ds.placedSpeakers),
 
     // Overhead models
     overhead: {

@@ -52,6 +52,30 @@ export function computeEngineeringInputsFingerprint(designState, versions = {}) 
   return computeEngineeringFingerprint(designState, stamps);
 }
 
+/**
+ * Projector geometry the reports print. The projector is a room element of
+ * type 'projector' carrying the saved lens centre (y_lens_m / x_lens_m /
+ * z_lens_m) and cabinet depth (body_depth_m). It is display-only and never
+ * feeds the acoustic calculation, so it belongs in the REPORT facts (not the
+ * engineering inputs), and a projector move is a report-facts change that
+ * refreshes the publication through the same-key compatibility path.
+ *
+ * roomElements already carries the projector in the layout block below; this
+ * explicit extraction keeps projector geometry represented in report facts
+ * unambiguously, surviving any future room-element shape change.
+ */
+function projectorFacts(roomElements) {
+  if (!Array.isArray(roomElements)) return null;
+  const projector = roomElements.find((el) => el && el.type === 'projector');
+  if (!projector) return null;
+  return {
+    y_lens_m: roundDeep(projector.y_lens_m, 3),
+    x_lens_m: roundDeep(projector.x_lens_m, 3),
+    z_lens_m: roundDeep(projector.z_lens_m, 3),
+    body_depth_m: roundDeep(projector.body_depth_m, 3),
+  };
+}
+
 /** Pricing as the reports consume it. Null when the price calculation is absent. */
 function pricingFacts(priceData) {
   if (!priceData || typeof priceData !== 'object') return null;
@@ -94,6 +118,7 @@ export function computeReportFactsFingerprint(designState, priceData) {
       dolbyLayout: text(designState.dolbyLayout),
       viewingPriority: text(designState.viewingPriority),
       roomElements: roundDeep(designState.roomElements ?? [], 3),
+      projector: projectorFacts(designState.roomElements),
     },
   };
   return `rpt:v${REPORT_FACTS_FINGERPRINT_VERSION}:${fingerprint64(canonical)}`;

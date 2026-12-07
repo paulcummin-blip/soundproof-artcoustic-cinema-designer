@@ -61,7 +61,11 @@ test('placement drift moves the publication key but not the durable identities',
   const b = baseState();
   b.placedSpeakers[0].position.y = 0.11947143779747081;
   const key = (s) => computeEngineeringFingerprint(s, { ...VERSIONS, publicationContractVersion: 9, bassFingerprint: BASS });
-  assert.notEqual(key(a), key(b), 'the full key does drift (the reported defect)');
+  // ADI-ARCH-01 Blocker 1 fix: the publication key no longer drifts on derived
+  // placed-speaker position noise. The fingerprint binds to authoritative saved
+  // overrides (positionSource === 'user') only; this speaker has no override, so
+  // its recomputed position is excluded from the key.
+  assert.equal(key(a), key(b), 'the full key no longer drifts on placement noise (defect fixed)');
   assert.equal(inputs(a), inputs(b));
   assert.equal(facts(a), facts(b));
 });

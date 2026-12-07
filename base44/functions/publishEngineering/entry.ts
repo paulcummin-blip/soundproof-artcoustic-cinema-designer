@@ -24,6 +24,7 @@ import {
   loadReportCalculationFingerprints,
 } from '../../shared/cacheRetentionAuthority.js';
 import { resolveBassEvidenceForPublication } from '../../shared/bassEvidencePublication.js';
+import { classifyCompatibilityWrite } from '../../shared/engineeringPublicationCompatibility.js';
 import { authoriseSharedEngineeringRead } from '../../shared/sharedProjectAuthority.js';
 import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
 import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEvidence.js';
@@ -259,6 +260,35 @@ export default async function(req) {
     if (!cacheRecord) cacheRecord = await createCacheRecord(service, projectId, versionId, projectAccountId);
     let publication = existing || incomingPublication;
     let created = false;
+    // ── ADI-ARCH-01 BLOCKER 2: SAME-KEY COMPATIBILITY WRITE ───────────────
+    // When the engineering_fingerprint already exists, the publication is
+    // immutable in its acoustic authority. A bounded compatibility write may
+    // refresh ONLY provenance and report_snapshot (priceData, identity,
+    // roomElements/projector) on the existing entry, once, durably acknowledged.
+    // It never touches engineering_summary, parameter_index, published_at or the
+    // fingerprint. If the incoming report_snapshot's authority-bound facts
+    // (placedSpeakers / seatingPositions / subwooferInstances) differ from the
+    // existing publication's, the change is an acoustic change that requires a
+    // NEW engineering fingerprint — refuse here so immutable authority is never
+    // overwritten; the caller publishes the new fingerprint as a separate entry.
+    let compatibilityWrite = false;
+    if (existing) {
+      const compatibility = classifyCompatibilityWrite(existing, incomingPublication);
+      if (compatibility.kind === 'authority_conflict') {
+        return Response.json({
+          error: 'PUBLICATION_CONTRACT_FAILED',
+          missing: ['report_snapshot authority-bound facts conflict with the immutable publication; a new engineering fingerprint is required for this change'],
+          message: 'The saved design changed in a way that requires a new engineering publication. Reopen the version and publish the settled assessment.',
+          acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: ['authority_conflict'] },
+        }, { status: 422 });
+      }
+      if (compatibility.kind === 'compatibility') {
+        publication = compatibility.publication;
+        compatibilityWrite = true;
+      } else {
+        publication = existing;
+      }
+    }
 
     // ── ATOMICITY: Pointer-first write order ──────────────────────────
     //
@@ -322,27 +352,32 @@ export default async function(req) {
     let completedPruned: string[] = [];
 
     if (existing) {
-      // Immutable valid new-contract idempotency hit. Never enrich old authority.
-      // The map is still bounded here, so a record bloated by earlier publishes
-      // heals on the next publish instead of staying too large to write.
+      // Immutable valid new-contract idempotency hit. Never enrich old acoustic
+      // authority. The map is still bounded here, so a record bloated by earlier
+      // publishes heals on the next publish instead of staying too large to write.
+      // A compatibility write replaces ONLY the existing entry's provenance and
+      // report_snapshot (same fingerprint key); every immutable field is kept.
       const { publications: retained, pruned } = retainPublications(cacheRecord, fingerprint);
-      // Superseded completed results are bounded in the SAME write, so a record
-      // bloated by earlier publishes heals instead of staying too large to write.
       const completed = retainCompletedResults(cacheRecord, {
         keepFingerprint: cacheRecord.current_fingerprint,
         protectedFingerprints: protectedBassFingerprints,
       });
-      if (pruned.length || completed.changed) {
-        cacheRecord = await service.entities.ProjectAnalysisCache.update(
-          cacheRecord.id,
-          {
-            engineering_publications: retained,
-            ...(completed.changed ? { completed_by_fingerprint: completed.completed } : {}),
-          },
-        );
-        retentionPruned = pruned;
+      const updatePayload = {};
+      if (compatibilityWrite) {
+        updatePayload.engineering_publications = { ...retained, [fingerprint]: publication };
+      } else if (pruned.length) {
+        updatePayload.engineering_publications = retained;
+      }
+      if (completed.changed) {
+        updatePayload.completed_by_fingerprint = completed.completed;
         completedPruned = completed.pruned;
       }
+      if (Object.keys(updatePayload).length) {
+        cacheRecord = await service.entities.ProjectAnalysisCache.update(
+          cacheRecord.id, updatePayload,
+        );
+      }
+      retentionPruned = pruned;
     } else {
       const { publications } = upsertPublication(cacheRecord, fingerprint, publication);
       const { publications: retained, pruned } = retainPublications(
@@ -430,6 +465,7 @@ export default async function(req) {
     return Response.json({
       publication: cleanPublicationForResponse(publication),
       created,
+      compatibility_write: compatibilityWrite,
       editing_settled: editingSettled,
       version: {
         id: updatedVersion.id,
