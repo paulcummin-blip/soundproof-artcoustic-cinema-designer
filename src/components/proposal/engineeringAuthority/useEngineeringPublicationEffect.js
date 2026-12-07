@@ -62,7 +62,7 @@ import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff'
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { bassCacheKey } from '@/components/room/bass/bassCacheKey';
 import { canRequestSharedPublication, currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
-import { fetchDurablePublication, notifyDurablePublicationReaders, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
+import { fetchDurablePublication, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
 import { statesBassAuthority } from '@/components/engineering/versionedEngineeringAuthority';
@@ -260,6 +260,25 @@ export function useEngineeringPublicationEffect({
       started = true;
       debounceTimerRef.current = null;
       try {
+        // A verified existing publication short-circuits every save-oriented
+        // read. The regular reader and this check use the same authorised call.
+        const saved = await fetchDurablePublication(projectId, versionId, {
+          force: retrySequence > 0, joinPending: true,
+        });
+        if (cancelled) return;
+        const current = currentEngineeringPublication(saved, { projectId, versionId, engineeringFingerprint, bassFingerprint });
+        if (current && !isLegacyP17Publication(current)) {
+          lastPublishedFingerprintRef.current = publicationKey;
+          recordPublicationAttemptGuarded(projectId, versionId, {
+            status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
+            fingerprint: engineeringFingerprint,
+            publishedAt: saved?.version?.published_at || null,
+            gates: preflight.gates,
+            assessmentComplete: preflight.assessmentComplete,
+          });
+          return;
+        }
+        if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
         // Bass authority writes are coalesced for 3s; this publication debounce
         // is 2s. Settle the existing version-scoped write first, then verify its
         // read-back identity. Never send a premature/conflicting publication.
@@ -298,13 +317,6 @@ export function useEngineeringPublicationEffect({
             bassVerified = true;
           }
           if (isSharedProject(projectId)) {
-            const saved = await fetchDurablePublication(projectId, versionId, { force: true });
-            if (cancelled) return null;
-            const current = currentEngineeringPublication(saved, { projectId, versionId, engineeringFingerprint, bassFingerprint });
-            if (current && !isLegacyP17Publication(current)) {
-              return { data: saved, reused: true };
-            }
-            if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
             const { session, fence, expiresAt } = getEditingControlState();
             const isCurrent = () => {
               const control = getEditingControlState();
@@ -312,13 +324,16 @@ export function useEngineeringPublicationEffect({
                 && control.projectId === String(projectId) && control.session === session
                 && control.fence === fence && control.expiresAt > Date.now();
             };
-            failureKind = OUTCOME.ADMISSION_DENIED;
-            if (!isCurrent()) throw new Error('Editing control must be verified before publication.');
+            if (!isCurrent()) {
+              failureKind = OUTCOME.ADMISSION_DENIED;
+              throw new Error('Editing control must be verified before publication.');
+            }
             const holder = await invokePilotRequest(base44, {
               action: 'holder', project_id: projectId, correlation_id: newCorrelationId(),
             }, { isCurrent, deadline: expiresAt, priority: 0 });
             if (cancelled) return null;
             if (!isCurrent() || !canRequestSharedPublication(holder?.data, fence)) {
+              failureKind = OUTCOME.ADMISSION_DENIED;
               throw new Error('A controlled operation is still settling or editing control could not be verified.');
             }
           }
@@ -382,8 +397,7 @@ export function useEngineeringPublicationEffect({
         const body = response?.data || response || {};
         const acknowledgement = body.acknowledgement || null;
         if (acknowledgement?.durably_published === true) {
-          if (response?.reused) notifyDurablePublicationReaders(projectId, versionId);
-          else refreshEngineeringPublicationReaders(projectId, versionId);
+          refreshEngineeringPublicationReaders(projectId, versionId);
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
@@ -410,11 +424,9 @@ export function useEngineeringPublicationEffect({
           console.error('[publishEngineering] not acknowledged:', body?.message || acknowledgement?.status || 'unknown');
         }
       } catch (err) {
-        // The write did not land: record a terminal FAILED with the actual
-        // reason so report generation stays blocked with an honest explanation
-        // instead of appearing ready or stranded in Saving. The guarded
-        // recorder ensures a stale FAILED (old fingerprint) cannot overwrite a
-        // newer attempt for the current fingerprint.
+        if (cancelled && !publicationRequestSent) return;
+        // Record the phase that stopped. Failed verification before sending
+        // and a lost acknowledgement do not establish a publication failure.
         recordPublicationAttemptGuarded(projectId, versionId, {
           status: PUBLICATION_ATTEMPT.FAILED,
           fingerprint: engineeringFingerprint,

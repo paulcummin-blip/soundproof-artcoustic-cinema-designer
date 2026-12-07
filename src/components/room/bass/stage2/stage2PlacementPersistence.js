@@ -80,9 +80,9 @@ export async function readStage2PlacementCache(projectId, versionId, { fingerpri
 
     const confirmation = await find(record => canConfirm(record, fingerprint),
       record => isStage2CacheValid(record, fingerprint));
-    // A confirmation winner with matching raw placement evidence already
-    // satisfies both consumers. A continuation may need a different row.
-    const raw = isRawTransferCacheValid(confirmation, placementFingerprint) ? confirmation
+    // A valid confirmation can restore as-is, including pre-raw legacy rows.
+    // Only a continuation needs a separate raw-placement candidate.
+    const raw = confirmation ? null
       : await find(record => !!placementFingerprint && record.placement_fingerprint === placementFingerprint
         && record.stage2_cache_version === STAGE2_CACHE_VERSION,
       record => isRawTransferCacheValid(record, placementFingerprint));
