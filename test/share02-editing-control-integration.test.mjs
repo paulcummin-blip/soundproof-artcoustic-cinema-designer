@@ -490,7 +490,7 @@ async function run() {
     assert.equal(second.status, 200);
     const expiredFence = (await second.json()).fence;
     const grant = [...entities._stores.grant.rows.values()][0];
-    grant.holder.expires_at = new Date(Date.now() - 1000).toISOString();
+    grant.holder.expiresAt = Date.now() - 1000;
     const deniedBody = {
       action: "save", session: secondSession, fence: expiredFence, save_id: "adi-denied",
       revision: reopened.updated_date,
