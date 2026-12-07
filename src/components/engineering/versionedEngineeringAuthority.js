@@ -59,6 +59,7 @@ export function isAuthorityAvailable(state) {
 }
 
 const durablePublicationReads = new Map();
+const pendingPublicationReads = new Set();
 const publicationReaders = new Map();
 let durablePublicationReadCount = 0;
 
@@ -85,7 +86,7 @@ function publishReadDiagnostics() {
 export function fetchDurablePublication(
   projectId,
   versionId,
-  { force = false, engineeringFingerprint = null } = {},
+  { force = false, engineeringFingerprint = null, joinPending = false } = {},
 ) {
   if (!projectId || !versionId) {
     return Promise.resolve({
@@ -98,9 +99,8 @@ export function fetchDurablePublication(
   }
 
   const key = publicationReadKey(projectId, versionId, engineeringFingerprint);
-  if (force) durablePublicationReads.delete(key);
   const existing = durablePublicationReads.get(key);
-  if (existing) return existing;
+  if (existing && (!force || (joinPending && pendingPublicationReads.has(existing)))) return existing;
 
   const read = (async () => {
     try {
@@ -140,6 +140,8 @@ export function fetchDurablePublication(
   })();
 
   durablePublicationReads.set(key, read);
+  pendingPublicationReads.add(read);
+  read.finally(() => pendingPublicationReads.delete(read));
   return read;
 }
 

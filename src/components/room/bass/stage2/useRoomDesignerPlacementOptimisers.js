@@ -131,8 +131,8 @@ export function useRoomDesignerPlacementOptimisers({
     subwooferBottomHeightM: stage2SubBottomHeightM,
     frontOrientation: appState?.frontSubsCfg?.orientation ?? null,
     rearOrientation: appState?.rearSubsCfg?.orientation ?? null,
-    enabled: recommendationsActive,
-    requestId: recommendationsActive ? bassHeavyAction.requestId : null,
+    enabled: recommendationsActive && !stage1Optimisation.evidenceUnavailable,
+    requestId: recommendationsActive && !stage1Optimisation.evidenceUnavailable ? bassHeavyAction.requestId : null,
     selectedQuantityOnly: bassHeavyAction?.selectedQuantityOnly === true,
     expectedStage1Fingerprint: recommendationsActive ? expectedStage1Fingerprint : null,
   });

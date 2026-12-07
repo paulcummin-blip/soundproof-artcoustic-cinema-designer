@@ -471,11 +471,13 @@ export default function Stage1LayoutCards({
           Choose Subwoofer Layout
         </h4>
         <p className="mt-1 text-[12px] text-[#625143]">
-          {waiting
-            ? "Enter room dimensions and seating to discover layouts."
-            : discovering
-              ? "Discovering model-independent layouts for this room…"
-              : "Model-independent placement recommendations. Select a layout, then choose a subwoofer model for product evaluation."}
+          {status === "unavailable"
+            ? (waitingReason || "Saved placement evidence could not be verified.")
+            : waiting
+              ? "Enter room dimensions and seating to discover layouts."
+              : discovering
+                ? "Discovering model-independent layouts for this room…"
+                : "Model-independent placement recommendations. Select a layout, then choose a subwoofer model for product evaluation."}
         </p>
         {Number.isFinite(stage1CandidateCount) && stage1CandidateCount > 0 && !discovering && (
           <p className="mt-1.5 text-[12px] text-[#625143]">

@@ -24,13 +24,13 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
       && publication?.engineering_fingerprint === fingerprint
       && identity?.project_id === projectId && identity?.version_id === versionId;
   };
-  const result = await fetchDurablePublication(projectId, versionId, { force });
+  const result = await fetchDurablePublication(projectId, versionId, { force, joinPending: true });
   assertReadable(result);
   if (result.version?.published_fingerprint !== current || !verified(result, current)) {
     throw new Error("Current engineering evidence could not be verified.");
   }
   const historical = await Promise.all(history.map(async fingerprint => {
-    const saved = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint, force });
+    const saved = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint, force, joinPending: true });
     return [fingerprint, saved?.readState === "success" && verified(saved, fingerprint) ? saved.publication : null];
   }));
   return Object.fromEntries([[current, result.publication], ...historical.filter(([, publication]) => publication)]);

@@ -580,7 +580,20 @@ export function syncPersistentBassAuthority(projectId, versionId, currentFingerp
   syncSignatures.set(key, signature);
   const dbFilter = bassDbFilter(projectId, versionId);
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
-    const record = await readProjectAnalysisCacheRecord(projectId, versionId);
+    let record;
+    try {
+      record = await readProjectAnalysisCacheRecord(projectId, versionId);
+    } catch (error) {
+      syncSignatures.delete(key);
+      publishBassReconciliationStatus(projectId, versionId, {
+        readStatus: "unavailable", readError: error?.message || String(error),
+      });
+      throw Object.assign(new Error("The saved bass evidence could not be read.", { cause: error }),
+        { code: "BASS_EVIDENCE_READ_UNAVAILABLE" });
+    }
+    publishBassReconciliationStatus(projectId, versionId, {
+      readStatus: record ? "verified" : "missing", readError: null,
+    });
     const existing = record ? {
       version: record.completed_cache_version,
       instanceAuthorityVersion: record.instance_authority_version,
@@ -620,7 +633,8 @@ export async function hydrateCompletedBassAuthority(projectId, versionId, { forc
   const key = projectKey(projectId, versionId);
   if (key === "free::free") return setMemory(projectId, versionId, { ...emptyAuthority(projectId, versionId), status: "uncalculated", authorityStatus: BASS_AUTHORITY_STATUS.UNCALCULATED });
   const current = memoryByProject.get(key);
-  if (!force && current?.status === "error" && current.errorMessage) return current;
+  if (!force && current?.status === "error" && current.errorMessage
+      && readBassReconciliationStatus(projectId, versionId)?.readStatus !== "unavailable") return current;
   try {
     const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force });
     const persisted = buildHydratedPersistedWrapper(record);
@@ -717,8 +731,9 @@ export async function retryBassAuthorityPersistence(projectId, versionId) {
           || "The bass result could not be saved."),
     };
   } catch (e) {
-    // The write could not even be attempted: report the real error, keep the
-    // result in memory, and let the designer try again.
+    if (e?.code === "BASS_EVIDENCE_READ_UNAVAILABLE") {
+      return { persisted: false, fingerprint, error: e.message };
+    }
     const error = `Save of ${fingerprint} failed: ${e?.message || String(e)}`;
     publishBassReconciliationStatus(projectId, versionId, {
       writeSucceeded: false,
