@@ -6,6 +6,7 @@
 import { engineeringEntity, readEngineeringEvidence } from "@/components/state/engineeringEntityAccess";
 import { encodeEvidence, decodeEvidence, canCompressEvidence } from "./stage2EvidenceCodec";
 import { bassDbFilter } from "../bassCacheKey";
+import { extractBackendCode, extractHttpStatus } from "@/components/state/projectReadFailureMeta";
 import {
   STAGE2_CACHE_VERSION,
   STAGE2_RANKING_VERSION,
@@ -20,7 +21,11 @@ import { hasStage2ConfirmationCoverage } from "./stage2ConfirmationCoverage";
  * @returns {Promise<object|null>} persisted cache, or null if not found
  */
 export async function hydrateStage2PlacementCache(projectId, versionId) {
-  if (!projectId || !versionId) return null;
+  return (await readStage2PlacementCache(projectId, versionId)).cache;
+}
+
+export async function readStage2PlacementCache(projectId, versionId) {
+  if (!projectId || !versionId) return { status: "unavailable", cache: null };
   try {
     // Only eligible rows (accepted, not pending, not quarantined) come back, newest
     // first. The newest is the default; the rest are alternates for validate-then-select.
@@ -30,10 +35,10 @@ export async function hydrateStage2PlacementCache(projectId, versionId) {
     // valid cache is reused without recalculating placement.
     const list = await Promise.all((Array.isArray(records) ? records : []).filter(Boolean).map(mapStage2Record)
       .map((record) => attachStage2Evidence(projectId, versionId, record)));
-    if (!list.length) return null;
-    return { ...list[0], alternates: list.slice(1) };
-  } catch {
-    return null;
+    if (!list.length) return { status: "missing", cache: null };
+    return { status: "loaded", cache: { ...list[0], alternates: list.slice(1) } };
+  } catch (error) {
+    return { status: readFailureStatus(error), cache: null };
   }
 }
 
@@ -44,13 +49,42 @@ export async function hydrateStage2PlacementCache(projectId, versionId) {
 async function attachStage2Evidence(projectId, versionId, record) {
   const ref = record.raw_transfers_ref;
   if (!ref || record.raw_transfers) return record;
+  let response;
   try {
-    const response = await readEngineeringEvidence("Stage2PlacementCache", projectId, versionId, record.recordId);
+    response = await readEngineeringEvidence("Stage2PlacementCache", projectId, versionId, record.recordId);
+  } catch (error) {
+    return { ...record, evidence_unavailable: true, evidenceReadStatus: readFailureStatus(error) };
+  }
+  try {
     if (response?.placement_fingerprint !== record.placement_fingerprint || response?.sha256 !== ref.sha256) throw new Error("EVIDENCE_MISMATCH");
     return { ...record, raw_transfers: await decodeEvidence(response) };
   } catch {
-    return { ...record, evidence_unavailable: true };
+    return { ...record, evidence_unavailable: true, evidenceReadStatus: "stale" };
   }
+}
+
+function readFailureStatus(error) {
+  const status = extractHttpStatus(error);
+  if (status === 401 || status === 403) return "denied";
+  if (status === 422 && extractBackendCode(error) === "EVIDENCE_INVALID") return "stale";
+  return "unavailable";
+}
+
+export function classifyStage2Evidence(read, fingerprint, placementFingerprint) {
+  if (!read || read.status !== "loaded") return read?.status || "loading";
+  const candidates = [read.cache, ...(read.cache.alternates || [])];
+  const candidate = selectStage2Candidate(read.cache, fingerprint);
+  if (isStage2CacheValid(candidate, fingerprint)) return "current";
+  const comparable = candidates.filter((record) => record.stage2_cache_version === STAGE2_CACHE_VERSION
+    && ((fingerprint && record.current_fingerprint === fingerprint)
+      || (placementFingerprint && record.placement_fingerprint === placementFingerprint)));
+  if (comparable.some((record) => record.evidenceReadStatus === "denied")) return "denied";
+  if (comparable.some((record) => record.evidenceReadStatus === "unavailable")) return "unavailable";
+  return "stale";
+}
+
+export function canScheduleStage2FromEvidence(status) {
+  return status === "missing" || status === "stale";
 }
 
 function mapStage2Record(record) {

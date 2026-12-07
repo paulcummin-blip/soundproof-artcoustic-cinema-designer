@@ -22,10 +22,11 @@ import {
   publishHydratedStage2,
   markStage2Idle,
   markStage2Waiting,
+  markStage2Error,
   watchStage1Prerequisite,
   adoptStage2Request,
 } from "./stage2PlacementStore";
-import { hydrateStage2PlacementCache, isStage2CacheValid, isRawTransferCacheValid, selectStage2Candidate } from "./stage2PlacementPersistence";
+import { readStage2PlacementCache, classifyStage2Evidence, canScheduleStage2FromEvidence, isStage2CacheValid, isRawTransferCacheValid, selectStage2Candidate } from "./stage2PlacementPersistence";
 import { setCachedRawTransfer } from "./stage2RawTransferCache";
 import { buildPromotionPlan } from "./stage2FinalistPromotion";
 import { getStage1State, subscribeStage1 } from "../stage1/stage1PlacementStore";
@@ -114,8 +115,12 @@ export function useStage2PlacementOptimiser({
     () => getStage1State(projectId, versionId),
   );
 
-  const [hydrationDone, setHydrationDone] = useState(false);
-  const [hydratedState, setHydratedCache] = useState(null);
+  const [cacheRead, setCacheRead] = useState(null);
+  const lastRead = useRef(null);
+  const scope = JSON.stringify([projectId, versionId]);
+  const explicitReadRequest = recScope ? null : requestId;
+  const read = cacheRead?.scope === scope ? cacheRead.result : null;
+  const hydratedState = read?.cache || null;
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });
 
   // Compute P14 target from splConfig
@@ -226,23 +231,31 @@ export function useStage2PlacementOptimiser({
 
   // Hydration on mount / project change
   useEffect(() => {
-    setHydrationDone(false);
-    setHydratedCache(null);
-    if (!projectId || projectId === "free") {
-      setHydrationDone(true);
-      return;
-    }
+    const previous = lastRead.current;
+    const retryUnavailable = explicitReadRequest && explicitReadRequest !== previous?.request
+      && (previous?.result?.status === "unavailable" || previous?.result?.status === "denied"
+        || [previous?.result?.cache, ...(previous?.result?.cache?.alternates || [])]
+          .some((record) => ["unavailable", "denied"].includes(record?.evidenceReadStatus)));
+    if (previous?.scope === scope && !retryUnavailable) return undefined;
 
     let cancelled = false;
-    (async () => {
-      const hydrated = await hydrateStage2PlacementCache(projectId, versionId);
+    setCacheRead(null);
+    const load = !projectId || projectId === "free"
+      ? Promise.resolve({ status: "missing", cache: null })
+      : readStage2PlacementCache(projectId, versionId);
+    load.then((result) => {
       if (cancelled) return;
-      setHydratedCache(hydrated || null);
-      setHydrationDone(true);
-    })();
-
+      lastRead.current = { scope, request: explicitReadRequest, result };
+      setCacheRead({ scope, result });
+    });
     return () => { cancelled = true; };
-  }, [projectId, versionId]);
+  }, [projectId, versionId, scope, explicitReadRequest]);
+
+  const evidenceStatus = classifyStage2Evidence(read, fingerprint, placementFingerprint);
+  const hydrationDone = !!read;
+  const evidenceBlocked = evidenceStatus === "unavailable" || evidenceStatus === "denied";
+  const verifiedInMemory = evidenceStatus !== "denied" && !!fingerprint
+    && state.status === "complete" && state.fingerprint === fingerprint;
 
   // SHARE-02R3: validate eligible candidates before selecting. A newer invalid
   // record never hides an older eligible one valid for the fingerprint.
@@ -373,14 +386,21 @@ export function useStage2PlacementOptimiser({
       return;
     }
 
+    if (!stage1EvidenceMatches || !fingerprint) return;
+
     // If the current state already has this fingerprint and is complete, skip
     const current = getStage2State(projectId, versionId);
-    if (current.status === "complete" && current.fingerprint === fingerprint) {
+    if (current.status === "complete" && current.fingerprint === fingerprint && evidenceStatus !== "denied") {
       adoptStage2Request(projectId, versionId, requestId);
       return;
     }
 
     if (current.status === "updating" && current.ownerRequestId === requestId && current.fingerprint === fingerprint) return;
+
+    if (evidenceBlocked && !recScope && current.ownerRequestId === requestToken && current.status !== "error") {
+      markStage2Error(projectId, versionId, fingerprint, "Saved Stage 2 evidence could not be verified. Run again to retry verification.");
+    }
+    if (!canScheduleStage2FromEvidence(evidenceStatus)) return;
 
     // Build promotion plan from Stage 1 finalists
     const promotionPlan = buildPromotionPlan({
@@ -426,7 +446,7 @@ export function useStage2PlacementOptimiser({
       delay: STAGE2_START_DELAY_MS,
       ownerRequestId: requestId,
     });
-  }, [fingerprint, placementFingerprint, confirmationFingerprint, projectId, hydrationDone, currentQuantity, enabled, requestId, isInteracting, resolvedAmplifierPowerPerSubW, recScope, stage1State?.status, stage1State?.ownerRequestId, stage1State?.fingerprint, expectedStage1Fingerprint, stage1EvidenceMatches]);
+  }, [fingerprint, placementFingerprint, confirmationFingerprint, projectId, versionId, hydrationDone, currentQuantity, enabled, requestId, isInteracting, resolvedAmplifierPowerPerSubW, recScope, stage1State?.status, stage1State?.ownerRequestId, stage1State?.fingerprint, expectedStage1Fingerprint, stage1EvidenceMatches, evidenceStatus, evidenceBlocked]);
 
   useEffect(() => {
     if (!hydrationDone || !enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
@@ -444,5 +464,9 @@ export function useStage2PlacementOptimiser({
   // design has changed but Stage 2 has not re-evaluated yet, these differ — and
   // the recommendation Apply authority compares them to reject a stale
   // candidate whose stored fingerprint no longer matches the current design.
-  return { ...state, computedFingerprint: fingerprint };
+  return {
+    ...state,
+    computedFingerprint: evidenceStatus === "denied" ? null : fingerprint,
+    evidenceUnavailable: evidenceBlocked && !verifiedInMemory,
+  };
 }
