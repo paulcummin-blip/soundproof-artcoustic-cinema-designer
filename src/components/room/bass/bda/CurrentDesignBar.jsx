@@ -109,6 +109,7 @@ export default function CurrentDesignBar({
         <button
           type="button"
           onClick={onChangeSpeakers}
+          disabled={!onChangeSpeakers}
           className="mt-1 text-[11px] font-semibold text-[#213428] underline underline-offset-2 hover:no-underline"
         >
           Configure in Speakers
@@ -139,6 +140,7 @@ export default function CurrentDesignBar({
         <button
           type="button"
           onClick={onChangeSpeakers}
+          disabled={!onChangeSpeakers}
           className="flex items-center gap-1.5 rounded-md border border-[#D9D5CE] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#213428] transition-colors hover:bg-[#F5F5F0]"
         >
           <Settings2 className="h-3.5 w-3.5" />

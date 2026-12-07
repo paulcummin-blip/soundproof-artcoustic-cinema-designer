@@ -171,7 +171,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
                 <div className="relative z-10 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={!compat.hasCanonicalInstances}
+                    disabled={disabled || !compat.hasCanonicalInstances}
                     onClick={() => compat.setFrontOrientation("vertical")}
                     className={`cursor-pointer pointer-events-auto relative z-10 shrink-0 px-3 py-1 text-[12px] rounded border ${
                       (frontSubsCfg?.orientation ?? "vertical") === "vertical"
@@ -183,7 +183,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
                     </button>
                     <button
                      type="button"
-                    disabled={!compat.hasCanonicalInstances}
+                    disabled={disabled || !compat.hasCanonicalInstances}
                     onClick={() => compat.setFrontOrientation("horizontal")}
                     className={`cursor-pointer pointer-events-auto relative z-10 shrink-0 px-3 py-1 text-[12px] rounded border ${
                       (frontSubsCfg?.orientation ?? "vertical") === "horizontal"
@@ -304,7 +304,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
                 <div className="relative z-10 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={!compat.hasCanonicalInstances}
+                    disabled={disabled || !compat.hasCanonicalInstances}
                     onClick={() => compat.setRearOrientation("vertical")}
                     className={`cursor-pointer pointer-events-auto relative z-10 shrink-0 px-3 py-1 text-[12px] rounded border ${
                       (rearSubsCfg?.orientation ?? "vertical") === "vertical"
@@ -316,7 +316,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
                     </button>
                     <button
                      type="button"
-                    disabled={!compat.hasCanonicalInstances}
+                    disabled={disabled || !compat.hasCanonicalInstances}
                     onClick={() => compat.setRearOrientation("horizontal")}
                     className={`cursor-pointer pointer-events-auto relative z-10 shrink-0 px-3 py-1 text-[12px] rounded border ${
                       (rearSubsCfg?.orientation ?? "vertical") === "horizontal"

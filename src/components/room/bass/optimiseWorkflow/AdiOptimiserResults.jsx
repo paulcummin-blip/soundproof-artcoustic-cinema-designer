@@ -461,8 +461,8 @@ function CategoryRow({
   const isUndone = status.key === "undone";
   const isHistorical = status.key === "analysed_historical";
   const directApplySupported = cat.leverKey && cat.leverKey !== OPTIMISER_LEVER.COMBINED_ELECTRONIC;
-  const canApply = directApplySupported && lever?.canApply === true && !isApplied && !isRestored && !isUndone && !isHistorical;
-  const canUndo = directApplySupported && lever?.canUndo === true && isApplied;
+  const canApply = !readOnly && directApplySupported && lever?.canApply === true && !isApplied && !isRestored && !isUndone && !isHistorical;
+  const canUndo = !readOnly && directApplySupported && lever?.canUndo === true && isApplied;
 
   // The recommended adjustment block (changes + predicted effect).
   const changes = Array.isArray(lever?.changes) ? lever.changes : [];

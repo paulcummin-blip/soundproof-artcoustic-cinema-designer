@@ -56,6 +56,21 @@ for (const seconds of [1, 3, 5, 9]) {
   });
 }
 
+test('renewal within its verified deadline honours the observed 15s cooldown', async () => {
+  const c = clock();
+  const start = c.now();
+  const renewalDeadline = start + 25_000;
+  let sentAt = null;
+  await assert.rejects(c.run('renew', async () => { throw rate(15); }, { deadline: renewalDeadline }));
+  await c.advance(1000);
+  const retry = c.run('renew', async () => { sentAt = c.now(); }, { deadline: renewalDeadline, priority: 0 });
+  await c.advance(13_999);
+  assert.equal(sentAt, null);
+  await c.advance(1);
+  await retry;
+  assert.equal(sentAt, start + 15_000);
+});
+
 test('concurrent throttles extend the shared cooldown and queued recovery probes run serially', async () => {
   const c = clock();
   const sent = [];
