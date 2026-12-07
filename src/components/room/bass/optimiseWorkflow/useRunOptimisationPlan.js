@@ -263,6 +263,7 @@ export default function useRunOptimisationPlan({
       });
 
       measuredRuntime = result.runtimeMetrics || measuredRuntime;
+      if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
       if (result.status === "cancelled") {
         // Only an explicit user Cancel produces the user-cancelled message.
         // Other stop reasons (inputs-incomplete, user-interaction, superseded,
@@ -446,6 +447,7 @@ export default function useRunOptimisationPlan({
         // persists it into ProjectVersion.design_state and acknowledges the
         // exact run ID after the version write succeeds.
         savedAt = await waitForOptimiserPlanSave(projectId, versionId, activeRun.runId);
+        if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
       } catch (saveAckError) {
         const saveFailReason = saveAckError?.message
           || "The optimiser plan is ready, but its version save was not acknowledged. Retry saving the project.";

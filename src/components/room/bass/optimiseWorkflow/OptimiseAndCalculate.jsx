@@ -751,6 +751,7 @@ export default function OptimiseAndCalculate({
       measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
+      if (trace.superseded) return;
       const engineSelection = result.selection;
       const hierarchy = engineSelection?.hierarchyGateDiagnostics;
       trace.baselineValid = engineSelection?.baselineValidation?.valid ?? result.baselineParity?.valid
@@ -1100,6 +1101,7 @@ export default function OptimiseAndCalculate({
         // persists it into ProjectVersion.design_state and acknowledges the
         // exact run ID after the version write succeeds.
         const planSavedAt = await waitForOptimiserPlanSave(projectId, versionId, activeRun.runId);
+        if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
         recordRunTiming(projectId, versionId, RUN_TIMING.SAVE_COMPLETED, { at: planSavedAt });
         trace.planSave = "acknowledged";
       } catch (saveAckError) {
@@ -1160,7 +1162,9 @@ export default function OptimiseAndCalculate({
         const postApplyDesignFingerprint = sharedRef.current?.cacheKey || null;
         const postApplyResultFingerprint = sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
           || sharedRef.current?.completedBassAuthority?.currentFingerprint || null;
-        if (!postApplyDesignFingerprint || !postApplyResultFingerprint || !(persistedPlan || planRunEvidence)
+        if (verifiedReceipt?.status !== "verified" || verifiedReceipt.runId !== activeRun.runId
+            || !postApplyDesignFingerprint || verifiedReceipt.resultFingerprint !== postApplyDesignFingerprint
+            || !postApplyResultFingerprint || !(persistedPlan || planRunEvidence)
             || getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) {
           throw new Error("The verified electronic result no longer matches the current optimisation.");
         }
@@ -1178,6 +1182,7 @@ export default function OptimiseAndCalculate({
         saveTracedRecord(postApplyRecord);
         try {
           await waitForOptimiserPlanSave(projectId, versionId, activeRun.runId);
+          if (getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) return;
         } catch (error) {
           setWorkflowError(projectId, versionId, error.message, "plan-save");
           lastErrorPhaseRef.current = "plan-save";
