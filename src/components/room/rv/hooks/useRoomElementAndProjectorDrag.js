@@ -72,7 +72,7 @@ export function useRoomElementAndProjectorDrag({
     const projEl = Array.isArray(roomElements)
       ? roomElements.find(e => e?.type === 'projector')
       : null;
-    const bodyD = Number(projEl?.body_depth_m) || 0.517;
+    const bodyD = resolveProjectorBodyDepthM(projEl);
     const halfD = bodyD / 2;
     // The projector may be dragged partially or completely outside the room
     // (e.g. through the rear wall). Do NOT clamp Y to the room boundary; round
@@ -83,10 +83,11 @@ export function useRoomElementAndProjectorDrag({
     const lensX = Number(projEl?.x_lens_m) || (widthM / 2);
     const screenY = Number.isFinite(Number(screenFrontPlaneM)) ? Number(screenFrontPlaneM) : 0;
     const screenAtFront = screenY <= lengthM / 2;
-    const frontFaceY = screenAtFront ? (clampedY - halfD) : (clampedY + halfD);
-    const rearFaceY = screenAtFront ? (clampedY + halfD) : (clampedY - halfD);
+    const throwGeom = computeProjectorThrow(clampedY, screenY, bodyD);
+    const frontFaceY = throwGeom.lensFaceY;
+    const rearFaceY = throwGeom.rearFaceY;
     const rearWallY = screenAtFront ? lengthM : 0;
-    const throwDist = Math.max(0, Math.abs(frontFaceY - screenY));
+    const throwDist = throwGeom.throwDistM;
     const rearWallDist = Math.max(0, Math.abs(rearFaceY - rearWallY));
     setProjectorDragInfo({
       visible: true,
