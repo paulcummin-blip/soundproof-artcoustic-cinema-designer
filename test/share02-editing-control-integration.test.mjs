@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
-import { saveCompletedPlan } from '../src/components/room/bass/optimiserPlan/completedPlanSave.js';
+import { joinDesignAutosave, saveCompletedPlan } from '../src/components/room/bass/optimiserPlan/completedPlanSave.js';
+import { admitSharedPublication } from '../base44/shared/sharedEngineeringPublication.js';
+import { findPublication } from '../base44/shared/publishedEngineeringRead.js';
+import { resolveWorkflowStatus, WORKFLOW_STATE } from '../src/components/documentWorkflow/documentWorkflowStatus.js';
 import { deriveNoChangeReceipt, stampCompletion } from '../src/components/room/bass/optimiserPlan/adiCompletion.js';
 
 // ── Mock entity store ──────────────────────────────────────────────────────
@@ -502,6 +505,108 @@ async function run() {
     assert.equal((await call({ action: "read_shared" })).status, 403);
     const final = entities._stores.version.rows.get(ids.versionId);
     assert.deepEqual(final.design_state.optimiser_plan, plan);
+  });
+
+  await test("delayed ADI autosave, occupied publication, exact cold read and renewed editing", async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const { projectId, versionId } = PAIR;
+    const actor = PAIR.recipient.user;
+    const session = "overlap-test";
+    const call = (body) => handlePilot(makeRequest({ project_id: projectId, ...body }), {
+      enabled: true, sharedEditingEnabled: true,
+      authenticate: async () => makeSession(actor), service: () => entities,
+    });
+    const readVersion = async () => {
+      const response = await call({ action: "read_shared" });
+      assert.equal(response.status, 200);
+      return (await response.json()).version;
+    };
+    const engineeringFingerprint = "eng:already-published";
+    const bassFingerprint = "cal:current";
+    const initial = entities._stores.version.rows.get(versionId);
+    initial.published_fingerprint = engineeringFingerprint;
+    const publication = {
+      engineering_fingerprint: engineeringFingerprint,
+      report_snapshot: { report_project: { project_id: projectId, version_id: versionId } },
+      provenance: { bass_fingerprint: bassFingerprint },
+    };
+    const cache = { engineering_publications: { [engineeringFingerprint]: publication } };
+    const acquired = await call({ action: "acquire", session });
+    assert.equal(acquired.status, 200);
+    const { fence } = await acquired.json();
+    const plan = stampCompletion({
+      projectId, versionId, terminalOutcome: "trade_off", recordKind: "run_evidence",
+      designFingerprint: bassFingerprint, resultFingerprint: bassFingerprint,
+      run: { runId: "overlapping-run", startedAt: "2026-12-07T10:00:00Z" },
+    }, { outcome: "trade_off" });
+
+    const versionApi = entities.ProjectVersion;
+    const updateMany = versionApi.updateMany.bind(versionApi);
+    const enteredWrite = Promise.withResolvers();
+    const finishWrite = Promise.withResolvers();
+    let writes = 0;
+    versionApi.updateMany = async (query, operation) => {
+      writes++;
+      enteredWrite.resolve();
+      await finishWrite.promise;
+      return updateMany(query, operation);
+    };
+    const bucket = {};
+    const base = await readVersion();
+    const autosave = joinDesignAutosave(bucket, () => call({
+      action: "save", session, fence, revision: base.updated_date,
+      changes: { design_state: { ...base.design_state, optimiser_plan: plan } },
+    }));
+    await enteredWrite.promise;
+    const grant = [...entities._stores.grant.rows.values()][0];
+    const pending = grant.pending;
+    assert.ok(pending?.id, "autosave must be admitted before the version update is released");
+    assert.equal(pending.fence, fence);
+    const refused = await admitSharedPublication(entities, {
+      shared: { project: entities._stores.project.rows.get(projectId), version: base,
+        pair: { ...PAIR, editable: true }, grant },
+      actor, editSession: session, fence, fingerprint: engineeringFingerprint,
+      sharedEditingEnabled: true, newSaveId: "overlapping-publication",
+    });
+    assert.deepEqual(refused, { status: "denied", code: "RECOVERY_REQUIRED" });
+    assert.deepEqual(grant.pending, pending);
+    const joined = joinDesignAutosave(bucket, () => assert.fail("ADI must join the admitted autosave"));
+    assert.equal(joined, autosave);
+    finishWrite.resolve();
+    assert.equal((await joined).status, 200);
+    const recognised = await saveCompletedPlan({
+      projectId, versionId, plan, readVersion, current: () => true,
+      writePlan: async () => assert.fail("exact saved result must not be written twice"),
+    });
+    assert.equal(recognised.reused, true);
+    assert.equal(writes, 1);
+    assert.equal((await call({ action: "release", session, fence })).status, 200);
+
+    const reopened = await readVersion();
+    assert.deepEqual(reopened.design_state.optimiser_plan, plan);
+    const retained = findPublication(cache, reopened.published_fingerprint);
+    assert.equal(retained?.provenance?.bass_fingerprint, plan.completion.resultFingerprint);
+    const exports = ["project", "speaker_design", "proposal"].map(document_type => ({
+      document_type, version_id: versionId, file_uri: \`private/\${document_type}\`,
+      source_fingerprints: { engineeringFingerprint },
+    }));
+    const current = resolveWorkflowStatus({ exports, versionId, engineeringFingerprint: retained.engineering_fingerprint });
+    assert.equal(current.technicalReport.state, WORKFLOW_STATE.READY);
+    assert.equal(current.clientProposal.state, WORKFLOW_STATE.READY);
+    const unavailable = resolveWorkflowStatus({ exports, versionId, engineeringFingerprint: null });
+    assert.equal(unavailable.technicalReport.state, WORKFLOW_STATE.VERIFICATION_UNAVAILABLE);
+    assert.equal(unavailable.clientProposal.state, WORKFLOW_STATE.VERIFICATION_UNAVAILABLE);
+
+    const nextSession = "cold-reopen";
+    const reacquired = await call({ action: "acquire", session: nextSession });
+    assert.equal(reacquired.status, 200);
+    const next = await reacquired.json();
+    assert.ok(next.fence > fence);
+    const renewed = await call({ action: "renew", session: nextSession, fence: next.fence });
+    assert.equal(renewed.status, 200);
+    assert.equal((await renewed.json()).fence, next.fence);
   });
 
   console.log(`\n${passed}/${passed + failed} tests passed`);
