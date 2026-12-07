@@ -212,8 +212,18 @@ export function markStage2Updating(projectId, versionId, fingerprint, progress =
   });
 }
 
-export function markStage2Waiting(projectId, versionId, fingerprint, phase = "waiting_for_bass") {
-  return markStage2Updating(projectId, versionId, fingerprint, { phase });
+export function markStage2Waiting(projectId, versionId, fingerprint, phase = "waiting_for_bass", ownerRequestId = null) {
+  return markStage2Updating(projectId, versionId, fingerprint, { phase, ownerRequestId });
+}
+
+export function expireStage1PrerequisiteWait(projectId, versionId, ownerRequestId) {
+  const waiting = getStage2State(projectId, versionId);
+  if (!ownerRequestId || waiting.ownerRequestId !== ownerRequestId ||
+      waiting.status !== "updating" || waiting.phase !== "waiting_for_stage1") return false;
+  stage2PlacementController.cancelAll("stage1-prerequisite-missing");
+  markStage2Error(projectId, versionId, null,
+    "Stage 1 placement prerequisite missing — no matching result arrived. Re-run the optimisation.");
+  return true;
 }
 
 export function markStage2Idle(projectId, versionId) {

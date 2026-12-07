@@ -55,6 +55,7 @@ import { selectBestSubLayoutPhysics } from "../best-layout/bestSubLayoutPhysicsS
 import { useBestSubLayoutLiveInputs } from "../best-layout/bestSubLayoutLiveInputs";
 import { resolveBestSubLayoutContextId } from "../best-layout/bestSubLayoutContext";
 import { useActiveProjectId } from "@/components/state/project-session";
+import { useBassHeavyAction } from "../bassHeavyActionStore";
 import { RECOMMENDATION_QUANTITIES, normaliseRecommendationScope } from "../stage1/stage1RecommendationScope";
 import { buildAdiShortlist } from "./adiShortlistSelection";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
@@ -144,6 +145,9 @@ export function useEvaluatedPlacementRecommendations({
 }) {
   const projectId = useActiveProjectId();
   const versionId = appState?.activeVersionId || null;
+  const explicitAction = useBassHeavyAction(projectId, versionId);
+  const explicitPlacementRunning = ["optimise", "compare"].includes(explicitAction?.action)
+    && ["requested", "running"].includes(explicitAction?.status);
   const recGateActive = useSyncExternalStore(
     subscribeRecommendationGate,
     isRecommendationGateActive,
@@ -222,8 +226,8 @@ export function useEvaluatedPlacementRecommendations({
   // Stage 1 is geometry-only: it starts as soon as room, seating and RSP are
   // valid — it does NOT require a subwoofer model or P14 target. Stage 2
   // requires the model and P14 target in addition to geometry.
-  const stage1Enabled = recGateActive && inputs.geometryReady;
-  const stage2Enabled = recGateActive && inputs.canEvaluate;
+  const stage1Enabled = recGateActive && !explicitPlacementRunning && inputs.geometryReady;
+  const stage2Enabled = recGateActive && !explicitPlacementRunning && inputs.canEvaluate;
 
   // Pass the SAME requestId to both hooks. When geometry changes, both reset
   // and stage2 waits for stage1 (stage1UpdatingForThisRequest matches because

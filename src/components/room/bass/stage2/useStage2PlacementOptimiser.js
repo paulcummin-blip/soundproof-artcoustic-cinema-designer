@@ -22,7 +22,7 @@ import {
   publishHydratedStage2,
   markStage2Idle,
   markStage2Waiting,
-  markStage2Error,
+  expireStage1PrerequisiteWait,
   adoptStage2Request,
 } from "./stage2PlacementStore";
 import { hydrateStage2PlacementCache, isStage2CacheValid, isRawTransferCacheValid, selectStage2Candidate } from "./stage2PlacementPersistence";
@@ -335,14 +335,15 @@ export function useStage2PlacementOptimiser({
       // re-capture cleanly when it arrives.
       explicitRequestRef.current.fingerprint = null;
       const cur = getStage2State(projectId, versionId);
-      const alreadyWaiting = cur.status === "updating" && cur.phase === "waiting_for_stage1";
+      const alreadyWaiting = cur.status === "updating" && cur.phase === "waiting_for_stage1"
+        && cur.ownerRequestId === requestToken;
       if (!alreadyWaiting) {
         stage2PlacementController.cancelAll("awaiting-matching-stage1");
         // Mark WAITING (status "updating" with a distinct phase), NOT idle.
         // Idle is a terminal state the UI would display as "Evaluating"
         // indefinitely. The UI masks this phase as "discovering" because
         // Stage 1 evidence does not match (the UI checks stage1EvidenceMatches).
-        markStage2Waiting(projectId, versionId, null, "waiting_for_stage1");
+        markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", requestToken);
       }
       return;
     }
@@ -443,7 +444,7 @@ export function useStage2PlacementOptimiser({
   // hook unmounts. Existing worker watchdogs and acoustic evaluation limits
   // are unchanged.
   useEffect(() => {
-    if (!enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
+    if (!hydrationDone || !enabled || !requestId || !expectedStage1Fingerprint || stage1EvidenceMatches) return undefined;
     const timer = setTimeout(() => {
       // Re-check at fire time: Stage 1 may have matched between the schedule
       // and the timeout.
@@ -452,12 +453,10 @@ export function useStage2PlacementOptimiser({
         && latestStage1?.status === "complete"
         && latestStage1?.fingerprint === expectedStage1Fingerprint;
       if (latestMatches) return;
-      stage2PlacementController.cancelAll("stage1-prerequisite-missing");
-      markStage2Error(projectId, versionId, null,
-        "Stage 1 placement prerequisite missing — no matching result arrived. Re-run the optimisation.");
+      expireStage1PrerequisiteWait(projectId, versionId, String(requestId));
     }, STAGE2_PREREQUISITE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [enabled, requestId, expectedStage1Fingerprint, stage1EvidenceMatches, projectId, versionId]);
+  }, [hydrationDone, enabled, requestId, expectedStage1Fingerprint, stage1EvidenceMatches, projectId, versionId]);
 
   // Expose the COMPUTED fingerprint (derived from current inputs via useMemo
   // above) alongside the STORED store state. The stored `state.fingerprint` is
