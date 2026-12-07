@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
 import { joinDesignAutosave, saveCompletedPlan } from '../src/components/room/bass/optimiserPlan/completedPlanSave.js';
+import { authoriseSharedEngineeringRead } from '../base44/shared/sharedProjectAuthority.js';
+import { readIssuedDocumentRecords } from '../base44/shared/issuedDocumentRead.js';
 import { admitSharedPublication } from '../base44/shared/sharedEngineeringPublication.js';
 import { findPublication } from '../base44/shared/publishedEngineeringRead.js';
 import { resolveWorkflowStatus, WORKFLOW_STATE } from '../src/components/documentWorkflow/documentWorkflowStatus.js';
@@ -67,6 +69,7 @@ function createStore() {
   const membership = makeEntity();
   const user = makeEntity();
   const systemConfig = makeEntity();
+  const assetExport = makeEntity();
 
   return {
     ProjectSharePilotGrant: grant.api,
@@ -76,6 +79,7 @@ function createStore() {
     AccountMembership: membership.api,
     User: user.api,
     SystemConfig: systemConfig.api,
+    ProjectAssetExport: assetExport.api,
     _stores: { grant, project, version, account, membership, user, systemConfig },
   };
 }
@@ -565,8 +569,7 @@ async function run() {
     assert.ok(pending?.id, "autosave must be admitted before the version update is released");
     assert.equal(pending.fence, fence);
     const refused = await admitSharedPublication(entities, {
-      shared: { project: entities._stores.project.rows.get(projectId), version: initial,
-        pair: { ...PAIR, editable: true }, grant },
+      shared: await authoriseSharedEngineeringRead(entities, makeSession(actor), projectId, versionId),
       actor, editSession: session, fence, fingerprint: engineeringFingerprint,
       sharedEditingEnabled: true, newSaveId: "overlapping-publication",
     });
@@ -586,12 +589,18 @@ async function run() {
 
     const reopened = await readVersion();
     assert.deepEqual(reopened.design_state.optimiser_plan, plan);
-    const retained = findPublication(cache, reopened.published_fingerprint);
+    const scope = await authoriseSharedEngineeringRead(entities, makeSession(actor), projectId, versionId);
+    assert.equal(scope.version.updated_date, reopened.updated_date);
+    const retained = findPublication(cache, scope.version.published_fingerprint);
     assert.equal(retained?.provenance?.bass_fingerprint, plan.completion.resultFingerprint);
-    const exports = ["project", "speaker_design", "proposal"].map(document_type => ({
-      document_type, version_id: versionId, file_uri: "private/" + document_type,
-      source_fingerprints: { engineeringFingerprint },
-    }));
+    for (const document_type of ["project", "speaker_design", "proposal"]) {
+      await entities.ProjectAssetExport.create({
+        document_type, project_id: projectId, version_id: versionId, account_id: scope.project.account_id,
+        file_uri: "private/" + document_type, source_fingerprints: { engineeringFingerprint },
+      });
+    }
+    const exports = await readIssuedDocumentRecords({ ...scope, entities });
+    assert.equal(exports.length, 3);
     const current = resolveWorkflowStatus({ exports, versionId, engineeringFingerprint: retained.engineering_fingerprint });
     assert.equal(current.technicalReport.state, WORKFLOW_STATE.READY);
     assert.equal(current.clientProposal.state, WORKFLOW_STATE.READY);
