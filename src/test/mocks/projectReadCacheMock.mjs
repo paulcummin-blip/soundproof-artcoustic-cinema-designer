@@ -58,3 +58,6 @@ export function countPendingProjectReads() {
 export function countPendingVersionReads() {
   return pendingVersionReads.length;
 }
+// Publication readers invalidate these scoped caches after a verified write.
+export function invalidateProjectVersionRead() {}
+export function invalidateProjectAnalysisCacheRead() {}

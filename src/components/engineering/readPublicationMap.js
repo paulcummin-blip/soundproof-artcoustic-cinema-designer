@@ -5,15 +5,34 @@
 
 import { fetchDurablePublication } from "@/components/engineering/versionedEngineeringAuthority";
 
-/** @returns {Promise<Object|null>} fingerprint -> publication, null when none are readable */
-export async function readPublicationMap(projectId, versionId, fingerprints) {
-  const unique = [...new Set((fingerprints || []).filter(Boolean))];
-  if (!projectId || !versionId || unique.length === 0) return null;
-  const reads = await Promise.all(unique.map(async (fingerprint) => {
-    const result = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint });
-    if (result?.readState === "error") throw new Error(result.error || "Saved engineering evidence could not be read.");
-    return [fingerprint, result?.publication || null];
+/** The first fingerprint is the version's current pointer. Remaining keys
+ * are immutable historical publications used for document comparison. */
+export async function readPublicationMap(projectId, versionId, fingerprints, { force = false } = {}) {
+  const [current, ...history] = [...new Set((fingerprints || []).filter(Boolean))];
+  if (!projectId || !versionId || !current) return null;
+  const assertReadable = (result) => {
+    if (result?.readState !== "success") {
+      throw Object.assign(new Error(result?.error || "Saved engineering evidence could not be read."),
+        { status: result?.httpStatus ?? null });
+    }
+  };
+  const verified = (result, fingerprint) => {
+    const publication = result?.publication;
+    const identity = publication?.report_snapshot?.report_project;
+    return result?.version?.id === versionId
+      && result?.acknowledgement?.durably_published === true
+      && publication?.engineering_fingerprint === fingerprint
+      && identity?.project_id === projectId && identity?.version_id === versionId;
+  };
+  const result = await fetchDurablePublication(projectId, versionId, { force });
+  assertReadable(result);
+  if (result.version?.published_fingerprint !== current || !verified(result, current)) {
+    throw new Error("Current engineering evidence could not be verified.");
+  }
+  const historical = await Promise.all(history.map(async fingerprint => {
+    const saved = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint, force });
+    assertReadable(saved);
+    return [fingerprint, verified(saved, fingerprint) ? saved.publication : null];
   }));
-  const found = reads.filter(([, publication]) => publication);
-  return found.length ? Object.fromEntries(found) : null;
+  return Object.fromEntries([[current, result.publication], ...historical.filter(([, publication]) => publication)]);
 }

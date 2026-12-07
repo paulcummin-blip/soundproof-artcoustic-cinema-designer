@@ -133,6 +133,7 @@ export function fetchDurablePublication(
         status: 'read_failed',
         version: null,
         readState: 'failed',
+        httpStatus: error?.response?.status ?? error?.status ?? null,
         error: message,
       };
     }

@@ -12,24 +12,35 @@ const records=['project','speaker_design','system_design_summary'].map(document_
  document_type,version_id:'v1',selected_version_ids:['v1'],file_uri:'private/saved.pdf',
  source_fingerprints:{engineeringFingerprint:'saved'},
 }));
-const pub=(width=5)=>({report_snapshot:{report_project:{roomDims:{widthM:width,lengthM:6,heightM:2.5}}}});
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const pub=(fingerprint,width=5)=>({
+ engineering_fingerprint:fingerprint,
+ report_snapshot:{report_project:{project_id:'p1',version_id:'v1',roomDims:{widthM:width,lengthM:6,heightM:2.5}}},
+});
 let pending, calls=0, mode='delay';
 base44.entities={
  ProjectAssetExport:{filter:async()=>({items:records})},
  ProjectVersion:{filter:async()=>({items:[{id:'v1',published_fingerprint:'current'}]})},
- ProjectAnalysisCache:{filter:async(query,options)=>{
-  calls++; assert.deepEqual(query,{project_id:'p1',version_id:'v1'});
-  assert.deepEqual(options.fields,['engineering_publications']);
+};
+base44.functions.invoke=async(name,payload)=>{
+ if(name!=='readPublishedEngineering')return {data:{}};
+ assert.equal(payload.project_id,'p1');
+ assert.equal(payload.version_id,'v1');
+ const historical=payload.engineering_fingerprint==='saved';
+ if(!historical) {
+  calls++;
   if(mode==='delay')return new Promise((resolve,reject)=>{pending={resolve,reject}});
   if(mode==='error')throw Object.assign(new Error('unavailable'),{status:503});
-  return {items:[{engineering_publications:{saved:pub(),...(mode==='missing'?{}:{current:pub(mode==='changed'?6:5)})}}]};
- }},
+ }
+ const publication=historical?pub('saved'):mode==='missing'?null:pub('current',mode==='changed'?6:5);
+ return {data:{version:{id:'v1',published_fingerprint:'current'},publication,
+  status:publication?'published':'stale',acknowledgement:{durably_published:!!publication}}};
 };
 let api;function Host(){api=useDocumentWorkflowStatus({projectId:'p1',versionId:'v1'});return null}
 let tree;await act(async()=>{tree=Renderer.create(React.createElement(Host))});
 assert.equal(api.loading,true);const started=calls;
 await act(async()=>{api.retry();api.retry()});assert.equal(calls,started,'retry cannot discard pending source read');
-const card=Renderer.create(React.createElement(DocumentCard,{number:'1',label:'Technical Report',state:'verification_unavailable',verifying:api.loading,canAct:true,actLabel:'Retry verification',onAct:api.retry}));
+let card;await act(async()=>{card=Renderer.create(React.createElement(DocumentCard,{number:'1',label:'Technical Report',state:'verification_unavailable',verifying:api.loading,canAct:true,actLabel:'Retry verification',onAct:api.retry}))});
 assert.match(JSON.stringify(card.toJSON()),/Checking sources/);
 assert.doesNotMatch(JSON.stringify(card.toJSON()),/Retry verification/);
 await act(async()=>pending.reject(Object.assign(new Error('offline'),{status:503})));

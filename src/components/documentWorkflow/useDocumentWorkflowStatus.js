@@ -147,7 +147,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
             const savedFingerprints = asItems(exportPage)
               .filter((entry) => entry?.version_id === version.id)
               .map((entry) => entry?.source_fingerprints?.engineeringFingerprint);
-            const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints]);
+            const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints], { force: tick > 0 });
             if (!cancelled) setAnalysisCache(publications ? { engineering_publications: publications } : null);
           } catch (error) {
             if (!cancelled) {
