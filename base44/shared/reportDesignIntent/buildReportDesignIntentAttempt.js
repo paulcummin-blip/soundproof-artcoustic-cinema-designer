@@ -67,6 +67,7 @@ function blocked(code, status, error, reason = null) {
  * @param {string} input.projectId
  * @param {string} input.versionId
  * @param {Object} [input.user]
+ * @param {string|null} [input.writerAccountId] — account verified for the authenticated writer login
  * @param {string} [input.accountIdFallback] — the login's account, where the
  *   project itself states none
  * @param {boolean} [input.isMasterAdmin]
@@ -86,6 +87,7 @@ export async function buildReportDesignIntentAttempt({
   versionId = null,
   user = null,
   accountIdFallback = null,
+  writerAccountId,
   isMasterAdmin = false,
   now = null,
   evidenceReader = null,
@@ -184,7 +186,9 @@ export async function buildReportDesignIntentAttempt({
   const configRecord = (Array.isArray(configResult) ? configResult : (configResult?.items || []))[0] || null;
   const flag = resolveGptWriterFlag({
     config: configRecord?.[GPT_WRITER_FLAG_FIELD] || null,
-    accountId: project.account_id || accountIdFallback || null,
+    accountId: writerAccountId === undefined
+      ? (project.account_id || accountIdFallback || null)
+      : writerAccountId,
     email: user?.email || null,
     isMasterAdmin: isMasterAdmin === true,
   });

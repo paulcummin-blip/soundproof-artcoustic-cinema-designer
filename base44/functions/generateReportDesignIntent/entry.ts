@@ -137,7 +137,9 @@ export default async function(req) {
       projectId: project_id || null,
       versionId: version_id || null,
       user,
-      accountIdFallback: accessContext.user?.account_id || accessContext.account?.id || null,
+      // Writer eligibility belongs to the authenticated login; the project
+      // remains owned by the originating dealer for evidence and storage.
+      writerAccountId: accessContext.user?.account_id || accessContext.account?.id || null,
       isMasterAdmin: accessContext.isMasterAdmin === true,
       now: new Date().toISOString(),
       ...(skipQuestionIds.length > 0 ? { skipQuestionIds } : {}),

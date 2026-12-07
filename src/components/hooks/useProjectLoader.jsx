@@ -778,7 +778,7 @@ appState, // Pass appState directly for setters
       return;
     }
 
-    const trySaveNow = async () => {
+    const trySaveNow = async ({ captureCurrentIntent = false } = {}) => {
       if (!effectiveProjectId) return;
       if (isHydratingRef.current) return;
 
@@ -819,6 +819,10 @@ appState, // Pass appState directly for setters
         if (!saveScopeCurrent()) throw new Error("No matching hydrated design version is available to save.");
         const data = buildProjectData();
         const sig = computeSig(data);
+        // An explicit ADI flush can start before the render effect has queued
+        // this payload. Register the captured intent before awaiting the save;
+        // a later user edit still replaces it and keeps the queue dirty.
+        if (captureCurrentIntent) r.lastQueuedSig = sig;
 
         // If nothing really changed since last commit, clear dirty and stop
         if (sig === r.lastSavedSig) {
@@ -1245,7 +1249,7 @@ appState, // Pass appState directly for setters
       }
       // Flush existing user edits before taking the same one-writer lock.
       if (!alreadySaved) {
-        if (saveCompletedPlan) await planSaveDeadline("evaluated-design-save", () => autosaveAttemptRef.current?.run());
+        if (saveCompletedPlan) await planSaveDeadline("evaluated-design-save", () => autosaveAttemptRef.current?.run({ captureCurrentIntent: true }));
         else await autosaveAttemptRef.current?.run();
       }
       if (saveCompletedPlan && !alreadySaved && bucket.dirty) throw new Error(bucket.lastError || "The current design save did not complete; the completed plan is retained for Retry.");
