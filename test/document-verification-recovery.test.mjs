@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 register('./_mount-loader.mjs', import.meta.url);
 const {installBrowserGlobals}=await import('../src/test/mocks/browserGlobals.mjs');
 installBrowserGlobals();
+globalThis.document.documentElement ??= { dataset: {} };
 const {base44}=await import('../src/test/mocks/base44ClientMock.mjs');
 const React=await import('react');
 const {default:Renderer,act}=await import('react-test-renderer');
