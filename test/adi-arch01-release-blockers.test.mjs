@@ -32,6 +32,7 @@ import {
   authorityCompatibleReportSnapshot,
   applyCompatibilityStamp,
   classifyCompatibilityWrite,
+  verifyCompatibilityReadback,
 } from '../base44/shared/engineeringPublicationCompatibility.js';
 import {
   findPublication, retainPublications,
@@ -355,4 +356,89 @@ test('3i. reportFactsHydrated gates on identity, version name and settled price 
   assert.equal(reportFactsHydrated({ identityLoaded: false, designState: state, priceData: { priceMode: 'incVat' } }), false);
   assert.equal(reportFactsHydrated({ identityLoaded: true, designState: { ...state, name: 'Untitled Room' }, priceData: { priceMode: 'incVat' } }), false);
   assert.equal(reportFactsHydrated({ identityLoaded: true, designState: state, priceData: { priceMapLoading: true } }), false);
+});
+
+// ── Blocker 2 (release): rejected admission boundary + stale readback ───────
+// These cover the narrow correction on candidate 4264a2d2: the deterministic
+// compatibility classification must run BEFORE any shared admission or cache
+// creation, and a same-key compatibility write must read back the EXACT intended
+// stamp and report_snapshot — the old publication never proves a fresh write.
+
+test('2r. an authority_conflict classification is deterministic and refuses before any admission', () => {
+  // The pre-admission gate is pure: it depends only on existing + incoming and
+  // has no side effects. A rejected authority_conflict therefore reaches no
+  // shared admission and creates no pending save — the deterministic-purity
+  // property is what makes pre-admission gating safe.
+  const state = baseState();
+  const existing = stampedPublication(state);
+  existing.report_snapshot = { ...existing.report_snapshot, placedSpeakers: state.placedSpeakers };
+  const after = baseState();
+  after.placedSpeakers = state.placedSpeakers.map((s) => (
+    s.role === 'C' ? { ...s, position: { x: 2.3, y: 0.5, z: 1.4 } } : s
+  ));
+  const incoming = stampedPublication(after);
+  incoming.report_snapshot = { ...incoming.report_snapshot, placedSpeakers: after.placedSpeakers };
+  const cls = classifyCompatibilityWrite(existing, incoming);
+  assert.equal(cls.kind, 'authority_conflict');
+  // Re-classifying is stable and never mutates the inputs (no state left behind).
+  assert.equal(classifyCompatibilityWrite(existing, incoming).kind, 'authority_conflict');
+  assert.equal(existing.report_snapshot.placedSpeakers, state.placedSpeakers);
+  assert.equal(existing.provenance.bass_fingerprint, BASS);
+});
+
+test('2s. a compatibility write whose intended stamp did not persist is not verified (stale readback)', () => {
+  // The stored publication is found by the unchanged fingerprint, but its
+  // provenance is still the OLD unstamped value — the intended stamp never
+  // landed. verifyCompatibilityReadback must fail, so the handler reports
+  // PUBLICATION_UNVERIFIED instead of claiming the old entry proves the write.
+  const state = baseState();
+  const existing = stampedPublication(state);
+  existing.provenance = { bass_fingerprint: BASS }; // unstamped legacy
+  const after = baseState();
+  after.priceMode = 'exVat';
+  const incoming = stampedPublication(after);
+  const merged = applyCompatibilityStamp(existing, incoming);
+  const staleStored = { ...existing }; // stamp refresh did not persist
+  assert.equal(verifyCompatibilityReadback(merged, staleStored), false);
+});
+
+test('2t. a compatibility write whose intended report_snapshot did not persist is not verified', () => {
+  // The stamp persisted but the report_snapshot refresh (priceData/identity)
+  // did not — the stored snapshot is still the old one. Not durable.
+  const state = baseState();
+  const existing = stampedPublication(state);
+  existing.provenance = { bass_fingerprint: BASS };
+  const after = baseState();
+  after.priceMode = 'exVat';
+  after.clientName = 'Renamed Client';
+  const incoming = stampedPublication(after);
+  incoming.report_snapshot = { ...incoming.report_snapshot, priceData: { priceMode: 'exVat' }, report_project: { ...incoming.report_snapshot.report_project, client_name: 'Renamed Client' } };
+  const merged = applyCompatibilityStamp(existing, incoming);
+  const staleStored = { ...merged, report_snapshot: existing.report_snapshot };
+  assert.equal(verifyCompatibilityReadback(merged, staleStored), false);
+});
+
+test('2u. a fully persisted compatibility write verifies (positive control)', () => {
+  const state = baseState();
+  const existing = stampedPublication(state);
+  existing.provenance = { bass_fingerprint: BASS };
+  const after = baseState();
+  after.priceMode = 'exVat';
+  const incoming = stampedPublication(after);
+  const merged = applyCompatibilityStamp(existing, incoming);
+  const stored = JSON.parse(JSON.stringify(merged));
+  assert.equal(verifyCompatibilityReadback(merged, stored), true);
+});
+
+test('2v. the old publication never proves a fresh same-key write (stale readback is not durable)', () => {
+  // The standard audit would find the publication by fingerprint and pass, but
+  // the intended stamp differs from the stored stamp — verifyCompatibilityReadback
+  // is the guard that prevents the old entry being read as fresh truth.
+  const state = baseState();
+  const existing = stampedPublication(state);
+  const after = baseState();
+  after.priceMode = 'exVat';
+  const incoming = stampedPublication(after);
+  // Stored publication kept its OLD stamps (no refresh happened).
+  assert.equal(verifyCompatibilityReadback(incoming, existing), false);
 });

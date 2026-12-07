@@ -24,7 +24,7 @@ import {
   loadReportCalculationFingerprints,
 } from '../../shared/cacheRetentionAuthority.js';
 import { resolveBassEvidenceForPublication } from '../../shared/bassEvidencePublication.js';
-import { classifyCompatibilityWrite } from '../../shared/engineeringPublicationCompatibility.js';
+import { classifyCompatibilityWrite, verifyCompatibilityReadback } from '../../shared/engineeringPublicationCompatibility.js';
 import { authoriseSharedEngineeringRead } from '../../shared/sharedProjectAuthority.js';
 import { readSharePilotEnabled } from '../../shared/pilotShareFlag.js';
 import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEvidence.js';
@@ -228,11 +228,28 @@ export default async function(req) {
       const missing = contract.missing.length ? contract.missing : existingAudit.missing;
       return Response.json({ error:'PUBLICATION_CONTRACT_FAILED', missing, message:missing.join('; ') }, { status:422 });
     }
+    // ── ADI-ARCH-01 BLOCKER 2: PRE-ADMISSION COMPATIBILITY CLASSIFICATION ─
+    // The same-key compatibility classification is DETERMINISTIC and pure: it
+    // depends only on the existing and incoming publications. It MUST run before
+    // any shared admission or cache creation so a rejected authority_conflict
+    // never leaves a pending admitted save with no mutation. Computed once here
+    // and consumed by the existing-key write branch below.
+    const compatibility = existing ? classifyCompatibilityWrite(existing, incomingPublication) : { kind: 'none' };
+    if (compatibility.kind === 'authority_conflict') {
+      return Response.json({
+        error: 'PUBLICATION_CONTRACT_FAILED',
+        missing: ['report_snapshot authority-bound facts conflict with the immutable publication; a new engineering fingerprint is required for this change'],
+        message: 'The saved design changed in a way that requires a new engineering publication. Reopen the version and publish the settled assessment.',
+        acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: ['authority_conflict'] },
+      }, { status: 422 });
+    }
     // ── SHARE-02Q2: ADMISSION FOR COLLABORATOR PUBLICATION ─────────────────
     // Before any write (including cache creation), a collaborator must hold
     // current editing control (session + fence + live lease) on the controlled-
     // save version. The publication is admitted as a pending save so an
-    // interruption blocks editing until the outcome is verified.
+    // interruption blocks editing until the outcome is verified. Admission runs
+    // only after the deterministic compatibility classification has passed, so a
+    // rejected same-key write never creates a pending save.
     let admission: { saveId: string } | null = null;
     if (sharedAccess) {
       if (!cacheMatchesSharedIdentity(cacheRecord, project, version)) {
@@ -261,33 +278,21 @@ export default async function(req) {
     let publication = existing || incomingPublication;
     let created = false;
     // ── ADI-ARCH-01 BLOCKER 2: SAME-KEY COMPATIBILITY WRITE ───────────────
-    // When the engineering_fingerprint already exists, the publication is
-    // immutable in its acoustic authority. A bounded compatibility write may
-    // refresh ONLY provenance and report_snapshot (priceData, identity,
-    // roomElements/projector) on the existing entry, once, durably acknowledged.
-    // It never touches engineering_summary, parameter_index, published_at or the
-    // fingerprint. If the incoming report_snapshot's authority-bound facts
-    // (placedSpeakers / seatingPositions / subwooferInstances) differ from the
-    // existing publication's, the change is an acoustic change that requires a
-    // NEW engineering fingerprint — refuse here so immutable authority is never
-    // overwritten; the caller publishes the new fingerprint as a separate entry.
+    // Consume the pre-admission compatibility classification. A 'compatibility'
+    // result refreshes ONLY provenance and report_snapshot (priceData, identity,
+    // roomElements/projector) on the existing immutable entry, once, durably
+    // acknowledged. It never touches engineering_summary, parameter_index,
+    // published_at or the fingerprint. authority_conflict was already refused
+    // before admission above; a 'none' result leaves the existing publication
+    // untouched (idempotent). Previously issued artifacts read their own frozen
+    // snapshot, so amending this entry's report_snapshot never retroactively
+    // changes a report or proposal already generated from it.
     let compatibilityWrite = false;
-    if (existing) {
-      const compatibility = classifyCompatibilityWrite(existing, incomingPublication);
-      if (compatibility.kind === 'authority_conflict') {
-        return Response.json({
-          error: 'PUBLICATION_CONTRACT_FAILED',
-          missing: ['report_snapshot authority-bound facts conflict with the immutable publication; a new engineering fingerprint is required for this change'],
-          message: 'The saved design changed in a way that requires a new engineering publication. Reopen the version and publish the settled assessment.',
-          acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: ['authority_conflict'] },
-        }, { status: 422 });
-      }
-      if (compatibility.kind === 'compatibility') {
-        publication = compatibility.publication;
-        compatibilityWrite = true;
-      } else {
-        publication = existing;
-      }
+    if (existing && compatibility.kind === 'compatibility') {
+      publication = compatibility.publication;
+      compatibilityWrite = true;
+    } else if (existing) {
+      publication = existing;
     }
 
     // ── ATOMICITY: Pointer-first write order ──────────────────────────
@@ -437,7 +442,36 @@ export default async function(req) {
       bassAuthorityAvailable: Object.keys(cacheRecord?.completed_by_fingerprint || {}).length > 0,
     });
 
-    const durablyPublished = audit.durablyPublished === true && storedVersion?.published_fingerprint === fingerprint && !!storedVersion?.published_at;
+    // ADI-ARCH-01 BLOCKER 2: a same-key compatibility write must read back the
+    // EXACT intended provenance stamp and the intended report_snapshot. Finding
+    // the publication by the (unchanged) fingerprint is not enough — the old
+    // publication can satisfy the standard audit while the intended stamp or
+    // report refresh never persisted. A failed compatibility readback is an
+    // uncertain write: it is never reported durable, and a shared admitted save
+    // is left pending for recovery rather than settled on the old entry.
+    let compatibilityReadbackOk = true;
+    if (compatibilityWrite) {
+      compatibilityReadbackOk = verifyCompatibilityReadback(publication, storedPublication);
+    }
+    const durablyPublished = audit.durablyPublished === true
+      && storedVersion?.published_fingerprint === fingerprint
+      && !!storedVersion?.published_at
+      && compatibilityReadbackOk;
+
+    // Non-shared compatibility write whose intended stamp/report refresh did not
+    // persist: an uncertain write. Never claim the old publication proves a fresh
+    // same-key write. Report the blocker; the existing immutable entry is
+    // unchanged and the caller retries.
+    if (compatibilityWrite && !compatibilityReadbackOk && !admission) {
+      return Response.json({
+        error: 'PUBLICATION_UNVERIFIED',
+        message: 'The compatibility write could not be verified as stored. The existing publication is unchanged; retry the publish.',
+        acknowledgement: {
+          status: audit.status, durably_published: false, complete: audit.complete === true,
+          fingerprint_matches: audit.fingerprintMatches === true, missing: audit.missing, publication_key: fingerprint,
+        },
+      }, { status: 409 });
+    }
     // SHARE-02Q2: settle the admitted publication only from verified fresh reads.
     // Unverified evidence leaves the save pending and is never reported current.
     let editingSettled: boolean | null = null;

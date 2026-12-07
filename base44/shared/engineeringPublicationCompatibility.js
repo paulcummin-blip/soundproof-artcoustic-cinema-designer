@@ -146,3 +146,38 @@ export function classifyCompatibilityWrite(existing, incoming) {
   if (!merged) return { kind: 'authority_conflict' };
   return { kind: 'compatibility', publication: merged };
 }
+
+/**
+ * Verify a same-key compatibility write read back the EXACT intended stamp and
+ * the intended report_snapshot. Finding the publication by the (unchanged)
+ * fingerprint is not sufficient: the old publication can satisfy the standard
+ * completeness audit while the intended provenance stamp or report-facts refresh
+ * never persisted. A false result is an uncertain write — the caller must never
+ * report durable on the strength of the old entry, and a shared admitted save is
+ * left pending for recovery rather than settled.
+ *
+ * The existing immutable publication identity (engineering_fingerprint,
+ * published_at, engineering_summary, parameter_index) is preserved by the
+ * compatibility write, so previously issued artifacts that already captured
+ * their own frozen snapshot keep their frozen authority unchanged; this
+ * verification only guards that the intended compatible metadata refresh
+ * landed on the existing entry.
+ *
+ * Pure: no I/O. Used by publishEngineering's fresh-readback acknowledgement.
+ */
+export function verifyCompatibilityReadback(intended, stored) {
+  if (!intended || !stored) return false;
+  const intendedProvenance = intended.provenance || null;
+  if (!intendedProvenance) return false;
+  const storedProvenance = stored.provenance || null;
+  // Exact intended stamp readback.
+  if (storedProvenance?.engineering_inputs_fingerprint !== intendedProvenance.engineering_inputs_fingerprint) return false;
+  if (storedProvenance?.report_facts_fingerprint !== intendedProvenance.report_facts_fingerprint) return false;
+  // Appropriate verification of the intended report snapshot: the refreshed
+  // report_snapshot (priceData, identity, roomElements/projector) must have
+  // persisted exactly. Authority-bound facts were already guaranteed identical
+  // by the compatibility classification; this catches a metadata refresh that
+  // silently did not land.
+  if (!sameJson(stored.report_snapshot, intended.report_snapshot)) return false;
+  return true;
+}
