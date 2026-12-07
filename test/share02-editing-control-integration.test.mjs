@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
+import { saveCompletedPlan } from '../src/components/room/bass/optimiserPlan/completedPlanSave.js';
+import { deriveNoChangeReceipt, stampCompletion } from '../src/components/room/bass/optimiserPlan/adiCompletion.js';
 
 // ── Mock entity store ──────────────────────────────────────────────────────
 // A lightweight in-memory store that mimics the Base44 service-role entity API:
@@ -418,6 +420,89 @@ async function run() {
     assert.equal(body.projects[0].id, PAIR.projectId);
     console.log('  TEST 11 PASSED: existing list still works');
   }
+
+  await test("canonical ADI saves once through the shared gateway and is restricted by the grant", async () => {
+    const entities = createStore();
+    await setupStore(entities);
+    await createGrant(entities);
+    const ids = { projectId: PAIR.projectId, versionId: PAIR.versionId };
+    const recipient = PAIR.recipient.user;
+    const call = (body, userId = recipient) => handlePilot(
+      makeRequest({ project_id: ids.projectId, ...body }),
+      { enabled: true, sharedEditingEnabled: true, authenticate: async () => makeSession(userId), service: () => entities },
+    );
+    const read = async () => {
+      const response = await call({ action: "read_shared" });
+      assert.equal(response.status, 200);
+      return await response.json();
+    };
+    const session = "adi-test-session";
+    const acquire = await call({ action: "acquire", session });
+    assert.equal(acquire.status, 200);
+    const { fence } = await acquire.json();
+    const plan = stampCompletion({
+      ...ids, terminalOutcome: "no_useful_improvement", recordKind: "run_evidence",
+      designFingerprint: "current-design", resultFingerprint: "current-result",
+      run: { runId: "shared-adi", startedAt: "2026-12-07T10:00:00Z" },
+    }, { outcome: "no_useful_improvement" });
+    let before;
+    let writes = 0;
+    let writeBytes;
+    let readBytes;
+    const size = data => Buffer.byteLength(JSON.stringify(data));
+    const args = {
+      ...ids, plan, current: () => true,
+      readVersion: async () => {
+        const evidence = await read();
+        readBytes = size(evidence);
+        before = evidence.version;
+        return before;
+      },
+      writePlan: async optimiser_plan => {
+        writes++;
+        const body = {
+          action: "save", project_id: ids.projectId, session, fence, save_id: "adi-canonical",
+          revision: before.updated_date,
+          changes: { design_state: { ...before.design_state, optimiser_plan } },
+        };
+        writeBytes = size(body);
+        const saved = await call(body);
+        assert.equal(saved.status, 200, JSON.stringify(await saved.json()));
+      },
+    };
+    await saveCompletedPlan(args);
+    assert.equal((await saveCompletedPlan(args)).reused, true);
+    assert.equal(writes, 1);
+    const release = await call({ action: "release", session, fence });
+    assert.equal(release.status, 200);
+    const { version: reopened } = await read();
+    assert.equal(reopened.account_id, PAIR.owner.account);
+    const { optimiser_plan, _sharedEditBy, _sharedEditAt, _sharedEditOperationId, ...state } = reopened.design_state;
+    assert.deepEqual(state.subwooferInstances, []);
+    assert.equal(state.splConfig?.bassAdiReceipt, undefined);
+    assert.equal(deriveNoChangeReceipt(optimiser_plan, ids).status, "no-changes");
+    assert.deepEqual(optimiser_plan, plan);
+    assert.equal((await call({ action: "read_shared" }, "outside-account")).status, 403);
+    console.log("Shared fixture JSON bytes", { canonicalResult: size(plan), version: size(reopened), write: writeBytes, read: readBytes });
+
+    const secondSession = "adi-expiring-session";
+    const second = await call({ action: "acquire", session: secondSession });
+    assert.equal(second.status, 200);
+    const expiredFence = (await second.json()).fence;
+    const grant = [...entities._stores.grant.rows.values()][0];
+    grant.holder.expires_at = new Date(Date.now() - 1000).toISOString();
+    const deniedBody = {
+      action: "save", session: secondSession, fence: expiredFence, save_id: "adi-denied",
+      revision: reopened.updated_date,
+      changes: { design_state: { ...reopened.design_state, optimiser_plan: null } },
+    };
+    assert.equal((await call(deniedBody)).status, 403);
+    assert.equal((await call({ action: "revoke" }, PAIR.owner.user)).status, 200);
+    assert.equal((await call(deniedBody)).status, 403);
+    assert.equal((await call({ action: "read_shared" })).status, 403);
+    const final = entities._stores.version.rows.get(ids.versionId);
+    assert.deepEqual(final.design_state.optimiser_plan, plan);
+  });
 
   console.log(`\n${passed}/${passed + failed} tests passed`);
   if (failed > 0) process.exit(1);
