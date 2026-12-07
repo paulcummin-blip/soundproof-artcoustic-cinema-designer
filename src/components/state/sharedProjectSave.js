@@ -14,9 +14,15 @@ import { observeSaveEvidence } from './saveReliabilityEvidence.js';
 // fencing internally.
 
 import { base44 } from "@/api/base44Client";
+import { markEngineeringPublicationIntent } from "@/components/engineering/engineeringPublicationIntentStore";
+import { stableStringify } from "@/components/proposal/engineeringAuthority/engineeringFingerprint";
 import { isPilotProject, isSharedProject, rememberSharedSaveRevision } from "@/components/state/sharedProjectStore";
 import { invalidateProjectRead } from "@/components/state/projectReadCache";
 import { getEditingControlState, saveSharedProject, formatSaveError, getEditingControlMessage } from "@/components/state/editingControlStore";
+
+// Compare the JSON actually sent to storage (same rule as conditionalDesignSave).
+const wireCopy = (value) => JSON.parse(JSON.stringify(value ?? null));
+const designStatesEqual = (a, b) => stableStringify(wireCopy(a)) === stableStringify(wireCopy(b));
 
 /**
  * Human-readable message for why a save is blocked. Uses the current editing
@@ -94,6 +100,10 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
     rememberSharedSaveRevision(projectId, baseline?.version?.id, result.revision);
     invalidateProjectRead(projectId, baseline?.version?.id);
     observeSaveEvidence(baseline, "acknowledged");
+    // ADI-ARCH-01 Gate 1: an acknowledged save of a CHANGED design is a genuine reason to republish.
+    if (!designStatesEqual(baseline?.version?.design_state, designState)) {
+      markEngineeringPublicationIntent(projectId, baseline?.version?.id, "design-saved");
+    }
     // Update the baseline locally so subsequent saves don't conflict.
     if (baseline?.version) {
       baseline.version = { ...baseline.version, design_state: designState, updated_date: result.revision ?? null };

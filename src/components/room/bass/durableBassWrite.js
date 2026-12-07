@@ -1,4 +1,5 @@
 import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError } from './persistenceOutcome.js';
+import { markEngineeringPublicationIntent } from '../../engineering/engineeringPublicationIntentStore.js';
 import { buildPersistedBassAuthority, isAuthoritativeBassContract } from './completedBassResultPersistence';
 
 const fields = ['id', 'project_id', 'version_id', 'account_id', 'status', 'current_fingerprint',
@@ -74,5 +75,7 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
       ? 'Conflicting completed bass records exist for the same fingerprint. No current authority was accepted.'
       : 'Bass save could not be verified by durable readback' + (writeError ? ': ' + writeError.message : '.'), writeError);
   }
+  // ADI-ARCH-01 Gate 1: a bass result that was actually written is a genuine reason to republish.
+  markEngineeringPublicationIntent(query.project_id, query.version_id, 'bass-result-saved');
   return { row: verified, disposition: writeError ? 'reconciled-after-uncertain-write' : 'verified-readback', fingerprint: fp };
 }

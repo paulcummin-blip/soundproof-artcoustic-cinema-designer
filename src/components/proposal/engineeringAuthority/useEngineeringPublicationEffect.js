@@ -73,8 +73,15 @@ import {
   PUBLICATION_ATTEMPT,
   recordPublicationAttempt,
   recordPublicationAttemptGuarded,
+  readPublicationAttempt,
   usePublicationAttempt,
 } from '@/components/engineering/publicationAcknowledgementStore';
+import {
+  markEngineeringPublicationIntent,
+  readEngineeringPublicationIntent,
+  clearEngineeringPublicationIntent,
+} from '@/components/engineering/engineeringPublicationIntentStore';
+import { decideAutoPublication } from '@/components/engineering/autoPublicationDecision';
 
 const PUBLISH_DEBOUNCE_MS = 2000;
 
@@ -259,6 +266,7 @@ export function useEngineeringPublicationEffect({
     debounceTimerRef.current = setTimeout(async () => {
       started = true;
       debounceTimerRef.current = null;
+      const startedAt = Date.now();
       try {
         // A verified existing publication short-circuits every save-oriented
         // read. The regular reader and this check use the same authorised call.
@@ -269,6 +277,7 @@ export function useEngineeringPublicationEffect({
         const current = currentEngineeringPublication(saved, { projectId, versionId, engineeringFingerprint, bassFingerprint });
         if (current && !isLegacyP17Publication(current)) {
           lastPublishedFingerprintRef.current = publicationKey;
+          clearEngineeringPublicationIntent(projectId, versionId, startedAt);
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: engineeringFingerprint,
@@ -279,6 +288,29 @@ export function useEngineeringPublicationEffect({
           return;
         }
         if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
+        // ADI-ARCH-01 Gate 1: a verified prior durable publication is never
+        // replaced by a passive reopen, editing acquisition, read retry or
+        // derived-state drift. Only a genuine saved change, an explicit request,
+        // a first/unverified publication or an uncertain write may publish.
+        const decision = decideAutoPublication({
+          saved, projectId, versionId, engineeringFingerprint,
+          intent: readEngineeringPublicationIntent(projectId, versionId),
+          lastAttempt: readPublicationAttempt(projectId, versionId),
+          isLegacy: isLegacyP17Publication,
+        });
+        if (!decision.publish) {
+          if (cancelled) return;
+          recordPublicationAttempt(projectId, versionId, {
+            status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
+            fingerprint: decision.prior.engineering_fingerprint,
+            publishedAt: saved?.version?.published_at || decision.prior.published_at || null,
+            message: 'Saved engineering authority verified. The saved design is unchanged, so nothing was republished.',
+            gates: preflight.gates,
+            assessmentComplete: preflight.assessmentComplete,
+            publisherRegistered: true,
+          });
+          return;
+        }
         // Bass authority writes are coalesced for 3s; this publication debounce
         // is 2s. Settle the existing version-scoped write first, then verify its
         // read-back identity. Never send a premature/conflicting publication.
@@ -398,6 +430,7 @@ export function useEngineeringPublicationEffect({
         const acknowledgement = body.acknowledgement || null;
         if (acknowledgement?.durably_published === true) {
           refreshEngineeringPublicationReaders(projectId, versionId);
+          clearEngineeringPublicationIntent(projectId, versionId, startedAt);
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
@@ -465,7 +498,10 @@ export function useEngineeringPublicationEffect({
   // Current Assessment"). It only clears the session idempotency guard and asks
   // this effect to run again — it publishes nothing itself, and adds no second
   // path to publishEngineering.
-  const publish = useCallback(() => {
+  // `publish({ passive: true })` is the automatic request from the bass band:
+  // it asks the gate, and never counts as a reason to publish. Every other call
+  // (a click, Retry save, the legacy-P17 migration) is an explicit request.
+  const publish = useCallback((request) => {
     // The same preflight as auto-publication: a manual click must explain a
     // refused assessment immediately, never bypass it or silently do nothing.
     if (!preflight.ready) {
@@ -482,6 +518,7 @@ export function useEngineeringPublicationEffect({
       message: 'Publishing the current assessment.', gates: preflight.gates,
       assessmentComplete: preflight.assessmentComplete,
     });
+    if (request?.passive !== true) markEngineeringPublicationIntent(projectId, versionId, 'explicit-publish');
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
   }, [projectId, versionId, engineeringFingerprint, preflightKey]);

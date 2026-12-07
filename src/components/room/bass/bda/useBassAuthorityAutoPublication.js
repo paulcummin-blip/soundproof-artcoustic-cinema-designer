@@ -71,7 +71,8 @@ export default function useBassAuthorityAutoPublication({
         return;
       }
       requestedRef.current.add(identity);
-      publish();
+      // Automatic request: the publication gate decides; it is not an explicit publish.
+      publish({ passive: true });
     });
   }, [projectId, versionId, stateCode, resultFingerprint]);
 
