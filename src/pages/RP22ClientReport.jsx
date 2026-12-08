@@ -30,6 +30,10 @@ import ReportTypographyStyles from "@/components/report/typography/ReportTypogra
 import { useClientReportPdfExport } from "@/components/report/client/useClientReportPdfExport";
 import ReportExportProgressPanel from "@/components/report/client/ReportExportProgressPanel";
 import useAutoDesignIntent, { AUTO_INTENT } from "@/components/report/projectReport/useAutoDesignIntent";
+import {
+  NARRATIVE_NOT_ENABLED_STATUS,
+  isNarrativeNotEnabledReason,
+} from "@/components/report/projectReport/optionalNarrativeAuthority";
 import { useDesignContextReview } from "@/components/adi/designContext/useDesignContextReview";
 import useAutoStoreSpeakerDesign from "@/components/report/speakerDesign/useAutoStoreSpeakerDesign";
 import ReportLoadingOverlay from "@/components/report/ReportLoadingOverlay";
@@ -653,6 +657,12 @@ function GenerateClientReport({ reportIntent, onStored }) {
     onBeforeGenerate: onBeforeGenerateCallback,
     forceRegenerate: reportIntent.regenerateIntent,
   });
+  // The Astra narrative is optional when the writer is simply not enabled for this
+  // login: nothing was attempted, and the report's own deterministic summary stands.
+  // Every other refusal or failure keeps blocking the report as before.
+  const narrativeNotEnabled = autoIntentStatus === AUTO_INTENT.FAILED
+    && isNarrativeNotEnabledReason(autoIntentReason);
+  const summaryIntentStatus = narrativeNotEnabled ? NARRATIVE_NOT_ENABLED_STATUS : autoIntentStatus;
 
   // The page CONTENT is assembled by the report's own composition hook; the
   // composition authority (projectReportRegistry) owns the document — the section
@@ -697,7 +707,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     appState: effectiveAppState,
     projectId,
     versionId: authority.versionId || null,
-    autoIntentStatus,
+    autoIntentStatus: summaryIntentStatus,
     autoIntentReason,
     onRetryAutoIntent: retryAutoIntent,
     onReturnToProject: () => navigate(`/RoomDesigner?projectId=${projectId}`),
@@ -860,11 +870,11 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // ADI failure only counts when the assessment itself is ready (so the report
   // genuinely reached ADI) and there is no already-accepted saved narrative
   // (a saved complete report reuses its narrative and never shows this error).
-  const adiFailed = autoIntentStatus === AUTO_INTENT.FAILED && reportReady && (!savedNarrativeAccepted || reportIntent.regenerateIntent);
+  const adiFailed = autoIntentStatus === AUTO_INTENT.FAILED && !narrativeNotEnabled && reportReady && (!savedNarrativeAccepted || reportIntent.regenerateIntent);
   // The report is fully ready to display once engineering/pages are ready AND
   // the ADI narrative is accepted — either just generated or reused from the
   // saved snapshot.
-  const reportFullyReady = reportReady && !adiRunning && (reportIntent.regenerateIntent ? autoIntentVerified : (savedNarrativeAccepted || autoIntentVerified));
+  const reportFullyReady = reportReady && !adiRunning && (narrativeNotEnabled || (reportIntent.regenerateIntent ? autoIntentVerified : (savedNarrativeAccepted || autoIntentVerified)));
   // Every export entry point must wait for both the narrative and drawings.
   // Downloads are handled by StoredTechnicalReport only after durable storage.
 

@@ -39,6 +39,8 @@ import EditDesignIntentControl from '@/components/report/projectReport/EditDesig
 import { useEditDesignIntent } from '@/components/report/projectReport/useEditDesignIntent';
 import { groupSeatsIntoRows } from '@/components/report/client/seatRowGrouping';
 import { AUTO_INTENT } from '@/components/report/projectReport/useAutoDesignIntent';
+import NarrativeNotEnabledNotice from '@/components/report/projectReport/NarrativeNotEnabledNotice';
+import { NARRATIVE_NOT_ENABLED_STATUS } from '@/components/report/projectReport/optionalNarrativeAuthority';
 import {
   displayFactLabel,
   displayPhrase,
@@ -252,6 +254,12 @@ export default function ProjectReportDesignSummary({
             ) : null}
           />
         </div>
+      )}
+
+      {/* The writer is not enabled for this login: nothing was attempted, the report's
+          own deterministic summary stands, and the designer is told. Screen only. */}
+      {!print && autoIntentStatus === NARRATIVE_NOT_ENABLED_STATUS && (
+        <NarrativeNotEnabledNotice onRetry={onRetryAutoIntent} />
       )}
 
       {/* A failed generation is never shown as a finished summary: the deterministic
