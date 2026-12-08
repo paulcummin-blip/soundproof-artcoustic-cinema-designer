@@ -52,7 +52,11 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
     return saved;
   };
   let claim = await readClaim();
-  const existing = await readback();
+  // STEP-5: a put with no claim is the first write for this operation, and its file is
+  // the one this operation's receipt just stored, so no record can carry it yet. The
+  // atomic claim below is what prevents a duplicate. A status check, or any operation
+  // that already holds a claim, still looks for the record first.
+  const existing = claim || body.action === 'report_record_status' ? await readback() : null;
   if (existing) return claim && claim.state !== 'stored' ? markStored(existing) : existing;
   if (body.action === 'report_record_status') return { state: claim?.state === 'stored' ? 'unknown' : claim?.state || 'ready' };
   if (!claim) {
@@ -66,8 +70,9 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
     'report_record.identity_hash': identityHash, 'report_record.state': { $in: ['ready', 'refused'] },
   }, { $set: { 'report_record.state': 'writing', 'report_record.started_at': now(), 'report_record.failure_code': null } });
   if (acquired.updated !== 1) return await readback() || { state: (await readClaim())?.state || 'unknown' };
+  let created = null;
   try {
-    await caller.entities.ProjectAssetExport.create(row);
+    created = await caller.entities.ProjectAssetExport.create(row);
   } catch (error) {
     // A committed write can lose its acknowledgement. Read before deciding.
     const existing = await readback();
@@ -78,6 +83,11 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
       'report_record.failure_code': state === 'refused' ? 'RECORD_REFUSED' : 'RECORD_OUTCOME_UNKNOWN',
     } });
     return { state };
+  }
+  // STEP-5: the record the create returned, when it is exactly the intended row, is the
+  // acknowledgement; only an absent or different response is read back.
+  if (created?.id && fields.every(key => stable(created[key]) === stable(row[key]))) {
+    return markStored({ state: 'stored', asset_id: created.id, record: created });
   }
   const saved = await readback();
   if (!saved) return { state: 'unknown' };

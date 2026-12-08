@@ -155,12 +155,15 @@ export function resolveWorkflowStepState({
   if (isGenerating) {
     return { state: WORKFLOW_STATE.GENERATING };
   }
-  if (generationError) {
-    return { state: WORKFLOW_STATE.FAILED, reason: generationError };
-  }
+  // STEP-5: a stored export that matches the current design IS the issued document. An
+  // earlier attempt's error never turns it into Failed; the error is shown only while no
+  // matching stored document exists.
   const match = findMatchingExport(exports, versionId, documentType, engineeringFingerprint);
   if (match) {
     return { state: WORKFLOW_STATE.READY, record: match };
+  }
+  if (generationError) {
+    return { state: WORKFLOW_STATE.FAILED, reason: generationError };
   }
   const anyExport = findAnyExport(exports, versionId, documentType);
   if (anyExport) {

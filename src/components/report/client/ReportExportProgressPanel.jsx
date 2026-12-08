@@ -76,7 +76,9 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
       ? 'Your Technical Report has been saved to Documents & Assets.'
       : storagePending
         ? 'The PDF upload or record save is still being confirmed. Retry storage checks the same operation without creating a duplicate.'
-        : 'Sound Proof is assembling your engineering analysis, diagrams and system details into a complete report.';
+        : progress?.stage === 'upload'
+          ? 'Saving the PDF to Documents & Assets. A large report can take a minute or more: keep this page open. If it stops, Retry storage resumes without creating a duplicate.'
+          : 'Sound Proof is assembling your engineering analysis, diagrams and system details into a complete report.';
 
   return (
     <div

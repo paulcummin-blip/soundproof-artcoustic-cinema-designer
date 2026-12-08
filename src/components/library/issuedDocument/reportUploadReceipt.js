@@ -27,12 +27,17 @@ export function reportUploadReceiptApi({ invoke, entry, update }) {
     }
   };
   const recordState = async (action, row) => {
-    let receipt = await call({ action: 'report_upload_status', operation_id });
-    if (receipt.state !== 'stored' && entry.fileUri) {
-      receipt = await call({ action: 'report_upload_recover', operation_id,
-        file_uri: entry.fileUri, sha256: entry.uploadSha256, size: entry.uploadSize });
+    // STEP-5: this attempt's own upload already returned a stored receipt matching the PDF,
+    // so asking for it again adds nothing; the server still refuses a record whose file is
+    // not that stored receipt. A retry, reload or recovered reference re-reads the receipt.
+    if (!(entry.uploadReceiptConfirmed && entry.fileUri)) {
+      let receipt = await call({ action: 'report_upload_status', operation_id });
+      if (receipt.state !== 'stored' && entry.fileUri) {
+        receipt = await call({ action: 'report_upload_recover', operation_id,
+          file_uri: entry.fileUri, sha256: entry.uploadSha256, size: entry.uploadSize });
+      }
+      assertUploadReceipt(receipt, entry);
     }
-    assertUploadReceipt(receipt, entry);
     return call({ action, operation_id, row });
   };
   const recordMessage = state => state === 'writing'
@@ -55,7 +60,11 @@ export function reportUploadReceiptApi({ invoke, entry, update }) {
     } : {}),
     async reconcileUpload() {
       await rememberHash();
-      let receipt = await call({ action: 'report_upload_status', operation_id });
+      // STEP-5: an attempt that never started an upload has no earlier receipt to reconcile;
+      // prepare is idempotent and returns any existing receipt for the same PDF.
+      let receipt = entry.uploadStarted || entry.fileUri
+        ? await call({ action: 'report_upload_status', operation_id })
+        : { state: 'unprepared' };
       if (receipt?.state === 'unprepared') {
         receipt = await call({ action: 'report_upload_prepare', operation_id, sha256: entry.uploadSha256, size: entry.uploadSize });
       }
@@ -79,7 +88,9 @@ export function reportUploadReceiptApi({ invoke, entry, update }) {
         update({ fileUri: receipt.file_uri });
         throw new Error('The PDF is stored, but its receipt could not be saved. Its file reference is retained. Retry storage to verify and recover this same file.');
       }
-      return assertUploadReceipt(receipt, entry);
+      const confirmed = assertUploadReceipt(receipt, entry);
+      entry.uploadReceiptConfirmed = true;
+      return confirmed;
     },
   };
 }

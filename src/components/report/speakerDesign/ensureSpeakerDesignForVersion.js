@@ -170,7 +170,13 @@ async function runEnsureSpeakerDesign({
     let project = null;
     let version = null;
 
-    if (isSharedProject(projectId)) {
+    // STEP-5: the saved project and version are read only for what the caller did not
+    // supply: the schedule itself, or the names the filename is built from. An owner and a
+    // collaborator both skip the read when the export already carries them; the owning
+    // account is resolved once, from the ownership authority, when the PDF is captured.
+    const needsRecords = !Array.isArray(groups) || groups.length === 0
+      || !projectName || !versionName || versionNumber == null;
+    if (needsRecords && isSharedProject(projectId)) {
       ({ project, version } = await readSharedDocumentDesign(projectId, versionId));
     }
 
@@ -208,7 +214,7 @@ async function runEnsureSpeakerDesign({
 
     // 4. Resolve identity fields from the saved records when the caller did not
     //    supply them, so the filename and ownership match the Project Report.
-    if (!project || !version) {
+    if (needsRecords && (!project || !version)) {
       const [projectPage, versionPage] = await Promise.all([
         base44.entities.Project.filter({ id: projectId }),
         base44.entities.ProjectVersion.filter({ id: versionId }),

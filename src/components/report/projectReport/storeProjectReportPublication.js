@@ -1,4 +1,3 @@
-import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { boundedExportRead } from '@/components/library/issuedDocument/issuedExportDurability';
 /**
  * storeProjectReportPublication.js
@@ -185,12 +184,10 @@ export async function storeProjectReportPublication({
     try { return { key: task.key, ...(await task.run()) }; }
     catch (error) { return { key: task.key, ok: false, error: describeError(error) }; }
   };
-  const results = [];
-  if (isSharedProject(projectId)) {
-    for (const task of tasks) results.push(await store(task));
-  } else {
-    results.push(...await Promise.all(tasks.map(store)));
-  }
+  // STEP-5: owner and authorised collaborator follow the same workflow. A shared project's
+  // issued-document records no longer take the single admitted pending operation, so the
+  // two documents are independent and are stored together, as they always were for an owner.
+  const results = await Promise.all(tasks.map(store));
 
   const stored = results.filter((r) => r.ok).map((r) => r.key);
   const pending = results.filter((r) => !r.ok && r.pending).map((r) => ({ key: r.key, error: r.error, code: r.code || null }));

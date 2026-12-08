@@ -66,6 +66,7 @@ export function createCaptureTelemetry() {
   let assemblyMs = null;
   let _uploadStart = null;
   let uploadMs = null;
+  let uploadBytes = null;
   let _verifyStart = null;
   let verifyMs = null;
 
@@ -81,7 +82,7 @@ export function createCaptureTelemetry() {
     endAssembly() {
       if (_assemblyStart !== null) { assemblyMs = Math.round(nowFn() - _assemblyStart); _assemblyStart = null; }
     },
-    beginUpload() { _uploadStart = nowFn(); },
+    beginUpload(bytes = null) { _uploadStart = nowFn(); if (Number.isFinite(bytes)) uploadBytes = bytes; },
     endUpload() {
       if (_uploadStart !== null) { uploadMs = Math.round(nowFn() - _uploadStart); _uploadStart = null; }
     },
@@ -104,6 +105,7 @@ export function createCaptureTelemetry() {
         capture_slowest: slowest,
         assembly_ms: assemblyMs,
         upload_ms: uploadMs,
+        upload_bytes: uploadBytes,
         verify_ms: verifyMs,
         ...extra,
       };

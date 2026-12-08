@@ -77,13 +77,17 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
       entry.uploadOperation = null;
     } else throw new Error('Upload outcome remains uncertain. No second upload was started.');
   }
+  // STEP-5: true only when THIS attempt's own upload returned an acknowledged storage
+  // reference (and, for a receipt upload, a stored receipt matching the PDF's digest and
+  // size). A reference recovered or reloaded after an uncertain outcome is never marked.
+  let uploadAcknowledged = false;
   if (!entry.fileUri) {
     if (!api.reconcileUpload && entry.uploadStarted && !entry.uploadOperation) throw new Error('The previous upload has no confirmed file path after reload. Its outcome must be reconciled before another upload.');
     if (!entry.blob) throw new Error('The captured PDF is unavailable. No new export was started.');
     progress('upload', 'Uploading PDF to private storage…');
     entry.uploadStarted = true;
     update({ uploadStarted: true });
-    telemetry?.beginUpload();
+    telemetry?.beginUpload(entry.blob.size);
     let uploaded;
     try {
       uploaded = await awaitExportOperation(entry, 'uploadOperation', async () => {
@@ -93,6 +97,7 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
         update({ fileUri: entry.fileUri });
         return result;
       }, timeoutMs * 2);
+      uploadAcknowledged = true;
     } catch (error) {
       // The wait expiring is not an upload failure. Ask the durable receipt of
       // the SAME operation; only a confirmed 'stored' receipt resumes. Anything
@@ -125,16 +130,24 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
     if (rows.length && !matchesIssuedRow(rows[0], expected)) throw new Error('The saved PDF record does not match this report/version. No replacement was created.');
     return rows[0] || null;
   };
-  const existing = await read(); // A failed read is NEVER permission to write.
-  progress('verify_file', 'Verifying the stored PDF…');
-  telemetry?.beginVerify();
-  await boundedExportRead(() => verifyFile(entry.fileUri, entry.blob), 'Stored PDF', timeoutMs);
-  telemetry?.endVerify();
+  // STEP-5: a PDF this attempt has just uploaded has a storage reference no record can
+  // yet carry, and its bytes were acknowledged (for a receipt upload, hashed by the
+  // server before storage). Searching for an existing record and downloading the file
+  // back to compare it prove nothing new, so a fresh acknowledged attempt goes straight
+  // to creating its record. Every retry, reload or recovered reference keeps both checks.
+  const freshAcknowledged = uploadAcknowledged && !entry.recordStarted;
+  const existing = freshAcknowledged ? null : await read(); // A failed read is NEVER permission to write.
+  if (!freshAcknowledged) {
+    progress('verify_file', 'Verifying the stored PDF…');
+    telemetry?.beginVerify();
+    await boundedExportRead(() => verifyFile(entry.fileUri, entry.blob), 'Stored PDF', timeoutMs);
+    telemetry?.endVerify();
+  }
   if (existing) {
     progress('complete', 'PDF and asset record verified.');
     return existing;
   }
-  if (api.reconcileRecord) {
+  if (api.reconcileRecord && !freshAcknowledged) {
     const result = await boundedExportRead(() => api.reconcileRecord(expected), 'Document save receipt', timeoutMs);
     if (result.state === 'stored') {
       const recovered = await read();
@@ -153,8 +166,9 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
   entry.recordStarted = true;
   update({ recordStarted: true });
   progress('record', 'Saving the Documents & Assets record…');
+  let created;
   try {
-    await awaitExportOperation(entry, 'recordOperation', () => api.create(expected), timeoutMs);
+    created = await awaitExportOperation(entry, 'recordOperation', () => api.create(expected), timeoutMs);
   } catch (error) {
     // Create can commit even when its acknowledgement is lost.
     const reconciled = await read();
@@ -165,6 +179,13 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
       entry.recordOperation = null; entry.recordStarted = false; update({ recordStarted: false });
     }
     throw error;
+  }
+  // STEP-5: the record the save returned, when it is exactly the intended one, is the
+  // acknowledgement. Only an absent or different response is read back.
+  const acknowledged = created?.record || created;
+  if (acknowledged && matchesIssuedRow(acknowledged, expected)) {
+    progress('complete', 'PDF stored and asset record saved.');
+    return acknowledged;
   }
   const record = await read();
   if (!record) throw new Error('Asset save was acknowledged but durable readback is not available yet. Retry checks the same save.');

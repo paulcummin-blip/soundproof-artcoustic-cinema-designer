@@ -8,10 +8,16 @@ function setup(overrides={}) {
  const args={entry,api,verifyFile:async()=>{calls.verify++;},timeoutMs:10};
  return {rows,calls,entry,api,args};
 }
-test('success requires stored file validation and durable record readback',async()=>{
+test('STEP-5: a fresh acknowledged upload and exact record acknowledgement settle with no confirming reads',async()=>{
  const f=setup(); const result=await saveIssuedArtifact(f.args);
- assert.equal(result.id,'saved'); assert.equal(f.calls.read,2); assert.equal(f.calls.verify,1);
+ assert.equal(result.id,'saved'); assert.equal(f.calls.read,0); assert.equal(f.calls.verify,0);
+ assert.equal(f.calls.upload,1); assert.equal(f.calls.create,1);
  assert.equal(result.page_count,42); assert.equal(result.preview_status,'available');
+});
+test('a retried storage reference still requires stored file validation and durable record readback',async()=>{
+ const f=setup(); f.entry.fileUri='private/pdf'; const result=await saveIssuedArtifact(f.args);
+ assert.equal(result.id,'saved'); assert.equal(f.calls.read,1); assert.equal(f.calls.verify,1);
+ assert.equal(f.calls.upload,0); assert.equal(f.calls.create,1);
 });
 test('committed save with lost acknowledgement is recovered without another write',async()=>{
  const f=setup(); f.api.create=async row=>{f.calls.create++;f.rows.push({...row,id:'saved'});throw Error('connection lost');};
@@ -48,7 +54,7 @@ test('wrong version or changed source is rejected without writing',async()=>{
  await assert.rejects(saveIssuedArtifact(f.args),/does not match/);assert.equal(f.calls.create,1);
 });
 test('unreadable stored PDF prevents record creation',async()=>{
- const f=setup();f.args.verifyFile=async()=>{throw Error('invalid stored PDF');};
+ const f=setup();f.entry.fileUri='private/pdf';f.args.verifyFile=async()=>{throw Error('invalid stored PDF');};
  await assert.rejects(saveIssuedArtifact(f.args),/invalid stored PDF/);assert.equal(f.calls.create,0);
 });
 test('a second report identity is retained independently',async()=>{

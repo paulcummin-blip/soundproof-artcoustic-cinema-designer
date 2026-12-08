@@ -1,6 +1,6 @@
 import { readGrant } from './editingGrantStore.js';
 import { selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
-import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
+import { admitEngineeringWrite, settleEngineeringWrite, verifyEditingLease } from './sharedEngineeringWriteAdmission.js';
 import { DOCUMENT_WRITE, DOCUMENT_WRITE_ENTITIES, digestOf } from './engineeringWriteOutcome.mjs';
 import { resolveDesignContextAccess } from './designContext/designContextAccess.js';
 import { contextRevision, readContextRecord } from './designContext/designContextPersistence.js';
@@ -34,8 +34,43 @@ export function writeSharedReportSnapshot(input) {
   return writeSharedDocument({ ...input, entity: 'ReportSnapshot', type: { report_type: 'project' } });
 }
 
-export function writeSharedIssuedDocument(input) {
-  return writeSharedDocument({ ...input, entity: 'ProjectAssetExport', type: { document_type: input.record.document_type } });
+// STEP-5: an issued-document row is an append-only Project Library record of a PDF that
+// is already stored. It is not design or engineering authority, so it takes no admitted
+// pending operation: it neither blocks design and ADI saves nor waits for them. It still
+// needs the live editing lease (checked now and again immediately before the write), the
+// current publication and context checks of the caller, and an unchanged design. The row
+// carries its own operation id, so a response lost after the commit is read back by it.
+export async function writeSharedIssuedDocument({ scope, user, body, record }) {
+  const { shared, entities, project, version } = scope;
+  const identity = { project_id: project.id, version_id: version.id, account_id: project.account_id,
+    document_type: record.document_type };
+  const saveId = crypto.randomUUID();
+  const row = { ...record, ...identity, document_operation_id: saveId };
+  const lease = { shared, actor: user.id, editSession: body.editing_session, fence: body.editing_fence };
+  const requireLease = async () => {
+    const live = await verifyEditingLease(entities, lease);
+    if (live.status !== 'ok') throw documentError(403, live.code);
+  };
+  await requireLease();
+  const versions = await entities.ProjectVersion.filter({ id: version.id, project_id: project.id,
+    account_id: project.account_id }, '-updated_date', 2);
+  if (versions.length !== 1 || versions[0].published_fingerprint !== version.published_fingerprint
+    || versions[0].updated_date !== version.updated_date) {
+    throw documentError(409, 'The design changed before the document write.');
+  }
+  if (body.context_revision != null) await requireDocumentContext(scope, body.context_revision);
+  await requireLease();
+  let created = null;
+  try {
+    created = await entities.ProjectAssetExport.create(row);
+  } catch {
+    // The SDK may lose the response after committing; the stamped record is the evidence.
+  }
+  if (created?.id && created.document_operation_id === saveId
+    && Object.entries(identity).every(([key, value]) => created[key] === value)) return created;
+  const stored = await entities.ProjectAssetExport.filter({ ...identity, document_operation_id: saveId }, '-updated_date', 2);
+  if (!Array.isArray(stored) || stored.length !== 1) throw documentError(409, 'The saved document could not be read back.');
+  return stored[0];
 }
 
 export async function writeSharedDocument({ scope, user, body, record, previous, entity, type }) {

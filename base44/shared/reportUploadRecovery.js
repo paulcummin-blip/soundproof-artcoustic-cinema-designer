@@ -12,6 +12,7 @@ const rows = value => Array.isArray(value) ? value : value?.items || [];
 const fail = (code, status = 409) => Object.assign(new Error(code), { code, status });
 
 export async function handleReportUpload({ service, caller, user, body, file = null, now = () => new Date().toISOString() }) {
+  const receivedAt = now();
   if (!user) throw fail('UNAUTHORIZED', 401);
   if (user.role !== 'admin' && (user.soundproof_access_enabled !== true || !['FULL_ACCESS', 'SOUND_PROOF_ONLY'].includes(user.access_level))) throw fail('FORBIDDEN', 403);
   if (!/^[a-zA-Z0-9:_-]{8,160}$/.test(String(body.operation_id || ''))) throw fail('INVALID_OPERATION', 400);
@@ -136,9 +137,19 @@ export async function handleReportUpload({ service, caller, user, body, file = n
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('');
   if (hash !== receipt.sha256 || new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') throw fail('PDF_BYTES_MISMATCH', 400);
   const claimed = await operations.updateMany({ id: operation.id, 'report_upload.state': { $in: ['ready', 'refused'] }, 'report_upload.sha256': hash }, { $set: {
-    'report_upload.state': 'uploading', 'report_upload.claimed_at': now(), 'report_upload.failure_code': null,
+    'report_upload.state': 'uploading', 'report_upload.claimed_at': now(), 'report_upload.received_at': receivedAt,
+    'report_upload.failure_code': null,
   } });
   if (claimed.updated !== 1) return view(await read());
+  // STEP-5 measurement: where the prepare-to-claim time goes. received_at is when this
+  // handler began, after the request body had arrived, so prepared_at to received_at is
+  // client work plus transfer of the PDF, and received_at to claimed_at is this handler's
+  // own reads, digest and claim.
+  console.info('[ReportUpload] claimed', JSON.stringify({
+    operation_id: body.operation_id, bytes: receipt.size,
+    prepared_to_received_ms: Date.parse(receivedAt) - Date.parse(receipt.prepared_at),
+    received_to_claimed_ms: Date.parse(now()) - Date.parse(receivedAt),
+  }));
   let uploaded;
   try {
     // Same Base44 private-storage integration, under the authenticated caller.
