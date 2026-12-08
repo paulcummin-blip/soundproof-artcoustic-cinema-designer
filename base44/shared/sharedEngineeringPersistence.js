@@ -13,15 +13,17 @@ import { canonicalStage2Payload, rawStage2Record } from "./stage2SelectedPayload
 //   * Writes to a shared or controlled-save version additionally need current
 //     editing control (session + fence + live lease) on the exact project/version.
 // Engineering publication stays exclusively in publishEngineering.
+//
+// These caches are replaceable and fingerprint-bound, so a write is protected by
+// authorisation, exact project/version scope, the caller's own conditional
+// predicate and (on a shared or controlled version) the current editing lease. It
+// is NOT admitted as a pending operation and is not read back: the platform's
+// acknowledgement is the outcome, so a cache write can never block a design save.
 
-import { authoriseSharedEngineeringRead, one } from './sharedProjectAuthority.js';
-import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
-import { ENGINEERING_WRITE, digestOf, pickFields } from './engineeringWriteOutcome.mjs';
-import { readGrant } from './editingGrantStore.js';
+import { authoriseSharedEngineeringRead, findGrants, canonicalGrant, one } from './sharedProjectAuthority.js';
+import { checkEditingLease } from './sharedEngineeringWriteAdmission.js';
 import { upstreamFailure } from './sharePilotDiagnostics.js';
 import { CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
-import { quarantineAndRelease } from './engineeringCacheQuarantine.js';
-import { createCachePhaseRecorder, recordCacheWriteEvent } from './systemHealth/engineeringCachePhases.js';
 import {
   prepareEvidence, storeEvidence, loadVerifiedEvidence, publicRef, bytesToBase64, definitiveNotCommitted,
   EvidenceIntegrityError,
@@ -137,16 +139,9 @@ async function performEngineeringOperation(entities, {
   const table = entities[name];
   const foreign = (row) => spec.ownerAccess && str(row?.account_id) && str(row.account_id) !== ctx.accountId;
 
-  // SHARE-02R2: which rows are barred right now (pending operation, quarantine markers).
-  const eligibilityContext = async () => {
-    const pending = await pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled);
-    const pendingId = pending?.id ?? null;
-    const pw = pending?.plan?.writes?.length === 1 ? pending.plan.writes[0] : null;
-    // A historical (unstamped) unresolved plan is treated like a marker until resolved.
-    const implicit = pw && pw.entity === ENGINEERING_WRITE && pw.cacheEntity === name && pw.stamped !== true && pw.digest
-      ? [{ operation_id: pending.id, stamped: false, plan_op: pw.op, plan_fields: pw.fields, plan_digest: pw.digest }] : [];
-    return { pendingId, quarantines: [...(await loadQuarantine(entities, identity, name)), ...implicit] };
-  };
+  // SHARE-02R2: which rows are barred (quarantine markers written before cache writes
+  // stopped being admitted). A row is never eligible merely because it matches.
+  const eligibilityContext = async () => ({ quarantines: await prerequisite(() => loadQuarantine(entities, identity, name)) });
 
   // ADI-STORAGE-01: restore the complete accepted raw-transfer evidence of ONE
   // eligible row. Same owner/collaborator authority as every read above; a revoked
@@ -156,8 +151,8 @@ async function performEngineeringOperation(entities, {
     if (!id) return fail(400, 'INVALID_REQUEST');
     const row = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
     if (!row || foreign(row)) return fail(404, 'NOT_FOUND');
-    const { pendingId, quarantines } = await eligibilityContext();
-    if (!(await isRowEligible(row, quarantines, pendingId))) return fail(409, 'CACHE_RECORD_INELIGIBLE');
+    const { quarantines } = await eligibilityContext();
+    if (!(await isRowEligible(row, quarantines))) return fail(409, 'CACHE_RECORD_INELIGIBLE');
     const includeRecord = body?.include_record === true;
     if (includeRecord && (typeof body?.expected_revision !== 'string' || row.updated_date !== body.expected_revision))
       return fail(409, 'CACHE_RECORD_CHANGED');
@@ -193,7 +188,7 @@ async function performEngineeringOperation(entities, {
     // SHARE-02R2: a placement-cache row is eligible only when it is not
     // quarantined. Matching project/version/fingerprint is never enough.
     const placement = spec.ownerAccess === true;
-    const { pendingId, quarantines } = placement ? await eligibilityContext() : { pendingId: null, quarantines: [] };
+    const { quarantines } = placement ? await eligibilityContext() : { quarantines: [] };
     // Ineligible rows (unaccepted, pending, quarantined) are screened out below, so
     // fetch a few extra candidates so they cannot crowd out an eligible one.
     const fetchLimit = placement ? Math.min(limit + quarantines.length + 10, MAX_LIMIT) : limit;
@@ -205,7 +200,7 @@ async function performEngineeringOperation(entities, {
     // A row stamped with another account is never returned; legacy rows without a
     // stamp are owned through their verified project/version identity.
     const owned = rows.filter((r) => !foreign(r));
-    const eligible = await filterEligible(owned, quarantines, pendingId);
+    const eligible = await filterEligible(owned, quarantines);
     const metadataOnly = name === 'Stage2PlacementCache' && body?.candidate_metadata === true && fields;
     const kept = eligible.slice(0, limit).map(row => {
       const shaped = shapeRow(row);
