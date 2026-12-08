@@ -9,7 +9,7 @@ import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
-import { reacquireLandedProjectAnalysisCache } from '../../shared/landedProjectAnalysisCacheReacquire.js';
+import { isProjectAnalysisCacheRecoveryCandidate, reacquireLandedProjectAnalysisCache } from '../../shared/landedProjectAnalysisCacheReacquire.js';
 import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord, upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 
 // Each pilot pair is independently authorised with its own project, version,
@@ -653,18 +653,25 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           // be ordinary-reacquired. The stale pending admission is cleared by a CAS
           // naming the exact observed grant revision/pending identity and acquire is
           // retried with a fresh fence. This mirrors the actor-guarded `recover`
-          // action's landed proof, narrowed to one ProjectAnalysisCache write and
-          // guarded against a live holder. Uncertain outcomes, other actors,
-          // revocations, mismatched digests/scopes and CAS conflicts all fail closed
-          // and fall through to the placement-cache quarantine below.
-          const landed = await reacquireLandedProjectAnalysisCache({
-            grant: currentGrant, actor, session: editSession, pair, now: Date.now(),
-            outcomeReaders: outcomeReaders(entities),
-            compareAndSet: (grantId, expectedRevision, next) => compareAndSet(entities, grantId, expectedRevision, next),
-            readGrant: adapters.readGrant,
-            transition: adapters.transition,
-          });
-          if (landed.acquired) return reply(200, { acquired: true, fence: landed.fence, expiresAt: landed.expiresAt ?? null, cache_recovered: true });
+          // action's landed proof, narrowed to one ProjectAnalysisCache write.
+          //
+          // Branch ownership: once the pending entry is identified as a single
+          // ProjectAnalysisCache EngineeringCacheWrite, this branch owns every
+          // outcome. Any non-success — guard failure (other actor, missing or
+          // mismatched scope, malformed or live holder, revoked grant), uncertain
+          // outcome, mismatched digest, CAS conflict or reread race — replies
+          // RECOVERY_REQUIRED WITHOUT falling through to placement-cache quarantine.
+          if (isProjectAnalysisCacheRecoveryCandidate(currentGrant)) {
+            const landed = await reacquireLandedProjectAnalysisCache({
+              grant: currentGrant, actor, session: editSession, pair, now: Date.now(),
+              outcomeReaders: outcomeReaders(entities),
+              compareAndSet: (grantId, expectedRevision, next) => compareAndSet(entities, grantId, expectedRevision, next),
+              readGrant: adapters.readGrant,
+              transition: adapters.transition,
+            });
+            if (landed.status === 'acquired') return reply(200, { acquired: true, fence: landed.fence, expiresAt: landed.expiresAt ?? null, cache_recovered: true });
+            return reply(409, { error: 'RECOVERY_REQUIRED', pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null });
+          }
 
           // SHARE-02R2: an unresolved PLACEMENT-CACHE write by this same actor is
           // quarantined (permanently ineligible) and released, so it cannot keep the
