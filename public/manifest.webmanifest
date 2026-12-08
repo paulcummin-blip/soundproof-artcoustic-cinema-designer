@@ -1,0 +1,12 @@
+{
+  "name": "Sound Proof - Artcoustic Cinema Designer",
+  "short_name": "Sound Proof",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1f2748",
+  "theme_color": "#1f2748",
+  "icons": [
+    { "src": "/icons/sp-icon-192-v2.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/sp-icon-512-v2.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
