@@ -9,6 +9,7 @@ import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
+import { settleLandedPendingCacheWrite } from '../../shared/settleLandedPendingCacheWrite.js';
 import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord, upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 
 // Each pilot pair is independently authorised with its own project, version,
@@ -652,6 +653,17 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           // SHARE-02R2: an unresolved PLACEMENT-CACHE write by this same actor is
           // quarantined (permanently ineligible) and released, so it cannot keep the
           // project locked. Anything else (design save, publication) stays blocked.
+          // ADI recovery: a landed, digest-verified write by this actor is settled
+          // (not quarantined) and acquisition is retried with a fresh fence.
+          const landed = currentGrant.pending?.actor === actor
+            ? await settleLandedPendingCacheWrite(entities, { grantId: currentGrant.id, actor, establishOutcome, readers: outcomeReaders(entities) })
+            : { status: 'denied' };
+          if (landed.status === 'settled') {
+            const fresh = await adapters.readGrant(currentGrant.id);
+            const retry = fresh ? await adapters.transition(fresh, { action: 'acquire', actor, session: editSession, fence: 0 }) : null;
+            if (retry?.status === 'ok') return reply(200, { acquired: true, fence: retry.grant.fence, expiresAt: retry.grant.holder?.expiresAt ?? null, pending_settled: true });
+            return reply(409, { error: 'RECOVERY_REQUIRED', pending: null });
+          }
           const q = currentGrant.pending?.actor === actor
             ? await quarantineAndRelease(entities, { grantId: currentGrant.id, actor, clearHolder: true })
             : { status: 'denied' };
