@@ -30,11 +30,8 @@ import ReportTypographyStyles from "@/components/report/typography/ReportTypogra
 import { useClientReportPdfExport } from "@/components/report/client/useClientReportPdfExport";
 import ReportExportProgressPanel from "@/components/report/client/ReportExportProgressPanel";
 import useAutoDesignIntent, { AUTO_INTENT } from "@/components/report/projectReport/useAutoDesignIntent";
-import {
-  NARRATIVE_NOT_ENABLED_STATUS,
-  isNarrativeNotEnabledReason,
-  isNarrativeOptionalForSnapshot,
-} from "@/components/report/projectReport/optionalNarrativeAuthority";
+import { NARRATIVE_NOT_ENABLED_STATUS } from "@/components/report/projectReport/optionalNarrativeAuthority";
+import resolveNarrativeNotEnabled from "@/components/report/projectReport/narrativeNotEnabledResolver";
 import { useDesignContextReview } from "@/components/adi/designContext/useDesignContextReview";
 import useAutoStoreSpeakerDesign from "@/components/report/speakerDesign/useAutoStoreSpeakerDesign";
 import ReportLoadingOverlay from "@/components/report/ReportLoadingOverlay";
@@ -669,12 +666,13 @@ function GenerateClientReport({ reportIntent, onStored }) {
   //      written when it was first issued without narrative
   // A genuine writer failure never carries the marker, so it stays fail-closed.
   const savedNarrativeAccepted = narrativeIsCurrent(savedReport.saved);
-  const narrativeNotEnabled = (autoIntentStatus === AUTO_INTENT.FAILED
-    && isNarrativeNotEnabledReason(autoIntentReason))
-    || (isNarrativeOptionalForSnapshot(savedReport.saved)
-      && autoIntentStatus !== AUTO_INTENT.RUNNING
-      && autoIntentStatus !== AUTO_INTENT.COMPLETE
-      && !savedNarrativeAccepted);
+  const narrativeNotEnabled = resolveNarrativeNotEnabled({
+    autoIntentStatus,
+    autoIntentReason,
+    savedSnapshot: savedReport.saved,
+    savedNarrativeAccepted,
+    regenerateIntent: reportIntent.regenerateIntent,
+  });
   const summaryIntentStatus = narrativeNotEnabled ? NARRATIVE_NOT_ENABLED_STATUS : autoIntentStatus;
 
   // The page CONTENT is assembled by the report's own composition hook; the
