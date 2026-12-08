@@ -41,3 +41,20 @@ export async function readGrant(entities, grantId) {
   const rows = await entities.ProjectSharePilotGrant.filter({ id: grantId }, '-created_date', 2);
   return Array.isArray(rows) && rows.length === 1 ? grantState(rows[0]) : null;
 }
+
+// Stale-authority reset, applied when a grant is revoked or re-shared. An old
+// editing holder must never regain authority through a later re-share: with no
+// pending write the holder is cleared; with a pending write the holder is kept
+// only so the admitted write can still be settled, and its lease is expired so
+// it cannot renew, admit or save. A fresh acquire (new fence) is then required.
+export function staleAuthorityReset(record) {
+  if (!record?.holder) return { guard: {}, set: {} };
+  const revision = Number.isInteger(record.revision) ? record.revision : 0;
+  return {
+    guard: Number.isInteger(record.revision) ? { revision: record.revision } : {},
+    set: {
+      holder: record.pending ? { ...record.holder, expiresAt: 0 } : null,
+      revision: revision + 1,
+    },
+  };
+}

@@ -1,5 +1,5 @@
 import { projectDesign } from './design.js';
-import { grantState, compareAndSet, readGrant } from '../../shared/editingGrantStore.js';
+import { grantState, compareAndSet, readGrant, staleAuthorityReset } from '../../shared/editingGrantStore.js';
 import {
   PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, one, findGrants, canonicalGrant,
   membershipIdFor, resolveDealerPair, participant, scopeFor,
@@ -566,17 +566,19 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         let allRevoked = true;
         for (const row of allGrants.filter(r => r.active === true)) {
           if (!Number.isSafeInteger(row.generation) || row.generation < 0 || row.generation >= Number.MAX_SAFE_INTEGER) { allRevoked = false; continue; }
+          const reset = staleAuthorityReset(row);
           const res = await entities.ProjectSharePilotGrant.updateMany(
-            { ...scope, id: row.id, generation: row.generation, active: true },
-            { $set: { active: false, generation: row.generation + 1 } },
+            { ...scope, id: row.id, generation: row.generation, active: true, ...reset.guard },
+            { $set: { active: false, generation: row.generation + 1, ...reset.set } },
           );
           if (res?.updated !== 1) allRevoked = false;
         }
         return allRevoked ? reply(200, { active: false }) : reply(409, { error: 'GRANT_CHANGED' });
       }
+      const reset = staleAuthorityReset(grant);
       const updated = await entities.ProjectSharePilotGrant.updateMany(
-        { ...scope, id: grant.id, generation: grant.generation, active: grant.active },
-        { $set: { active, generation: grant.generation + 1 } },
+        { ...scope, id: grant.id, generation: grant.generation, active: grant.active, ...reset.guard },
+        { $set: { active, generation: grant.generation + 1, ...reset.set } },
       );
       if (updated?.updated === 1 && active) fireShareNotification({ pair, grantId: grant.id, generation: grant.generation + 1 });
       return updated?.updated === 1 ? reply(200, { active }) : reply(409, { error: 'GRANT_CHANGED' });
