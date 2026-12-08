@@ -668,6 +668,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
   //   2. a `narrative_not_enabled` marker the report carries on its saved snapshot,
   //      written when it was first issued without narrative
   // A genuine writer failure never carries the marker, so it stays fail-closed.
+  const savedNarrativeAccepted = narrativeIsCurrent(savedReport.saved);
   const narrativeNotEnabled = (autoIntentStatus === AUTO_INTENT.FAILED
     && isNarrativeNotEnabledReason(autoIntentReason))
     || (isNarrativeOptionalForSnapshot(savedReport.saved)
@@ -875,8 +876,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // readiness and the ADI auto-intent status) — no artificial timers, no
   // simulated progress. A saved, complete report (an accepted narrative already
   // on its saved snapshot) opens without either generation stage.
-  const savedNarrativeAccepted =
-    narrativeIsCurrent(savedReport.saved);
   const adiComplete = autoIntentStatus === AUTO_INTENT.COMPLETE;
   const adiRunning = autoIntentStatus === AUTO_INTENT.RUNNING;
   // ADI failure only counts when the assessment itself is ready (so the report
