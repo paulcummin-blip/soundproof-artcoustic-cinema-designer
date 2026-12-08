@@ -672,6 +672,8 @@ function GenerateClientReport({ reportIntent, onStored }) {
     savedSnapshot: savedReport.saved,
     savedNarrativeAccepted,
     regenerateIntent: reportIntent.regenerateIntent,
+    updateReport: reportIntent.updateReport,
+    autoStore: reportIntent.autoStore,
   });
   const summaryIntentStatus = narrativeNotEnabled ? NARRATIVE_NOT_ENABLED_STATUS : autoIntentStatus;
 

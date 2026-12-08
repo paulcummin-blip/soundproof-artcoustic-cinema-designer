@@ -13,8 +13,9 @@
  *
  * The stored marker (case 2) is restricted to PASSIVE reopen: it must never
  * mask a genuine provider, validation or readback failure on a NEW explicitly
- * requested generation. When the designer explicitly regenerates the narrative
- * (`regenerateIntent`), only a fresh `writer_flag_off` refusal keeps the report
+ * requested generation. When the designer explicitly generates the narrative
+ * — Create (`autoStore`), Update (`updateReport`) or Regenerate
+ * (`regenerateIntent`) — only a fresh `writer_flag_off` refusal keeps the report
  * optional; every other failure is retained as a real failure.
  *
  * Pure: no React, no DOM, no side effects. Testable under plain `node --test`.
@@ -36,6 +37,8 @@ export function resolveNarrativeNotEnabled({
   savedSnapshot,
   savedNarrativeAccepted,
   regenerateIntent,
+  updateReport,
+  autoStore,
 }) {
   // Case 1: a live writer-not-enabled refusal.
   if (autoIntentStatus === FAILED
@@ -43,12 +46,17 @@ export function resolveNarrativeNotEnabled({
     return true;
   }
   // Case 2: passive reopen of a previously issued writer-disabled report.
-  // The stored marker never applies to an explicitly requested new
-  // generation, so a genuine failure on a new run is retained.
+  // Any explicit generation intent — Create (autoStore), Update (updateReport)
+  // or Regenerate (regenerateIntent) — routes through the generation
+  // component, so the stored marker must never mask a genuine provider/
+  // validation/readback failure on those paths. Passive reopen is served by
+  // StoredTechnicalReport, which reads the marker directly and does not call
+  // this resolver, so a writer-disabled report still opens optionally.
+  const explicitGeneration = !!(regenerateIntent || updateReport || autoStore);
   if (isNarrativeOptionalForSnapshot(savedSnapshot)
     && autoIntentStatus !== RUNNING
     && autoIntentStatus !== COMPLETE
-    && !regenerateIntent
+    && !explicitGeneration
     && !savedNarrativeAccepted) {
     return true;
   }

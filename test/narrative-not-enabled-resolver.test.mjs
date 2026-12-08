@@ -65,6 +65,46 @@ test('a new readback failure on a previously marked snapshot is retained', () =>
   }), false);
 });
 
+test('an updateReport run with a marked prior snapshot and a genuine writer failure is retained', () => {
+  assert.equal(resolveNarrativeNotEnabled({
+    autoIntentStatus: 'failed',
+    autoIntentReason: 'provider_failed',
+    savedSnapshot: markedSnapshot,
+    savedNarrativeAccepted: false,
+    updateReport: true,
+  }), false);
+});
+
+test('an autoStore run with a marked prior snapshot and a genuine writer failure is retained', () => {
+  assert.equal(resolveNarrativeNotEnabled({
+    autoIntentStatus: 'failed',
+    autoIntentReason: 'validation_failed',
+    savedSnapshot: markedSnapshot,
+    savedNarrativeAccepted: false,
+    autoStore: true,
+  }), false);
+});
+
+test('an updateReport run with a marked prior snapshot and a live writer_flag_off refusal is optional', () => {
+  assert.equal(resolveNarrativeNotEnabled({
+    autoIntentStatus: 'failed',
+    autoIntentReason: 'writer_flag_off',
+    savedSnapshot: markedSnapshot,
+    savedNarrativeAccepted: false,
+    updateReport: true,
+  }), true);
+});
+
+test('an autoStore run with a marked prior snapshot and a live writer_flag_off refusal is optional', () => {
+  assert.equal(resolveNarrativeNotEnabled({
+    autoIntentStatus: 'failed',
+    autoIntentReason: 'writer_flag_off',
+    savedSnapshot: markedSnapshot,
+    savedNarrativeAccepted: false,
+    autoStore: true,
+  }), true);
+});
+
 test('passive reopen does not mask a completed new narrative', () => {
   assert.equal(resolveNarrativeNotEnabled({
     autoIntentStatus: 'complete',
