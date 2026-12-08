@@ -20,7 +20,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveLandedPlanRecovery } from '../src/components/room/bass/optimiserPlan/resolveLandedPlanRecovery.js';
-import { assembleSharedRecoveryProof } from '../src/components/room/bass/optimiserPlan/assembleSharedRecoveryProof.js';
+import { assembleSharedRecoveryProof, createSharedRecoveryProjectReader, SHARED_RECOVERY_READ_OPTIONS } from '../src/components/room/bass/optimiserPlan/assembleSharedRecoveryProof.js';
+import { hydratedEngineeringProjection } from '../src/components/room/bass/optimiserPlan/hydratedEngineeringProjection.js';
+import { checkPlanDesignCompatibility } from '../src/components/room/bass/optimiserPlan/planDesignCompatibility.js';
 import { OPTIMISER_FAILURE_STATUS } from '../src/components/room/bass/optimiserPlan/optimiserPlanConstants.js';
 
 // Minimal completed-plan fixture: a plan_save_blocked record whose exact run
@@ -41,7 +43,12 @@ const NOW = 1_700_000_000_000;
 const LIVE_IDENTITY = "live-identity-A";
 
 function holderOk(fence = FENCE, expiresAt = NOW + 60000) {
-  return { holder: { actor: "a", fence, expiresAt, label: "the dealer" }, pending: null };
+  return {
+    active: true,
+    editing_enabled: true,
+    holder: { actor: "a", fence, expiresAt, label: "the dealer" },
+    pending: null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -149,6 +156,41 @@ test("readers not provided fails closed", async () => {
   assert.equal(proof.reason, "readers_not_provided");
 });
 
+test("grant not active fails closed", async () => {
+  const proof = await assembleSharedRecoveryProof({
+    localFence: FENCE, localSession: SESSION, now: NOW,
+    readHolder: async () => ({ ...holderOk(), active: false }),
+    readProject: async () => ({ room_width: 4 }),
+  });
+  assert.equal(proof.established, false);
+  assert.equal(proof.reason, "grant_not_active");
+});
+
+test("editing not enabled fails closed", async () => {
+  const proof = await assembleSharedRecoveryProof({
+    localFence: FENCE, localSession: SESSION, now: NOW,
+    readHolder: async () => ({ ...holderOk(), editing_enabled: false }),
+    readProject: async () => ({ room_width: 4 }),
+  });
+  assert.equal(proof.established, false);
+  assert.equal(proof.reason, "editing_not_enabled");
+});
+
+test("pending field absent (undefined) fails closed", async () => {
+  // The `pending` field must be present and exactly null. An older/incomplete
+  // holder response that omits pending is not accepted as settled.
+  const proof = await assembleSharedRecoveryProof({
+    localFence: FENCE, localSession: SESSION, now: NOW,
+    readHolder: async () => {
+      const { pending, ...rest } = holderOk();
+      return rest; // pending field absent
+    },
+    readProject: async () => ({ room_width: 4 }),
+  });
+  assert.equal(proof.established, false);
+  assert.equal(proof.reason, "server_pending_admitted_write");
+});
+
 // ---------------------------------------------------------------------------
 // resolveLandedPlanRecovery — sharedProof gate (wired call site behavior)
 // ---------------------------------------------------------------------------
@@ -235,4 +277,71 @@ test("owned recovery still rejects a conflicting browser-local pending write", (
   });
   assert.equal(r.recover, false);
   assert.equal(r.reason, "conflicting_pending_write");
+});
+
+// ---------------------------------------------------------------------------
+// Wired regression: the shared Project read must use forceSharedRefresh (not
+// force), so stale cached shared fields are never accepted as proof.
+// ---------------------------------------------------------------------------
+
+test("wired regression: shared Project read uses forceSharedRefresh, not force; stale cached shared fields are not accepted", async () => {
+  // The option constant pins forceSharedRefresh: true — the key projectReadCache
+  // honors for the shared path. `force: true` is NOT set; that key is ignored for
+  // shared projects and would return a stale cached Project.
+  assert.equal(SHARED_RECOVERY_READ_OPTIONS.forceSharedRefresh, true);
+  assert.notEqual(SHARED_RECOVERY_READ_OPTIONS.force, true);
+
+  const liveShared = { roomDims: '{"widthM":4,"lengthM":6,"heightM":2.4}', room_width: 4, room_length: 6, room_height: 2.4, screen_wall: "front" };
+  const staleShared = { roomDims: '{"widthM":5,"lengthM":7,"heightM":2.5}', room_width: 5, room_length: 7, room_height: 2.5, screen_wall: "front" };
+  const designState = {}; // shared keys drive the identity here
+
+  // Fake readProjectRecord models projectReadCache's shared-path behavior:
+  // forceSharedRefresh -> fresh authoritative fields; any other option (the
+  // incorrect {force:true}) -> the stale cached Project.
+  let lastOptions = null;
+  const fakeReadProjectRecord = (_id, opts) => {
+    lastOptions = opts;
+    if (opts && opts.forceSharedRefresh === true) return Promise.resolve({ ...liveShared });
+    return Promise.resolve({ ...staleShared });
+  };
+
+  // The wired call site's reader factory uses the correct option.
+  const reader = createSharedRecoveryProjectReader(fakeReadProjectRecord, "p1");
+  const proof = await assembleSharedRecoveryProof({
+    localFence: FENCE, localSession: SESSION, now: NOW,
+    readHolder: async () => holderOk(),
+    readProject: reader,
+  });
+  assert.equal(proof.established, true);
+  assert.equal(lastOptions.forceSharedRefresh, true);
+  // Fresh (not stale) shared fields are used as the stored identity proof:
+  assert.deepEqual(proof.sharedFields, liveShared);
+
+  // Stale cached shared fields (what the incorrect {force:true} would return)
+  // do NOT match the live identity, so the landed plan is NOT acknowledged.
+  const liveIdentity = hydratedEngineeringProjection(designState, liveShared);
+  const staleIdentity = hydratedEngineeringProjection(designState, staleShared);
+  assert.notEqual(staleIdentity, liveIdentity);
+  const staleCompat = checkPlanDesignCompatibility({ startedWith: liveIdentity, live: liveIdentity, stored: staleIdentity });
+  assert.equal(staleCompat.ok, false);
+  const staleRecovery = resolveLandedPlanRecovery({
+    currentPlan: completedPlan(), storedPlan: completedPlan(),
+    compatibility: staleCompat,
+    editingAuthorised: true, conflictingPending: false,
+    sharedProof: { required: true, established: true },
+  });
+  assert.equal(staleRecovery.recover, false);
+  assert.equal(staleRecovery.reason, staleCompat.reason);
+
+  // And fresh shared fields DO match live, so the independently verified exact
+  // landed write is preserved when proof actually exists.
+  const freshCompat = checkPlanDesignCompatibility({ startedWith: liveIdentity, live: liveIdentity, stored: liveIdentity });
+  assert.equal(freshCompat.ok, true);
+  const freshRecovery = resolveLandedPlanRecovery({
+    currentPlan: completedPlan(), storedPlan: completedPlan(),
+    compatibility: freshCompat,
+    editingAuthorised: true, conflictingPending: false,
+    sharedProof: { required: true, established: true },
+  });
+  assert.equal(freshRecovery.recover, true);
 });

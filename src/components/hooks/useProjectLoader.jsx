@@ -43,7 +43,7 @@ import { observePlanBinding, bindPersistedPlan, planMatchesIdentity, selectOutgo
 import { hydratedEngineeringProjection } from "@/components/room/bass/optimiserPlan/hydratedEngineeringProjection.js";
 import { OPTIMISER_FAILURE_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { resolveLandedPlanRecovery } from "@/components/room/bass/optimiserPlan/resolveLandedPlanRecovery.js";
-import { assembleSharedRecoveryProof } from "@/components/room/bass/optimiserPlan/assembleSharedRecoveryProof.js";
+import { assembleSharedRecoveryProof, createSharedRecoveryProjectReader } from "@/components/room/bass/optimiserPlan/assembleSharedRecoveryProof.js";
 import { getEditingControlState } from "@/components/state/editingControlStore";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
 import { newCorrelationId } from "@/components/state/correlationId";
@@ -1368,7 +1368,11 @@ appState, // Pass appState directly for setters
                 readHolder: () => invokePilotRequest(base44, {
                   action: "holder", project_id: String(projectId), correlation_id: newCorrelationId(),
                 }).then((r) => r?.data || null).catch(() => null),
-                readProject: () => readProjectRecord(projectId, { force: true }),
+                // forceSharedRefresh (NOT force) — see assembleSharedRecoveryProof.
+                // projectReadCache ignores `force` on the shared path and would
+                // return a stale cached Project; the reader factory pins the
+                // correct option so the stored shared fields are authoritative.
+                readProject: createSharedRecoveryProjectReader(readProjectRecord, projectId),
               });
               storedIdentity = proof.sharedFields
                 ? hydratedEngineeringProjection(savedVersion.design_state, proof.sharedFields)

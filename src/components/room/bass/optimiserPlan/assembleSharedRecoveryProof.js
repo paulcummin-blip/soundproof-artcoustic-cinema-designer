@@ -6,13 +6,18 @@
 // new server mechanism. It reuses two EXISTING authorised APIs:
 //
 //   1. the projectSharePilot `holder` action (grant/fence + settlement read):
-//        - grant/fence: confirms THIS session's fence is the current holder
-//          and the lease has not expired;
-//        - settlement: reports no pending admitted save (pending === null),
-//          so no conflicting write is still unresolved;
+//        - grant: the grant is active (active === true) and editing is
+//          enabled (editing_enabled === true);
+//        - fence: THIS session's fence is the current holder and the lease
+//          has not expired;
+//        - settlement: the `pending` field is present and exactly null, so no
+//          conflicting admitted write is still unresolved;
 //   2. a fresh authoritative Project read, supplying the stored shared
 //      engineering fields (roomDims/room_width/room_length/room_height/
-//      screen_wall) — never the browser-local lastSavedSharedSig.
+//      screen_wall) — never the browser-local lastSavedSharedSig. The shared
+//      read must be forced with `forceSharedRefresh: true` (NOT `force: true`,
+//      which projectReadCache ignores for the shared path, returning a stale
+//      cached Project). See SHARED_RECOVERY_READ_OPTIONS / the reader factory.
 //
 // After the observed pending-cache collision, browser-local values
 // (bucket.inFlight, bucket.lastSavedSharedSig) cannot prove server admission
@@ -37,6 +42,24 @@ function failClosed(reason) {
     conflictingPending: true, // treat unresolved as conflicting (fail closed)
     sharedFields: null,
   };
+}
+
+// The option the call site MUST pass to readProjectRecord for the shared
+// Project read. projectReadCache routes shared projects through the grant-
+// authorised backend and only refreshes that shared read when
+// `forceSharedRefresh === true`; a plain `force: true` is ignored on the
+// shared path and returns the stale cached Project. Frozen so a caller
+// cannot mutate it into the wrong shape.
+export const SHARED_RECOVERY_READ_OPTIONS = Object.freeze({ forceSharedRefresh: true });
+
+/**
+ * Build the `readProject` reader the call site injects. Pure — closes over the
+ * readProjectRecord function and project id, always passing
+ * SHARED_RECOVERY_READ_OPTIONS. Kept here so the option choice (forceSharedRefresh,
+ * NOT force) is unit-testable as a wired regression.
+ */
+export function createSharedRecoveryProjectReader(readProjectRecord, projectId) {
+  return () => readProjectRecord(projectId, SHARED_RECOVERY_READ_OPTIONS);
 }
 
 /**
@@ -69,13 +92,20 @@ export async function assembleSharedRecoveryProof({
   catch { return failClosed("holder_read_unavailable"); }
   if (!holder || typeof holder !== "object") return failClosed("holder_read_unavailable");
 
+  // The grant must be active and editing must be enabled by the server.
+  if (holder.active !== true) return failClosed("grant_not_active");
+  if (holder.editing_enabled !== true) return failClosed("editing_not_enabled");
+
+  // grant/fence: this session's fence must be the current holder, not expired.
   const h = holder.holder || null;
   if (!h || h.fence !== localFence) return failClosed("holder_fence_mismatch");
   if (typeof h.expiresAt !== "number" || !Number.isFinite(h.expiresAt) || h.expiresAt <= now) {
     return failClosed("holder_expired");
   }
-  const pending = holder.pending || null;
-  if (pending) return failClosed("server_pending_admitted_write");
+  // settlement: the `pending` field must be present and exactly null. A
+  // non-null pending (an unresolved admitted save) OR an absent pending field
+  // (an incomplete/older holder response) both fail closed.
+  if (holder.pending !== null) return failClosed("server_pending_admitted_write");
 
   // 3. fresh authoritative saved shared engineering fields.
   let project;
