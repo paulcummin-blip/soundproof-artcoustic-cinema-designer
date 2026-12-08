@@ -149,3 +149,81 @@ test('Retry exceptions leave storing state and successful retry clears old error
   assert.match(f.values[2].failed[0].error,/read failed/);
   await f.flow.retryMissing('project_report');assert.equal(f.values[2].status,'complete');assert.equal(f.values[1],null);
 });
+
+test('A typed upload-ack-pending outcome is classified as storagePending, not a terminal failure', async () => {
+  const mod=await loadModule('src/components/report/projectReport/storeProjectReportPublication.js', {
+    '@/components/library/issuedDocument/issuedExportDurability':{boundedExportRead},
+    '@/components/library/issuedDocument/recordIssuedExport':{
+      storeIssuedDocument:async()=>{const e=Object.assign(new Error('PDF upload acknowledgement is still pending.'),{code:'UPLOAD_ACK_PENDING'});throw e;},
+      retryIssuedExportStorage:async()=>({ok:false}),
+    },
+    '@/components/library/issuedDocument/pendingIssuedExportStore':{clearPendingExport(){},pendingExportKey:()=>'',peekPendingExport:()=>null},
+    '@/components/report/speakerDesign/ensureSpeakerDesignForVersion':{ensureSpeakerDesignForVersion:async()=>({status:'stored'})},
+    '@/components/library/issuedDocument/exportStorageFailure':{asExportStorageError:e=>e,buildExportStorageDiagnostic:x=>x,describeError:e=>e?.detail||e?.message||'failed'},
+    '@/components/library/issuedDocument/exportStorageDiagnosticLog':{writeExportStorageDiagnostic(){}},
+    '@/components/proposal/sourceAuthority/reportSourceSignal':{notifyReportSourceStored(){}},
+    '@/components/state/sharedProjectStore':{isSharedProject:()=>false},
+  });
+  const result=await mod.storeProjectReportPublication({
+    reportIdentity:{projectId:'p1',versionId:'v1',documentType:'project',filename:'Audit.pdf'},
+    reportSnapshot:{nodeHtml:'fixture'},
+  });
+  assert.equal(result.complete,false);
+  assert.equal(result.storagePending,true);
+  assert.equal(result.failed.length,0);
+  assert.equal(result.pending.length,1);
+  assert.equal(result.pending[0].key,'project_report');
+  assert.equal(result.pending[0].code,'UPLOAD_ACK_PENDING');
+});
+
+test('A genuine upload failure is classified as failed, not storagePending', async () => {
+  const mod=await loadModule('src/components/report/projectReport/storeProjectReportPublication.js', {
+    '@/components/library/issuedDocument/issuedExportDurability':{boundedExportRead},
+    '@/components/library/issuedDocument/recordIssuedExport':{
+      storeIssuedDocument:async()=>{throw Object.assign(new Error('Storage refused the PDF.'),{status:403});},
+      retryIssuedExportStorage:async()=>({ok:false}),
+    },
+    '@/components/library/issuedDocument/pendingIssuedExportStore':{clearPendingExport(){},pendingExportKey:()=>'',peekPendingExport:()=>null},
+    '@/components/report/speakerDesign/ensureSpeakerDesignForVersion':{ensureSpeakerDesignForVersion:async()=>({status:'stored'})},
+    '@/components/library/issuedDocument/exportStorageFailure':{asExportStorageError:e=>e,buildExportStorageDiagnostic:x=>x,describeError:e=>e?.detail||e?.message||'failed'},
+    '@/components/library/issuedDocument/exportStorageDiagnosticLog':{writeExportStorageDiagnostic(){}},
+    '@/components/proposal/sourceAuthority/reportSourceSignal':{notifyReportSourceStored(){}},
+    '@/components/state/sharedProjectStore':{isSharedProject:()=>false},
+  });
+  const result=await mod.storeProjectReportPublication({
+    reportIdentity:{projectId:'p1',versionId:'v1',documentType:'project',filename:'Audit.pdf'},
+    reportSnapshot:{nodeHtml:'fixture'},
+  });
+  assert.equal(result.complete,false);
+  assert.equal(result.storagePending,false);
+  assert.equal(result.failed.length,1);
+  assert.equal(result.pending.length,0);
+});
+
+test('retryPublicationDocument preserves the pending flag from retryIssuedExportStorage', async () => {
+  const mod=await loadModule('src/components/report/projectReport/storeProjectReportPublication.js', {
+    '@/components/library/issuedDocument/issuedExportDurability':{boundedExportRead},
+    '@/components/library/issuedDocument/recordIssuedExport':{
+      storeIssuedDocument:async()=>{throw Object.assign(new Error('pending'),{code:'RECORD_ACK_PENDING'});},
+      retryIssuedExportStorage:async()=>({ok:false,reason:'Asset save acknowledgement is still pending.',pending:true,code:'RECORD_ACK_PENDING'}),
+    },
+    '@/components/library/issuedDocument/pendingIssuedExportStore':{
+      clearPendingExport(){},
+      pendingExportKey:x=>[x.projectId,x.documentType,x.filename].join('|'),
+      peekPendingExport:()=>({blob:{},issued:{versionId:'v1'},fileUri:'existing-private-pdf'}),
+    },
+    '@/components/report/speakerDesign/ensureSpeakerDesignForVersion':{ensureSpeakerDesignForVersion:async()=>({status:'stored'})},
+    '@/components/library/issuedDocument/exportStorageFailure':{asExportStorageError:e=>e,buildExportStorageDiagnostic:x=>x,describeError:e=>e?.detail||e?.message||'failed'},
+    '@/components/library/issuedDocument/exportStorageDiagnosticLog':{writeExportStorageDiagnostic(){}},
+    '@/components/proposal/sourceAuthority/reportSourceSignal':{notifyReportSourceStored(){}},
+    '@/components/state/sharedProjectStore':{isSharedProject:()=>false},
+  });
+  const result=await mod.retryPublicationDocument({
+    key:'project_report',
+    reportIdentity:{projectId:'p1',versionId:'v1',documentType:'project',filename:'Audit.pdf'},
+    reportSnapshot:{nodeHtml:'fixture'},
+  });
+  assert.equal(result.ok,false);
+  assert.equal(result.pending,true);
+  assert.equal(result.code,'RECORD_ACK_PENDING');
+});

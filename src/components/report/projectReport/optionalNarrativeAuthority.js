@@ -36,4 +36,18 @@ export function isNarrativeNotEnabledReason(reason) {
   return typeof reason === 'string' && reason.trim().startsWith(NARRATIVE_NOT_ENABLED_CODE);
 }
 
+/**
+ * Whether a saved report snapshot was legitimately issued without a narrative
+ * because the ADI writer was not enabled for that login. The snapshot carries a
+ * `narrative_not_enabled` marker in its payload when the report was exported
+ * with the writer disabled, so a later reopen in a fresh session (localStorage
+ * cleared) can still recognise the optional state without calling the backend.
+ *
+ * This is distinct from a missing or unverified narrative, and from a genuine
+ * writer failure: those never carry the marker, so they stay fail-closed.
+ */
+export function isNarrativeOptionalForSnapshot(snapshot) {
+  return snapshot?.payload?.narrative_not_enabled === true;
+}
+
 export default isNarrativeNotEnabledReason;

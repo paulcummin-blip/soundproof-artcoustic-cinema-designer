@@ -563,7 +563,8 @@ async function retryHeld(pendingKey, onProgress) {
     announceStored(entry.issued, record);
     return { ok: true, record, filename: record.filename };
   } catch (error) {
-    return { ok: false, reason: error?.detail || error?.message || exportStorageReason(asExportStorageError(error)) };
+    const pending = error?.code === 'UPLOAD_ACK_PENDING' || error?.code === 'RECORD_ACK_PENDING';
+    return { ok: false, reason: error?.detail || error?.message || exportStorageReason(asExportStorageError(error)), pending, code: error?.code || null };
   }
 }
 

@@ -33,6 +33,7 @@ import useAutoDesignIntent, { AUTO_INTENT } from "@/components/report/projectRep
 import {
   NARRATIVE_NOT_ENABLED_STATUS,
   isNarrativeNotEnabledReason,
+  isNarrativeOptionalForSnapshot,
 } from "@/components/report/projectReport/optionalNarrativeAuthority";
 import { useDesignContextReview } from "@/components/adi/designContext/useDesignContextReview";
 import useAutoStoreSpeakerDesign from "@/components/report/speakerDesign/useAutoStoreSpeakerDesign";
@@ -660,8 +661,19 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // The Astra narrative is optional when the writer is simply not enabled for this
   // login: nothing was attempted, and the report's own deterministic summary stands.
   // Every other refusal or failure keeps blocking the report as before.
-  const narrativeNotEnabled = autoIntentStatus === AUTO_INTENT.FAILED
-    && isNarrativeNotEnabledReason(autoIntentReason);
+  //
+  // The optional state is recognised two ways so a fresh-session reopen (localStorage
+  // cleared) still opens a writer-disabled report:
+  //   1. the current generation's writer_flag_off refusal (live status)
+  //   2. a `narrative_not_enabled` marker the report carries on its saved snapshot,
+  //      written when it was first issued without narrative
+  // A genuine writer failure never carries the marker, so it stays fail-closed.
+  const narrativeNotEnabled = (autoIntentStatus === AUTO_INTENT.FAILED
+    && isNarrativeNotEnabledReason(autoIntentReason))
+    || (isNarrativeOptionalForSnapshot(savedReport.saved)
+      && autoIntentStatus !== AUTO_INTENT.RUNNING
+      && autoIntentStatus !== AUTO_INTENT.COMPLETE
+      && !savedNarrativeAccepted);
   const summaryIntentStatus = narrativeNotEnabled ? NARRATIVE_NOT_ENABLED_STATUS : autoIntentStatus;
 
   // The page CONTENT is assembled by the report's own composition hook; the
@@ -940,8 +952,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
           dolbyLayout: authority.authoritySnapshot?.dolbyLayout || null,
         },
         pages: orderedPages,
+        narrativeNotEnabled,
       }),
-    [authority.authoritySnapshot, seatingPositions, placedSpeakers, subwooferInstances, orderedPages]
+    [authority.authoritySnapshot, seatingPositions, placedSpeakers, subwooferInstances, orderedPages, narrativeNotEnabled]
   );
 
   // ── Snapshot save gate ────────────────────────────────────────────────────

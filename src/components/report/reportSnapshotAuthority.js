@@ -247,7 +247,7 @@ export function buildStaleSentence(changedKeys) {
  * The report's own payload. Carries the publication it was generated from, the
  * frozen presentation inputs and the page inventory — never an engineering value.
  */
-export function buildSnapshotPayload({ engineeringFingerprint = null, presentation = null, pages = null } = {}) {
+export function buildSnapshotPayload({ engineeringFingerprint = null, presentation = null, pages = null, narrativeNotEnabled = false } = {}) {
   const given = (presentation && typeof presentation === 'object') ? presentation : {};
   const subs = Array.isArray(given.subwooferInstances) ? given.subwooferInstances : null;
 
@@ -269,6 +269,12 @@ export function buildSnapshotPayload({ engineeringFingerprint = null, presentati
         }))
         .filter((page) => !!page.id)
       : [],
+    // When the ADI writer was not enabled for the login that issued this
+    // report, the narrative is optional: the report was legitimately issued
+    // without one. The marker lets a later reopen in a fresh session recognise
+    // the optional state without calling the backend, while genuine writer
+    // failures (which never carry the marker) stay fail-closed.
+    ...(narrativeNotEnabled === true ? { narrative_not_enabled: true } : {}),
   };
 }
 

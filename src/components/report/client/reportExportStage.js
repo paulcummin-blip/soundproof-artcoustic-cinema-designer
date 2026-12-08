@@ -60,6 +60,12 @@ export function resolveReportExportStage({ progress, publicationStatus }) {
     // active-but-failed rather than completed.
     return { activeStep: 2, status: 'failed' };
   }
+  if (publicationStatus === 'storage_pending') {
+    // A typed pending outcome (upload or record acknowledgement still pending)
+    // is recoverable, not failed. The Saving step stays active; retry checks
+    // the same receipt without starting a second upload or duplicate asset.
+    return { activeStep: 2, status: 'saving' };
+  }
   const stage = progress?.stage || 'readiness';
   const step = STAGE_TO_STEP[stage] ?? 0;
   const statusByStep = ['preparing', 'creating', 'saving'];

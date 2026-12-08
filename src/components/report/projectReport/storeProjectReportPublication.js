@@ -70,7 +70,12 @@ async function storeReportDocument({ identity, snapshot, onProgress }) {
     return { ok: true, record };
   } catch (error) {
     const message = logFailure(error, identity, identity?.filename);
-    return { ok: false, error: message };
+    // Preserve the typed pending outcome so the publication result can show a
+    // recoverable storage-pending state instead of a terminal failure. A
+    // pending upload or record acknowledgement is not a refusal — the same
+    // receipt is checked on retry, never a second upload or duplicate asset.
+    const pending = error?.code === 'UPLOAD_ACK_PENDING' || error?.code === 'RECORD_ACK_PENDING';
+    return { ok: false, error: message, pending, code: error?.code || null };
   }
 }
 
@@ -188,18 +193,23 @@ export async function storeProjectReportPublication({
   }
 
   const stored = results.filter((r) => r.ok).map((r) => r.key);
-  const failed = results.filter((r) => !r.ok).map((r) => ({ key: r.key, error: r.error }));
+  const pending = results.filter((r) => !r.ok && r.pending).map((r) => ({ key: r.key, error: r.error, code: r.code || null }));
+  const failed = results.filter((r) => !r.ok && !r.pending).map((r) => ({ key: r.key, error: r.error }));
 
   // Tell the readiness table a report source has been written, so the Proposal
   // Centre re-reads and shows the stored document as Current without a reload.
-  if (projectId && (stored.length > 0 || failed.length > 0)) {
+  if (projectId && (stored.length > 0 || failed.length > 0 || pending.length > 0)) {
     notifyReportSourceStored({ projectId, versionId: versionId || null });
   }
 
   return {
     stored,
     failed,
-    complete: failed.length === 0 && results.length > 0,
+    pending,
+    complete: failed.length === 0 && pending.length === 0 && results.length > 0,
+    // A recoverable storage-pending state: at least one document's upload or
+    // record acknowledgement is still pending, and none have a genuine refusal.
+    storagePending: failed.length === 0 && pending.length > 0,
   };
 }
 
@@ -225,9 +235,10 @@ export async function retryPublicationDocument({
     const held = peekPendingExport(key);
     if ((held?.blob || held?.fileUri || held?.uploadOperation || held?.uploadStarted) && held.issued?.versionId === reportIdentity.versionId) {
       const result = await retryIssuedExportStorage(key, { onProgress });
-      return { ok: result.ok, error: result.ok ? undefined : result.reason };
-    }
-    return storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress });
+      return { ok: result.ok, error: result.ok ? undefined : result.reason, pending: result.pending || false, code: result.code || null };
+      }
+      const result = await storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress });
+      return { ok: result.ok, error: result.error, pending: result.pending || false, code: result.code || null };
   }
   if (key === PUBLICATION_DOCUMENT.SPEAKER_DESIGN) {
     if (!speakerDesignParams?.groups?.length || !speakerDesignParams?.projectId) {

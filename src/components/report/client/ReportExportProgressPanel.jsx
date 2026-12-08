@@ -58,6 +58,7 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
 
   const failed = status === 'failed';
   const ready = status === 'ready';
+  const storagePending = publication?.status === 'storage_pending';
   const working = !failed && !ready;
 
   const captureIncomplete = ['readiness', 'capture', 'assemble'].includes(progress?.stage || 'readiness');
@@ -65,13 +66,17 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
     ? (captureIncomplete ? 'PDF creation could not be completed' : 'Storage could not be completed')
     : ready
       ? 'Report ready'
-      : 'Preparing your Technical Report';
+      : storagePending
+        ? 'Storage acknowledgement pending'
+        : 'Preparing your Technical Report';
 
   const subline = failed
     ? (captureIncomplete ? 'The saved report content is available, but PDF creation did not finish. Retry the incomplete PDF.' : 'The PDF could not be saved or verified in the Project Library. Retry resumes the incomplete document.')
     : ready
       ? 'Your Technical Report has been saved to Documents & Assets.'
-      : 'Sound Proof is assembling your engineering analysis, diagrams and system details into a complete report.';
+      : storagePending
+        ? 'The PDF upload or record save is still being confirmed. Retry storage checks the same operation without creating a duplicate.'
+        : 'Sound Proof is assembling your engineering analysis, diagrams and system details into a complete report.';
 
   return (
     <div
@@ -149,7 +154,7 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
         })}
       </ol>
 
-      {failed && Array.isArray(publication?.failed) && publication.failed.length > 0 && (
+      {(failed || storagePending) && Array.isArray(publication?.failed) && publication.failed.length > 0 && (
         <div className="mt-8" style={{ marginTop: 32, width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {publication.failed.map((failure) => (
             <div
@@ -157,12 +162,12 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
               style={{
                 textAlign: 'left',
                 padding: '12px 16px',
-                background: FAIL_BG,
-                border: `1px solid ${FAIL_BORDER}`,
+                background: storagePending ? '#F6F3EE' : FAIL_BG,
+                border: `1px solid ${storagePending ? '#D9D5CE' : FAIL_BORDER}`,
                 borderRadius: 6,
               }}
             >
-              <div style={{ fontSize: 13, color: FAIL_TEXT, lineHeight: 1.55, marginBottom: 10 }}>
+              <div style={{ fontSize: 13, color: storagePending ? PRIMARY_DARK : FAIL_TEXT, lineHeight: 1.55, marginBottom: 10 }}>
                 {failure.error || 'The Technical Report could not be stored.'}
               </div>
               {onRetryMissing && (

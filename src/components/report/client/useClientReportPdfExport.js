@@ -324,10 +324,19 @@ export function useClientReportPdfExport({
     // browser-print exports it runs in parallel so the print dialog opens
     // without waiting for page rasterisation, upload and verification.
     const handleStorageOutcome = (outcome) => {
-      exportTimingsRef.current?.mark('storage_result', outcome.complete ? 'complete' : 'incomplete');
+      exportTimingsRef.current?.mark('storage_result', outcome.complete ? 'complete' : outcome.storagePending ? 'storage_pending' : 'incomplete');
       if (outcome.complete) {
         setPublication({ status: "complete", failed: [] });
         reportOperation('complete');
+      } else if (outcome.storagePending) {
+        // A typed pending outcome (upload or record acknowledgement still
+        // pending) is recoverable, not a terminal failure. The same receipt is
+        // checked on retry — never a second upload or duplicate asset. The
+        // monitor stays non-terminal: a later verified retry reconciles to
+        // success through the existing complete action.
+        setPublication({ status: "storage_pending", failed: outcome.pending });
+        setError(null);
+        reportOperation('progress', { stage: 'storage_pending' });
       } else if (outcome.failed.length > 0) {
         setPublication({ status: "incomplete", failed: outcome.failed });
         setError(outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.');
@@ -488,6 +497,20 @@ export function useClientReportPdfExport({
           ? { status: "incomplete", failed: remaining }
           : { status: "complete", failed: [] };
       });
+    } else if (result.pending) {
+      // A pending retry outcome is recoverable, not a terminal failure. The
+      // monitor stays non-terminal so a later verified retry reconciles to
+      // success through the existing complete action.
+      setError(null);
+      reportOperation('progress', { stage: 'storage_pending' });
+      setPublication((prev) => ({
+        status: "storage_pending",
+        failed: prev.failed.some((entry) => entry.key === documentKey)
+          ? prev.failed.map((entry) => entry.key === documentKey
+            ? { key: documentKey, error: result.error }
+            : entry)
+          : [...prev.failed, { key: documentKey, error: result.error }],
+      }));
     } else {
       setError(result.error || 'Report recovery failed. Retry the incomplete document.');
       reportOperation('fail', { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.' });
