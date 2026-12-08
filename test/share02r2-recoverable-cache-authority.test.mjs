@@ -66,37 +66,34 @@ const read = async (db, session, entity, extra = {}) => (await run(db, session, 
 const diag = (db) => db.MonitoredOperation.rows.filter((r) => r.operation_type === 'engineering_cache_write');
 let r; let db;
 
-// ── 1. Successful Stage 1 and Stage 2 persistence, stamped and phase-recorded ─
+// ── 1. STEP-3: successful persistence is one write: no stamp, no pending, no success record ─
 db = build();
 for (const entity of [S1, S2]) {
+  const revisionBefore = grant(db).revision;
   r = await run(db, PAUL_S, { entity, op: 'create', data: { current_fingerprint: 'fp1', status: 'complete' }, ...ctl });
-  assert.deepEqual([r.status, r.body.editing_settled], [200, true], `${entity} persists`);
-  assert.ok(r.body.record.cache_op_id, 'row carries the admitted operation identity');
+  assert.deepEqual([r.status, 'editing_settled' in r.body, grant(db).pending, grant(db).revision], [200, false, null, revisionBefore], `${entity} persists without admission`);
+  assert.equal(r.body.record.cache_op_id, undefined, 'a replaceable cache row carries no operation identity');
   assert.equal((await read(db, PAUL_S, entity)).length, 1, `${entity} is eligible and readable`);
 }
-const okDiag = diag(db)[0];
-assert.deepEqual(okDiag.stage_timeline.map((t) => t.stage), ['admitted', 'write_started', 'write_returned', 'readback_started', 'outcome_verified', 'settled']);
-assert.deepEqual([okDiag.state, okDiag.operation_id, okDiag.project_id, okDiag.version_id], ['completed', db[S1].rows[0].cache_op_id, P, V]);
-assert.ok(!JSON.stringify(okDiag).includes('fp1'), 'diagnostics never carry the payload');
-assert.ok(/digest=[0-9a-f]{16}/.test(okDiag.diagnostic_summary));
+assert.equal(diag(db).length, 0, 'a successful cache write adds no System Health writes');
 
-// ── 2. Failed creation: cache failure does not block design work ─────────────
+// ── 2. Failed creation: cache failure never blocks design work ───────────────
 db = build();
 db[S2].hooks.failBefore = true;
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'f' }, ...ctl });
-assert.deepEqual([r.status, r.body.error, !!grant(db).pending], [409, 'WRITE_UNCERTAIN', true]);
+assert.deepEqual([r.status, r.body.error, grant(db).pending], [409, 'WRITE_UNCERTAIN', null], 'a failed cache write leaves nothing pending');
 const failed = diag(db)[0];
 assert.deepEqual([failed.state, failed.error_code, failed.stage_timeline.map((t) => t.stage).slice(-1)[0]], ['failed', 'WRITE_UNCERTAIN', 'write_rejected']);
 db[S2].hooks.failBefore = false;
-// A different cache write (different content) is no longer blocked by the unresolved operation.
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'regen' }, ...ctl });
-assert.deepEqual([r.status, r.body.editing_settled, grant(db).pending], [200, true, null], 'regeneration succeeds after safe quarantine');
-assert.equal(db.EngineeringCacheQuarantine.rows.length, 1);
+assert.deepEqual([r.status, grant(db).pending], [200, null], 'regeneration succeeds immediately');
+assert.equal(db.EngineeringCacheQuarantine.rows.length, 0, 'nothing is quarantined');
 assert.equal(grant(db).holder.session, 's1', 'exclusive editing authority is retained');
 assert.equal((await read(db, PAUL_S, S2))[0].current_fingerprint, 'regen');
 
-// ── 3. Late-arriving record from the quarantined operation stays ineligible ──
-const lateOp = db.EngineeringCacheQuarantine.rows[0].operation_id;
+// ── 3. A historically quarantined operation stays ineligible ─────────────────
+const lateOp = 'historic-op';
+db.EngineeringCacheQuarantine.rows.push({ id: 'qm', project_id: P, version_id: V, cache_entity: S2, operation_id: lateOp, stamped: true, plan_op: 'create', plan_fields: [], plan_digest: null });
 db[S2].rows.push({ id: 'late', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'f', cache_op_id: lateOp, updated_date: '2030-01-01' });
 let rows = await read(db, PAUL_S, S2, { limit: 5 });
 assert.ok(!rows.some((x) => x.id === 'late'), 'late write never selected, even though project/version/fingerprint match');
@@ -111,22 +108,27 @@ db[S2].rows.push({ id: 'late2', project_id: P, version_id: V, account_id: CR, cu
 rows = await read(db, PAUL_S, S2, { limit: 1 });
 assert.deepEqual(rows.map((x) => x.current_fingerprint), ['regen'], 'duplicates of a quarantined op are excluded; limit still fills from eligible rows');
 
-// ── 5. Lost write response: committed write is detected and not duplicated ───
+// ── 5. Lost write response: the replaceable cache is simply written again ────
 db = build();
 db[S2].hooks.failAfter = true;
 const data = { current_fingerprint: 'lost', status: 'complete' };
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data, ...ctl });
 assert.equal(r.body.error, 'WRITE_UNCERTAIN');
+assert.equal(grant(db).pending, null, 'no pending operation is left to recover');
 db[S2].hooks.failAfter = false;
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data, ...ctl });
-assert.deepEqual([r.status, r.body.resumed, grant(db).pending, db[S2].rows.length], [200, true, null, 1], 'resumed identical write is verified landed, no duplicate');
-assert.equal(db.EngineeringCacheQuarantine.rows.length, 0, 'a landed write is settled, not quarantined');
+assert.deepEqual([r.status, grant(db).pending, db[S2].rows.length], [200, null, 2], 'the retry succeeds; duplicates are tolerated by readers');
+assert.equal((await read(db, PAUL_S, S2, { limit: 5 })).length, 2);
+assert.equal(db.EngineeringCacheQuarantine.rows.length, 0);
 
-// ── 6. Unresolved op rows are not used until they settle ─────────────────────
+// ── 6. A historical unaccepted operation row is still not used ───────────────
 db = build();
 db[S2].rows.push({ id: 'inflight', project_id: P, version_id: V, account_id: CR, cache_op_id: 'op-pending' });
-grant(db).pending = { id: 'op-pending', actor: PAUL, fence: 3, admittedAt: Date.now(), plan: { writes: [{ entity: ENGINEERING_WRITE, cacheEntity: S2, op: 'create', projectId: P, versionId: V, accountId: CR, fields: ['x'], digest: 'd', stamped: true }] } };
-assert.equal((await read(db, PAUL_S, S2)).length, 0, 'a row from an unresolved operation is not eligible');
+assert.equal((await read(db, PAUL_S, S2)).length, 0, 'an unaccepted historical row is not eligible');
+// A full rewrite of that row clears the historical stamp, so fresh content is eligible.
+r = await run(db, PAUL_S, { entity: S2, op: 'update', id: 'inflight', data: { current_fingerprint: 'fresh', status: 'complete' }, ...ctl });
+assert.equal(r.status, 200);
+assert.deepEqual((await read(db, PAUL_S, S2)).map((x) => x.current_fingerprint), ['fresh'], 'rewritten content is eligible');
 
 // ── 7. Authoritative saves and publications are never released ───────────────
 for (const entity of ['ProjectVersion', 'EngineeringPublication']) {
@@ -136,7 +138,10 @@ for (const entity of ['ProjectVersion', 'EngineeringPublication']) {
   assert.equal(q.status, 'not_quarantinable');
   assert.ok(grant(db).pending, `${entity} stays unresolved`);
   r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'z' }, ...ctl });
-  assert.equal(r.body.error, 'RECOVERY_REQUIRED', 'cache writes cannot release an authoritative pending save');
+  assert.equal(r.status, 200, 'a cache write is not blocked by a pending authoritative save');
+  assert.equal(grant(db).pending.id, 'auth-save', 'and it neither releases nor alters it');
+  r = await run(db, PAUL_S, { entity: 'ProjectAnalysisCache', op: 'create', data: { current_fingerprint: 'z' }, ...ctl });
+  assert.equal(r.body.error, 'RECOVERY_REQUIRED', 'an authoritative write still meets the pending save');
   assert.equal(db.EngineeringCacheQuarantine.rows.length, 0);
 }
 
@@ -147,9 +152,8 @@ const histFields = Object.keys(histData);
 const histWrite = { entity: ENGINEERING_WRITE, cacheEntity: S2, op: 'create', projectId: P, versionId: V, accountId: CR, fields: histFields, digest: await digestOf(pickFields(histData, histFields)) };
 grant(db).pending = { id: STRANDED, actor: PAUL, fence: 3, admittedAt: Date.now(), plan: { writes: [histWrite] } };
 db[S2].rows.push({ id: 'legacy-ok', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'older', status: 'complete' });
-// Even before quarantine the pending historical plan makes its late row ineligible.
+// The existing recovery path still clears a historical pending cache write (no new one can arise).
 db[S2].rows.push({ id: 'stranded-late', ...histData });
-assert.deepEqual((await read(db, PAUL_S, S2)).map((x) => x.id), ['legacy-ok'], 'late historical result excluded while pending');
 assert.equal((await quarantineAndRelease(db, { grantId: 'g1', actor: OWNER })).status, 'denied', 'only the pending actor');
 const q = await quarantineAndRelease(db, { grantId: 'g1', actor: PAUL });
 assert.equal(q.status, 'quarantined');
@@ -160,10 +164,10 @@ assert.deepEqual([marker.operation_id, marker.stamped, marker.plan_digest], [STR
 db[S2].rows.push({ id: 'stranded-late-2', ...histData, updated_date: '2040-01-01' });
 assert.deepEqual((await read(db, PAUL_S, S2)).map((x) => x.id), ['legacy-ok'], 'historical late/duplicate results stay permanently ineligible');
 assert.deepEqual((await read(db, OWNER_S, S2)).map((x) => x.id), ['legacy-ok'], 'same rule for the owner');
-// Regeneration with an operation identity is eligible.
-r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'hist', status: 'complete' }, ...ctl });
+// A regeneration is a new calculation with its own content, so it is eligible.
+r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'hist-regen', status: 'complete', total_runtime_ms: 1234 }, ...ctl });
 assert.equal(r.status, 200);
-assert.ok((await read(db, PAUL_S, S2)).some((x) => x.cache_op_id && x.current_fingerprint === 'hist'), 'regenerated identical content is eligible because it carries a fresh operation id');
+assert.ok((await read(db, PAUL_S, S2)).some((x) => x.total_runtime_ms === 1234), 'regenerated content is eligible');
 assert.equal(diag(db).some((d) => d.stage_timeline.some((t) => t.stage === 'quarantined')), true, 'quarantine is diagnosed');
 
 // ── 9. Account isolation, unrelated and revoked access, ordinary dealers ─────
@@ -177,7 +181,7 @@ db = build();
 const before = JSON.stringify(grant(db));
 r = await run(db, A, { project_id: 'a-proj', version_id: 'a-ver', entity: S1, op: 'create', data: { current_fingerprint: 'plain' } });
 assert.deepEqual([r.status, 'editing_settled' in r.body, db[S1].rows.length], [200, false, 1]);
-assert.ok(r.body.record.cache_op_id, 'dealer-owned writes stamp the identity too');
+assert.equal(r.body.record.cache_op_id, undefined, 'dealer-owned cache writes carry no operation identity');
 assert.equal((await read(db, A, S1, { project_id: 'a-proj', version_id: 'a-ver' })).length, 1);
 assert.equal(JSON.stringify(grant(db)), before);
 assert.equal(diag(db).length, 0, 'ordinary dealer writes add no diagnostics writes');

@@ -350,9 +350,9 @@ S.db.Stage2PlacementCache.rows[0].cache_accepted_op_id = accepted.op;
 S.db.EngineeringCacheQuarantine.rows.push({ id: 'q1', project_id: P, version_id: V, cache_entity: 'Stage2PlacementCache', operation_id: accepted.op, stamped: true });
 assert.equal((await ev()).status, 409, 'quarantined'); assert.equal(await hydrateStage2PlacementCache(P, V), null);
 S.db.EngineeringCacheQuarantine.rows.length = 0;
-// (c) still-pending operation
-S.db.ProjectSharePilotGrant.rows[0].pending = { id: accepted.op, actor: PAUL, fence: 3, plan: { writes: [] } };
-assert.equal((await ev()).status, 409, 'pending'); assert.equal(await hydrateStage2PlacementCache(P, V), null);
+// (c) STEP-3: an unrelated pending authoritative operation neither bars nor releases an accepted cache
+S.db.ProjectSharePilotGrant.rows[0].pending = { id: 'unrelated-save', actor: PAUL, fence: 3, plan: { writes: [] } };
+assert.equal((await ev()).status, 200, 'pending authoritative operation does not bar accepted evidence');
 S.db.ProjectSharePilotGrant.rows[0].pending = null;
 // (d) a late upload by an abandoned operation never touches the accepted cache
 const putsBefore = S.storage.puts;
@@ -379,18 +379,18 @@ for (const mode of ['failPut', 'failGet', 'badBytes']) {
   r = await gateway({ entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'f', placement_fingerprint: 'pf', raw_transfers_gz: await encodeEvidence({ a: { v: 1 } }) } });
   assert.equal(r.status, 502, mode); assert.match(r.body.error, /^EVIDENCE_/);
   assert.equal(S.db.Stage2PlacementCache.rows.length, 0, `${mode}: no row without verified evidence`);
-  assert.equal(S.db.ProjectSharePilotGrant.rows[0].pending, null, `${mode}: admission released through the fenced settlement`);
+  assert.equal(S.db.ProjectSharePilotGrant.rows[0].pending, null, `${mode}: nothing is ever left pending`);
   S.storage[mode] = false; S.storage.tamperGet = null;
   r = await gateway({ entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'f2', placement_fingerprint: 'pf', raw_transfers_gz: await encodeEvidence({ a: { v: 1 } }) } });
   assert.equal(r.status, 200, `${mode}: the next write is admitted`);
 }
-// a crashed process never reaches settlement: the pending operation keeps its protections
+// a crashed process leaves nothing pending and no row: the replaceable cache is simply rebuilt
 {
   S.db = build44(); S.storage = memStorage(); S.session = PAUL_S; S.ctl = PAUL_CTL;
   S.storage.put = async () => new Promise(() => {}); // never returns: process dies mid-upload
   const hung = gateway({ entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'f', placement_fingerprint: 'pf', raw_transfers_gz: await encodeEvidence({ a: { v: 1 } }) } });
   await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.ok(S.db.ProjectSharePilotGrant.rows[0].pending, 'uncertain: admission stays in place for the existing recovery/quarantine');
+  assert.equal(S.db.ProjectSharePilotGrant.rows[0].pending, null, 'no admission was taken, so no recovery is needed');
   assert.equal(S.db.Stage2PlacementCache.rows.length, 0);
   void hung;
 }
@@ -414,8 +414,8 @@ S.db = build44(); S.storage = memStorage(); S.session = PAUL_S; S.ctl = PAUL_CTL
 const realCreate = S.db.Stage2PlacementCache.create;
 S.db.Stage2PlacementCache.create = async () => { throw refusal(); };
 r = await gateway({ entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'big' } });
-assert.deepEqual([r.status, r.body.error, r.body.editing_settled], [413, 'RECORD_TOO_LARGE', true]);
-assert.equal(S.db.ProjectSharePilotGrant.rows[0].pending, null, 'released through the fenced settlement');
+assert.deepEqual([r.status, r.body.error], [413, 'RECORD_TOO_LARGE']);
+assert.equal(S.db.ProjectSharePilotGrant.rows[0].pending, null, 'nothing is left pending');
 assert.equal(S.db.Stage2PlacementCache.rows.length, 0);
 const op = S.db.MonitoredOperation.rows.find((m) => m.error_code === 'RECORD_TOO_LARGE');
 assert.equal(op?.data_committed, false);
@@ -441,7 +441,7 @@ for (const [label, error] of [
   S.db.Stage2PlacementCache.create = async () => { throw error; };
   r = await gateway({ entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'u' } });
   assert.deepEqual([r.status, r.body.error], [409, 'WRITE_UNCERTAIN'], label);
-  assert.ok(S.db.ProjectSharePilotGrant.rows[0].pending, `${label}: stays pending`);
+  assert.equal(S.db.ProjectSharePilotGrant.rows[0].pending, null, `${label}: a replaceable cache write leaves nothing pending`);
 }
 // authoritative (non placement-cache) writes are never released by this classification
 S.db = build44(); S.session = PAUL_S; S.ctl = PAUL_CTL; S.storage = memStorage();

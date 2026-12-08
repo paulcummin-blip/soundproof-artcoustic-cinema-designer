@@ -148,15 +148,16 @@ db = build();
 const shared = await authoriseSharedEngineeringRead(db, PAUL_S, P, V);
 const adm = await admitSharedPublication(db, { shared, actor: PAUL, editSession: 's1', fence: 3, fingerprint: 'fp', sharedEditingEnabled: true, newSaveId: 'sv1' });
 assert.equal(adm.status, 'ok');
-// SHARE-02Q4A: an unresolved admitted operation blocks a conflicting cache write.
+// STEP-3: a replaceable placement cache is not admitted, so an unresolved AUTHORITATIVE
+// operation neither blocks it nor is touched by it.
 const pendingBefore = db.ProjectSharePilotGrant.rows[0].pending;
 r = await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'a' }, ...ctl });
+assert.equal(r.status, 200, 'a background cache write is not blocked by a pending authoritative operation');
+assert.equal(db.Stage2PlacementCache.rows.length, 1);
+assert.deepEqual(db.ProjectSharePilotGrant.rows[0].pending, pendingBefore, 'a cache write leaves the pending operation exactly as it was');
+// An authoritative write still meets the pending operation.
+r = await run(db, PAUL_S, { entity: 'ProjectAnalysisCache', op: 'create', data: { x: 1 }, ...ctl });
 assert.deepEqual([r.status, r.body.error], [409, 'RECOVERY_REQUIRED']);
-assert.equal(db.Stage2PlacementCache.rows.length, 0);
-// Once that publication is settled, the same cache write is admitted again.
-db.ProjectSharePilotGrant.rows[0].pending = null;
-assert.equal((await run(db, PAUL_S, { entity: 'Stage2PlacementCache', op: 'create', data: { current_fingerprint: 'a' }, ...ctl })).status, 200);
-db.ProjectSharePilotGrant.rows[0].pending = pendingBefore;
 const pending = db.ProjectSharePilotGrant.rows[0].pending;
 const rd = (v, c) => ({ readVersion: async () => v, readProject: async () => null, readCache: async () => c });
 assert.notEqual(await establishOutcome(pending, rd({ id: V, updated_date: TS, published_fingerprint: null }, null)), 'landed');
@@ -187,4 +188,4 @@ const rejected = db.MonitoredOperation.rows.find((row) => row.current_stage === 
 assert.equal(rejected?.error_code, 'WRITE_UNCERTAIN');
 assert.match(rejected.diagnostic_summary, /upstream_status=429 upstream_code=RATE_LIMITED retry_after=5 upstream_kind=rate_limit/);
 assert.doesNotMatch(rejected.diagnostic_summary, /private upstream message/);
-assert.ok(db.ProjectSharePilotGrant.rows[0].pending);
+assert.equal(db.ProjectSharePilotGrant.rows[0].pending, null, 'a rejected cache write never leaves a pending operation');

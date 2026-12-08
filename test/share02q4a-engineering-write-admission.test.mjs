@@ -57,7 +57,9 @@ const run = (db, session, body, extra = {}) => performSharedEngineeringOperation
 });
 const grant = (db) => db.ProjectSharePilotGrant.rows[0];
 const S1 = 'Stage1PlacementCache';
-const S2 = 'Stage2PlacementCache';
+// STEP-3: the admission mechanics below are exercised on an AUTHORITATIVE entity (completed
+// bass evidence). Replaceable placement caches take no admission; see the Step 3 test.
+const S2 = 'ProjectAnalysisCache';
 const transition = (db) => editingAuthority({ compareAndSet: (id, rev, next) => compareAndSet(db, id, rev, next) });
 const readers = (db) => ({ readEngineeringRecords: async (entity, query) => db[entity].filter(query, '-updated_date', 100) });
 let r;
@@ -73,7 +75,7 @@ r = await run(db, PAUL_S, { entity: S2, op: 'update', id: db[S2].rows[0].id, dat
 assert.deepEqual([r.status, r.body.editing_settled, grant(db).pending], [200, true, null]);
 await run(db, PAUL_S, { entity: S1, op: 'create', data: { current_fingerprint: 'fp.1', status: 'complete', one_sub_result: { x: 1 } }, ...ctl });
 r = await run(db, PAUL_S, { entity: S1, op: 'update_many', query: { id: db[S1].rows[0].id, status: 'complete' }, update: { $set: { one_sub_result: { x: 2 } } }, ...ctl });
-assert.deepEqual([r.status, r.body.result.updated, r.body.editing_settled, grant(db).pending], [200, 1, true, null], 'conditional repair admitted, performed with its predicate and settled');
+assert.deepEqual([r.status, r.body.result.updated, 'editing_settled' in r.body, grant(db).pending], [200, 1, false, null], 'conditional repair performed with its predicate and no admission');
 assert.deepEqual(db[S1].rows[0].one_sub_result, { x: 2 });
 r = await run(db, PAUL_S, { entity: 'ProjectAnalysisCache', op: 'create', data: { status: 'complete', current_fingerprint: 'b1', completed_by_fingerprint: { b1: { ok: 1 } } }, ...ctl });
 assert.deepEqual([r.status, grant(db).pending], [200, null], 'completed bass evidence');
@@ -152,10 +154,9 @@ r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprin
 assert.equal(r.body.error, 'WRITE_UNCERTAIN');
 assert.equal(await establishOutcome(grant(db).pending, readers(db)), 'uncertain', 'untouched records never prove failure');
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'different' }, ...ctl });
-// SHARE-02R2: a placement-cache write supersedes an unresolved placement-cache write by
-// quarantining it (it is reconstructable); here the hook still fails, so it is uncertain again.
-assert.deepEqual([r.status, r.body.error], [409, 'WRITE_UNCERTAIN'], 'a different cache write supersedes the quarantined one');
-assert.equal(db.EngineeringCacheQuarantine.rows.length, 1, 'the earlier operation is quarantined, not cleared');
+// STEP-3: an unresolved AUTHORITATIVE write is never quarantined or superseded by a different write.
+assert.deepEqual([r.status, r.body.error], [409, 'RECOVERY_REQUIRED'], 'a different authoritative write is refused');
+assert.equal(db.EngineeringCacheQuarantine.rows.length, 0, 'authoritative evidence is never quarantined');
 db[S2].hooks.beforeCommit = null;
 r = await run(db, PAUL_S, { entity: S2, op: 'create', data: { current_fingerprint: 'nope' }, ...ctl });
 assert.deepEqual([r.status, r.body.editing_settled, db[S2].rows.length, grant(db).pending], [200, true, 1, null], 'the identical write resumes, lands once and settles');
@@ -194,9 +195,10 @@ assert.equal(t.status, 'ok', 'release succeeds once settled');
 // ── Ordinary dealer-owned workflows are unchanged ────────────────────────────
 db = build();
 const grantBefore = JSON.stringify(grant(db));
-r = await run(db, A, { project_id: 'a-proj', version_id: 'a-ver', entity: S2, op: 'create', data: { current_fingerprint: 'plain' } });
-assert.deepEqual([r.status, 'editing_settled' in r.body, db[S2].rows.length], [200, false, 1], 'no admission for an uncontrolled dealer project');
-r = await run(db, A, { project_id: 'a-proj', version_id: 'a-ver', entity: S2, op: 'update', id: db[S2].rows[0].id, data: { status: 'complete' } });
+const PLACEMENT = 'Stage2PlacementCache';
+r = await run(db, A, { project_id: 'a-proj', version_id: 'a-ver', entity: PLACEMENT, op: 'create', data: { current_fingerprint: 'plain' } });
+assert.deepEqual([r.status, 'editing_settled' in r.body, db[PLACEMENT].rows.length], [200, false, 1], 'no admission for an uncontrolled dealer project');
+r = await run(db, A, { project_id: 'a-proj', version_id: 'a-ver', entity: PLACEMENT, op: 'update', id: db[PLACEMENT].rows[0].id, data: { status: 'complete' } });
 assert.equal(r.status, 200);
 assert.equal(JSON.stringify(grant(db)), grantBefore, 'the share grant is never touched');
 

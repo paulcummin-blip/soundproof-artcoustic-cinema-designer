@@ -15,12 +15,10 @@ import { canonicalStage2Payload, rawStage2Record } from "./stage2SelectedPayload
 // Engineering publication stays exclusively in publishEngineering.
 
 import { authoriseSharedEngineeringRead, one } from './sharedProjectAuthority.js';
-import { admitEngineeringWrite, settleEngineeringWrite } from './sharedEngineeringWriteAdmission.js';
+import { admitEngineeringWrite, settleEngineeringWrite, verifyEditingLease } from './sharedEngineeringWriteAdmission.js';
 import { ENGINEERING_WRITE, digestOf, pickFields } from './engineeringWriteOutcome.mjs';
-import { readGrant } from './editingGrantStore.js';
 import { upstreamFailure } from './sharePilotDiagnostics.js';
 import { CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
-import { quarantineAndRelease } from './engineeringCacheQuarantine.js';
 import { createCachePhaseRecorder, recordCacheWriteEvent } from './systemHealth/engineeringCachePhases.js';
 import {
   prepareEvidence, storeEvidence, loadVerifiedEvidence, publicRef, bytesToBase64, definitiveNotCommitted,
@@ -137,16 +135,10 @@ async function performEngineeringOperation(entities, {
   const table = entities[name];
   const foreign = (row) => spec.ownerAccess && str(row?.account_id) && str(row.account_id) !== ctx.accountId;
 
-  // SHARE-02R2: which rows are barred right now (pending operation, quarantine markers).
-  const eligibilityContext = async () => {
-    const pending = await pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled);
-    const pendingId = pending?.id ?? null;
-    const pw = pending?.plan?.writes?.length === 1 ? pending.plan.writes[0] : null;
-    // A historical (unstamped) unresolved plan is treated like a marker until resolved.
-    const implicit = pw && pw.entity === ENGINEERING_WRITE && pw.cacheEntity === name && pw.stamped !== true && pw.digest
-      ? [{ operation_id: pending.id, stamped: false, plan_op: pw.op, plan_fields: pw.fields, plan_digest: pw.digest }] : [];
-    return { pendingId, quarantines: [...(await loadQuarantine(entities, identity, name)), ...implicit] };
-  };
+  // STEP-3: placement caches are replaceable and no longer pass through the grant's
+  // pending admission, so reads need no grant lookup. Only historical quarantine
+  // markers (and unaccepted historical stamps) still bar a row.
+  const eligibilityContext = async () => ({ pendingId: null, quarantines: await loadQuarantine(entities, identity, name) });
 
   // ADI-STORAGE-01: restore the complete accepted raw-transfer evidence of ONE
   // eligible row. Same owner/collaborator authority as every read above; a revoked
@@ -230,9 +222,10 @@ async function performEngineeringOperation(entities, {
   // { body, noop } where noop means a conditional update matched nothing.
   let write = null;
   let perform = null;
-  // SHARE-02R2: placement-cache writes stamp the admitted operation id on the row.
-  const stamp = spec.ownerAccess === true;
-  const stampPlan = stamp ? { stamped: true } : {};
+  // STEP-3: Stage 1/2 placement caches are replaceable calculation caches. They need the
+  // project authority and the live editing lease, but no admission, pending operation,
+  // readback, settlement or acceptance stamp. Authoritative entities keep admission.
+  const placement = spec.ownerAccess === true;
 
   // ADI-STORAGE-01: the evidence file is uploaded and verified INSIDE perform, before
   // the row is written, so the row only ever references a stored, verified file. The
@@ -240,9 +233,15 @@ async function performEngineeringOperation(entities, {
   // evidence. A new file never overwrites an older one: each write has its own.
   let evidence = null;
   let evidenceFingerprint = null;
+  // STEP-3: only a row that references a stored evidence file carries the identity of the
+  // write that stored it (cache_op_id, accepted in the same write). That is the binding
+  // between the row and its file, not an admission or settlement step.
   const withEvidence = async (data, opId) => {
     if (!evidence) return data;
-    return { ...data, raw_transfers_ref: await storeEvidence(storage, evidence, { scope, placementFingerprint: evidenceFingerprint, opId }) };
+    return {
+      ...data, raw_transfers_ref: await storeEvidence(storage, evidence, { scope, placementFingerprint: evidenceFingerprint, opId }),
+      [CACHE_OP_FIELD]: opId, [CACHE_ACCEPT_FIELD]: opId,
+    };
   };
   const planFields = (data) => Object.keys(data).filter((k) => k !== 'raw_transfers_ref');
 
@@ -257,10 +256,10 @@ async function performEngineeringOperation(entities, {
       if (evidence && !storage) return fail(503, 'EVIDENCE_STORAGE_UNAVAILABLE');
     }
     const fields = planFields(data);
-    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), fields, digest: await digestOf(pickFields(data, fields)), ...stampPlan };
-    perform = async (opId, accept = false) => {
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), fields, digest: await digestOf(pickFields(data, fields)) };
+    perform = async (opId) => {
       const record = await withEvidence(data, opId);
-      return { body: { record: shapeRow(await table.create(stamp ? { ...record, ...stampOf(opId, accept) } : record)) } };
+      return { body: { record: shapeRow(await table.create(record)) } };
     };
   } else if (op === 'update') {
     const id = str(body?.id);
@@ -269,7 +268,7 @@ async function performEngineeringOperation(entities, {
     const existing = (await prerequisite(() => table.filter({ id, ...identity }, '-updated_date', 1)))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (placement && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     delete data.project_id; delete data.version_id; delete data.account_id;
     if (spec.evidence) {
       // The reference must bind to the fingerprint the row will carry after this write.
@@ -281,10 +280,13 @@ async function performEngineeringOperation(entities, {
       if (evidence && !storage) return fail(503, 'EVIDENCE_STORAGE_UNAVAILABLE');
     }
     const fields = planFields(data);
-    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: id, fields, digest: await digestOf(pickFields(data, fields)), ...stampPlan };
-    perform = async (opId, accept = false) => {
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: id, fields, digest: await digestOf(pickFields(data, fields)) };
+    // A full replacement of a historically stamped row clears the old stamp, so the
+    // fresh content is not held ineligible by an unaccepted historical operation id.
+    const clearStamp = existing[CACHE_OP_FIELD] || existing[CACHE_ACCEPT_FIELD] ? { [CACHE_OP_FIELD]: null, [CACHE_ACCEPT_FIELD]: null } : {};
+    perform = async (opId) => {
       const record = await withEvidence(data, opId);
-      return { body: { record: shapeRow(await table.update(id, stamp ? { ...record, ...stampOf(opId, accept) } : record)) } };
+      return { body: { record: shapeRow(await table.update(id, placement && !evidence ? { ...record, ...clearStamp } : record)) } };
     };
   } else if (op === 'update_many') {
     const q = body?.query;
@@ -297,12 +299,13 @@ async function performEngineeringOperation(entities, {
     const existing = (await prerequisite(() => table.filter({ id: str(q.id), ...identity }, '-updated_date', 1)))?.[0];
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
-    if (stamp && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    if (placement && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
     const fields = Object.keys(set);
-    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)), ...stampPlan };
-    // The caller's own comparison predicate is preserved; only identity is added.
-    perform = async (opId, accept = false) => {
-      const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: stamp ? { ...set, ...stampOf(opId, accept) } : set });
+    write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)) };
+    // The caller's own comparison predicate (record id, fingerprint, current bucket) is
+    // preserved, so a superseded cache write matches nothing; only identity is added.
+    perform = async () => {
+      const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: set });
       return { body: { result }, noop: result?.updated === 0 };
     };
   } else {
@@ -319,36 +322,47 @@ async function performEngineeringOperation(entities, {
     };
   }
 
-  // An ordinary uncontrolled write has no settlement step: it is accepted in the same write.
-  if (!controlled) {
+  // Controlled projects: every write, cache or authoritative, needs the shared-editing
+  // switch and the project's common authority.
+  let shared = null;
+  if (controlled) {
+    if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
+    shared = ctx.shared;
+    if (!shared && sharePilotEnabled === true) {
+      shared = await prerequisite(() => authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true }));
+    }
+    if (!shared) return fail(403, 'EDITING_CONTROL_REQUIRED');
+  }
+  const actor = session.id;
+  const control = { editSession: body?.editing_session, fence: body?.editing_fence };
+
+  // STEP-3: a replaceable placement-cache write is one conditional write. A controlled
+  // project additionally needs the current session + fence + live lease (so a stale or
+  // superseded session cannot write); it never takes, waits on or leaves a pending
+  // operation, so it cannot block design saving or ADI result persistence.
+  if (placement) {
+    if (controlled) {
+      const lease = await verifyEditingLease(entities, { shared, actor, ...control });
+      if (lease.status !== 'ok') return fail(['IN_USE', 'RECOVERY_REQUIRED', 'EDITING_CONFLICT'].includes(lease.code) ? 409 : 403, lease.code);
+    }
     try {
-      return { status: 200, ...(await perform(newSaveId(), true)) };
+      return { status: 200, ...(await perform(newSaveId())) };
     } catch (error) {
-      // Certain not to have committed: a clear refusal instead of a generic failure.
-      const refused = stamp ? definitiveNotCommitted(error) : null;
-      if (!refused) throw error;
+      // Only a failure is recorded (one bounded System Health record, never the payload).
+      // A refusal that is certain not to have committed is a clear error; anything else
+      // is uncertain, and the replaceable cache is simply rebuilt.
+      const refused = definitiveNotCommitted(error);
+      const recorder = createCachePhaseRecorder(entities, { accountId: scope.accountId, projectId, versionId, cacheEntity: name, op, digest: write.digest, operationId: newSaveId() });
+      recorder.phase('write_rejected');
+      await recorder.close('failed', { errorCode: refused || 'WRITE_UNCERTAIN', committed: refused ? false : null, upstream: upstreamFailure(error) });
+      if (!refused) return fail(409, 'WRITE_UNCERTAIN');
       return fail(refused === 'RECORD_TOO_LARGE' ? 413 : 502, refused);
     }
   }
 
-  if (sharedEditingEnabled !== true) return fail(403, 'EDITING_DISABLED');
-  let shared = ctx.shared;
-  if (!shared && sharePilotEnabled === true) {
-    shared = await prerequisite(() => authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true }));
-  }
-  if (!shared) return fail(403, 'EDITING_CONTROL_REQUIRED');
-  const actor = session.id;
-  const control = { editSession: body?.editing_session, fence: body?.editing_fence };
-  let admission = await admitEngineeringWrite(entities, { shared, actor, ...control, write, newSaveId: newSaveId() });
-  // SHARE-02R2: an unresolved PLACEMENT-CACHE write by this same actor must not
-  // block design work. It is made permanently ineligible (durable marker, verified)
-  // and only then released. Authoritative saves/publications are never released here.
-  if (admission.status !== 'ok' && admission.code === 'RECOVERY_REQUIRED' && stamp) {
-    const released = await quarantineAndRelease(entities, { grantId: shared.grant.id, actor });
-    if (released.status === 'quarantined') {
-      admission = await admitEngineeringWrite(entities, { shared, actor, ...control, write, newSaveId: newSaveId() });
-    }
-  }
+  // Authoritative engineering writes (completed bass evidence, run history) keep the
+  // full admission, readback and settlement.
+  const admission = await admitEngineeringWrite(entities, { shared, actor, ...control, write, newSaveId: newSaveId() });
   const diag = { accountId: scope.accountId, projectId, versionId, cacheEntity: name, op, digest: write.digest };
   if (admission.status !== 'ok') {
     const code = admission.code;
@@ -367,7 +381,6 @@ async function performEngineeringOperation(entities, {
   if (admission.resumed) {
     const prior = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, onPhase: (p) => recorder.phase(p) });
     if (prior.status !== 'unverified') {
-      if (prior.status === 'settled' && stamp) await acceptCacheOperation(table, identity, admission.saveId);
       await recorder.close(prior.status === 'settled' ? 'completed' : 'failed', { committed: true, errorCode: prior.status === 'settled' ? null : 'SETTLEMENT_UNCERTAIN' });
       return { status: 200, body: { resumed: true, editing_settled: prior.status === 'settled' } };
     }
@@ -380,20 +393,6 @@ async function performEngineeringOperation(entities, {
     recorder.phase('write_returned');
   } catch (error) {
     recorder.phase('write_rejected');
-    // ADI-STORAGE-01: a reconstructable placement-cache write is released ONLY when it is
-    // certain that no entity record was committed: a failure of the evidence phase (which
-    // precedes the entity write) or the structured HTTP 413 entity_record_too_large
-    // refusal. It goes through the existing fenced settlement as a definitive no-op, so
-    // a rejected cache write never blocks later design saves or publication. Timeouts,
-    // network failures, ambiguous errors and anything else fall through as uncertain.
-    const refused = stamp ? definitiveNotCommitted(error) : null;
-    if (refused) {
-      const released = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: true, onPhase: (p) => recorder.phase(p) });
-      if (released.status === 'settled') {
-        await recorder.close('failed', { errorCode: refused, committed: false, upstream: upstreamFailure(error) });
-        return fail(refused === 'RECORD_TOO_LARGE' ? 413 : 502, refused, { save_id: admission.saveId, editing_settled: true });
-      }
-    }
     // The mutation may or may not have committed: the admission stays in place.
     await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN', upstream: upstreamFailure(error) });
     return fail(409, 'WRITE_UNCERTAIN', { save_id: admission.saveId });
@@ -403,33 +402,8 @@ async function performEngineeringOperation(entities, {
     await recorder.close('failed', { errorCode: 'OUTCOME_UNCERTAIN' });
     return fail(409, 'WRITE_UNVERIFIED', { save_id: admission.saveId });
   }
-  if (settled.status === 'settled' && stamp) await acceptCacheOperation(table, identity, admission.saveId);
   await recorder.close(settled.status === 'settled' ? 'completed' : 'failed', { committed: true, errorCode: settled.status === 'settled' ? null : 'SETTLEMENT_UNCERTAIN' });
   return { status: 200, body: { ...outcome.body, editing_settled: settled.status === 'settled' } };
-}
-
-// SHARE-02R2: the grant's unresolved operation id, so a row written by an
-// operation that is still pending is not used until it settles.
-async function pendingOperation(entities, ctx, session, projectId, versionId, sharePilotEnabled) {
-  let sh = ctx.shared;
-  if (!sh && ctx.controlled && sharePilotEnabled === true) sh = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
-  if (!sh?.grant?.id) return null;
-  const grant = await readGrant(entities, sh.grant.id);
-  if (!grant) throw new Error('The placement cache grant could not be verified.');
-  return grant.pending ?? null;
-}
-
-const stampOf = (opId, accept) => (accept ? { [CACHE_OP_FIELD]: opId, [CACHE_ACCEPT_FIELD]: opId } : { [CACHE_OP_FIELD]: opId });
-
-// SHARE-02R3: positive evidence of acceptance, written only after the operation's
-// result was verified landed and settled. Best effort: if it fails the row simply
-// stays ineligible and the cache is rebuilt, which is always safe.
-async function acceptCacheOperation(table, identity, opId) {
-  try {
-    await table.updateMany({ ...identity, [CACHE_OP_FIELD]: opId }, { $set: { [CACHE_ACCEPT_FIELD]: opId } });
-  } catch {
-    // leave unaccepted
-  }
 }
 
 const planScope = (scope) => ({ projectId: scope.projectId, versionId: scope.versionId, accountId: scope.accountId });

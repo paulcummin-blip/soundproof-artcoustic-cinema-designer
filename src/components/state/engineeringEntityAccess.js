@@ -13,26 +13,30 @@ import { getSaveMode } from "@/components/state/sharedProjectSave";
 import { getSharedReadContext, getEngineeringReadScope, invalidateEngineeringReadAccess, isEngineeringReadDenied } from "@/components/state/sharedProjectStore";
 import { getEditingControlState, subscribeEditingControl } from "@/components/state/editingControlStore";
 
-// SHARE-02Q4A: a controlled project admits one engineering write at a time, so a
-// session's writes are sent in order, and a write that meets another admitted
+// SHARE-02Q4A: a controlled project admits one AUTHORITATIVE engineering write at a
+// time, so those writes are sent in order, and one that meets another admitted
 // operation (RECOVERY_REQUIRED) is retried briefly rather than silently dropped.
+// STEP-3: replaceable placement-cache writes are never admitted, so they use their
+// own queue and a slow background cache write cannot hold up ADI result persistence.
 const writeQueues = new Map();
 const WRITE_OPS = new Set(["create", "update", "update_many", "delete_many"]);
 const errorCode = (e) => e?.response?.data?.error ?? e?.data?.error ?? null;
+const isPlacementCache = (entity) => entity === "Stage1PlacementCache" || entity === "Stage2PlacementCache";
 
 async function call(entity, op, projectId, versionId, extra) {
   if (!WRITE_OPS.has(op)) return invoke(entity, op, projectId, versionId, extra);
+  const placement = isPlacementCache(entity);
   const send = async () => {
     for (let attempt = 0; ; attempt += 1) {
       try {
         return await invoke(entity, op, projectId, versionId, extra);
       } catch (e) {
-        if (errorCode(e) !== "RECOVERY_REQUIRED" || attempt >= 2) throw e;
+        if (placement || errorCode(e) !== "RECOVERY_REQUIRED" || attempt >= 2) throw e;
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
     }
   };
-  const key = String(projectId);
+  const key = `${placement ? "placement:" : ""}${String(projectId)}`;
   const next = (writeQueues.get(key) || Promise.resolve()).catch(() => {}).then(send);
   writeQueues.set(key, next);
   return next;

@@ -1,4 +1,6 @@
-// SHARE-02Q4A — admission of controlled-project engineering cache writes.
+// SHARE-02Q4A — admission of AUTHORITATIVE controlled-project engineering writes
+// (completed bass evidence, optimiser run history). STEP-3: replaceable Stage 1/2
+// placement caches are not admitted here; they need only the live lease.
 // Uses the existing editing authority, grant store and settlement; there is no
 // separate lock or recovery mechanism. A write is admitted only for the current
 // session + fence + live lease on an active grant, with no other pending
@@ -15,10 +17,10 @@ import { ENGINEERING_WRITE } from './engineeringWriteOutcome.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// Returns { status: 'ok', saveId, resumed } or { status: 'denied', code }.
-// Codes: EDITING_DISABLED, EDITING_CONTROL_REQUIRED, EXPIRED, IN_USE,
-// RECOVERY_REQUIRED, EDITING_CONFLICT.
-export async function admitEngineeringWrite(entities, { shared, actor, editSession, fence, write, newSaveId }) {
+// STEP-3: the live-lease check, shared by authoritative admission below and by
+// replaceable placement-cache writes (which need the lease but no admission).
+// Returns { status: 'ok', grant } or { status: 'denied', code }.
+export async function verifyEditingLease(entities, { shared, actor, editSession, fence }) {
   if (shared?.pair?.editable !== true) return { status: 'denied', code: 'EDITING_DISABLED' };
   if (typeof editSession !== 'string' || !editSession || !Number.isInteger(fence)) return { status: 'denied', code: 'EDITING_CONTROL_REQUIRED' };
   const grant = await readGrant(entities, shared.grant.id);
@@ -27,6 +29,16 @@ export async function admitEngineeringWrite(entities, { shared, actor, editSessi
   const holds = grant.holder?.actor === actor && grant.holder.session === editSession && grant.holder.fence === fence;
   if (!holds) return { status: 'denied', code: holderLive ? 'IN_USE' : 'EDITING_CONTROL_REQUIRED' };
   if (!holderLive) return { status: 'denied', code: 'EXPIRED' };
+  return { status: 'ok', grant };
+}
+
+// Returns { status: 'ok', saveId, resumed } or { status: 'denied', code }.
+// Codes: EDITING_DISABLED, EDITING_CONTROL_REQUIRED, EXPIRED, IN_USE,
+// RECOVERY_REQUIRED, EDITING_CONFLICT.
+export async function admitEngineeringWrite(entities, { shared, actor, editSession, fence, write, newSaveId }) {
+  const lease = await verifyEditingLease(entities, { shared, actor, editSession, fence });
+  if (lease.status !== 'ok') return lease;
+  const grant = lease.grant;
 
   if (grant.pending) {
     const p = grant.pending;

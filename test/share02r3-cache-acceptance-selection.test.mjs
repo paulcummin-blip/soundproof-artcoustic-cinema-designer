@@ -149,47 +149,32 @@ assert.equal((await read(db, OWNER_S, S1)).length, 1, 'same rule for the owner')
 db[S1].rows.unshift({ id: 'mismatch', project_id: P, version_id: V, account_id: CR, cache_op_id: 'op-b', cache_accepted_op_id: 'op-a', ...s1Data() });
 assert.equal((await read(db, PAUL_S, S1)).some((x) => x.id === 'mismatch'), false, 'acceptance for another operation is not acceptance');
 r = await create(db, PAUL_S, S1, s1Data({ cache_op_id: 'forged', cache_accepted_op_id: 'forged' }));
-assert.notEqual(r.body.record.cache_op_id, 'forged', 'a caller cannot forge an operation identity');
-const stored = db[S1].rows.find((x) => x.id === r.body.record.id);
-assert.equal(stored.cache_accepted_op_id, stored.cache_op_id, 'acceptance is the server own settlement evidence');
-// An unsettled write (response lost, still pending) is not usable and not accepted.
+assert.equal(r.body.record.cache_op_id, undefined, 'a caller cannot forge an operation identity');
+assert.equal(db[S1].rows.find((x) => x.id === r.body.record.id).cache_accepted_op_id, undefined, 'or acceptance evidence');
+// STEP-3: a write whose response was lost leaves no pending operation; the cache is simply rewritten.
 db = build();
 db[S2].hooks.failAfter = true;
 r = await create(db, PAUL_S, S2, s2Data());
 assert.equal(r.body.error, 'WRITE_UNCERTAIN');
 db[S2].hooks.failAfter = false;
-assert.equal(db[S2].rows.length, 1);
-assert.equal(db[S2].rows[0].cache_accepted_op_id, undefined, 'no acceptance without settlement');
-assert.equal((await read(db, PAUL_S, S2)).length, 0, 'unresolved result does not influence calculations');
+assert.equal(grant(db).pending, null, 'nothing is left pending');
 
-// ── 4. A successfully settled cache result is usable ─────────────────────────
+// ── 4. A successfully written cache result is usable at once ─────────────────
 db = build();
 r = await create(db, PAUL_S, S2, s2Data());
-assert.deepEqual([r.status, r.body.editing_settled], [200, true]);
-assert.equal(db[S2].rows[0].cache_accepted_op_id, db[S2].rows[0].cache_op_id);
+assert.deepEqual([r.status, 'editing_settled' in r.body, grant(db).pending], [200, false, null]);
+assert.equal(db[S2].rows[0].cache_op_id, undefined, 'one write, no stamp');
 assert.equal((await read(db, PAUL_S, S2)).length, 1);
-// A resumed identical write (response lost, but it landed) is settled and accepted once.
-db = build();
-db[S2].hooks.failAfter = true;
-const lostData = s2Data({ current_fingerprint: 'lost' });
-await create(db, PAUL_S, S2, lostData);
-db[S2].hooks.failAfter = false;
-r = await create(db, PAUL_S, S2, lostData);
-assert.deepEqual([r.body.resumed, grant(db).pending, db[S2].rows.length], [true, null, 1]);
-assert.equal((await read(db, PAUL_S, S2)).length, 1, 'verified-landed write becomes eligible exactly once');
-// An update re-stamps the row and it is accepted again once that update settles.
+// An update stays one write and stays eligible.
 r = await run(db, PAUL_S, { entity: S2, op: 'update', id: db[S2].rows[0].id, data: { status: 'updating' }, ...ctl });
 assert.equal(r.status, 200);
-assert.equal(db[S2].rows[0].cache_accepted_op_id, db[S2].rows[0].cache_op_id);
+assert.equal((await read(db, PAUL_S, S2)).length, 1);
 
-// ── 5. A late-arriving superseded result ─────────────────────────────────────
+// ── 5. A late-arriving superseded result of a historically quarantined operation ──
 db = build();
-db[S2].hooks.failBefore = true;
-await create(db, PAUL_S, S2, s2Data({ current_fingerprint: 'old' }));
-db[S2].hooks.failBefore = false;
-r = await create(db, PAUL_S, S2, s2Data({ current_fingerprint: 'new' }));
-assert.equal(r.body.editing_settled, true);
-const lateOp = db.EngineeringCacheQuarantine.rows[0].operation_id;
+await create(db, PAUL_S, S2, s2Data({ current_fingerprint: 'new' }));
+const lateOp = 'historic-quarantined-op';
+db.EngineeringCacheQuarantine.rows.push({ id: 'qm', project_id: P, version_id: V, cache_entity: S2, operation_id: lateOp, stamped: true, plan_op: 'create', plan_fields: [], plan_digest: null });
 db[S2].rows.unshift({ id: 'late-q', project_id: P, version_id: V, account_id: CR, cache_op_id: lateOp, cache_accepted_op_id: lateOp, ...s2Data({ current_fingerprint: 'old' }), updated_date: '2035-01-01' });
 db[S2].rows.unshift({ id: 'late-u', project_id: P, version_id: V, account_id: CR, cache_op_id: 'op-superseded', ...s2Data({ current_fingerprint: 'old' }), updated_date: '2036-01-01' });
 assert.deepEqual((await read(db, PAUL_S, S2)).map((x) => x.current_fingerprint), ['new'], 'quarantined (even if marked accepted) and unaccepted late rows are excluded');
@@ -214,7 +199,7 @@ assert.equal(isStage1CacheValid(selectStage1Candidate(h, REC_FP), REC_FP), false
 r = await create(db, PAUL_S, S1, s1Data());
 assert.equal(r.status, 200);
 h = await hydrateStage1PlacementCache(P, V, adapter(db, PAUL_S, S1));
-assert.equal(h.recordId, r.body.record.id, 'regenerated, accepted result is now the only eligible one');
+assert.equal(h.recordId, r.body.record.id, 'the regenerated result is now the only eligible one');
 
 // ── 8. The stranded operation ────────────────────────────────────────────────
 db = build();
@@ -224,16 +209,15 @@ const histWrite = { entity: ENGINEERING_WRITE, cacheEntity: S2, op: 'create', pr
 grant(db).pending = { id: STRANDED, actor: PAUL, fence: 3, admittedAt: Date.now(), plan: { writes: [histWrite] } };
 db[S2].rows.push({ id: 'legacy-ok', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'older', status: 'complete' });
 db[S2].rows.push({ id: 'stranded-late', ...histData });
-assert.deepEqual((await read(db, PAUL_S, S2)).map((x) => x.id), ['legacy-ok'], 'late stranded result excluded while pending');
 assert.equal((await quarantineAndRelease(db, { grantId: 'g1', actor: PAUL })).status, 'quarantined');
 assert.equal(grant(db).pending, null);
 assert.equal(db.EngineeringCacheQuarantine.rows[0].operation_id, STRANDED);
 db[S2].rows.push({ id: 'stranded-late-2', ...histData, updated_date: '2040-01-01' });
 assert.deepEqual((await read(db, PAUL_S, S2)).map((x) => x.id), ['legacy-ok'], 'late/duplicate stranded results stay ineligible');
 assert.deepEqual((await read(db, OWNER_S, S2)).map((x) => x.id), ['legacy-ok']);
-r = await create(db, PAUL_S, S2, { current_fingerprint: 'hist', status: 'complete' });
+r = await create(db, PAUL_S, S2, { current_fingerprint: 'hist-regen', status: 'complete' });
 assert.equal(r.status, 200);
-assert.ok((await read(db, PAUL_S, S2)).some((x) => x.id === r.body.record.id), 'newly generated, accepted evidence stays usable');
+assert.ok((await read(db, PAUL_S, S2)).some((x) => x.id === r.body.record.id), 'newly generated evidence stays usable');
 assert.equal((await read(db, PAUL_S, S2)).some((x) => x.id.startsWith('stranded')), false);
 
 // ── 9. Authoritative saves and publications stay protected ───────────────────
@@ -243,16 +227,19 @@ for (const entity of ['ProjectVersion', 'EngineeringPublication']) {
   assert.equal((await quarantineAndRelease(db, { grantId: 'g1', actor: PAUL })).status, 'not_quarantinable');
   assert.ok(grant(db).pending, `${entity} stays unresolved`);
   r = await create(db, PAUL_S, S2, s2Data());
-  assert.equal(r.body.error, 'RECOVERY_REQUIRED');
+  assert.equal(r.status, 200, 'a replaceable cache write is not blocked by an authoritative operation');
+  assert.equal(grant(db).pending.id, 'auth-save', 'and never releases it');
+  r = await run(db, PAUL_S, { entity: 'ProjectAnalysisCache', op: 'create', data: { current_fingerprint: 'x' }, ...ctl });
+  assert.equal(r.body.error, 'RECOVERY_REQUIRED', 'an authoritative write still waits');
   assert.equal(db.EngineeringCacheQuarantine.rows.length, 0);
-  assert.equal(db[S2].rows.length, 0, 'no cache write is performed while an authoritative operation is unresolved');
+  assert.equal(db.ProjectAnalysisCache.rows.length, 0, 'no authoritative write is performed while another is unresolved');
 }
 
-// ── 10. Ordinary dealer-owned project: accepted in the same write ────────────
+// ── 10. Ordinary dealer-owned project: one plain write ───────────────────────
 db = build();
 r = await run(db, A, { project_id: 'a-proj', version_id: 'a-ver', entity: S1, op: 'create', data: s1Data() });
 assert.equal(r.status, 200);
-assert.equal(r.body.record.cache_accepted_op_id, r.body.record.cache_op_id);
+assert.equal(r.body.record.cache_op_id, undefined);
 assert.equal((await read(db, A, S1, { project_id: 'a-proj', version_id: 'a-ver' })).length, 1);
 assert.equal(db.MonitoredOperation.rows.length, 0, 'no extra diagnostics for ordinary dealers');
 
