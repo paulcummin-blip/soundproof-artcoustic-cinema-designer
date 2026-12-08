@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { hasCapability } from '@/lib/accountAccess';
 import {
   getEducationVisitEpoch,
   subscribeEducationVisitEpoch,
@@ -29,7 +30,7 @@ export function useEducationNewContent() {
   useEffect(() => subscribeEducationVisitEpoch((e) => setVisitEpoch(e)), []);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !hasCapability(user, 'soundProof')) {
       setHasNew(false);
       return;
     }

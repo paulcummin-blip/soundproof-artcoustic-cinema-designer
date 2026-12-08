@@ -1,7 +1,7 @@
 {
   "name": "EducationDocument",
   "type": "object",
-  "description": "A shared technical education PDF in the Sound Proof Education Library, presented as a visual bookshelf. Visible to all authorised Sound Proof users when published; managed (upload, replace, edit, publish, unpublish, delete) by administrators only. Not associated with any individual cinema project. The PDF itself is stored as a private file_uri; authorised readers mint a short-lived signed URL to preview or download. A persisted first-page thumbnail (thumbnail_file_uri, private storage) lets the library render covers quickly without re-rendering every full PDF on each page open; readers mint a short-lived signed URL to display each thumbnail. page_count holds the PDF page count. new_content_at drives the per-user 'New' sidebar notification and the per-document 'New' indicator: it is set to now when a document is first published or re-published, and when an administrator announces a replacement PDF as new content. Ordinary title/description edits and unpublishing never change new_content_at.",
+  "description": "A shared technical education PDF in the Sound Proof Education Library, presented as a visual bookshelf. Visible to authorised Sound Proof users (Full Access or Sound Proof Only with Sound Proof access enabled) when published; managed (upload, replace, edit, publish, unpublish, delete) by administrators only. Not associated with any individual cinema project. The PDF itself is stored as a private file_uri; authorised readers mint a short-lived signed URL to preview or download. A persisted first-page thumbnail (thumbnail_file_uri, private storage) lets the library render covers quickly without re-rendering every full PDF on each page open; readers mint a short-lived signed URL to display each thumbnail. page_count holds the PDF page count. new_content_at drives the per-user 'New' sidebar notification and the per-document 'New' indicator: it is set to now when a document is first published or re-published, and when an administrator announces a replacement PDF as new content. Ordinary title/description edits and unpublishing never change new_content_at.",
   "properties": {
     "title": {
       "type": "string",
@@ -102,8 +102,22 @@
               "data.published": true
             },
             {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.access_level": "FULL_ACCESS"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.access_level": "SOUND_PROOF_ONLY"
+                  }
+                }
+              ]
+            },
+            {
               "user_condition": {
-                "role": "user"
+                "data.soundproof_access_enabled": true
               }
             }
           ]

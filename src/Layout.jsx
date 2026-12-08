@@ -104,7 +104,7 @@ const menuItems = [
   { title: "Price List", url: "/PriceList", icon: Tags, capability: "priceList" },
   { title: "Dealer Branding", url: "/DealerBranding", icon: Palette, capability: "soundProof" },
   { title: "Users & Permissions", url: "/account/users", icon: UserCog, capability: "manageUsers" },
-  { title: "Education", url: "/Education", icon: GraduationCap, alwaysVisible: true, education: true },
+  { title: "Education", url: "/Education", icon: GraduationCap, capability: "soundProof", education: true },
   { title: "About Sound Proof", url: "/AboutSoundProof", icon: FileText, alwaysVisible: true },
   { title: "Install Sound Proof", icon: Download, alwaysVisible: true, installAction: true },
 ];

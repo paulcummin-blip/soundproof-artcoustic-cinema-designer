@@ -157,7 +157,7 @@ const AuthenticatedApp = () => {
         <Route path="/PriceList" element={<AccessGate capability="priceList"><PriceList /></AccessGate>} />
         <Route path="/account/users" element={<AccessGate capability="manageUsers"><AccountUsers /></AccessGate>} />
         <Route path="/AboutSoundProof" element={<AboutSoundProof />} />
-        <Route path="/Education" element={<Education />} />
+        <Route path="/Education" element={<AccessGate capability="soundProof"><Education /></AccessGate>} />
         <Route path="/DealerBranding" element={<AccessGate capability="soundProof"><DealerBranding /></AccessGate>} />
         <Route path="/admin" element={<AccessGate masterAdmin><AdminDashboard /></AccessGate>} />
         <Route path="/admin/commercial-intelligence" element={<AccessGate masterAdmin><AdminCommercialIntelligence /></AccessGate>} />
