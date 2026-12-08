@@ -1,6 +1,6 @@
 import { PERSISTENCE_OUTCOME as OUTCOME } from "../persistenceOutcome.js";
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
-import { isPlanPersistenceFailure, planPersistenceTitle } from "../optimiserPlan/optimiserPlanConstants.js";
+import { isPlanPersistenceFailure, planPersistenceTitle, OPTIMISER_FAILURE_STATUS } from "../optimiserPlan/optimiserPlanConstants.js";
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
 import { adiIntegrationNeedsReview } from "../bassAssessmentBasis";
 import { evaluateCurrentIntegration } from "./evaluateCurrentIntegration";
@@ -1330,16 +1330,42 @@ export default function OptimiseAndCalculate({
       setRecoveryBusy(true);
       const originalError = completed?.failure?.message || workflowState.error;
       try {
-        if (!completed?.run?.runId || sharedRef.current?.cacheKey !== completed.designFingerprint) {
-          throw Object.assign(new Error("The completed plan belongs to a different design. Restore that design before retrying its save."),
+        if (!completed?.run?.runId) {
+          throw Object.assign(new Error("The completed plan has no run identity. Re-run the Optimisation Plan."),
             { persistenceOutcome: OUTCOME.ADMISSION_DENIED });
         }
-        // Reconcile the exact payload originally sent. Adding recovery
-        // metadata before readback would turn a landed save into another write.
-        const recovered = { ...completed, failure: null };
-        setOptimiserPlanAuthority(projectId, versionId, recovered);
+        // Do NOT unconditionally clear the failure flag, and do NOT infer
+        // identity from the bass cache key. The existing exact-result
+        // verification path (waitForOptimiserPlanSave → saveCompletedPlan) reads
+        // the authoritative version, verifies the exact run
+        // (sameCompletedPlan), and — inside writePlan — checks the stored
+        // engineering identity via checkPlanDesignCompatibility. The save
+        // owner's landed-recovery branch clears a stale plan_save_blocked
+        // failure in-memory only when that authoritative read proves the plan
+        // landed with matching engineering identity, editing is authorised,
+        // and no conflicting write is pending. A denied admission (403 /
+        // RECOVERY_REQUIRED) throws here and the failure is retained below.
         await waitForOptimiserPlanSave(projectId, versionId, completed.run.runId);
-        if (sharedRef.current?.cacheKey !== completed.designFingerprint) throw new Error("The design changed during save recovery.");
+        // After a proven save (reused-landed or written), clear a stale
+        // plan_save_blocked failure conditionally — only for THIS run, and only
+        // when the save path verified it. The owner's landed-recovery already
+        // cleared the reuse case; this covers a fresh write that landed the
+        // plan while the in-memory authority still carried the stale failure.
+        const after = getOptimiserPlanAuthority(projectId, versionId);
+        if (after?.run?.runId === completed.run.runId
+            && after.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED) {
+          setOptimiserPlanAuthority(projectId, versionId, {
+            ...after,
+            failure: null,
+            saveRecovery: {
+              at: new Date().toISOString(),
+              runId: after.run?.runId || null,
+              via: "plan_save_retry",
+              verifiedBy: ["waitForOptimiserPlanSave"],
+            },
+            terminalTrace: { ...(after.terminalTrace || null), planSave: "acknowledged" },
+          });
+        }
         // Recovery ends at a verified saved plan. Recommendations remain for
         // review; no search, electronic Apply or bass publication is invoked.
         setRecoveryComplete(projectId, versionId, originalError);

@@ -35,12 +35,14 @@ import {
 import { checkDestructiveSave } from "@/components/state/destructiveSaveTripwire";
 import { useAppliedCalibrationAuthority } from "@/components/room/bass/appliedCalibrationAuthority/appliedCalibrationAuthorityStore.js";
 import { serializeAppliedCalibration } from "@/components/room/bass/appliedCalibrationAuthority/appliedCalibrationPersistence.js";
-import { useOptimiserPlanAuthority, getOptimiserPlanAuthority, subscribeOptimiserPlan } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
+import { useOptimiserPlanAuthority, getOptimiserPlanAuthority, setOptimiserPlanAuthority, subscribeOptimiserPlan } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
 import { serializeOptimiserPlan, acknowledgeOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
 import { sameCompletedPlan, planSaveDeadline, joinDesignAutosave } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
 import { engineeringIdentity, sharedFromSignature, checkPlanDesignCompatibility } from "@/components/room/bass/optimiserPlan/planDesignCompatibility.js";
 import { observePlanBinding, bindPersistedPlan, planMatchesIdentity, selectOutgoingPlan } from "@/components/room/bass/optimiserPlan/planBinding.js";
 import { hydratedEngineeringProjection } from "@/components/room/bass/optimiserPlan/hydratedEngineeringProjection.js";
+import { OPTIMISER_FAILURE_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
+import { resolveLandedPlanRecovery } from "@/components/room/bass/optimiserPlan/resolveLandedPlanRecovery.js";
 import {
   COMMERCIAL_BLOCK_REASON,
   clearCommercialEdits,
@@ -1330,6 +1332,46 @@ appState, // Pass appState directly for setters
           throw persistenceError(OUTCOME.ADMISSION_DENIED, "A newer optimisation is already saved; the older plan was retained without overwriting it.");
         }
         alreadySaved = sameCompletedPlan(savedPlan, saveCompletedPlan);
+        // ── LANDED-BUT-BLOCKED RECOVERY ──
+        // When the exact completed run already landed in the version but the
+        // in-memory authority still carries a stale plan_save_blocked failure,
+        // acknowledge it in-memory without a new write — but only when the
+        // authoritative read (savedVersion, read above) proves the stored
+        // engineering identity matches the live design, the current session
+        // holds editing control, and no conflicting admitted write is pending.
+        // Never infers identity from the bass cache key, never unconditionally
+        // clears the failure, never overwrites newer work (sameCompletedPlan
+        // already rejected a different/newer run), never treats a denied
+        // admission as success. Other admitted writes keep their own authority.
+        if (alreadySaved) {
+          const authorityPlan = getOptimiserPlanAuthority(projectId, versionId);
+          if (authorityPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED
+              && authorityPlan?.run?.runId === saveCompletedPlan.run.runId) {
+            const storedIdentity = hydratedEngineeringProjection(
+              savedVersion.design_state, sharedFromSignature(bucket.lastSavedSharedSig));
+            const liveIdentity = liveEngineeringIdentity();
+            const compatibility = checkPlanDesignCompatibility({
+              startedWith: liveIdentity, live: liveIdentity, stored: storedIdentity,
+            });
+            const recovery = resolveLandedPlanRecovery({
+              currentPlan: authorityPlan,
+              storedPlan: savedPlan,
+              compatibility,
+              editingAuthorised: getSaveMode(projectId) !== "blocked",
+              conflictingPending: !!bucket.inFlight,
+              at: new Date().toISOString(),
+            });
+            if (recovery.recover) {
+              setOptimiserPlanAuthority(projectId, versionId, recovery.acknowledgedPlan);
+            } else if (compatibility.ok !== true) {
+              throw persistenceError(OUTCOME.ADMISSION_DENIED, compatibility.reason);
+            } else if (recovery.reason === "editing_not_authorised") {
+              throw persistenceError(OUTCOME.ADMISSION_DENIED, getSaveBlockedMessage(projectId) || "Editing control is not available.");
+            } else if (recovery.reason === "conflicting_pending_write") {
+              throw persistenceError(OUTCOME.ADMISSION_DENIED, "Another save is in progress. Retry when it completes.");
+            }
+          }
+        }
       }
       if (saveCompletedPlan && !alreadySaved) {
         autosaveUserArmedRef.current = true;
