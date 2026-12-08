@@ -5,6 +5,7 @@ import { readAcceptedDesignIntent } from './reportDesignIntent/reportDesignInten
 import { requireDocumentContext, resolveDocumentAccess, writeSharedIssuedDocument } from './controlledDocumentWrite.js';
 import { requireReportPublication } from './saveSharedReportSnapshot.js';
 import { reconcileReportRecord } from './reportRecordRecovery.js';
+import { PROPOSAL_ISSUED_TYPES, SHARED_ISSUED_TYPES, requireIssuableProposal } from './sharedProposalIssuance.js';
 
 const REFUSED = new Set([400, 401, 403, 404, 413, 415, 422]);
 const rows = value => Array.isArray(value) ? value : value?.items || [];
@@ -54,7 +55,7 @@ export async function handleReportUpload({ service, caller, user, body, file = n
     const receipt = await read();
     if (!shared) return reconcileReportRecord({ operations, operation, caller, body, receipt, now });
     const type = body.row?.document_type;
-    if (!['project', 'speaker_design'].includes(type)) throw fail('INVALID_REPORT_RECORD_IDENTITY', 400);
+    if (!SHARED_ISSUED_TYPES.includes(type)) throw fail('INVALID_REPORT_RECORD_IDENTITY', 400);
     const identity = { project_id: operation.project_id, version_id: operation.version_id, account_id: operation.account_id };
     const assetCaller = { entities: { ProjectAssetExport: {
       filter: query => service.entities.ProjectAssetExport.filter({ ...query, ...identity }, '-created_date', 2),
@@ -63,6 +64,7 @@ export async function handleReportUpload({ service, caller, user, body, file = n
         const fingerprint = row.source_fingerprints?.engineeringFingerprint;
         await requireReportPublication(fresh, fingerprint);
         let revision = null;
+        if (PROPOSAL_ISSUED_TYPES.includes(type)) await requireIssuableProposal({ service, identity, row, fingerprint });
         if (type === 'project') {
           const snapshots = rows(await service.entities.ReportSnapshot.filter({ ...identity, id: row.source_record_id, report_type: 'project' }, '-created_date', 2));
           if (snapshots.length !== 1 || snapshots[0].source_fingerprints?.engineeringFingerprint !== fingerprint) {

@@ -1,4 +1,5 @@
 import { documentError } from './controlledDocumentWrite.js';
+import { SHARED_ISSUED_TYPES } from './sharedProposalIssuance.js';
 
 const records = page => Array.isArray(page) ? page : page?.items;
 
@@ -6,7 +7,7 @@ export async function readIssuedDocumentRecords(scope, recordId) {
   const { project, version, entities } = scope;
   const query = { project_id: project.id, version_id: version.id,
     ...(project.account_id ? { account_id: project.account_id } : {}),
-    document_type: { $in: ['project', 'speaker_design', 'proposal'] },
+    document_type: { $in: [...SHARED_ISSUED_TYPES] },
     ...(recordId ? { id: recordId } : {}),
   };
   const items = records(await entities.ProjectAssetExport.filter(query, { sort: '-exported_at', limit: recordId ? 2 : 200 }));
