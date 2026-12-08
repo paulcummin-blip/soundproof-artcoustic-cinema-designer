@@ -9,6 +9,7 @@ import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
+import { reacquireLandedProjectAnalysisCache } from '../../shared/landedProjectAnalysisCacheReacquire.js';
 import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord, upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 
 // Each pilot pair is independently authorised with its own project, version,
