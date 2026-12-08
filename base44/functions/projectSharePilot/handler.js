@@ -648,6 +648,24 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           return reply(409, { error: 'IN_USE', holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label } : null });
         }
         if (result.status === 'recovery_required') {
+          // ADI Gate 2: a single admitted ProjectAnalysisCache EngineeringCacheWrite
+          // whose landed content is already stored (establishOutcome/readback) may
+          // be ordinary-reacquired. The stale pending admission is cleared by a CAS
+          // naming the exact observed grant revision/pending identity and acquire is
+          // retried with a fresh fence. This mirrors the actor-guarded `recover`
+          // action's landed proof, narrowed to one ProjectAnalysisCache write and
+          // guarded against a live holder. Uncertain outcomes, other actors,
+          // revocations, mismatched digests/scopes and CAS conflicts all fail closed
+          // and fall through to the placement-cache quarantine below.
+          const landed = await reacquireLandedProjectAnalysisCache({
+            grant: currentGrant, actor, session: editSession, pair, now: Date.now(),
+            outcomeReaders: outcomeReaders(entities),
+            compareAndSet: (grantId, expectedRevision, next) => compareAndSet(entities, grantId, expectedRevision, next),
+            readGrant: adapters.readGrant,
+            transition: adapters.transition,
+          });
+          if (landed.acquired) return reply(200, { acquired: true, fence: landed.fence, expiresAt: landed.expiresAt ?? null, cache_recovered: true });
+
           // SHARE-02R2: an unresolved PLACEMENT-CACHE write by this same actor is
           // quarantined (permanently ineligible) and released, so it cannot keep the
           // project locked. Anything else (design save, publication) stays blocked.
