@@ -15,30 +15,18 @@ import { ENGINEERING_WRITE } from './engineeringWriteOutcome.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The one current-editor check: an active grant whose live lease is held by this
-// actor, session and fence. Read-only. It admits nothing and records nothing, so
-// replaceable writes (engineering caches) use it alone and can never leave a
-// pending operation behind. Returns { status: 'ok', grant } or
-// { status: 'denied', code } with code EDITING_CONTROL_REQUIRED, EXPIRED or IN_USE.
-export async function checkEditingLease(entities, { grantId, actor, editSession, fence }) {
-  if (typeof editSession !== 'string' || !editSession || !Number.isInteger(fence)) return { status: 'denied', code: 'EDITING_CONTROL_REQUIRED' };
-  const grant = await readGrant(entities, grantId);
-  if (!grant || !grant.active) return { status: 'denied', code: 'EDITING_CONTROL_REQUIRED' };
-  const holderLive = grant.holder && grant.holder.expiresAt > Date.now();
-  const holds = grant.holder?.actor === actor && grant.holder.session === editSession && grant.holder.fence === fence;
-  if (!holds) return { status: 'denied', code: holderLive ? 'IN_USE' : 'EDITING_CONTROL_REQUIRED' };
-  if (!holderLive) return { status: 'denied', code: 'EXPIRED' };
-  return { status: 'ok', grant };
-}
-
 // Returns { status: 'ok', saveId, resumed } or { status: 'denied', code }.
 // Codes: EDITING_DISABLED, EDITING_CONTROL_REQUIRED, EXPIRED, IN_USE,
 // RECOVERY_REQUIRED, EDITING_CONFLICT.
 export async function admitEngineeringWrite(entities, { shared, actor, editSession, fence, write, newSaveId }) {
   if (shared?.pair?.editable !== true) return { status: 'denied', code: 'EDITING_DISABLED' };
-  const lease = await checkEditingLease(entities, { grantId: shared.grant.id, actor, editSession, fence });
-  if (lease.status !== 'ok') return lease;
-  const grant = lease.grant;
+  if (typeof editSession !== 'string' || !editSession || !Number.isInteger(fence)) return { status: 'denied', code: 'EDITING_CONTROL_REQUIRED' };
+  const grant = await readGrant(entities, shared.grant.id);
+  if (!grant || !grant.active) return { status: 'denied', code: 'EDITING_CONTROL_REQUIRED' };
+  const holderLive = grant.holder && grant.holder.expiresAt > Date.now();
+  const holds = grant.holder?.actor === actor && grant.holder.session === editSession && grant.holder.fence === fence;
+  if (!holds) return { status: 'denied', code: holderLive ? 'IN_USE' : 'EDITING_CONTROL_REQUIRED' };
+  if (!holderLive) return { status: 'denied', code: 'EXPIRED' };
 
   if (grant.pending) {
     const p = grant.pending;
@@ -59,14 +47,11 @@ export async function admitEngineeringWrite(entities, { shared, actor, editSessi
   return { status: 'denied', code: 'EDITING_CONTROL_REQUIRED' };
 }
 
-// Settles when the outcome is known: the platform acknowledged the write
-// (`acknowledged`, so no repeat verification), the caller holds definitive proof
-// that nothing was written (`definitiveNoop`, e.g. a conditional update that
-// matched zero rows), or the persisted records prove the write landed. Only an
-// ambiguous outcome (a lost response) is read back; if that cannot prove it, the
-// admission stays in place for targeted recovery.
-export async function settleEngineeringWrite(entities, { shared, actor, editSession, fence, saveId, write, definitiveNoop = false, acknowledged = false, onPhase = () => {} }) {
-  if (!definitiveNoop && !acknowledged) {
+// Settles only when the persisted records prove the write landed (or the caller
+// holds definitive proof that nothing was written, e.g. a conditional update that
+// matched zero rows). Otherwise the admission stays in place.
+export async function settleEngineeringWrite(entities, { shared, actor, editSession, fence, saveId, write, definitiveNoop = false, onPhase = () => {} }) {
+  if (!definitiveNoop) {
     onPhase('readback_started');
     const readers = { readEngineeringRecords: async (entity, query) => entities[entity].filter(query, '-updated_date', 100) };
     const outcome = await establishOutcome({ id: saveId, plan: { writes: [write] } }, readers);

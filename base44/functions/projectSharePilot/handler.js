@@ -2,7 +2,8 @@ import { projectDesign } from './design.js';
 import { grantState, compareAndSet, readGrant, staleAuthorityReset } from '../../shared/editingGrantStore.js';
 import {
   PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, one, findGrants, canonicalGrant,
-  membershipIdFor, resolveDealerPair, participant, scopeFor,
+  membershipIdFor, resolveProjectPair, participant, scopeFor,
+  explicitGrantStamp, explicitRecipientGrants, storedPairForGrant,
 } from '../../shared/sharedProjectAuthority.js';
 import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
@@ -381,9 +382,14 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       if (session.role !== 'user' || body.project_id !== undefined) return denied();
       const recipientPairs = PILOT_PAIRS.filter(p => p.recipient.user === session.id);
       const dealerAuths = DEALER_SHARE_AUTHORISATIONS.filter(a => a.recipient.user === session.id);
-      if (recipientPairs.length === 0 && dealerAuths.length === 0) return denied();
+      // STEP-1: shares the dealer explicitly granted are stored, not listed in code.
+      const storedGrants = await explicitRecipientGrants(entities, session);
+      if (recipientPairs.length === 0 && dealerAuths.length === 0 && storedGrants.length === 0) return denied();
       ctx.stage = 'list_recipient_participant';
-      const recipientAccount = await participant(entities, (recipientPairs[0] || dealerAuths[0]).recipient);
+      const storedRecipient = storedGrants[0]
+        ? { user: session.id, account: session.account_id, membership: await membershipIdFor(entities, session.id, session.account_id) }
+        : null;
+      const recipientAccount = await participant(entities, (recipientPairs[0] || dealerAuths[0])?.recipient ?? storedRecipient);
       if (!recipientAccount) return denied();
       // Dealer-account shares: one pair per project with an active grant.
       const registered = new Set(PILOT_PAIRS.map(p => p.projectId));
@@ -405,6 +411,14 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
             owner: { user: g.owner_user_id, account: auth.ownerAccount, membership }, recipient: auth.recipient,
           });
         }
+      }
+
+      const listed = new Set([...registered, ...recipientPairs.map(p => p.projectId)]);
+      for (const g of storedGrants) {
+        if (listed.has(g.project_id)) continue;
+        listed.add(g.project_id);
+        const storedPair = await storedPairForGrant(entities, session, g);
+        if (storedPair) recipientPairs.push(storedPair);
       }
 
       const projects = [];
@@ -434,7 +448,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     const projectId = body.project_id;
     if (typeof projectId !== 'string' || !projectId) return denied();
     ctx.stage = 'pair_resolution';
-    const resolvedPair = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
+    const resolvedPair = await resolveProjectPair(entities, session, projectId);
     if (!resolvedPair) return denied();
     // SHARE-02K: the version is NOT part of the share. The target version is the
     // one requested (validated against this exact project and owner account by the
@@ -537,6 +551,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           // Concurrent creates keep the earliest record and drop the later one.
           const created = await entities.ProjectSharePilotGrant.create({
             ...scope, version_id: projectRow.active_version_id, owner_user_id: pair.owner.user, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
+            ...explicitGrantStamp(session.id),
           });
           const all = await findGrants(entities, scope);
           const keep = [...all].sort((a, b) => String(a.created_date).localeCompare(String(b.created_date)) || String(a.id).localeCompare(String(b.id)))[0];
@@ -579,7 +594,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       const reset = staleAuthorityReset(grant);
       const updated = await entities.ProjectSharePilotGrant.updateMany(
         { ...scope, id: grant.id, generation: grant.generation, active: grant.active, ...reset.guard },
-        { $set: { active, generation: grant.generation + 1, ...reset.set } },
+        { $set: { active, generation: grant.generation + 1, ...reset.set, ...(pair.dynamic ? explicitGrantStamp(session.id) : {}) } },
       );
       if (updated?.updated === 1 && active) fireShareNotification({ pair, grantId: grant.id, generation: grant.generation + 1 });
       return updated?.updated === 1 ? reply(200, { active }) : reply(409, { error: 'GRANT_CHANGED' });

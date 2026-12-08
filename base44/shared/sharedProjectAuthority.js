@@ -38,6 +38,9 @@ export const PILOT_PAIRS = [
 // SHARE-02K: account-level, read-only sharing authorisation. Every request still
 // validates project ownership, dealer identity, the exact version, the recipient
 // identity and the dealer's own explicit grant action.
+// STEP-1: this list now only decides who may START a share. Once a dealer has
+// explicitly granted, the stored grant (see explicitGrantStamp) is the authority
+// for every later owner and collaborator decision.
 export const DEALER_SHARE_AUTHORISATIONS = [
   {
     // Cinema Rooms
@@ -79,8 +82,8 @@ export async function membershipIdFor(entities, userId, accountId) {
 // Resolve a read-only pair for a project owned by an authorised dealer account.
 // Returns null (denied) for any project, account, dealer identity or session
 // that does not match. The grant itself is never created here.
-export async function resolveDealerPair(entities, session, projectId) {
-  const project = await one(entities.Project, { id: projectId });
+export async function resolveDealerPair(entities, session, projectId, knownProject = null) {
+  const project = knownProject ?? await one(entities.Project, { id: projectId });
   const auth = project && DEALER_SHARE_AUTHORISATIONS.find(a => a.ownerAccount === project.account_id);
   if (!auth || !project.active_version_id || project.dealer_account_id !== auth.dealerAccountId) return null;
   const base = { dynamic: true, editable: false, projectId, recipient: auth.recipient };
@@ -98,6 +101,69 @@ export async function resolveDealerPair(entities, session, projectId) {
   if (session.account_id !== auth.ownerAccount) return null;
   const membership = await membershipIdFor(entities, session.id, auth.ownerAccount);
   return membership ? { ...base, versionId: project.active_version_id, owner: { user: session.id, account: auth.ownerAccount, membership } } : null;
+}
+
+// STEP-1 — stored, explicitly authorised project grants.
+// A grant is explicit only when the dealer's own grant action stamped it with the
+// authorising user and time. Grants without the stamp (earlier tests, administrator
+// set-up) are never honoured here, so no existing record becomes access by accident.
+export const explicitGrantStamp = (userId) => ({ authorised_by_user_id: userId, authorised_at: new Date().toISOString() });
+
+export const isExplicitGrant = (g) => !!g && typeof g.authorised_by_user_id === 'string' && g.authorised_by_user_id !== '' &&
+  typeof g.authorised_at === 'string' && g.authorised_at !== '';
+
+// Active, explicit grants naming this session as the collaborator.
+export async function explicitRecipientGrants(entities, session) {
+  const rows = await entities.ProjectSharePilotGrant.filter(
+    { recipient_user_id: session.id, recipient_account_id: session.account_id, active: true }, '-created_date', 200);
+  return (Array.isArray(rows) ? rows : []).filter(g => g.active === true && g.recipient_user_id === session.id &&
+    g.recipient_account_id === session.account_id && isExplicitGrant(g));
+}
+
+// One project, one owner (the originating dealer account), one collaborator and
+// the project's current version, all taken from the stored explicit grant.
+// Fail-closed: no originating dealer, no version, several collaborators, a seat
+// that no longer exists, or an allowlisted dealer whose identity does not match.
+export async function resolveStoredPair(entities, session, project) {
+  if (!project?.id || !project.account_id || !project.active_version_id || !project.dealer_account_id) return null;
+  const allowlisted = DEALER_SHARE_AUTHORISATIONS.find(a => a.ownerAccount === project.account_id);
+  if (allowlisted && allowlisted.dealerAccountId !== project.dealer_account_id) return null;
+  const rows = (await findGrants(entities, { project_id: project.id, owner_account_id: project.account_id })).filter(isExplicitGrant);
+  if (rows.length === 0) return null;
+  if (new Set(rows.map(r => `${r.recipient_user_id}|${r.recipient_account_id}`)).size !== 1) return null;
+  const g = canonicalGrant(rows);
+  if (!g.recipient_user_id || !g.recipient_account_id || g.recipient_account_id === project.account_id) return null;
+  const [recipientSeat, authoriserSeat] = await Promise.all([
+    membershipIdFor(entities, g.recipient_user_id, g.recipient_account_id),
+    membershipIdFor(entities, g.authorised_by_user_id, project.account_id),
+  ]);
+  if (!recipientSeat || !authoriserSeat) return null;
+  let ownerUser;
+  if (session.id === g.recipient_user_id) ownerUser = g.owner_user_id;
+  else if (session.account_id === project.account_id) ownerUser = session.id;
+  else return null;
+  const membership = ownerUser ? await membershipIdFor(entities, ownerUser, project.account_id) : null;
+  if (!membership) return null;
+  return {
+    dynamic: true, editable: false, projectId: project.id, versionId: project.active_version_id,
+    owner: { user: ownerUser, account: project.account_id, membership },
+    recipient: { user: g.recipient_user_id, account: g.recipient_account_id, membership: recipientSeat },
+  };
+}
+
+export async function storedPairForGrant(entities, session, grant) {
+  const project = await one(entities.Project, { id: grant.project_id, account_id: grant.owner_account_id });
+  return project ? resolveStoredPair(entities, session, project) : null;
+}
+
+// The single project-access decision point for the owner and the collaborator:
+// registered pilot pair, else dealer-authorised first share, else stored explicit grant.
+export async function resolveProjectPair(entities, session, projectId) {
+  const registered = PILOT_PAIRS.find(p => p.projectId === projectId);
+  if (registered) return registered;
+  const project = await one(entities.Project, { id: projectId });
+  if (!project) return null;
+  return (await resolveDealerPair(entities, session, projectId, project)) || await resolveStoredPair(entities, session, project);
 }
 
 export async function participant(entities, identity) {
@@ -138,7 +204,7 @@ export function scopeFor(pair) {
 export async function authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict = false } = {}) {
   try {
     if (!session?.id || typeof projectId !== 'string' || !projectId || typeof versionId !== 'string' || !versionId) return null;
-    const resolved = PILOT_PAIRS.find(p => p.projectId === projectId) || await resolveDealerPair(entities, session, projectId);
+    const resolved = await resolveProjectPair(entities, session, projectId);
     if (!resolved) return null;
     const project = await one(entities.Project, { id: resolved.projectId, account_id: resolved.owner.account });
     if (!project) return null;

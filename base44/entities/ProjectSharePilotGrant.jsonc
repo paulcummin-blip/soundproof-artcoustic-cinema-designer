@@ -27,6 +27,16 @@
       "type": "integer",
       "description": "Existing CAS counter for the grant/revoke toggle. Incremented on each active-state transition."
     },
+    "authorised_by_user_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "STEP-1: the originating dealer's user who explicitly granted access. Stamped only by the dealer's own grant action. A grant without this stamp is never treated as stored authority."
+    },
+    "authorised_at": {
+      "type": "string",
+      "nullable": true,
+      "description": "STEP-1: when the dealer's explicit grant was last given (set again on every re-share)."
+    },
     "notified_generation": {
       "type": "integer",
       "nullable": true,
