@@ -321,7 +321,7 @@ async function performEngineeringOperation(entities, {
       const denied = guard && await guard();
       if (denied) return { denied };
       const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: set });
-      return { body: { result }, noop: result?.updated === 0, acknowledgement: { updated: result?.updated } };
+      return { body: { result }, noop: result?.updated === 0 };
     };
   } else {
     if (!spec.deletable) return fail(400, 'INVALID_REQUEST');

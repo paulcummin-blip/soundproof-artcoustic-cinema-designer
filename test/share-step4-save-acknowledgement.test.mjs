@@ -70,8 +70,7 @@ assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'create' }, { rec
 assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'create' }, { record: { ...stored, version_id: 'other' } }), false, 'a different scope is not acknowledged');
 assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'create' }, { record: { id: 'r1' } }), false, 'a partial record is not acknowledged');
 assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'create' }, undefined), false, 'no acknowledgement is not acknowledged');
-assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'update_many', recordId: 'r1' }, { updated: 1 }), true, 'one matched row establishes a conditional update');
-assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'update_many', recordId: 'r1' }, { updated: 2 }), false);
+assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'update_many', recordId: 'r1' }, { updated: 1 }), false, 'a bare count is never proof of the saved content');
 assert.equal(await acknowledgesEngineeringWrite({ ...base, op: 'delete_many', ids: ['r1'] }, { deleted: 1 }), false, 'a delete is always verified');
 
 // ── 2. Collaborator: acknowledged create settles with no confirming read ─────────────
@@ -95,25 +94,27 @@ r = await run(db, PAUL_S, { entity: CACHE, op: 'create', data: ROW }, PAUL_CTL);
 assert.deepEqual([r.status, r.body.error], [409, 'WRITE_UNVERIFIED']);
 assert.equal(grant(db).pending?.id, r.body.save_id, 'the admission stays in place for verification');
 
-// ── 6. Conditional update: one matched row settles; none is a definitive no-op ──────
+// ── 6. Conditional update (replaceable placement cache, simplified in Step 3) ───────
+// It takes no pending operation: it applies when the caller's comparison matches and
+// changes nothing when a newer row has superseded it, and never blocks other saves.
+const PLACEMENT = 'Stage1PlacementCache';
 db = build();
-db[CACHE].rows.push({ id: 'row1', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'old', status: 'stale' });
-r = await run(db, PAUL_S, { entity: CACHE, op: 'update_many', query: { id: 'row1', current_fingerprint: 'old' }, update: { $set: { one_sub_result: { done: true } } } }, PAUL_CTL);
-assert.deepEqual([r.status, r.body.editing_settled, grant(db).pending, db[CACHE].rows[0].one_sub_result], [200, true, null, { done: true }]);
-const updateManyReads = db[CACHE].reads;
+db[PLACEMENT].rows.push({ id: 'row1', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'old' });
+r = await run(db, PAUL_S, { entity: PLACEMENT, op: 'update_many', query: { id: 'row1', current_fingerprint: 'old' }, update: { $set: { one_sub_result: { done: true } } } }, PAUL_CTL);
+assert.deepEqual([r.status, r.body.result.updated, grant(db).pending, db[PLACEMENT].rows[0].one_sub_result], [200, 1, null, { done: true }]);
 db = build();
-db[CACHE].rows.push({ id: 'row1', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'newer', status: 'complete' });
-r = await run(db, PAUL_S, { entity: CACHE, op: 'update_many', query: { id: 'row1', current_fingerprint: 'old' }, update: { $set: { one_sub_result: { done: false } } } }, PAUL_CTL);
-assert.deepEqual([r.status, r.body.editing_settled, db[CACHE].rows[0].one_sub_result], [200, true, undefined], 'a superseded conditional update changes nothing and still settles');
-assert.ok(updateManyReads >= 1);
+db[PLACEMENT].rows.push({ id: 'row1', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'newer' });
+r = await run(db, PAUL_S, { entity: PLACEMENT, op: 'update_many', query: { id: 'row1', current_fingerprint: 'old' }, update: { $set: { one_sub_result: { done: false } } } }, PAUL_CTL);
+assert.deepEqual([r.status, r.body.result.updated, grant(db).pending, db[PLACEMENT].rows[0].one_sub_result], [200, 0, null, undefined], 'a superseded conditional update changes nothing and leaves nothing pending');
 
 // ── 7. Deletes are always verified from the stored records ───────────────────────────
+const RUNS = 'OptimiserRunHistory';
 db = build();
-db[CACHE].rows.push({ id: 'row1', project_id: P, version_id: V, account_id: CR, current_fingerprint: 'old', status: 'stale' });
-const beforeDelete = db[CACHE].reads;
-r = await run(db, PAUL_S, { entity: CACHE, op: 'delete_many', ids: ['row1'] }, PAUL_CTL);
-assert.deepEqual([r.status, r.body.editing_settled, db[CACHE].rows.length], [200, true, 0]);
-assert.ok(db[CACHE].reads - beforeDelete >= 2, 'ownership read plus the confirming read');
+db[RUNS].rows.push({ id: 'row1', project_id: P, version_id: V, account_id: CR, run_id: 'a' });
+const beforeDelete = db[RUNS].reads;
+r = await run(db, PAUL_S, { entity: RUNS, op: 'delete_many', ids: ['row1'] }, PAUL_CTL);
+assert.deepEqual([r.status, r.body.editing_settled, db[RUNS].rows.length], [200, true, 0]);
+assert.ok(db[RUNS].reads - beforeDelete >= 2, 'ownership read plus the confirming read');
 
 // ── 8. The owner takes exactly the same path ─────────────────────────────────────────
 db = build();
