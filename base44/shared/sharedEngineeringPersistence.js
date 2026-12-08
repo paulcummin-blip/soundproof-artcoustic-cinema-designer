@@ -257,8 +257,10 @@ async function performEngineeringOperation(entities, {
     }
     const fields = planFields(data);
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), fields, digest: await digestOf(pickFields(data, fields)) };
-    perform = async (opId) => {
+    perform = async (opId, guard) => {
       const record = await withEvidence(data, opId);
+      const denied = guard && await guard();
+      if (denied) return { denied };
       return { body: { record: shapeRow(await table.create(record)) } };
     };
   } else if (op === 'update') {
@@ -284,8 +286,17 @@ async function performEngineeringOperation(entities, {
     // A full replacement of a historically stamped row clears the old stamp, so the
     // fresh content is not held ineligible by an unaccepted historical operation id.
     const clearStamp = existing[CACHE_OP_FIELD] || existing[CACHE_ACCEPT_FIELD] ? { [CACHE_OP_FIELD]: null, [CACHE_ACCEPT_FIELD]: null } : {};
-    perform = async (opId) => {
+    perform = async (opId, guard) => {
       const record = await withEvidence(data, opId);
+      const denied = guard && await guard();
+      if (denied) return { denied };
+      // STEP-3: on a controlled project a replacement lands only on the row it was
+      // based on. If another session has written it since (handover), the newer
+      // evidence is kept and this stale replacement is refused.
+      if (placement && controlled) {
+        const current = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
+        if (!current || current.updated_date !== existing.updated_date) return { denied: { code: 'CACHE_SUPERSEDED' } };
+      }
       return { body: { record: shapeRow(await table.update(id, placement && !evidence ? { ...record, ...clearStamp } : record)) } };
     };
   } else if (op === 'update_many') {
@@ -304,7 +315,9 @@ async function performEngineeringOperation(entities, {
     write = { entity: ENGINEERING_WRITE, cacheEntity: name, op, ...planScope(scope), recordId: str(q.id), fields, digest: await digestOf(pickFields(set, fields)) };
     // The caller's own comparison predicate (record id, fingerprint, current bucket) is
     // preserved, so a superseded cache write matches nothing; only identity is added.
-    perform = async () => {
+    perform = async (_opId, guard) => {
+      const denied = guard && await guard();
+      if (denied) return { denied };
       const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: set });
       return { body: { result }, noop: result?.updated === 0 };
     };
@@ -341,12 +354,20 @@ async function performEngineeringOperation(entities, {
   // superseded session cannot write); it never takes, waits on or leaves a pending
   // operation, so it cannot block design saving or ADI result persistence.
   if (placement) {
-    if (controlled) {
+    // The lease is verified now and again immediately before the row is mutated (after
+    // any evidence upload), so handover, expiry or revocation in between is honoured.
+    const guard = async () => {
+      if (!controlled) return null;
       const lease = await verifyEditingLease(entities, { shared, actor, ...control });
-      if (lease.status !== 'ok') return fail(['IN_USE', 'RECOVERY_REQUIRED', 'EDITING_CONFLICT'].includes(lease.code) ? 409 : 403, lease.code);
-    }
+      return lease.status === 'ok' ? null : lease;
+    };
+    const refusal = (denied) => fail(['IN_USE', 'RECOVERY_REQUIRED', 'EDITING_CONFLICT', 'CACHE_SUPERSEDED'].includes(denied.code) ? 409 : 403, denied.code);
+    const early = await guard();
+    if (early) return refusal(early);
     try {
-      return { status: 200, ...(await perform(newSaveId())) };
+      const result = await perform(newSaveId(), guard);
+      if (result.denied) return refusal(result.denied);
+      return { status: 200, ...result };
     } catch (error) {
       // Only a failure is recorded (one bounded System Health record, never the payload).
       // A refusal that is certain not to have committed is a clear error; anything else
