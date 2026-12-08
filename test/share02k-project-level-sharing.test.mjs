@@ -142,8 +142,8 @@ assert.equal(r.status, 409, 'another version of the same project cannot be opene
 r = await call(PAUL_U, { action: 'save', project_id: FIXTURE, version_id: 'fv2', session: 'paul', fence: 1, changes: { design_state: { x: 1 } }, revision: TS }, edit);
 assert.notEqual(r.status, 200, 'a version outside controlled save is never written');
 assert.equal(db.ProjectVersion.rows.find((v) => v.id === 'fv2').design_state.f, 2);
-// Dealer-account shares never become editable.
-r = await call(DEALER, { action: 'acquire', project_id: 'pB', session: 's' }, edit);
+// Editing stays off without the editing switch (Step 2 covers explicit grants with it on).
+r = await call(DEALER, { action: 'acquire', project_id: 'pB', session: 's' }, { sharedEditingEnabled: false });
 assert.equal(r.data.error, 'EDITING_DISABLED');
 
 // The consolidated report read is exact-version and grant-scoped.
@@ -155,7 +155,7 @@ assert.equal(reportRead.status, 200);
 assert.deepEqual(reportRead.data.items.map((row) => row.id), ['report']);
 assert.equal((await call(PAUL_U, { ...reportRequest, version_id: 'vA1' }, edit)).status, 403);
 assert.equal((await call(PAUL_U, { ...reportRequest, version_id: undefined }, edit)).status, 403);
-assert.equal((await call(PAUL_U, { ...reportRequest, project_id: 'pB', version_id: 'vB1' }, edit)).status, 403);
+assert.equal((await call(PAUL_U, { ...reportRequest, project_id: 'pB', version_id: 'vB1' }, { sharedEditingEnabled: false })).status, 403);
 assert.equal((await call(DEALER, reportRequest, edit)).status, 403);
 assert.equal((await call(PAUL_U, reportRequest)).status, 403);
 db.ReportSnapshot.filter = async (...args) => {

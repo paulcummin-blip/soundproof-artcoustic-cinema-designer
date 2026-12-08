@@ -102,10 +102,11 @@ assert.equal((await call(CR_USER, { action: 'grant', project_id: 'pNoVersion' })
 assert.equal((await call(CR_USER, { action: 'grant', project_id: 'unknown' })).status, 403, 'unknown project');
 assert.equal((await call({ id: PAUL, role: 'user', account_id: PAUL_ACC }, { action: 'grant', project_id: 'pA' })).status, 403, 'recipient cannot grant');
 
-// Editing is never available on dealer-account shares, even with editing on
-r = await call(CR_USER, { action: 'acquire', project_id: 'pB', session: 's1' }, { sharedEditingEnabled: true });
+// Editing needs the separate editing switch. (Step 2: with it on, a dealer's explicit
+// stored grant is editable through the one lease; that path is covered in share-step2.)
+r = await call(CR_USER, { action: 'acquire', project_id: 'pB', session: 's1' }, { sharedEditingEnabled: false });
 assert.equal(r.status, 403); assert.equal(r.data.error, 'EDITING_DISABLED');
-r = await call({ id: PAUL, role: 'user', account_id: PAUL_ACC }, { action: 'save', project_id: 'pB', session: 's', fence: 1, changes: {} }, { sharedEditingEnabled: true });
+r = await call({ id: PAUL, role: 'user', account_id: PAUL_ACC }, { action: 'save', project_id: 'pB', session: 's', fence: 1, changes: {} }, { sharedEditingEnabled: false });
 assert.equal(r.status, 403);
 
 // Ownership and Project Tokens untouched

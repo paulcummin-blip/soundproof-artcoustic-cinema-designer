@@ -79,18 +79,19 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
       }, Math.max(0, expiry - Date.now() - RENEW_LEAD_MS));
     });
 
-    queueTransition(async () => {
-      if (cancelled) return;
-      // A project is under the editing lease only when it is a shared project or the
-      // owner's server-confirmed grant. Anything else is edited normally.
-      if (!isSharedEditingProject(pid) && !(await confirmOwnerGrant(pid))) return;
-      if (cancelled) return;
+    const acquire = () => {
+      if (cancelled) return undefined;
       const acquisition = acquireEditingControl(pid, {
         beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
       });
       session = getEditingControlState().session;
       return acquisition;
-    });
+    };
+    // A project is under the editing lease only when it is a shared project or the
+    // owner's server-confirmed grant. Anything else is edited normally.
+    queueTransition(() => (isSharedEditingProject(pid)
+      ? acquire()
+      : confirmOwnerGrant(pid).then((active) => (active ? acquire() : undefined))));
 
     return () => {
       cancelled = true;
