@@ -261,7 +261,8 @@ async function performEngineeringOperation(entities, {
       const record = await withEvidence(data, opId);
       const denied = guard && await guard();
       if (denied) return { denied };
-      return { body: { record: shapeRow(await table.create(record)) } };
+      const created = await table.create(record);
+      return { body: { record: shapeRow(created) }, acknowledgement: { record: created } };
     };
   } else if (op === 'update') {
     const id = str(body?.id);
@@ -297,7 +298,8 @@ async function performEngineeringOperation(entities, {
         const current = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
         if (!current || current.updated_date !== existing.updated_date) return { denied: { code: 'CACHE_SUPERSEDED' } };
       }
-      return { body: { record: shapeRow(await table.update(id, placement && !evidence ? { ...record, ...clearStamp } : record)) } };
+      const updated = await table.update(id, placement && !evidence ? { ...record, ...clearStamp } : record);
+      return { body: { record: shapeRow(updated) }, acknowledgement: { record: updated } };
     };
   } else if (op === 'update_many') {
     const q = body?.query;
@@ -319,7 +321,7 @@ async function performEngineeringOperation(entities, {
       const denied = guard && await guard();
       if (denied) return { denied };
       const result = await table.updateMany({ ...q, id: str(q.id), ...identity }, { $set: set });
-      return { body: { result }, noop: result?.updated === 0 };
+      return { body: { result }, noop: result?.updated === 0, acknowledgement: { updated: result?.updated } };
     };
   } else {
     if (!spec.deletable) return fail(400, 'INVALID_REQUEST');
@@ -418,7 +420,7 @@ async function performEngineeringOperation(entities, {
     await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN', upstream: upstreamFailure(error) });
     return fail(409, 'WRITE_UNCERTAIN', { save_id: admission.saveId });
   }
-  const settled = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: outcome.noop === true, onPhase: (p) => recorder.phase(p) });
+  const settled = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: outcome.noop === true, acknowledgement: outcome.acknowledgement, onPhase: (p) => recorder.phase(p) });
   if (settled.status === 'unverified') {
     await recorder.close('failed', { errorCode: 'OUTCOME_UNCERTAIN' });
     return fail(409, 'WRITE_UNVERIFIED', { save_id: admission.saveId });

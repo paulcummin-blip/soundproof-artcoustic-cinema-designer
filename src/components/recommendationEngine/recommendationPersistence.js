@@ -163,10 +163,16 @@ export async function publishRecommendation(
               const expected = { ...fresh.completed_by_fingerprint, [resultFingerprint]: { ...current, recommendation } };
               if (canonicalSavedValue(fresh.completed_by_fingerprint) === canonicalSavedValue(expected)) return;
               let writeError = null;
+              let acknowledged = null;
               try {
                 diagnostics.writes++;
-                await engineeringEntity('ProjectAnalysisCache', projectId, versionId).update(fresh.id, { completed_by_fingerprint: expected });
+                acknowledged = await engineeringEntity('ProjectAnalysisCache', projectId, versionId).update(fresh.id, { completed_by_fingerprint: expected });
               } catch (e) { writeError = e; }
+              // STEP-4: the write returned the stored record carrying exactly the intended
+              // content, so the outcome is established; no second read. A failed, lost or
+              // different response is verified by the readback below.
+              if (!writeError && acknowledged?.id === fresh.id
+                && canonicalSavedValue(acknowledged.completed_by_fingerprint) === canonicalSavedValue(expected)) return;
               diagnostics.reads++;
               const verified = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
               if (verified?.id !== fresh.id || verified.project_id !== projectId || verified.version_id !== versionId

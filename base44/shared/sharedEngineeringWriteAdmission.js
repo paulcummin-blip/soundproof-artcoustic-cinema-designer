@@ -13,7 +13,7 @@ import { editingAuthority } from './editingAuthority.mjs';
 import { compareAndSet, readGrant } from './editingGrantStore.js';
 import { settleSharedPublication } from './sharedEngineeringPublication.js';
 import { establishOutcome } from './pendingOutcome.mjs';
-import { ENGINEERING_WRITE } from './engineeringWriteOutcome.mjs';
+import { ENGINEERING_WRITE, acknowledgesEngineeringWrite } from './engineeringWriteOutcome.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -62,8 +62,11 @@ export async function admitEngineeringWrite(entities, { shared, actor, editSessi
 // Settles only when the persisted records prove the write landed (or the caller
 // holds definitive proof that nothing was written, e.g. a conditional update that
 // matched zero rows). Otherwise the admission stays in place.
-export async function settleEngineeringWrite(entities, { shared, actor, editSession, fence, saveId, write, definitiveNoop = false, onPhase = () => {} }) {
-  if (!definitiveNoop) {
+export async function settleEngineeringWrite(entities, { shared, actor, editSession, fence, saveId, write, definitiveNoop = false, acknowledgement = null, onPhase = () => {} }) {
+  // STEP-4: a successful acknowledgement that establishes the whole intended outcome
+  // settles directly. Only an unacknowledged (uncertain) outcome is read back.
+  const acknowledged = !definitiveNoop && await acknowledgesEngineeringWrite(write, acknowledgement);
+  if (!definitiveNoop && !acknowledged) {
     onPhase('readback_started');
     const readers = { readEngineeringRecords: async (entity, query) => entities[entity].filter(query, '-updated_date', 100) };
     const outcome = await establishOutcome({ id: saveId, plan: { writes: [write] } }, readers);

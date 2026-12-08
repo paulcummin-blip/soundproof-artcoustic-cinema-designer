@@ -84,7 +84,7 @@ function harness(failAt){
  const receipt={runId:"run1",before,after};
  const io={
  before,after,receipt,guard:()=>failAt!=="stale",
- persist:async(settings,r)=>{events.push("save:"+r.status);saved={...clone(settings),receipt:clone(r)};if(failAt==="save"&&r.status==="verifying")throw Error("ambiguous save");},
+ persist:async(settings,r)=>{events.push("save:"+r.status);saved={...clone(settings),receipt:clone(r)};if(failAt==="save"&&r.status==="verifying")throw Error("ambiguous save");if(failAt==="finalsave"&&r.status==="verified")throw Error("ambiguous receipt save");},
  readback:async()=>{events.push("read");if(failAt==="receipt"&&saved.receipt?.status==="verified")return {...saved,receipt:null};return clone(saved);},
  commit:(settings,r)=>{events.push("commit:"+r.status);live=clone(settings);if(r.status==="verified")assert.equal(verified,true);},
  verify:async(settings,restoring)=>{events.push(restoring?"verify:rollback":"verify");if(restoring)return true;if(failAt==="verify")return false;verified=true;return {ok:true,fingerprint:"new-cache",levels:{p19:4,primary:3,secondary:2}};}
@@ -94,10 +94,10 @@ function harness(failAt){
 test("applied receipt follows atomic save, readback and canonical verification",async()=>{
  const h=harness();const r=await executeElectronicTransaction(h.io);
  assert.equal(r.status,"verified");
- assert.deepEqual(h.events,["save:verifying","read","commit:verifying","verify","save:verified","read","commit:verified"]);
+ assert.deepEqual(h.events,["save:verifying","commit:verifying","verify","save:verified","commit:verified"]);
  assert.deepEqual(h.state().saved.instances,h.io.after.instances);
 });
-for(const failure of ["save","verify","receipt"])test(failure+" failure restores the complete prior pair",async()=>{
+for(const failure of ["save","verify","finalsave"])test(failure+" failure restores the complete prior pair",async()=>{
  const h=harness(failure);await assert.rejects(()=>executeElectronicTransaction(h.io));
  assert.deepEqual(h.state().saved.instances,h.io.before.instances);
  assert.deepEqual(h.state().saved.crossover,h.io.before.crossover);

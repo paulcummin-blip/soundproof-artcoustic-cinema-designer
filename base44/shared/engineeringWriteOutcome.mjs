@@ -59,3 +59,21 @@ export async function evaluateEngineeringWrite(write, readers) {
   }
   return 'uncertain';
 }
+
+// STEP-4: an authoritative write whose own acknowledgement already establishes the
+// complete intended outcome needs no readback. The acknowledgement is the record the
+// platform returned for this exact create/update (the targeted record, in the exact
+// project/version scope, carrying the planned fields with the planned digest) or a
+// single-row conditional update count of exactly one. Anything a response cannot
+// establish (a delete, a partial or different record, a count other than one) is not
+// acknowledged here and keeps the targeted readback.
+export async function acknowledgesEngineeringWrite(write, acknowledgement) {
+  if (!acknowledgement || write?.entity !== ENGINEERING_WRITE) return false;
+  if (write.op === 'update_many') return acknowledgement.updated === 1;
+  if (write.op !== 'create' && write.op !== 'update') return false;
+  const record = acknowledgement.record;
+  if (!record || typeof record !== 'object' || !record.id) return false;
+  if (write.op === 'update' && record.id !== write.recordId) return false;
+  if (record.project_id !== write.projectId || record.version_id !== write.versionId) return false;
+  return (await digestOf(pickFields(record, write.fields))) === write.digest;
+}

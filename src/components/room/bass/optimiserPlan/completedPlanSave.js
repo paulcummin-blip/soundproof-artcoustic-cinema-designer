@@ -65,8 +65,12 @@ export async function saveCompletedPlan({projectId, versionId, plan, readVersion
   let writeError;
   try { await bounded("plan-version-update", () => writePlan(plan)); }
   catch (error) { writeError = error; }
-  // An acknowledgement may fail after a successful write. Always read first;
-  // a Retry must reuse an exact stored result rather than create another run.
+  // STEP-4: writePlan resolves only after the version write itself was acknowledged
+  // as committed (a conditional update that matched exactly one row, or the server's
+  // admitted save). That acknowledgement establishes the outcome; no second read.
+  if (!writeError) return {at: Date.now(), reused: false};
+  // A failed or lost acknowledgement may still have been a successful write. Read the
+  // stored version: a Retry must reuse an exact stored result rather than create another run.
   let saved;
   try { saved = await read("plan-readback-verification"); }
   catch (error) {

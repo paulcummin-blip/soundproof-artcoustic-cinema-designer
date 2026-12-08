@@ -26,8 +26,13 @@ test("rejected write preserves exact rejection",async()=>{
  const f=fixture({writePlan:async()=>{throw new Error("403 denied")}});
  await assert.rejects(saveCompletedPlan(f.args),/403 denied/);
 });
-test("successful acknowledgement with missing plan is a failure",async()=>{
- const f=fixture({writePlan:async()=>{}}); await assert.rejects(saveCompletedPlan(f.args),/readback did not contain/);
+test("a successful write acknowledgement is accepted without a second read",async()=>{
+ let reads=0; const f=fixture(); const read=f.args.readVersion; f.args.readVersion=async()=>{reads++;return read();};
+ const r=await saveCompletedPlan(f.args); assert.equal(r.reused,false); assert.equal(reads,1); assert.equal(f.writes,1);
+});
+test("a lost acknowledgement whose readback lacks the plan is a failure",async()=>{
+ const f=fixture({writePlan:async()=>{throw new Error("network acknowledgement lost")}});
+ await assert.rejects(saveCompletedPlan(f.args),/network acknowledgement lost/);
 });
 test("timeout with successful write is recovered by readback",async()=>{
  const f=fixture({deadlineMs:5}); const write=f.args.writePlan;
@@ -46,10 +51,15 @@ test("newer saved run is never overwritten by a retry",async()=>{
  const f=fixture();f.row.design_state.optimiser_plan={...plan,run:{runId:"new",startedAt:"2026-11-19T11:00:00Z"}};
  await assert.rejects(saveCompletedPlan(f.args),/newer optimisation/);assert.equal(f.writes,0);
 });
-test("design change during readback preserves failure",async()=>{
+test("design change during readback of an uncertain write preserves failure",async()=>{
+ let current=true; const f=fixture({current:()=>current});
+ const write=f.args.writePlan;f.args.writePlan=async p=>{await write(p);current=false;throw new Error("network acknowledgement lost")};
+ await assert.rejects(saveCompletedPlan(f.args),/design changed/);
+});
+test("a committed write is not reported failed because the design moved on afterwards",async()=>{
  let current=true; const f=fixture({current:()=>current});
  const write=f.args.writePlan;f.args.writePlan=async p=>{await write(p);current=false};
- await assert.rejects(saveCompletedPlan(f.args),/design changed/);
+ const r=await saveCompletedPlan(f.args); assert.equal(r.reused,false);
 });
 test("matching run ID alone cannot accept missing recommendations",()=>{
  assert.equal(sameCompletedPlan({...plan,levers:{}},plan),false);

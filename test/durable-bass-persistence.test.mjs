@@ -34,13 +34,13 @@ function db() {
   update:async(id,data)=>{state.writes++;const row=state.rows.find(r=>r.id===id);Object.assign(row,copy(data));return copy(row);}
  };return {state,entity};
 }
-test('completed save requires a fresh matching durable readback',async()=>{
+test('a successful write that returns the stored record is acknowledged without a second read',async()=>{
  const {state,entity}=db();const r=await persistBassAuthorityDurably(entity,payload(),{accountId:'owner'});
- assert.equal(r.disposition,'verified-readback');assert.equal(state.reads,2);assert.equal(r.row.account_id,'owner');
+ assert.equal(r.disposition,'verified-acknowledgement');assert.equal(state.reads,1);assert.equal(state.writes,1);assert.equal(r.row.account_id,'owner');
 });
 test('same save and retry reuse the durable row without duplicate writes',async()=>{
  const {state,entity}=db();await persistBassAuthorityDurably(entity,payload());await persistBassAuthorityDurably(entity,payload());
- assert.equal(state.rows.length,1);assert.equal(state.writes,1);assert.equal(state.reads,3);
+ assert.equal(state.rows.length,1);assert.equal(state.writes,1);assert.equal(state.reads,2);
 });
 test('lost acknowledgement after commit is reconciled as durable success',async()=>{
  const {state,entity}=db();const create=entity.create;entity.create=async p=>{await create(p);throw Error('response lost');};
@@ -55,13 +55,19 @@ test('explicit unsuccessful response does not count as a save',async()=>{
  const {entity}=db();entity.create=async()=>({success:false,message:'refused'});
  await assert.rejects(persistBassAuthorityDurably(entity,payload()),/refused/);
 });
-test('read failure after committed save remains unverified; retry reconciles without another create',async()=>{
- const {state,entity}=db();const read=entity.filter;entity.filter=async(...args)=>{if(state.reads===1){state.reads++;throw Error('offline');}return read(...args);};
+test('a partial response is not an acknowledgement and is verified by readback',async()=>{
+ const {state,entity}=db();const create=entity.create;entity.create=async p=>{const row=await create(p);return {id:row.id};};
+ const r=await persistBassAuthorityDurably(entity,payload());assert.equal(r.disposition,'verified-readback');assert.equal(state.reads,2);
+});
+test('lost acknowledgement then read failure remains unverified; retry reconciles without another create',async()=>{
+ const {state,entity}=db();const create=entity.create;entity.create=async p=>{await create(p);throw Error('response lost');};
+ const read=entity.filter;entity.filter=async(...args)=>{if(state.reads===1){state.reads++;throw Error('offline');}return read(...args);};
  await assert.rejects(persistBassAuthorityDurably(entity,payload()),/unverified/);
  entity.filter=read;await persistBassAuthorityDurably(entity,payload());assert.equal(state.rows.length,1);assert.equal(state.writes,1);
 });
-test('delayed readback cannot resolve save early',async()=>{
+test('delayed readback after an uncertain write cannot resolve save early',async()=>{
  const {state,entity}=db();const read=entity.filter;let release;
+ const create=entity.create;entity.create=async p=>{await create(p);throw Error('response lost');};
  entity.filter=async(...args)=>{if(state.reads===1) await new Promise(resolve=>{release=resolve;});return read(...args);};
  let settled=false;const saving=persistBassAuthorityDurably(entity,payload()).then(()=>{settled=true;});
  for(let n=0;n<10&&!release;n++)await Promise.resolve();

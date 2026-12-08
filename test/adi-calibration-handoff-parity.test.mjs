@@ -76,15 +76,20 @@ test('confirmed candidate complex-transfer path matches full applied-state recal
 });
 test('recommendation retry reads fresh exact fingerprint rather than cached stale row',async()=>{
  const src=read('src/components/recommendationEngine/recommendationPersistence.js').replace(/^import[^\n]*\n/gm,'').replace(/export /g,'').replace('setTimeout(resolve, ms)','setTimeout(resolve, 0)');
+ for(const acknowledges of [true,false]){
  let reads=0,writes=0,row={id:'cache',project_id:'p',version_id:'v',completed_by_fingerprint:{old:{job:{resultFingerprint:'old'}}}};
- const api=new Function('base44','readProjectAnalysisCacheRecord','invalidateProjectAnalysisCacheRead','withBassCacheWriteLock','canonicalSavedValue',src+';return {publishRecommendation};')(
- {entities:{ProjectAnalysisCache:{update:async(id,payload)=>{writes++;row={...row,...payload};}}}},
- async(p,v,options)=>{reads++; if(options?.force && reads>1)row.completed_by_fingerprint.new??={job:{resultFingerprint:'new'}};return copy(row);},()=>{},async(key,work)=>work(),JSON.stringify);
+ const entity={update:async(id,payload)=>{writes++;row={...row,...payload};return acknowledges?copy(row):undefined;}};
+ const api=new Function('base44','readProjectAnalysisCacheRecord','invalidateProjectAnalysisCacheRead','withBassCacheWriteLock','canonicalSavedValue','engineeringEntity',src+';return {publishRecommendation};')(
+ {entities:{ProjectAnalysisCache:entity}},
+ async(p,v,options)=>{reads++; if(options?.force && reads>1)row.completed_by_fingerprint.new??={job:{resultFingerprint:'new'}};return copy(row);},()=>{},async(key,work)=>work(),JSON.stringify,()=>entity);
  const rec={id:'confirmed',generatedAt:'fixture'};
  assert.equal(await api.publishRecommendation('p','v',rec,'new'),true);
- assert.equal(writes,1);assert.ok(reads>=2);
+ assert.equal(writes,1);
+ // An acknowledged write needs no confirming read; an unacknowledged one is read back.
+ assert.equal(reads,acknowledges?3:4);
  assert.deepEqual(row.completed_by_fingerprint.new.recommendation,rec);
  assert.ok(row.completed_by_fingerprint.old);
+ }
 });
 test('validated baseline parity survives saved plan cold hydration without inventing missing evidence',()=>{
  const parity={status:'MATCH',reasons:[],trace:{baselineFingerprint:'bass:baseline'}};

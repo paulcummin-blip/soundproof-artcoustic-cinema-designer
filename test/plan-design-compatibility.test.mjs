@@ -86,8 +86,8 @@ test("exact saved result is reused on retry without a second write; a mismatched
   assert.equal(again.reused, true);
   assert.equal(o.writes, 1);
   const bad = owner({ stored: design, live: same, startedWith: same });
-  bad.args.writePlan = async () => {};
-  await assert.rejects(saveCompletedPlan(bad.args), /readback did not contain/);
+  bad.args.writePlan = async () => { throw new Error("network acknowledgement lost"); };
+  await assert.rejects(saveCompletedPlan(bad.args), /network acknowledgement lost/);
 });
 
 test("a newer saved run is never overwritten (editing-authority/concurrency guard unchanged)", async () => {

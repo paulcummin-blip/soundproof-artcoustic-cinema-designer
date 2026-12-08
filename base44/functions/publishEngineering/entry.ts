@@ -431,35 +431,45 @@ export default async function(req) {
     // publication (read back by fingerprint) plus the version pointer — never
     // from the fact that this request returned. A report is only allowed to be
     // generated when this acknowledgement says durably_published.
-    // Audit fresh database reads, never the submitted object or update response.
-    const [storedVersion, storedCache] = await Promise.all([
-      service.entities.ProjectVersion.get(versionId),
-      service.entities.ProjectAnalysisCache.get(cacheRecord.id),
-    ]);
-    updatedVersion = storedVersion;
-    cacheRecord = storedCache;
-    const storedPublication = findPublication(storedCache, fingerprint);
-    const audit = auditEngineeringPublication(storedPublication, {
-      expectedFingerprint: fingerprint,
-      project,
-      bassAuthorityAvailable: Object.keys(cacheRecord?.completed_by_fingerprint || {}).length > 0,
-    });
-
-    // ADI-ARCH-01 BLOCKER 2: a same-key compatibility write must read back the
-    // EXACT intended provenance stamp and the intended report_snapshot. Finding
-    // the publication by the (unchanged) fingerprint is not enough — the old
-    // publication can satisfy the standard audit while the intended stamp or
-    // report refresh never persisted. A failed compatibility readback is an
-    // uncertain write: it is never reported durable, and a shared admitted save
-    // is left pending for recovery rather than settled on the old entry.
-    let compatibilityReadbackOk = true;
-    if (compatibilityWrite) {
-      compatibilityReadbackOk = verifyCompatibilityReadback(publication, storedPublication);
+    // STEP-4: the records the platform returned for THIS request's writes (the version
+    // after its pointer write, the cache row after its update, or the cache row this
+    // request already read when nothing needed writing) are audited first. When they
+    // already show the complete intended publication, no further read is made. Only
+    // when they cannot establish it is the stored state read fresh and audited again.
+    //
+    // ADI-ARCH-01 BLOCKER 2: a same-key compatibility write must show the EXACT
+    // intended provenance stamp and the intended report_snapshot. Finding the
+    // publication by the (unchanged) fingerprint is not enough — the old publication
+    // can satisfy the standard audit while the intended stamp or report refresh never
+    // persisted. An unestablished compatibility write is uncertain: never reported
+    // durable, and a shared admitted save is left pending for recovery.
+    const evaluatePublication = (storedVersion: any, storedCache: any) => {
+      const storedPublication = findPublication(storedCache, fingerprint);
+      const audit = auditEngineeringPublication(storedPublication, {
+        expectedFingerprint: fingerprint,
+        project,
+        bassAuthorityAvailable: Object.keys(storedCache?.completed_by_fingerprint || {}).length > 0,
+      });
+      const compatibilityReadbackOk = compatibilityWrite
+        ? verifyCompatibilityReadback(publication, storedPublication)
+        : true;
+      const durablyPublished = audit.durablyPublished === true
+        && storedVersion?.published_fingerprint === fingerprint
+        && !!storedVersion?.published_at
+        && compatibilityReadbackOk;
+      return { audit, compatibilityReadbackOk, durablyPublished };
+    };
+    let evaluated = evaluatePublication(updatedVersion, cacheRecord);
+    if (!evaluated.durablyPublished) {
+      const [storedVersion, storedCache] = await Promise.all([
+        service.entities.ProjectVersion.get(versionId),
+        service.entities.ProjectAnalysisCache.get(cacheRecord.id),
+      ]);
+      updatedVersion = storedVersion;
+      cacheRecord = storedCache;
+      evaluated = evaluatePublication(storedVersion, storedCache);
     }
-    const durablyPublished = audit.durablyPublished === true
-      && storedVersion?.published_fingerprint === fingerprint
-      && !!storedVersion?.published_at
-      && compatibilityReadbackOk;
+    const { audit, compatibilityReadbackOk, durablyPublished } = evaluated;
 
     // Non-shared compatibility write whose intended stamp/report refresh did not
     // persist: an uncertain write. Never claim the old publication proves a fresh

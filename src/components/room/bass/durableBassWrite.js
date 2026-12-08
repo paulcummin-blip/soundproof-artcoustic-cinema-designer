@@ -11,7 +11,11 @@ export function canonicalSavedValue(value) {
 }
 const same = (a, b) => canonicalSavedValue(a) === canonicalSavedValue(b);
 
-/** A write acknowledgement is not persistence. Only a new entity read can prove it. */
+/**
+ * A write acknowledgement that returns the exact stored record with every intended field
+ * is persistence. Anything less (a lost, failed or partial response) is verified by a
+ * fresh read before it is accepted.
+ */
 export async function persistBassAuthorityDurably(entity, payload, { accountId = null } = {}) {
   const query = { project_id: payload.project_id, version_id: payload.version_id };
   if (!query.project_id || !query.version_id || query.project_id === 'free' || query.version_id === 'free')
@@ -54,6 +58,12 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
       OUTCOME.FAILED, response?.message || response?.error || 'Bass save was unsuccessful.',
     );
   } catch (error) { writeError = error; }
+  // STEP-4: a successful write whose own acknowledgement is the targeted stored record
+  // carrying every intended field has established the complete outcome; no second read.
+  // A rejected, failed, partial or different response is NOT acknowledged and is reconciled.
+  if (!writeError && response?.id && (!target?.id || response.id === target.id) && matches(response)) {
+    return { row: response, disposition: 'verified-acknowledgement', fingerprint: fp };
+  }
   // Also reconcile a committed write whose HTTP acknowledgement was lost. Never create again here.
   let after;
   try { after = await read(); }

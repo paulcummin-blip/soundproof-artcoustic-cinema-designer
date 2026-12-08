@@ -161,9 +161,11 @@ export async function executeElectronicTransaction({before,after,receipt,persist
   try {
     ensure();
     wrote=true;
+    // STEP-4: persist resolves only after its conditional version write was acknowledged
+    // as committed, so the stored settings are the ones just written; there is no
+    // confirming read. A failed or uncertain persist is read back in the catch below.
     await persist(after,{...receipt,status:"verifying"});
     ensure();
-    if(!settingsEqual(await readback(),after))throw new Error("Saved settings did not match the confirmed candidate.");
     commit(after,{...receipt,status:"verifying"});
     ensure();
     verified=await verify(after);
@@ -172,8 +174,6 @@ export async function executeElectronicTransaction({before,after,receipt,persist
     const finalReceipt={...receipt,status:"verified",verifiedAt:new Date().toISOString(),resultFingerprint:verified.fingerprint,integrationIdentity:verified.integrationIdentity || null,afterLevels:verified.levels};
     await persist(after,finalReceipt);
     ensure();
-    const saved=await readback();
-    if(!settingsEqual(saved,after)||saved.receipt?.status!=="verified"||saved.receipt?.runId!==receipt.runId)throw new Error("The verified receipt could not be read back.");
     commit(after,finalReceipt);
     return finalReceipt;
   } catch(error) {
