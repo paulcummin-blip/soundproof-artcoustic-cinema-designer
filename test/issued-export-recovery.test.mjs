@@ -72,6 +72,27 @@ test('reload with an unknown upload path cannot automatically upload again',asyn
  await assert.rejects(saveIssuedArtifact(f.args),/no confirmed file path/);
  assert.equal(f.calls.upload,0);
 });
+test('late successful upload: expired wait checks the receipt, resumes and creates the asset without a second upload',async()=>{
+ const f=setup();f.api.upload=()=>{f.calls.upload++;return new Promise(()=>{});};
+ let checks=0;f.api.reconcileUpload=async()=>{checks++;return checks===1?{state:'ready'}:{state:'stored',file_uri:'private/late'};};
+ const result=await saveIssuedArtifact(f.args);
+ assert.equal(result.id,'saved');assert.equal(result.file_uri,'private/late');
+ assert.equal(f.calls.upload,1);assert.equal(f.calls.create,1);assert.equal(f.calls.verify,1);
+});
+test('pending receipt after expired wait stays pending; retry resumes without a second upload',async()=>{
+ const f=setup();f.api.upload=()=>{f.calls.upload++;return new Promise(()=>{});};
+ let checks=0;f.api.reconcileUpload=async()=>{checks++;if(checks===1)return{state:'ready'};if(checks===2)throw Error('still running');return{state:'stored',file_uri:'private/late'};};
+ await assert.rejects(saveIssuedArtifact(f.args),/upload acknowledgement/);
+ assert.equal(f.calls.create,0);
+ assert.equal((await saveIssuedArtifact(f.args)).id,'saved');
+ assert.equal(f.calls.upload,1);assert.equal(f.calls.create,1);
+});
+test('genuine upload failure with a receipt api is still reported and creates nothing',async()=>{
+ const f=setup();f.api.upload=async()=>{f.calls.upload++;throw Object.assign(Error('refused'),{status:403});};
+ f.api.reconcileUpload=async()=>({state:'ready'});
+ await assert.rejects(saveIssuedArtifact(f.args),/refused/);
+ assert.equal(f.calls.create,0);
+});
 test('pending recovery metadata survives module reload without persisting PDF bytes',async()=>{
  const memory=new Map();
  globalThis.window={sessionStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}};

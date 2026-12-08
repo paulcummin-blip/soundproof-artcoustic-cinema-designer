@@ -18,11 +18,11 @@ export async function awaitExportOperation(entry, key, start, timeoutMs = 45000)
   try {
     return await Promise.race([
       entry[key].promise,
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(
         key === 'uploadOperation'
           ? 'PDF upload acknowledgement is still pending. Retry checks this same upload; do not start another export.'
           : 'Asset save acknowledgement is still pending. Retry checks the existing save before continuing.'
-      )), timeoutMs); }),
+      ), { code: key === 'uploadOperation' ? 'UPLOAD_ACK_PENDING' : 'RECORD_ACK_PENDING' })), timeoutMs); }),
     ]);
   } catch (error) {
     const status = Number(error?.response?.status || error?.status || error?.cause?.response?.status || error?.cause?.status || 0);
@@ -84,13 +84,28 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
     entry.uploadStarted = true;
     update({ uploadStarted: true });
     telemetry?.beginUpload();
-    const uploaded = await awaitExportOperation(entry, 'uploadOperation', async () => {
-      const result = await api.upload(entry.blob, entry.filename);
-      if (!result?.file_uri) throw new Error('Storage returned no file path. The upload outcome is uncertain; no automatic duplicate upload will be attempted.');
-      entry.fileUri = result.file_uri;
+    let uploaded;
+    try {
+      uploaded = await awaitExportOperation(entry, 'uploadOperation', async () => {
+        const result = await api.upload(entry.blob, entry.filename);
+        if (!result?.file_uri) throw new Error('Storage returned no file path. The upload outcome is uncertain; no automatic duplicate upload will be attempted.');
+        entry.fileUri = result.file_uri;
+        update({ fileUri: entry.fileUri });
+        return result;
+      }, timeoutMs * 2);
+    } catch (error) {
+      // The wait expiring is not an upload failure. Ask the durable receipt of
+      // the SAME operation; only a confirmed 'stored' receipt resumes. Anything
+      // else stays pending and never starts a second upload.
+      if (error?.code !== 'UPLOAD_ACK_PENDING' || !api.reconcileUpload) throw error;
+      const receipt = entry.fileUri
+        ? { state: 'stored', file_uri: entry.fileUri }
+        : await boundedExportRead(() => api.reconcileUpload(), 'Upload receipt', timeoutMs).catch(() => null);
+      if (receipt?.state !== 'stored' || !receipt.file_uri) throw error;
+      entry.fileUri = receipt.file_uri;
       update({ fileUri: entry.fileUri });
-      return result;
-    }, timeoutMs * 2);
+      uploaded = receipt;
+    }
     entry.fileUri = uploaded.file_uri;
     telemetry?.endUpload();
   }
