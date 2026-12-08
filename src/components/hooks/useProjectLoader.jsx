@@ -43,6 +43,10 @@ import { observePlanBinding, bindPersistedPlan, planMatchesIdentity, selectOutgo
 import { hydratedEngineeringProjection } from "@/components/room/bass/optimiserPlan/hydratedEngineeringProjection.js";
 import { OPTIMISER_FAILURE_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { resolveLandedPlanRecovery } from "@/components/room/bass/optimiserPlan/resolveLandedPlanRecovery.js";
+import { assembleSharedRecoveryProof } from "@/components/room/bass/optimiserPlan/assembleSharedRecoveryProof.js";
+import { getEditingControlState } from "@/components/state/editingControlStore";
+import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { newCorrelationId } from "@/components/state/correlationId";
 import {
   COMMERCIAL_BLOCK_REASON,
   clearCommercialEdits,
@@ -1347,22 +1351,61 @@ appState, // Pass appState directly for setters
           const authorityPlan = getOptimiserPlanAuthority(projectId, versionId);
           if (authorityPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED
               && authorityPlan?.run?.runId === saveCompletedPlan.run.runId) {
-            const storedIdentity = hydratedEngineeringProjection(
-              savedVersion.design_state, sharedFromSignature(bucket.lastSavedSharedSig));
             const liveIdentity = liveEngineeringIdentity();
-            const compatibility = checkPlanDesignCompatibility({
-              startedWith: liveIdentity, live: liveIdentity, stored: storedIdentity,
-            });
-            const recovery = resolveLandedPlanRecovery({
-              currentPlan: authorityPlan,
-              storedPlan: savedPlan,
-              compatibility,
-              editingAuthorised: getSaveMode(projectId) !== "blocked",
-              conflictingPending: !!bucket.inFlight,
-              at: new Date().toISOString(),
-            });
+            const isServerRouted = getSaveMode(projectId) === "server";
+            let storedIdentity, compatibility, recovery;
+            if (isServerRouted) {
+              // SHARED recovery: proof must come from the server, not browser-
+              // local state. Fresh authoritative shared fields (Project read) +
+              // a server-authorised grant/fence and settlement read (the
+              // projectSharePilot `holder` action). If any proof is absent or
+              // unresolved, fail closed — the landed plan is retained and not
+              // acknowledged from bucket.inFlight / lastSavedSharedSig alone.
+              const ec = getEditingControlState();
+              const proof = await assembleSharedRecoveryProof({
+                localFence: ec?.fence ?? null,
+                localSession: ec?.session ?? null,
+                readHolder: () => invokePilotRequest(base44, {
+                  action: "holder", project_id: String(projectId), correlation_id: newCorrelationId(),
+                }).then((r) => r?.data || null).catch(() => null),
+                readProject: () => readProjectRecord(projectId, { force: true }),
+              });
+              storedIdentity = proof.sharedFields
+                ? hydratedEngineeringProjection(savedVersion.design_state, proof.sharedFields)
+                : null;
+              compatibility = checkPlanDesignCompatibility({
+                startedWith: liveIdentity, live: liveIdentity, stored: storedIdentity,
+              });
+              recovery = resolveLandedPlanRecovery({
+                currentPlan: authorityPlan,
+                storedPlan: savedPlan,
+                compatibility,
+                editingAuthorised: proof.editingAuthorised,
+                conflictingPending: proof.conflictingPending,
+                sharedProof: { required: true, established: proof.established },
+                at: new Date().toISOString(),
+              });
+            } else {
+              // OWNED recovery: existing exact-result verification path with
+              // browser-local proof. Unchanged — owned behavior is preserved.
+              storedIdentity = hydratedEngineeringProjection(
+                savedVersion.design_state, sharedFromSignature(bucket.lastSavedSharedSig));
+              compatibility = checkPlanDesignCompatibility({
+                startedWith: liveIdentity, live: liveIdentity, stored: storedIdentity,
+              });
+              recovery = resolveLandedPlanRecovery({
+                currentPlan: authorityPlan,
+                storedPlan: savedPlan,
+                compatibility,
+                editingAuthorised: getSaveMode(projectId) !== "blocked",
+                conflictingPending: !!bucket.inFlight,
+                at: new Date().toISOString(),
+              });
+            }
             if (recovery.recover) {
               setOptimiserPlanAuthority(projectId, versionId, recovery.acknowledgedPlan);
+            } else if (recovery.reason === "shared_proof_unavailable") {
+              throw persistenceError(OUTCOME.ADMISSION_DENIED, "The landed plan could not be verified against the server. Editing control or the saved shared design could not be confirmed; the plan was retained.");
             } else if (compatibility.ok !== true) {
               throw persistenceError(OUTCOME.ADMISSION_DENIED, compatibility.reason);
             } else if (recovery.reason === "editing_not_authorised") {

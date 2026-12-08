@@ -39,6 +39,13 @@ import { OPTIMISER_FAILURE_STATUS } from "./optimiserPlanConstants.js";
  * @param {{ok:boolean, reason:?string}} params.compatibility  checkPlanDesignCompatibility verdict (engineering identity)
  * @param {boolean} params.editingAuthorised current session holds editing control for this version
  * @param {boolean} params.conflictingPending a different admitted write is still pending for this version
+ * @param {{required:boolean, established:boolean}?} [params.sharedProof]
+ *        SHARED (server-routed) recovery requires server-authorised proof of
+ *        grant/fence + settlement and fresh authoritative saved shared fields.
+ *        When `required` is true and `established` is not true, the blocked
+ *        result is retained (fail closed) — the plan is never acknowledged
+ *        from browser-local state alone. Owned recovery omits this (undefined)
+ *        and is unaffected.
  * @param {?string} params.at                 ISO timestamp the caller stamps on the recovery record
  * @returns {{recover:boolean, reason:string, acknowledgedPlan:?object}}
  */
@@ -48,6 +55,7 @@ export function resolveLandedPlanRecovery({
   compatibility,
   editingAuthorised,
   conflictingPending,
+  sharedProof,
   at = null,
 } = {}) {
   // Only a plan_save_blocked record is a candidate for landed recovery. Any
@@ -61,6 +69,16 @@ export function resolveLandedPlanRecovery({
   // not land must be saved, not acknowledged.
   if (!sameCompletedPlan(storedPlan, currentPlan)) {
     return { recover: false, reason: "stored_plan_is_not_the_completed_run" };
+  }
+  // SHARED (server-routed) recovery requires server-authorised proof of
+  // grant/fence and settlement plus fresh authoritative saved shared fields.
+  // When that proof is required but absent or unresolved, retain the blocked
+  // result — the plan is never acknowledged from browser-local state alone
+  // (browser-local inFlight / lastSavedSharedSig cannot prove server admission
+  // settlement or stored shared input identity). Owned recovery is unaffected:
+  // sharedProof is not required there.
+  if (sharedProof?.required === true && sharedProof?.established !== true) {
+    return { recover: false, reason: "shared_proof_unavailable" };
   }
   // The stored version must carry the same engineering inputs the run was
   // calculated for. This proof uses engineeringIdentity (design_state + shared
@@ -98,12 +116,9 @@ export function resolveLandedPlanRecovery({
         at,
         runId: currentPlan.run?.runId || null,
         via: "landed_plan_recovery",
-        verifiedBy: [
-          "sameCompletedPlan",
-          "engineeringIdentity",
-          "editingAuthorised",
-          "noConflictingPending",
-        ],
+        verifiedBy: sharedProof?.required === true
+          ? ["sameCompletedPlan", "engineeringIdentity", "sharedServerProof", "editingAuthorised", "noConflictingPending"]
+          : ["sameCompletedPlan", "engineeringIdentity", "editingAuthorised", "noConflictingPending"],
       },
       terminalTrace: {
         ...(currentPlan.terminalTrace || null),
