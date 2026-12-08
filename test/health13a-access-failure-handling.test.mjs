@@ -472,7 +472,7 @@ test('overlapping consumers share a request and an older identity response canno
 
 test('the mounted editor stops its timer on release and an immediate reopen renews only its own fence', async () => {
   const w = await world();
-  globalThis.__r11Editing = { ...w.edit, isPilotProject: w.shared.isPilotProject };
+  globalThis.__r11Editing = { ...w.edit, isSharedEditingProject: w.shared.isSharedEditingProject, confirmOwnerGrant: w.shared.confirmOwnerGrant };
   const reactUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
   const hook = await import(toUrl(
     (await read('../src/components/roomdesigner/useEditingControl.js'))

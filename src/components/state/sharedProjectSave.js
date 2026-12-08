@@ -14,7 +14,7 @@ import { observeSaveEvidence } from './saveReliabilityEvidence.js';
 // fencing internally.
 
 import { base44 } from "@/api/base44Client";
-import { isPilotProject, isSharedProject, rememberSharedSaveRevision } from "@/components/state/sharedProjectStore";
+import { isSharedEditingProject, isSharedProject, rememberSharedSaveRevision } from "@/components/state/sharedProjectStore";
 import { invalidateProjectRead } from "@/components/state/projectReadCache";
 import { getEditingControlState, saveSharedProject, formatSaveError, getEditingControlMessage } from "@/components/state/editingControlStore";
 
@@ -42,7 +42,7 @@ import { saveDesignConditionally, saveSharedConditionally } from "@/components/s
  */
 export function getSaveMode(projectId, ecState = getEditingControlState()) {
   if (!projectId) return "direct";
-  if (!isPilotProject(projectId)) return "direct";
+  if (!isSharedEditingProject(projectId)) return "direct";
   if (ecState.status === "editing" && ecState.projectId === String(projectId)) return "server";
   // Any other state for this project (acquiring, syncing the latest design,
   // in_use, expired, error) means control is not held: block for owner and

@@ -102,6 +102,42 @@ export function isShareEnabledDealer(user) {
   return !!user?.account_id && DEALER_SHARE_ACCOUNTS.has(String(user.account_id));
 }
 
+// STEP-2: whether the signed-in user belongs to a dealer account that may share.
+// The account comes from the same identity the read context already tracks.
+function ownerMayShare() {
+  try {
+    const account = JSON.parse(readContext.identity || "null")?.[1];
+    return !!account && DEALER_SHARE_ACCOUNTS.has(String(account));
+  } catch {
+    return false;
+  }
+}
+
+// STEP-2: is this project under the project-level editing lease? Registered pilot
+// projects, projects shared with the collaborator and projects the owner has an
+// active grant on. Every answer is re-decided by the server on each request.
+export function isSharedEditingProject(projectId) {
+  const id = String(projectId);
+  return PILOT_PROJECT_IDS.has(id) || isSharedProject(id) || isGrantActive(id);
+}
+
+// STEP-2: the owner side learns its grant state from the server (the existing
+// `status` action) before opening the designer, so a full reload behaves the same
+// as navigating from the Projects page. Never grants anything by itself.
+export async function confirmOwnerGrant(projectId) {
+  const id = String(projectId);
+  if (isGrantActive(id)) return true;
+  if (!ownerMayShare()) return false;
+  try {
+    const res = await invokePilotRequest(base44, { action: "status", project_id: id, correlation_id: newCorrelationId() }, { priority: 0 });
+    const active = res?.data?.active === true;
+    setGrantActiveProject(id, active);
+    return active;
+  } catch {
+    return false;
+  }
+}
+
 export function isPilotOwner(user) {
   return isShareEnabledDealer(user) || PILOT_PAIRS.some(p => p.owner.user === user?.id);
 }
@@ -172,10 +208,11 @@ export function getSharedSummary(projectId) {
 export function isSharedProject(projectId) {
   const id = String(projectId);
   if (sharedSummaries.has(id)) return true;
-  if (!PILOT_PROJECT_IDS.has(id) || typeof window === "undefined") return false;
+  if (typeof window === "undefined") return false;
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
-  // Route to the grant-checked read; the hint itself confers no access.
+  // Route to the grant-checked read; the hint itself confers no access, so it
+  // applies to any project and the server decides.
   return (/^\/RoomDesigner\/?$/i.test(pathname) &&
     params.get("project") === id && params.get("shared") === "1") ||
     sharedReportRequest(id) !== null;
@@ -184,7 +221,7 @@ export function isSharedProject(projectId) {
 // Document generation opens a new page, where the in-memory shared summaries
 // are absent. Carry the exact report selection into the existing shared read.
 function sharedReportRequest(projectId) {
-  if (!PILOT_PROJECT_IDS.has(projectId) || typeof window === "undefined") return null;
+  if (typeof window === "undefined") return null;
   const { pathname, search } = window.location;
   if (!/^\/(?:RP22(?:Client)?Report|ProposalCentre|ProposalEditor)\/?$/i.test(pathname)) return null;
   const params = new URLSearchParams(search);

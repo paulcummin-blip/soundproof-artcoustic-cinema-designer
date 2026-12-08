@@ -121,6 +121,36 @@ async function activateControlledSave(entities, pair, expected) {
   });
 }
 
+// STEP-2: a stored share has no administrator cutover. Its first acquire sets the
+// same controlled-save boundary (the existing cutover, unchanged) and revocation
+// lifts it, so the originating dealer's ordinary saves resume once sharing ends.
+// Opening needs an active grant, no live holder and no unresolved admitted save.
+function storedBoundaryCanOpen(grant, { project, version }) {
+  const live = grant?.holder && grant.holder.expiresAt > Date.now();
+  return grant?.active === true && !live && !grant.pending && !!project && !!version &&
+    isSaveRevision(project.updated_date) && isSaveRevision(version.updated_date);
+}
+
+async function ensureStoredBoundary(entities, pair, records) {
+  await activateControlledSave(entities, pair, {
+    project_revision: records.project.updated_date, version_revision: records.version.updated_date,
+  });
+  return readEditingRecords(entities, pair);
+}
+
+async function liftStoredBoundary(entities, pair, rows) {
+  if (rows.some(r => r.active === true || r.pending)) return false;
+  try {
+    await entities.Project.updateMany(
+      { id: pair.projectId, account_id: pair.owner.account, controlled_save: true }, { $set: { controlled_save: false } });
+    await entities.ProjectVersion.updateMany(
+      { project_id: pair.projectId, account_id: pair.owner.account, controlled_save: true }, { $set: { controlled_save: false } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function editingAdapters(entities, pair) {
   const owner = pair.owner.user;
   const recipient = pair.recipient.user;
@@ -133,7 +163,12 @@ function editingAdapters(entities, pair) {
 
   const transition = editingAuthority({ compareAndSet: compareAndSetBound, leaseMs: EDITING_LEASE_MS });
 
-  const readGrantBound = (grantId) => readGrant(entities, grantId);
+  // The acting dealer seat is the owner side of the lease on every read, so a
+  // second seat of the originating dealer settles its own save.
+  const readGrantBound = async (grantId) => {
+    const current = await readGrant(entities, grantId);
+    return current ? { ...current, owner: pair.owner.user } : current;
+  };
 
   // prepare: validate the design-field allowlist and capture both before
   // revisions (Project + ProjectVersion updated_date). Returns a plan whose
@@ -575,7 +610,11 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       }
       if (typeof grant.active !== 'boolean' || !Number.isSafeInteger(grant.generation) ||
           grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
-      if (grant.active === active) return reply(200, { active });
+      if (grant.active === active) {
+        // A revoke repeated after a failed lift retries it; nothing else changes.
+        if (!active && pair.stored === true) await liftStoredBoundary(entities, pair, allGrants);
+        return reply(200, { active });
+      }
       if (!active) {
         // Revocation covers the whole project: every active record (current and
         // legacy per-version) is deactivated, each guarded by its own generation.
@@ -589,6 +628,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           );
           if (res?.updated !== 1) allRevoked = false;
         }
+        if (allRevoked && pair.stored === true) await liftStoredBoundary(entities, pair, await findGrants(entities, scope));
         return allRevoked ? reply(200, { active: false }) : reply(409, { error: 'GRANT_CHANGED' });
       }
       const reset = staleAuthorityReset(grant);
@@ -620,14 +660,18 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
 
       ctx.stage = 'controlled_boundary';
       const requiresBoundary = EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted);
-      const records = requiresBoundary ? await readEditingRecords(entities, pair, action === 'renew' ? projectRow : null) : null;
+      let records = requiresBoundary ? await readEditingRecords(entities, pair, action === 'renew' ? projectRow : null) : null;
+      const openable = pair.stored === true && editingPermitted && !!records && !controlledEditingReady(records) &&
+        storedBoundaryCanOpen(grant, records);
+      if (action === 'acquire' && openable) records = await ensureStoredBoundary(entities, pair, records);
       const boundaryReady = records && (action === 'save' ? controlledFlagsSet(records) : controlledEditingReady(records));
       if (EDITING_CREATION_ACTIONS.has(action) && !boundaryReady) {
         return reply(409, { error: 'CONTROLLED_SAVE_NOT_READY' });
       }
 
       ctx.stage = 'editing_transition';
-      const currentGrant = grantState(grant);
+      // The acting dealer seat is the owner side of the lease; the stored grant names the collaborator.
+      const currentGrant = { ...grantState(grant), owner: pair.owner.user };
       const adapters = editingAdapters(entities, pair);
       const actor = session.id;
       // session is a client-supplied opaque token that identifies this editing
@@ -640,10 +684,10 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         // holder_role tells the Projects card which participant is working, and
         // is only set while the lease is live; an expired lease is not "working".
         const live = !!h && h.expiresAt > Date.now();
-        const holderRole = live ? (h.actor === currentGrant.owner ? 'owner' : h.actor === currentGrant.recipient ? 'recipient' : null) : null;
+        const holderRole = live ? (h.actor === currentGrant.recipient ? 'recipient' : 'owner') : null;
         return reply(200, {
           holder_role: holderRole,
-          editing_enabled: editingPermitted && boundaryReady,
+          editing_enabled: editingPermitted && (boundaryReady || openable),
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label: h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer') } : null,

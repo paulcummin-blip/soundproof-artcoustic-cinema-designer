@@ -19,7 +19,7 @@ import {
   getEditingControlState,
   subscribeEditingControl,
 } from "@/components/state/editingControlStore";
-import { isPilotProject } from "@/components/state/sharedProjectStore";
+import { isSharedEditingProject, confirmOwnerGrant } from "@/components/state/sharedProjectStore";
 
 const RENEW_LEAD_MS = 25_000;
 // Route remounts share the same client store. Finish cleanup before another
@@ -53,7 +53,7 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
   // Acquire / release on project change.
   useEffect(() => {
     const pid = projectId ? String(projectId) : null;
-    if (!pid || !isPilotProject(pid)) return undefined;
+    if (!pid) return undefined;
 
     let cancelled = false;
     let session = null;
@@ -79,7 +79,11 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
       }, Math.max(0, expiry - Date.now() - RENEW_LEAD_MS));
     });
 
-    queueTransition(() => {
+    queueTransition(async () => {
+      if (cancelled) return;
+      // A project is under the editing lease only when it is a shared project or the
+      // owner's server-confirmed grant. Anything else is edited normally.
+      if (!isSharedEditingProject(pid) && !(await confirmOwnerGrant(pid))) return;
       if (cancelled) return;
       const acquisition = acquireEditingControl(pid, {
         beforeEditing: () => (cancelled ? null : reloadRef.current?.()),

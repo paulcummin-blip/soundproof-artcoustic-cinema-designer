@@ -145,7 +145,10 @@ export async function resolveStoredPair(entities, session, project) {
   const membership = ownerUser ? await membershipIdFor(entities, ownerUser, project.account_id) : null;
   if (!membership) return null;
   return {
-    dynamic: true, editable: false, projectId: project.id, versionId: project.active_version_id,
+    // STEP-2: an explicit stored grant lets the collaborator edit the dealer's own
+    // project through the one project-level editing lease. It stays inert until the
+    // separate editing switch is on and the controlled-save boundary is in place.
+    dynamic: true, stored: true, editable: true, projectId: project.id, versionId: project.active_version_id,
     owner: { user: ownerUser, account: project.account_id, membership },
     recipient: { user: g.recipient_user_id, account: g.recipient_account_id, membership: recipientSeat },
   };
@@ -157,13 +160,15 @@ export async function storedPairForGrant(entities, session, grant) {
 }
 
 // The single project-access decision point for the owner and the collaborator:
-// registered pilot pair, else dealer-authorised first share, else stored explicit grant.
+// registered pilot pair, else the stored explicit grant, else (for the dealer's first
+// share only) the dealer-authorised pair. An explicit grant always wins, so the
+// owner and collaborator are resolved from the same stored record.
 export async function resolveProjectPair(entities, session, projectId) {
   const registered = PILOT_PAIRS.find(p => p.projectId === projectId);
   if (registered) return registered;
   const project = await one(entities.Project, { id: projectId });
   if (!project) return null;
-  return (await resolveDealerPair(entities, session, projectId, project)) || await resolveStoredPair(entities, session, project);
+  return (await resolveStoredPair(entities, session, project)) || await resolveDealerPair(entities, session, projectId, project);
 }
 
 export async function participant(entities, identity) {

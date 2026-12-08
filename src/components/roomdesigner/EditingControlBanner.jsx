@@ -18,7 +18,7 @@
 
 import React from "react";
 import { useCanonicalProject } from "@/components/state/projectHydrationStore";
-import { isSharedProject, getSharedSummary, isPilotProject } from "@/components/state/sharedProjectStore";
+import { isSharedProject, getSharedSummary, isSharedEditingProject } from "@/components/state/sharedProjectStore";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 
 const FONT_BODY = "'Didact Gothic', 'Century Gothic', sans-serif";
@@ -47,7 +47,7 @@ export default function EditingControlBanner() {
   const ecState = useEditingControlState();
 
   if (!projectId) return null;
-  if (!isPilotProject(projectId)) return null;
+  if (!isSharedEditingProject(projectId)) return null;
 
   const summary = getSharedSummary(projectId);
   const isRecipient = isSharedProject(projectId);
