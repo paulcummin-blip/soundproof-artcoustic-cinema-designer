@@ -115,8 +115,8 @@ assert.equal(r.status, 403, 'dealer without a stored explicit grant cannot start
 assert.equal(grants.length, 6, 'no grant was created');
 assert.equal((await call({ id: 'u-d3', role: 'user', account_id: D3 }, { action: 'grant', project_id: 'pLegacy' })).status, 403, 'legacy dealer cannot re-grant');
 
-// Editing stays off: the lease mechanism is unchanged and unreachable for stored shares.
-r = await call(D2_S, { action: 'acquire', project_id: 'pD2', session: 's1' }, { sharedEditingEnabled: true });
+// Editing stays off while the separate editing switch is off (Step 2 covers editing with it on).
+r = await call(D2_S, { action: 'acquire', project_id: 'pD2', session: 's1' }, { sharedEditingEnabled: false });
 assert.equal(r.status, 403); assert.equal(r.data.error, 'EDITING_DISABLED');
 
 // Engineering read authority resolves identically for owner and collaborator.
