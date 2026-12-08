@@ -354,9 +354,27 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.access_level": "FULL_ACCESS"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.access_level": "SOUND_PROOF_ONLY"
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "data.soundproof_access_enabled": true
+              }
+            }
+          ]
         }
       ]
     },
