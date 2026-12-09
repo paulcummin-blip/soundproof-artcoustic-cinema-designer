@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { STALL_THRESHOLDS, stallSeverity } from '../../shared/systemHealth/operationMonitor.js';
+import { STALL_THRESHOLDS, stallSeverity, operationInitialStage } from '../../shared/systemHealth/operationMonitor.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
 
 /**
@@ -48,7 +48,7 @@ export default async function(req) {
           // Confirmed failure — create incident and mark failed.
           // Only if not already notified (prevents duplicate emails).
           if (!op.watchdog_notified) {
-            const severity = stallSeverity(op.operation_type);
+            const severity = stallSeverity(op.operation_type, operationInitialStage(op));
             const elapsedSec = Math.round(elapsed / 1000);
             const diagnostic = `Operation ${op.operation_type} stalled at stage "${op.current_stage}". No progress for ${elapsedSec}s. Operation ID: ${op.operation_id}.`;
 

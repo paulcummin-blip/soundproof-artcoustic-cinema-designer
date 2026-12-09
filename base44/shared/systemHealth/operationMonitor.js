@@ -47,7 +47,10 @@ export const STALL_THRESHOLDS = Object.freeze({
  * Proposal generation stall = high (dealer is waiting, needs email alert).
  * Report export stall = high (dealer cannot finish; alert the administrator).
  */
-export function stallSeverity(operationType) {
+export function stallSeverity(operationType, initialStage = null) {
+  // An optional convenience lookup that stalls does not stop the dealer
+  // working; every other client request keeps its high severity.
+  if (operationType === OPERATION_TYPE.CLIENT_REQUEST && isOptionalClientOperation(initialStage)) return 'low';
   switch (operationType) {
     case OPERATION_TYPE.PROPOSAL_GENERATION:
       return 'high';
@@ -57,6 +60,32 @@ export function stallSeverity(operationType) {
     default:
       return 'medium';
   }
+}
+
+/**
+ * Optional client requests: background lookups whose failure only hides an
+ * optional convenience (e.g. the Dealer Page link). The browser names the
+ * operation as `function:<name>`; the server decides severity from this
+ * allow-list, never from anything the browser claims about impact.
+ */
+export const OPTIONAL_CLIENT_OPERATIONS = Object.freeze([
+  'function:resolveDealerAccountNavigation',
+]);
+
+export function isOptionalClientOperation(operation) {
+  return typeof operation === 'string' && OPTIONAL_CLIENT_OPERATIONS.includes(operation);
+}
+
+/** The operation name the browser started the record with (first timeline stage). */
+export function operationInitialStage(record) {
+  const first = Array.isArray(record?.stage_timeline) ? record.stage_timeline[0]?.stage : null;
+  return first || record?.current_stage || null;
+}
+
+/** Severity of a browser-reported request failure (DATA_REQUEST_FAILED / DATA_REQUEST_STALLED). */
+export function clientFailureSeverity(operation, code) {
+  const isRequestFailure = code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED';
+  return isRequestFailure && isOptionalClientOperation(operation) ? 'low' : 'high';
 }
 
 function extractRecord(filterResult) {
@@ -189,7 +218,8 @@ export async function failOperation(serviceClient, {
 
     if (!incident_reference) {
       const incident = await recordSystemIncident(serviceClient, {
-        component:'operation_monitoring',operation:record.operation_type,error_code:error_code || 'UNEXPECTED_ERROR',severity:'high',
+        component:'operation_monitoring',operation:record.operation_type,error_code:error_code || 'UNEXPECTED_ERROR',
+        severity:stallSeverity(record.operation_type, operationInitialStage(record)) === 'low' ? 'low' : 'high',
         account_id:record.account_id,project_id:record.project_id,version_id:record.version_id,
         diagnostic_summary:diagnostic_summary || 'The monitored operation failed.',
         operation_id,stage_failed:record.current_stage,stage_timeline:record.stage_timeline,

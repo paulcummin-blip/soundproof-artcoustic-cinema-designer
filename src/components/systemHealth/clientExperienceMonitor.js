@@ -65,6 +65,46 @@ export function reportClientFailure({code,operation='application',error,detail,s
   queue.push({payload,at:Date.now(),userId:context.userId||null});queue=queue.slice(-20);persist();void flushExperienceIncidents();
  }catch{/* Monitoring must never break the user's action. */}
 }
+export const MONITOR_START_DELAY_MS=15000;
+// Upper bound on how long an optional lookup may be awaited before it is abandoned.
+export const OPTIONAL_REQUEST_TIMEOUT_MS=30000;
+const newOperationId=()=>typeof crypto!=='undefined' && crypto.randomUUID ? crypto.randomUUID() : `ux-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+// Optional background lookups (e.g. the Dealer Page link). Bounded lifetime, one terminal
+// outcome (completed / cancelled / timed out / failed), and a late response is ignored.
+// The SDK cannot abort a function call in flight, so cancellation stops waiting and discards
+// any late result; it never alters server state. Never rejects.
+function invokeOptional(target,name,data,{timeoutMs=OPTIONAL_REQUEST_TIMEOUT_MS,signal,monitorAfterMs=MONITOR_START_DELAY_MS}={}){
+ return new Promise(resolve=>{
+  if(signal?.aborted){resolve({status:'cancelled'});return;}
+  const operation=`function:${name}`,scope=getExperienceContext(),operationId=newOperationId();
+  let monitorStart=null,settled=false,slow=null,deadline=null;
+  const onAbort=()=>settle({status:'cancelled'},'cancel');
+  const send=(action,extra)=>transport('manageMonitoredOperation',{action,operation_id:operationId,...extra});
+  // The incident is created once: by the monitored record when one exists, otherwise by the ordinary failure report.
+  const record=(action,extra,failure)=>{
+   if(monitorStart)void monitorStart.then(r=>r?.data?.recorded?send(action,extra):(failure&&reportClientFailure(failure))).catch(()=>{if(failure)reportClientFailure(failure);});
+   else if(failure)reportClientFailure(failure);
+  };
+  function settle(result,action,extra,failure){
+   if(settled)return;settled=true;clearTimeout(slow);clearTimeout(deadline);signal?.removeEventListener('abort',onAbort);
+   record(action,extra,failure);resolve(result);
+  }
+  signal?.addEventListener('abort',onAbort,{once:true});
+  slow=setTimeout(()=>{if(!settled&&transport&&!shouldDeferMonitoring())monitorStart=transport('manageMonitoredOperation',{action:'start',operation_id:operationId,operation_type:'client_request',project_id:scope.projectId||null,version_id:scope.versionId||null,initial_stage:operation}).catch(()=>null);},monitorAfterMs);
+  deadline=setTimeout(()=>{
+   const seconds=Math.round(timeoutMs/1000),detail=`Optional request abandoned after ${seconds} seconds.`;
+   settle({status:'timed_out'},'fail',{error_code:'OPTIONAL_REQUEST_TIMED_OUT',diagnostic_summary:detail},{code:'DATA_REQUEST_STALLED',operation,...scope,detail});
+  },timeoutMs);
+  let call;try{call=Promise.resolve(target.invoke(name,data));}catch(error){call=Promise.reject(error);}
+  call.then(response=>settle({status:'completed',response},'complete'),error=>{
+   if(settled)return;
+   if(!requestFailureWarrantsAlert(error))return settle({status:'failed',error},'complete');
+   const status=Number(error?.response?.status||error?.status||0)||null;
+   const detail=`Request failed. HTTP status: ${status||'unavailable'}. ${safeDiagnostic(error?.message,300)}`;
+   settle({status:'failed',error},'fail',{error_code:'DATA_REQUEST_FAILED',diagnostic_summary:detail},{code:'DATA_REQUEST_FAILED',operation,...scope,error,http_status:status,detail});
+  });
+ });
+}
 const excluded=/^(getAccountAccessContext|recordAccountAccess|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|manageSystemHealthIncident|generateProposal)$/;
 export function instrumentClientExperience(client){
  const wrap=(fn,owner,operation)=>function(...args){
@@ -72,7 +112,7 @@ export function instrumentClientExperience(client){
   // Capture only operation names; never request arguments, form values or files.
   const operationId=typeof crypto!=='undefined' && crypto.randomUUID ? crypto.randomUUID() : `ux-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let monitorStart=null;
-  const slow=setTimeout(()=>{if(transport&&!shouldDeferMonitoring())monitorStart=transport('manageMonitoredOperation',{action:'start',operation_id:operationId,operation_type:'client_request',project_id:scope.projectId||null,version_id:scope.versionId||null,initial_stage:operation}).catch(()=>null);},15000);
+  const slow=setTimeout(()=>{if(transport&&!shouldDeferMonitoring())monitorStart=transport('manageMonitoredOperation',{action:'start',operation_id:operationId,operation_type:'client_request',project_id:scope.projectId||null,version_id:scope.versionId||null,initial_stage:operation}).catch(()=>null);},MONITOR_START_DELAY_MS);
   const finish=()=>{clearTimeout(slow);clearTimeout(timeout);if(monitorStart)void monitorStart.then(r=>{if(r?.data?.recorded)return transport('manageMonitoredOperation',{action:'complete',operation_id:operationId});}).catch(()=>{});};
   const timeout=setTimeout(()=>reportClientFailure({code:'DATA_REQUEST_STALLED',operation,...scope,detail:'Request has not settled after 120 seconds.'}),120000);
   let result;try{result=fn.apply(owner,args);}catch(error){finish();throw error;}
@@ -85,6 +125,7 @@ export function instrumentClientExperience(client){
   });
  };
  const functionClient=new Proxy(client.functions,{get(target,key){
+  if(key==='invokeOptional')return (name,data,options)=>invokeOptional(target,name,data,options);
   if(key!=='invoke')return Reflect.get(target,key);
   return (name,...args)=>excluded.test(name)?target.invoke(name,...args):wrap(target.invoke,target,`function:${name}`)(name,...args);
  }});
