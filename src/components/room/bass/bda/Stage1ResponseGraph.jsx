@@ -51,8 +51,9 @@ function bandPath(band, sx, sy, yMin, yMax, fMin, fMax) {
   return `${pointsPath(hi, sx, sy, yMin, yMax)} ${back} Z`;
 }
 
-export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240 }) {
-  const height = GRAPH_HEIGHT;
+// Cards pass a taller `height` and hide the per-card legend (`showLegend={false}`);
+// the legend is shown once in the shared detailed analysis.
+export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height = GRAPH_HEIGHT, showLegend = true }) {
   if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) {
     return (
       <div className="rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
@@ -114,27 +115,31 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
             textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"}>{`${hz} Hz`}</text>
         ))}
       </svg>
-      <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]">
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-[1.5px] bg-[#213428]" />
-          RSP
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-[1.5px] border-t border-dashed border-[#625143]" />
-          Primary avg
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-[6px] bg-[#213428] opacity-20" />
-          Primary spread
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-[6px] border border-[#998C79] bg-[#998C79] opacity-30" />
-          Secondary spread
-        </span>
-      </div>
-      <div className="text-[8px] text-[#8A7B6A] mt-0.5">
-        Predicted relative room response · not product-specific SPL
-      </div>
+      {showLegend && (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]">
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-3 h-[1.5px] bg-[#213428]" />
+              RSP
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-3 h-[1.5px] border-t border-dashed border-[#625143]" />
+              Primary avg
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-3 h-[6px] bg-[#213428] opacity-20" />
+              Primary spread
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-3 h-[6px] border border-[#998C79] bg-[#998C79] opacity-30" />
+              Secondary spread
+            </span>
+          </div>
+          <div className="text-[8px] text-[#8A7B6A] mt-0.5">
+            Predicted relative room response · not product-specific SPL
+          </div>
+        </>
+      )}
     </div>
   );
 }

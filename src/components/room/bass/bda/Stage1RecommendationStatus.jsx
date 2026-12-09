@@ -1,21 +1,20 @@
 // Stage1RecommendationStatus.jsx
-// ADI-03: recommendation verdict for one Stage 1 card. Provisional Artcoustic
-// recommendation criteria, model-independent; never presented as RP22 grades.
-// ADI-03B: a concise one-line reason built from the card's own qualification
-// values. The common criteria text is shown once beneath all cards.
+// ADI-03: recommendation status for one Stage 1 card: a single quiet label.
+// Provisional Artcoustic recommendation criteria, model-independent; never
+// presented as RP22 grades. The reasons and ranking text live in the shared
+// detailed analysis, and the comparison table shows the figures.
 // Tiers: Recommended (every arrangement that qualifies; none is ranked above
 // another), Best Available (highest acoustic rank when the criteria are NOT
 // met), Less Suitable and Unable to Assess. Subwoofer quantity never influences
 // a tier.
 
 import React from "react";
-import { buildVerdictSummary, buildRankingText } from "./stage1QualificationDisplay";
 
 const TIER_STYLES = {
-  recommended: { label: "Recommended", cls: "bg-[#3F6B4F] text-white" },
-  best_available: { label: "Best Available", cls: "bg-[#8A5A14] text-white" },
-  less_suitable: { label: "Less Suitable", cls: "bg-[#6B6459] text-white" },
-  unable: { label: "Unable to Assess", cls: "bg-[#B7791F] text-white" },
+  recommended: { label: "Recommended", cls: "text-[#3F6B52]" },
+  best_available: { label: "Best Available", cls: "text-[#9A6A1F]" },
+  less_suitable: { label: "Less Suitable", cls: "text-[#6B6459]" },
+  unable: { label: "Unable to Assess", cls: "text-[#9A6A1F]" },
 };
 
 function tierOf(recommendation) {
@@ -29,15 +28,9 @@ export default function Stage1RecommendationStatus({ recommendation }) {
   if (!recommendation) return null;
   const tier = tierOf(recommendation);
   const style = TIER_STYLES[tier] || TIER_STYLES.unable;
-  const summary = buildVerdictSummary(recommendation);
-  const ranking = buildRankingText(recommendation);
   return (
-    <div className="mt-1.5 min-h-[58px]" data-recommendation-status={recommendation.status} data-recommendation-tier={tier}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.cls}`}>{style.label}</span>
-      </div>
-      {summary && <p className="mt-1 text-[10px] leading-snug text-[#4A230F]">{summary}</p>}
-      {ranking && <p className="mt-0.5 text-[10px] leading-snug text-[#213428]" data-stage1-ranking-text="true">{ranking}</p>}
+    <div className="mt-1 min-h-[20px] text-[12px] font-medium" data-recommendation-status={recommendation.status} data-recommendation-tier={tier}>
+      <span className={style.cls}>{style.label}</span>
     </div>
   );
 }

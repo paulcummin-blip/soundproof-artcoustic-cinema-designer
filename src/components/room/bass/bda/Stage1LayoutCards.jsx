@@ -26,24 +26,26 @@
 // ---------------------------------------------------------------------------
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
-import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
-import { buildStage1RoomGuidance } from "./stage1RoomGuidance";
 import { inspectLayoutApplication, recordSubwooferLayoutOutcome } from "@/components/systemHealth/subwooferLayoutDiagnostics";
 import {
   buildQuantityApplyInstances,
   resolveQuantityApplyState,
 } from "@/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
-import { formatWholeNumberDb, roundDbValue } from "@/components/utils/splDisplayFormatter";
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
-import Stage1QualificationRows from "./Stage1QualificationRows";
-import Stage1CriteriaNote from "./Stage1CriteriaNote";
-import { roundDb, UNABLE_TEXT } from "./stage1QualificationDisplay";
+import Stage1ComparisonTable from "./Stage1ComparisonTable";
+import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
+import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
+
+// The screening-context rows now live in the shared detailed analysis; the
+// depression formatter stays importable from here.
+export { formatDepression } from "./Stage1ScreeningRows";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
+// Larger plan and response graph on each card; the dB axis stays common to all.
+const CARD_GRAPH_HEIGHT = 120;
 
 function sourcesFromOption(option) {
   return (option?.coordinates || []).map((coord) => ({
@@ -91,7 +93,7 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition }
   const radius = Math.max(0.04, Math.min(width, length) * 0.04);
   const pad = radius * 1.5;
   return (
-    <svg preserveAspectRatio="xMidYMid meet" viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${length + 2 * pad}`} className="h-20 w-full rounded border border-[#E7E4DF] bg-[#F8F7F4]"
+    <svg preserveAspectRatio="xMidYMid meet" viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${length + 2 * pad}`} className="h-44 w-full rounded border border-[#EFEDE8] bg-[#FAF9F7]"
       role="img" aria-label={`Schematic: ${option?.quantity || 0} subwoofers`}>
       <rect x="0" y="0" width={width} height={length} fill="none"
         stroke="#BFB9AE" strokeWidth={Math.max(0.015, radius * 0.15)} />
@@ -117,111 +119,6 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition }
   );
 }
 
-function MetricRow({ label, value, hint }) {
-  return (
-    <div className="flex items-center justify-between text-[10px] leading-tight">
-      <span className="text-[#8A7B6A]">{label}</span>
-      <span className="font-semibold text-[#1B1A1A]" title={hint || undefined}>{value}</span>
-    </div>
-  );
-}
-
-// Screening spreads follow the same nearest-whole-dB convention as the
-// qualification rows; unavailable evidence reads "Unable to assess".
-function formatDb(value) {
-  const whole = roundDb(value);
-  return whole === null ? UNABLE_TEXT : `${whole} dB`;
-}
-
-function formatScreeningDepression(depression) {
-  const text = formatDepression(depression);
-  return text === "NOT CALCULATED" ? UNABLE_TEXT : text;
-}
-
-export function formatDepression(depression) {
-  if (!Number.isFinite(depression?.depthDb)) return "NOT CALCULATED";
-  const depth = roundDbValue(depression.depthDb);
-  if (depth === 0) return "0 dB";
-  if (!Number.isFinite(depression.centreHz)) return "NOT CALCULATED";
-  return `−${depth} dB @ ${Math.round(depression.centreHz)} Hz`;
-}
-
-function screeningRows(screening) {
-  if (!screening) return [];
-  const rows = [];
-
-  const rspDep = screening.deepestRspDepression;
-  rows.push(
-    <MetricRow
-      key="rspdep"
-      label="Deepest RSP depression"
-      value={formatScreeningDepression(rspDep)}
-      hint="Stage 1 screening: actual deepest RSP depression in the 20–80 Hz band (same metric as the ≥8 dB broad-depression detector, shown at any depth)"
-    />,
-  );
-
-  const priDep = screening.deepestPrimaryDepression;
-  rows.push(
-    <MetricRow
-      key="pridep"
-      label="Deepest Primary depression"
-      value={formatScreeningDepression(priDep)}
-      hint="Stage 1 screening: actual deepest depression across primary seats in the 20–80 Hz band (same metric as the ≥8 dB broad-depression detector, shown at any depth)"
-    />,
-  );
-
-  const severeSeats = screening.primarySeatsWithSevereBroadNulls;
-  if (Number.isFinite(severeSeats)) {
-    const seats = screening.primarySeatCount != null ? screening.primarySeatCount : null;
-    rows.push(
-      <MetricRow
-        key="severeseats"
-        label="Primary seats with severe nulls"
-        value={seats != null ? `${severeSeats} / ${seats} seats` : `${severeSeats} seat${severeSeats === 1 ? "" : "s"}`}
-        hint="Stage 1 screening: count of primary seats with a severe broad null (≥10 dB depth, ≥1/8 octave)"
-      />,
-    );
-  }
-
-  const smoothness = screening.primaryResponseSmoothness;
-  if (screening.primarySeatCount > 0 && Number.isFinite(smoothness)) {
-    rows.push(
-      <MetricRow
-        key="smooth"
-        label="Primary smoothness"
-        value={formatDb(Math.abs(smoothness))}
-        hint="Stage 1 screening (32 PPO): average primary-seat response variation from mean (lower is smoother)"
-      />,
-    );
-  }
-
-  const varDb = screening.worstPrimarySpatialVariation;
-  if (screening.primarySeatCount > 0 && Number.isFinite(varDb)) {
-    rows.push(
-      <MetricRow
-        key="pvar"
-        label="Primary seat-to-seat variation"
-        value={formatDb(varDb)}
-        hint="Stage 1 screening (32 PPO): worst seat-to-seat variation across primary seats (lower is better)"
-      />,
-    );
-  }
-
-  const secVar = screening.secondarySpatialConsistency;
-  if (Number.isFinite(secVar)) {
-    rows.push(
-      <MetricRow
-        key="secvar"
-        label="Secondary seat-to-seat variation"
-        value={formatDb(secVar)}
-        hint="Stage 1 screening (32 PPO): worst seat-to-seat variation across secondary seats (lower is better)"
-      />,
-    );
-  }
-
-  return rows;
-}
-
 function Stage1Card({
   option,
   roomDims,
@@ -239,78 +136,64 @@ function Stage1Card({
 }) {
   if (!option) {
     return (
-      <div className="rounded-lg border border-dashed border-[#C9C2B8] bg-white/60 p-3">
-        <div className="text-[13px] font-semibold text-[#1B1A1A]">{LAYOUT_TITLES[quantity] || "—"}</div>
-        <div className="mt-1 text-[10px] text-[#8A7B6A]">No valid wall arrangement discovered for this quantity.</div>
+      <div className="rounded-lg border border-dashed border-[#C9C2B8] bg-white/60 p-5">
+        <div className="text-[14px] font-semibold text-[#1B1A1A]">{LAYOUT_TITLES[quantity] || "—"}</div>
+        <div className="mt-1 text-[11px] text-[#8A7B6A]">No valid wall arrangement discovered for this quantity.</div>
       </div>
     );
   }
   return (
-    <div className={`flex h-full flex-col rounded-lg border p-3 transition-all ${
+    <div className={`flex h-full flex-col rounded-lg border bg-white p-5 transition-colors ${
       isSelected || isApplied
-        ? "border-2 border-[#213428] bg-[#F3F1EC]"
-        : "border border-[#D9D5CE] bg-white hover:border-[#BFB9AE]"
+        ? "border-[#213428] shadow-[0_0_0_1px_#213428]"
+        : "border-[#E2DED7] hover:border-[#BFB9AE]"
     }`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-[44px] items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-[#1B1A1A]">{LAYOUT_TITLES[option.quantity]}</div>
+          <div className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
+            {LAYOUT_TITLES[option.quantity]}
+          </div>
           {option.familyLabel && (
-            <div className="text-[10px] text-[#8A7B6A] truncate">{option.familyLabel}</div>
+            <div className="text-[11px] text-[#8A7B6A] truncate">{option.familyLabel}</div>
           )}
         </div>
-        {isApplied && (
-          <span className="rounded-full bg-[#213428] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">Applied</span>
-        )}
+        {isApplied && <span className="text-[11px] font-medium text-[#3F6B52]">Applied</span>}
       </div>
       <Stage1RecommendationStatus recommendation={option.recommendation} />
-      <div className="mt-1.5">
+      <div className="mt-4">
         <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
       </div>
-      <div className="mt-1 text-[9px] text-[#8A7B6A]">
-        Squares show seats · Blue ring shows RSP
-      </div>
-      <div className="mt-2">
+      <div className="mt-5">
         <Stage1ResponseGraph
           repair={repair}
           preview={responsePreview}
           yMin={responseYMin}
           yMax={responseYMax}
+          height={CARD_GRAPH_HEIGHT}
+          showLegend={false}
         />
       </div>
-      <div className="mt-2">
-        {option.ready
-          ? <Stage1QualificationRows recommendation={option.recommendation} />
-          : <MetricRow label="Acoustic evidence" value={UNABLE_TEXT} />}
-      </div>
-      {option.ready && (
-        <details className="mt-2 text-[10px]" data-stage1-screening-context="true">
-          <summary className="cursor-pointer text-[9px] font-semibold uppercase tracking-[0.06em] text-[#8A7B6A]">
-            Screening context · 20–80 Hz
-          </summary>
-          <div className="mt-1 space-y-0.5">{screeningRows(option.screening)}</div>
-        </details>
-      )}
-      <div className="mt-auto pt-2.5 flex items-center gap-2">
+      <div className="mt-auto flex items-center gap-2 pt-6">
         {isSelected && !isApplied ? (
           <>
             <button type="button" onClick={onConfirmApply} disabled={!canApply}
-              className="flex-1 rounded-md bg-[#213428] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-50">
+              className="flex-1 rounded-md bg-[#213428] px-3 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-50">
               Apply {option.quantity}-sub layout
             </button>
             <button type="button" onClick={() => onSelect(null)}
-              className="rounded-md border border-[#D9D5CE] px-2.5 py-1.5 text-[11px] text-[#625143] hover:bg-[#F3F1EC]">
+              className="rounded-md border border-[#D9D5CE] px-3 py-2 text-[12px] text-[#625143] hover:bg-[#F3F1EC]">
               Cancel
             </button>
           </>
         ) : (
           <button type="button" onClick={() => onSelect(optionKey)} disabled={isApplied || !option.ready}
-            className="w-full rounded-md border border-[#D9D5CE] px-3 py-1.5 text-[11px] font-medium text-[#1B1A1A] hover:bg-[#F3F1EC] disabled:opacity-50">
+            className="w-full rounded-md border border-[#D9D5CE] px-3 py-2 text-[12px] font-medium text-[#1B1A1A] hover:bg-[#F3F1EC] disabled:opacity-50">
             {isApplied ? "Current layout" : "Select"}
           </button>
         )}
       </div>
       {isSelected && !canApply && blockReason && (
-        <div className="mt-1.5 text-[9px] text-[#4A230F]">{blockReason}</div>
+        <div className="mt-1.5 text-[10px] text-[#4A230F]">{blockReason}</div>
       )}
     </div>
   );
@@ -466,7 +349,7 @@ export default function Stage1LayoutCards({
   );
 
   return (
-    <div className="space-y-3" data-bda-stage="choose-layout-stage1" data-stage1-status={status}>
+    <div className="space-y-6" data-bda-stage="choose-layout-stage1" data-stage1-status={status}>
       <div>
         <h4 className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           Choose Subwoofer Layout
@@ -489,7 +372,7 @@ export default function Stage1LayoutCards({
         )}
       </div>
 
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
+      <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
         {discovering && [0, 1, 2].map((q) => (
           <div key={q} className="h-24 animate-pulse rounded-lg border border-dashed border-[#C9C2B8] bg-[#F8F7F4]" />
         ))}
@@ -520,9 +403,14 @@ export default function Stage1LayoutCards({
       {!discovering && orderedOptions.every((o) => !o) && !waiting && (
         <p className="text-[11px] text-[#625143]">No wall arrangements discovered for this room. Manual placement remains available.</p>
       )}
-      {!discovering && showChallengingRoomAdvisory(orderedOptions) && <Stage1ChallengingRoomAdvisory guidance={buildStage1RoomGuidance(orderedOptions)} />}
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
-      {!discovering && !waiting && !orderedOptions.every((o) => !o) && <Stage1CriteriaNote />}
+      {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
+        <>
+          <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
+          <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />
+          <Stage1DetailedAnalysis options={orderedOptions} />
+        </>
+      )}
     </div>
   );
 }
