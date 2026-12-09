@@ -76,6 +76,29 @@ function labelList(seats) {
   return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }
 
+const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// "Row 1, seats 2 and 3" (rows joined with "; "). Null when a seat id is not row/seat addressable.
+function describeSeats(seats) {
+  const byRow = new Map();
+  for (const s of seats) {
+    const m = String(s.id).match(/^seat-r(\d+)-c(\d+)$/);
+    if (!m) return null;
+    const row = Number(m[1]);
+    byRow.set(row, [...(byRow.get(row) || []), Number(m[2])]);
+  }
+  return [...byRow.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([row, nums]) => {
+      const sorted = nums.sort((a, b) => a - b).map(String);
+      const list = sorted.length === 1
+        ? sorted[0]
+        : `${sorted.slice(0, -1).join(", ")} and ${sorted[sorted.length - 1]}`;
+      return `Row ${row}, ${plural(sorted.length, "seat", "seats")} ${list}`;
+    })
+    .join("; ");
+}
+
 function rowsOf(seats) {
   return [...new Set(seats.map((s) => Number(s.rowNumber) || 1))].sort((a, b) => a - b);
 }
@@ -135,7 +158,24 @@ export function buildPrimarySeatingGuidance(options, seatingPositions) {
     advice.push(`A more focused Primary listening area of ${labelList(focus)} may be easier to optimise. ${labelList(primary.filter((s) => !focus.includes(s)))} would be classified as Secondary and would continue to be fully assessed.`);
   }
 
+  // Compact inline wording. Seats are only suggested where the per-seat evidence
+  // supports it (advice is only built from that evidence).
+  const allSeats = seatsWithPosition(seatingPositions);
+  const allPrimary = allSeats.length === primary.length;
+  const inlineSummary = `${allPrimary ? `All ${words(primary.length)} seats are` : `${capitalise(words(primary.length))} of ${words(allSeats.length)} seats are`} currently Primary. Prioritising fewer seats may allow ADI to achieve better performance where it matters most.`;
+  let suggestedSeats = null;
+  if (analysis && analysis.limiting.length) {
+    const limiting = analysis.limiting.map((r) => r.seat);
+    const keep = primary.filter((s) => !limiting.includes(s));
+    const focus = keep.length
+      ? keep
+      : analysis.rows.slice().sort((a, b) => a.meanDb - b.meanDb).slice(0, 2).map((r) => r.seat);
+    suggestedSeats = describeSeats(focus);
+  }
+
   return {
+    inlineSummary,
+    suggestedSeats,
     primaryCount: primary.length,
     primaryCountWord: words(primary.length),
     rowCount: primaryRows.length,

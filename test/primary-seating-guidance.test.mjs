@@ -68,6 +68,15 @@ test("identifies the limiting seats and row, and proposes a focused Primary area
   assert.doesNotMatch(text, /Dirac|Trinnov|WaveForming/);
 });
 
+test("inline advisory text is compact and suggests seats only from per-seat evidence", () => {
+  const g = buildPrimarySeatingGuidance(failing(), sixSeats());
+  assert.equal(g.inlineSummary, "All six seats are currently Primary. Prioritising fewer seats may allow ADI to achieve better performance where it matters most.");
+  assert.equal(g.suggestedSeats, "Row 1, seats 1, 2 and 3; Row 2, seat 2");
+  const noCurves = failing().map((o) => ({ ...o, qualificationCurves: null }));
+  const bare = buildPrimarySeatingGuidance(noCurves, sixSeats());
+  assert.equal(bare.suggestedSeats, null);
+});
+
 test("not raised when a Primary criterion is met by any arrangement", () => {
   const options = [option(1, OFFSETS), option(2, { ...OFFSETS, "seat-r2-c1": 4, "seat-r2-c3": 4 }, { primaryFails: false })];
   assert.equal(buildPrimarySeatingGuidance(options, sixSeats()), null);

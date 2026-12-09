@@ -39,7 +39,7 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
-import PrimarySeatingGuidanceDialog from "./PrimarySeatingGuidanceDialog";
+import PrimarySeatingAdvisory from "./PrimarySeatingAdvisory";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 
 // The screening-context rows now live in the shared detailed analysis; the
@@ -403,6 +403,10 @@ export default function Stage1LayoutCards({
         )}
       </div>
 
+      {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
+        <PrimarySeatingAdvisory options={orderedOptions} seatingPositions={seatingPositions} />
+      )}
+
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
         {discovering && [0, 1, 2].map((q) => (
           <div key={q} className="h-24 animate-pulse rounded-lg border border-dashed border-[#C9C2B8] bg-[#F8F7F4]" />
@@ -438,7 +442,6 @@ export default function Stage1LayoutCards({
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
           <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
-          <PrimarySeatingGuidanceDialog options={orderedOptions} seatingPositions={seatingPositions} />
           <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />
           <Stage1DetailedAnalysis options={orderedOptions} />
         </>
