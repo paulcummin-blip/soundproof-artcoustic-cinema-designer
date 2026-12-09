@@ -149,6 +149,10 @@ export function buildPilotDiagnostic(ctx, status, error) {
     acting_user_id: safeId(ctx?.user_id),
     version_id: safeId(ctx?.version_id),
     dependency,
+    // The bounded holder/lease outcomes already named in the summary, kept as fields so
+    // System Health can judge a failed renew or release by its effect on editing control.
+    // Enumerations only: no session, fence or lease value is ever exposed.
+    ...Object.fromEntries(FIELDS.map(([key]) => [key, safeEnum(ctx?.[key])])),
     summary: parts.join('; ').slice(0, 500),
   };
 }

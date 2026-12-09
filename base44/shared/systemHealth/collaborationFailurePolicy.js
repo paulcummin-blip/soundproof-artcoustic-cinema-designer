@@ -100,11 +100,126 @@ const WORKAROUND = {
   renew: 'Editing continues until the lease expires; reopening the project reacquires control.',
 };
 
+// ---------------------------------------------------------------------------
+// Editing lease renewal and release: severity follows functional impact
+// ---------------------------------------------------------------------------
+
+const NO_IMPACT = { user_blocked: null, workaround_available: null, data_committed: null, cause_classification: 'unknown', cause_summary: null };
+
+/**
+ * Evidence of who holds editing control AFTER a failed renew or release, read once from
+ * the stored grant (see readLeaseEvidence). `holder` is 'acting_user', 'other_user',
+ * 'none' or 'unreadable'; `live` says whether the recorded lease has not yet expired.
+ */
+export function leaseEvidenceFromGrant(grant, actingUserId, now = Date.now()) {
+  if (grant === undefined) return { checked: true, holder: 'unreadable', live: null };
+  if (!grant || !grant.holder) return { checked: true, holder: 'none', live: false };
+  const holder = grant.holder;
+  return {
+    checked: true,
+    holder: actingUserId && holder.actor === actingUserId ? 'acting_user' : 'other_user',
+    live: Number(holder.expiresAt) > now,
+  };
+}
+
+/**
+ * Decide the impact of a failed renew or release. The operation name never decides
+ * severity; what it did to the dealer's ability to work does:
+ *
+ *   - Normal lease expiry, a deliberate or concurrent handover, or a holder that has
+ *     already been cleared: no impact, never alerts.
+ *   - A renewal that cost the active editor their control (a live, matching holder was
+ *     refused, or renewal failed and control is no longer theirs): saving is blocked. High.
+ *   - A release that left the holder in place, blocking the other authorised user: High.
+ *   - A renewal that failed while control is still held, or an outcome that could not be
+ *     read back: recorded accurately as uncertain, medium, no alert.
+ *
+ * Returns null when the diagnostic is not a lease transition outcome.
+ */
+function classifyEditingLeaseFailure(d, evidence) {
+  const action = String(d.action);
+  const status = Number(d.http_status) || 0;
+  const backend = String(d.error_code || '');
+  const holderMatches = d.actor_outcome === 'match' && d.session_outcome === 'match' && d.fence_outcome === 'match';
+  const ownLive = holderMatches && d.lease_outcome === 'live';
+  const conflicted = d.grant_transition === 'conflicted';
+  const freshOwnLive = d.fresh_session_outcome === 'match' && d.fresh_fence_outcome === 'match' && d.fresh_lease_outcome === 'live';
+  const expected = (category) => ({ genuine: false, category, severity: 'low', error_code: backend || 'NO_BACKEND_CODE', ...NO_IMPACT });
+  const lost = (summary, committed = false) => ({
+    genuine: true, category: 'editing_control_lost', severity: 'high', error_code: 'EDITING_CONTROL_LOST',
+    user_blocked: true, workaround_available: true, data_committed: committed, cause_classification: 'confirmed',
+    cause_summary: summary,
+    workaround_text: 'Reopen the project to reacquire editing control. The last saved design is unchanged.',
+  });
+  const holdBlocking = (summary, confirmed) => ({
+    genuine: true, category: 'release_blocking_editor', severity: 'high', error_code: 'EDITING_RELEASE_FAILED',
+    user_blocked: true, workaround_available: true, data_committed: false,
+    cause_classification: confirmed ? 'confirmed' : 'suspected',
+    cause_summary: summary,
+    workaround_text: 'Editing control hands over automatically when the current lease expires.',
+  });
+
+  if (action === 'renew') {
+    if (backend === 'EXPIRED' || d.lease_outcome === 'expired') return expected('lease_expired');
+    if (status === 503) {
+      const holder = evidence?.holder;
+      if (holder === 'none') return expected('holder_cleared');
+      if (holder === 'acting_user' && evidence.live === true) {
+        return {
+          genuine: true, category: 'renew_failed_control_held', severity: 'medium', error_code: 'EDITING_RENEW_FAILED',
+          user_blocked: false, workaround_available: true, data_committed: false, cause_classification: 'confirmed',
+          cause_summary: 'A lease renewal failed, but the editor still holds a live lease. Control is lost only if renewal keeps failing until the lease expires.',
+          workaround_text: 'Editing continues until the lease expires; reopening the project reacquires control.',
+        };
+      }
+      if (holder === 'acting_user' || holder === 'other_user') {
+        return lost('A lease renewal failed and the editor no longer holds a live lease, so further saves are refused until control is reacquired.');
+      }
+      return {
+        genuine: true, category: 'renew_outcome_uncertain', severity: 'medium', error_code: 'EDITING_RENEW_FAILED',
+        user_blocked: null, workaround_available: true, data_committed: false, cause_classification: 'suspected',
+        cause_summary: 'A lease renewal failed and the current editing authority could not be read back, so whether control was lost is Unknown.',
+        workaround_text: 'Editing continues until the lease expires; reopening the project reacquires control.',
+      };
+    }
+    if (d.stage !== 'renew_transition') return null;
+    if (conflicted) return expected(freshOwnLive ? 'contention_resolved' : 'handover');
+    if (ownLive) return lost('A live editor was refused a lease renewal although their session, fence and actor matched the stored holder. Further saves will be refused.');
+    return expected('handover');
+  }
+
+  if (action === 'release') {
+    if (status === 503) {
+      const holder = evidence?.holder;
+      if (holder === 'acting_user' && evidence.live === true) {
+        return holdBlocking('A release failed and the releasing editor still holds a live lease, so the other authorised user cannot edit until it expires.', true);
+      }
+      if (holder === 'acting_user' || holder === 'other_user' || holder === 'none') return expected('no_blocking_holder');
+      return {
+        genuine: true, category: 'release_outcome_uncertain', severity: 'medium', error_code: 'EDITING_RELEASE_FAILED',
+        user_blocked: null, workaround_available: true, data_committed: false, cause_classification: 'suspected',
+        cause_summary: 'A release failed and the current editing authority could not be read back, so whether another user is blocked is Unknown.',
+        workaround_text: 'Editing control hands over automatically when the current lease expires.',
+      };
+    }
+    if (d.stage !== 'release_transition') return null;
+    if (conflicted) {
+      return freshOwnLive
+        ? holdBlocking('A release lost a concurrent write and the releasing editor still holds a live lease, blocking the other authorised user.', true)
+        : expected('handover');
+    }
+    if (ownLive) return holdBlocking('A release was refused to the live holder, so the lease remains in place and blocks the other authorised user until it expires.', true);
+    return expected('handover');
+  }
+  return null;
+}
+
 /**
  * Classify one bounded projectSharePilot diagnostic (see buildPilotDiagnostic).
+ * `evidence` is the optional post-failure lease read for renew and release.
  * Never throws; an unrecognised failure is kept as low evidence, as before.
  */
-export function classifyShareFailure(diagnostic = {}) {
+export function classifyShareFailure(diagnostic = {}, evidence = null) {
   const status = Number(diagnostic.http_status) || 0;
   const backend = String(diagnostic.error_code || '');
   const action = String(diagnostic.action || 'unknown');
@@ -116,6 +231,11 @@ export function classifyShareFailure(diagnostic = {}) {
   // A throttle is neither a refusal nor a defect, and is handled before reporting.
   if (status === 429 || upstream === 429) {
     return { genuine: false, category: 'rate_limited', severity: 'low', error_code: backend, ...unknown };
+  }
+
+  if (action === 'renew' || action === 'release') {
+    const lease = classifyEditingLeaseFailure(diagnostic, evidence);
+    if (lease) return lease;
   }
 
   if (UNCERTAIN_PERSISTENCE.has(backend)) {
@@ -257,22 +377,30 @@ export function classifyDocumentFailure({ kind = null, stage = 'upload', issued 
 }
 
 /**
- * Classify a server-observed retrieval failure. A refusal (401, 403) or a missing
- * document (404) is expected and never reported. A service failure, or a stored
- * document whose upload could not be verified (409), is genuine: the document exists
- * but the authorised user cannot get it.
+ * Classify a server-observed retrieval failure.
+ *
+ *   - A refusal (401, 403) or a rejected request (400) is expected, never reported.
+ *   - A missing document (404) is expected, because documents can be deleted on purpose,
+ *     UNLESS authoritative evidence shows the document should exist (`documentExists`
+ *     true: its record is stored but cannot be served).
+ *   - A service failure (5xx) is genuine.
+ *   - A stored document whose upload could not be verified (409) is genuine, but only
+ *     once the caller was authorised to read it (`authorised`); a 409 before access was
+ *     resolved describes someone else's state, not a retrieval fault.
  */
-export function classifyDocumentRetrievalFailure({ status = 0, documentExists = null } = {}) {
+export function classifyDocumentRetrievalFailure({ status = 0, documentExists = null, authorised = true } = {}) {
   const code = Number(status) || 0;
-  const genuine = code >= 500 || code === 409;
+  const genuine = code >= 500 || (code === 409 && authorised === true) || (code === 404 && authorised === true && documentExists === true);
   if (!genuine) return { genuine: false, record: false, category: 'expected', severity: 'low' };
   return {
     genuine: true, record: true, category: 'retrieval_failed', severity: 'high', error_code: 'DOCUMENT_RETRIEVAL_FAILED',
-    user_blocked: true, workaround_available: true, data_committed: documentExists === false ? false : true,
-    cause_classification: code === 409 ? 'confirmed' : 'suspected',
+    user_blocked: true, workaround_available: true, data_committed: code >= 500 ? (documentExists ?? null) : true,
+    cause_classification: code >= 500 ? 'suspected' : 'confirmed',
     cause_summary: code === 409
       ? 'The issued document is stored but its private upload could not be verified for retrieval.'
-      : `The document service failed while retrieving an issued document (HTTP ${code}).`,
+      : code === 404
+        ? 'The issued document record is stored but its file could not be served, so the authorised user cannot retrieve it.'
+        : `The document service failed while retrieving an issued document (HTTP ${code}).`,
     workaround_text: 'Retry shortly. The issued document is not modified by a failed retrieval.',
   };
 }

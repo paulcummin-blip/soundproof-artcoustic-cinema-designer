@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { STALL_THRESHOLDS, stallSeverity, operationInitialStage } from '../../shared/systemHealth/operationMonitor.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
+import { isDocumentIssued } from '../../shared/systemHealth/collaborationFailurePolicy.js';
 
 /**
  * runSystemHealthWatchdog
@@ -38,6 +39,16 @@ export default async function(req) {
 
     for (const op of operations) {
       try {
+        // An export whose file and Library record are both stored (durable receipts) is
+        // issued and retrievable. It is never a stall, whatever its last progress stage
+        // says; the operation is closed as completed. Incomplete operations are unaffected.
+        if (op.operation_type === 'report_export' && isDocumentIssued(op)) {
+          await base44.asServiceRole.entities.MonitoredOperation.update(op.id, {
+            state: 'completed', current_stage: 'completed', completed_at: new Date().toISOString(), data_committed: true,
+          });
+          results.cleared++;
+          continue;
+        }
         const thresholds = STALL_THRESHOLDS[op.operation_type] || STALL_THRESHOLDS.proposal_generation;
         const lastProgressMs = op.last_progress_at
           ? new Date(op.last_progress_at).getTime()

@@ -10,6 +10,7 @@ import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder
 import { createDiagnosticThrottle } from '../../shared/sharePilotDiagnostics.js';
 import { actorEvidence, classifyShareFailure } from '../../shared/systemHealth/collaborationFailurePolicy.js';
 import { recordCollaborationIncident, recordCollaborationRecovery } from '../../shared/systemHealth/collaborationIncident.js';
+import { readLeaseEvidence } from '../../shared/systemHealth/leaseEvidence.js';
 
 const diagnosticThrottle = createDiagnosticThrottle();
 
@@ -56,33 +57,37 @@ export default async function (request: Request) {
     // The originating dealer (project owner) is the affected account; the acting
     // account and user are evidence. Anything not yet verified is recorded as Unknown.
     const actor = actorEvidence({ originatingAccountId: d.owner_account_id, actingAccountId: d.account_id, actingUserId: d.acting_user_id });
-    const classification = classifyShareFailure(d);
-    if (classification.genuine) {
-      // A genuine service or persistence failure. Severity decides whether the existing
-      // pipeline alerts; expected refusals and contention never reach this branch.
-      waitUntil(recordCollaborationIncident(client, {
-        classification, component: 'share_pilot', operation: `projectSharePilot:${d.action}`,
-        actor, projectId: d.project_id, versionId: d.version_id, stage: d.stage,
-        operationId: d.correlation_id, httpStatus: d.http_status,
-        groupingScope: `share_pilot:${d.action}:${d.stage}`, detail: d.summary,
-      }).catch(() => {}));
-      return;
-    }
-    waitUntil(recordSystemIncident(client, {
-      component: 'share_pilot',
-      operation: `projectSharePilot:${d.action}`,
-      error_code: d.error_code,
-      severity: 'low',
-      account_id: actor.affectedAccountId,
-      project_id: d.project_id,
-      version_id: d.version_id,
-      http_status: d.http_status,
-      operation_id: d.correlation_id,
-      stage_failed: d.stage,
-      grouping_scope: `share_pilot:${d.action}:${d.stage}`,
-      diagnostic_summary: `${d.summary} ${actor.summary}`.slice(0, 900),
-      error_detail: d.summary,
-    }).catch(() => {}));
+    // A failed renew or release is judged by its effect on the dealer, so one bounded
+    // read-only look at editing control is taken first (service failures only).
+    waitUntil((async () => {
+      const evidence = await readLeaseEvidence(entities, d);
+      const classification = classifyShareFailure(d, evidence);
+      if (classification.genuine) {
+        // A genuine service or persistence failure. Severity decides whether the existing
+        // pipeline alerts; expected refusals and contention never reach this branch.
+        return recordCollaborationIncident(client, {
+          classification, component: 'share_pilot', operation: `projectSharePilot:${d.action}`,
+          actor, projectId: d.project_id, versionId: d.version_id, stage: d.stage,
+          operationId: d.correlation_id, httpStatus: d.http_status,
+          groupingScope: `share_pilot:${d.action}:${d.stage}:${classification.error_code}`, detail: d.summary,
+        });
+      }
+      return recordSystemIncident(client, {
+        component: 'share_pilot',
+        operation: `projectSharePilot:${d.action}`,
+        error_code: d.error_code,
+        severity: 'low',
+        account_id: actor.affectedAccountId,
+        project_id: d.project_id,
+        version_id: d.version_id,
+        http_status: d.http_status,
+        operation_id: d.correlation_id,
+        stage_failed: d.stage,
+        grouping_scope: `share_pilot:${d.action}:${d.stage}`,
+        diagnostic_summary: `${d.summary} ${actor.summary}`.slice(0, 900),
+        error_detail: d.summary,
+      });
+    })().catch(() => {}));
   };
   // A pending authoritative write was proven and released: mark its open incident recovered.
   const onRecovery = (d) => {

@@ -1,27 +1,50 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { waitUntil } from 'base44:runtime';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { sharedProposalReadScope } from '../../shared/sharedProposalDocuments.js';
+import { reportDocumentRetrievalFailure } from '../../shared/systemHealth/documentRetrievalIncident.js';
 
 const rows = page => Array.isArray(page) ? page : page?.items || [];
 
 export default async function (request) {
+  let base44 = null;
+  let user = null;
+  let scope = null;
+  let body = {};
+  // System Health: a proposal that cannot be found is expected (it may have been deleted).
+  // A proposal id that matches more than one stored record exists but cannot be served, which
+  // is authoritative evidence of a retrieval fault.
+  const reportNotFound = (documentExists) => {
+    waitUntil(reportDocumentRetrievalFailure(base44, {
+      error: { status: 404 }, user, scope, operation: 'readSharedProposalDocument', body, documentExists,
+    }).catch(() => {}));
+  };
   try {
-    const base44 = createClientFromRequest(request);
-    const user = await base44.auth.me();
+    base44 = createClientFromRequest(request);
+    user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorised' }, { status: 401 });
     const access = await resolveAccountAccess(base44, user);
     if (!access?.allowed || access.capabilities?.soundProof !== true) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
-    const body = await request.json();
-    const { scope, entities } = await sharedProposalReadScope(base44, user, body);
+    body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return Response.json({ error: 'Invalid request.' }, { status: 400 });
+    const resolved = await sharedProposalReadScope(base44, user, body);
+    scope = resolved.scope;
+    const { entities } = resolved;
     if (!scope.viaShared || !body.proposal_id) return Response.json({ error: 'Proposal not found.' }, { status: 404 });
     const proposals = rows(await entities.Proposal.filter({ id: body.proposal_id }, { limit: 2 }));
-    if (proposals.length !== 1) return Response.json({ error: 'Proposal not found.' }, { status: 404 });
+    if (proposals.length !== 1) {
+      if (proposals.length > 1) reportNotFound(true);
+      return Response.json({ error: 'Proposal not found.' }, { status: 404 });
+    }
     const proposal = proposals[0];
     const sections = rows(await entities.ProposalSection.filter({ proposal_id: proposal.id }, { limit: 100 }));
     return Response.json({ proposal, sections });
   } catch (error) {
+    if (base44 && user) {
+      waitUntil(reportDocumentRetrievalFailure(base44, { error, user, scope, operation: 'readSharedProposalDocument', body: body || {} }).catch(() => {}));
+    }
     return Response.json({ error: 'Proposal could not be read.' }, { status: error.status || 503 });
   }
 }

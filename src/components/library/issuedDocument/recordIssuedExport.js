@@ -56,6 +56,7 @@ import { writeExportStorageDiagnostic } from './exportStorageDiagnosticLog';
 import { resolveIssuedDocumentAccountId } from './issuedDocumentOwnership';
 import { readProjectOwnership } from './projectOwnershipRead';
 import { isProjectLibraryRecordFailure } from './projectLibraryStorageDiagnostics';
+import { reportIssuedDocumentFailure } from '@/components/systemHealth/reportDocumentFailure';
 import {
   EXPORT_STORAGE_REASON,
   EXPORT_STORAGE_STAGE,
@@ -473,6 +474,10 @@ function reportStorageFailure({ failure, pendingKey, identity }) {
   if (shownAt && Date.now() - shownAt < FAILURE_NOTICE_WINDOW_MS) return;
   if (failureNoticesShown.size > 20) failureNoticesShown.clear();
   failureNoticesShown.set(noticeKey, Date.now());
+
+  // System Health: a genuine terminal failure is named once. The server confirms from the
+  // stored receipts that the document is not already issued before it records anything.
+  reportIssuedDocumentFailure(identified, issued, { operation: 'issued-export' });
 
   // The structured record of THIS attempt is written once, and is what the
   // technical detail reads back. It outlives the notice: the Project Library

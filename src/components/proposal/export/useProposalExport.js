@@ -32,6 +32,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { authorizePrint } from './printAuthorization';
+import { reportIssuedDocumentFailure } from '@/components/systemHealth/reportDocumentFailure';
 import { unresolvedPackageQuantities } from '@/components/proposal/print/proposalPackAuthority';
 import { equipmentQuantityMessage } from '@/components/proposal/print/equipmentQuantityAuthority';
 import { printFailureDiagnostics } from './printFailureDiagnostics';
@@ -75,6 +76,17 @@ const EXPORT_ACTION = 'export';
  * failure: nothing was sent to the printer, so Retry Export must be offered and
  * no incomplete PDF can exist.
  */
+/**
+ * A deliberate refusal (the document did not pass validation, or an equipment quantity
+ * is unresolved). The designer is told why and nothing failed, so System Health never
+ * reports it.
+ */
+function expectedRefusal(message) {
+  const error = new Error(message);
+  error.expectedRefusal = true;
+  return error;
+}
+
 function notReadyError(message) {
   const error = new Error(message || PRINT_NOT_READY_MESSAGE);
   error.printNotReady = true;
@@ -314,7 +326,7 @@ export function useProposalExport({
       const validation = authorization?.data?.layer?.document_validation;
       if (!validation?.valid) {
         diagnostics.fail('edit_layer', { gate: 'complete_document' });
-        throw new Error(authorization?.data?.error || 'The complete proposal must pass validation before export.');
+        throw expectedRefusal(authorization?.data?.error || 'The complete proposal must pass validation before export.');
       }
 
       // EQUIPMENT QUANTITY IS AN INVARIANT, NOT A PREFERENCE (equipmentQuantityAuthority.js).
@@ -323,7 +335,7 @@ export function useProposalExport({
       const unresolved = unresolvedPackageQuantities(proposal?.engineering_snapshot);
       if (unresolved.length > 0) {
         diagnostics.fail('edit_layer', { gate: 'equipment_quantity', positions: unresolved });
-        throw new Error(equipmentQuantityMessage(unresolved));
+        throw expectedRefusal(equipmentQuantityMessage(unresolved));
       }
 
       // 1. The document's OWN inputs are resolved before anything is prepared:
@@ -473,6 +485,16 @@ export function useProposalExport({
       // nothing: no error is shown for it, and the window a newer attempt owns is
       // left alone. Its own preparation window is closed here.
       if (!isCurrent()) return;
+      // System Health: a print or export that could not be prepared is a genuine document
+      // failure. Deliberate refusals and access refusals (401/403) are expected, not reported.
+      const refusedAccess = [401, 403].includes(Number(err?.response?.status));
+      if (!err?.expectedRefusal && !refusedAccess) {
+        reportIssuedDocumentFailure(
+          { stage: 'composition', reasonCode: notReady ? 'print_not_ready' : 'print_preparation_failed' },
+          { documentType: 'proposal', projectId: issuedDocument?.projectId || proposal?.project_id || null, versionId: issuedDocument?.versionId || null },
+          { operation: 'proposal-export' },
+        );
+      }
       setErrorDetail(err?.paginationDiagnostics ?? readinessDetail);
       setError(
         notReady

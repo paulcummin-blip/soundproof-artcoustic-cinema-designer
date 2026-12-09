@@ -1,25 +1,38 @@
 import { readIssuedDocumentRecords, signIssuedDocumentRecord } from '../../shared/issuedDocumentRead.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { waitUntil } from 'base44:runtime';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { resolveDocumentAccess } from '../../shared/controlledDocumentWrite.js';
+import { reportDocumentRetrievalFailure } from '../../shared/systemHealth/documentRetrievalIncident.js';
 
 export default async function (request) {
+  let base44 = null;
+  let user = null;
+  let scope = null;
+  let body = {};
   try {
-    const base44 = createClientFromRequest(request);
-    const user = await base44.auth.me();
+    base44 = createClientFromRequest(request);
+    user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorised' }, { status: 401 });
     const access = await resolveAccountAccess(base44, user);
     if (!access?.allowed || access.capabilities?.soundProof !== true) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
-    const body = await request.json();
-    const scope = await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
+    // A malformed request is the caller's fault, not a retrieval failure.
+    body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return Response.json({ error: 'Invalid request.' }, { status: 400 });
+    scope = await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
     const result = body.record_id
       ? { signed_url: await signIssuedDocumentRecord(base44.asServiceRole, scope, body.record_id) }
       : { items: await readIssuedDocumentRecords(scope), published_fingerprint: scope.version.published_fingerprint || null };
     if (scope.viaShared) await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
     return Response.json(result);
   } catch (error) {
+    // System Health: only a genuine inability to retrieve is reported (see the policy).
+    // Access restrictions and ordinary missing documents are expected and never recorded.
+    if (base44 && user) {
+      waitUntil(reportDocumentRetrievalFailure(base44, { error, user, scope, operation: 'readIssuedProjectDocuments', body: body || {} }).catch(() => {}));
+    }
     return Response.json({ error: 'Document retrieval unavailable.' }, { status: error.status || 503 });
   }
 }
