@@ -268,7 +268,7 @@ export function useEngineeringPublicationEffect({
     }
 
     recordPublicationAttempt(projectId, versionId, {
-      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,
+      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint, bassFingerprint,
       message: 'Waiting for assessment to settle before publishing.', gates: preflight.gates,
       publisherRegistered: true,
     });
@@ -379,10 +379,11 @@ export function useEngineeringPublicationEffect({
             throw new Error(bass?.writeError || 'The current bass evidence could not be verified.');
           }
         }
+        let unverifiedBassRecord;
         const publishAfterCache = async () => {
           if (cancelled) return null;
           if (bassFingerprint) {
-            let record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+            const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
             if (cancelled) {
               recordPublicationAttemptGuarded(projectId, versionId, {
                 status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
@@ -392,44 +393,8 @@ export function useEngineeringPublicationEffect({
             }
             if (record?.current_fingerprint !== bassFingerprint
               || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
-              // The target bank may retain an applied ADI result that never
-              // became the current saved bass authority.
-              const cached = findSavedContractForFingerprint({
-                completedByFingerprint: record?.completed_by_fingerprint,
-                bankTargets: parseTargetCacheBank(record?.target_cache).targets,
-                fingerprint: bassFingerprint,
-              }).contract;
-              if (isAuthoritativeBassContract(cached)) {
-                const version = await readProjectVersionRecord(versionId, { force: true });
-                if (cancelled) return null;
-                const design = version?.design_state;
-                const plan = design?.optimiser_plan;
-                const storedSpl = design?.spl_config || design?.splConfig;
-                const receipt = storedSpl?.bassAdiReceipt;
-                const control = getEditingControlState();
-                const mayWrite = !isSharedProject(projectId) || (control.status === 'editing'
-                  && control.projectId === String(projectId) && control.expiresAt > Date.now());
-                if (mayWrite && version?.id === versionId && version.project_id === projectId
-                  && receipt?.status === 'verified' && receipt.projectId === projectId && receipt.versionId === versionId
-                  && receipt.resultFingerprint === bassFingerprint && receipt.runId === plan?.run?.runId
-                  && plan?.completion?.electronicChangesApplied === true
-                  && plan.resultFingerprint === bassFingerprint
-                  && isVerifiedCompletion(plan, { projectId, versionId, currentDesignFingerprint: bassFingerprint })
-                  && settingsEqual({ instances: design.subwooferInstances, crossover: storedSpl.crossover }, receipt.after)) {
-                  const repaired = await retryBassAuthorityPersistence(projectId, versionId, bassFingerprint);
-                  if (cancelled) return null;
-                  if (!repaired.persisted) {
-                    failureKind = readBassReconciliationStatus(projectId, versionId)?.persistenceOutcome || OUTCOME.VERIFICATION_UNAVAILABLE;
-                    throw new Error(repaired.error);
-                  }
-                  record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
-                  if (cancelled) return null;
-                }
-              }
-            }
-            if (record?.current_fingerprint !== bassFingerprint
-              || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
-              throw new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.');
+              unverifiedBassRecord = record;
+              return null;
             }
             bassVerified = true;
           }
@@ -498,7 +463,51 @@ export function useEngineeringPublicationEffect({
         };
         // The P14 target-bank writer and the completed-result writer share
         // this lock. Hold it through readback and publication admission.
-        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);
+        const cacheLockKey = bassCacheKey(projectId, versionId);
+        let response = await withBassCacheWriteLock(cacheLockKey, publishAfterCache);
+        if (!cancelled && unverifiedBassRecord !== undefined) {
+          const record = unverifiedBassRecord;
+          // Repair outside the publication lock: the bass writer acquires the
+          // same lock. Publication then reacquires it and verifies storage.
+          // The target bank may retain an applied ADI result that never
+          // became the current saved bass authority.
+          const cached = findSavedContractForFingerprint({
+            completedByFingerprint: record?.completed_by_fingerprint,
+            bankTargets: parseTargetCacheBank(record?.target_cache).targets,
+            fingerprint: bassFingerprint,
+          }).contract;
+          if (isAuthoritativeBassContract(cached)) {
+            const version = await readProjectVersionRecord(versionId, { force: true });
+            if (cancelled) return;
+            const design = version?.design_state;
+            const plan = design?.optimiser_plan;
+            const storedSpl = design?.spl_config || design?.splConfig;
+            const receipt = storedSpl?.bassAdiReceipt;
+            const control = getEditingControlState();
+            const mayWrite = !isSharedProject(projectId) || (control.status === 'editing'
+              && control.projectId === String(projectId) && control.expiresAt > Date.now());
+            if (mayWrite && version?.id === versionId && version.project_id === projectId
+              && receipt?.status === 'verified' && receipt.projectId === projectId && receipt.versionId === versionId
+              && receipt.resultFingerprint === bassFingerprint && receipt.runId === plan?.run?.runId
+              && plan?.completion?.electronicChangesApplied === true
+              && plan.resultFingerprint === bassFingerprint
+              && isVerifiedCompletion(plan, { projectId, versionId, currentDesignFingerprint: bassFingerprint })
+              && settingsEqual({ instances: design.subwooferInstances, crossover: storedSpl.crossover }, receipt.after)) {
+              const repaired = await retryBassAuthorityPersistence(projectId, versionId, bassFingerprint);
+              if (cancelled) return;
+              if (!repaired.persisted) {
+                failureKind = readBassReconciliationStatus(projectId, versionId)?.persistenceOutcome || OUTCOME.VERIFICATION_UNAVAILABLE;
+                throw new Error(repaired.error);
+              }
+              unverifiedBassRecord = undefined;
+              response = await withBassCacheWriteLock(cacheLockKey, publishAfterCache);
+              if (cancelled) return;
+            }
+          }
+          if (!cancelled && unverifiedBassRecord !== undefined) {
+            throw new Error('The saved bass record does not match the current applied assessment.');
+          }
+        }
         // The effect may have been superseded while the backend call was in
         // flight. Do NOT process the response — a newer effect run owns the
         // current attempt state. The guarded recorder would block a stale
@@ -604,7 +613,7 @@ export function useEngineeringPublicationEffect({
       return;
     }
     recordPublicationAttempt(projectId, versionId, {
-      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,
+      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint, bassFingerprint,
       message: 'Publishing the current assessment.', gates: preflight.gates,
       assessmentComplete: preflight.assessmentComplete,
     });
