@@ -3,6 +3,7 @@
 // the detailed analysis instead of under every card.
 
 import React from "react";
+import { spreadSwatchStyle } from "./stage1GraphStyle";
 
 export default function Stage1GraphLegend() {
   return (
@@ -15,10 +16,10 @@ export default function Stage1GraphLegend() {
           <span className="inline-block w-4 border-t border-dashed border-[#625143]" />Primary avg
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-[6px] w-4 bg-[#213428] opacity-20" />Primary spread
+          <span className="inline-block h-[6px] w-4" style={spreadSwatchStyle("primary")} />Primary spread
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-[6px] w-4 border border-[#998C79] bg-[#998C79] opacity-30" />Secondary spread
+          <span className="inline-block h-[6px] w-4" style={spreadSwatchStyle("secondary")} />Secondary spread
         </span>
       </div>
       <p>Predicted relative room response · not product-specific SPL.</p>

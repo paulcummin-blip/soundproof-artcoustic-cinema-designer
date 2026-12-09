@@ -2,8 +2,8 @@
 // ---------------------------------------------------------------------------
 // Mini predicted relative room-response graph for a Stage 1 recommendation
 // card. Displays the RSP curve (solid), the average Primary-seat curve
-// (dashed), the Primary seat-to-seat spread (shaded) and the Secondary
-// seat-to-seat spread (outlined), over the finalist's QUALIFIED 20–120 Hz
+// (dashed), the Primary seat-to-seat spread (sage, in front) and the Secondary
+// seat-to-seat spread (taupe, behind), over the finalist's QUALIFIED 20–120 Hz
 // response with a consistent dB axis across all three cards. The frequency
 // axis is logarithmic and spans only the response data supplied: nothing is
 // extrapolated. A dashed marker identifies the frequency responsible for a
@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import React from "react";
+import { STAGE1_SPREAD_STYLE, spreadSwatchStyle } from "./stage1GraphStyle";
 
 const GRAPH_HEIGHT = 72;
 const GRAPH_PADDING = { top: 4, right: 4, bottom: 14, left: 4 };
@@ -87,10 +88,12 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   return (
     <div>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
-        {/* Secondary seat-to-seat spread */}
-        {secondaryPath && <path d={secondaryPath} fill="#998C79" fillOpacity={0.14} stroke="#998C79" strokeOpacity={0.5} strokeWidth={0.5} />}
+        {/* Secondary seat-to-seat spread (drawn first, behind Primary) */}
+        {secondaryPath && <path d={secondaryPath} fill={STAGE1_SPREAD_STYLE.secondary.color} fillOpacity={STAGE1_SPREAD_STYLE.secondary.fillOpacity}
+          stroke={STAGE1_SPREAD_STYLE.secondary.color} strokeOpacity={STAGE1_SPREAD_STYLE.secondary.strokeOpacity} strokeWidth={STAGE1_SPREAD_STYLE.secondary.strokeWidth} />}
         {/* Primary seat-to-seat spread */}
-        {primaryPath && <path d={primaryPath} fill="#213428" fillOpacity={0.12} stroke="none" />}
+        {primaryPath && <path d={primaryPath} fill={STAGE1_SPREAD_STYLE.primary.color} fillOpacity={STAGE1_SPREAD_STYLE.primary.fillOpacity}
+          stroke={STAGE1_SPREAD_STYLE.primary.color} strokeOpacity={STAGE1_SPREAD_STYLE.primary.strokeOpacity} strokeWidth={STAGE1_SPREAD_STYLE.primary.strokeWidth} />}
         {/* RSP curve (solid) */}
         {rspPath && <path d={rspPath} fill="none" stroke="#213428" strokeWidth={1.5} />}
         {/* Primary average (dashed) */}
@@ -127,11 +130,11 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
               Primary avg
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-[6px] bg-[#213428] opacity-20" />
+              <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("primary")} />
               Primary spread
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-[6px] border border-[#998C79] bg-[#998C79] opacity-30" />
+              <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("secondary")} />
               Secondary spread
             </span>
           </div>
