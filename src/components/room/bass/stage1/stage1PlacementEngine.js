@@ -230,7 +230,7 @@ export async function runStage1SearchForQuantity({
   // Added coverage is screened in the same coarse phase, ranked by the same
   // comparator, and competes on the same evidence as every existing candidate.
   const addedCandidates = includeAddedCoverage
-    ? generateAddedCoverageCandidates(quantity, existingCandidates)
+    ? generateAddedCoverageCandidates(quantity, existingCandidates, roomDims)
     : [];
   for (const added of addedCandidates) {
     familyCoverage[added.familyId] = (familyCoverage[added.familyId] || 0) + 1;

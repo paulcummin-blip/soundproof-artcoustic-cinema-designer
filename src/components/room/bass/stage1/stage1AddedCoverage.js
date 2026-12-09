@@ -8,10 +8,17 @@
 //   2 sources: asymmetric front-singleton + rear-singleton pairs
 //   4 sources: four in one row along the front wall or the rear wall
 //
-// Cabinet footprint and clearance are NOT judged here (Stage 1 is model-independent);
-// Stage 2 verifies them per product exactly as for every other candidate.
+// Practicality: an added candidate is kept only if the representative cabinet that
+// Stage 1 already uses for its illustrations (SUB3-12) physically fits it: inside the
+// room with the wall buffer, and no two cabinets overlapping. This only keeps Stage 1
+// from recommending an added arrangement that no cabinet can occupy. Product-specific
+// clearance is still verified in Stage 2 for every candidate, unchanged.
 
 import { FAMILY_IDS } from "./stage1FamilyRegistry";
+import {
+  resolveInstallableWallCentre, validateCabinetBoundary, validateCabinetOverlap,
+} from "../stage2/installableWallCentreAuthority";
+import { getCabinetHeightM } from "@/components/utils/subwooferInstanceMigration";
 import { STAGE1_LOCAL_SEARCH } from "./stage1Constants";
 import { filterAProhibited } from "./stage1GeometryValidator";
 import { buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
@@ -65,14 +72,32 @@ function singleWallRows() {
   return out;
 }
 
+const REPRESENTATIVE_MODEL = "sub3-12";
+
+/** Does the representative cabinet fit every source of the candidate in this room? */
+function fitsRepresentativeCabinet(candidate, roomDims) {
+  const sources = candidate.sources.map((s) => ({
+    ...resolveInstallableWallCentre({
+      roomDims, xNorm: s.xNorm, yNorm: s.yNorm, modelKey: REPRESENTATIVE_MODEL,
+    }),
+    z: 0.05,
+    cabinetHeightM: getCabinetHeightM(REPRESENTATIVE_MODEL, "vertical"),
+  }));
+  const insideRoom = sources.every((s) => validateCabinetBoundary({
+    centre: s, roomDims, cabinetWidthM: s.cabinetWidthM, cabinetDepthM: s.cabinetDepthM,
+  }).valid);
+  return insideRoom && validateCabinetOverlap({ sources }).valid;
+}
+
 /**
  * Added coverage for one quantity. Candidates that occupy a physical arrangement the
  * existing search already generates are dropped, so nothing is evaluated twice.
  * @param {number} quantity
  * @param {Array} existingCandidates — the existing search's coarse candidates
+ * @param {{widthM:number,lengthM:number}} roomDims — for the representative-cabinet fit
  * @returns {Array} added candidates (A-prohibition filter applied, as for every candidate)
  */
-export function generateAddedCoverageCandidates(quantity, existingCandidates = []) {
+export function generateAddedCoverageCandidates(quantity, existingCandidates = [], roomDims = null) {
   const raw = quantity === 1 ? rearWallSweep()
     : quantity === 2 ? asymmetricPairs()
       : quantity === 4 ? singleWallRows()
@@ -83,6 +108,7 @@ export function generateAddedCoverageCandidates(quantity, existingCandidates = [
     const fp = buildPhysicalArrangementFingerprint(candidate);
     if (have.has(fp)) continue;
     have.add(fp);
+    if (roomDims && !fitsRepresentativeCabinet(candidate, roomDims)) continue;
     fresh.push(candidate);
   }
   return filterAProhibited(fresh).accepted;

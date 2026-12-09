@@ -21,6 +21,7 @@ import { artcousticHouseCurveOffsetAt } from "@/components/utils/artcousticHouse
 import { deriveResponseAnchoredTarget } from "@/components/utils/houseCurveTargetAuthority";
 import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritativeAssessment";
 import { resolveSeatPriority } from "@/components/utils/seatPriorityAuthority";
+import { generateAddedCoverageCandidates } from "@/components/room/bass/stage1/stage1AddedCoverage";
 import { MAX_BOOST_DB, MAX_CUT_DB } from "@/components/utils/realisticPostCalibrationPrediction";
 
 const [, , outPath, roomsArg, quantitiesArg] = process.argv;
@@ -142,6 +143,14 @@ for (const key of rooms) {
       const quad = { id: "FOUR_SINGLE_WALL_ROW:front", familyId: "FOUR_SINGLE_WALL_ROW", sources: [[0.05, 0], [0.95, 0], [0.45, 0], [0.55, 0]].map(([xNorm, yNorm]) => ({ xNorm, yNorm })) };
       emit({ kind: "dixon-front-wall-quad", exactRsp: fixture.rspPosition, ...perSeat(fixture, quad), cabinets: cabinetChecks(fixture, quad) });
       const approx = { ...fixture, rspPosition: { x: fixture.roomDims.widthM / 2, y: 3.6, z: 1.2 } };
+      // Every added single-wall row on the exact Dixon inputs: qualification AND SUB3-12 fit.
+      const ctxRow = prepareStage1Context({ ...fixture, physicsOptions });
+      const rows = generateAddedCoverageCandidates(4, []).map((c) => {
+        const r = evaluateCandidate(c, ctxRow, { pointsPerOctave: 32, returnResponseEvidence: true });
+        const cab = cabinetChecks(fixture, c);
+        return { id: c.id, status: r.qualification.status, p19: round(r.qualification.p19.deviationDb), primary: round(r.qualification.p20.primary?.worstDb), secondary: round(r.qualification.p20.secondary?.worstDb), sub312Fits: cab.boundaryValid && cab.overlapValid };
+      });
+      emit({ kind: "dixon-row-scan", rows });
       emit({ kind: "dixon-front-wall-quad-benchmark-rsp", rsp: approx.rspPosition, ...perSeat(approx, quad) });
     }
   }
