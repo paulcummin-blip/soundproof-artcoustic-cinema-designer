@@ -84,6 +84,8 @@ import AdiPanelSummary from "./AdiPanelSummary.jsx";
 import AdiImprovementResult from "./AdiImprovementResult.jsx";
 import AdiImprovementCards from "./AdiImprovementCards.jsx";
 import { buildImprovementCardData } from "./improvementCardData.js";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
+import { localiseLengthDeep } from "@/components/utils/measurementUnits";
 import AdiImprovementActions from "./AdiImprovementActions.jsx";
 import { IMPROVEMENT_CASE, resolveImprovementResult } from "./improvementResultAuthority.js";
 import AdiTradeOffActions from "./AdiTradeOffActions.jsx";
@@ -394,7 +396,8 @@ export default function AdiOptimisationJourney({
     checkResult: runCheckResult,
   } = useOptimiserRunProgress({ projectId, versionId, runStatus });
   const p20Headline = readAuthoritativeP20Headline(completedBassAuthority);
-  const summary = buildAdiDesignerSummary({
+  const { unit: lengthUnit } = useMeasurementUnit();
+  const rawSummary = buildAdiDesignerSummary({
     planView,
     presentation,
     liveProgress: isRunning ? { ...liveState, running: true } : null,
@@ -424,6 +427,9 @@ export default function AdiOptimisationJourney({
       ? { ...presentation.tradeOff, kept: tradeOffKept === true }
       : null,
   });
+  // Distances in the designer-facing sentences follow the project's unit.
+  // Presentation only: numeric evidence and identities are untouched.
+  const summary = localiseLengthDeep(rawSummary, lengthUnit);
   // THE ONE RESULT VIEW MODEL, as resolved by the card summary. Every surface on
   // this panel — the Engineer details evidence, the placement evidence, Other
   // options and the review dialogs — reads this object rather than deciding the
@@ -708,7 +714,7 @@ export default function AdiOptimisationJourney({
   // Structured metric pairs (P20, P19) for the pending, applied-by-user and
   // applied-by-ADI states. Read-only: every value comes from an existing
   // authority. Null when no comparable before/after evidence exists.
-  const improvementCards = buildImprovementCardData({
+  const improvementCards = localiseLengthDeep(buildImprovementCardData({
     headline,
     summary,
     resultModel,
@@ -716,7 +722,7 @@ export default function AdiOptimisationJourney({
     improvementResult,
     placement,
     planView,
-  });
+  }), lengthUnit);
   const showImprovementCards = !latestRunOwnsMessage && improvementCards != null;
 
   // ── THE OLD CANDIDATE MOVES TO ENGINEER DETAILS ──

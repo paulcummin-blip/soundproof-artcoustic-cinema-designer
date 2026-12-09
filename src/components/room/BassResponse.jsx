@@ -50,6 +50,7 @@ import { buildParameterFocus } from "@/components/room/bass/storyteller/paramete
 import ParameterFocusBar from "@/components/room/bass/storyteller/ParameterFocusBar";
 import StorytellerExplanation from "@/components/room/bass/storyteller/StorytellerExplanation";
 import { BASS_LIFECYCLE_STATE } from "@/components/room/bass/bassCalculationLifecycle";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 const IS_DEVELOPMENT_MODE = false;
 
@@ -58,6 +59,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // The default dealer view never shows internal parity flags, raw field names
   // or option counts — evidence appears only when Expert View is switched on.
   const { engineeringMode } = useEngineeringMode();
+  const { unit: measurementUnit, fmtValue } = useMeasurementUnit();
   const appState = useAppState();
   const { setFrontSubsCfg, setRearSubsCfg, designEqEnabled, setDesignEqEnabled } = appState;
   const compat = useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSubsCfg);
@@ -151,7 +153,8 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
     return n === null ? fallback : n.toFixed(digits);
   };
 
-  const dimsTxt = `${fmtFixed(roomDims?.widthM, 1)}×${fmtFixed(roomDims?.lengthM, 1)}×${fmtFixed(roomDims?.heightM, 1)} m`;
+  const dimPart = (v) => fmtValue(v) || "—";
+  const dimsTxt = `${dimPart(roomDims?.widthM)}×${dimPart(roomDims?.lengthM)}×${dimPart(roomDims?.heightM)} ${measurementUnit}`;
 
   // --- Seat colour palette (stable, ordered, brand-aligned) ---
   const SEAT_PALETTE = ["#213428", "#625143", "#8B7F76", "#A67C52", "#6B8A8F", "#7E8B6F"];

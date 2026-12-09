@@ -2,6 +2,7 @@ import React, { useMemo, useState, useSyncExternalStore } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { ChevronDown, Crosshair, Layers, Ruler } from "lucide-react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 /**
  * OverlaysPopover
@@ -123,6 +124,7 @@ export default function RoomDesignerPlanToolbar({
   setMeasureMode,
 }) {
   const seatInfoMode = useSyncExternalStore(subscribeSeatInfoMode, getSeatInfoMode, getSeatInfoMode);
+  const { fmt } = useMeasurementUnit();
   const [rspMenuOpen, setRspMenuOpen] = useState(false);
   const rspOptions = useMemo(() => {
     // Use the seats actually drawn, including any committed row moves.
@@ -255,7 +257,7 @@ export default function RoomDesignerPlanToolbar({
                   <span className="block text-xs font-semibold text-[#213428]">{option.label}</span>
                   <span className="block text-[10px] text-[#625143]">{option.detail}</span>
                 </span>
-                <span className="shrink-0 text-[10px] text-[#625143]">{option.y.toFixed(2)} m</span>
+                <span className="shrink-0 text-[10px] text-[#625143]">{fmt(option.y)}</span>
               </button>
             ))}
             <p className="mt-1 border-t border-[#DCDBD6] px-2 pt-2 pb-1 text-[10px] leading-relaxed text-[#625143]">

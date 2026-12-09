@@ -138,6 +138,40 @@ export function localiseLengthText(text, unit) {
   });
 }
 
+/**
+ * localiseLengthText applied to every string inside a plain view-model object
+ * or array. Presentation only. Numbers, booleans, functions, class instances
+ * and everything that is not a plain object / array are returned untouched,
+ * and any branch whose strings do not change keeps its identity (structural
+ * sharing), so numeric evidence, fingerprints and identity comparisons are
+ * never altered.
+ */
+export function localiseLengthDeep(value, unit, depth = 0, seen = new WeakSet()) {
+  if (typeof value === "string") return localiseLengthText(value, unit);
+  if (value === null || typeof value !== "object" || depth > 12) return value;
+  const proto = Object.getPrototypeOf(value);
+  const plain = Array.isArray(value) || proto === Object.prototype || proto === null;
+  if (!plain || seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    let changed = false;
+    const next = value.map((item) => {
+      const out = localiseLengthDeep(item, unit, depth + 1, seen);
+      if (out !== item) changed = true;
+      return out;
+    });
+    return changed ? next : value;
+  }
+  let changed = false;
+  const next = {};
+  for (const key of Object.keys(value)) {
+    const out = localiseLengthDeep(value[key], unit, depth + 1, seen);
+    if (out !== value[key]) changed = true;
+    next[key] = out;
+  }
+  return changed ? next : value;
+}
+
 /** Input step in the display unit equivalent to `stepM` metres. */
 export function lengthStepInUnit(stepM, unit) {
   const v = metresToUnit(stepM, unit);
