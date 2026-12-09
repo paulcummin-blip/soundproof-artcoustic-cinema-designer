@@ -142,6 +142,9 @@ for (const key of rooms) {
     if (key === "dixon" && quantity === 4) {
       const quad = { id: "FOUR_SINGLE_WALL_ROW:front", familyId: "FOUR_SINGLE_WALL_ROW", sources: [[0.05, 0], [0.95, 0], [0.45, 0], [0.55, 0]].map(([xNorm, yNorm]) => ({ xNorm, yNorm })) };
       emit({ kind: "dixon-front-wall-quad", exactRsp: fixture.rspPosition, ...perSeat(fixture, quad), cabinets: cabinetChecks(fixture, quad) });
+      // The arrangement Stage 1 actually recommends (installable with the representative cabinet).
+      const practical = next.res.finalists.find((f) => f.id === next.res.recommendationId);
+      if (practical) emit({ kind: "dixon-recommended-practical", id: practical.id, exactRsp: fixture.rspPosition, ...perSeat(fixture, practical), cabinets: cabinetChecks(fixture, practical) });
       const approx = { ...fixture, rspPosition: { x: fixture.roomDims.widthM / 2, y: 3.6, z: 1.2 } };
       // Every added single-wall row on the exact Dixon inputs: qualification AND SUB3-12 fit.
       const ctxRow = prepareStage1Context({ ...fixture, physicsOptions });
