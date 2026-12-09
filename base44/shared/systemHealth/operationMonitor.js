@@ -136,7 +136,7 @@ export async function reportOperationProgress(serviceClient, { operation_id, sta
       if (!['running', 'suspected_stalled'].includes(record.state)) return { recorded: false, reason: 'terminal' };
       // A request already in flight must not append progress after failure.
       const updated = await operations.updateMany({ id: record.id, state: record.state }, { $set: progress });
-      if (updated?.matched_count === 0) return { recorded: false, reason: 'state_changed' };
+      if (updated.updated !== 1) return { recorded: false, reason: 'state_changed' };
     } else {
       await operations.update(record.id, progress);
     }
