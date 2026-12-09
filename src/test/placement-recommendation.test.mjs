@@ -23,6 +23,16 @@
 
 import { describe, it, expect } from "vitest";
 
+import { hydrateProjectMeasurementUnit } from "../components/state/measurementPreferenceStore.js";
+
+// Movement wording follows the project's selected unit. These assertions are written
+// for a millimetre project (the active project id is read from the persisted session
+// key, so a minimal storage stub stands in for the browser); the unit-specific
+// wording is covered in test/measurement-unit-completion.test.mjs.
+hydrateProjectMeasurementUnit("placement-recommendation-mm", "mm");
+globalThis.window = globalThis.window || {};
+globalThis.window.localStorage = { getItem: () => "placement-recommendation-mm", setItem() {}, removeItem() {} };
+
 import { buildOptimiserPlan } from "../components/room/bass/optimiserPlan/buildOptimiserPlan.js";
 import {
   leverIsOfferable,

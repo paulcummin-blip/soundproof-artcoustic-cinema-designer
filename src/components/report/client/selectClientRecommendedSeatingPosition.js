@@ -10,6 +10,7 @@
  * names it, without a second name for the same state.
  */
 import { groupSeatsIntoRows } from "./seatRowGrouping";
+import { activeLength } from "@/components/utils/activeLengthText";
 
 const LEVEL_LABELS = {
   L4: "L4",

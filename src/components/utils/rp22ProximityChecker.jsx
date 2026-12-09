@@ -1,4 +1,5 @@
 // utils/rp22ProximityChecker.js
+import { activeLength } from "@/components/utils/activeLengthText";
 
 const THRESHOLD_WARN = 0.50;   // meters to any wall or corner → Warning
 const THRESHOLD_CRIT = 0.25;   // meters → Critical
@@ -29,7 +30,7 @@ function generateTooltipText(speaker, dWall, dCorner, severity) {
     " For in-wall/baffle installs, ensure >150 mm setback to perpendicular surfaces and execute proper damping/isolation (RP22 §5.9.3)." : "";
   
   return `${speaker.label || speaker.id}: ${severity} — too close to boundary.
-Nearest wall: ${dWall.toFixed(1)} m; nearest corner: ${dCorner.toFixed(1)} m.
+Nearest wall: ${activeLength(dWall)}; nearest corner: ${activeLength(dCorner)}.
 RP22 notes: Placing speakers near walls/corners increases boundary gain and early reflections, degrading timbre, localization, and imaging. Avoid <0.5 m to adjacent walls and corners; use absorption/diffusion at first reflection points when proximity is unavoidable. See RP22 §5.5–5.7 (placement/angles), §5.9 (directivity/orientation), §9.2.2 (early reflection control), §7.3.2 (corners as LF pressure maxima).
 Recommended: Relocate ≥0.5 m from boundaries, or keep position and treat first reflection points; avoid corner adjacency.${inWallNote}`;
 }

@@ -33,13 +33,14 @@ import {
   resolveProvisionalBassSignal,
 } from "./adiLimitingFactorRules";
 import { buildAdiGuidanceCopy } from "./adiGuidanceCopy";
+import { activeLength } from "@/components/utils/activeLengthText";
 
 const num = (value, digits = 1) => (
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : null
 );
 const db = (value) => (num(value) ? `±${num(value)} dB` : null);
 const deg = (value) => (num(value, 0) ? `${num(value, 0)}°` : null);
-const metres = (value) => (num(value, 2) ? `${num(value, 2)} m` : null);
+const metres = (value) => (num(value, 2) ? activeLength(value) : null);
 const hz = (value) => (num(value, 0) ? `${num(value, 0)} Hz` : null);
 
 const LEVEL_PHRASE = (level) => (!level ? "not calculated" : level === "FAIL" ? "FAIL" : level);

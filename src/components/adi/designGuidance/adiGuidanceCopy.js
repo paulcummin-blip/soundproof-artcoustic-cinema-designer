@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { ADI_FACTOR_KIND } from "./adiLimitingFactorRules";
+import { activeLength } from "@/components/utils/activeLengthText";
 import { isHighChannelSystem } from "@/components/proposal/highChannelLayoutAuthority";
 
 // ── Formatting helpers ───────────────────────────────────────────────────
@@ -36,7 +37,7 @@ const num = (value, digits = 1) => (
 
 const db = (value, digits = 1) => (num(value, digits) ? `${num(value, digits)} dB` : "a measurable amount");
 const deg = (value) => (num(value) ? `${num(value, 0)}°` : "a measurable angle");
-const metres = (value) => (num(value, 2) ? `${num(value, 2)} m` : null);
+const metres = (value) => (num(value, 2) ? activeLength(value) : null);
 const hz = (value) => (num(value, 0) ? `${num(value, 0)} Hz` : null);
 
 function seatLabel(seatId, seat) {

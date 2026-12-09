@@ -174,7 +174,7 @@ function sideWallMillimetres(x, widthM) {
 function distancesText(values) {
   const list = (Array.isArray(values) ? values : []).filter((value) => value != null);
   if (list.length === 0) return null;
-  return `${list.join(" mm and ")} mm from the nearest side wall`;
+  return `${list.map((mm) => activeLengthMm(mm)).join(" and ")} from the nearest side wall`;
 }
 
 /** Which way ONE wall group moves, read from the room's own centreline. */
@@ -269,7 +269,7 @@ export function describePlacementMove({ changes = [], roomDims = null, layoutCou
     ? "toward the nearest side wall"
     : !unambiguous ? "along the walls"
       : centre != null ? "toward the centre of the room" : "along the wall";
-  const distancePhrase = movementMm != null ? `approximately ${movementMm} mm ` : "";
+  const distancePhrase = movementMm != null ? `approximately ${activeLengthMm(movementMm)} ` : "";
 
   const movementLabel = wallPhrase
     ? `Move ${wallPhrase} — ${distancePhrase}${directionPhrase}.`
@@ -309,7 +309,7 @@ export function describePlacementMove({ changes = [], roomDims = null, layoutCou
       // "on the rear wall, 700 mm and 1 700 mm from the nearest side wall".
       fromText: fromDistancesText ? `on ${wall}, ${fromDistancesText}` : `on ${wall}`,
       toText: toDistancesText ? `on ${wall}, ${toDistancesText}` : `on ${wall}`,
-      movementText: groupMm != null ? `${groupMm} mm ${movement}` : movement,
+      movementText: groupMm != null ? `${activeLengthMm(groupMm)} ${movement}` : movement,
       distanceMm: groupMm,
     };
   });
@@ -324,7 +324,7 @@ export function describePlacementMove({ changes = [], roomDims = null, layoutCou
     groups,
     subLabels: allSubLabels,
     subLabelsText: listText(allSubLabels),
-    distanceText: movementMm != null ? `${movementMm} mm` : null,
+    distanceText: movementMm != null ? activeLengthMm(movementMm) : null,
     // Practical placement never asks for a wall change. Stated with the move.
     wallStatement: practical
       ? "Front and rear subs stay on their own wall — the movement is along the wall."
