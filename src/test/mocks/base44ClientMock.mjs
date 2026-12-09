@@ -8,7 +8,10 @@ const functionInvocations = [];
 const versionUpdates = [];
 const versionListCalls = [];
 
+import { projectUpdates } from './projectEntityMock.mjs';
+
 const userUpdates = [];
+const projectRecords = new Map();
 const profile = { default_measurement_unit: undefined };
 
 const base44 = {
@@ -33,9 +36,18 @@ const base44 = {
         return [];
       },
     },
+    // Stateful stand-in for the stored Project records: update merges the
+    // supplied fields into the stored record and returns it; filter({id}) reads it.
     Project: {
       update: async (id, data) => {
-        return { id, ...data };
+        projectUpdates.push({ id, data }); // shared write log (see projectEntityMock)
+        const stored = { ...(projectRecords.get(id) || { id }), ...data };
+        projectRecords.set(id, stored);
+        return { ...stored };
+      },
+      filter: async (query) => {
+        const rec = projectRecords.get(query?.id);
+        return rec ? [{ ...rec }] : [];
       },
     },
   },
@@ -49,4 +61,4 @@ const base44 = {
   },
 };
 
-export { userUpdates, profile, base44, functionInvocations, versionUpdates, versionListCalls };
+export { projectRecords, userUpdates, profile, base44, functionInvocations, versionUpdates, versionListCalls };

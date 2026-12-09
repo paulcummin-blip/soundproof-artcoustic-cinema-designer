@@ -109,13 +109,19 @@ export async function setProjectMeasurementUnit(projectId, unit) {
   if (!projectId || !isMeasurementUnit(unit)) return { saved: false };
   const previous = getProjectMeasurementUnit(projectId);
   rememberMeasurementUnitForNewProjects(unit); // explicit selection: update the user's default
-  if (previous === unit) return { saved: true, unchanged: true };
+  // Unchanged only when the value is already on the Project: a choice that was
+  // kept as a local-only fallback (its write failed) is retried, not skipped.
+  if (previous === unit && readLocal(localKey(projectId)) !== unit) return { saved: true, unchanged: true };
   byProject.set(projectId, unit);
   emit();
   try {
-    // Loaded on demand: hydration (read-only) must not depend on the entity client.
-    const { Project } = await import("@/entities/Project");
-    await Project.update(projectId, { measurement_unit: unit });
+    // Loaded on demand: hydration (read-only) must not depend on the client.
+    // The SDK client is used directly: a dynamic import of the legacy
+    // "@/entities/Project" shim yields an undefined `Project` (its named export
+    // is lost in the module interop), which silently sent every save down the
+    // local-only fallback below.
+    const { base44 } = await import("@/api/base44Client");
+    await base44.entities.Project.update(projectId, { measurement_unit: unit });
     invalidateProjectRead(projectId);
     try { window.localStorage.removeItem(localKey(projectId)); } catch { /* ignore */ }
     return { saved: true };
