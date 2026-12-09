@@ -314,7 +314,7 @@ export function useEngineeringPublicationEffect({
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
-            fingerprint: engineeringFingerprint,
+            fingerprint: engineeringFingerprint, bassFingerprint,
             publishedAt: saved?.version?.published_at || null,
             gates: preflight.gates,
             assessmentComplete: preflight.assessmentComplete,
@@ -458,7 +458,7 @@ export function useEngineeringPublicationEffect({
           const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.PUBLISHING,
-            fingerprint: engineeringFingerprint,
+            fingerprint: engineeringFingerprint, bassFingerprint,
             publisherRegistered: true,
           });
           publicationRequestSent = true;
@@ -522,7 +522,7 @@ export function useEngineeringPublicationEffect({
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
-            fingerprint: engineeringFingerprint,
+            fingerprint: engineeringFingerprint, bassFingerprint,
             publishedAt: body?.version?.published_at || null,
             httpStatus: response?.status || 200,
             gates: preflight.gates,
@@ -532,7 +532,7 @@ export function useEngineeringPublicationEffect({
         } else {
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.FAILED,
-            fingerprint: engineeringFingerprint,
+            fingerprint: engineeringFingerprint, bassFingerprint,
             publicationOnly: bassVerified,
             failureKind: body?.error ? classifyPersistenceWrite({ response: response || { data: body } }) : OUTCOME.OUTCOME_UNVERIFIED,
             publicationRequestSent,
@@ -550,7 +550,7 @@ export function useEngineeringPublicationEffect({
         // and a lost acknowledgement do not establish a publication failure.
         recordPublicationAttemptGuarded(projectId, versionId, {
           status: PUBLICATION_ATTEMPT.FAILED,
-          fingerprint: engineeringFingerprint,
+          fingerprint: engineeringFingerprint, bassFingerprint,
           publicationOnly: bassVerified,
           failureKind: publicationRequestSent ? classifyPersistenceWrite(err) : failureKind,
           publicationRequestSent,
@@ -590,6 +590,7 @@ export function useEngineeringPublicationEffect({
   // it asks the gate, and never counts as a reason to publish. Every other call
   // (a click, Retry save, the legacy-P17 migration) is an explicit request.
   const publish = useCallback((request) => {
+    if (request?.bassFingerprint && (request.bassFingerprint !== bassFingerprint || !preflight.ready)) return false;
     // The same preflight as auto-publication: a manual click must explain a
     // refused assessment immediately, never bypass it or silently do nothing.
     if (!preflight.ready) {
@@ -612,7 +613,8 @@ export function useEngineeringPublicationEffect({
     if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
-  }, [projectId, versionId, engineeringFingerprint, preflightKey]);
+    return true;
+  }, [projectId, versionId, engineeringFingerprint, bassFingerprint, preflightKey]);
 
   // ── LEGACY P17 AUTO-REFRESH (Room Designer open boundary) ────────────────
   // A saved publication from before the coverage-window P17 method stores a

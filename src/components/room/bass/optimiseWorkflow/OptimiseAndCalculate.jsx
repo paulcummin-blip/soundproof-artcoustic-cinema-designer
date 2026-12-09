@@ -38,6 +38,8 @@ import { useSyncExternalStore } from "react";
 import { Sparkles, AlertCircle, Info, Loader2 } from "lucide-react";
 import { useSharedBassResults } from "../bassResultsStore";
 import { capturePublicationTrace } from "../publicationTraceStore";
+import { readEngineeringPublishTrigger } from "@/components/engineering/engineeringPublishTrigger";
+import { PUBLICATION_ATTEMPT, readPublicationAttempt } from "@/components/engineering/publicationAcknowledgementStore";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { getStage2State, subscribeStage2 } from "../stage2/stage2PlacementStore";
 import { getImproveBassV2State, useImproveBassV2State, requestCancel, resetImproveBassV2 } from "../improveBassV2/improveBassV2Store";
@@ -135,6 +137,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hasPublishedCurrentDesign = (shared) =>
   shared?.completedBassAuthority?.authorityStatus === "AUTHORITATIVE"
   && shared?.completedBassAuthority?.contract?.job?.resultFingerprint === shared?.cacheKey;
+
+async function waitForAppliedEngineeringPublication(projectId, versionId, fingerprint, stillCurrent) {
+  const deadline = Date.now() + 45000;
+  let requested = false;
+  while (stillCurrent() && Date.now() < deadline) {
+    const attempt = readPublicationAttempt(projectId, versionId);
+    const matches = attempt?.bassFingerprint === fingerprint && !!attempt.fingerprint;
+    if (matches && attempt.status === PUBLICATION_ATTEMPT.ACKNOWLEDGED) return true;
+    if (requested && matches && attempt.status === PUBLICATION_ATTEMPT.FAILED) {
+      throw new Error(attempt.message || "Engineering publication could not be verified.");
+    }
+    const pending = matches && [PUBLICATION_ATTEMPT.QUEUED, PUBLICATION_ATTEMPT.PUBLISHING].includes(attempt.status);
+    if (!requested && !pending) {
+      const publish = readEngineeringPublishTrigger(projectId, versionId);
+      requested = publish?.({ passive: true, bassFingerprint: fingerprint }) === true;
+    }
+    await sleep(250);
+  }
+  if (!stillCurrent()) return false;
+  throw new Error("The saved tuning is retained. Its engineering publication has not been verified.");
+}
 
 // A preserved old contract is not completion. If the foreground job has ended
 // without publishing the current fingerprint, fail rather than wait forever.
@@ -1193,6 +1216,12 @@ export default function OptimiseAndCalculate({
           logRunHistory({ terminalStatus: failure.status, publicationStatus: "not_attempted" }).catch(() => null);
           return;
         }
+        phaseRef.current = "publishing";
+        setPublishing(projectId, versionId);
+        const published = await waitForAppliedEngineeringPublication(projectId, versionId, postApplyResultFingerprint, () =>
+          phaseRef.current === "publishing" && sharedRef.current?.cacheKey === postApplyResultFingerprint
+          && getLatestOptimiserRun(projectId, versionId)?.runId === activeRun.runId);
+        if (!published) return;
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const keys = new Set(receipt.changes.map(r => r.label.split(" · ").pop()));
         setComplete(projectId,versionId,{phase:keys.has("Phase"),delay:keys.has("Delay"),
@@ -1384,6 +1413,30 @@ export default function OptimiseAndCalculate({
           "plan-save", completedPlanFailure(error).status);
         lastErrorPhaseRef.current = "plan-save";
       } finally { setRecoveryBusy(false); }
+      return;
+    }
+    if (phase === "publishing" && completed?.completion?.electronicChangesApplied === true
+      && completed.resultFingerprint === sharedRef.current?.cacheKey
+      && hasPublishedCurrentDesign(sharedRef.current)) {
+      if (recoveryBusy) return;
+      setRecoveryBusy(true);
+      phaseRef.current = "publishing";
+      setPublishing(projectId, versionId);
+      try {
+        const fingerprint = completed.resultFingerprint;
+        const published = await waitForAppliedEngineeringPublication(projectId, versionId, fingerprint, () =>
+          phaseRef.current === "publishing" && sharedRef.current?.cacheKey === fingerprint
+          && getOptimiserPlanAuthority(projectId, versionId)?.run?.runId === completed.run?.runId);
+        if (published) {
+          setRecoveryComplete(projectId, versionId, workflowState.error);
+          lastErrorPhaseRef.current = null;
+        }
+      } catch (error) {
+        setWorkflowError(projectId, versionId, error.message, "publishing");
+      } finally {
+        phaseRef.current = "idle";
+        setRecoveryBusy(false);
+      }
       return;
     }
     if (phase !== "recalculating" && phase !== "publishing") {
