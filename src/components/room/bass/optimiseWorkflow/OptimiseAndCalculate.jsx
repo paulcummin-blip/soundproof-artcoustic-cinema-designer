@@ -1653,9 +1653,14 @@ export default function OptimiseAndCalculate({
   }, [v2State, isBusy, isComplete]);
 
   useEffect(() => {
-    if (isError || isTimedOut) reportClientFailure({code:'ADI_OPTIMISATION_FAILED',operation:'adi-optimisation',
-      projectId,versionId,detail:workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.')});
-  }, [isError,isTimedOut,projectId,versionId,workflowState?.error]);
+    if (!isError && !isTimedOut) return;
+    const verificationUnavailable = workflowState?.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_VERIFICATION_UNAVAILABLE;
+    reportClientFailure({
+      code: verificationUnavailable ? 'ADI_PLAN_VERIFICATION_UNAVAILABLE' : 'ADI_OPTIMISATION_FAILED',
+      operation: verificationUnavailable ? 'adi-plan-verification' : 'adi-optimisation',
+      projectId, versionId, detail: workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.'),
+    });
+  }, [isError, isTimedOut, projectId, versionId, workflowState?.error, workflowState?.failureKind]);
 
   return (
     <div className="space-y-3">
