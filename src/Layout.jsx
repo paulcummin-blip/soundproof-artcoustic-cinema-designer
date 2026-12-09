@@ -62,6 +62,7 @@ import { hasCapability, isStrictMasterAdmin, isRicherSoundsAdmin } from "@/lib/a
 import { useEducationNewContent } from "@/components/education/useEducationNewContent";
 import InstallSoundProofDialog from "@/components/install/InstallSoundProofDialog";
 import ShareNotificationSettings from "@/components/account/ShareNotificationSettings";
+import { loadUserDefaultMeasurementUnit } from "@/components/state/measurementPreferenceStore";
 import { isPilotRecipient } from "@/components/state/sharedProjectStore";
 import { requestDealerNavigationUrl } from "@/components/projects/dealerNavigationRequest";
 
@@ -125,6 +126,10 @@ export default function Layout({ children, currentPageName }) {
   // is the user's own; an email is never displayed as a person's name.
   const userFullName = user?.display_name || user?.full_name || null;
   const isAccountAdmin = user?.access_context?.isAccountAdmin === true;
+  // The user's default measurement unit (for new projects) is read from their profile.
+  React.useEffect(() => {
+    if (user?.id) loadUserDefaultMeasurementUnit();
+  }, [user?.id]);
   const [installDialogOpen, setInstallDialogOpen] = React.useState(false);
   const [isStandaloneApp, setIsStandaloneApp] = React.useState(false);
   React.useEffect(() => {

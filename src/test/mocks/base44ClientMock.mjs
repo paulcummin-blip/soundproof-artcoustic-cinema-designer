@@ -8,6 +8,9 @@ const functionInvocations = [];
 const versionUpdates = [];
 const versionListCalls = [];
 
+const userUpdates = [];
+const profile = { default_measurement_unit: undefined };
+
 const base44 = {
   functions: {
     invoke: async (name, payload) => {
@@ -37,8 +40,13 @@ const base44 = {
     },
   },
   auth: {
-    me: async () => ({ id: 'test-user', email: 'test@test', role: 'admin' }),
+    me: async () => ({ id: 'test-user', email: 'test@test', role: 'admin', ...profile }),
+    updateMe: async (data) => {
+      userUpdates.push(data);
+      Object.assign(profile, data);
+      return { id: 'test-user', ...profile };
+    },
   },
 };
 
-export { base44, functionInvocations, versionUpdates, versionListCalls };
+export { userUpdates, profile, base44, functionInvocations, versionUpdates, versionListCalls };

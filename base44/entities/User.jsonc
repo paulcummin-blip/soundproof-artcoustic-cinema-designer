@@ -213,6 +213,16 @@
       "default": null,
       "description": "Per-user last-visit timestamp for the Education Library. Set to now when the user opens the Education page (markEducationVisited via base44.auth.updateMe). The sidebar compares this against the maximum EducationDocument.new_content_at among published documents to show the 'New' badge. Per-user, never associated with the dealer account or local browser storage; survives logout, reload and device switches. Never alters Education documents."
     },
+    "default_measurement_unit": {
+      "type": "string",
+      "enum": [
+        "mm",
+        "cm",
+        "m"
+      ],
+      "nullable": true,
+      "description": "The user's most recent explicit measurement-unit selection, used as the default for NEW projects only. Set via base44.auth.updateMe on a deliberate selection; never changed by opening or hydrating a project and never rewrites an existing project's own measurement_unit. Null or missing = metres. Presentation only."
+    },
     "share_push_notifications": {
       "type": "boolean",
       "nullable": true,

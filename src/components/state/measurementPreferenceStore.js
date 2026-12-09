@@ -8,7 +8,11 @@
 // - Written only by an explicit user selection, as a single-field Project update
 //   that is skipped when the value is unchanged.
 // - Projects with no saved value read as metres (legacy default).
-// - The most recent explicit selection seeds the next NEW project.
+// - The user's most recent explicit selection is their DEFAULT for NEW projects.
+//   It is kept on the user's own profile (`default_measurement_unit`, written with
+//   base44.auth.updateMe) so it follows them across sign-outs and devices. It is
+//   independent of every project's own saved unit: changing it never rewrites an
+//   existing project, and opening/hydrating a project never changes it.
 // - If the shared project cannot be written by this user (e.g. a controlled /
 //   shared project the user may not update directly), the choice is kept as a
 //   local display preference for that project only. No edit-authority path is
@@ -25,6 +29,8 @@ const LAST_USED_KEY = "soundproof.measurementUnit.lastUsed";
 const localKey = (projectId) => `soundproof.measurementUnit.project.${projectId}`;
 
 const byProject = new Map(); // projectId -> unit
+let userDefault; // undefined until the user's profile has been read
+let userChoseThisSession = false; // an explicit selection beats a late profile read
 const listeners = new Set();
 let version = 0;
 
@@ -46,10 +52,32 @@ export function getProjectMeasurementUnit(projectId) {
   return byProject.get(projectId) || DEFAULT_MEASUREMENT_UNIT;
 }
 
-/** Most recent explicit selection, used to seed NEW projects. */
+/**
+ * The user's default for NEW projects: their profile value once loaded (metres
+ * when they have none); until then the last value cached on this device.
+ */
 export function getLastUsedMeasurementUnit() {
+  if (userDefault !== undefined) return userDefault;
   const v = readLocal(LAST_USED_KEY);
   return isMeasurementUnit(v) ? v : DEFAULT_MEASUREMENT_UNIT;
+}
+
+/** Apply the user's saved default (from their profile). Never writes anything. */
+export function hydrateUserDefaultMeasurementUnit(saved) {
+  if (userChoseThisSession) return;
+  userDefault = isMeasurementUnit(saved) ? saved : DEFAULT_MEASUREMENT_UNIT;
+  writeLocal(LAST_USED_KEY, userDefault);
+}
+
+/** Read the signed-in user's profile and apply their saved default. */
+export async function loadUserDefaultMeasurementUnit() {
+  userChoseThisSession = false;
+  userDefault = undefined;
+  try {
+    const { base44 } = await import("@/api/base44Client");
+    const me = await base44.auth.me();
+    hydrateUserDefaultMeasurementUnit(me?.default_measurement_unit);
+  } catch { /* profile unavailable: the device cache / metres still apply */ }
 }
 
 /**
@@ -80,7 +108,7 @@ export function hydrateProjectMeasurementUnit(projectId, savedValue) {
 export async function setProjectMeasurementUnit(projectId, unit) {
   if (!projectId || !isMeasurementUnit(unit)) return { saved: false };
   const previous = getProjectMeasurementUnit(projectId);
-  writeLocal(LAST_USED_KEY, unit);
+  rememberMeasurementUnitForNewProjects(unit); // explicit selection: update the user's default
   if (previous === unit) return { saved: true, unchanged: true };
   byProject.set(projectId, unit);
   emit();
@@ -98,9 +126,24 @@ export async function setProjectMeasurementUnit(projectId, unit) {
   }
 }
 
-/** Remember a selection made while creating a new project. */
-export function rememberMeasurementUnitForNewProjects(unit) {
-  if (isMeasurementUnit(unit)) writeLocal(LAST_USED_KEY, unit);
+/**
+ * Explicit selection by the user: make it their default for future new projects
+ * and save it to their profile when it differs from the current default.
+ */
+export async function rememberMeasurementUnitForNewProjects(unit) {
+  if (!isMeasurementUnit(unit)) return { saved: false };
+  userChoseThisSession = true;
+  const changed = userDefault === undefined || userDefault !== unit;
+  userDefault = unit;
+  writeLocal(LAST_USED_KEY, unit);
+  if (!changed) return { saved: true, unchanged: true };
+  try {
+    const { base44 } = await import("@/api/base44Client");
+    await base44.auth.updateMe({ default_measurement_unit: unit });
+    return { saved: true };
+  } catch {
+    return { saved: false }; // device cache still holds it; retried on the next selection
+  }
 }
 
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
