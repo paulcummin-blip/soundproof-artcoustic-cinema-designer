@@ -348,6 +348,13 @@ const EDITING_CREATION_ACTIONS = new Set(['acquire', 'renew', 'save']);
 export async function handlePilot(request, options) {
   const ctx = { stage: 'start' };
   const response = await handlePilotCore(request, options, ctx);
+  // A proven recovery of a pending write is reported to the optional callback, which
+  // marks the matching open incident as recovered. Routine successes are never reported.
+  if (typeof options?.onRecovery === 'function' && response.status === 200 && ctx.recovered === true) {
+    try {
+      Promise.resolve(options.onRecovery(buildPilotDiagnostic(ctx, 200, null))).catch(() => {});
+    } catch { /* diagnostics must never affect the response */ }
+  }
   if (typeof options?.diagnose === 'function' && response.status >= 400) {
     try {
       const data = await response.clone().json().catch(() => null);
@@ -376,6 +383,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     const session = await authenticate();
     if (!session) return reply(401, { error: 'SIGN_IN_REQUIRED' });
     ctx.account_id = session.account_id;
+    ctx.user_id = session.id;
 
     ctx.stage = 'request_validation';
     const body = await request.json().catch(() => null);
@@ -494,6 +502,9 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (!projectRow || !targetVersionId) return denied();
     const pair = { ...resolvedPair, versionId: targetVersionId };
     const scope = scopeFor(pair);
+    // Monitoring evidence only: the originating dealer account and version this request targets.
+    ctx.owner_account_id = pair.owner.account;
+    ctx.version_id = targetVersionId;
 
     ctx.stage = 'identity_check';
     const isOwnerAction = OWNER_ACTIONS.has(action);
@@ -805,6 +816,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           pending: null,
           holder: null,
         });
+        // Monitoring evidence only: an uncertain authoritative write was proven and released.
+        if (cleared) ctx.recovered = true;
         return cleared ? reply(200, { recovered: true }) : reply(409, { error: 'RECOVERY_CONFLICT' });
       }
 

@@ -141,6 +141,11 @@ export default async function(req) {
           error_code: body.error_code || 'UNKNOWN',
           diagnostic_summary: body.diagnostic_summary || null,
           incident_reference: body.incident_reference || null,
+          // Verified identity comes from the session; the kind and stage are validated against fixed lists.
+          document: {
+            kind: body.document_kind, stage: body.failure_stage, permissionRefused: body.permission_refused === true,
+            actingAccountId: user.account_id || null, actingUserId: user.id,
+          },
         }));
 
       case 'cancel':
@@ -156,4 +161,3 @@ export default async function(req) {
     return Response.json({ recorded: false, error: error?.message || 'Monitoring failed', fail_open: true, ...(reportRegistration?{registration_outcome:registrationWriteAttempted?'unknown':'not_started'}:{}) });
   }
 }
-

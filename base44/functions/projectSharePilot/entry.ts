@@ -8,6 +8,8 @@ import { recordNotificationFailure } from '../../shared/shareNotification/record
 
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
 import { createDiagnosticThrottle } from '../../shared/sharePilotDiagnostics.js';
+import { actorEvidence, classifyShareFailure } from '../../shared/systemHealth/collaborationFailurePolicy.js';
+import { recordCollaborationIncident, recordCollaborationRecovery } from '../../shared/systemHealth/collaborationIncident.js';
 
 const diagnosticThrottle = createDiagnosticThrottle();
 
@@ -51,25 +53,50 @@ export default async function (request: Request) {
       return;
     }
     if (!diagnosticThrottle(`${d.action}|${d.stage}|${d.http_status}|${d.error_code}|${d.upstream_kind}|${d.upstream_status}|${d.account_id}|${d.project_id}`)) return;
+    // The originating dealer (project owner) is the affected account; the acting
+    // account and user are evidence. Anything not yet verified is recorded as Unknown.
+    const actor = actorEvidence({ originatingAccountId: d.owner_account_id, actingAccountId: d.account_id, actingUserId: d.acting_user_id });
+    const classification = classifyShareFailure(d);
+    if (classification.genuine) {
+      // A genuine service or persistence failure. Severity decides whether the existing
+      // pipeline alerts; expected refusals and contention never reach this branch.
+      waitUntil(recordCollaborationIncident(client, {
+        classification, component: 'share_pilot', operation: `projectSharePilot:${d.action}`,
+        actor, projectId: d.project_id, versionId: d.version_id, stage: d.stage,
+        operationId: d.correlation_id, httpStatus: d.http_status,
+        groupingScope: `share_pilot:${d.action}:${d.stage}`, detail: d.summary,
+      }).catch(() => {}));
+      return;
+    }
     waitUntil(recordSystemIncident(client, {
       component: 'share_pilot',
       operation: `projectSharePilot:${d.action}`,
       error_code: d.error_code,
       severity: 'low',
-      account_id: d.account_id,
+      account_id: actor.affectedAccountId,
       project_id: d.project_id,
+      version_id: d.version_id,
       http_status: d.http_status,
       operation_id: d.correlation_id,
       stage_failed: d.stage,
       grouping_scope: `share_pilot:${d.action}:${d.stage}`,
-      diagnostic_summary: d.summary,
+      diagnostic_summary: `${d.summary} ${actor.summary}`.slice(0, 900),
       error_detail: d.summary,
+    }).catch(() => {}));
+  };
+  // A pending authoritative write was proven and released: mark its open incident recovered.
+  const onRecovery = (d) => {
+    const actor = actorEvidence({ originatingAccountId: d.owner_account_id, actingAccountId: d.account_id, actingUserId: d.acting_user_id });
+    waitUntil(recordCollaborationRecovery(client, {
+      component: 'share_pilot', operation: 'projectSharePilot:recover', actor,
+      summary: 'The pending authoritative write was proven from stored records and released by recovery.',
     }).catch(() => {}));
   };
   return handlePilot(request, {
     enabled: pilotConfiguration.status === 'enabled',
     pilotConfiguration,
     diagnose,
+    onRecovery,
     sharedEditingEnabled,
     controlledSaveCutoverEnabled,
     authenticate: () => client.auth.me(),

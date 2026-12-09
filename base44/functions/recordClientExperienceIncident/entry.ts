@@ -5,6 +5,8 @@ import {loadOwnedProject, loadOwnedProjectVersion} from '../../shared/publishedE
 import {recordSystemIncident} from '../../shared/systemHealth/incidentRecorder.js';
 import {clientFailureSeverity} from '../../shared/systemHealth/operationMonitor.js';
 import {CLIENT_FAILURES, safeDiagnostic, safeRoute} from '../../shared/systemHealth/clientIncidentPolicy.js';
+import {authoriseSharedEngineeringRead} from '../../shared/sharedProjectAuthority.js';
+import {DOCUMENT_STAGE_FOR_CODE, recordClientDocumentFailure} from '../../shared/systemHealth/documentClientIncident.js';
 
 export default async function(req) {
  try {
@@ -27,7 +29,12 @@ export default async function(req) {
     versionId ||= owned.project.active_version_id || null;
    } catch(error) {
     if(error.code==='FORBIDDEN') {
-     const collaborativeAccount = ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED', 'ADI_OPTIMISATION_FAILED'].includes(code)
+     // An authorised collaborator on a stored project share is verified from the grant itself, so a
+     // document failure on any shared project (not only the pilot project) names its originating dealer.
+     const sharedDocumentProject = DOCUMENT_STAGE_FOR_CODE[code] && versionId
+      ? await authoriseSharedEngineeringRead(base44.asServiceRole.entities,user,projectId,versionId).catch(()=>null) : null;
+     const collaborativeAccount = sharedDocumentProject ? sharedDocumentProject.project.account_id
+      : ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED', 'ADI_OPTIMISATION_FAILED', ...Object.keys(DOCUMENT_STAGE_FOR_CODE)].includes(code)
       ? await collaborativeTelemetryAccount(base44.asServiceRole.entities,user,projectId,versionId) : null;
      if(!collaborativeAccount) return Response.json({error:'FORBIDDEN'},{status:403});
      accountId=collaborativeAccount;
@@ -50,6 +57,15 @@ export default async function(req) {
   const stack=safeDiagnostic(body.component_stack,1800);
   const testRunId=user.role==='admin' && /^ux-test-[a-zA-Z0-9-]{5,80}$/.test(String(body.test_run_id||'')) ? body.test_run_id : null;
   const httpStatus=Number(body.http_status)||null;
+  if(DOCUMENT_STAGE_FOR_CODE[code] && !testRunId) {
+   // Document issuance failures use the verified collaboration policy: the originating dealer
+   // account and the acting account are recorded separately, and a stored document is never reported.
+   const documentResult=await recordClientDocumentFailure(base44,user,{
+    code,body,projectId,versionId,originatingAccountId:accountId,
+    environment:body.runtime_environment==='preview'?'preview':'production',detail:detail,
+   });
+   return Response.json(documentResult);
+  }
   const result=await recordSystemIncident(base44,{
    runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':clientFailureSeverity(operation,code),
    operation_id:authenticationFailure?safeAuthCorrelation(body.correlation_id):null,

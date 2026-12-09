@@ -142,7 +142,13 @@ export function buildPilotDiagnostic(ctx, status, error) {
     upstream_kind: upstream.upstream_kind ?? null,
     correlation_id: safeId(ctx?.correlation_id),
     project_id: safeId(ctx?.project_id),
+    // account_id is the ACTING account (the authenticated session). The originating
+    // dealer is only known once the project pair is resolved; otherwise it stays null.
     account_id: safeId(ctx?.account_id),
+    owner_account_id: safeId(ctx?.owner_account_id),
+    acting_user_id: safeId(ctx?.user_id),
+    version_id: safeId(ctx?.version_id),
+    dependency,
     summary: parts.join('; ').slice(0, 500),
   };
 }

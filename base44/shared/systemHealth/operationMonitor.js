@@ -1,4 +1,5 @@
 import {recordSystemIncident} from "./incidentRecorder.js";
+import {reportDocumentOperationFailure} from "./documentFailureIncident.js";
 /**
  * operationMonitor.js (shared)
  * ----------------------------
@@ -207,6 +208,9 @@ export async function failOperation(serviceClient, {
   incident_reference = null,
   data_committed = null,
   data_integrity_summary = null,
+  // Verified caller evidence for document issuance failures: { kind, stage, permissionRefused,
+  // actingAccountId, actingUserId }. Optional; the failing stage is otherwise read from the receipts.
+  document = null,
 }) {
   try {
     const existing = await serviceClient.asServiceRole.entities.MonitoredOperation.filter(
@@ -216,7 +220,23 @@ export async function failOperation(serviceClient, {
     const record = extractRecord(existing);
     if (!record) return { recorded: false, error: 'Operation not found' };
 
-    if (!incident_reference) {
+    let documentHandled = false;
+    if (!incident_reference && record.operation_type === OPERATION_TYPE.REPORT_EXPORT) {
+      const outcome = await reportDocumentOperationFailure(serviceClient, record, { errorCode: error_code, summary: diagnostic_summary, document: document || {} });
+      if (outcome.issued) {
+        // File and Library record are both stored: the document is issued and retrievable.
+        // A late or repeated failure signal must neither alert nor overwrite that outcome.
+        await serviceClient.asServiceRole.entities.MonitoredOperation.update(record.id, {
+          state: 'completed', current_stage: 'completed', completed_at: new Date().toISOString(), data_committed: true,
+        });
+        return { recorded: true, operation_id, suppressed: 'already_issued' };
+      }
+      incident_reference = outcome.reference;
+      documentHandled = true;
+      if (data_committed === null) data_committed = outcome.classification.data_committed;
+    }
+
+    if (!incident_reference && !documentHandled) {
       const incident = await recordSystemIncident(serviceClient, {
         component:'operation_monitoring',operation:record.operation_type,error_code:error_code || 'UNEXPECTED_ERROR',
         severity:stallSeverity(record.operation_type, operationInitialStage(record)) === 'low' ? 'low' : 'high',

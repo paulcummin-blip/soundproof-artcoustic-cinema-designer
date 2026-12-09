@@ -99,6 +99,9 @@ export async function performSharedEngineeringOperation(entities, args) {
 
 async function performEngineeringOperation(entities, {
   session, body, sharedEditingEnabled, sharePilotEnabled = true, sharePilotUnavailable = false, ownerAccountId, isMasterAdmin = false, storage = null,
+  // Optional System Health reporter for failed and recovered controlled writes. It receives
+  // verified evidence only and can never change the write or its response.
+  onIncident = null,
 }) {
   const name = str(body?.entity);
   const spec = SHARED_ENGINEERING_ENTITIES[name];
@@ -350,6 +353,11 @@ async function performEngineeringOperation(entities, {
   }
   const actor = session.id;
   const control = { editSession: body?.editing_session, fence: body?.editing_fence };
+  // The originating dealer owns the project (scope.accountId, stored); the acting account and
+  // user come from the verified session. A collaborator's write therefore reports both.
+  const report = typeof onIncident === 'function'
+    ? (event) => { try { onIncident({ ...event, projectId, versionId, originatingAccountId: scope.accountId || null, actingAccountId: session?.account_id || null, actingUserId: session?.id || null }); } catch { /* reporting only */ } }
+    : null;
 
   // STEP-3: a replaceable placement-cache write is one conditional write. A controlled
   // project additionally needs the current session + fence + live lease (so a stale or
@@ -375,7 +383,7 @@ async function performEngineeringOperation(entities, {
       // A refusal that is certain not to have committed is a clear error; anything else
       // is uncertain, and the replaceable cache is simply rebuilt.
       const refused = definitiveNotCommitted(error);
-      const recorder = createCachePhaseRecorder(entities, { accountId: scope.accountId, projectId, versionId, cacheEntity: name, op, digest: write.digest, operationId: newSaveId() });
+      const recorder = createCachePhaseRecorder(entities, { accountId: scope.accountId, projectId, versionId, cacheEntity: name, op, digest: write.digest, operationId: newSaveId(), report, replaceable: true });
       recorder.phase('write_rejected');
       await recorder.close('failed', { errorCode: refused || 'WRITE_UNCERTAIN', committed: refused ? false : null, upstream: upstreamFailure(error) });
       if (!refused) return fail(409, 'WRITE_UNCERTAIN');
@@ -395,7 +403,7 @@ async function performEngineeringOperation(entities, {
     return fail(['IN_USE', 'RECOVERY_REQUIRED', 'EDITING_CONFLICT'].includes(code) ? 409 : 403, code);
   }
 
-  const recorder = createCachePhaseRecorder(entities, { ...diag, operationId: admission.saveId });
+  const recorder = createCachePhaseRecorder(entities, { ...diag, operationId: admission.saveId, report, replaceable: false });
   recorder.phase('admitted');
   await recorder.open();
 
@@ -404,7 +412,7 @@ async function performEngineeringOperation(entities, {
   if (admission.resumed) {
     const prior = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, onPhase: (p) => recorder.phase(p) });
     if (prior.status !== 'unverified') {
-      await recorder.close(prior.status === 'settled' ? 'completed' : 'failed', { committed: true, errorCode: prior.status === 'settled' ? null : 'SETTLEMENT_UNCERTAIN' });
+      await recorder.close(prior.status === 'settled' ? 'completed' : 'failed', { committed: true, errorCode: prior.status === 'settled' ? null : 'SETTLEMENT_UNCERTAIN', recovered: prior.status === 'settled' });
       return { status: 200, body: { resumed: true, editing_settled: prior.status === 'settled' } };
     }
   }

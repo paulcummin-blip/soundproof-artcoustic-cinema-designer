@@ -183,6 +183,9 @@ async function recordIncidentOccurrence(serviceClient, details) {
     data_committed = null,
     data_integrity_summary = null,
     grouping_scope = null, frontend_build_id = null,
+    // A new occurrence after a recorded recovery means the recovery no longer
+    // describes the current state of the group. Only collaboration reporting sets it.
+    recovery_reset = false,
   } = details;
 
   const now = new Date();
@@ -321,7 +324,7 @@ async function recordIncidentOccurrence(serviceClient, details) {
     // 5a. Existing group: atomically increment count and update last_detected_at.
     await serviceClient.asServiceRole.entities.SystemHealthIncident.updateMany(
       { id: group.id },
-      { $inc: { occurrence_count: 1 }, $set: { last_detected_at: nowIso } },
+      { $inc: { occurrence_count: 1 }, $set: { last_detected_at: nowIso, ...(recovery_reset && group.recovery_successful === true ? { recovery_successful: false, recovery_summary: null } : {}) } },
     );
     // Track affected production accounts (idempotent).
     if (env === 'production' && account_id) {
@@ -490,10 +493,19 @@ export async function recordSystemIncident(serviceClient, details) {
     version_id = null, page_path = null,
     error_detail = null, component_stack = null,
     runtime_environment = null, http_status = null, frontend_build_id = null,
+    recovery_reset = false,
   } = details;
 
-  const { cause_classification, cause_summary } = classifyCause(error_code, component);
-  const { user_blocked, workaround_available } = determineUserImpact(test_run_id ? 'CONTROLLED_ALERT_TEST' : error_code, component);
+  const derivedCause = classifyCause(error_code, component);
+  const derivedImpact = determineUserImpact(test_run_id ? 'CONTROLLED_ALERT_TEST' : error_code, component);
+  // Collaboration reporting supplies its own verified impact and cause. Anything it
+  // leaves undefined keeps the existing error-code derivation; an explicit null is
+  // kept and is reported as Unknown.
+  const pick = (explicit, derived) => (explicit !== undefined ? explicit : derived);
+  const cause_classification = pick(details.cause_classification, derivedCause.cause_classification);
+  const cause_summary = pick(details.cause_summary, derivedCause.cause_summary);
+  const user_blocked = pick(details.user_blocked, derivedImpact.user_blocked);
+  const workaround_available = pick(details.workaround_available, derivedImpact.workaround_available);
 
   return recordIncidentOccurrence(serviceClient, {
     component, operation, error_code, severity,
@@ -508,8 +520,40 @@ export async function recordSystemIncident(serviceClient, details) {
     operation_started_at, operation_last_progress_at,
     stage_failed, stage_timeline,
     data_committed, data_integrity_summary,
-    grouping_scope, frontend_build_id,
+    grouping_scope, frontend_build_id, recovery_reset,
   });
+}
+
+/**
+ * Record that a previously reported failure has since been recovered. Marks the
+ * matching OPEN notification group only (same mechanism, environment and account
+ * scope the failure was grouped under). It never creates an incident, never sends
+ * a notification and never resolves the group: the underlying defect stays open
+ * for investigation. Routine recoveries with no open incident record nothing.
+ * Fail-open.
+ */
+export async function recordIncidentRecovery(serviceClient, {
+  component = 'operation_monitoring', operation = 'unknown', error_code = 'UNKNOWN',
+  account_id = null, runtime_environment = 'production', http_status = null, summary = '',
+}) {
+  try {
+    const env = runtime_environment === 'preview' ? 'preview' : 'production';
+    const mechanism = normalizeFailureMechanism({ error_code, http_status, component, operation });
+    const key = computeNotificationGroupKey({ failure_mechanism: mechanism, runtime_environment: env, account_id: account_id || 'internal' });
+    const open = await serviceClient.asServiceRole.entities.SystemHealthIncident.filter(
+      { notification_group_key: key, incident_status: { $in: ['open', 'investigating'] } },
+      { sort: '-last_detected_at', limit: 1 },
+    );
+    const group = firstRow(open);
+    if (!group) return { recorded: false, reason: 'no_open_incident' };
+    await serviceClient.asServiceRole.entities.SystemHealthIncident.updateMany(
+      { id: group.id },
+      { $set: { recovery_attempted: true, recovery_successful: true, recovery_summary: String(summary || 'Recovered.').slice(0, 300) } },
+    );
+    return { recorded: true, reference: group.incident_reference, incident_id: group.id };
+  } catch {
+    return { recorded: false, fail_open: true };
+  }
 }
 
 export { resolveIncidentIdentity } from './incidentIdentityResolver.js';

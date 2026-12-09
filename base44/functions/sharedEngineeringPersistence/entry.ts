@@ -3,6 +3,8 @@ import { assertCapability, resolveAccountAccess } from '../../shared/accountAcce
 import { readSharePilotConfiguration } from '../../shared/pilotShareFlag.js';
 import { parseEditingFlag } from '../../shared/sharedEngineeringPublication.js';
 import { performSharedEngineeringOperation } from '../../shared/sharedEngineeringPersistence.js';
+import { createEngineeringIncidentReporter } from '../../shared/systemHealth/engineeringIncidentReporter.js';
+import { waitUntil } from 'base44:runtime';
 
 /**
  * sharedEngineeringPersistence
@@ -54,6 +56,7 @@ export default async function(req) {
       session: sessionUser,
       body,
       storage,
+      onIncident: createEngineeringIncidentReporter(base44, { defer: (promise) => waitUntil(promise) }),
       sharedEditingEnabled: parseEditingFlag(Deno.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')),
       sharePilotEnabled: sharePilot.status === 'enabled',
       sharePilotUnavailable: sharePilot.status === 'unavailable',

@@ -21,6 +21,10 @@ export const CLIENT_FAILURES = Object.freeze({
  ADI_OPTIMISATION_FAILED: 'The ADI optimisation failed or timed out.',
  REPORT_SAVED_EVIDENCE_REJECTED: 'A report rejected previously saved engineering evidence.',
  REPORT_EVIDENCE_READ_FAILED: 'Saved report evidence could not be read.',
+ DOCUMENT_GENERATION_FAILED: 'An issued document could not be generated.',
+ DOCUMENT_UPLOAD_FAILED: 'An issued document could not be uploaded to private storage.',
+ DOCUMENT_STORAGE_UNCERTAIN: 'Storage of an issued document could not be confirmed.',
+ LIBRARY_REGISTRATION_FAILED: 'An issued document was stored but its Project Library record was not created.',
 });
 export function safeDiagnostic(value, max = 700) {
  return String(value ?? '').slice(0,4000)

@@ -54,6 +54,7 @@ export function reportClientFailure({code,operation='application',error,detail,s
    const current={...getExperienceContext(),...scope};
    const status=extractHttpStatus(error,detail,http_status);
    const payload={runtime_environment:browser() && /preview|sandbox|localhost/.test(location.hostname)?"preview":"deployed",error_code:code,operation,report_type:scope.reportType || null,test_run_id:scope.testRunId || null,project_id:current.projectId||null,version_id:current.versionId||null,
+    document_kind:scope.documentKind || null,operation_id:scope.documentOperationId || null,asset_record_created:scope.assetRecordCreated === true,classification:scope.failureClassification || null,
     correlation_id: /^[a-zA-Z0-9-]{8,100}$/.test(String(scope.correlationId || '')) ? scope.correlationId : null,
     page_path:safeRoute(current.pagePath || (browser()?location.pathname:'/')),
     error_detail:safeDiagnostic(detail || error?.message || error?.name || ''),
