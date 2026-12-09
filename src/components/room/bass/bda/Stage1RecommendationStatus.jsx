@@ -1,20 +1,21 @@
 // Stage1RecommendationStatus.jsx
 // ADI-03: recommendation status for one Stage 1 card: a single quiet label.
-// Provisional Artcoustic recommendation criteria, model-independent; never
-// presented as RP22 grades. The reasons and ranking text live in the shared
-// detailed analysis, and the comparison table shows the figures.
-// Tiers: Recommended (every arrangement that qualifies; none is ranked above
-// another), Best Available (highest acoustic rank when the criteria are NOT
-// met), Less Suitable and Unable to Assess. Subwoofer quantity never influences
-// a tier.
+// The label is one of four descriptive states derived from the existing
+// evidence (stage1PresentationState): Recommended, Recommended for primary
+// seating, Further optimisation required, Unable to assess. They describe the
+// evidence; they are not RP22 grades and change no qualification. Provisional
+// Artcoustic criteria, model-independent. The reasons and ranking text live in
+// the shared detailed analysis, and the comparison table shows the figures.
+// Subwoofer quantity never influences a state.
 
 import React from "react";
+import { presentationStateOfRecommendation, PRESENTATION_LABEL } from "./stage1PresentationState";
 
-const TIER_STYLES = {
-  recommended: { label: "Recommended", cls: "text-[#3F6B52]" },
-  best_available: { label: "Best Available", cls: "text-[#9A6A1F]" },
-  less_suitable: { label: "Less Suitable", cls: "text-[#6B6459]" },
-  unable: { label: "Unable to Assess", cls: "text-[#9A6A1F]" },
+const STATE_CLASS = {
+  recommended: "text-[#3F6B52]",
+  primary: "text-[#3F6B52]",
+  optimise: "text-[#8C6D2F]",
+  unable: "text-[#8C6D2F]",
 };
 
 function tierOf(recommendation) {
@@ -26,11 +27,15 @@ function tierOf(recommendation) {
 
 export default function Stage1RecommendationStatus({ recommendation }) {
   if (!recommendation) return null;
-  const tier = tierOf(recommendation);
-  const style = TIER_STYLES[tier] || TIER_STYLES.unable;
+  const state = presentationStateOfRecommendation(recommendation);
   return (
-    <div className="mt-1 min-h-[20px] text-[12px] font-medium" data-recommendation-status={recommendation.status} data-recommendation-tier={tier}>
-      <span className={style.cls}>{style.label}</span>
+    <div
+      className="mt-1 min-h-[20px] text-[12px] font-medium"
+      data-recommendation-status={recommendation.status}
+      data-recommendation-tier={tierOf(recommendation)}
+      data-recommendation-state={state}
+    >
+      <span className={STATE_CLASS[state]}>{PRESENTATION_LABEL[state]}</span>
     </div>
   );
 }

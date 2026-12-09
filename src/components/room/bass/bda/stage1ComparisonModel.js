@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { buildEvidenceRows, roundDb } from "./stage1QualificationDisplay";
+import { presentationStateOf } from "./stage1PresentationState";
 
 export const COMPARISON_METRICS = [
   { id: "rsp", label: "Reference position response", sub: "RSP deviation from target", short: "reference position response" },
@@ -33,11 +34,11 @@ export function metricWholeDb(recommendation, id) {
   return roundDb(rawValue(recommendation, id));
 }
 
+// qualifies = every criterion met; primary = RSP and Primary met, Secondary still
+// to optimise; optimise = RSP or Primary not met; unable = insufficient evidence.
 function stateOf(option) {
-  const status = option?.ready ? option.recommendation?.status : "unable";
-  if (status === "recommended") return "qualifies";
-  if (status === "not_recommended") return "optimise";
-  return "unable";
+  const state = presentationStateOf(option);
+  return state === "recommended" ? "qualifies" : state;
 }
 
 // A short note beside an affected figure. Rounding and RP22 grading are kept
@@ -82,6 +83,8 @@ export function buildComparisonModel(options, seatingPositions = []) {
     const best = comparable.length >= 2 ? Math.min(...comparable) : null;
     return {
       ...metric,
+      // RSP and Primary carry the strongest emphasis; Secondary is supporting.
+      emphasis: metric.id === "secondary" ? "supporting" : "primary",
       cells: columns.map((c, i) => {
         const row = c.rows.find((r) => r.id === metric.id);
         return {

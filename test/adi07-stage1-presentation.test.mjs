@@ -11,6 +11,8 @@ import { buildRecommendationVerdict, markAcousticRanking } from "@/components/ro
 import { buildComparisonModel } from "@/components/room/bass/bda/stage1ComparisonModel";
 import { buildAssessmentSummary } from "@/components/room/bass/bda/stage1AssessmentSummary";
 import Cards from "@/components/room/bass/bda/Stage1LayoutCards";
+import { presentationStateOf, PRESENTATION_LABEL } from "@/components/room/bass/bda/stage1PresentationState";
+import { buildSecondaryRoomGuidance } from "@/components/room/bass/bda/stage1RoomGuidance";
 
 const qual = (p19, primary, secondary, failures = []) => ({
   version: QUALIFICATION_CRITERIA_VERSION, key: "k", status: failures.length ? "does_not_qualify" : "qualifies",
@@ -40,8 +42,14 @@ const someQualify = () => set(
   option(2, qual(3.2, 3.1, 4.2), "recommended"),
   option(4, qual(2.1, 2.2, 3.1), "recommended"),
 );
+// RSP and Primary are met everywhere; only Secondary seating needs optimisation.
+const primaryOnly = () => set(
+  option(1, qual(3.2, 3.1, 8.7, fail("P20", "secondary", 8.7, 100)), "not_recommended"),
+  option(2, qual(2.4, 2.6, 7.1, fail("P20", "secondary", 7.1, 95)), "not_recommended"),
+  option(4, qual(2.1, 2.2, 7.9, fail("P20", "secondary", 7.9, 98)), "not_recommended"),
+);
 const noneQualify = () => set(
-  option(1, qual(5.4, 5.2, 8.7, fail("P20", "secondary", 8.7, 90)), "not_recommended"),
+  option(1, qual(5.4, 7.0, 8.7, [...fail("P20", "primary", 7.0, 80), ...fail("P20", "secondary", 8.7, 90)]), "not_recommended"),
   option(2, qual(3.2, 7.4, 4.2, fail("P20", "primary", 7.4, 62)), "not_recommended"),
   option(4, qual(2.1, 8.2, 3.1, fail("P20", "primary", 8.2, 60)), "not_recommended"),
 );
@@ -99,8 +107,79 @@ test("all arrangements qualify: all suitable, meaningful acoustic differences id
 
 test("some qualify: the specific limitation of the others is explained", () => {
   const text = buildAssessmentSummary(someQualify(), []).join(" ");
-  assert.match(text, /^The 2-sub and 4-sub arrangements qualify\./);
-  assert.match(text, /The 1-sub arrangement does not yet qualify: secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB\./);
+  assert.match(text, /^The 2-sub and 4-sub arrangements qualify across the whole listening area\./);
+  assert.match(text, /The 1-sub arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation \(secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB\)\./);
+});
+
+const states = (options) => options.map((o) => presentationStateOf(o));
+
+test("four descriptive states are derived from the existing evidence; the verdict is untouched", () => {
+  assert.deepEqual(states(someQualify()), ["primary", "recommended", "recommended"]);
+  assert.deepEqual(states(noneQualify()), ["optimise", "optimise", "optimise"]);
+  const unable = { quantity: 2, ready: true, recommendation: { status: "unable", evidence: null, reasons: ["x"] } };
+  assert.equal(presentationStateOf(unable), "unable");
+  assert.equal(presentationStateOf({ ...unable, ready: false }), "unable");
+  assert.deepEqual(PRESENTATION_LABEL, {
+    recommended: "Recommended",
+    primary: "Recommended for primary seating",
+    optimise: "Further optimisation required",
+    unable: "Unable to assess",
+  });
+  // A primary-only arrangement is still Not Recommended in the verdict: formal qualification is unchanged.
+  assert.equal(someQualify()[0].recommendation.status, "not_recommended");
+  // A Primary or RSP failure is never described as primary-recommended, even beside a Secondary failure.
+  const both = option(1, qual(3, 7.2, 8, [...fail("P20", "primary", 7.2, 60), ...fail("P20", "secondary", 8, 90)]), "not_recommended");
+  assert.equal(presentationStateOf(both), "optimise");
+  const rspFail = option(1, qual(7, 3, 3, fail("P19", "rsp", 7, 60)), "not_recommended");
+  assert.equal(presentationStateOf(rspFail), "optimise");
+});
+
+test("cards show the four labels and the table says full-area qualification is not met", () => {
+  const options = primaryOnly();
+  const view = Renderer.create(React.createElement(Cards, {
+    status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+    seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }, { id: "b", x: 2, y: 4.5, priority: "secondary" }],
+    rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
+  }));
+  const json = JSON.stringify(view.toJSON());
+  assert.ok(json.includes("Recommended for primary seating"));
+  assert.ok(json.includes("Qualifies for primary seating"));
+  assert.ok(json.includes("Secondary seating requires further optimisation"));
+  assert.ok(!json.includes("data-stage1-challenging-advisory"), "no challenging-room alarm when the primary area performs well");
+  view.unmount();
+});
+
+test("visual hierarchy: RSP and Primary are emphasised, Secondary supports, every figure and failure is kept", () => {
+  const model = buildComparisonModel(primaryOnly(), [{ priority: "secondary" }]);
+  assert.deepEqual(model.metrics.map((m) => [m.id, m.emphasis]), [["rsp", "primary"], ["primary", "primary"], ["secondary", "supporting"]]);
+  const sec = metric(model, "secondary").cells;
+  assert.deepEqual(sec.map((c) => c.valueText), ["±9 dB", "±7 dB", "±8 dB"]);
+  assert.deepEqual(sec.map((c) => c.status), ["fail", "fail", "fail"]);
+  // Strongest individual results are still highlighted per metric (ties equally), with no overall winner.
+  assert.deepEqual(strongest(metric(model, "rsp")), [false, true, true]);
+  assert.deepEqual(model.columns.map((c) => c.state), ["primary", "primary", "primary"]);
+});
+
+test("summary leads with the strengths, then the Secondary limitation, then room-specific guidance", () => {
+  const options = primaryOnly();
+  const text = buildAssessmentSummary(options, []).join(" ");
+  assert.doesNotMatch(text, /No arrangement meets/);
+  assert.match(text, /^The 1-sub, 2-sub and 4-sub arrangements perform well at the Reference Seating Position and across the Primary listening area, meeting the RSP and Primary criteria\./);
+  assert.match(text, /Full-area qualification is not yet met: secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB \(1-sub\); .*±7 dB at 100 Hz exceeds ±6 dB \(2-sub\); .*\(4-sub\)\./);
+  assert.ok(text.indexOf("perform well") < text.indexOf("Full-area qualification"));
+  assert.doesNotMatch(text, /best|winner|fewer|more subwoofers|cost|price|value/i);
+  // Existing room-specific guidance, drawn from the least-limited Secondary result.
+  const guidance = buildSecondaryRoomGuidance(options);
+  assert.match(guidance[0], /^In this room the remaining limit is set by a Secondary seat \(±7 dB at 95 Hz\)\./);
+  assert.match(guidance.join(" "), /Directions that may help: adjusting the affected seat positions, or treating the room\./);
+  assert.deepEqual(buildSecondaryRoomGuidance(someQualify()), [], "no guidance when an arrangement qualifies across the whole area");
+  assert.deepEqual(buildSecondaryRoomGuidance(noneQualify()), []);
+});
+
+test("a single primary-recommended arrangement is acknowledged with its own limitation", () => {
+  const text = buildAssessmentSummary(set(option(2, qual(3.2, 3.1, 8.7, fail("P20", "secondary", 8.7, 100)), "not_recommended")), []).join(" ");
+  assert.match(text, /^The 2-sub arrangement performs well at the Reference Seating Position and across the Primary listening area/);
+  assert.match(text, /Full-area qualification is not yet met: secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB\./);
 });
 
 test("none qualify: best available stated without implying success; constructive advisory still shown", () => {
@@ -108,6 +187,7 @@ test("none qualify: best available stated without implying success; constructive
   const text = buildAssessmentSummary(options, []).join(" ");
   assert.match(text, /^No arrangement meets the acoustic criteria\./);
   assert.match(text, /best available acoustic result is the 1-sub arrangement/);
+  assert.match(text, /limited by primary seating consistency ±7 dB at 70 Hz exceeds ±6 dB/);
   const view = Renderer.create(React.createElement(Cards, {
     status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
     seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],

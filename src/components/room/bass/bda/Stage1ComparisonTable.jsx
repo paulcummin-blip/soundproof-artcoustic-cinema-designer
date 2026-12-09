@@ -12,20 +12,29 @@ import { UNABLE_TEXT } from "./stage1QualificationDisplay";
 
 const GREEN = "text-[#3F6B52]";
 const AMBER = "text-[#9A6A1F]";
+// Supporting (Secondary) figures: quieter than the RSP and Primary figures.
+const QUIET = "text-[#6B6459]";
+const QUIET_AMBER = "text-[#8C6D2F]";
 const NEUTRAL = "text-[#1B1A1A]";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
 
+// "primary": RSP and Primary criteria met; full-area qualification is not yet met.
 const STATE_TEXT = {
   qualifies: { text: "Qualifies", cls: NEUTRAL },
+  primary: { text: "Qualifies for primary seating", sub: "Secondary seating requires further optimisation", cls: GREEN },
   optimise: { text: "Further optimisation required", cls: AMBER },
   unable: { text: UNABLE_TEXT, cls: AMBER },
 };
 
-function MetricCell({ cell }) {
+function MetricCell({ cell, supporting }) {
   const failed = cell.status === "fail";
   const unavailable = cell.status === "unable" || cell.status === "none";
-  const tone = failed ? AMBER : cell.strongest ? GREEN : NEUTRAL;
+  const failTone = supporting ? QUIET_AMBER : AMBER;
+  const tone = failed ? failTone : cell.strongest ? GREEN : supporting ? QUIET : NEUTRAL;
+  const weight = supporting
+    ? (cell.strongest ? "font-semibold" : "font-normal")
+    : (cell.strongest || failed ? "font-bold" : "font-normal");
   return (
     <td className="px-4 py-3 align-top" title={cell.title || undefined}
       data-comparison-state={cell.status} data-comparison-strongest={cell.strongest ? "true" : undefined}>
@@ -34,13 +43,13 @@ function MetricCell({ cell }) {
           {cell.status === "none" ? "No secondary seats" : UNABLE_TEXT}
         </span>
       ) : (
-        <span className={`text-[22px] leading-none ${tone} ${cell.strongest || failed ? "font-bold" : "font-normal"}`}
+        <span className={`${supporting ? "text-[15px]" : "text-[22px]"} leading-none ${tone} ${weight}`}
           style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           {cell.valueText}
         </span>
       )}
       {cell.note && (
-        <div className={`mt-1 text-[10px] leading-snug ${failed ? AMBER : "text-[#8A7B6A]"}`}>{cell.note}</div>
+        <div className={`mt-1 text-[10px] leading-snug ${failed ? failTone : "text-[#8A7B6A]"}`}>{cell.note}</div>
       )}
     </td>
   );
@@ -66,12 +75,12 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
         </thead>
         <tbody>
           {model.metrics.map((metric) => (
-            <tr key={metric.id} className="border-b border-[#EFEDE8]" data-comparison-row={metric.id}>
-              <th scope="row" className="px-4 py-3 align-top text-left font-normal">
-                <div className="text-[13px] text-[#1B1A1A]">{metric.label}</div>
+            <tr key={metric.id} className="border-b border-[#EFEDE8]" data-comparison-row={metric.id} data-comparison-emphasis={metric.emphasis}>
+              <th scope="row" className={`px-4 ${metric.emphasis === "supporting" ? "py-2" : "py-3"} align-top text-left font-normal`}>
+                <div className={metric.emphasis === "supporting" ? "text-[12px] text-[#6B6459]" : "text-[13px] font-medium text-[#1B1A1A]"}>{metric.label}</div>
                 <div className="text-[10px] text-[#8A7B6A]">{metric.sub}</div>
               </th>
-              {metric.cells.map((cell) => <MetricCell key={cell.columnKey} cell={cell} />)}
+              {metric.cells.map((cell) => <MetricCell key={cell.columnKey} cell={cell} supporting={metric.emphasis === "supporting"} />)}
             </tr>
           ))}
           <tr data-comparison-row="qualification">
@@ -84,6 +93,7 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
               return (
                 <td key={c.key} className={`px-4 py-3 align-top text-[13px] ${s.cls}`} data-qualification-state={c.state}>
                   {s.text}
+                  {s.sub && <div className={`mt-0.5 text-[10px] ${QUIET_AMBER}`}>{s.sub}</div>}
                 </td>
               );
             })}

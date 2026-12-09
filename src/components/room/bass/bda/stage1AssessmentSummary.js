@@ -37,13 +37,14 @@ function limitation(column, metrics) {
 
 // How the qualifying arrangements differ, metric by metric, at displayed
 // precision. Differences of 2 dB or more are named; otherwise they are small.
-function differenceSentences(model) {
+function differenceSentences(model, states = ["qualifies"], metricIds = null, scope = "") {
   const out = [];
   let anyDifference = false;
   for (const metric of model.metrics) {
+    if (metricIds && !metricIds.includes(metric.id)) continue;
     const pairs = metric.cells
       .map((cell, i) => ({ q: model.columns[i].quantity, db: cell.wholeDb, state: model.columns[i].state }))
-      .filter((p) => p.db !== null && p.state === "qualifies");
+      .filter((p) => p.db !== null && states.includes(p.state));
     if (pairs.length < 2) continue;
     const lo = Math.min(...pairs.map((p) => p.db));
     const hi = Math.max(...pairs.map((p) => p.db));
@@ -55,8 +56,8 @@ function differenceSentences(model) {
   }
   if (out.length) return out;
   return [anyDifference
-    ? "The differences between them are small, within 1 dB at the precision shown."
-    : "They are acoustically equivalent at the precision shown."];
+    ? `The differences between them${scope} are small, within 1 dB at the precision shown.`
+    : `They are acoustically equivalent${scope} at the precision shown.`];
 }
 
 /** @returns {string[]} concise sentences; empty when there is nothing to assess */
@@ -65,6 +66,7 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
   const cols = model.columns;
   if (!cols.length) return [];
   const qualifying = cols.filter((c) => c.state === "qualifies");
+  const primaryOnly = cols.filter((c) => c.state === "primary");
   const optimise = cols.filter((c) => c.state === "optimise");
   const unable = cols.filter((c) => c.state === "unable");
   const lines = [];
@@ -78,10 +80,26 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
   }
 
   if (qualifying.length) {
-    lines.push(`${sentence(theArrangements(qualifying.map((c) => c.quantity)))} ${qualifying.length > 1 ? "qualify" : "qualifies"}.`);
+    lines.push(`${sentence(theArrangements(qualifying.map((c) => c.quantity)))} ${qualifying.length > 1 ? "qualify" : "qualifies"} across the whole listening area.`);
+    for (const c of primaryOnly) {
+      lines.push(`The ${arrangement(c.quantity)} arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation (${limitation(c, model.metrics)}).`);
+    }
     for (const c of optimise) {
       const why = limitation(c, model.metrics);
       lines.push(`The ${arrangement(c.quantity)} arrangement does not yet qualify${why ? `: ${why}` : ""}.`);
+    }
+  } else if (primaryOnly.length) {
+    // Lead with the strengths: the Reference Seating Position and Primary area.
+    const names = theArrangements(primaryOnly.map((c) => c.quantity));
+    const several = primaryOnly.length > 1;
+    lines.push(`${sentence(names)} ${several ? "perform" : "performs"} well at the Reference Seating Position and across the Primary listening area, meeting the RSP and Primary criteria.`);
+    if (several) lines.push(...differenceSentences(model, ["primary"], ["rsp", "primary"], " at the RSP and Primary seats"));
+    // Then state the remaining limitation, accurately: full-area qualification is not yet met.
+    const limits = primaryOnly.map((c) => (several ? `${limitation(c, model.metrics)} (${arrangement(c.quantity)})` : limitation(c, model.metrics)));
+    lines.push(`Full-area qualification is not yet met: ${limits.join("; ")}.`);
+    for (const c of optimise) {
+      const why = limitation(c, model.metrics);
+      lines.push(`The ${arrangement(c.quantity)} arrangement does not yet meet the RSP or Primary criteria${why ? `: ${why}` : ""}.`);
     }
   } else if (optimise.length) {
     lines.push("No arrangement meets the acoustic criteria.");
@@ -98,7 +116,7 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
     lines.push("Acoustic evidence is not yet available for these arrangements.");
   }
 
-  if (unable.length && (qualifying.length || optimise.length)) {
+  if (unable.length && (qualifying.length || primaryOnly.length || optimise.length)) {
     lines.push(`Evidence for ${theArrangements(unable.map((c) => c.quantity))} is incomplete, so ${unable.length > 1 ? "they cannot" : "it cannot"} be assessed.`);
   }
   return lines;
