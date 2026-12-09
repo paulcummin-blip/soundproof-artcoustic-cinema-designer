@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import { LEVER_CLASS, LEVER, INTERVENTION_TYPE } from './recommendationTypes.js';
+import { activeLength, activeLengthMm } from '@/components/utils/activeLengthText';
 
 function classifyIntervention(winner) {
   if (!winner) return INTERVENTION_TYPE.CALIBRATION;
@@ -106,7 +107,7 @@ function describePositionAction(winner) {
   const parts = coords.map((c, i) => {
     const x = Number(c.x) || 0;
     const y = Number(c.y) || 0;
-    return `Sub ${i + 1} to (${x.toFixed(2)}, ${y.toFixed(2)}) m`;
+    return `Sub ${i + 1} to (${activeLength(x)}, ${activeLength(y)})`;
   });
 
   return `Move subwoofers — ${parts.join('; ')}.`;
@@ -116,7 +117,7 @@ function describeSeatingAction(winner) {
   const offsetMm = Number(winner?.seatingOffsetMm) || 0;
   if (offsetMm === 0) return 'Adjust seating positions.';
   const direction = offsetMm > 0 ? 'towards the screen' : 'away from the screen';
-  return `Move the seating ${(Math.abs(offsetMm) / 1000).toFixed(2)} m ${direction}.`;
+  return `Move the seating ${activeLengthMm(Math.abs(offsetMm))} ${direction}.`;
 }
 
 function describeCombinedAction(winner, currentResult) {

@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { WHY_LOST, INTERVENTION_TYPE } from './recommendationTypes.js';
+import { activeLengthMm } from '@/components/utils/activeLengthText';
 import { floorP19P20Deviation } from '@/components/utils/rp22/resolveRp22DesignValue';
 import { compareZeroFailFirst, countFailingSeats } from '@/components/room/bass/improveBassV2/zeroFailOptimiser.js';
 
@@ -109,7 +110,7 @@ function describeInstallationImpact(candidate) {
     case 'seating':
       const offsetMm = Math.abs(Number(candidate.seatingOffsetMm) || 0);
       return offsetMm > 0
-        ? `Seating relocation by ${(offsetMm / 1000).toFixed(2)} m required.`
+        ? `Seating relocation by ${activeLengthMm(Math.abs(offsetMm))} required.`
         : 'Seating relocation required.';
     case 'combined':
       return 'Combined calibration and physical changes required.';

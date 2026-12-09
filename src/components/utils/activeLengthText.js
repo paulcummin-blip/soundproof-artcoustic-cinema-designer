@@ -11,6 +11,7 @@ import { getActiveProjectId } from "@/components/state/project-session";
 import { getProjectMeasurementUnit } from "@/components/state/measurementPreferenceStore";
 import {
   formatLength,
+  formatLengthList,
   formatPreciseLength,
   localiseLengthText,
 } from "@/components/utils/measurementUnits";
@@ -28,6 +29,9 @@ export const activeLengthMm = (mm) => {
   const n = Number(mm);
   return Number.isFinite(n) ? formatPreciseLength(n / 1000, activeUnit()) : "";
 };
+
+/** metres[] -> "7.29 × 5.18 × 2.8 m" style dimension list at true 1 mm precision. */
+export const activeLengthList = (metresList) => formatLengthList(metresList, activeUnit());
 
 /** Re-express the distances inside a sentence in the active unit. */
 export const localiseActive = (text) => localiseLengthText(text, activeUnit());

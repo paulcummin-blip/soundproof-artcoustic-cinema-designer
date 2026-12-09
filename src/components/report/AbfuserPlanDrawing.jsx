@@ -44,6 +44,7 @@
  */
 
 import React from "react";
+import { activeLength } from "@/components/utils/activeLengthText";
 import RspReferenceMarker from "./client/RspReferenceMarker";
 import { REPORT_FONT_BODY as FONT_BODY } from "@/components/report/typography/reportTypography";
 
@@ -242,8 +243,8 @@ export default function AbfuserPlanDrawing({
         {/* Dimensions */}
         {annotated && (
           <>
-            <text x={toX(widthM / 2)} y={toY(lengthM) + 0.28} textAnchor="middle" fontSize={0.11} fill={COLORS.label} fontFamily={FONT_BODY}>{widthM.toFixed(1)} m</text>
-            <text x={toX(0) - 0.18} y={toY(lengthM / 2)} textAnchor="middle" fontSize={0.11} fill={COLORS.label} fontFamily={FONT_BODY} transform={`rotate(-90 ${toX(0) - 0.18} ${toY(lengthM / 2)})`}>{lengthM.toFixed(1)} m</text>
+            <text x={toX(widthM / 2)} y={toY(lengthM) + 0.28} textAnchor="middle" fontSize={0.11} fill={COLORS.label} fontFamily={FONT_BODY}>{activeLength(widthM)}</text>
+            <text x={toX(0) - 0.18} y={toY(lengthM / 2)} textAnchor="middle" fontSize={0.11} fill={COLORS.label} fontFamily={FONT_BODY} transform={`rotate(-90 ${toX(0) - 0.18} ${toY(lengthM / 2)})`}>{activeLength(lengthM)}</text>
           </>
         )}
       </svg>

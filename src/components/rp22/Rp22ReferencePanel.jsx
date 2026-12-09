@@ -1,4 +1,5 @@
 import React from "react";
+import ActiveLength from "@/components/units/ActiveLength";
 import { RP22_PARAMS } from "./parameters";
 import { Info, Monitor } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -63,11 +64,11 @@ export default function Rp22ReferencePanel({ analysisResult, screen }) {
         <CardContent className="pt-0 pb-3 text-xs space-y-1">
           <div className="flex justify-between">
             <span className="text-[#3E4349]">Recommended distance</span>
-            <span className="font-mono text-[#1B1A1A]">{metrics.distance57.toFixed(2)} m</span>
+            <span className="font-mono text-[#1B1A1A]"><ActiveLength m={metrics.distance57} /></span>
           </div>
           <div className="flex justify-between">
             <span className="text-[#3E4349]">Screen width</span>
-            <span className="font-mono text-[#1B1A1A]">{metrics.viewWm.toFixed(2)} m</span>
+            <span className="font-mono text-[#1B1A1A]"><ActiveLength m={metrics.viewWm} /></span>
           </div>
         </CardContent>
       </Card>

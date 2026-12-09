@@ -7,7 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
-  formatLengthValue, formatLength, formatDrawingLength, parseLengthInput,
+  formatLengthValue, formatLength, formatPreciseLength, formatDrawingLength, parseLengthInput,
 } from '@/components/utils/measurementUnits';
 import LengthField from '@/components/units/LengthField';
 import { serializeProject } from '@/components/utils/serializeProject';
@@ -34,22 +34,31 @@ test('every millimetre step survives mm, cm and m entry identically', () => {
   }
 });
 
-test('presentation: enough precision, no trailing zeros', () => {
-  assert.equal(formatLength(7.075, 'mm'), '7075 mm');
-  assert.equal(formatLength(7.075, 'cm'), '707.5 cm');
-  assert.equal(formatLength(7.075, 'm'), '7.075 m');
-  assert.equal(formatLength(4.5, 'm'), '4.5 m');
+test('presentation: ordinary 1000 mm / 100 cm / 1.00 m; precision-critical keeps true 1 mm', () => {
+  assert.equal(formatLength(1, 'mm'), '1000 mm');
+  assert.equal(formatLength(1, 'cm'), '100 cm');
+  assert.equal(formatLength(1, 'm'), '1.00 m');
+  assert.equal(formatLength(4.5, 'm'), '4.50 m');
   assert.equal(formatLength(4.5, 'cm'), '450 cm');
   assert.equal(formatLength(4.5, 'mm'), '4500 mm');
-  assert.equal(formatLength(7.07, 'm'), '7.07 m');
+  assert.equal(formatLength(7.075, 'mm'), '7075 mm');
+  assert.equal(formatLength(7.075, 'cm'), '708 cm');
+  assert.equal(formatLength(7.075, 'm'), '7.08 m');
+  assert.equal(formatPreciseLength(7.075, 'mm'), '7075 mm');
+  assert.equal(formatPreciseLength(7.075, 'cm'), '707.5 cm');
+  assert.equal(formatPreciseLength(7.075, 'm'), '7.075 m');
+  assert.equal(formatPreciseLength(4.5, 'm'), '4.5 m');
+  assert.equal(formatPreciseLength(7.07, 'm'), '7.07 m');
 });
 
-test('drawing annotations keep the 4.50 m style and add detail only when real', () => {
+test('drawing annotations use the ordinary standard; the editable value stays exact', () => {
   assert.equal(formatDrawingLength(4.5, 'm'), '4.50 m');
   assert.equal(formatDrawingLength(7.07, 'm'), '7.07 m');
-  assert.equal(formatDrawingLength(7.075, 'm'), '7.075 m');
-  assert.equal(formatDrawingLength(7.075, 'cm'), '707.5 cm');
+  assert.equal(formatDrawingLength(7.075, 'm'), '7.08 m');
+  assert.equal(formatDrawingLength(7.075, 'cm'), '708 cm');
   assert.equal(formatDrawingLength(7.075, 'mm'), '7075 mm');
+  // Display rounding never alters the canonical value the editable field reads.
+  assert.equal(parse(formatLengthValue(7.075, 'm'), 'm'), 7.075);
 });
 
 test('repeated unit switching never changes geometry', () => {

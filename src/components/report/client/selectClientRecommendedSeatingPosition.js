@@ -44,7 +44,7 @@ export function selectClientRecommendedSeatingPosition({ engineeringSummary, sea
         ...base,
         isPrimary: result.isPrimary === true,
         distanceM,
-        formatted: result.valueFormatted || (distanceM == null ? null : `${distanceM.toFixed(2)}m`),
+        formatted: result.valueFormatted || (distanceM == null ? null : activeLength(distanceM)),
         level: LEVEL_LABELS[levelRaw] || null,
         levelRaw,
         levelLabel: levelRaw,

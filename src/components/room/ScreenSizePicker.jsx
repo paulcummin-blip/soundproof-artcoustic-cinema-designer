@@ -1,5 +1,5 @@
-
 import React, { useMemo } from "react";
+import ActiveLength from "@/components/units/ActiveLength";
 import { viewingDimsM, overallFrameDimsM } from "../utils/viewingAndScreenMetrics";
 import { Label } from "@/components/ui/label";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
@@ -87,11 +87,11 @@ export default function ScreenSizePicker({
       <div className="text-xs text-[#3E4349] space-y-1">
         <div>
           <span className="font-medium text-[#1B1A1A]">Viewing size:</span>{' '}
-          {viewWm.toFixed(2)}m × {viewHm.toFixed(2)}m
+          <ActiveLength m={viewWm} /> × <ActiveLength m={viewHm} />
         </div>
         <div>
           <span className="font-medium text-[#1B1A1A]">Approx. overall:</span>{' '}
-          {overallWm.toFixed(2)}m × {overallHm.toFixed(2)}m
+          <ActiveLength m={overallWm} /> × <ActiveLength m={overallHm} />
         </div>
       </div>
 

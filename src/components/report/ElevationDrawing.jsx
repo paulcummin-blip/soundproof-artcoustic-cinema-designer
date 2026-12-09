@@ -1,4 +1,5 @@
 import React from 'react';
+import { activeLength } from '@/components/utils/activeLengthText';
 
 export default function ElevationDrawing({ 
   wall, 
@@ -78,8 +79,8 @@ export default function ElevationDrawing({
       <svg viewBox={`0 0 ${drawingWidth} ${drawingHeight}`} className="w-full h-auto">
         <rect x={margin} y={margin} width={config.wallWidth * scale} height={config.wallHeight * scale} fill="#f8f9fa" stroke="#333" strokeWidth="1" />
         <line x1={margin} y1={margin + config.wallHeight * scale} x2={margin + config.wallWidth * scale} y2={margin + config.wallHeight * scale} stroke="#333" strokeWidth="2" />
-        <text x={drawingWidth / 2} y={drawingHeight - margin + 25} textAnchor="middle" fontSize="10" fill="#666">{config.wallWidth.toFixed(1)}m</text>
-        <text x={margin - 25} y={drawingHeight / 2} textAnchor="middle" fontSize="10" fill="#666" transform={`rotate(-90, ${margin - 25}, ${drawingHeight/2})`}>{config.wallHeight.toFixed(1)}m</text>
+        <text x={drawingWidth / 2} y={drawingHeight - margin + 25} textAnchor="middle" fontSize="10" fill="#666">{activeLength(config.wallWidth)}</text>
+        <text x={margin - 25} y={drawingHeight / 2} textAnchor="middle" fontSize="10" fill="#666" transform={`rotate(-90, ${margin - 25}, ${drawingHeight/2})`}>{activeLength(config.wallHeight)}</text>
         
         {isScreenOnThisWall() && screenSize && (
           <g>

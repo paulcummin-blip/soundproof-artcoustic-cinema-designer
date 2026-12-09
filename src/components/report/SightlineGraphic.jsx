@@ -1,4 +1,5 @@
 import React from 'react';
+import { activeLength, activeLengthList } from '@/components/utils/activeLengthText';
 
 // ---------------------------------------------------------------------------
 // SightlineGraphic
@@ -56,7 +57,7 @@ function makeTransform({ roomLengthM, roomHeightM, svgW, svgH, pad }) {
 }
 
 function fmt1(n) { return Number.isFinite(n) ? n.toFixed(1) : '—'; }
-function fmtM(n) { return Number.isFinite(n) ? `${n.toFixed(2)} m` : '—'; }
+function fmtM(n) { return Number.isFinite(n) ? activeLength(n) : '—'; }
 
 // ---------------------------------------------------------------------------
 // Sub-components
@@ -285,12 +286,12 @@ function SvgDrawing({ svgW, svgH, pad, room, screen, projector, rowData }) {
       )}
       {/* Room length annotation */}
       <text x={(rx0 + rx1) / 2} y={ry0 + 10} fontSize={6} fill={PALETTE.subLabel} textAnchor="middle">
-        Room depth: {roomLengthM.toFixed(2)} m
+        Room depth: {activeLength(roomLengthM)}
       </text>
       {/* Screen height annotation — rotated label on left side */}
       <text x={rx0 + 10} y={(ry0 + ry1) / 2} fontSize={6} fill={PALETTE.subLabel} textAnchor="middle"
         transform={`rotate(-90, ${rx0 + 10}, ${(ry0 + ry1) / 2})`}>
-        Screen: {Number.isFinite(screenHeightM) ? screenHeightM.toFixed(2) : (vImgTop - vImgBottom).toFixed(2)} m
+        Screen: {activeLength(Number.isFinite(screenHeightM) ? screenHeightM : (vImgTop - vImgBottom))}
       </text>
 
       {/* ── Projector height dimension line ── */}
@@ -314,7 +315,7 @@ function SvgDrawing({ svgW, svgH, pad, room, screen, projector, rowData }) {
               stroke={PALETTE.projector} strokeWidth={0.7} fill="none" opacity={0.7} />
             {/* Lens height label — 4px below the lens tick for downward spacing */}
             <text x={dimX + 5} y={lensSvgY + 10} fontSize={6} fill={PALETTE.projector} textAnchor="start">
-              Lens: {projectorLensZ.toFixed(2)} m
+              Lens: {activeLength(projectorLensZ)}
             </text>
 
             {/* Vertical dim line: projector top → ceiling */}
@@ -328,11 +329,11 @@ function SvgDrawing({ svgW, svgH, pad, room, screen, projector, rowData }) {
               stroke={PALETTE.subLabel} strokeWidth={0.7} fill="none" opacity={0.7} />
             {/* Clearance label — midpoint between projector top and ceiling, shifted up 4px for spacing */}
             <text x={dimX + 5} y={(topSvgY + ceilSvgY) / 2 - 4} fontSize={6} fill={PALETTE.subLabel} textAnchor="start">
-              Clr: {ceilingClearance.toFixed(2)} m
+              Clr: {activeLength(ceilingClearance)}
             </text>
             {/* Ceiling height label — 9px above the ceiling tick */}
             <text x={dimX + 5} y={ceilSvgY - 9} fontSize={6} fill={PALETTE.subLabel} textAnchor="start">
-              Ceiling: {roomHeightM.toFixed(2)} m
+              Ceiling: {activeLength(roomHeightM)}
             </text>
           </g>
         );
@@ -425,7 +426,7 @@ export default function SightlineGraphic({
     : null;
 
   const screenInches = screenWidthM
-    ? `${(screenWidthM / 0.0254).toFixed(0)}" width (${screenWidthM.toFixed(2)} m)`
+    ? `${(screenWidthM / 0.0254).toFixed(0)}" width (${activeLength(screenWidthM)})`
     : null;
 
   const room  = { roomLengthM, roomHeightM };
@@ -456,9 +457,9 @@ export default function SightlineGraphic({
           </div>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {[
-              ['Room', `${roomLengthM?.toFixed(2)} × ${roomWidthM?.toFixed(2)} × ${roomHeightM?.toFixed(2)} m`],
+              ['Room', activeLengthList([roomLengthM, roomWidthM, roomHeightM]) || '—'],
               ['Screen', screenInches],
-              ['Throw', throwDistM != null ? `${throwDistM.toFixed(2)} m` : null],
+              ['Throw', throwDistM != null ? activeLength(throwDistM) : null],
               ['System', dolbyConfig],
             ].filter(([, v]) => v).map(([label, value]) => (
               <div key={label} style={{ textAlign: 'right' }}>

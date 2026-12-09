@@ -15,6 +15,7 @@
 
 import React from "react";
 import TechnicalLevelBadge from "./TechnicalLevelBadge";
+import { activeLength } from "@/components/utils/activeLengthText";
 import { statedProducts } from "@/components/report/reportProductsSelected";
 import { rp23DisplayAngleDeg, rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
 
@@ -280,7 +281,7 @@ export default function TechnicalProjectOverview({
                   </div>
                   <div style={{ fontSize: "10pt", color: COLORS.body, fontFamily: FONT_BODY }}>
                     {Number.isFinite(row.viewingDistanceM)
-                      ? `${row.viewingDistanceM.toFixed(2)} m`
+                      ? activeLength(row.viewingDistanceM)
                       : "—"}
                   </div>
                 </div>

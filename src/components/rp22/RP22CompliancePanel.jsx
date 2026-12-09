@@ -1,5 +1,6 @@
 // components/rp22/RP22CompliancePanel.jsx
 import React from "react";
+import ActiveLength from "@/components/units/ActiveLength";
 import { computeScreenMetrics } from "@/components/utils/screenMetrics";
 import { firstStatedPrimitive, renderPrimitive } from "@/components/utils/renderSafe";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
@@ -548,12 +549,12 @@ export default function RP22CompliancePanel({
           <div style={row}>
             <span style={keyTx}>Recommended distance from screen (50°–65°)</span>
             <span style={chip}>
-              {rp23.dMin.toFixed(2)} m – {rp23.dMax.toFixed(2)} m
+              <ActiveLength m={rp23.dMin} /> – <ActiveLength m={rp23.dMax} />
             </span>
           </div>
           <div style={row}>
             <span style={keyTx}>Screen width</span>
-            <span style={chip}>{rp23.viewWm.toFixed(2)} m</span>
+            <span style={chip}><ActiveLength m={rp23.viewWm} /></span>
           </div>
         </div>
       </div>

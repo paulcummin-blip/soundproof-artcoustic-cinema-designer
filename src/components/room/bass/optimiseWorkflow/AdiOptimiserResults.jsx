@@ -22,6 +22,8 @@
 
 import React, { useMemo, useSyncExternalStore } from "react";
 import { Sparkles, Loader2, Check, Undo2, X, RotateCcw } from "lucide-react";
+import { activeLength, activeLengthMm } from "@/components/utils/activeLengthText";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import {
   OPTIMISER_LEVER,
   OPTIMISER_LEVER_STATE,
@@ -199,12 +201,14 @@ function formatPolarityChange(c) {
   return `${c.label || "Subwoofer"}: polarity ${c.fromLabel || "—"} → ${c.toLabel || "—"}`;
 }
 function formatPlacementChange(c) {
-  const mm = c.distanceMm != null ? `${c.distanceMm} mm` : "move";
+  const mm = c.distanceMm != null ? activeLengthMm(c.distanceMm) : "move";
   return `${c.label || "Subwoofer"}: ${mm}${c.direction ? ` ${c.direction}` : ""}`;
 }
+// Positions are metres on the canonical geometry; only the presentation unit changes.
+const lenText = (v) => (Number.isFinite(Number(v)) && v !== null ? activeLength(Number(v)) : "—");
 function formatSeatingChange(c) {
-  const mm = c.deltaMm != null ? ` (${Math.abs(c.deltaMm)} mm${c.direction ? ` ${c.direction}` : ""})` : "";
-  return `${c.label || "Seat"}: ${fmt(c.fromY, 2)} m → ${fmt(c.toY, 2)} m${mm}`;
+  const mm = c.deltaMm != null ? ` (${activeLengthMm(Math.abs(c.deltaMm))}${c.direction ? ` ${c.direction}` : ""})` : "";
+  return `${c.label || "Seat"}: ${lenText(c.fromY)} → ${lenText(c.toY)}${mm}`;
 }
 
 // ── Seating grouping by row ──
@@ -242,8 +246,8 @@ function formatSeatingChangesGrouped(changes) {
     const dir = group.direction || "";
     const fromYs = group.seats.map((c) => num(c.fromY)).filter(Number.isFinite);
     const toYs = group.seats.map((c) => num(c.toY)).filter(Number.isFinite);
-    const moveText = `Move Row ${group.row}${dir ? ` ${dir}` : ""} by ${mm} mm`;
-    const detail = `${group.seats.length} seats · ${fmt(fromYs[0], 2)} m → ${fmt(toYs[0], 2)} m`;
+    const moveText = `Move Row ${group.row}${dir ? ` ${dir}` : ""} by ${activeLengthMm(mm)}`;
+    const detail = `${group.seats.length} seats · ${lenText(fromYs[0])} → ${lenText(toYs[0])}`;
     lines.push({ primary: moveText, detail });
   }
   for (const c of ungrouped) lines.push({ primary: formatSeatingChange(c), detail: null });
@@ -371,7 +375,7 @@ function describeAppliedLever(lever) {
   }
   if (lever.key === OPTIMISER_LEVER.DELAY) return `${c.label || "Subwoofer"} delay ${fmt(c.fromMs, 1)} ms → ${fmt(c.toMs, 1)} ms`;
   if (lever.key === OPTIMISER_LEVER.GAIN) return `${c.label || "Subwoofer"} gain ${fmt(c.fromDb, 1)} dB → ${fmt(c.toDb, 1)} dB`;
-  if (lever.key === OPTIMISER_LEVER.PLACEMENT) return `${c.label || "Subwoofer"} moved ${c.distanceMm ?? ""} mm`.trim();
+  if (lever.key === OPTIMISER_LEVER.PLACEMENT) return `${c.label || "Subwoofer"} moved ${c.distanceMm != null ? activeLengthMm(c.distanceMm) : ""}`.trim();
   if (lever.key === OPTIMISER_LEVER.SEATING) return lever.seating?.movementLabel || "seating moved";
   if (lever.key === OPTIMISER_LEVER.COMBINED_ELECTRONIC) return "crossover & tuning applied";
   return null;
@@ -660,6 +664,7 @@ export default function AdiOptimiserResults({
   leverApplyBusy,
   isRunning = false,
 }) {
+  useMeasurementUnit(); // re-render when the project's length unit changes
   const fingerprint = currentDesignFingerprint;
 
   // Attach the matching searchStatus entry to each category.

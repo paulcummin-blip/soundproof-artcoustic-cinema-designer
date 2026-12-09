@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
 import { Q43FaceIcon, Q45FaceIcon, Q63FaceIcon, Q85FaceIcon } from '@/components/report/SpeakerFaceIcons';
 import ProductArtwork from '@/components/report/ProductArtwork';
+import { activeLength } from '@/components/utils/activeLengthText';
 import { yHalfExtentM_physical } from '@/components/room/rv/RenderPrimitives';
 import { calculateAzimuth } from '@/components/utils/aimingUtils';
 import { SCREEN_BUFFER_M } from '@/components/room/rv/utils/rvGeometry';
@@ -72,7 +73,7 @@ function finite(v) {
 }
 
 function fmtM(v) {
-  return `${num(v).toFixed(2)}m`;
+  return activeLength(num(v));
 }
 
 function fmtMm(m) {

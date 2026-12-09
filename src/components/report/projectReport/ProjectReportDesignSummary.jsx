@@ -38,6 +38,7 @@ import ProjectReportFactsGrid from '@/components/report/projectReport/ProjectRep
 import EditDesignIntentControl from '@/components/report/projectReport/EditDesignIntentControl';
 import { useEditDesignIntent } from '@/components/report/projectReport/useEditDesignIntent';
 import { groupSeatsIntoRows } from '@/components/report/client/seatRowGrouping';
+import { activeLengthList } from '@/components/utils/activeLengthText';
 import { AUTO_INTENT } from '@/components/report/projectReport/useAutoDesignIntent';
 import NarrativeNotEnabledNotice from '@/components/report/projectReport/NarrativeNotEnabledNotice';
 import { NARRATIVE_NOT_ENABLED_STATUS } from '@/components/report/projectReport/optionalNarrativeAuthority';
@@ -159,7 +160,7 @@ export default function ProjectReportDesignSummary({
   const lengthM = Number(roomDims?.lengthM);
   const heightM = Number(roomDims?.heightM);
   const roomFact = [widthM, lengthM, heightM].every((value) => Number.isFinite(value) && value > 0)
-    ? `${widthM.toFixed(2)} × ${lengthM.toFixed(2)} × ${heightM.toFixed(2)} m (W × L × H)`
+    ? `${activeLengthList([widthM, lengthM, heightM])} (W × L × H)`
     : null;
 
   // The seating positions entered in Room Designer are acoustic listening

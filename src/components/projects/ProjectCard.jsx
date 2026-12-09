@@ -31,6 +31,16 @@ function text(v, fb = "—") {
 }
 
 // Convert to memoized component to reduce re-renders
+// The card reads the project's own saved unit (a list shows many projects, not only the active one).
+const cardLength = (project, metres) => {
+  const n = Number(metres);
+  return Number.isFinite(n) && n > 0
+    ? formatPreciseLength(n, getProjectMeasurementUnit(project?.id, project?.measurement_unit))
+    : 'N/A';
+};
+const roomLengthText = (project) => cardLength(project, project?.room_length);
+const roomWidthText = (project) => cardLength(project, project?.room_width);
+
 function ProjectCard({ project, onDelete }) {
   if (!project) {
     return null;
@@ -107,7 +117,7 @@ function ProjectCard({ project, onDelete }) {
         <div className="flex items-center gap-2 text-sm text-[#3E4349]">
           <Ruler className="w-4 h-4 text-[#3E4349]" />
           <span>
-            Room: {text(project?.room_length, 'N/A')}m × {text(project?.room_width, 'N/A')}m
+            Room: {roomLengthText(project)} × {roomWidthText(project)}
           </span>
         </div>
         <div className="flex items-center gap-2 text-sm text-[#3E4349]">

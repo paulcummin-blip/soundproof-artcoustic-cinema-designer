@@ -182,3 +182,15 @@ export function lengthStepInUnit(stepM, unit) {
 export function lengthDraftPattern(unit) {
   return normaliseMeasurementUnit(unit) === "mm" ? /^\d*\.?\d*$/ : /^\d*[.,]?\d*$/;
 }
+
+/**
+ * Metres[] -> one compact dimension statement at true 1 mm precision with a single
+ * trailing unit: formatLengthList([7.29, 5.18, 2.8], "cm") -> "729 × 518 × 280 cm".
+ * Returns "" when any value is not a finite number. Presentation only.
+ */
+export function formatLengthList(metresList, unit, separator = " × ") {
+  const u = normaliseMeasurementUnit(unit);
+  if (!Array.isArray(metresList) || metresList.length === 0) return "";
+  const parts = metresList.map((m) => formatLengthValue(m, u));
+  return parts.some((p) => p === "") ? "" : `${parts.join(separator)} ${u}`;
+}

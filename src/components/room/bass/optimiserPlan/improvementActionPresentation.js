@@ -76,6 +76,7 @@ function msText(value) {
 
 /** "-3 dB" — signed, one decimal place. */
 import { roundDbValue } from "@/components/utils/splDisplayFormatter";
+import { activeLength } from "@/components/utils/activeLengthText";
 
 function dbText(value) {
   const n = num(value);
@@ -88,7 +89,7 @@ function dbText(value) {
 function metresText(value) {
   const n = num(value);
   if (n == null) return null;
-  return `${Number(n.toFixed(2))} m`;
+  return activeLength(n);
 }
 
 /** "Normal" / "Inverted" from a polarity value. */

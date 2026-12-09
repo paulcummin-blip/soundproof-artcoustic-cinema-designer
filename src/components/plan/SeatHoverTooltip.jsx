@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import ActiveLength from '@/components/units/ActiveLength';
 import { calculateViewingAngle, rp23LevelForAngleDeg } from '@/components/utils/viewingAngleUtils';
 import { useAppState } from '@/components/AppStateProvider';
 
@@ -64,10 +65,10 @@ export default function SeatHoverTooltip({ seat, screen, canvasX, canvasY }) {
       
       <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 10px', fontSize: '11px' }}>
         <span style={{ color: '#C1B6AD' }}>Position:</span>
-        <span>X: {seat.x?.toFixed(2)}m, Y: {seat.y?.toFixed(2)}m</span>
+        <span>X: <ActiveLength m={seat.x} />, Y: <ActiveLength m={seat.y} /></span>
         
         <span style={{ color: '#C1B6AD' }}>Distance:</span>
-        <span>{rp23Data.distance.toFixed(2)}m</span>
+        <span><ActiveLength m={rp23Data.distance} /></span>
         
         <span style={{ color: '#C1B6AD' }}>RP23 Horizontal Angle:</span>
         <span>{rp23Data.angleDeg.toFixed(1)}°</span>

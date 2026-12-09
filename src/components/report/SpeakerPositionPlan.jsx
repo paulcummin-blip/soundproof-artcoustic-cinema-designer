@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { activeLength } from '@/components/utils/activeLengthText';
 
 // ---------------------------------------------------------------------------
 // SpeakerPositionPlan
@@ -23,7 +24,7 @@ const COLORS = {
 
 function fmtM(v) {
   const n = Number(v);
-  return Number.isFinite(n) ? `${n.toFixed(2)} m` : '—';
+  return Number.isFinite(n) ? activeLength(n) : '—';
 }
 
 export default function SpeakerPositionPlan({
@@ -135,7 +136,7 @@ export default function SpeakerPositionPlan({
         <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
           <span style={{ whiteSpace: 'nowrap' }}><strong style={{ color: COLORS.text }}>Room:</strong> {fmtM(roomWidthM)} × {fmtM(roomLengthM)}</span>
           {Number.isFinite(Number(screenFrontPlaneM)) && <span style={{ whiteSpace: 'nowrap' }}><strong style={{ color: COLORS.text }}>Screen plane:</strong> {fmtM(screenFrontPlaneM)}</span>}
-          {throwDistM != null && <span style={{ whiteSpace: 'nowrap' }}><strong style={{ color: COLORS.text }}>Throw:</strong> {throwDistM.toFixed(2)} m</span>}
+          {throwDistM != null && <span style={{ whiteSpace: 'nowrap' }}><strong style={{ color: COLORS.text }}>Throw:</strong> {activeLength(throwDistM)}</span>}
         </div>
       </div>
 

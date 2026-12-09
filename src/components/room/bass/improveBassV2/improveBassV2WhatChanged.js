@@ -3,6 +3,8 @@
 // current design snapshot to the V2 winner. Separates Design changes
 // (positions, orientation) from Calibration settings (delay, trim, polarity, EQ).
 
+import { activeLength, activeLengthMm } from "@/components/utils/activeLengthText";
+
 const POS_TOLERANCE_M = 0.05; // 50 mm
 
 /**
@@ -32,7 +34,7 @@ export function buildWhatChanged(snapshot, winner) {
     const wp = winnerPositions[i];
     const cp = currentPositions[i];
     if (!cp) {
-      positionChanges.push(`Sub ${i + 1} added at ${Number(wp.x).toFixed(2)}, ${Number(wp.y).toFixed(2)} m`);
+      positionChanges.push(`Sub ${i + 1} added at ${activeLength(Number(wp.x))}, ${activeLength(Number(wp.y))}`);
       continue;
     }
     const dx = Number(wp.x) - Number(cp.x);
@@ -40,7 +42,7 @@ export function buildWhatChanged(snapshot, winner) {
     const dist = Math.hypot(dx, dy);
     if (dist > POS_TOLERANCE_M) {
       const direction = describeDirection(dx, dy);
-      positionChanges.push(`Sub ${i + 1} moved ${direction} by ${(dist * 1000).toFixed(0)} mm`);
+      positionChanges.push(`Sub ${i + 1} moved ${direction} by ${activeLengthMm(Math.round(dist * 1000))}`);
     }
   }
   if (positionChanges.length > 0) {

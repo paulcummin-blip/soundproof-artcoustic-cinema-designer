@@ -23,6 +23,8 @@ import {
 } from "./optimiserLeverOrder.js";
 import { OPTIMISER_LEVER_VERDICT } from "./optimiserLeverVerdict.js";
 import { PLACEMENT_THEORETICAL_NOTE, describePlacementChange } from "./placementMoveAuthority.js";
+import { activeLength, activeLengthMm } from "@/components/utils/activeLengthText";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import {
   deltaText,
   deviationText,
@@ -100,12 +102,12 @@ function ResultRows({ result }) {
 function changeText(change) {
   if (change.lever === OPTIMISER_LEVER.SEATING) {
     const mm = Number.isFinite(Number(change.deltaMm)) ? Math.abs(Math.round(Number(change.deltaMm))) : null;
-    const from = Number.isFinite(Number(change.fromY)) ? Number(change.fromY).toFixed(2) : null;
-    const to = Number.isFinite(Number(change.toY)) ? Number(change.toY).toFixed(2) : null;
+    const from = Number.isFinite(Number(change.fromY)) ? activeLength(Number(change.fromY)) : null;
+    const to = Number.isFinite(Number(change.toY)) ? activeLength(Number(change.toY)) : null;
     const movement = mm != null && mm >= 5
-      ? `${mm} mm ${change.direction || ""}`.trim()
+      ? `${activeLengthMm(mm)} ${change.direction || ""}`.trim()
       : "no movement recorded";
-    return from && to ? `${from} m → ${to} m (${movement})` : movement;
+    return from && to ? `${from} → ${to} (${movement})` : movement;
   }
   if (change.lever === OPTIMISER_LEVER.PLACEMENT) {
     // Installer language, never coordinates: the designer reads what physically
@@ -204,6 +206,7 @@ export default function OptimisationPlanStatus({
   leverOutcome = null,
   className = "",
 }) {
+  useMeasurementUnit(); // re-render when the project's length unit changes
   const view = useOptimiserPlanView({
     projectId, versionId, completedBassAuthority, currentDesignFingerprint, instances, seatingPositions,
   });

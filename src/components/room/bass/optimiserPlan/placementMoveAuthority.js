@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import { subwooferGroupNoun } from "./placementPlausibilityAuthority.js";
+import { activeLengthMm } from "@/components/utils/activeLengthText";
 
 /** The fixed explanation of what the lever means. */
 export const PLACEMENT_DEFINITION =
@@ -349,7 +350,7 @@ export function describePlacementMove({ changes = [], roomDims = null, layoutCou
  */
 export function describePlacementChange(change) {
   const distanceMm = num(change?.distanceMm);
-  const distance = distanceMm != null && distanceMm > 0 ? `${Math.round(Math.abs(distanceMm))} mm` : null;
+  const distance = distanceMm != null && distanceMm > 0 ? activeLengthMm(Math.round(Math.abs(distanceMm))) : null;
   const direction = typeof change?.direction === "string" && change.direction.trim()
     ? change.direction.trim()
     : null;

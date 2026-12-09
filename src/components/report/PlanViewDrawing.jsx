@@ -1,4 +1,5 @@
 import React from 'react';
+import { activeLength } from '@/components/utils/activeLengthText';
 
 export default function PlanViewDrawing({
   roomDimensions,
@@ -25,8 +26,8 @@ export default function PlanViewDrawing({
         {/* Room Outline */}
         <rect x={margin} y={margin} width={length * scale} height={width * scale} fill="#f7fafc" stroke="#333" strokeWidth="1" />
         {/* Dimensions */}
-        <text x={drawingWidth / 2} y={margin - 10} textAnchor="middle" fontSize="10">{length}m</text>
-        <text x={margin - 10} y={drawingHeight / 2} textAnchor="middle" fontSize="10" transform={`rotate(-90, ${margin - 10}, ${drawingHeight / 2})`}>{width}m</text>
+        <text x={drawingWidth / 2} y={margin - 10} textAnchor="middle" fontSize="10">{activeLength(length)}</text>
+        <text x={margin - 10} y={drawingHeight / 2} textAnchor="middle" fontSize="10" transform={`rotate(-90, ${margin - 10}, ${drawingHeight / 2})`}>{activeLength(width)}</text>
         
         {/* Screen */}
         {screenSize && (() => {

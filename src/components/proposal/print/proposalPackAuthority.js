@@ -27,6 +27,7 @@ import { productDisplayName, subwooferEntries } from '@/components/report/report
 import { systemFormat } from '@/shared/systemFormat';
 import { unresolvedQuantities } from './equipmentQuantityAuthority';
 import { canonicalProductId } from '@/components/utils/modelKeyNormaliser';
+import { activeLengthList } from '@/components/utils/activeLengthText';
 
 /** Unwrap an Engineering Authority { statement, confidence, source } value. */
 export function statementValue(value) {
@@ -228,7 +229,7 @@ export function roomSizeStatement(room = {}) {
   const height = Number(dimensions.height_m) || null;
 
   if (length && width && height) {
-    return { value: `${length} × ${width} × ${height} m`, hint: null };
+    return { value: activeLengthList([length, width, height]), hint: null };
   }
 
   const text = room.dimensions_text;
@@ -239,7 +240,11 @@ export function roomSizeStatement(room = {}) {
     .replace(/\s*×\s*/g, ' × ')
     .replace(/\s+/g, ' ')
     .trim();
-  return { value: cleaned ? `${cleaned} m` : null, hint: null };
+  if (!cleaned) return { value: null, hint: null };
+  // The stated text is metres; re-express it in the project's unit when it is plain numbers.
+  const numbers = cleaned.split(' × ').map((part) => Number(part));
+  const localised = numbers.every((n) => Number.isFinite(n) && n > 0) ? activeLengthList(numbers) : '';
+  return { value: localised || `${cleaned} m`, hint: null };
 }
 
 /** True when a product role is a subwoofer, which has its own card. */
