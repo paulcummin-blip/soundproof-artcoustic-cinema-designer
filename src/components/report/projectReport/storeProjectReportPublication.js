@@ -30,6 +30,7 @@ import {
   buildExportStorageDiagnostic,
 } from '@/components/library/issuedDocument/exportStorageFailure';
 import { writeExportStorageDiagnostic } from '@/components/library/issuedDocument/exportStorageDiagnosticLog';
+import { reportExportFailure } from '@/components/report/client/reportExportFailure';
 import { notifyReportSourceStored } from '@/components/proposal/sourceAuthority/reportSourceSignal';
 
 /** The two documents a Project Report publication stores. */
@@ -63,8 +64,14 @@ function logFailure(error, identity, filename) {
  * Returns { ok, record } on success or { ok: false, error } on failure.
  */
 async function storeReportDocument({ identity, snapshot, onProgress }) {
+  let stage = 'readiness';
   try {
-    const { record, pendingKey } = await storeIssuedDocument({ identity, snapshot, onProgress });
+    const { record, pendingKey } = await storeIssuedDocument({
+      identity, snapshot, onProgress: progress => {
+        stage = progress.stage;
+        onProgress?.(progress);
+      },
+    });
     clearPendingExport(pendingKey);
     return { ok: true, record };
   } catch (error) {
@@ -74,7 +81,7 @@ async function storeReportDocument({ identity, snapshot, onProgress }) {
     // pending upload or record acknowledgement is not a refusal — the same
     // receipt is checked on retry, never a second upload or duplicate asset.
     const pending = error?.code === 'UPLOAD_ACK_PENDING' || error?.code === 'RECORD_ACK_PENDING';
-    return { ok: false, error: message, pending, code: error?.code || null };
+    return { ok: false, error: message, pending, code: error?.code || null, failure: reportExportFailure(stage, error) };
   }
 }
 
@@ -191,7 +198,7 @@ export async function storeProjectReportPublication({
 
   const stored = results.filter((r) => r.ok).map((r) => r.key);
   const pending = results.filter((r) => !r.ok && r.pending).map((r) => ({ key: r.key, error: r.error, code: r.code || null }));
-  const failed = results.filter((r) => !r.ok && !r.pending).map((r) => ({ key: r.key, error: r.error }));
+  const failed = results.filter((r) => !r.ok && !r.pending).map((r) => ({ key: r.key, error: r.error, failure: r.failure }));
 
   // Tell the readiness table a report source has been written, so the Proposal
   // Centre re-reads and shows the stored document as Current without a reload.
@@ -233,9 +240,8 @@ export async function retryPublicationDocument({
     if ((held?.blob || held?.fileUri || held?.uploadOperation || held?.uploadStarted) && held.issued?.versionId === reportIdentity.versionId) {
       const result = await retryIssuedExportStorage(key, { onProgress });
       return { ok: result.ok, error: result.ok ? undefined : result.reason, pending: result.pending || false, code: result.code || null };
-      }
-      const result = await storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress });
-      return { ok: result.ok, error: result.error, pending: result.pending || false, code: result.code || null };
+    }
+    return storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress });
   }
   if (key === PUBLICATION_DOCUMENT.SPEAKER_DESIGN) {
     if (!speakerDesignParams?.groups?.length || !speakerDesignParams?.projectId) {

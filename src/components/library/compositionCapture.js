@@ -379,10 +379,15 @@ function overflowElementOf(page, availableMm) {
  * @returns {Promise<{blob: Blob, pageCount: number}>}
  */
 export function captureCompositionToPdf(input) {
-  return withCaptureDeadline((signal) => captureComposition(input, signal));
+  const capture = (signal, markProgress) => captureComposition(input, signal, markProgress);
+  // Multi-page reports can take longer on dealer devices even while sheets
+  // continue to finish. Bound both a stall and the full capture.
+  return input.bodyClass === 'client-report-printing'
+    ? withCaptureDeadline(capture, 8 * 60_000, { idleMs: 60_000 })
+    : withCaptureDeadline(capture);
 }
 
-async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal) {
+async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal, markProgress) {
   if (!nodeHtml || !pageSelector) {
     throw new Error('The print composition could not be captured.');
   }
@@ -405,12 +410,13 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
   try {
     onProgress({ stage: 'readiness', message: 'Waiting for report fonts and images…' });
     await waitForFrameAssets(frame);
+    markProgress();
     onProgress({ stage: 'readiness', message: 'Report fonts and images ready.' });
-    signal.throwIfAborted();
 
     const scope = frame.contentDocument;
     centreCapturedRp22Labels(scope);
     if (bodyClass === 'client-report-printing') await inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true });
+    markProgress();
     onProgress({ stage: 'readiness', message: 'Capture image references ready.' });
 
     // Size the Sound Proof logo to the ADI strapline in the CAPTURE document
@@ -512,12 +518,14 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
       ...pagePixelSize(element),
       preferredScale: RENDER_SCALE,
     });
+    markProgress();
     telemetry?.beginCapture();
     const { rasters: pageRasters, diagnostics: resilience } = await collectPageRasters({
       pages,
       signal,
       batchSize: captureMode === 'sequential' ? 1 : 2,
       rasterPage: async (page, index) => {
+        signal.throwIfAborted();
         onProgress({ stage: 'capture', message: `Capturing report page ${index + 1} of ${pages.length}…` });
         const pageStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         const scale = scaleOf(page);
@@ -532,16 +540,20 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
         // The encoded PNG is retained; release its GPU/bitmap allocation now.
         canvas.width = 0;
         canvas.height = 0;
+        markProgress();
         const pageEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         telemetry?.recordPage(index + 1, pageEnd - pageStart);
         return raster;
       },
-      rasterAll: (unresolvedIndices) => rasteriseCompositionPages(pageContainer, pages, {
-        unresolvedIndices,
-        scale: scaleOf(pageContainer || pages[0]),
-        windowWidth: viewport.width,
-        windowHeight: viewport.height,
-      }),
+      rasterAll: async (unresolvedIndices) => {
+        markProgress();
+        return rasteriseCompositionPages(pageContainer, pages, {
+          unresolvedIndices,
+          scale: scaleOf(pageContainer || pages[0]),
+          windowWidth: viewport.width,
+          windowHeight: viewport.height,
+        });
+      },
     });
     telemetry?.endCapture();
 
@@ -551,6 +563,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
       failure.captureDiagnostics = { operation: proposalRoot ? 'proposal_incomplete_capture' : 'report_incomplete_capture', resilience };
       throw failure;
     }
+    markProgress();
     onProgress({ stage: 'assemble', message: `Assembling PDF (${pageRasters.length} pages)…` });
     telemetry?.beginAssembly();
     let pageCount = 0;
@@ -609,6 +622,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
     const blob = pdf.output('blob');
     telemetry?.endAssembly();
     const artifact = await assertPdfArtifact(blob);
+    signal.throwIfAborted();
 
     return {
       blob,

@@ -48,6 +48,12 @@ export function classifyCause(errorCode, component = '') {
     READINESS_GATE_FAILED: 'The readiness gate blocked generation because the Project Report is stale or missing.',
     COMPARISON_EVIDENCE_MISSING: 'Comparison evidence could not be built for all selected versions.',
     COMPARISON_TABLE_EMPTY: 'The comparison table could not be built from the available evidence.',
+    REPORT_CAPTURE_TIMEOUT: 'The report PDF capture reached its time limit before upload.',
+    REPORT_CAPTURE_FAILED: 'The report PDF could not be captured page-for-page.',
+    REPORT_ASSEMBLY_FAILED: 'The report pages could not be assembled into a valid PDF.',
+    REPORT_UPLOAD_FAILED: 'The report PDF upload or upload receipt could not be confirmed.',
+    REPORT_VERIFICATION_FAILED: 'The stored report PDF could not be verified.',
+    REPORT_RECORD_FAILED: 'The Project Library report record could not be verified.',
     STORAGE_FAILED: 'The report PDF could not be stored to the issued-document library.',
     PRINT_PREPARATION_FAILED: 'Print preparation failed before the print dialogue could open.',
     EXPORT_FAILED: 'The report export failed during preparation.',
@@ -110,7 +116,7 @@ export function determineUserImpact(errorCode, component = '') {
   }
 
   // Retryable failures: the user can retry the operation.
-  if (['DRAFT_REJECTED', 'SECTION_MAPPING_FAILED', 'PROVIDER_FAILED', 'STORAGE_FAILED', 'PRINT_PREPARATION_FAILED', 'EXPORT_FAILED'].includes(code)) {
+  if (['DRAFT_REJECTED', 'SECTION_MAPPING_FAILED', 'PROVIDER_FAILED', 'REPORT_CAPTURE_TIMEOUT', 'REPORT_CAPTURE_FAILED', 'REPORT_ASSEMBLY_FAILED', 'STORAGE_FAILED', 'PRINT_PREPARATION_FAILED', 'EXPORT_FAILED'].includes(code)) {
     return { user_blocked: false, workaround_available: true };
   }
 
