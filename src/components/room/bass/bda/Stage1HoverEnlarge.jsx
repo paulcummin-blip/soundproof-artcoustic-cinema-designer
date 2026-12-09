@@ -58,7 +58,8 @@ function EnlargedPreview({ anchor, pinned, label, onClose, children }) {
       </div>
       {pinned && (
         <button type="button" onClick={onClose} aria-label="Close enlarged preview"
-          className="absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#D9D5CE] bg-white/90 text-[#625143] hover:bg-[#F3F1EC]">
+          className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#D9D5CE] bg-white/90 text-[#625143] hover:bg-[#F3F1EC]"
+          style={{ touchAction: "manipulation" }}>
           <X className="h-3.5 w-3.5" />
         </button>
       )}
@@ -88,9 +89,16 @@ export default function Stage1HoverEnlarge({ label, renderEnlarged, disabled = f
       if (triggerRef.current?.contains(e.target) || e.target.closest?.("[data-stage1-enlarged-preview]")) return;
       close();
     };
+    // A pinned preview is positioned for the current viewport, so a rotation or
+    // resize (e.g. iPad orientation change) simply dismisses it.
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("resize", close);
+    };
   }, [pinned, close]);
 
   if (disabled) return <>{children}</>;
@@ -103,6 +111,8 @@ export default function Stage1HoverEnlarge({ label, renderEnlarged, disabled = f
   const onPointerLeave = () => { clearTimer(); if (!pinned) setAnchor(null); };
   const onClick = (e) => {
     if (e.target.closest?.("button, a")) return; // keep the graph's own Retry control working
+    // Opening or closing a preview is never a selection of the layout card.
+    e.stopPropagation();
     if (pinned) { close(); return; }
     clearTimer();
     const next = anchor || measure();
@@ -115,6 +125,7 @@ export default function Stage1HoverEnlarge({ label, renderEnlarged, disabled = f
   return (
     <div ref={triggerRef} role="button" tabIndex={0} aria-label={`Enlarge ${label}`}
       className="cursor-zoom-in" data-stage1-enlargeable={label}
+      style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
       onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} onClick={onClick} onKeyDown={onKeyDown}>
       {children}
       {anchor && (

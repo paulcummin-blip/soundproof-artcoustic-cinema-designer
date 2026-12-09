@@ -32,3 +32,35 @@ test("a disabled wrapper (no response yet) adds nothing around the content", () 
   assert.equal(view.toJSON().type, "span");
   view.unmount();
 });
+
+test("a touch pointer never starts the hover timer; touch opens the preview by tap only", async () => {
+  let measured = 0;
+  const view = Renderer.create(
+    React.createElement(Stage1HoverEnlarge, { label: "graph", renderEnlarged: () => null },
+      React.createElement("span", null, "original")),
+    { createNodeMock: () => ({ getBoundingClientRect: () => { measured += 1; return { left: 0, top: 0, width: 200, height: 100 }; } }) },
+  );
+  const root = view.root.findByProps({ "data-stage1-enlargeable": "graph" });
+  root.props.onPointerEnter({ pointerType: "touch" });
+  await new Promise((resolve) => setTimeout(resolve, HOVER_DELAY_MS + 80));
+  assert.equal(measured, 0, "no hover preview is scheduled for touch");
+  assert.ok(!JSON.stringify(view.toJSON()).includes("data-stage1-enlarged-preview"));
+  view.unmount();
+});
+
+test("clicking the wrapper does not bubble to the card, so opening never selects a layout", () => {
+  let bubbled = false;
+  const view = Renderer.create(
+    React.createElement("div", { onClick: () => { bubbled = true; } },
+      React.createElement(Stage1HoverEnlarge, { label: "graph", renderEnlarged: () => null },
+        React.createElement("span", null, "original"))),
+    { createNodeMock: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }) },
+  );
+  let stopped = false;
+  view.root.findByProps({ "data-stage1-enlargeable": "graph" }).props.onClick({
+    target: { closest: () => null }, stopPropagation: () => { stopped = true; },
+  });
+  assert.ok(stopped);
+  assert.equal(bubbled, false);
+  view.unmount();
+});
