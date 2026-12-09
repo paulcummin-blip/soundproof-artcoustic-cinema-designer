@@ -1,5 +1,5 @@
 // Focused regression for the targeted Stage 1 placement-coverage additions.
-// Run: node src/test/_p7-run.mjs test/stage1-added-coverage.test.mjs
+// Run: node --import <alias-loader registration> --test test/stage1-added-coverage.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,6 +8,10 @@ import { generateStage1Candidates } from '@/components/room/bass/stage1/stage1Ca
 import { buildPhysicalArrangementFingerprint as fp } from '@/components/room/bass/stage1/stage1PhysicalArrangementFingerprint';
 import { prepareStage1Context, evaluateCandidate } from '@/components/room/bass/stage1/stage1CandidateEvaluation';
 import { runStage1SearchForQuantity } from '@/components/room/bass/stage1/stage1PlacementEngine';
+import { isStage1CacheValid } from '@/components/room/bass/stage1/stage1PlacementPersistence';
+import {
+  STAGE1_PLACEMENT_ALGORITHM_VERSION, STAGE1_CACHE_VERSION, STAGE1_FAMILY_POLICY_VERSION,
+} from '@/components/room/bass/stage1/stage1Constants';
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
 
 const DIXON = { widthM: 5.6, lengthM: 6.69, heightM: 2.7 };
@@ -62,6 +66,21 @@ test('model-independent limits still drop arrangements no catalogued cabinet can
   assert.ok(!ids.has('FOUR_SINGLE_WALL_ROW:0.25_0|0.75_0|0.35_0|0.65_0'));
   // 0.05 puts the centre 0.15 m from the side wall: inside the narrowest cabinet's half width.
   assert.ok(![...ids].some((id) => id.includes('0.05_0')));
+});
+
+test('algorithm identity: a placement cache from the earlier candidate set is not restored for a new search', () => {
+  assert.notEqual(STAGE1_PLACEMENT_ALGORITHM_VERSION, 'stage1-placement-v8-best-available');
+  const complete = { status: 'complete', finalists: [] };
+  const saved = {
+    stage1_cache_version: STAGE1_CACHE_VERSION,
+    placement_algorithm_version: 'stage1-placement-v8-best-available',
+    family_policy_version: STAGE1_FAMILY_POLICY_VERSION,
+    status: 'complete',
+    current_fingerprint: 'stage1:v1:x|rec:1,2,4',
+    one_sub_result: complete, two_sub_result: complete, four_sub_result: complete,
+  };
+  assert.equal(isStage1CacheValid(saved, 'stage1:v1:x|rec:1,2,4'), false, 'v8 cache is not the expanded search');
+  assert.equal(isStage1CacheValid({ ...saved, placement_algorithm_version: STAGE1_PLACEMENT_ALGORITHM_VERSION }, 'stage1:v1:x|rec:1,2,4'), true);
 });
 
 test('three sources receive no added coverage', () => {

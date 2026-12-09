@@ -7,6 +7,7 @@ import { Worker as NodeWorker } from "node:worker_threads";
 import React from "react";
 import Renderer, { act } from "react-test-renderer";
 import { runFullStage1Search } from "@/components/room/bass/stage1/stage1PlacementEngine";
+import { STAGE1_REFINEMENT_POOL_SIZE, STAGE1_REFINEMENT_ADDED_SLOTS } from "@/components/room/bass/stage1/stage1Constants";
 import { computeStage1Fingerprint } from "@/components/room/bass/stage1/stage1Fingerprint";
 import { prepareStage1Context, evaluateCandidate } from "@/components/room/bass/stage1/stage1CandidateEvaluation";
 import { createStage1EvaluationPool } from "@/components/room/bass/stage1/stage1EvaluationPool";
@@ -117,7 +118,9 @@ for (const [widthM,lengthM,heightM,rows,columns] of [[3.6,5.2,2.35,1,2],[4.5,6,2
     const {results} = await runFullStage1Search({...ctx, pool, recommendationQuantities:quantities});
     const count = Object.values(results).reduce((n,r)=>n+r.candidateCount,0);
     assert.equal(count,discoveryCalls);
-    assert.ok(Object.values(results).every(r=>r.refinementCandidateCount>=12 && r.refinementCandidateCount<=15));
+    // The validated 12-15 refinement pool stays whole; added placement coverage may take at
+    // most STAGE1_REFINEMENT_ADDED_SLOTS extra slots, so the pool remains bounded.
+    assert.ok(Object.values(results).every(r=>r.refinementCandidateCount>=12 && r.refinementCandidateCount<=STAGE1_REFINEMENT_POOL_SIZE+STAGE1_REFINEMENT_ADDED_SLOTS));
     const options = rs => buildStage1Recommendations({status:"complete",fingerprint,...rs},ctx);
     const complete = options(results);
     for (const card of complete) {

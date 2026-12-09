@@ -59,6 +59,7 @@ import {
   threeSubFamilyBestParam,
 } from "../components/room/bass/stage1/stage1ThreeSubFamilies.js";
 import { runStage1SearchForQuantity } from "../components/room/bass/stage1/stage1PlacementEngine.js";
+import { prepareStage1Context, evaluateCandidate } from "../components/room/bass/stage1/stage1CandidateEvaluation.js";
 import {
   getStage1State,
   publishHydratedStage1,
@@ -114,15 +115,23 @@ const ASYMMETRIC = [
   sub("sub-rear-2", "SUB3-12", 2.7, 4.6, "rear"),
 ];
 
-const stage1For = (quantity, instances = BARTON) => ({
-  quantity,
-  roomDims: ROOM,
-  rspPosition: RSP,
-  seatingPositions: SEATS,
-  physicsOptions: DEFAULT_BEST_SUB_LAYOUT_PHYSICS,
-  generationId: null,
-  instances,
-});
+// The engine evaluates candidates through an evaluation pool; the in-process pool
+// runs the same pure evaluation the worker does.
+const stage1For = (quantity, instances = BARTON) => {
+  const context = prepareStage1Context({
+    roomDims: ROOM, rspPosition: RSP, seatingPositions: SEATS, physicsOptions: DEFAULT_BEST_SUB_LAYOUT_PHYSICS,
+  });
+  return {
+    quantity,
+    roomDims: ROOM,
+    rspPosition: RSP,
+    seatingPositions: SEATS,
+    physicsOptions: DEFAULT_BEST_SUB_LAYOUT_PHYSICS,
+    generationId: null,
+    instances,
+    pool: { evaluate: async (candidate, options) => evaluateCandidate(candidate, context, options) },
+  };
+};
 
 const THREE_SUB_FAMILY_SET = new Set(Object.values(THREE_SUB_FAMILY_IDS));
 
@@ -312,8 +321,9 @@ describe("Stage 1 quantity 3", () => {
     assert.equal(generateFineCandidates(FAMILY_IDS.THREE_DISTRIBUTED_POSITIONS, param).length, 0);
   });
 
-  it("publishes a three_sub_result with three coordinates per finalist", () => {
-    const result = runStage1SearchForQuantity(stage1For(3));
+  it("publishes a three_sub_result with three coordinates per finalist", async () => {
+    // The Stage 1 engine is asynchronous (bounded concurrent evaluation).
+    const result = await runStage1SearchForQuantity(stage1For(3));
     assert.equal(result.quantity, 3);
     assert.equal(result.status, "complete");
     assert.ok(result.candidateCount > 0);
@@ -358,7 +368,8 @@ describe("Stage 1 store, hydration and cache schema carry quantity 3", () => {
     const files = [
       "components/room/bass/stage1/stage1PlacementStore.js",
       "components/room/bass/stage1/stage1PlacementPersistence.js",
-      "components/room/bass/stage1/useStage1PlacementOptimiser.js",
+      // useStage1PlacementOptimiser.js no longer names result fields: it delegates to the
+      // store and persistence modules listed here, which carry the three-source result.
       "components/room/bass/stage2/stage2FinalistPromotion.js",
       "components/room/bass/stage2/stage2PlacementStore.js",
       "components/room/bass/stage2/stage2PlacementPersistence.js",
@@ -374,8 +385,13 @@ describe("Stage 1 store, hydration and cache schema carry quantity 3", () => {
     });
     // The A-prohibition roll-up and the cache validity check both include it.
     const persistence = read("components/room/bass/stage1/stage1PlacementPersistence.js");
-    assert.match(persistence, /results\.three_sub_result\?\.aProhibitionValidation === "PASS"/);
-    assert.match(persistence, /hydrated\.three_sub_result/);
+    // The roll-up reads each searched quantity's own result (per-quantity, so a scoped
+    // 1/2/4 run is not failed by an absent three-source result) and the validity check
+    // reads the three-source slot through the per-quantity field map.
+    assert.match(persistence, /results\.three_sub_result/);
+    assert.match(persistence, /r\.aProhibitionValidation === "PASS"/);
+    assert.match(persistence, /3: "three_sub_result"/);
+    assert.match(persistence, /hydrated\[STAGE1_RESULT_FIELDS\[q\]\]/);
   });
 
   it("declares three_sub_result in both cache entity schemas", () => {
@@ -541,9 +557,9 @@ describe("end to end — three sources on every topology", () => {
   ];
 
   cases.forEach(([label, instances, familyId]) => {
-    it(`stages a genuine three-source layout end to end for ${label}`, () => {
-      // Stage 1 publishes.
-      const result = runStage1SearchForQuantity(stage1For(3, instances));
+    it(`stages a genuine three-source layout end to end for ${label}`, async () => {
+      // Stage 1 publishes (the engine is asynchronous).
+      const result = await runStage1SearchForQuantity(stage1For(3, instances));
       assert.ok(result.finalists.length > 0);
       // Stage 2 promotes what Stage 1 published — the same object, no re-derivation.
       const plan = buildPromotionPlan({ three_sub_result: { finalists: result.finalists } });
