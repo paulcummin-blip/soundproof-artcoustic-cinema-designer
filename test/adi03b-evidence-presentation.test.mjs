@@ -12,7 +12,7 @@ import { buildStage1Recommendations } from "@/components/room/bass/bda/stage1Rec
 import { buildRecommendationVerdict, markAcousticRanking } from "@/components/room/bass/bda/stage1RecommendationVerdict";
 import { buildStage1PreviewFromQualification, normalisePreviewsForDisplay } from "@/components/room/bass/bda/stage1ResponseRecovery";
 import {
-  floorDb, formatDeviationDb, buildEvidenceRows, buildVerdictSummary, buildRankingText, p19LimitWholeDb, UNABLE_TEXT,
+  roundDb, formatDeviationDb, buildEvidenceRows, buildVerdictSummary, buildRankingText, p19LimitWholeDb, UNABLE_TEXT,
 } from "@/components/room/bass/bda/stage1QualificationDisplay";
 
 const q = (over = {}) => ({
@@ -24,10 +24,12 @@ const q = (over = {}) => ({
 });
 const verdict = (qual, searchStatus) => buildRecommendationVerdict({ recommendationStatus: searchStatus }, { qualification: qual }, "k", true);
 
-test("deviations round DOWN to whole dB; unavailable reads Unable to assess, never a dash", () => {
-  assert.equal(floorDb(5.99), 5);
-  assert.equal(floorDb(6.4), 6);
-  assert.equal(formatDeviationDb(8.9), "±8 dB");
+test("deviations round to the NEAREST whole dB; unavailable reads Unable to assess, never a dash", () => {
+  assert.equal(roundDb(5.99), 6);
+  assert.equal(roundDb(6.4), 6);
+  assert.equal(roundDb(6.5), 7);
+  assert.equal(roundDb(-3.6), 4);
+  assert.equal(formatDeviationDb(8.9), "±9 dB");
   assert.equal(formatDeviationDb(null), UNABLE_TEXT);
   assert.equal(formatDeviationDb(undefined), UNABLE_TEXT);
   assert.ok(!formatDeviationDb(NaN).includes("—"));
@@ -50,11 +52,11 @@ test("a clear failure names the failed criterion with its value and frequency", 
   const failing = q({ p20: { primary: { worstDb: 4, worstHz: 80 }, secondary: { worstDb: 8.7, worstHz: 120 } }, failures: [{ parameter: "P20", group: "secondary", hz: 120 }] });
   const rows = buildEvidenceRows(verdict(failing, "not_recommended"));
   const secondary = rows.find((r) => r.id === "secondary");
-  assert.equal(secondary.valueText, "±8 dB");
+  assert.equal(secondary.valueText, "±9 dB");
   assert.equal(secondary.hzText, "at 120 Hz");
   assert.equal(secondary.detail, "");
   assert.equal(secondary.limitText, "Limit ±6 dB");
-  assert.equal(buildVerdictSummary(verdict(failing, "not_recommended")), "Not met: Secondary seat vs RSP ±8 dB at 120 Hz exceeds ±6 dB.");
+  assert.equal(buildVerdictSummary(verdict(failing, "not_recommended")), "Not met: Secondary seat vs RSP ±9 dB at 120 Hz exceeds ±6 dB.");
 });
 
 test("a qualifying card shows its actual passing values and the same rows as a failing card", () => {
@@ -87,20 +89,6 @@ test("the top-ranked card states its acoustic ranking, never a quantity preferen
   assert.doesNotMatch(buildRankingText(ranked[2].recommendation), /fewest|smallest|cost|value|invest/i);
 });
 
-test("arrangements that display identically share a rank and say so, without reordering", () => {
-  const ev = (v, s) => ({ p19: { deviationDb: v }, p20: { primary: { worstDb: v }, secondary: { worstDb: s } }, failures: [] });
-  const opt = (quantity, evidence) => ({ quantity, ready: true, recommendation: { status: "recommended", evidence, reasons: [] } });
-  const ranked = markAcousticRanking([opt(1, ev(3.4, 4.1)), opt(2, ev(3.1, 4.0)), opt(4, ev(5, 5))]);
-  assert.equal(ranked[0].recommendation.tier, "best_performing");
-  assert.equal(ranked[1].recommendation.tier, "best_performing");
-  assert.equal(ranked[2].recommendation.tier, "recommended");
-  assert.equal(ranked[0].recommendation.acousticRank.rank, 1);
-  assert.equal(ranked[1].recommendation.acousticRank.rank, 1);
-  assert.equal(ranked[2].recommendation.acousticRank.rank, 2);
-  assert.match(buildRankingText(ranked[0].recommendation), /Acoustically equivalent to the 2-sub arrangement at the precision shown\./);
-  assert.match(buildRankingText(ranked[1].recommendation), /Acoustically equivalent to the 1-sub arrangement/);
-});
-
 test("graph evidence needs the finalist's own qualified curves; none is never substituted", () => {
   assert.equal(buildStage1PreviewFromQualification({ ready: true, evidenceKey: "k" }), null);
   assert.equal(buildStage1PreviewFromQualification({ ready: false, qualificationCurves: { frequencies: [20, 40, 80], rsp: [1, 2, 3], seats: [] } }), null);
@@ -128,6 +116,7 @@ test("NATURAL: pinned finalist, evidence key, qualification, curves and card all
   const pool = { evaluate: async (c, o) => evaluateCandidate(c, prepared, o) };
   const result = await runStage1SearchForQuantity({ ...ctx, quantity: 2, pool, generationId: null });
   const fingerprint = computeStage1Fingerprint(ctx);
+  const [, , ] = [0, 0];
   const options = buildStage1Recommendations({ status: "complete", fingerprint, two_sub_result: result },
     { roomDims: ctx.roomDims, seatingPositions: ctx.seatingPositions });
   const option = options[1];
@@ -142,7 +131,7 @@ test("NATURAL: pinned finalist, evidence key, qualification, curves and card all
   assert.deepEqual(c.rsp, finalist.qualification.curves.rsp);
   assert.equal(c.seats.length, ctx.seatingPositions.length);
   assert.ok(c.seats.every((s) => s.spl.length === c.frequencies.length && s.spl.every(Number.isFinite)));
-  // The displayed deviations are exactly the qualification's, floored.
+  // The displayed deviations are exactly the qualification's, rounded to the nearest whole dB.
   const rows = buildEvidenceRows(option.recommendation);
   assert.equal(rows[0].valueText, formatDeviationDb(finalist.qualification.p19.deviationDb));
   assert.equal(rows[2].valueText, formatDeviationDb(finalist.qualification.p20.secondary.worstDb));

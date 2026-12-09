@@ -5,11 +5,16 @@
 // DISPLAY ONLY. Reads the values the qualification already computed and never
 // alters a criterion, a threshold, a ranking or an RP22 grade.
 //
-// Convention: acoustic deviations are shown rounded DOWN to whole dB, the same
-// floor the RP22 bass grading applies (floorBassDeviation). Full precision is
-// retained in the record. Because flooring can hide a marginal failure of the
-// Artcoustic provisional limit (e.g. 6.4 dB shows as 6 dB against a 6 dB
-// limit), a failed row whose displayed value does not exceed its limit says so.
+// Convention: acoustic deviations are shown to the NEAREST whole dB. Full
+// precision is retained in the record and qualification is decided on it, never
+// on the displayed value. Rounding can place a value on the wrong side of a
+// limit, so a row says so in either direction:
+//   * a failure whose displayed value does not exceed its limit (6.4 dB shows
+//     as 6 dB against the 6 dB provisional limit) is marked as marginally
+//     exceeding it;
+//   * an RP22 P19 pass whose displayed value is above the shown limit (RP22
+//     grades P19 on whole dB rounded down, so 5.7 dB is graded 5 dB and meets
+//     Level 1) is marked as within RP22 Level 1.
 // Unavailable evidence reads "Unable to assess", never a dash.
 // ---------------------------------------------------------------------------
 
@@ -19,16 +24,13 @@ export const UNABLE_TEXT = "Unable to assess";
 
 const finite = (v) => v !== null && v !== "" && v !== undefined && Number.isFinite(Number(v));
 
-/** Whole dB, rounded down. Null when the value is not available. */
-export function floorDb(value) {
-  return finite(value) ? Math.floor(Math.abs(Number(value)) + 1e-9) : null;
+/** Whole dB, nearest. Null when the value is not available. */
+export function roundDb(value) {
+  return finite(value) ? Math.round(Math.abs(Number(value))) : null;
 }
 
-/** Same rounded-down convention; kept as an alias for the card's screening-spread formatter. */
-export const roundDb = floorDb;
-
 export function formatDeviationDb(value) {
-  const n = floorDb(value);
+  const n = roundDb(value);
   return n === null ? UNABLE_TEXT : `±${n} dB`;
 }
 
@@ -46,7 +48,7 @@ function hzText(hz) {
 function seatRow(id, label, summary, limitDb, failed) {
   if (summary === null) return { id, label, status: "none", valueText: "No seats in this group", limitText: "", detail: "" };
   if (!summary || !finite(summary.worstDb)) return { id, label, status: "unable", valueText: UNABLE_TEXT, limitText: "", detail: "" };
-  const shown = floorDb(summary.worstDb);
+  const shown = roundDb(summary.worstDb);
   const marginal = failed && shown <= limitDb;
   return {
     id, label,
@@ -70,14 +72,20 @@ export function buildEvidenceRows(recommendation) {
   }
   const failed = (parameter, group) => (ev.failures || []).some((f) => f.parameter === parameter && f.group === group);
   const limit = finite(ev.limit) ? Number(ev.limit) : 6;
+  const p19Limit = p19LimitWholeDb();
+  const p19Failed = failed("P19", "rsp");
   const p19 = ev.p19 && finite(ev.p19.deviationDb)
     ? {
         id: "rsp", label: "RSP from target",
-        status: failed("P19", "rsp") ? "fail" : "pass",
+        status: p19Failed ? "fail" : "pass",
         valueText: formatDeviationDb(ev.p19.deviationDb),
         hzText: hzText(ev.p19.hz).trim(),
-        limitText: `Limit ±${p19LimitWholeDb()} dB (RP22 P19 Level 1)`,
-        detail: "",
+        limitText: `Limit ±${p19Limit} dB (RP22 P19 Level 1)`,
+        // RP22 grades P19 on whole dB rounded down: a value that displays above
+        // the limit can still meet Level 1. Say so rather than look like a miss.
+        detail: !p19Failed && roundDb(ev.p19.deviationDb) > p19Limit
+          ? `Meets RP22 P19 Level 1: RP22 grades this as ±${Math.floor(Number(ev.p19.deviationDb))} dB (rounded down)`
+          : "",
       }
     : unable("rsp", "RSP from target");
   return [

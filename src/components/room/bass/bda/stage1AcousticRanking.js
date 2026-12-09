@@ -20,12 +20,12 @@
 // ---------------------------------------------------------------------------
 
 import { bestAvailableScore, compareBestAvailable } from "../stage1/stage1AcousticQualification";
-import { floorDb } from "./stage1QualificationDisplay";
+import { roundDb } from "./stage1QualificationDisplay";
 
 const shownKey = (evidence) => [
-  floorDb(evidence?.p19?.deviationDb),
-  evidence?.p20?.primary ? floorDb(evidence.p20.primary.worstDb) : "none",
-  evidence?.p20?.secondary ? floorDb(evidence.p20.secondary.worstDb) : "none",
+  roundDb(evidence?.p19?.deviationDb),
+  evidence?.p20?.primary ? roundDb(evidence.p20.primary.worstDb) : "none",
+  evidence?.p20?.secondary ? roundDb(evidence.p20.secondary.worstDb) : "none",
 ].join("|");
 
 /**

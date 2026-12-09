@@ -27,7 +27,9 @@ function Row({ row }) {
           {row.status === "fail" && <span className="font-semibold text-[#8A2A1B]">Exceeds limit</span>}
         </div>
       )}
-      {row.detail && <div className="text-[9px] text-[#8A2A1B]">{row.detail}</div>}
+      {row.detail && (
+        <div className={`text-[9px] ${row.status === "fail" ? "text-[#8A2A1B]" : "text-[#8A7B6A]"}`}>{row.detail}</div>
+      )}
     </div>
   );
 }

@@ -216,10 +216,15 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
   [["primary", primarySummary, "Unacceptable bass response at a Primary listening position"],
    ["secondary", secondarySummary, "Excessive bass variation across Secondary seating"]].forEach(([group, summary, lead]) => {
     if (summary && summary.worstDb > PROVISIONAL_P20_LIMIT_DB) {
+      // The qualification test above uses the unrounded value. When whole-dB
+      // rounding would show the value at or inside the limit, say it is just
+      // above rather than "±6 dB beyond 6 dB".
+      const shown = whole(summary.worstDb);
+      const beyond = shown <= PROVISIONAL_P20_LIMIT_DB ? "just above" : "beyond";
       failures.push({
         parameter: "P20", group, basis: "artcoustic-provisional",
         valueDb: summary.worstDb, hz: summary.worstHz, seatId: summary.worstSeatId,
-        text: `${lead}: a ${group} seat differs from the RSP by ±${whole(summary.worstDb)} dB at ${whole(summary.worstHz)} Hz, beyond the Artcoustic provisional limit of ${PROVISIONAL_P20_LIMIT_DB} dB (not an RP22 criterion).`,
+        text: `${lead}: a ${group} seat differs from the RSP by ±${shown} dB at ${whole(summary.worstHz)} Hz, ${beyond} the Artcoustic provisional limit of ${PROVISIONAL_P20_LIMIT_DB} dB (not an RP22 criterion).`,
       });
     }
   });
