@@ -66,9 +66,10 @@ test("a single subwoofer genuinely outperforming larger arrangements is Best Per
 test("a modest but genuine improvement from a larger arrangement is ranked first", () => {
   const os = markAcousticRanking([
     opt(1, "recommended", 4.9, ev(4.9, 4.9, 5.9)),
-    opt(2, "recommended", 4.3, ev(4.3, 4.2, 5.8)),
-    opt(4, "recommended", 3.9, ev(3.9, 3.8, 5.7)),
+    opt(2, "recommended", 4.4, ev(4.4, 4.2, 5.8)),
+    opt(4, "recommended", 3.4, ev(3.4, 3.3, 5.7)),
   ]);
+  // Displayed ±5, ±4, ±3: a one-dB acoustic gain is enough, with no threshold.
   assert.deepEqual(tiers(os), ["recommended", "recommended", "best_performing"]);
 });
 
