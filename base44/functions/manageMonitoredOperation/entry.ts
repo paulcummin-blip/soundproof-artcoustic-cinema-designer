@@ -35,6 +35,7 @@ export default async function(req) {
     const form = multipart ? await req.formData() : null;
     const body = form ? Object.fromEntries(form.entries()) : await req.json().catch(() => ({}));
     const { action } = body;
+    let reportFailureStage = null;
     reportRegistration=action==='start' && body.operation_type==='report_export';
     if (['report_upload_prepare', 'report_upload_status', 'report_upload_put', 'report_upload_recover', 'report_record_status', 'report_record_put'].includes(action)) {
       // Storage is fail-closed. Existing monitoring actions remain fail-open.
@@ -83,6 +84,10 @@ export default async function(req) {
       if (!record) return Response.json({recorded:false,reason:'not_found'});
       if (user.role!=='admin' && record.initiated_by!==user.id && (!record.account_id || record.account_id!==user.account_id))
         return Response.json({error:'Forbidden'},{status:403});
+      if (action === 'fail' && record.operation_type === 'report_export'
+        && ['readiness', 'capture', 'assemble', 'reconcile_upload', 'upload', 'verify_file', 'reconcile', 'record', 'speaker_design'].includes(body.stage)) {
+        reportFailureStage = body.stage;
+      }
     }
     if(reportRegistration) {
       const result=await base44.asServiceRole.entities.MonitoredOperation.filter({operation_id:body.operation_id},'-created_date',2);
@@ -139,6 +144,7 @@ export default async function(req) {
         return Response.json(await failOperation(base44, {
           operation_id: body.operation_id,
           error_code: body.error_code || 'UNKNOWN',
+          stage: reportFailureStage,
           diagnostic_summary: body.diagnostic_summary || null,
           incident_reference: body.incident_reference || null,
         }));
