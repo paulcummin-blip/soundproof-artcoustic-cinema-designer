@@ -97,9 +97,11 @@ function RatingCardShell({
             </div>
           </RatingTitleTooltip>
         </div>
-        <Badge variant="outline" className={`font-body text-[9px] font-semibold uppercase tracking-[0.08em] ${statusClass}`}>
-          {statusLabel}
-        </Badge>
+        {statusLabel && (
+          <Badge variant="outline" className={`font-body text-[9px] font-semibold uppercase tracking-[0.08em] ${statusClass}`}>
+            {statusLabel}
+          </Badge>
+        )}
       </button>
 
       {open && (
@@ -138,8 +140,6 @@ function PartialRatingCard({ partial }) {
   const showSecondary = !!(secondary && (secondary.assessedWeight ?? 0) > 0);
   return (
     <RatingCardShell
-      statusLabel="Live Update"
-      statusClass={STATUS_BADGE.live}
       primaryIndex={primary?.designPerformanceIndex}
       secondaryIndex={secondary?.designPerformanceIndex}
       showSecondary={showSecondary}
