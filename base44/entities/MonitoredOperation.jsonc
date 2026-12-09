@@ -29,46 +29,6 @@
         "cancelled"
       ]
     },
-    "save_write_attempted": {
-      "type": "boolean",
-      "nullable": true,
-      "description": "Design saves: whether a write was dispatched. Null when the reporting browser did not supply it."
-    },
-    "save_writes_acknowledged": {
-      "type": "number",
-      "nullable": true,
-      "description": "Design saves: number of writes the save acknowledged as committed before it ended."
-    },
-    "save_failure_class": {
-      "type": "string",
-      "nullable": true,
-      "enum": [
-        "write_failed",
-        "outcome_unverified",
-        "revision_conflict",
-        "superseded",
-        "not_attempted",
-        "partially_saved"
-      ],
-      "description": "Design saves: write_failed = every dispatched write was rejected. outcome_unverified = a dispatched write could not be confirmed or ruled out. revision_conflict = the saved design changed under the save. superseded = the edited version changed before any write was left uncertain. not_attempted = failed before any write was dispatched. partially_saved = an earlier shared write committed but the design write did not. Null for successful saves."
-    },
-    "save_failure_reason": {
-      "type": "string",
-      "nullable": true,
-      "description": "Design saves: safe fixed-vocabulary terminal reason code. Never an error message."
-    },
-    "save_reconciliation_result": {
-      "type": "string",
-      "nullable": true,
-      "enum": [
-        "not_run",
-        "intended_payload_present",
-        "record_superseded",
-        "record_unchanged",
-        "unverified"
-      ],
-      "description": "Design saves: what reconciliation established. intended_payload_present = the stored record already held the intended payload. record_superseded = a newer saved change replaced the baseline. record_unchanged = the record still matched the baseline when read (not proof that a delayed write will not land). unverified = reconciliation could not establish the stored state."
-    },
     "elapsed_ms": {
       "type": "number"
     },

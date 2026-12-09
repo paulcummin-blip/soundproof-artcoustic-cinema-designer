@@ -14,7 +14,6 @@ import {
 } from "@/components/utils/subwooferInstanceMigration";
 import { MIGRATION_STATE, INSTANCE_STATUS } from "@/components/utils/subwooferInstanceCompatibility";
 import { migrateP12Mode } from "@/components/utils/p12ModeAuthority";
-import { hydrateProjectMeasurementUnit } from "@/components/state/measurementPreferenceStore";
 import { resolveVisibleWidthInches } from "@/components/hooks/useSeatingRebuild";
 import { computeEffectiveRsp } from "@/components/room/rsp/computeEffectiveRsp";
 import { normaliseP14Level } from "@/components/room/bass/p14TargetSelectionState";
@@ -62,9 +61,6 @@ const parseMaybe = (val, fallback) => {
  */
 export function hydrateProjectIntoAppState(p, appState, setters = {}) {
   if (!p) return;
-
-  // Project-level length-unit display preference (presentation only, read-only here).
-  if (p?.id) hydrateProjectMeasurementUnit(p.id, p.measurement_unit);
 
   // HYDRATION PROTECTION: At the start of every project load, clear previous
   // subwoofer state so a previous project never leaks into the next project.

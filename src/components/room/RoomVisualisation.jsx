@@ -67,7 +67,6 @@ import { useSideSurroundVisualSpanM } from "@/components/room/rv/hooks/useSideSu
 import { useSeatMetricsCacheEffect } from "@/components/room/rv/hooks/useSeatMetricsCacheEffect";
 import { useMouseUpHandler } from "@/components/room/rv/hooks/useMouseUpHandler";
 import { useMouseDownHandler } from "@/components/room/rv/hooks/useMouseDownHandler";
-import { useProjectorThrowToggle } from "@/components/room/rv/hooks/useProjectorThrowToggle";
 import { useSeatGesture } from "@/components/room/rv/hooks/useSeatGesture";
 import { finishPointerDrag, isDragPointer, primaryButtonHeld, releaseDragCapture } from "@/components/room/rv/utils/rvDragGesture";
 import { isSeatHudDismissalPointerDown } from "@/components/room/rv/utils/seatHudSelectionAuthority";
@@ -1105,10 +1104,6 @@ const byId = useEntitiesById({
     placedSpeakers,
     captureBeforeSubDrag,
   });
-
-  // Display-only: clicking the projector toggles its throw line and label.
-  const { throwVisible: projectorThrowVisible, handleMouseDownWithToggle: handleMouseDownWithProjectorToggle } =
-    useProjectorThrowToggle(handleMouseDown);
 
   // Shared drag handler wrapper for all speakers (bed-layer and overhead).
   // `displayCentre` is the icon's rendered centre in room metres, supplied by the
@@ -2389,8 +2384,8 @@ const idsClip = (ids && ids.clip) ? ids.clip : 'b44_clip_fallback';
         frontSubsCfg={frontSubsCfg}
         rearSubsCfg={rearSubsCfg}
         showRoomModesOverlay={showRoomModesOverlay}
-        showThrowDistance={showThrowDistance || projectorThrowVisible}
-        handleMouseDown={handleMouseDownWithProjectorToggle}
+        showThrowDistance={showThrowDistance || overlaysForRendering?.ROOM_DIMS === true}
+        handleMouseDown={handleMouseDown}
         rowFrontWallLabelSeatIds={rowFrontWallLabelSeatIds}
         rowDistanceLabelSeatIds={rowDistanceLabelSeatIds}
         _overlays={_overlays}

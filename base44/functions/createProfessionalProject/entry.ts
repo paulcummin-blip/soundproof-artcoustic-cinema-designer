@@ -173,8 +173,6 @@ export default async function(req) {
       acoustic_treatment_enabled: body.acoustic_treatment_enabled ?? false,
       room_dimensions_edited: !!suppliedDims,
       document_workflow: 'v2',
-      // Display preference only (mm | cm | m); anything else is ignored (legacy = metres).
-      ...(['mm', 'cm', 'm'].includes(body.measurement_unit) ? { measurement_unit: body.measurement_unit } : {}),
     };
 
     // Record a NEW PROJECT STARTED activity event after a confirmed creation.

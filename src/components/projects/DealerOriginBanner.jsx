@@ -1,10 +1,5 @@
 import React from "react";
 import { Share2 } from "lucide-react";
-import {
-  OWNERSHIP_HEADER,
-  ownershipTitleStyle,
-  ownershipSubtitleStyle,
-} from "@/components/projects/ownershipHeaderStyle";
 
 // SHARE-06: prominent card header for the verified pilot recipient.
 // Shared cards show the originating dealer account; the recipient's own
@@ -15,8 +10,8 @@ export default function DealerOriginBanner({ dealerName = null, shared = false, 
   // UI-03: dealer's own card while actively shared with Artcoustic.
   if (sharedOut) {
     return (
-      <div style={{ padding: OWNERSHIP_HEADER.padding, background: OWNERSHIP_HEADER.dealerBg, borderBottom: `1px solid ${OWNERSHIP_HEADER.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={ownershipTitleStyle}>
+      <div style={{ padding: "10px 22px", background: "#E8EDE8", borderBottom: "1px solid #E2DED7", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#213428", fontFamily: "Didact Gothic, sans-serif" }}>
           Shared with Artcoustic
         </div>
         <span title="Shared with Artcoustic" aria-label="Shared with Artcoustic" style={{ display: "inline-flex", flexShrink: 0 }}>
@@ -29,9 +24,9 @@ export default function DealerOriginBanner({ dealerName = null, shared = false, 
   return (
     <div
       style={{
-        padding: OWNERSHIP_HEADER.padding,
-        background: shared ? OWNERSHIP_HEADER.dealerBg : OWNERSHIP_HEADER.internalBg,
-        borderBottom: `1px solid ${OWNERSHIP_HEADER.border}`,
+        padding: "10px 22px",
+        background: shared ? "#E8EDE8" : "#F3EFE9",
+        borderBottom: "1px solid #E2DED7",
         lineHeight: 1.35,
         display: "flex",
         alignItems: "center",
@@ -40,10 +35,19 @@ export default function DealerOriginBanner({ dealerName = null, shared = false, 
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <div style={ownershipTitleStyle}>
+        <div
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            color: "#213428",
+            fontFamily: "Didact Gothic, sans-serif",
+          }}
+        >
           {label}
         </div>
-        <div style={ownershipSubtitleStyle}>
+        <div style={{ fontSize: 11, color: "#625143", marginTop: 2 }}>
           {shared ? "Originating dealer" : "Owned by you"}
         </div>
       </div>

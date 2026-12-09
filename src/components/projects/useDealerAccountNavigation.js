@@ -7,7 +7,7 @@
 // url is null for admin users, non-dealer accounts, or unresolved identities.
 
 import { useState, useEffect } from 'react';
-import { requestDealerNavigationUrl } from '@/components/projects/dealerNavigationRequest';
+import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { hasCapability } from '@/lib/accountAccess';
 
@@ -25,15 +25,23 @@ export function useDealerAccountNavigation() {
       return;
     }
 
-    // Bounded, cancellable lookup; fails closed (link hidden) on timeout or failure.
-    const controller = new AbortController();
-    requestDealerNavigationUrl({ signal: controller.signal }).then((result) => {
-      if (result.status === 'cancelled' || controller.signal.aborted) return;
-      setUrl(result.url);
-      setLoading(false);
-    });
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await base44.functions.invoke('resolveDealerAccountNavigation', {});
+        const data = response?.data || {};
+        if (!cancelled) {
+          setUrl(data.eligible === true && typeof data.url === 'string' ? data.url : null);
+        }
+      } catch {
+        // Optional navigation fails closed: ambiguity or backend failure hides the link.
+        if (!cancelled) setUrl(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
 
-    return () => controller.abort();
+    return () => { cancelled = true; };
   }, [user?.id, isAdmin, canUseCommercial]);
 
   return { url, loading };

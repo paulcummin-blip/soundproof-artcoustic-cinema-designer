@@ -565,16 +565,6 @@
       "default": true,
       "description": "When true, editing Ear Height or Platform Height for a seating row applies the same delta to both, preserving their relative offset. When false, each is edited independently. Persisted per-project so the preference survives across sessions, browsers, and users."
     },
-    "measurement_unit": {
-      "type": "string",
-      "enum": [
-        "mm",
-        "cm",
-        "m"
-      ],
-      "nullable": true,
-      "description": "Project-level display preference for linear measurements (mm, cm or m). Presentation only: metres remain the sole canonical internal unit for all geometry and engineering. Shared across every design version of the project, never stored in a version's design_state and never part of any engineering fingerprint. Not written by design autosave; written only by an explicit selection. Null or missing = metres (legacy default)."
-    },
     "applied_calibration": {
       "type": "object",
       "description": "Persisted Applied Calibration Authority for the active version. Contains calibration values, source, lifecycle status, geometry fingerprint, and recommendation reference. Hydrated into the in-memory Applied Calibration Authority store on project load so the designer's accepted calibration survives page refresh, application restart, and project reopen. Null = no calibration applied. Stored inside design_state (per-version), not shared Project fields.",

@@ -147,7 +147,7 @@ export default function RvMlpMarker({
         cy={y}
         r={10}
         fill="none"
-        stroke="#3F6B52"
+        stroke="#22c55e"
         strokeWidth={ringStrokeWidth}
         opacity={ringOpacity}
         pointerEvents="none"
@@ -159,7 +159,7 @@ export default function RvMlpMarker({
         cx={x}
         cy={y}
         r={dotRadius}
-        fill="#3F6B52"
+        fill="#22c55e"
         stroke="#ffffff"
         strokeWidth={2}
         opacity={0.9}
@@ -171,12 +171,11 @@ export default function RvMlpMarker({
       {_overlays?.ROOM_DIMS && exportMode !== "dimensions" && (
         <text
           x={x}
-          y={y + 26}
+          y={y + 36}
           textAnchor="middle"
-          fontSize={11}
-          fontWeight={500}
-          letterSpacing="0.06em"
-          fill="#3F6B52"
+          fontSize={12}
+          fontWeight={600}
+          fill="#22c55e"
           pointerEvents="none"
         >
           RSP

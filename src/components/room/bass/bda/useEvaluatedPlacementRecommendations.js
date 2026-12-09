@@ -321,12 +321,7 @@ export function useEvaluatedPlacementRecommendations({
   const stage1CandidateCount = useMemo(() => {
     if (!stage1EvidenceMatches) return 0;
     const buckets = [stage1State?.one_sub_result, stage1State?.two_sub_result, stage1State?.four_sub_result];
-    // Unique PHYSICAL arrangements evaluated. A saved result from before this count
-    // existed cannot be restated accurately, so the line is withheld for it rather
-    // than showing a figure that includes duplicate arrangements.
-    const assessed = buckets.filter(Boolean);
-    if (assessed.some((r) => !Number.isFinite(Number(r.uniqueArrangementCount)))) return 0;
-    return assessed.reduce((sum, r) => sum + Number(r.uniqueArrangementCount), 0);
+    return buckets.reduce((sum, r) => sum + (Number(r?.candidateCount) || 0), 0);
   }, [stage1EvidenceMatches, stage1State]);
 
   const stage1Status = (() => {

@@ -43,8 +43,6 @@ export const FAMILY_IDS = Object.freeze({
   RP22_D: "RP22_D",
   FOUR_SYMMETRIC_BOUNDARY_CUSTOM: "FOUR_SYMMETRIC_BOUNDARY_CUSTOM",
   FOUR_ASYMMETRIC_BOUNDARY_CUSTOM: "FOUR_ASYMMETRIC_BOUNDARY_CUSTOM",
-  // Four sources in one row along the front OR the rear wall (two mirrored pairs).
-  FOUR_SINGLE_WALL_ROW: "FOUR_SINGLE_WALL_ROW",
   RP22_B_LAST_RESORT: "RP22_B_LAST_RESORT",
 
   // Prohibited — never generated, never surfaces
@@ -114,7 +112,6 @@ export const FAMILY_DISPLAY_METADATA = Object.freeze({
   [FAMILY_IDS.TWO_ASYMMETRIC_BOUNDARY_CUSTOM]: { label: "Asymmetric boundary custom", description: "Custom asymmetric boundary pair" },
   [FAMILY_IDS.FOUR_SYMMETRIC_BOUNDARY_CUSTOM]: { label: "Symmetric boundary custom", description: "Custom symmetric boundary quad" },
   [FAMILY_IDS.FOUR_ASYMMETRIC_BOUNDARY_CUSTOM]: { label: "Asymmetric boundary custom", description: "Custom asymmetric boundary quad" },
-  [FAMILY_IDS.FOUR_SINGLE_WALL_ROW]: { label: "Four on one wall", description: "Four subwoofers in a row along the front or rear wall" },
   // Three subs
   ...THREE_SUB_DISPLAY_METADATA,
   // RP22_A has NO display metadata — it must never surface.
@@ -138,10 +135,6 @@ export const FAMILY_PREFERENCE_RANK = Object.freeze({
   // Four subs
   [FAMILY_IDS.RP22_E]: 1,
   [FAMILY_IDS.RP22_C]: 2,
-  // Same rank as the conventional front/rear layout C: a single-wall row is not
-  // preferred or penalised against distributed layouts; the rank only decides an
-  // exact tie in all the acoustic screening evidence.
-  [FAMILY_IDS.FOUR_SINGLE_WALL_ROW]: 2,
   [FAMILY_IDS.FOUR_THIRD_PAIRS]: 3,
   [FAMILY_IDS.RP22_D]: 4,
   [FAMILY_IDS.FOUR_SYMMETRIC_BOUNDARY_CUSTOM]: 5,

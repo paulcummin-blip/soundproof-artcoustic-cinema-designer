@@ -47,10 +47,7 @@ export const STALL_THRESHOLDS = Object.freeze({
  * Proposal generation stall = high (dealer is waiting, needs email alert).
  * Report export stall = high (dealer cannot finish; alert the administrator).
  */
-export function stallSeverity(operationType, initialStage = null) {
-  // An optional convenience lookup that stalls does not stop the dealer
-  // working; every other client request keeps its high severity.
-  if (operationType === OPERATION_TYPE.CLIENT_REQUEST && isOptionalClientOperation(initialStage)) return 'low';
+export function stallSeverity(operationType) {
   switch (operationType) {
     case OPERATION_TYPE.PROPOSAL_GENERATION:
       return 'high';
@@ -60,32 +57,6 @@ export function stallSeverity(operationType, initialStage = null) {
     default:
       return 'medium';
   }
-}
-
-/**
- * Optional client requests: background lookups whose failure only hides an
- * optional convenience (e.g. the Dealer Page link). The browser names the
- * operation as `function:<name>`; the server decides severity from this
- * allow-list, never from anything the browser claims about impact.
- */
-export const OPTIONAL_CLIENT_OPERATIONS = Object.freeze([
-  'function:resolveDealerAccountNavigation',
-]);
-
-export function isOptionalClientOperation(operation) {
-  return typeof operation === 'string' && OPTIONAL_CLIENT_OPERATIONS.includes(operation);
-}
-
-/** The operation name the browser started the record with (first timeline stage). */
-export function operationInitialStage(record) {
-  const first = Array.isArray(record?.stage_timeline) ? record.stage_timeline[0]?.stage : null;
-  return first || record?.current_stage || null;
-}
-
-/** Severity of a browser-reported request failure (DATA_REQUEST_FAILED / DATA_REQUEST_STALLED). */
-export function clientFailureSeverity(operation, code) {
-  const isRequestFailure = code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED';
-  return isRequestFailure && isOptionalClientOperation(operation) ? 'low' : 'high';
 }
 
 function extractRecord(filterResult) {
@@ -154,12 +125,21 @@ export async function reportOperationProgress(serviceClient, { operation_id, sta
     const now = new Date().toISOString();
     const timeline = Array.isArray(record.stage_timeline) ? record.stage_timeline : [];
     timeline.push({ stage, timestamp: now });
-    await serviceClient.asServiceRole.entities.MonitoredOperation.update(record.id, {
+    const progress = {
       current_stage: stage,
       last_progress_at: now,
       stage_timeline: timeline,
       ...(record.state === 'suspected_stalled' ? { state: 'running' } : {}),
-    });
+    };
+    const operations = serviceClient.asServiceRole.entities.MonitoredOperation;
+    if (record.operation_type === OPERATION_TYPE.REPORT_EXPORT) {
+      if (!['running', 'suspected_stalled'].includes(record.state)) return { recorded: false, reason: 'terminal' };
+      // A request already in flight must not append progress after failure.
+      const updated = await operations.updateMany({ id: record.id, state: record.state }, { $set: progress });
+      if (updated.updated !== 1) return { recorded: false, reason: 'state_changed' };
+    } else {
+      await operations.update(record.id, progress);
+    }
     return { recorded: true, operation_id, stage };
   } catch (err) {
     console.error(`[operationMonitor] reportOperationProgress failed: ${err?.message || err}`);
@@ -204,6 +184,7 @@ export async function failOperation(serviceClient, {
   operation_id,
   error_code,
   diagnostic_summary = null,
+  stage = null,
   incident_reference = null,
   data_committed = null,
   data_integrity_summary = null,
@@ -218,17 +199,17 @@ export async function failOperation(serviceClient, {
 
     if (!incident_reference) {
       const incident = await recordSystemIncident(serviceClient, {
-        component:'operation_monitoring',operation:record.operation_type,error_code:error_code || 'UNEXPECTED_ERROR',
-        severity:stallSeverity(record.operation_type, operationInitialStage(record)) === 'low' ? 'low' : 'high',
+        component:'operation_monitoring',operation:record.operation_type,error_code:error_code || 'UNEXPECTED_ERROR',severity:'high',
         account_id:record.account_id,project_id:record.project_id,version_id:record.version_id,
         diagnostic_summary:diagnostic_summary || 'The monitored operation failed.',
-        operation_id,stage_failed:record.current_stage,stage_timeline:record.stage_timeline,
+        operation_id,stage_failed:stage || record.current_stage,stage_timeline:record.stage_timeline,
         data_committed,data_integrity_summary,
       });
       incident_reference=incident?.reference || null;
     }
     await serviceClient.asServiceRole.entities.MonitoredOperation.update(record.id, {
       state: 'failed',
+      ...(stage ? { current_stage: stage } : {}),
       error_code: error_code || 'UNKNOWN',
       diagnostic_summary,
       incident_reference,

@@ -48,7 +48,7 @@ function regionText(seats) {
   if (!hz.length) return "";
   const span = Math.max(...hz) - Math.min(...hz);
   const lead = frequencyText(Math.min(...hz));
-  if (span <= SAME_REGION_SPAN_HZ) return ` The limit is concentrated around ${lead}, which may indicate a room-mode effect. This is a suggestion from the predicted response, not a confirmed diagnosis.`;
+  if (span <= SAME_REGION_SPAN_HZ) return ` The limit is concentrated around ${lead}, which points to a room-mode effect.`;
   return ` The limits fall between ${lead} and ${frequencyText(Math.max(...hz))}.`;
 }
 

@@ -37,13 +37,6 @@ export const STAGE1_REFINEMENT_POOL_SIZE = 15;
 // Side-wall sub-cap inside the refinement pool: guarantees credible front/rear
 // candidates are retained independently of side-wall candidates.
 export const STAGE1_REFINEMENT_SIDE_WALL_SUB_CAP = 6;
-// Added placement coverage (rear-wall singles, front/rear asymmetric pairs and
-// single-wall four-source rows) is screened with the existing candidates, but the
-// refinement pool the existing search would have refined is ALWAYS kept whole.
-// The added candidates may take at most this many EXTRA refinement slots, so a
-// broader exploration can add evidence but can never crowd out an arrangement the
-// existing search already validated.
-export const STAGE1_REFINEMENT_ADDED_SLOTS = 5;
 
 // Source height fallback (acoustic centre Z). Product-independent.
 export const STAGE1_FALLBACK_SOURCE_HEIGHT_M = 0.05;

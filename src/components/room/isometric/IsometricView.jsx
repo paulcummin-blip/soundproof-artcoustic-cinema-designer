@@ -23,6 +23,7 @@ import {
 } from "./buildSceneMeshes";
 import { buildHeadMesh } from "./buildHeadMesh";
 import { useSavedReportView } from "./useSavedReportView";
+import { saveReportView } from "./isometricReportViewStore";
 import IsometricDimensionOverlays from "./IsometricDimensionOverlays";
 
 // Orbit limits — keep the dealer above the floor and outside the room volume.
@@ -71,6 +72,7 @@ export default function IsometricView({
 
   const [showHeads, setShowHeads] = useState(true);
   const [showRspMarker, setShowRspMarker] = useState(true);
+  const [isSaved, setIsSaved] = useState(false);
 
   const savedReportView = useSavedReportView(projectId, versionId);
 
@@ -301,8 +303,10 @@ export default function IsometricView({
       applyFraming(savedReportView);
       setShowHeads(savedReportView.visibility.showHeads !== false);
       setShowRspMarker(savedReportView.visibility.showRspMarker !== false);
+      setIsSaved(true);
     } else {
       applyFraming({ camera: {}, visibility: {} });
+      setIsSaved(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedReportView, roomDimsKey]);
@@ -358,7 +362,7 @@ export default function IsometricView({
     needsRenderRef.current = true;
   }, [sceneData, showHeads, showRspMarker]);
 
-  // ---- Reset View (double-tap) ----
+  // ---- Reset View (double-tap and button) ----
   // Reset restores the default clean isometric framing — it never restores a
   // saved report view, so the drawing always returns to the canonical room.
   const resetView = useCallback(() => {
@@ -383,8 +387,57 @@ export default function IsometricView({
     return () => el.removeEventListener("touchend", onTouch);
   }, [resetView]);
 
+  // ---- Save / Return report view ----
+  const captureFraming = useCallback(() => {
+    const controls = controlsRef.current;
+    const cam = cameraRef.current;
+    if (!controls || !cam) return null;
+    const target = controls.target;
+    // Derive azimuth/polar from camera position relative to target.
+    const offset = cam.position.clone().sub(target);
+    const radius = offset.length();
+    const polar = Math.acos(offset.y / Math.max(radius, 1e-6));
+    const azimuth = Math.atan2(offset.x, offset.z);
+    return {
+      camera: {
+        targetX: target.x,
+        targetY: target.z, // room Y = Three.js Z
+        targetZ: target.y, // room Z = Three.js Y
+        azimuthDeg: (azimuth * 180) / Math.PI,
+        polarDeg: (polar * 180) / Math.PI,
+        zoom: cam.zoom,
+      },
+      visibility: { showHeads, showRspMarker },
+    };
+  }, [showHeads, showRspMarker]);
+
+  const handleSaveReportView = useCallback(() => {
+    const framing = captureFraming();
+    if (!framing || !projectId) return;
+    saveReportView(projectId, versionId, framing);
+    setIsSaved(true);
+  }, [captureFraming, projectId, versionId]);
+
+  const btnStyle = {
+    fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", padding: "6px 12px",
+    borderRadius: 6, border: "1px solid #DCDBD6", background: "#fff", color: "#213428",
+    cursor: "pointer", touchAction: "manipulation", userSelect: "none",
+  };
+  const btnActive = { ...btnStyle, background: "#213428", color: "#fff", borderColor: "#213428" };
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", background: "#F8F8F7" }}>
+      {/* Controls overlay — Reset View + Save to Report only */}
+      <div style={{
+        position: "absolute", top: 10, left: 10, zIndex: 5, display: "flex",
+        gap: 8, flexWrap: "wrap", alignItems: "center", pointerEvents: "auto",
+      }}>
+        <button type="button" style={btnStyle} onClick={resetView}>Reset View</button>
+        <button type="button" style={isSaved ? btnStyle : btnActive} onClick={handleSaveReportView}>
+          Save to Report
+        </button>
+      </div>
+
       {/* The 3D canvas mount */}
       <div ref={mountRef} style={{ width: "100%", height: "100%", touchAction: "none" }} />
 

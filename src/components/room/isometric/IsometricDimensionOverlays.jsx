@@ -2,7 +2,7 @@
 //
 // HTML/SVG dimension lines overlaid on the Isometric View 3D canvas.
 // Renders three overall room dimensions (Width, Length, Height) as clean
-// annotation INSIDE the room shell, driven by the same
+// architectural annotation OUTSIDE the room shell, driven by the same
 // overlays.ROOM_DIMS toggle that controls Plan View dimensions.
 //
 // The overlays are projected from 3D room coordinates to screen space using the
@@ -17,9 +17,8 @@ const DIM_COLOR = "#6B7280";
 const DIM_LINE_WIDTH = 1;
 const TEXT_STYLE = {
   fontFamily: "Didact Gothic, sans-serif",
-  fontSize: "11px",
-  fontWeight: 500,
-  letterSpacing: "0.04em",
+  fontSize: "12px",
+  fontWeight: 600,
   fill: "#3E4349",
 };
 
@@ -85,30 +84,31 @@ export default function IsometricDimensionOverlays({ roomDims, cameraRef, render
     const rend = rendererRef.current;
     if (!cam || !rend) return null;
 
-    // One small, consistent inward offset from the room boundaries.
-    const o = 0.2;
+    // Small offsets so dimension lines sit just outside the room shell.
+    const offW = 0.35; // width line offset below floor (room Z = -0.35)
+    const offL = 0.35; // length line offset beyond right wall (room X = W + 0.35)
+    const offH = 0.35; // height line offset beyond front wall (room Y = -0.35)
 
     // Build 3D points (room X, room Z→Three.js Y, room Y→Three.js Z).
     const mk = (x, roomZ, roomY) => new Vector3(x, roomZ, roomY);
 
-    // Width: along the front wall at floor level, inside the room.
-    const wStart = mk(o, 0, o);
-    const wEnd = mk(W - o, 0, o);
-    const wLabel = mk(W / 2, 0, o);
+    // Width dimension: horizontal line below the front edge of the room.
+    const wStart = mk(0, -offW, 0);
+    const wEnd = mk(W, -offW, 0);
+    const wLabel = mk(W / 2, -offW, 0);
 
-    // Length: along the left side wall at floor level, inside the room.
-    const lStart = mk(o, 0, o);
-    const lEnd = mk(o, 0, L - o);
-    const lLabel = mk(o, 0, L / 2);
+    // Length dimension: horizontal line outside the right wall, along depth.
+    const lStart = mk(W + offL, 0, 0);
+    const lEnd = mk(W + offL, 0, L);
+    const lLabel = mk(W + offL, 0, L / 2);
 
-    // Height: vertical at the internal front-left wall corner.
-    const hStart = mk(o, 0, o);
-    const hEnd = mk(o, H, o);
-    const hLabel = mk(o, H / 2, o);
+    // Height dimension: vertical line outside the front-right corner.
+    const hStart = mk(W + offH, 0, -offH);
+    const hEnd = mk(W + offH, H, -offH);
+    const hLabel = mk(W + offH, H / 2, -offH);
 
     const proj = (p) => project(p, cam, rend);
     return {
-      centre: proj(mk(W / 2, H / 2, L / 2)),
       width: { start: proj(wStart), end: proj(wEnd), label: proj(wLabel), value: formatM(W) },
       length: { start: proj(lStart), end: proj(lEnd), label: proj(lLabel), value: formatM(L) },
       height: { start: proj(hStart), end: proj(hEnd), label: proj(hLabel), value: formatM(H) },
@@ -120,7 +120,6 @@ export default function IsometricDimensionOverlays({ roomDims, cameraRef, render
 
   // Helper to render a dimension line with end ticks and a label.
   const renderDim = (key, d) => {
-    // dims.centre is read below to keep labels inside the room.
     if (!d?.start || !d?.end || !d?.label) return null;
     const { start, end, label, value } = d;
     // Tick mark length (perpendicular nubs at each end).
@@ -128,14 +127,8 @@ export default function IsometricDimensionOverlays({ roomDims, cameraRef, render
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     const len = Math.sqrt(dx * dx + dy * dy) || 1;
-    let nx = -dy / len; // perpendicular
-    let ny = dx / len;
-    // Point the label offset toward the room centre so it stays inside the room
-    // and on the same side of its line however the view is rotated.
-    if (dims.centre && (dims.centre.x - label.x) * nx + (dims.centre.y - label.y) * ny < 0) {
-      nx = -nx;
-      ny = -ny;
-    }
+    const nx = -dy / len; // perpendicular
+    const ny = dx / len;
 
     return (
       <g key={key}>
@@ -157,8 +150,8 @@ export default function IsometricDimensionOverlays({ roomDims, cameraRef, render
         />
         {/* Label — centered on the line, offset perpendicular for readability */}
         <text
-          x={label.x + nx * 14}
-          y={label.y + ny * 14 + 4}
+          x={label.x + nx * 12}
+          y={label.y - ny * 12 + 4}
           textAnchor="middle"
           style={TEXT_STYLE}
         >

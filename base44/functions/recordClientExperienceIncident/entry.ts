@@ -3,7 +3,6 @@ import { authIncidentAccount, safeAuthCorrelation } from '../../shared/systemHea
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.54';
 import {loadOwnedProject, loadOwnedProjectVersion} from '../../shared/publishedEngineeringRead.js';
 import {recordSystemIncident} from '../../shared/systemHealth/incidentRecorder.js';
-import {clientFailureSeverity} from '../../shared/systemHealth/operationMonitor.js';
 import {CLIENT_FAILURES, safeDiagnostic, safeRoute} from '../../shared/systemHealth/clientIncidentPolicy.js';
 
 export default async function(req) {
@@ -51,7 +50,7 @@ export default async function(req) {
   const testRunId=user.role==='admin' && /^ux-test-[a-zA-Z0-9-]{5,80}$/.test(String(body.test_run_id||'')) ? body.test_run_id : null;
   const httpStatus=Number(body.http_status)||null;
   const result=await recordSystemIncident(base44,{
-   runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':clientFailureSeverity(operation,code),
+   runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':'high',
    operation_id:authenticationFailure?safeAuthCorrelation(body.correlation_id):null,
    account_id:accountId,project_id:projectId,version_id:versionId,page_path:route,
    error_detail:detail,component_stack:stack,http_status:httpStatus,
