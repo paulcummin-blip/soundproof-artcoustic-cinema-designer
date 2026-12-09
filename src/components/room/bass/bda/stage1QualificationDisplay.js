@@ -128,14 +128,11 @@ export function buildRankingText(recommendation) {
   if (!rank) return "";
   const parts = [];
   const tier = recommendation.tier;
-  if (tier === "best_performing" || tier === "best_available") {
+  if (tier === "best_available") {
     const secondary = recommendation.evidence?.p20?.secondary
       ? `, Secondary ${formatDeviationDb(rank.score.secondary)}` : "";
-    const scope = tier === "best_performing"
-      ? "Highest acoustic ranking among the arrangements shown that meet the criteria"
-      : "Highest acoustic ranking among the arrangements shown";
-    parts.push(`${scope}: RSP/Primary ${formatDeviationDb(rank.score.main)}${secondary}.`);
-    if (tier === "best_available") parts.push("The acoustic criteria are not met.");
+    parts.push(`Highest acoustic ranking among the arrangements shown: RSP/Primary ${formatDeviationDb(rank.score.main)}${secondary}.`);
+    parts.push("The acoustic criteria are not met.");
   }
   if (rank.equivalentQuantities?.length) {
     parts.push(`Acoustically equivalent to the ${quantityList(rank.equivalentQuantities)} arrangement${rank.equivalentQuantities.length > 1 ? "s" : ""} at the precision shown.`);

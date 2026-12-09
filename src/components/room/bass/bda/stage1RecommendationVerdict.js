@@ -59,19 +59,22 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
 }
 
 /**
- * Rank the cards on acoustic evidence alone and set each card's tier (in place).
+ * Set each card's tier (in place).
  *
- * One ordering (stage1AcousticRanking): worse of RSP and Primary deviation,
- * then Primary, then Secondary, on unrounded evidence. Subwoofer quantity is
- * never a ranking factor: ADI reports engineering evidence, the dealer
- * explains the options and the client makes the commercial decision.
- *
- *   best_performing  highest acoustic rank among arrangements that qualify
- *   recommended      qualifies (meets the criteria), ranked below the best
+ *   recommended      qualifies (meets the criteria). EVERY qualifying
+ *                    arrangement is Recommended; none is ranked above another.
  *   best_available   highest acoustic rank when NONE qualifies; the criteria
  *                    are not met
- *   less_suitable    does not qualify and ranks below the best
+ *   less_suitable    does not qualify and ranks below the best available
  *   unable           evidence or the search is incomplete
+ *
+ * Qualifying arrangements are not ranked against each other: each is a
+ * recommended option with its own evidence. Only when nothing qualifies is the
+ * best available acoustic result identified, on one ordering
+ * (stage1AcousticRanking): worse of RSP and Primary deviation, then Primary,
+ * then Secondary, on unrounded evidence. Subwoofer quantity is never a ranking
+ * factor: ADI reports engineering evidence, the dealer explains the options and
+ * the client makes the commercial decision.
  *
  * The verdict status itself is never altered: a Best Available card is still
  * Not Recommended acoustically. Arrangements that display identical whole-dB
@@ -80,18 +83,20 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
 export function markAcousticRanking(options) {
   const list = (options || []).filter((o) => o?.recommendation);
   const anyQualifies = list.some((o) => o.recommendation.status === RECOMMENDATION_STATUS.RECOMMENDED);
-  const rankedStatus = anyQualifies ? RECOMMENDATION_STATUS.RECOMMENDED : RECOMMENDATION_STATUS.NOT_RECOMMENDED;
-  const ranks = rankAcousticEvidence(
-    list.filter((o) => o.ready && o.recommendation.status === rankedStatus)
-      .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence })),
-  );
+  const ranks = anyQualifies
+    ? new Map()
+    : rankAcousticEvidence(
+      list.filter((o) => o.ready && o.recommendation.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED)
+        .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence })),
+    );
   list.forEach((o) => {
     const rec = o.recommendation;
-    const acousticRank = rec.status === rankedStatus && o.ready ? ranks.get(o.quantity) || null : null;
+    const acousticRank = !anyQualifies && rec.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED && o.ready
+      ? ranks.get(o.quantity) || null : null;
     const top = acousticRank?.rank === 1;
     let tier;
     if (rec.status === RECOMMENDATION_STATUS.UNABLE) tier = "unable";
-    else if (rec.status === RECOMMENDATION_STATUS.RECOMMENDED) tier = top ? "best_performing" : "recommended";
+    else if (rec.status === RECOMMENDATION_STATUS.RECOMMENDED) tier = "recommended";
     else tier = top ? "best_available" : "less_suitable";
     o.recommendation = { ...rec, tier, acousticRank };
   });

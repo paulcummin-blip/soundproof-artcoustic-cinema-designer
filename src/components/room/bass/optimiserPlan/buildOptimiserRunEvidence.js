@@ -411,6 +411,18 @@ export function buildOptimiserRunEvidence({
     rejectionReasons.push(OPTIMISER_NO_WINNER_REASON);
   }
 
+  const calculatedImprovementOptions = Array.isArray(selection?.calculatedImprovements)
+    ? selection.calculatedImprovements
+    : [];
+  const baselineSeats = (Array.isArray(selection?.currentResult?.perSeatP20) ? selection.currentResult.perSeatP20 : [])
+    .map((seat) => ({
+      seatId: seat?.seatId ?? null,
+      isPrimary: seat?.isPrimary === true,
+      level: num(seat?.level),
+      deviationDb: num(Math.abs(Number(seat?.variationDbRaw))),
+      worstFrequencyHz: num(seat?.worstFrequencyHz),
+    }));
+
   const bestAttempted = best
     ? {
       candidateId: best.candidateId,
@@ -508,6 +520,13 @@ export function buildOptimiserRunEvidence({
       // never a run failure.
       nonAssessableCandidates,
       designUnchanged: currentDesignUnchanged === true,
+      // Safe, validated, better-performing candidates the recommendation bar did
+      // not offer for application. Information only: the panel states them as
+      // CALCULATED IMPROVEMENT options, never as an applicable plan.
+      calculatedImprovementOptions,
+      // The current design's per-seat P20 result, kept so the panel can state
+      // which seats limit performance. Evidence only.
+      baselineSeats,
     },
     // Terminal non-assessable candidate rejections, kept as diagnostic evidence.
     // Never read as engineering values, never P19/P20, never a run failure.

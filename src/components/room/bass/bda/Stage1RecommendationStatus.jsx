@@ -3,16 +3,15 @@
 // recommendation criteria, model-independent; never presented as RP22 grades.
 // ADI-03B: a concise one-line reason built from the card's own qualification
 // values. The common criteria text is shown once beneath all cards.
-// Tiers follow the acoustic ranking alone: Best Performing (highest rank among
-// those that qualify), Recommended (qualifies), Best Available (highest rank
-// when the acoustic criteria are NOT met), Less Suitable and Unable to Assess.
-// Subwoofer quantity never influences a tier.
+// Tiers: Recommended (every arrangement that qualifies; none is ranked above
+// another), Best Available (highest acoustic rank when the criteria are NOT
+// met), Less Suitable and Unable to Assess. Subwoofer quantity never influences
+// a tier.
 
 import React from "react";
 import { buildVerdictSummary, buildRankingText } from "./stage1QualificationDisplay";
 
 const TIER_STYLES = {
-  best_performing: { label: "Best Performing", cls: "bg-[#213428] text-white" },
   recommended: { label: "Recommended", cls: "bg-[#3F6B4F] text-white" },
   best_available: { label: "Best Available", cls: "bg-[#8A5A14] text-white" },
   less_suitable: { label: "Less Suitable", cls: "bg-[#6B6459] text-white" },

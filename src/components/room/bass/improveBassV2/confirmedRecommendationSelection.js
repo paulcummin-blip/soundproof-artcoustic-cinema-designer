@@ -6,6 +6,7 @@ import { extractAuthoritativeMetrics, detectMutedSubs } from "../best-layout/aut
 import { classifyVerifiedTradeOff } from "./tradeOffClassifier.js";
 import { countFailingSeats, hasHardSafetyRegression } from "./zeroFailOptimiser.js";
 import { evaluateProtectedSeatSafety } from "./protectedSeatSafetyAuthority.js";
+import { assessCalculatedImprovement, orderCalculatedImprovements } from "./calculatedImprovementOptions.js";
 
 /** The conclusion when the current design itself could not be validated. */
 export const CURRENT_BASELINE_UNVALIDATED =
@@ -25,6 +26,7 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
   const evaluations = [];
   const eligible = [];
   const tradeOffs = [];
+  const calculatedImprovements = [];
   const baseline = baselineCheck.result;
   const candidates = (results || []).filter(r => r && r.candidateKind !== "current" && r.candidateId !== "current");
   const baselineValidation = {
@@ -135,6 +137,11 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
       eligible.push(result);
     } else {
       evaluations.push({candidateId:result.candidateId,status:"below-materiality",materiality});
+      // A validated, output-safe, protected-seat-safe candidate that is better
+      // but below the recommendation bar is retained as a CALCULATED IMPROVEMENT
+      // option for the designer: information only, never applied or recommended.
+      const option = assessCalculatedImprovement(baseline, result);
+      if (option) calculatedImprovements.push(option);
     }
   }
   // ── Limit trade-offs to at most 1: the best primary-priority alternative ──
@@ -160,7 +167,9 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
   const messages = {
     incomplete:"Evaluation incomplete — one or more options could not be validated.",
     "safety-rejected":"Evaluated improvements did not meet the required safety checks.",
-    "below-materiality":"Valid changes were below the material-improvement threshold.",
+    "below-materiality": calculatedImprovements.length
+      ? "Calculated improvement options are available. None is recommended for application."
+      : "Valid changes were below the material-improvement threshold.",
     "no-better-evaluated":"No better solution among the evaluated options.",
   };
   const baselineInvalid = baselineValidation.valid !== true;
@@ -179,5 +188,8 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
     calibrationResult:eligible.find(r=>r?.candidateKind==="calibration" && r?.groupedDelay && !r?.isCoordinatedCandidate) || null,
     calibrationMaterial:{material:eligible.some(r=>r?.candidateKind==="calibration" && r?.groupedDelay && !r?.isCoordinatedCandidate)},
     tradeOffs: limitedTradeOffs,
+    // Safe, better, not-recommended candidates (information only). Ordered
+    // acoustically; empty when there is a winner to recommend.
+    calculatedImprovements: winner ? [] : orderCalculatedImprovements(calculatedImprovements),
   };
 }
