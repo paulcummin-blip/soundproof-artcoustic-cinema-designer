@@ -673,7 +673,7 @@ function useDesignerState() {
     const newVal = Number(v);
     if (!Number.isFinite(newVal) || newVal === 0) return;
     const prev = roomDimsRef.current;
-    if (Math.abs((prev?.widthM ?? 0) - newVal) < 0.001) return;
+    if (Math.abs((prev?.widthM ?? 0) - newVal) < 0.0005) return; // below half a millimetre = no change
     prevRoomDimsRef.current = { ...prev };
     setRoomDims(d => ({ ...d, widthM: newVal }));
     clearRoomDimsIntegrity();
@@ -684,7 +684,7 @@ function useDesignerState() {
     const newVal = Number(v);
     if (!Number.isFinite(newVal) || newVal === 0) return;
     const prev = roomDimsRef.current;
-    if (Math.abs((prev?.lengthM ?? 0) - newVal) < 0.001) return;
+    if (Math.abs((prev?.lengthM ?? 0) - newVal) < 0.0005) return; // below half a millimetre = no change
     prevRoomDimsRef.current = { ...prev };
     setRoomDims(d => ({ ...d, lengthM: newVal }));
     clearRoomDimsIntegrity();
@@ -695,7 +695,7 @@ function useDesignerState() {
     const newVal = Number(v);
     if (!Number.isFinite(newVal) || newVal === 0) return;
     const prev = roomDimsRef.current;
-    if (Math.abs((prev?.heightM ?? 0) - newVal) < 0.001) return;
+    if (Math.abs((prev?.heightM ?? 0) - newVal) < 0.0005) return; // below half a millimetre = no change
     prevRoomDimsRef.current = { ...prev };
     setRoomDims(d => ({ ...d, heightM: newVal }));
     clearRoomDimsIntegrity();

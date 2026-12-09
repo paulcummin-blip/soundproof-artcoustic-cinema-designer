@@ -10,8 +10,9 @@ import { useRotateRoom } from "@/components/room/useRotateRoom";
 import RotateRoomConfirmDialog from "@/components/room/RotateRoomConfirmDialog";
 import { roomDimsIntegrityMessage, roomDimsIntegrityBlocksCalculation } from "@/components/utils/roomDimensionsIntegrity";
 
-// Canonical room geometry stays in metres at the established 1 cm resolution.
-const ROOM_DIM_PRECISION_M = 0.01;
+// Canonical room geometry stays in metres at true 1 mm resolution
+// (1 mm = 0.1 cm = 0.001 m), identical whichever display unit is chosen.
+const ROOM_DIM_PRECISION_M = 0.001;
 const dimValueM = (value) => (Number(value) > 0 ? Number(value) : null);
 
 export default function RoomDimensions({ disabled, speakerPositionsView, onSpeakerPositionsViewChange, speakerPositionsDisabled = false }) {

@@ -15,9 +15,10 @@ export const DEFAULT_MEASUREMENT_UNIT = "m";
 // Exact metric factors (metres per display unit's reciprocal).
 const PER_METRE = { mm: 1000, cm: 100, m: 1 };
 
-// Display precision (decimal places). Each is at least as fine as the canonical
-// 1 mm resolution, so display never hides a physically meaningful difference.
-const DISPLAY_DP = { mm: 0, cm: 1, m: 2 };
+// Display precision (decimal places). Each is exactly the canonical 1 mm
+// resolution (1 mm = 0.1 cm = 0.001 m) so display never hides a physically
+// meaningful difference. Trailing zeros are trimmed (4.5 m, 707.5 cm, 7075 mm).
+const DISPLAY_DP = { mm: 0, cm: 1, m: 3 };
 
 export function normaliseMeasurementUnit(value) {
   return MEASUREMENT_UNITS.includes(value) ? value : DEFAULT_MEASUREMENT_UNIT;
@@ -59,12 +60,16 @@ export function formatLength(metres, unit) {
 
 /**
  * Drawing annotation text. Metres keep the established fixed two-decimal
- * drawing style ("4.50 m"); cm / mm use the shared display precision.
+ * drawing style ("4.50 m") and only add the third decimal when the stored
+ * dimension genuinely has millimetre detail ("7.075 m"); cm / mm use the
+ * shared display precision.
  */
 export function formatDrawingLength(metres, unit) {
   if (normaliseMeasurementUnit(unit) === "m") {
     const n = Number(metres);
-    return Number.isFinite(n) ? `${n.toFixed(2)} m` : "";
+    if (!Number.isFinite(n)) return "";
+    const two = n.toFixed(2);
+    return `${Math.abs(Number(two) - n) < 0.0005 ? two : n.toFixed(3)} m`;
   }
   return formatLength(metres, unit);
 }
