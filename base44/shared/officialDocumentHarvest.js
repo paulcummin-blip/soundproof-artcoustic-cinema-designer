@@ -10,6 +10,8 @@
 // never harvested, so it can never become the evidence behind a grade.
 // ---------------------------------------------------------------------------
 
+import { safeFetch } from './safeOutboundFetch.js';
+
 const USER_AGENT = 'Mozilla/5.0 (compatible; SoundProofSpeakerResearch/1.0)';
 
 // The document kinds this pipeline looks for, in the wording used across the UI.
@@ -59,8 +61,7 @@ export async function urlResponds(url, timeoutMs = 4000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, {
-      redirect: 'follow',
+    const response = await safeFetch(url, {
       signal: controller.signal,
       headers: { 'user-agent': USER_AGENT, accept: 'text/html,*/*' },
     });
@@ -84,8 +85,7 @@ export async function probeUrl(url, timeoutMs = 4000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, {
-      redirect: 'follow',
+    const response = await safeFetch(url, {
       signal: controller.signal,
       headers: { 'user-agent': USER_AGENT, accept: 'text/html,application/pdf,*/*' },
     });
@@ -116,8 +116,7 @@ export async function harvestOfficialDocuments(pageUrl, { isAllowed, limit = 6, 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(pageUrl, {
-      redirect: 'follow',
+    const response = await safeFetch(pageUrl, {
       signal: controller.signal,
       headers: { 'user-agent': USER_AGENT, accept: 'text/html,*/*' },
     });

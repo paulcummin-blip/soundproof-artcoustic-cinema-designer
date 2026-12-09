@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { safeFetch, assertPublicDestination, UnsafeDestinationError } from '../../shared/safeOutboundFetch.js';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -21,18 +22,30 @@ export default async function(req: Request): Promise<Response> {
     const productUrl = body?.productUrl;
     if (!productUrl) return Response.json({ error: 'Product URL is required' }, { status: 400 });
 
+    // The URL is admin-typed, so the destination (and every redirect) must be public.
+    try {
+      await assertPublicDestination(productUrl);
+    } catch (err) {
+      if (err instanceof UnsafeDestinationError) {
+        return Response.json({ error: err.message, code: err.code, documents: [] }, { status: 400 });
+      }
+      throw err;
+    }
+
     // Fetch the product page
     let response: Response;
     try {
-      response = await fetch(productUrl, {
+      response = await safeFetch(productUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; SoundProofDocumentDiscovery/1.0)',
           'Accept': 'text/html,application/xhtml+xml',
         },
         signal: AbortSignal.timeout(15000),
-        redirect: 'follow',
       });
     } catch (fetchErr) {
+      if (fetchErr instanceof UnsafeDestinationError) {
+        return Response.json({ error: fetchErr.message, code: fetchErr.code, documents: [] }, { status: 400 });
+      }
       return Response.json({
         error: `Could not reach the product page: ${fetchErr.message || fetchErr}`,
         documents: [],

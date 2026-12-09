@@ -8,6 +8,8 @@
 // URL, turns it into readable text, and assembles the extraction rules.
 // ---------------------------------------------------------------------------
 
+import { safeFetch } from './safeOutboundFetch.js';
+
 export function htmlToText(html) {
   return String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -27,7 +29,7 @@ export function htmlToText(html) {
  */
 export async function readSource(url) {
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; SoundProofSpeakerDatabase/1.0)',
         Accept: 'text/html,application/xhtml+xml,application/pdf',

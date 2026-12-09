@@ -39,7 +39,12 @@ function canvasToBlob(canvas, type, quality) {
  */
 export async function renderPdfFirstPage(file) {
   const arrayBuffer = await file.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const loadingTask = pdfjsLib.getDocument({
+    data: arrayBuffer,
+    // CVE-2024-4367 mitigation (GHSA-wgrm-67xf-hhpq): never compile font
+    // programs with eval/new Function. See docs/security-pdfjs-cve-2024-4367.md.
+    isEvalSupported: false,
+  });
   const pdf = await loadingTask.promise;
   const pageCount = pdf.numPages;
   const page = await pdf.getPage(1);
