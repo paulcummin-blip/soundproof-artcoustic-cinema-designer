@@ -1,4 +1,5 @@
-import React, { Suspense, useState, useMemo } from "react";
+import React, { Suspense, useState, useMemo, useEffect } from "react";
+import { REVIEW_PRIMARY_SEATING_EVENT } from "@/components/room/bass/bda/primarySeatingGuidance";
 import { Ruler, Monitor, Users, Speaker, Waves, Box, FileText } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/CollapsiblePanel";
 import SpeakerPositionsReadout from "@/components/room/SpeakerPositionsReadout";
@@ -151,6 +152,35 @@ export default function RoomDesignerControlsPanel({
   abfuserRecommendation,
 }) {
   const [speakersOpen, setSpeakersOpen] = useState(false);
+  const [seatingOpen, setSeatingOpen] = useState(false);
+
+  // ADI seating-priority guidance: "Review Primary seating" opens the existing
+  // Seating Layout controls and brings the Primary / Secondary selector into view.
+  // Nothing is reclassified here; the designer chooses.
+  useEffect(() => {
+    let timer = null;
+    const onReview = () => {
+      setSeatingOpen(true);
+      let attempts = 0;
+      const reveal = () => {
+        const el = document.getElementById('seat-priority-controls');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.style.transition = 'box-shadow 0.3s ease';
+          el.style.boxShadow = '0 0 0 2px #213428';
+          setTimeout(() => { el.style.boxShadow = 'none'; }, 1800);
+        } else if (attempts++ < 20) {
+          timer = setTimeout(reveal, 100);
+        }
+      };
+      timer = setTimeout(reveal, 100);
+    };
+    window.addEventListener(REVIEW_PRIMARY_SEATING_EVENT, onReview);
+    return () => {
+      window.removeEventListener(REVIEW_PRIMARY_SEATING_EVENT, onReview);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
   const ecState = useEditingControlState();
   const bassResults = useSharedBassResults();
 
@@ -285,7 +315,9 @@ export default function RoomDesignerControlsPanel({
         <CollapsiblePanel
           title="Seating Layout"
           icon={<Users className="w-5 h-5" />}
-          defaultOpen={false}>
+          defaultOpen={false}
+          isOpen={seatingOpen}
+          onToggle={() => setSeatingOpen(!seatingOpen)}>
           {isFrozen('seating') &&
             <div className="mb-3 text-xs px-3 py-2 rounded border border-amber-300 bg-amber-50 text-amber-800">
               This tab is frozen. Unlock to make changes.

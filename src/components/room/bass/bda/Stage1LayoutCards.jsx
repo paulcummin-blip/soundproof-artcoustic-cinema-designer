@@ -39,6 +39,7 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
+import PrimarySeatingGuidanceDialog from "./PrimarySeatingGuidanceDialog";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 
 // The screening-context rows now live in the shared detailed analysis; the
@@ -437,6 +438,7 @@ export default function Stage1LayoutCards({
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
           <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
+          <PrimarySeatingGuidanceDialog options={orderedOptions} seatingPositions={seatingPositions} />
           <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />
           <Stage1DetailedAnalysis options={orderedOptions} />
         </>

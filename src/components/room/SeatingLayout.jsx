@@ -582,7 +582,7 @@ export default function SeatingLayout({
       </div>
 
       {/* Seat Priority */}
-      <div className="mt-3">
+      <div className="mt-3 rounded-md" id="seat-priority-controls">
         <SeatPrioritySelector
           seatingPositions={seatingPositions}
           onSetSeatingPositions={onSetSeatingPositions}
