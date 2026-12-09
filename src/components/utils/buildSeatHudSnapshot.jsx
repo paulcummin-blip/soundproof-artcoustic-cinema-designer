@@ -188,6 +188,12 @@ export function buildSeatHudSnapshot({
     position: `(${xArrow} ${xNearest.toFixed(2)} m, ${yArrow} ${seatY.toFixed(2)} m)`,
     distanceToScreen: Number.isFinite(distanceToScreen) ? `${distanceToScreen.toFixed(2)}m` : '—',
     distanceToMLP: Number.isFinite(distanceToMLP) ? `${distanceToMLP.toFixed(2)}m` : '—',
+    // Canonical metres for presentation in the project's measurement unit. The
+    // text fields above stay as-is (cached/consumed elsewhere); display code
+    // formats these numbers instead so the unit is never baked into a cache.
+    positionM: { sideWallM: xNearest, sideArrow: xArrow, frontWallM: seatY, frontArrow: yArrow },
+    distanceToScreenM: Number.isFinite(distanceToScreen) ? distanceToScreen : null,
+    distanceToMLPM: Number.isFinite(distanceToMLP) ? distanceToMLP : null,
     rp23: {
       angleDeg: rp23AngleDeg,
       displayDeg: rp23DisplayDeg, // Floored integer

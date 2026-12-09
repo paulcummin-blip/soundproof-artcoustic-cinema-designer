@@ -12,6 +12,7 @@
  * parent so labels near a wall are never clipped.
  */
 import React from "react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import {
   DIM_DASH,
   DIM_STROKE,
@@ -34,6 +35,7 @@ export default function RvSeatDimensions({
   svgW = 1000,
   svgH = 700,
 }) {
+  const { unit } = useMeasurementUnit();
   if (!dimensions?.visible) return null;
   if (typeof meterToCanvasX !== 'function' || typeof meterToCanvasY !== 'function') return null;
 
@@ -82,7 +84,7 @@ export default function RvSeatDimensions({
             fill={DIM_TEXT_FILL}
             style={LABEL_STYLE}
           >
-            {`Side wall ${formatDimMeters(sideDist)}`}
+            {`Side wall ${formatDimMeters(sideDist, unit)}`}
           </text>
         </g>
       )}
@@ -104,7 +106,7 @@ export default function RvSeatDimensions({
             fill={DIM_TEXT_FILL}
             style={LABEL_STYLE}
           >
-            {`Rear wall ${formatDimMeters(rearDist)}`}
+            {`Rear wall ${formatDimMeters(rearDist, unit)}`}
           </text>
         </g>
       )}
@@ -126,7 +128,7 @@ export default function RvSeatDimensions({
             fill={DIM_TEXT_FILL}
             style={LABEL_STYLE}
           >
-            {`Screen ${formatDimMeters(screenDist)}`}
+            {`Screen ${formatDimMeters(screenDist, unit)}`}
           </text>
         </g>
       )}

@@ -7,6 +7,8 @@
  * Dimensions-mode guide, so every measurement on the plan reads identically.
  */
 
+import { formatDrawingLength } from "@/components/utils/measurementUnits";
+
 export const DIM_TEXT_SIZE = 10;
 export const DIM_TEXT_WEIGHT = 600;
 export const DIM_TEXT_FILL = '#213428';
@@ -27,6 +29,7 @@ export function clampDimTextY(y, svgH) {
   return Math.max(TEXT_H + SAFE_PAD, Math.min(y, svgH - TEXT_H - SAFE_PAD));
 }
 
-export function formatDimMeters(value) {
-  return `${Number(value).toFixed(2)} m`;
+// Ordinary dimension text in the project's unit ("1.00 m" | "100 cm" | "1000 mm").
+export function formatDimMeters(value, unit) {
+  return formatDrawingLength(value, unit);
 }

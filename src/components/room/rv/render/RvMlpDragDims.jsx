@@ -1,5 +1,6 @@
 "use client";
 
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import {
   DIM_DASH as DASH,
   DIM_STROKE as STROKE,
@@ -34,6 +35,7 @@ export default function RvMlpDragDims({
   svgW = 1000,
   svgH = 700,
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   if (!dragInfo || !dragInfo.visible) return null;
 
   const { x, y, side, sideDist, vert, vertDist } = dragInfo;
@@ -74,7 +76,7 @@ export default function RvMlpDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {sideDist.toFixed(2)} m
+            {fmtDrawing(sideDist)}
           </text>
         </g>
       )}
@@ -96,7 +98,7 @@ export default function RvMlpDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {vertDist.toFixed(2)} m
+            {fmtDrawing(vertDist)}
           </text>
         </g>
       )}

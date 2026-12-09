@@ -17,6 +17,7 @@ import { resolveScreenFrameGeometry } from "@/components/models/screen/screenFra
 import SpeakerInfoTooltip from "@/components/room/speakerInfo/SpeakerInfoTooltip";
 import { useSpeakerInfoTooltip } from "@/components/room/speakerInfo/useSpeakerInfoTooltip";
 import { buildSpeakerInfo } from "@/components/room/speakerInfo/speakerInfoModel";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import { isCentreCabinetRole } from "@/components/utils/frontStageModeAuthority";
 import {
   resolveCentreCabinetSideProjections,
@@ -110,6 +111,7 @@ export default function SideElevation({
   onRearSubHeightChange = null,
   onSeatRowDragCommit = null,
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   const roomL = Number(dimensions?.lengthM ?? dimensions?.length) || 6.0;
   const roomW = Number(dimensions?.widthM ?? dimensions?.width) || 4.5;
   const roomH = Number(dimensions?.heightM ?? dimensions?.height) || 2.8;
@@ -595,7 +597,7 @@ export default function SideElevation({
             stroke={DIM_COLOR} strokeWidth={0.8} />
           <text x={offsetX + drawW / 2} y={offsetY - 51}
             textAnchor="middle" fontSize={9} fill={DIM_COLOR}>
-            {roomL.toFixed(2)}m
+            {fmtDrawing(roomL)}
           </text>
 
           {/* Dimension: room height (vertical, left side) */}
@@ -608,7 +610,7 @@ export default function SideElevation({
           <text x={offsetX - 60} y={offsetY + drawH / 2}
             textAnchor="middle" fontSize={9} fill={DIM_COLOR}
             transform={`rotate(-90, ${offsetX - 60}, ${offsetY + drawH / 2})`}>
-            {roomH.toFixed(2)}m
+            {fmtDrawing(roomH)}
           </text>
 
 
@@ -764,7 +766,7 @@ export default function SideElevation({
                   stroke={DIM_COLOR} strokeWidth={0.7} />
                 <text x={sxPx + 13} y={rz(frameBottomM) + 3}
                   fontSize={7} fill={DIM_COLOR} textAnchor="start">
-                  {frameBottomM.toFixed(2)}m
+                  {fmtDrawing(frameBottomM)}
                 </text>
                 {/* Screen top dim — the top of the COMPLETE frame, the same position
                     the warning measures against the ceiling. */}
@@ -772,7 +774,7 @@ export default function SideElevation({
                   stroke={DIM_COLOR} strokeWidth={0.7} />
                 <text x={sxPx + 13} y={rz(frameTopM) + 3}
                   fontSize={7} fill={DIM_COLOR} textAnchor="start">
-                  {frameTopM.toFixed(2)}m
+                  {fmtDrawing(frameTopM)}
                 </text>
                 {/* Screen drag hit rect moved to end of SVG so it sits above all speaker layers */}
               </g>
@@ -805,13 +807,13 @@ export default function SideElevation({
                 {/* Dimension: element height */}
                 <text x={px + pw + 3} y={(rz(elZ + elH) + rz(elZ)) / 2 - 3}
                   textAnchor="start" fontSize={6} fill={DIM_COLOR} letterSpacing="0.02em">
-                  h{Math.round(elH * 100)}cm
+                  h{fmtDrawing(elH)}
                 </text>
                 {/* Dimension: bottom from floor (only shown when above floor) */}
                 {elZ > 0.001 && (
                   <text x={px + pw + 3} y={(rz(elZ + elH) + rz(elZ)) / 2 + 6}
                     textAnchor="start" fontSize={6} fill={DIM_COLOR} letterSpacing="0.02em">
-                    +{Math.round(elZ * 100)}cm
+                    +{fmtDrawing(elZ)}
                   </text>
                 )}
               </g>
@@ -1006,16 +1008,16 @@ export default function SideElevation({
               : null;
             const snapMeta = draggedSp ? (getSpeakerModelMeta(draggedSp.model) || {}) : {};
             const snapItemHM = Number(snapMeta.heightM) > 0 ? Number(snapMeta.heightM) : 0.27;
-            const snapAffText = `${activeSnapZ.toFixed(2)}m AFF`;
+            const snapAffText = `${fmtDrawing(activeSnapZ)} AFF`;
             return (
               <g key="snap-guide-z" opacity={0.85}>
                 <line
                   x1={offsetX} y1={rz(activeSnapZ)}
                   x2={offsetX + drawW} y2={rz(activeSnapZ)}
                   stroke="#10B981" strokeWidth={1.2} strokeDasharray="6 3" />
-                <rect x={offsetX + drawW - 48} y={rz(activeSnapZ) - 8} width={44} height={23} fill="#10B981" rx={2} />
-                <text x={offsetX + drawW - 26} y={rz(activeSnapZ) + 2} textAnchor="middle" fontSize={7} fill="white" fontWeight={700} letterSpacing="0.04em">{activeSnapZ.toFixed(2)}m</text>
-                <text x={offsetX + drawW - 26} y={rz(activeSnapZ) + 13} textAnchor="middle" fontSize={6.5} fill="white" fontWeight={600}>{snapAffText}</text>
+                <rect x={offsetX + drawW - 64} y={rz(activeSnapZ) - 8} width={60} height={23} fill="#10B981" rx={2} />
+                <text x={offsetX + drawW - 34} y={rz(activeSnapZ) + 2} textAnchor="middle" fontSize={7} fill="white" fontWeight={700} letterSpacing="0.04em">{fmtDrawing(activeSnapZ)}</text>
+                <text x={offsetX + drawW - 34} y={rz(activeSnapZ) + 13} textAnchor="middle" fontSize={6.5} fill="white" fontWeight={600}>{snapAffText}</text>
               </g>
             );
           })()}
@@ -1026,9 +1028,9 @@ export default function SideElevation({
             const py = rz(affZ);
             return (
               <g key="spk-aff-badge" opacity={0.92}>
-                <rect x={offsetX + drawW - 54} y={py - 9} width={50} height={14} fill="#213428" rx={2} />
-                <text x={offsetX + drawW - 29} y={py + 1} textAnchor="middle" fontSize={7.5} fill="white" fontWeight={700} letterSpacing="0.04em">
-                  {affZ.toFixed(2)}m AFF
+                <rect x={offsetX + drawW - 72} y={py - 9} width={68} height={14} fill="#213428" rx={2} />
+                <text x={offsetX + drawW - 38} y={py + 1} textAnchor="middle" fontSize={7.5} fill="white" fontWeight={700} letterSpacing="0.04em">
+                  {fmtDrawing(affZ)} AFF
                 </text>
               </g>
             );
@@ -1057,7 +1059,7 @@ export default function SideElevation({
                 {/* Height dim — right of body, clear of body edge */}
                 <text x={bodyXpx + pbW + 10} y={lensYpx + 3}
                   fontSize={7} fill={DIM_COLOR} textAnchor="start">
-                  {pZ.toFixed(2)}m
+                  {fmtDrawing(pZ)}
                 </text>
                 {/* Beam lines to screen — originate from lens, not body edge */}
                 <line

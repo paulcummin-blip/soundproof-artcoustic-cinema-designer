@@ -8,15 +8,14 @@
  * tooltip reports is always the stored value, never a scaled drawing estimate.
  */
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
+import { formatLength, formatDisplayValue } from "@/components/utils/measurementUnits";
+import { getActiveMeasurementUnit } from "@/components/utils/activeProjectLength";
 
-const toCm = (metres) => {
+// Positive finite metres only; read-outs are formatted in the project's
+// measurement unit at the moment the tooltip is built (presentation only).
+const positiveMetres = (metres) => {
   const v = Number(metres);
-  return Number.isFinite(v) && v > 0 ? Math.round(v * 100) : null;
-};
-
-const toMetres = (metres) => {
-  const v = Number(metres);
-  return Number.isFinite(v) && v > 0 ? v.toFixed(2) : null;
+  return Number.isFinite(v) && v > 0 ? v : null;
 };
 
 const isUnset = (model) => !model || model === "off" || model === "none";
@@ -72,13 +71,16 @@ export function buildSpeakerInfoLines({
   extras = [],
 }) {
   const lines = [];
-  // The acoustic centre is stated in metres — the same unit the control panel
+  // Stated in the project's measurement unit — the same unit the control panel
   // and the elevation dimension use, so one value never reads as two.
-  const centreM = toMetres(acousticCentreZ_m);
-  if (centreM !== null) lines.push(`Acoustic centre height: ${centreM} m`);
-  const wCm = toCm(cabinetWidth_m);
-  const hCm = toCm(cabinetHeight_m);
-  if (wCm !== null && hCm !== null) lines.push(`Cabinet: ${wCm} × ${hCm} cm`);
+  const unit = getActiveMeasurementUnit();
+  const centreM = positiveMetres(acousticCentreZ_m);
+  if (centreM !== null) lines.push(`Acoustic centre height: ${formatLength(centreM, unit)}`);
+  const wM = positiveMetres(cabinetWidth_m);
+  const hM = positiveMetres(cabinetHeight_m);
+  if (wM !== null && hM !== null) {
+    lines.push(`Cabinet: ${formatDisplayValue(wM, unit)} × ${formatLength(hM, unit)}`);
+  }
   const o = orientationLabel(orientation);
   if (o) lines.push(`Orientation: ${o}`);
   return [...lines, ...extras.filter(Boolean)];

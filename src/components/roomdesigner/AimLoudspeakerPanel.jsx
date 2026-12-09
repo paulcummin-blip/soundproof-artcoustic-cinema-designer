@@ -1,6 +1,7 @@
 import React from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 export default function AimLoudspeakerPanel({
   lcrAimMode, setLcrAimMode, isFrozen,
@@ -11,7 +12,10 @@ export default function AimLoudspeakerPanel({
   inRoomDepthsCm,
   splAtRsp,
 }) {
+  const { fmt } = useMeasurementUnit();
   const _isNum = (v) => typeof v === "number" && Number.isFinite(v);
+  // In-room depths arrive as whole centimetres; shown in the project's unit.
+  const _depth = (cm) => (cm !== null && cm !== undefined ? fmt(cm / 100) : '—');
   const _formatPair = (labelA, valueA, labelB, valueB) => {
     if (!_isNum(valueA) || !_isNum(valueB)) return 'SPL @ RSP: —';
     return `SPL @ RSP: ${labelA} ${valueA} dB / ${labelB} ${valueB} dB`;
@@ -34,7 +38,7 @@ export default function AimLoudspeakerPanel({
             />
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
-            Front wall → screen: {_isNum(screenFrontPlaneM) ? `${Math.round(screenFrontPlaneM * 100)} cm` : '—'}
+            Front wall → screen: {_isNum(screenFrontPlaneM) ? fmt(screenFrontPlaneM) : '—'}
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
             {_formatPair('L', splAtRsp?.leftRight?.L, 'R', splAtRsp?.leftRight?.R)}
@@ -49,7 +53,7 @@ export default function AimLoudspeakerPanel({
             />
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
-            In-room depth: {inRoomDepthsCm.frontWides !== null ? `${inRoomDepthsCm.frontWides} cm` : '—'}
+            In-room depth: {_depth(inRoomDepthsCm.frontWides)}
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
             {_formatPair('LW', splAtRsp?.frontWides?.LW, 'RW', splAtRsp?.frontWides?.RW)}
@@ -64,7 +68,7 @@ export default function AimLoudspeakerPanel({
             />
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
-            In-room depth: {inRoomDepthsCm.sideSurrounds !== null ? `${inRoomDepthsCm.sideSurrounds} cm` : '—'}
+            In-room depth: {_depth(inRoomDepthsCm.sideSurrounds)}
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
             {_formatPair('SL', splAtRsp?.sideSurrounds?.SL, 'SR', splAtRsp?.sideSurrounds?.SR)}
@@ -79,7 +83,7 @@ export default function AimLoudspeakerPanel({
             />
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
-            In-room depth: {inRoomDepthsCm.rearSurrounds !== null ? `${inRoomDepthsCm.rearSurrounds} cm` : '—'}
+            In-room depth: {_depth(inRoomDepthsCm.rearSurrounds)}
           </div>
           <div className="text-xs text-gray-500 pl-1 pt-1 text-right">
             {_formatPair('SBL', splAtRsp?.rearSurrounds?.SBL, 'SBR', splAtRsp?.rearSurrounds?.SBR)}

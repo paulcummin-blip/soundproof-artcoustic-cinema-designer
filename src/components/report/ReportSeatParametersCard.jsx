@@ -5,17 +5,27 @@ import { normalizeLevelForDisplay } from '../utils/rp22LevelDisplay';
 import SeatComplianceSummary from './SeatComplianceSummary';
 import { roundDbValue } from '@/components/utils/splDisplayFormatter';
 import { formatSeatLabel } from '../utils/seatLabel';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
+import { formatLength } from '@/components/utils/measurementUnits';
 
-const formatMetricMeters = (value) => {
-    const match = String(value || '').match(/-?\d+(?:\.\d+)?/);
+// Distances are presented in the project's measurement unit. Canonical metres
+// come from the snapshot's numeric fields; the legacy text is parsed only when
+// a snapshot predates them.
+const formatMetricMeters = (metres, text, unit) => {
+    if (Number.isFinite(Number(metres))) return formatLength(metres, unit);
+    const match = String(text || '').match(/-?\d+(?:\.\d+)?/);
     if (!match) return null;
-    return `${Number(match[0]).toFixed(2)} m`;
+    return formatLength(Number(match[0]), unit);
 };
 
-const getSeatWallContextLine = (position) => {
-    const matches = String(position || '').match(/-?\d+(?:\.\d+)?(?=m)/g);
+const getSeatWallContextLine = (tooltipData, unit) => {
+    const m = tooltipData?.positionM;
+    if (m && Number.isFinite(m.sideWallM) && Number.isFinite(m.frontWallM)) {
+        return `SW ${formatLength(m.sideWallM, unit)} · FW ${formatLength(m.frontWallM, unit)}`;
+    }
+    const matches = String(tooltipData?.position || '').match(/-?\d+(?:\.\d+)?(?=m)/g);
     if (!matches || matches.length < 2) return null;
-    return `SW ${Number(matches[0]).toFixed(2)} m · FW ${Number(matches[1]).toFixed(2)} m`;
+    return `SW ${formatLength(Number(matches[0]), unit)} · FW ${formatLength(Number(matches[1]), unit)}`;
 };
 
 export default function ReportSeatParametersCard({
@@ -26,6 +36,7 @@ export default function ReportSeatParametersCard({
     rspSeatId,
     analysisResult,
 }) {
+    const { unit } = useMeasurementUnit();
     return (
         <Card className="bg-[#FFFFFF] border-[#DCDBD6] mt-6">
             <CardHeader>
@@ -68,13 +79,13 @@ export default function ReportSeatParametersCard({
                         const isRsp = seatId === rspSeatId;
                         const suffix = isRsp ? '(RSP)' : (isPrimary ? '(Primary)' : '(Secondary)');
                         const suffixColor = isRsp ? '#213428' : (isPrimary ? '#625143' : '#3E4349');
-                        const screenDistance = formatMetricMeters(tooltipData?.distanceToScreen);
-                        const rspDistance = formatMetricMeters(tooltipData?.distanceToMLP);
+                        const screenDistance = formatMetricMeters(tooltipData?.distanceToScreenM, tooltipData?.distanceToScreen, unit);
+                        const rspDistance = formatMetricMeters(tooltipData?.distanceToMLPM, tooltipData?.distanceToMLP, unit);
                         const seatDistanceLine = [
                             screenDistance ? `Screen ${screenDistance}` : null,
                             rspDistance ? `RSP ${rspDistance}` : null,
                         ].filter(Boolean).join(' · ');
-                        const seatWallContextLine = getSeatWallContextLine(tooltipData?.position);
+                        const seatWallContextLine = getSeatWallContextLine(tooltipData, unit);
 
                         return (
                             <div

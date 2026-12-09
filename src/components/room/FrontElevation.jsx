@@ -1,3 +1,4 @@
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import React, { useMemo, useRef, useEffect, useCallback, useState } from "react";
 import { getSpeakerModelMeta, normaliseModelKey } from "@/components/models/speakers/registry";
@@ -50,6 +51,9 @@ function screenDimsM(screen) {
 export default function FrontElevation({ dimensions, screen, placedSpeakers = [], frontSubs = [], frontSubsCfg, roomElements = [], onLcrSpeakerMoved, onFrontSubMoved, onScreenHeightFromFloorChange = null, isDraggingRef }) {
   const roomW = Number(dimensions?.widthM ?? dimensions?.width) || 4.5;
   const roomH = Number(dimensions?.heightM ?? dimensions?.height) || 2.8;
+  const { unit, fmtDrawing, fmtValue } = useMeasurementUnit();
+  // Cabinet "W×H" annotation text in the project's unit (presentation only).
+  const sizeText = (w, h) => `${fmtValue(w)}×${fmtValue(h)} ${unit}`;
 
   // Internal coordinate system — fixed virtual canvas
   const SVG_W = 640;
@@ -728,7 +732,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
         <line x1={offsetX} y1={offsetY - 14} x2={offsetX} y2={offsetY - 6} stroke={DIM_COLOR} strokeWidth={0.8} />
         <line x1={offsetX + drawW} y1={offsetY - 14} x2={offsetX + drawW} y2={offsetY - 6} stroke={DIM_COLOR} strokeWidth={0.8} />
         <text x={offsetX + drawW / 2} y={offsetY - 13} textAnchor="middle" fontSize={9} fill={DIM_COLOR}>
-          {roomW.toFixed(2)}m
+          {fmtDrawing(roomW)}
         </text>
 
         {/* Dimension: room height (rotated left side) */}
@@ -743,7 +747,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           fill={DIM_COLOR}
           transform={`rotate(-90, ${offsetX - 18}, ${offsetY + drawH / 2})`}
         >
-          {roomH.toFixed(2)}m
+          {fmtDrawing(roomH)}
         </text>
 
 
@@ -825,11 +829,8 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           const spkCy = ry(spk.z);
           const spkSw = Math.max(12, (spk.wM / roomW) * drawW);
           const spkSh = Math.max(12, (spk.hM / roomH) * drawH * hMultiplier);
-          const heightCm = Number.isFinite(spk.z) ? Math.round(spk.z * 100) : null;
-          const wCm = Number.isFinite(spk.wM) ? Math.round(spk.wM * 100) : null;
-          const hCm = Number.isFinite(spk.hM) ? Math.round(spk.hM * 100) : null;
-          const heightLabel = heightCm !== null ? `H${heightCm}cm` : '';
-          const sizeLabel = (wCm !== null && hCm !== null) ? `${wCm}×${hCm}cm` : '';
+          const heightLabel = Number.isFinite(spk.z) ? `H${fmtDrawing(spk.z)}` : '';
+          const sizeLabel = (Number.isFinite(spk.wM) && Number.isFinite(spk.hM)) ? sizeText(spk.wM, spk.hM) : '';
           const otherBoxes = allSpeakerBoxes.filter(b => b.id !== `lcr-${idx}`).map(b => b.box);
           const annotation = computeSpeakerAnnotation({
             speaker: { cx: spkCx, cy: spkCy, sw: spkSw, sh: spkSh, role: spk.role, label: spk.label },
@@ -894,11 +895,8 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           const subCy = ry(sub.z);
           const subSw = Math.max(12, (sub.wM / roomW) * drawW);
           const subSh = Math.max(12, (sub.hM / roomH) * drawH);
-          const subHCm = Number.isFinite(sub.z) ? Math.round(sub.z * 100) : null;
-          const subWCm = Number.isFinite(sub.wM) ? Math.round(sub.wM * 100) : null;
-          const subDimCm = Number.isFinite(sub.hM) ? Math.round(sub.hM * 100) : null;
-          const heightLabel = subHCm !== null ? `H${subHCm}cm` : '';
-          const sizeLabel = (subWCm !== null && subDimCm !== null) ? `${subWCm}×${subDimCm}cm` : '';
+          const heightLabel = Number.isFinite(sub.z) ? `H${fmtDrawing(sub.z)}` : '';
+          const sizeLabel = (Number.isFinite(sub.wM) && Number.isFinite(sub.hM)) ? sizeText(sub.wM, sub.hM) : '';
           const otherBoxes = allSpeakerBoxes.filter(b => b.id !== `sub-${i}`).map(b => b.box);
           const annotation = computeSpeakerAnnotation({
             speaker: { cx: subCx, cy: subCy, sw: subSw, sh: subSh, role: 'SUB', label: sub.label },
@@ -1017,7 +1015,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           const midX = offsetX + drawW / 2;
           const labelY = (fcY + lrY) / 2;
           const guideColor = isAligned ? '#F59E0B' : '#6B7280';
-          const label = isAligned ? 'Aligned' : diffCm > 0 ? `FC ${Math.abs(diffCm)} cm above` : `FC ${Math.abs(diffCm)} cm below`;
+          const label = isAligned ? 'Aligned' : diffCm > 0 ? `FC ${fmtDrawing(Math.abs(diffM))} above` : `FC ${fmtDrawing(Math.abs(diffM))} below`;
           return (
             <g key="align-guide" opacity={0.88}>
               {/* Guide line at L/R height */}
@@ -1035,7 +1033,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
                   stroke={guideColor} strokeWidth={0.8} />
               )}
               {/* Label background + text */}
-              <rect x={midX - 32} y={labelY - 8} width={64} height={13} fill="white" opacity={0.9} rx={2} />
+              <rect x={midX - 40} y={labelY - 8} width={80} height={13} fill="white" opacity={0.9} rx={2} />
               <text x={midX} y={labelY + 2} textAnchor="middle" fontSize={8}
                 fill={guideColor} fontWeight={isAligned ? 700 : 500}>{label}</text>
             </g>
@@ -1055,7 +1053,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           // AFF: bottom of the dragged cabinet at the snapped position
           const draggedItem = draggedSpk ?? draggedSub;
           const snapZCentre = activeSnap.axis === 'z' ? activeSnap.value : (draggedItem?.z ?? 0);
-          const affText = `${snapZCentre.toFixed(2)}m AFF`;
+          const affText = `${fmtDrawing(snapZCentre)} AFF`;
           return (
             <g key="snap-guide" opacity={0.85}>
               {activeSnap.axis === 'x' && (
@@ -1082,9 +1080,9 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           const pz = ry(affZ);
           return (
             <g key="aff-badge" opacity={0.92}>
-              <rect x={px - 26} y={pz - 19} width={52} height={14} fill="#213428" rx={2} />
+              <rect x={px - 34} y={pz - 19} width={68} height={14} fill="#213428" rx={2} />
               <text x={px} y={pz - 8} textAnchor="middle" fontSize={7.5} fill="white" fontWeight={700} letterSpacing="0.04em">
-                {affZ.toFixed(2)}m AFF
+                {fmtDrawing(affZ)} AFF
               </text>
             </g>
           );

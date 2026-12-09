@@ -6,6 +6,7 @@ import { getLevelColors } from '@/components/utils/rp22Colors';
 import { formatSeatLabel } from '@/components/utils/seatLabel';
 import RP22GradingPill from '@/components/ui/RP22GradingPill';
 import SeatRp22Metrics from '@/components/room/SeatRp22Metrics';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import { SEAT_HUD_INTERACTION_ATTRIBUTE } from '@/components/room/rv/utils/seatHudSelectionAuthority';
 
 export default function SeatHud({
@@ -25,6 +26,7 @@ export default function SeatHud({
 }) {
   // Track which parameter is being hovered for tooltip
   const [hoveredParam, setHoveredParam] = useState(null);
+  const { fmtDrawing } = useMeasurementUnit();
 
   // Guard: render nothing if there is no hovered seat, no tooltip data, or no
   // resolved position. The position is supplied for the frame the seat becomes
@@ -341,10 +343,12 @@ export default function SeatHud({
           marginTop: 8,
         }}
       >
-        <div>Position: {tooltipData.position}</div>
-        <div>Distance to Screen: {tooltipData.distanceToScreen}</div>
+        <div>Position: {tooltipData.positionM
+          ? `(${tooltipData.positionM.sideArrow} ${fmtDrawing(tooltipData.positionM.sideWallM)}, ${tooltipData.positionM.frontArrow} ${fmtDrawing(tooltipData.positionM.frontWallM)})`
+          : tooltipData.position}</div>
+        <div>Distance to Screen: {tooltipData.distanceToScreenM != null ? fmtDrawing(tooltipData.distanceToScreenM) : tooltipData.distanceToScreen}</div>
         {tooltipData.distanceToMLP !== '—' && (
-          <div>Distance to RSP: {tooltipData.distanceToMLP}</div>
+          <div>Distance to RSP: {tooltipData.distanceToMLPM != null ? fmtDrawing(tooltipData.distanceToMLPM) : tooltipData.distanceToMLP}</div>
         )}
       </div>
       </div>

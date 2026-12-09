@@ -21,6 +21,7 @@ export default function LengthField({
   disabled,
   precisionM = 0.001,
   allowEmpty = true,
+  allowNonPositive = false,
   style,
   className,
   placeholder,
@@ -43,7 +44,7 @@ export default function LengthField({
       setDraft(shown);
       return;
     }
-    const parsed = parseLengthInput(text, unit, { precisionM });
+    const parsed = parseLengthInput(text, unit, { precisionM, allowNonPositive });
     if (parsed !== null && parsed !== Number(valueM)) onCommitM(parsed);
     else setDraft(shown);
   };

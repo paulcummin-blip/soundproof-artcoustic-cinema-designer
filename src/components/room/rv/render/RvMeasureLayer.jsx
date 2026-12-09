@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import { clientToRoom } from '@/components/room/rv/utils/rvPointerToRoom';
 import {
   buildSnapReferences,
@@ -15,6 +16,7 @@ export default function RvMeasureLayer({
   svgRef, roomRect, scale, viewOffsetPx, zoom, panX, panY, svgW, svgH,
   widthM, lengthM, speakers, seats, roomElements,
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   const [pointA, setPointA] = useState(null);
   const [pointB, setPointB] = useState(null);
   const [cursor, setCursor] = useState(null);
@@ -154,7 +156,7 @@ export default function RvMeasureLayer({
   const a = pointA && toView(pointA);
   const b = end && toView(end);
   const distance = pointA && end ? Math.hypot(end.x - pointA.x, end.y - pointA.y) : 0;
-  const label = distance.toFixed(2) + ' m';
+  const label = fmtDrawing(distance);
   const dx = a && b ? b.x - a.x : 0;
   const dy = a && b ? b.y - a.y : 0;
   const span = Math.hypot(dx, dy);

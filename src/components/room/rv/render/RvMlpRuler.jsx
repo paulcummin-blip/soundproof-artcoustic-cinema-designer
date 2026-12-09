@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 export default function RvMlpRuler(props) {
   const {
@@ -14,6 +15,7 @@ export default function RvMlpRuler(props) {
     widthM,
     lengthM,
   } = props;
+  const { fmtDrawing } = useMeasurementUnit();
 
   // Guard: only render when enabled and not in clean export mode
   if (exportMode === 'clean' || !showMlpRuler) return null;
@@ -95,7 +97,7 @@ export default function RvMlpRuler(props) {
         fill={rulerColor}
         fontFamily={exportMode === 'dimensions' ? 'Century Gothic, sans-serif' : 'system-ui, sans-serif'}
       >
-        {distLeftWall.toFixed(2)}m
+        {fmtDrawing(distLeftWall)}
       </text>
       
       {/* MLP → Right wall distance label */}
@@ -107,7 +109,7 @@ export default function RvMlpRuler(props) {
         fill={rulerColor}
         fontFamily={exportMode === 'dimensions' ? 'Century Gothic, sans-serif' : 'system-ui, sans-serif'}
       >
-        {distRightWall.toFixed(2)}m
+        {fmtDrawing(distRightWall)}
       </text>
 
       {/* ── CENTRE: Screen → RSP ruler (unchanged) ── */}
@@ -134,7 +136,7 @@ export default function RvMlpRuler(props) {
         fontFamily={exportMode === 'dimensions' ? 'Century Gothic, sans-serif' : 'system-ui, sans-serif'}
         transform={`rotate(-90 ${rulerX_screen - labelOffset} ${(screenY_px + mlpY_px) / 2})`}
       >
-        {distScreen.toFixed(2)}m
+        {fmtDrawing(distScreen)}
       </text>
 
       {/* ── LEFT: Front wall → RSP ruler ── */}
@@ -161,7 +163,7 @@ export default function RvMlpRuler(props) {
         fontFamily={exportMode === 'dimensions' ? 'Century Gothic, sans-serif' : 'system-ui, sans-serif'}
         transform={`rotate(-90 ${rulerX_frontWall - labelOffset} ${(frontWallY_px + mlpY_px) / 2})`}
       >
-        {distFrontWall.toFixed(2)}m
+        {fmtDrawing(distFrontWall)}
       </text>
 
       {/* ── RIGHT: RSP → Rear wall ruler ── */}
@@ -188,7 +190,7 @@ export default function RvMlpRuler(props) {
         fontFamily={exportMode === 'dimensions' ? 'Century Gothic, sans-serif' : 'system-ui, sans-serif'}
         transform={`rotate(-90 ${rulerX_rearWall + labelOffset} ${(mlpY_px + rearWallY_px) / 2})`}
       >
-        {distRearWall.toFixed(2)}m
+        {fmtDrawing(distRearWall)}
       </text>
 
 

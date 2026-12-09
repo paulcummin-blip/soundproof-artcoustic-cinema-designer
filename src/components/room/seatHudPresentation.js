@@ -1,4 +1,6 @@
 import { RP22_SEAT_PARAMETERS } from "@/components/utils/rp22ParameterPresentation";
+import { formatLength } from "@/components/utils/measurementUnits";
+import { getActiveMeasurementUnit } from "@/components/utils/activeProjectLength";
 import { formatAuthoritativeP20Result, p20LevelText } from "@/components/room/bass/p20SeatPresentation";
 import { formatBassParameterValue } from "@/components/room/bass/bassResultsPresentation";
 import { formatP19P20DeviationText } from "@/components/utils/rp22/resolveRp22DesignValue";
@@ -28,8 +30,13 @@ const formatFallback = (value, unit) => {
   return String(value);
 };
 
-export function presentSeatMetric(parameter, metric) {
+export function presentSeatMetric(parameter, metric, unit = getActiveMeasurementUnit()) {
   if (!metric || typeof metric !== "object") return { valueText: "—", level: "—" };
+  // Linear distance parameters (P1 nearest-wall distance) are shown in the
+  // project's measurement unit, formatted from the canonical metres value.
+  if (parameter?.unit === "m" && Number.isFinite(Number(metric.valueM))) {
+    return { valueText: formatLength(metric.valueM, unit), level: normalizeLevel(metric.level) };
+  }
   const status = String(metric.status || "").toLowerCase();
   const formatted = String(metric.formatted ?? metric.hudLabel ?? "").trim();
   const notApplicable = status === "not_applicable" || formatted.toUpperCase() === "N/A" || formatted.toLowerCase().includes("insufficient data");
@@ -38,12 +45,12 @@ export function presentSeatMetric(parameter, metric) {
   return { valueText: formatted || formatFallback(finiteMetricValue(metric), parameter.unit), level: normalizeLevel(metric.level) };
 }
 
-export function buildSeatHudParameterRows(snapshot) {
+export function buildSeatHudParameterRows(snapshot, unit = getActiveMeasurementUnit()) {
   const metrics = snapshot?.rp22 || {};
   return RP22_SEAT_PARAMETERS.map((parameter) => ({
     parameter,
     key: `p${parameter.number}`,
-    ...presentSeatMetric(parameter, metrics[`p${parameter.number}`]),
+    ...presentSeatMetric(parameter, metrics[`p${parameter.number}`], unit),
   }));
 }
 

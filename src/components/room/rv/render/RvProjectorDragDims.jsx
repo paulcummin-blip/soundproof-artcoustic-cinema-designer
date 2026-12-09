@@ -1,5 +1,7 @@
 "use client";
 
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
+
 /**
  * RvProjectorDragDims
  *
@@ -46,6 +48,7 @@ export default function RvProjectorDragDims({
   svgW = 1000,
   svgH = 700,
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   if (!dragInfo || !dragInfo.visible) return null;
 
   const {
@@ -88,7 +91,7 @@ export default function RvProjectorDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {distLeft.toFixed(2)} m
+            {fmtDrawing(distLeft)}
           </text>
         </g>
       )}
@@ -111,7 +114,7 @@ export default function RvProjectorDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {distRight.toFixed(2)} m
+            {fmtDrawing(distRight)}
           </text>
         </g>
       )}
@@ -134,7 +137,7 @@ export default function RvProjectorDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            Throw: {throwDist.toFixed(2)} m
+            Throw: {fmtDrawing(throwDist)}
           </text>
         </g>
       )}
@@ -157,7 +160,7 @@ export default function RvProjectorDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {rearWallDist.toFixed(2)} m
+            {fmtDrawing(rearWallDist)}
           </text>
         </g>
       )}

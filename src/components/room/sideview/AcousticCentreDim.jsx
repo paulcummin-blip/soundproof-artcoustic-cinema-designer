@@ -1,4 +1,5 @@
 import React from "react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 /**
  * The finished-floor-to-acoustic-centre dimension for one surround or
@@ -15,6 +16,7 @@ export default function AcousticCentreDim({
   side = "right",
   color = "#9B9890",
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   const value = Number(heightM);
   if (
     !Number.isFinite(value) ||
@@ -44,7 +46,7 @@ export default function AcousticCentreDim({
         fontSize={6.5}
         fill={color}
         letterSpacing="0.02em">
-        {value.toFixed(2)} m
+        {fmtDrawing(value)}
       </text>
     </g>
   );

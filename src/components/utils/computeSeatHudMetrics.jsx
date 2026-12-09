@@ -507,6 +507,8 @@ export function computeSeatHudMetrics({
     rp22: metrics.rp22,
     splAtSeat: seatSplFormatted,
     position: `(${seatX.toFixed(2)}, ${seatY.toFixed(2)})`,
+    distanceToScreenM: Number.isFinite(distanceToScreen) ? distanceToScreen : null,
+    distanceToMLPM: hasMlp ? Math.hypot(seatX - mlp.x, seatY - mlp.y) : null,
     distanceToScreen: `${distanceToScreen.toFixed(2)}m`,
     distanceToMLP: hasMlp ? `${Math.hypot(seatX - mlp.x, seatY - mlp.y).toFixed(2)}m` : '—',
   };

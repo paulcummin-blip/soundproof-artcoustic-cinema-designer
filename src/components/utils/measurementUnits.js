@@ -12,13 +12,18 @@
 export const MEASUREMENT_UNITS = ["mm", "cm", "m"];
 export const DEFAULT_MEASUREMENT_UNIT = "m";
 
-// Exact metric factors (metres per display unit's reciprocal).
+// Exact metric factors (display units per metre).
 const PER_METRE = { mm: 1000, cm: 100, m: 1 };
 
-// Display precision (decimal places). Each is exactly the canonical 1 mm
-// resolution (1 mm = 0.1 cm = 0.001 m) so display never hides a physically
-// meaningful difference. Trailing zeros are trimmed (4.5 m, 707.5 cm, 7075 mm).
-const DISPLAY_DP = { mm: 0, cm: 1, m: 3 };
+// Two precisions, both presentation-only:
+//  - INPUT precision (formatLengthValue / formatPreciseLength): true 1 mm
+//    resolution (7075 mm = 707.5 cm = 7.075 m), trailing zeros trimmed. Used by
+//    editable fields and precision-critical installation dimensions.
+//  - ORDINARY display (formatLength / formatDrawingLength): whole mm, whole cm,
+//    two-decimal metres ("1000 mm", "100 cm", "1.00 m") for drawing annotations
+//    and read-outs. Display rounding never touches stored geometry.
+const INPUT_DP = { mm: 0, cm: 1, m: 3 };
+const ORDINARY_DP = { mm: 0, cm: 0, m: 2 };
 
 export function normaliseMeasurementUnit(value) {
   return MEASUREMENT_UNITS.includes(value) ? value : DEFAULT_MEASUREMENT_UNIT;
@@ -44,33 +49,37 @@ export function unitToMetres(value, unit) {
 
 const trimZeros = (s) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
 
-/** Metres -> plain display number string in the unit (no unit suffix). */
+/** Metres -> plain INPUT-precision number string in the unit (no suffix). */
 export function formatLengthValue(metres, unit) {
   const u = normaliseMeasurementUnit(unit);
   const v = metresToUnit(metres, u);
   if (v === null) return "";
-  return trimZeros(v.toFixed(DISPLAY_DP[u]));
+  return trimZeros(v.toFixed(INPUT_DP[u]));
 }
 
-/** Metres -> "4.52 m" / "452 cm" / "4520 mm". */
+/** Metres -> ORDINARY display number string (no suffix): "1000" / "100" / "1.00". */
+export function formatDisplayValue(metres, unit) {
+  const u = normaliseMeasurementUnit(unit);
+  const v = metresToUnit(metres, u);
+  if (v === null) return "";
+  const s = v.toFixed(ORDINARY_DP[u]);
+  return /^-0(\.0+)?$/.test(s) ? s.slice(1) : s;
+}
+
+/** Metres -> ordinary display with suffix: "1.00 m" / "100 cm" / "1000 mm". */
 export function formatLength(metres, unit) {
+  const s = formatDisplayValue(metres, unit);
+  return s === "" ? "" : `${s} ${normaliseMeasurementUnit(unit)}`;
+}
+
+/** Metres -> true 1 mm precision with suffix: "7.075 m" / "707.5 cm" / "7075 mm". */
+export function formatPreciseLength(metres, unit) {
   const s = formatLengthValue(metres, unit);
   return s === "" ? "" : `${s} ${normaliseMeasurementUnit(unit)}`;
 }
 
-/**
- * Drawing annotation text. Metres keep the established fixed two-decimal
- * drawing style ("4.50 m") and only add the third decimal when the stored
- * dimension genuinely has millimetre detail ("7.075 m"); cm / mm use the
- * shared display precision.
- */
+/** Drawing annotation text: the same ordinary display standard. */
 export function formatDrawingLength(metres, unit) {
-  if (normaliseMeasurementUnit(unit) === "m") {
-    const n = Number(metres);
-    if (!Number.isFinite(n)) return "";
-    const two = n.toFixed(2);
-    return `${Math.abs(Number(two) - n) < 0.0005 ? two : n.toFixed(3)} m`;
-  }
   return formatLength(metres, unit);
 }
 
@@ -78,7 +87,7 @@ export function formatDrawingLength(metres, unit) {
  * Signed variant for offsets/deltas: always shows the sign for non-zero values.
  */
 export function formatSignedLength(metres, unit) {
-  const s = formatLengthValue(metres, unit);
+  const s = formatDisplayValue(metres, unit);
   if (s === "") return "";
   const n = Number(s);
   return `${n > 0 ? "+" : ""}${s} ${normaliseMeasurementUnit(unit)}`;

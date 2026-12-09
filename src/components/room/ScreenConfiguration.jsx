@@ -15,6 +15,8 @@ import { subscribeSeatDragLive, getSeatDragLive } from "@/components/state/seatD
 
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import ManualSizeInput from "./ManualSizeInput";
+import LengthField from "@/components/units/LengthField";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import DisplayTypeSelector from "./DisplayTypeSelector";
 import { DISPLAY_TYPE_PROJECTOR, isTvDisplay } from "@/components/models/screen/displayTypeAuthority";
 import { resolveScreenFrameGeometry } from "@/components/models/screen/screenFrameGeometry";
@@ -324,7 +326,9 @@ export default function ScreenConfiguration(props) {
   }, [screenData]);
 
   // Convert meters to cm and inches
-  const toCm = (m) => Math.round(m * 100);
+  // Linear read-outs follow the project's measurement unit (presentation only).
+  const { unit, fmt, fmtValue } = useMeasurementUnit();
+  const toCm = (m) => fmt(m);
   const toInches = (m) => Math.round(m * 39.3701 * 10) / 10;
 
   const groupTitleStyle = {
@@ -464,66 +468,28 @@ export default function ScreenConfiguration(props) {
             </div>
 
             <div>
-              <Label className={fieldLabelStyle}>Screen Height from Floor (cm)</Label>
-              <Input
-                type="number"
-                step="1"
-                min="0"
-                max="300"
-                value={inputBuffer['heightFromFloorM'] !== undefined
-                  ? Math.round(inputBuffer['heightFromFloorM'] * 100)
-                  : Math.round(heightFromFloorM * 100)}
-                onChange={(e) => {
-                  const cm = Number(e.target.value);
-                  handleDebouncedInput('heightFromFloorM', cm / 100);
-                }}
-                onBlur={() => {
-                  if (debounceTimeout) {
-                    clearTimeout(debounceTimeout);
-                    setDebounceTimeout(null);
-                  }
-                  const buffered = inputBuffer['heightFromFloorM'];
-                  if (buffered !== undefined) {
-                    handleUpdate({ heightFromFloorM: buffered });
-                    setInputBuffer(prev => {
-                      const { heightFromFloorM: _, ...rest } = prev;
-                      return rest;
-                    });
-                  }
-                }}
+              <Label className={fieldLabelStyle}>Screen Height from Floor ({unit})</Label>
+              <LengthField
+                id="screen-height-from-floor"
+                valueM={heightFromFloorM}
+                unit={unit}
+                allowNonPositive
+                allowEmpty={false}
+                onCommitM={(m) => handleUpdate({ heightFromFloorM: Math.min(3, Math.max(0, m ?? 0)) })}
                 disabled={disabled}
                 style={compactInputStyle}
               />
             </div>
 
             <div>
-              <Label className={fieldLabelStyle}>Border Thickness (cm)</Label>
-              <Input
-                type="number"
-                step="0.5"
-                min="0"
-                max="50"
-                value={inputBuffer['borderThicknessM'] !== undefined
-                  ? Number((inputBuffer['borderThicknessM'] * 100).toFixed(1))
-                  : Number((borderThicknessM * 100).toFixed(1))}
-                onChange={(e) => {
-                  const cm = parseFloat(e.target.value || '0');
-                  handleDebouncedInput('borderThicknessM', cm / 100);
-                }}
-                onBlur={() => {
-                  if (debounceTimeout) {
-                    clearTimeout(debounceTimeout);
-                    setDebounceTimeout(null);
-                  }
-                  const buffered = inputBuffer['borderThicknessM'];
-                  if (buffered !== undefined) {
-                    handleUpdate({ borderThicknessM: buffered });
-                    setInputBuffer(prev => {
-                      const { borderThicknessM: _, ...rest } = prev;
-                      return rest;
-                    });
-                  }
-                }}
+              <Label className={fieldLabelStyle}>Border Thickness ({unit})</Label>
+              <LengthField
+                id="screen-border-thickness"
+                valueM={borderThicknessM}
+                unit={unit}
+                allowNonPositive
+                allowEmpty={false}
+                onCommitM={(m) => handleUpdate({ borderThicknessM: Math.min(0.5, Math.max(0, m ?? 0)) })}
                 disabled={disabled}
                 style={compactInputStyle}
               />
@@ -641,26 +607,24 @@ export default function ScreenConfiguration(props) {
               ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label className={fieldLabelStyle}>Width (m)</Label>
-                    <ManualSizeInput
-                      value={manualSize.widthM}
-                      onCommit={(v) => handleUpdate({ manualSize: { ...manualSize, widthM: v ?? 0 } })}
+                    <Label className={fieldLabelStyle}>Width ({unit})</Label>
+                    <LengthField
+                      id="screen-manual-width"
+                      valueM={manualSize.widthM}
+                      unit={unit}
+                      onCommitM={(m) => handleUpdate({ manualSize: { ...manualSize, widthM: m == null ? 0 : Math.min(20, Math.max(0.5, m)) } })}
                       disabled={disabled}
-                      step="0.01"
-                      min={0.5}
-                      max={20}
                       placeholder="0"
                     />
                   </div>
                   <div>
-                    <Label className={fieldLabelStyle}>Height (m)</Label>
-                    <ManualSizeInput
-                      value={manualSize.heightM}
-                      onCommit={(v) => handleUpdate({ manualSize: { ...manualSize, heightM: v ?? 0 } })}
+                    <Label className={fieldLabelStyle}>Height ({unit})</Label>
+                    <LengthField
+                      id="screen-manual-height"
+                      valueM={manualSize.heightM}
+                      unit={unit}
+                      onCommitM={(m) => handleUpdate({ manualSize: { ...manualSize, heightM: m == null ? 0 : Math.min(15, Math.max(0.3, m)) } })}
                       disabled={disabled}
-                      step="0.01"
-                      min={0.3}
-                      max={15}
                       placeholder="0"
                     />
                   </div>
@@ -717,7 +681,7 @@ export default function ScreenConfiguration(props) {
                         </div>
                         <div>
                           <div className="text-[#9CA3AF] text-[11px]">Distance</div>
-                          <div className="text-[#1B1A1A] text-sm font-medium">{row.viewingDistance.toFixed(2)} m</div>
+                          <div className="text-[#1B1A1A] text-sm font-medium">{fmt(row.viewingDistance)}</div>
                         </div>
                         <div>
                           <div className="text-[#9CA3AF] text-[11px]">RP23</div>
@@ -741,19 +705,19 @@ export default function ScreenConfiguration(props) {
                   <div>
                     <div className="text-[#9CA3AF] text-[11px]">Viewable area</div>
                     <div className="text-[#1B1A1A] text-sm font-medium">
-                      {toCm(viewableDimensions.widthM)} × {toCm(viewableDimensions.heightM)} cm
+                      {fmtValue(viewableDimensions.widthM)} × {fmt(viewableDimensions.heightM)}
                     </div>
                   </div>
                   <div>
                     <div className="text-[#9CA3AF] text-[11px]">Overall with border</div>
                     <div className="text-[#1B1A1A] text-sm font-medium">
-                      {toCm(overallDimensions.widthM)} × {toCm(overallDimensions.heightM)} cm
+                      {fmtValue(overallDimensions.widthM)} × {fmt(overallDimensions.heightM)}
                     </div>
                   </div>
                   <div>
                     <div className="text-[#9CA3AF] text-[11px]">Distance from front wall to screen</div>
                     <div className="text-[#1B1A1A] text-sm font-medium">
-                      {Math.round((screen?.screenPlaneY_m ?? 0) * 100)} cm
+                      {fmt(screen?.screenPlaneY_m ?? 0)}
                     </div>
                   </div>
                 </div>
@@ -788,7 +752,7 @@ export default function ScreenConfiguration(props) {
                       <div className="flex items-start gap-2 p-2 rounded bg-red-50 border border-red-200">
                         <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
                         <div className="text-xs text-red-800">
-                          <strong>Warning:</strong> Screen width ({toCm(screenWidth)}cm) exceeds room width ({toCm(roomWidth)}cm)
+                          <strong>Warning:</strong> Screen width ({toCm(screenWidth)}) exceeds room width ({toCm(roomWidth)})
                         </div>
                       </div>
                     )}
@@ -796,7 +760,7 @@ export default function ScreenConfiguration(props) {
                       <div className="flex items-start gap-2 p-2 rounded bg-amber-50 border border-amber-200">
                         <Info className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                         <div className="text-xs text-amber-800">
-                          <strong>Caution:</strong> Screen width is within {toCm(widthClearance)}cm of room width. Consider 40cm+ clearance.
+                          <strong>Caution:</strong> Screen width is within {toCm(widthClearance)} of room width. Consider {fmt(0.4)}+ clearance.
                         </div>
                       </div>
                     )}
@@ -805,7 +769,7 @@ export default function ScreenConfiguration(props) {
                       <div className="flex items-start gap-2 p-2 rounded bg-red-50 border border-red-200">
                         <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
                         <div className="text-xs text-red-800">
-                          <strong>Warning:</strong> Screen height + floor height ({toCm(totalHeight)}cm) exceeds room height ({toCm(roomHeight)}cm)
+                          <strong>Warning:</strong> Screen height + floor height ({toCm(totalHeight)}) exceeds room height ({toCm(roomHeight)})
                         </div>
                       </div>
                     )}
@@ -813,7 +777,7 @@ export default function ScreenConfiguration(props) {
                       <div className="flex items-start gap-2 p-2 rounded bg-amber-50 border border-amber-200">
                         <Info className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                         <div className="text-xs text-amber-800">
-                          <strong>Caution:</strong> Screen top is within {toCm(heightClearance)}cm of ceiling. Consider 20cm+ clearance.
+                          <strong>Caution:</strong> Screen top is within {toCm(heightClearance)} of ceiling. Consider {fmt(0.2)}+ clearance.
                         </div>
                       </div>
                     )}

@@ -1,5 +1,7 @@
 "use client";
 
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
+
 /**
  * RvRoomElementDragDims
  *
@@ -40,6 +42,7 @@ export default function RvRoomElementDragDims({
   svgW = 1000,
   svgH = 700,
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   if (!dragInfo || !dragInfo.visible) return null;
 
   if (dragInfo.surface === 'ceiling') {
@@ -73,7 +76,7 @@ export default function RvRoomElementDragDims({
               y={clampTextY((g.y1 + g.y2) / 2 - (g.vertical ? 0 : 10), svgH)}
               textAnchor="middle" dominantBaseline="middle" fontSize={TEXT_SIZE}
               fontWeight={600} fill="#213428" style={{ userSelect: 'none' }}>
-              {g.distance.toFixed(2)} m
+              {fmtDrawing(g.distance)}
             </text>
           </g>
         ))}
@@ -160,7 +163,7 @@ export default function RvRoomElementDragDims({
               fill={TEXT_FILL}
               style={{ userSelect: 'none' }}
             >
-              ← {distA.toFixed(2)} m
+              ← {fmtDrawing(distA)}
             </text>
           </g>
         )}
@@ -182,7 +185,7 @@ export default function RvRoomElementDragDims({
               fill={TEXT_FILL}
               style={{ userSelect: 'none' }}
             >
-              {distB.toFixed(2)} m →
+              {fmtDrawing(distB)} →
             </text>
           </g>
         )}
@@ -238,7 +241,7 @@ export default function RvRoomElementDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {distA.toFixed(2)} m
+            {fmtDrawing(distA)}
           </text>
         </g>
       )}
@@ -260,7 +263,7 @@ export default function RvRoomElementDragDims({
             fill={TEXT_FILL}
             style={{ userSelect: 'none' }}
           >
-            {distB.toFixed(2)} m
+            {fmtDrawing(distB)}
           </text>
         </g>
       )}
