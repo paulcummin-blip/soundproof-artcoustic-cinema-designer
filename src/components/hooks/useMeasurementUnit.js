@@ -11,6 +11,7 @@ import {
 import {
   formatLength,
   formatLengthValue,
+  formatDrawingLength,
   formatSignedLength,
   parseLengthInput,
 } from "@/components/utils/measurementUnits";
@@ -34,6 +35,8 @@ export default function useMeasurementUnit() {
       /** metres -> number string without suffix */
       fmtValue: (m) => formatLengthValue(m, unit),
       fmtSigned: (m) => formatSignedLength(m, unit),
+      /** metres -> drawing annotation text ("4.50 m" | "452 cm" | "4520 mm") */
+      fmtDrawing: (m) => formatDrawingLength(m, unit),
       /** typed text in the unit -> metres */
       parse: (raw, opts) => parseLengthInput(raw, unit, opts),
     }),

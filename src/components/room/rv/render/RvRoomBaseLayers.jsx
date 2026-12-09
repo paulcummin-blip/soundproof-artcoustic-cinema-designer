@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import RvGridLayer from "@/components/room/rv/render/RvGridLayer";
 import { computeProjectorThrow, resolveProjectorBodyDepthM } from "@/components/room/rv/utils/projectorThrowGeometry";
 
@@ -36,6 +37,7 @@ export default function RvRoomBaseLayers(props) {
     roomElements,
     screenFrontPlaneM,
   } = props;
+  const { fmtDrawing } = useMeasurementUnit();
 
   return (
     <>
@@ -91,7 +93,7 @@ export default function RvRoomBaseLayers(props) {
                 fontSize={11}
                 fill="#1B1A1A"
               >
-                {`${(heightM ?? 0).toFixed(2)} m`}
+                {fmtDrawing(heightM ?? 0)}
               </text>
             </g>
           )}
@@ -185,7 +187,7 @@ export default function RvRoomBaseLayers(props) {
                         fontWeight={600}
                         fill="#1B1A1A"
                       >
-                        {`${sy.toFixed(2)} m`}
+                        {fmtDrawing(sy)}
                       </text>
                     </g>
                   );
@@ -246,7 +248,7 @@ export default function RvRoomBaseLayers(props) {
                 fontSize={12}
                 fill="#1B1A1A"
               >
-                {`${(widthM ?? 0).toFixed(2)} m`}
+                {fmtDrawing(widthM ?? 0)}
               </text>
 
               {/* Vertical (length) line – left side of the room */}
@@ -269,7 +271,7 @@ export default function RvRoomBaseLayers(props) {
                 fontSize={12}
                 fill="#1B1A1A"
               >
-                {`${(lengthM ?? 0).toFixed(2)} m`}
+                {fmtDrawing(lengthM ?? 0)}
               </text>
             </g>
           )}
@@ -318,7 +320,7 @@ export default function RvRoomBaseLayers(props) {
                   fill="#625143"
                   fontWeight={600}
                 >
-                  {`Throw: ${throwDistanceM.toFixed(2)} m`}
+                  {`Throw: ${fmtDrawing(throwDistanceM)}`}
                 </text>
               </g>
             );

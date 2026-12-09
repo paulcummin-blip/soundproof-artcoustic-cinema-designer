@@ -1,36 +1,18 @@
 import React from "react";
 import { RotateCw, AlertTriangle } from "lucide-react";
 import { Label } from "@/components/ui/Label";
-import { Input } from "@/components/ui/input";
+import LengthField from "@/components/units/LengthField";
+import MeasurementUnitSelector from "@/components/units/MeasurementUnitSelector";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import { useAppState } from "@/components/AppStateProvider";
 import PlanDisplayToggle from "@/components/room/PlanDisplayToggle";
 import { useRotateRoom } from "@/components/room/useRotateRoom";
 import RotateRoomConfirmDialog from "@/components/room/RotateRoomConfirmDialog";
 import { roomDimsIntegrityMessage, roomDimsIntegrityBlocksCalculation } from "@/components/utils/roomDimensionsIntegrity";
 
-const roundToCm = (num) => {
-  if (!Number.isFinite(num)) return null;
-  return Math.round(num * 100) / 100;
-};
-
-const parseDimensionInput = (raw) => {
-  if (raw == null) return null;
-  const str = String(raw).trim();
-  if (!str) return null;
-
-  const normalised = str.replace(',', '.');
-  const num = parseFloat(normalised);
-  if (!Number.isFinite(num) || num <= 0) return null;
-
-  return roundToCm(num);
-};
-
-const formatDimension = (value) => {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num <= 0) return '';
-  const fixed = num.toFixed(2);
-  return fixed.replace(/\.?0+$/, '');
-};
+// Canonical room geometry stays in metres at the established 1 cm resolution.
+const ROOM_DIM_PRECISION_M = 0.01;
+const dimValueM = (value) => (Number(value) > 0 ? Number(value) : null);
 
 export default function RoomDimensions({ disabled, speakerPositionsView, onSpeakerPositionsViewChange, speakerPositionsDisabled = false }) {
   const { roomDims, setRoomWidthM, setRoomLengthM, setRoomHeightM, overlays, setOverlays, roomDimsIntegrity } = useAppState();
@@ -39,89 +21,12 @@ export default function RoomDimensions({ disabled, speakerPositionsView, onSpeak
   const integrityMessage = roomDimsIntegrityMessage(roomDimsIntegrity);
   const dimsBlocked = roomDimsIntegrityBlocksCalculation(roomDimsIntegrity);
 
-  const [draftDims, setDraftDims] = React.useState(() => ({
-    width: formatDimension(roomDims?.widthM),
-    length: formatDimension(roomDims?.lengthM),
-    height: formatDimension(roomDims?.heightM),
-  }));
-
-  // Tracks the last value committed for each dimension. Guards against
-  // duplicate recalculations when Enter commits and the subsequent blur
-  // fires for the same unchanged value.
-  const lastCommittedRef = React.useRef({
-    width: roomDims?.widthM,
-    length: roomDims?.lengthM,
-    height: roomDims?.heightM,
-  });
-
-  React.useEffect(() => {
-    setDraftDims({
-      width: formatDimension(roomDims?.widthM),
-      length: formatDimension(roomDims?.lengthM),
-      height: formatDimension(roomDims?.heightM),
-    });
-    lastCommittedRef.current = {
-      width: roomDims?.widthM,
-      length: roomDims?.lengthM,
-      height: roomDims?.heightM,
-    };
-  }, [roomDims?.widthM, roomDims?.lengthM, roomDims?.heightM]);
-
-  const handleDimensionChange = (key, raw) => {
-    // Allow digits, single decimal point, and trailing decimal
-    if (!/^\d*\.?\d*$/.test(raw)) return;
-
-    setDraftDims((prev) => ({
-      ...prev,
-      [key]: raw,
-    }));
-  };
-
-  // Shared commit used by both blur and Enter. Only calls the dimension
-  // setter when the parsed value actually differs from the last committed
-  // value, so pressing Enter then leaving the field does not trigger a
-  // duplicate update or recalculation.
-  const commitDimension = (key) => {
-    const value = draftDims[key];
-
-    // Skip invalid states
-    if (value === "" || value === ".") {
-      setDraftDims((prev) => ({
-        ...prev,
-        [key]: formatDimension(roomDims?.[`${key}M`]),
-      }));
-      lastCommittedRef.current[key] = roomDims?.[`${key}M`];
-      return;
-    }
-
-    // Parse and commit only if changed
-    const parsed = parseDimensionInput(value);
-    if (parsed !== null && parsed !== lastCommittedRef.current[key]) {
-      lastCommittedRef.current[key] = parsed;
-      if (key === 'width') {
-        setRoomWidthM(parsed);
-      } else if (key === 'length') {
-        setRoomLengthM(parsed);
-      } else if (key === 'height') {
-        setRoomHeightM(parsed);
-      }
-    }
-
-    // Format to clean display
-    setDraftDims((prev) => ({
-      ...prev,
-      [key]: formatDimension(roomDims?.[`${key}M`]),
-    }));
-  };
-
-  const handleDimensionKeyDown = (key, e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      commitDimension(key);
-      // Blur so the field leaves editing mode; the blur commit is a guarded
-      // no-op when the value is unchanged.
-      e.target.blur();
-    }
+  // Project-level length-unit preference (presentation only; geometry is metres).
+  const { unit, setUnit } = useMeasurementUnit();
+  const commitSetters = { width: setRoomWidthM, length: setRoomLengthM, height: setRoomHeightM };
+  // A cleared field (null) restores the saved value; only a valid size is committed.
+  const commitDimensionM = (key, metres) => {
+    if (metres != null) commitSetters[key](metres);
   };
 
   // Mutual exclusivity (Plan View only): only one of Room Dimensions /
@@ -208,60 +113,45 @@ export default function RoomDimensions({ disabled, speakerPositionsView, onSpeak
 
       {/* Room Size group — three compact equal-width columns */}
       <div>
-        <div style={groupTitleStyle}>Room Size</div>
+        <div className="flex items-center justify-between mb-2.5">
+          <div style={{ ...groupTitleStyle, marginBottom: 0 }}>Room Size</div>
+          <MeasurementUnitSelector value={unit} onChange={setUnit} />
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <Label htmlFor="room-length" className={fieldLabelStyle}>Length (m)</Label>
-            <Input
+            <Label htmlFor="room-length" className={fieldLabelStyle}>Length ({unit})</Label>
+            <LengthField
               id="room-length"
-              name="room-length-m"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={draftDims.length}
-              onChange={(e) => handleDimensionChange('length', e.target.value)}
-              onBlur={() => commitDimension('length')}
-              onKeyDown={(e) => handleDimensionKeyDown('length', e)}
+              valueM={dimValueM(roomDims?.lengthM)}
+              unit={unit}
+              precisionM={ROOM_DIM_PRECISION_M}
+              onCommitM={(m) => commitDimensionM('length', m)}
               disabled={disabled}
               style={compactInputStyle}
             />
           </div>
 
           <div>
-            <Label htmlFor="room-width" className={fieldLabelStyle}>Width (m)</Label>
-            <Input
+            <Label htmlFor="room-width" className={fieldLabelStyle}>Width ({unit})</Label>
+            <LengthField
               id="room-width"
-              name="room-width-m"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={draftDims.width}
-              onChange={(e) => handleDimensionChange('width', e.target.value)}
-              onBlur={() => commitDimension('width')}
-              onKeyDown={(e) => handleDimensionKeyDown('width', e)}
+              valueM={dimValueM(roomDims?.widthM)}
+              unit={unit}
+              precisionM={ROOM_DIM_PRECISION_M}
+              onCommitM={(m) => commitDimensionM('width', m)}
               disabled={disabled}
               style={compactInputStyle}
             />
           </div>
 
           <div>
-            <Label htmlFor="room-height" className={fieldLabelStyle}>Height (m)</Label>
-            <Input
+            <Label htmlFor="room-height" className={fieldLabelStyle}>Height ({unit})</Label>
+            <LengthField
               id="room-height"
-              name="room-height-m"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={draftDims.height}
-              onChange={(e) => handleDimensionChange('height', e.target.value)}
-              onBlur={() => commitDimension('height')}
-              onKeyDown={(e) => handleDimensionKeyDown('height', e)}
+              valueM={dimValueM(roomDims?.heightM)}
+              unit={unit}
+              precisionM={ROOM_DIM_PRECISION_M}
+              onCommitM={(m) => commitDimensionM('height', m)}
               disabled={disabled}
               style={compactInputStyle}
             />

@@ -58,6 +58,18 @@ export function formatLength(metres, unit) {
 }
 
 /**
+ * Drawing annotation text. Metres keep the established fixed two-decimal
+ * drawing style ("4.50 m"); cm / mm use the shared display precision.
+ */
+export function formatDrawingLength(metres, unit) {
+  if (normaliseMeasurementUnit(unit) === "m") {
+    const n = Number(metres);
+    return Number.isFinite(n) ? `${n.toFixed(2)} m` : "";
+  }
+  return formatLength(metres, unit);
+}
+
+/**
  * Signed variant for offsets/deltas: always shows the sign for non-zero values.
  */
 export function formatSignedLength(metres, unit) {

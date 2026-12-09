@@ -15,7 +15,6 @@
 //   bypassed and no geometry is touched.
 
 import { useSyncExternalStore } from "react";
-import { Project } from "@/entities/Project";
 import { invalidateProjectRead } from "@/components/state/projectReadCache";
 import {
   DEFAULT_MEASUREMENT_UNIT,
@@ -86,6 +85,8 @@ export async function setProjectMeasurementUnit(projectId, unit) {
   byProject.set(projectId, unit);
   emit();
   try {
+    // Loaded on demand: hydration (read-only) must not depend on the entity client.
+    const { Project } = await import("@/entities/Project");
     await Project.update(projectId, { measurement_unit: unit });
     invalidateProjectRead(projectId);
     try { window.localStorage.removeItem(localKey(projectId)); } catch { /* ignore */ }

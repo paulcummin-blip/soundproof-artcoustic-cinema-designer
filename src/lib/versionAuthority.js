@@ -150,6 +150,9 @@ export function mergeProjectAndVersion(project, version) {
     account_id: project.account_id,
     commercial_tier: project.commercial_tier,
     lifecycle_status: project.lifecycle_status,
+    // Project-level length-unit display preference, shared by every version.
+    // Read-only here: hydration restores it; it is never written to design_state.
+    measurement_unit: project.measurement_unit ?? null,
     // Built-in identity
     id: project.id,
     created_date: project.created_date,

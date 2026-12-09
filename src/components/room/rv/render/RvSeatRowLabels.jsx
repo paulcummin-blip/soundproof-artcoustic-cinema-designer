@@ -1,4 +1,5 @@
 import React from "react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 export default function RvSeatRowLabels({
   rowFrontWallLabelSeatIds,
@@ -10,6 +11,7 @@ export default function RvSeatRowLabels({
   _overlays,
   toPx,
 }) {
+  const { fmtDrawing } = useMeasurementUnit();
   if (!Array.isArray(seats) || seats.length === 0) return null;
 
   const RY_M = 0.125;
@@ -35,7 +37,7 @@ export default function RvSeatRowLabels({
                 fontWeight={600}
                 pointerEvents="none"
               >
-                Front: {yM.toFixed(2)}m
+                Front: {fmtDrawing(yM)}
               </text>
             )}
             
@@ -62,7 +64,7 @@ export default function RvSeatRowLabels({
                   fill="#1B1A1A"
                   pointerEvents="none"
                 >
-                  {yM.toFixed(2)} m
+                  {fmtDrawing(yM)}
                 </text>
               </g>
             )}

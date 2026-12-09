@@ -12,6 +12,7 @@
 
 import React, { useMemo, useRef, useEffect, useState } from "react";
 import { Vector3 } from "three";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 const DIM_COLOR = "#6B7280";
 const DIM_LINE_WIDTH = 1;
@@ -22,13 +23,6 @@ const TEXT_STYLE = {
   letterSpacing: "0.04em",
   fill: "#3E4349",
 };
-
-// Format metres to 2 decimal places, stripping trailing zeros.
-function formatM(m) {
-  const n = Number(m);
-  if (!Number.isFinite(n) || n <= 0) return "";
-  return `${n.toFixed(2)} m`;
-}
 
 // Project a 3D room point to screen pixel coordinates via the live camera/renderer.
 function project(point3, camera, renderer) {
@@ -45,6 +39,7 @@ function project(point3, camera, renderer) {
 export default function IsometricDimensionOverlays({ roomDims, cameraRef, rendererRef }) {
   const overlayRef = useRef(null);
   const [tick, setTick] = useState(0);
+  const { unit, fmtDrawing } = useMeasurementUnit();
 
   // Re-render the overlay whenever the camera changes (orbit/zoom/pan) or the
   // canvas resizes. We poll the controls "change" by subscribing to a lightweight
@@ -109,12 +104,12 @@ export default function IsometricDimensionOverlays({ roomDims, cameraRef, render
     const proj = (p) => project(p, cam, rend);
     return {
       centre: proj(mk(W / 2, H / 2, L / 2)),
-      width: { start: proj(wStart), end: proj(wEnd), label: proj(wLabel), value: formatM(W) },
-      length: { start: proj(lStart), end: proj(lEnd), label: proj(lLabel), value: formatM(L) },
-      height: { start: proj(hStart), end: proj(hEnd), label: proj(hLabel), value: formatM(H) },
+      width: { start: proj(wStart), end: proj(wEnd), label: proj(wLabel), value: fmtDrawing(W) },
+      length: { start: proj(lStart), end: proj(lEnd), label: proj(lLabel), value: fmtDrawing(L) },
+      height: { start: proj(hStart), end: proj(hEnd), label: proj(hLabel), value: fmtDrawing(H) },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [W, L, H, tick]);
+  }, [W, L, H, tick, unit]);
 
   if (!dims) return null;
 

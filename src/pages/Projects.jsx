@@ -409,6 +409,7 @@ export default function ProjectsPage() {
                 roomLength: p.room_length || null,
                 roomWidth: p.room_width || null,
                 roomHeight: p.room_height || null,
+                measurement_unit: rawP.measurement_unit || null,
                 dolby_config: p.dolby_config || null,
                 subwooferInstances: safeJson(p.subwooferInstances),
                 front_subs_cfg: safeJson(p.front_subs_cfg),
@@ -760,6 +761,7 @@ export default function ProjectsPage() {
       roomLength: newProject.room_length || null,
       roomWidth: newProject.room_width || null,
       roomHeight: newProject.room_height || null,
+      measurement_unit: newProject.measurement_unit || null,
       dolby_config: newProject.dolby_config || null,
       target_spl: newProject.target_spl ?? null,
       amplifier_power: newProject.amplifier_power ?? null,
@@ -1468,6 +1470,9 @@ export default function ProjectsPage() {
         onProjectCreated={handleNewProjectCreated}
         editProject={editingProject}
         onProjectUpdated={handleProjectUpdated}
+        onMeasurementUnitChanged={(projectId, unit) =>
+          setProjects((arr) => arr.map((p) => (p.id === projectId ? { ...p, measurement_unit: unit } : p)))
+        }
       />
 
       {/* Manage Project Statuses */}

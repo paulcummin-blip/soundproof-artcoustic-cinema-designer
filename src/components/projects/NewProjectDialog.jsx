@@ -21,6 +21,18 @@ import {
   buildProjectEditPayload,
   refreshProjectIdentityAfterEdit,
 } from "@/components/projects/projectEditSync";
+import LengthField from "@/components/units/LengthField";
+import MeasurementUnitSelector from "@/components/units/MeasurementUnitSelector";
+import { normaliseMeasurementUnit } from "@/components/utils/measurementUnits";
+import {
+  getLastUsedMeasurementUnit,
+  rememberMeasurementUnitForNewProjects,
+  hydrateProjectMeasurementUnit,
+  setProjectMeasurementUnit,
+} from "@/components/state/measurementPreferenceStore";
+
+// Form dimensions are held as metre strings (canonical); the unit is display only.
+const toMetres = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export const dolbyConfigs = [
   { value: "5.1", label: "5.1 Surround — P2 - L1" },
@@ -70,7 +82,7 @@ function readPendingCreation(key) {
 }
 
 // editProject: if provided, modal is in edit mode
-export default function NewProjectDialog({ open, onOpenChange, onProjectCreated, editProject, onProjectUpdated }) {
+export default function NewProjectDialog({ open, onOpenChange, onProjectCreated, editProject, onProjectUpdated, onMeasurementUnitChanged }) {
   const isEditMode = !!editProject;
   const { user } = useAuth();
   const { activeStatuses } = useProjectStatuses();
@@ -82,6 +94,10 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   // resubmits unchanged engineering-summary fields.
   const [originalFormData, setOriginalFormData] = useState(EMPTY_FORM);
   const [editError, setEditError] = useState(null);
+  // Length-unit display preference (mm / cm / m). Presentation only: the form's
+  // room dimensions stay in canonical metres whichever unit is shown.
+  const [unit, setUnit] = useState(() => getLastUsedMeasurementUnit());
+  const [originalUnit, setOriginalUnit] = useState(() => getLastUsedMeasurementUnit());
   const [isSaving, setIsSaving] = useState(false);
   const [createStatus, setCreateStatus] = useState(null);
   const creating = useRef(false);
@@ -110,7 +126,14 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
       };
       setFormData(populated);
       setOriginalFormData(populated);
+      const savedUnit = normaliseMeasurementUnit(editProject.measurement_unit);
+      setUnit(savedUnit);
+      setOriginalUnit(savedUnit);
     } else if (!isEditMode) {
+      // New project: start from the user's most recent selection.
+      const lastUnit = getLastUsedMeasurementUnit();
+      setUnit(lastUnit);
+      setOriginalUnit(lastUnit);
       if (open && !isAdmin && operationKey) {
         try {
           const pending = readPendingCreation(operationKey);
@@ -134,27 +157,39 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         // unchanged engineering-summary fields (room dimensions, Dolby config,
         // target SPL, amplifier power) are never resubmitted.
         const { payload, hasChanges } = buildProjectEditPayload(originalFormData, formData);
-        if (!hasChanges) {
+        const unitChanged = unit !== originalUnit;
+        if (!hasChanges && !unitChanged) {
           // Nothing changed — close without a write.
           onOpenChange(false);
           return;
         }
         setIsSaving(true);
-        let updated;
-        try {
-          updated = await Project.update(editProject.id, payload);
-        } catch (saveErr) {
-          // Keep the user's edited values in the form so they can retry without
-          // re-entering the information. Do not close the dialog. Preserve the
-          // existing System Health instrumentation by re-throwing to the outer
-          // catch, which records the failure for admin investigation.
-          throw saveErr;
+        let updated = null;
+        if (hasChanges) {
+          try {
+            updated = await Project.update(editProject.id, payload);
+          } catch (saveErr) {
+            // Keep the user's edited values in the form so they can retry without
+            // re-entering the information. Do not close the dialog. Preserve the
+            // existing System Health instrumentation by re-throwing to the outer
+            // catch, which records the failure for admin investigation.
+            throw saveErr;
+          }
+        }
+        // The unit is a project-level display preference, saved only when the
+        // user explicitly changed it. It never touches design state.
+        if (unitChanged) {
+          hydrateProjectMeasurementUnit(editProject.id, originalUnit);
+          await setProjectMeasurementUnit(editProject.id, unit);
+          onMeasurementUnitChanged && onMeasurementUnitChanged(editProject.id, unit);
         }
         // The backend confirmed the update. Only now refresh identity surfaces
         // and propagate the new record, so the new value is never shown as
         // saved before the backend confirms it.
-        refreshProjectIdentityAfterEdit(editProject.id, updated);
-        onProjectUpdated && onProjectUpdated(updated);
+        if (updated) {
+          refreshProjectIdentityAfterEdit(editProject.id, updated);
+          onProjectUpdated && onProjectUpdated(updated);
+        }
         onOpenChange(false);
       } else {
         creating.current = true;
@@ -173,6 +208,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             amplifier_power: formData.amplifier_power ? parseInt(formData.amplifier_power) : null,
             notes: formData.notes,
             acoustic_treatment_enabled: false,
+            measurement_unit: unit,
           };
           let payload = createPayload;
           if (!isAdmin) {
@@ -189,6 +225,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
           const result = res.data;
           if (result.status === 'SUCCESS' && result.project?.id) {
             if (!isAdmin) sessionStorage.removeItem(operationKey);
+            rememberMeasurementUnitForNewProjects(unit);
             setFormData(EMPTY_FORM);
             setCreateStatus(null);
             onProjectCreated && onProjectCreated(result.project);
@@ -322,35 +359,37 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               </Select>
             </div>
 
+            <div className="md:col-span-2 flex items-center justify-between pt-1">
+              <span className="text-sm font-semibold text-[#1B1A1A]">Room Dimensions</span>
+              <MeasurementUnitSelector value={unit} onChange={setUnit} />
+            </div>
+
             <div>
-              <Label className="text-[#3E4349]">Room Length (m)</Label>
-              <Input
-                type="number"
-                step="0.1"
-                value={formData.room_length}
-                onChange={(e) => setFormData({...formData, room_length: e.target.value})}
+              <Label className="text-[#3E4349]">Room Length ({unit})</Label>
+              <LengthField
+                valueM={toMetres(formData.room_length)}
+                unit={unit}
+                onCommitM={(m) => setFormData((f) => ({ ...f, room_length: m == null ? "" : String(m) }))}
                 className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
               />
             </div>
 
             <div>
-              <Label className="text-[#3E4349]">Room Width (m)</Label>
-              <Input
-                type="number"
-                step="0.1"
-                value={formData.room_width}
-                onChange={(e) => setFormData({...formData, room_width: e.target.value})}
+              <Label className="text-[#3E4349]">Room Width ({unit})</Label>
+              <LengthField
+                valueM={toMetres(formData.room_width)}
+                unit={unit}
+                onCommitM={(m) => setFormData((f) => ({ ...f, room_width: m == null ? "" : String(m) }))}
                 className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
               />
             </div>
 
             <div>
-              <Label className="text-[#3E4349]">Room Height (m)</Label>
-              <Input
-                type="number"
-                step="0.1"
-                value={formData.room_height}
-                onChange={(e) => setFormData({...formData, room_height: e.target.value})}
+              <Label className="text-[#3E4349]">Room Height ({unit})</Label>
+              <LengthField
+                valueM={toMetres(formData.room_height)}
+                unit={unit}
+                onCommitM={(m) => setFormData((f) => ({ ...f, room_height: m == null ? "" : String(m) }))}
                 className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
               />
             </div>
