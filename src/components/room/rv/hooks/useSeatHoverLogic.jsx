@@ -4,6 +4,8 @@ import getSpeakerWallDepthCm from "@/components/room/rv/utils/getSpeakerWallDept
 import { formatDb } from '@/components/utils/formatDb';
 import { useSpeakerInfoTooltip } from "@/components/room/speakerInfo/useSpeakerInfoTooltip";
 import { buildSpeakerInfo } from "@/components/room/speakerInfo/speakerInfoModel";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
+import { formatActivePreciseLength } from "@/components/utils/activeProjectLength";
 
 export function useSeatHoverLogic({
   seatingPositions,
@@ -38,6 +40,8 @@ export function useSeatHoverLogic({
   perSeatP19Results,
   perSeatP20Results,
 }) {
+  // Project measurement unit: tooltip read-outs rebuild when it changes.
+  const { unit } = useMeasurementUnit();
   // Hover state
   const [hoveredSeat, setHoveredSeat] = useState(null);
   // Speaker information card — the same card the elevations show. Anchored to
@@ -127,12 +131,12 @@ export function useSeatHoverLogic({
         acousticCentreZ_m: speaker.position?.z,
         extras: [
           `SPL @ RSP: ${splLabel}`,
-          `Distance from wall: ${Number.isFinite(wallDepthCm) ? `${wallDepthCm} cm` : '—'}`,
+          `Distance from wall: ${Number.isFinite(wallDepthCm) ? formatActivePreciseLength(wallDepthCm / 100, unit) : '—'}`,
         ],
       }),
       exclusions: [],
     };
-  }, [getCanonicalRole, allSeatSplMetrics, widthM, lengthM, mlp, appState, getSpeakerModelMeta]);
+  }, [getCanonicalRole, allSeatSplMetrics, widthM, lengthM, mlp, appState, getSpeakerModelMeta, unit]);
 
   const handleIconEnter = useCallback((e, speaker) => {
     const info = buildIconInfo(speaker);

@@ -16,7 +16,7 @@
  * the project's own and is written once, on release, by the existing commit.
  */
 import React from "react";
-import StepperInput from "@/components/ui/StepperInput";
+import StepperInput from "@/components/ui/LengthStepper";
 import {
   beginSpeakerHighlight,
   settleSpeakerHighlight,

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Copy } from 'lucide-react';
 import { getSpeakerModelMeta, normaliseModelKey } from '@/components/models/speakers/registry';
 import { useLiveSpeakerPosition } from '@/components/state/speakerSelectionStore';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 
 export default function SpeakerPositionsReadout({ 
   placedSpeakers = [], 
@@ -42,10 +43,12 @@ export default function SpeakerPositionsReadout({
     return raw.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase());
   };
 
+  // Installation dimensions: true 1 mm precision in the project's unit.
+  const { unit, fmtInputValue } = useMeasurementUnit();
   const mToCm = (m) => {
     const n = Number(m);
     if (!Number.isFinite(n)) return "-";
-    return Math.round(n * 100);
+    return fmtInputValue(n);
   };
 
   const recommendedBedHeightM = (speakerY, seats) => {
@@ -208,7 +211,7 @@ export default function SpeakerPositionsReadout({
   const copyTable = () => {
     if (installerRows.length === 0) return;
     
-    const header = `Role\tModel\tWall\tAlong wall (cm)\tNearest end (cm)\tHeight (cm)`;
+    const header = `Role\tModel\tWall\tAlong wall (${unit})\tNearest end (${unit})\tHeight (${unit})`;
     const lines = installerRows.map(r => 
       `${r.role}\t${modelLabel(r.model)}\t${r.wall}\t${mToCm(r.along)}\t${mToCm(r.nearestEnd)}\t${mToCm(r.height)}`
     );
@@ -220,7 +223,7 @@ export default function SpeakerPositionsReadout({
   const copyCSV = () => {
     if (installerRows.length === 0) return;
     
-    const header = `Role,Model,Wall,Along wall (cm),Nearest end (cm),Height (cm)`;
+    const header = `Role,Model,Wall,Along wall (${unit}),Nearest end (${unit}),Height (${unit})`;
     const lines = installerRows.map(r => 
       `${r.role},${modelLabel(r.model)},${r.wall},${mToCm(r.along)},${mToCm(r.nearestEnd)},${mToCm(r.height)}`
     );
@@ -265,12 +268,12 @@ export default function SpeakerPositionsReadout({
               <th className="py-1 pr-2 font-medium text-gray-600">Model</th>
               <th className="py-1 pr-2 font-medium text-gray-600" style={{ textTransform: "capitalize" }}>Wall</th>
 
-              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Front (cm)</th>
-              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Back (cm)</th>
-              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Left (cm)</th>
-              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Right (cm)</th>
+              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Front ({unit})</th>
+              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Back ({unit})</th>
+              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Left ({unit})</th>
+              <th className="py-1 pr-2 font-medium text-gray-600 text-right">Right ({unit})</th>
 
-              <th className="py-1 font-medium text-gray-600 text-right">Height (cm)</th>
+              <th className="py-1 font-medium text-gray-600 text-right">Height ({unit})</th>
             </tr>
           </thead>
           <tbody>

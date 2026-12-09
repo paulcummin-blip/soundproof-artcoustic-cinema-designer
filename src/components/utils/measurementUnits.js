@@ -115,6 +115,29 @@ export function parseLengthInput(raw, unit, { precisionM = 0.001, allowNonPositi
   return Number((steps * precisionM).toFixed(6));
 }
 
+/**
+ * Re-express the linear distances written inside a presentation sentence
+ * ("Move the subwoofers 250 mm towards the front wall", "2.60 m from the wall")
+ * in the project's unit. Presentation only: it rewrites display text, never
+ * geometry. Distances already in the target unit are left exactly as written,
+ * so a metres project's existing wording is unchanged. Converted values keep
+ * true 1 mm precision (a movement instruction must not be rounded).
+ *
+ * Only numbers directly followed by mm / cm / m are touched. Units such as m²,
+ * m³, ms, m/s, Hz and dB are never matched.
+ */
+const LENGTH_TOKEN = /(?<![A-Za-z0-9.])(-?\d+(?:\.\d+)?)(\s?)(mm|cm|m)(?![A-Za-z0-9²³/])/g;
+export function localiseLengthText(text, unit) {
+  if (typeof text !== "string" || text === "") return text;
+  const target = normaliseMeasurementUnit(unit);
+  return text.replace(LENGTH_TOKEN, (match, num, _gap, from) => {
+    if (from === target) return match;
+    const metres = unitToMetres(num, from);
+    const out = formatPreciseLength(metres, target);
+    return out === "" ? match : out;
+  });
+}
+
 /** Input step in the display unit equivalent to `stepM` metres. */
 export function lengthStepInUnit(stepM, unit) {
   const v = metresToUnit(stepM, unit);

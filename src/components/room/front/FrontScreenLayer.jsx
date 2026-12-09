@@ -1,4 +1,5 @@
 import React from "react";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 /**
  * FrontScreenLayer — the screen as it is drawn in the front elevation.
@@ -44,6 +45,7 @@ export default function FrontScreenLayer({
   onPointerDown,
   pointerHandlers,
 }) {
+  const { fmtPrecise } = useMeasurementUnit();
   // Overall frame rect (viewable + border on all sides)
   const oW = (overallW / roomW) * drawW;
   const oH = (overallH / roomH) * drawH;
@@ -107,7 +109,7 @@ export default function FrontScreenLayer({
           <g key="screen-drag-value" style={{ pointerEvents: 'none' }}>
             <rect x={rx(screenCenterX) - 49} y={badgeY} width={98} height={15} fill="#213428" rx={2} />
             <text x={rx(screenCenterX)} y={badgeY + 11} textAnchor="middle" fontSize={8} fill="white" fontWeight={700} letterSpacing="0.04em">
-              {`Screen height ${Math.round(screenFloorM * 100)} cm`}
+              {`Screen height ${fmtPrecise(screenFloorM)}`}
             </text>
           </g>
         );

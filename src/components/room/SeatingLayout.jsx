@@ -3,6 +3,9 @@
 import React, { useEffect, useMemo, useCallback, useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import HeightInput from '@/components/ui/HeightInput';
+import LengthField from '@/components/units/LengthField';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { RotateCcw, Move } from 'lucide-react';
@@ -60,8 +63,8 @@ const normaliseRowSpacing = (raw) => {
   const max = 4.0;
   n = Math.max(min, Math.min(max, n));
 
-  // Round to cm resolution
-  return Number(n.toFixed(2));
+  // Round to true 1 mm resolution
+  return Number(n.toFixed(3));
 };
 
 export default function SeatingLayout({
@@ -106,6 +109,8 @@ export default function SeatingLayout({
   designatedRspSeatId = null,
   onSetDesignatedRspSeatId,
   }) {
+  // Project measurement unit (presentation only; all values stay in metres).
+  const { unit, fmt, fmtPrecise } = useMeasurementUnit();
   // Build rowsArray purely from props (parent is the source of truth)
   const rowsArray = React.useMemo(() => {
     if (Array.isArray(seatsPerRowByRow) && seatsPerRowByRow.length) {
@@ -353,14 +358,14 @@ export default function SeatingLayout({
             <div className="text-[#9CA3AF] text-[11px]">RSP from Screen</div>
             <div className="text-[#1B1A1A] text-sm font-semibold">
               {Number.isFinite(effectiveRspY) && Number.isFinite(screenFrontPlaneM)
-                ? `${(effectiveRspY - screenFrontPlaneM).toFixed(2)} m`
+                ? fmt(effectiveRspY - screenFrontPlaneM)
                 : '—'}
             </div>
           </div>
           <div>
             <div className="text-[#9CA3AF] text-[11px]">RSP from Front Wall</div>
             <div className="text-[#1B1A1A] text-sm font-semibold">
-              {Number.isFinite(effectiveRspY) ? `${effectiveRspY.toFixed(2)} m` : '—'}
+              {Number.isFinite(effectiveRspY) ? fmt(effectiveRspY) : '—'}
             </div>
           </div>
         </div>
@@ -430,20 +435,15 @@ export default function SeatingLayout({
               {/* Ear height */}
               <div className="flex items-center gap-1">
                 <span className="text-xs" style={{ color: '#625143' }}>Ear</span>
-                <Input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="3.0"
+                <HeightInput
                   value={currentZ}
                   disabled={disabled}
-                  className="h-8 w-16 text-xs text-center"
+                  className="h-8 w-20 text-xs text-center"
                   style={{ backgroundColor: '#ffffff', border: '1px solid #C1B6AD', color: '#1B1A1A' }}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     if (disabled) return;
-                    const val = parseFloat(e.target.value);
                     if (!Number.isFinite(val) || val <= 0) return;
-                    const clamped = Math.max(0.1, Math.min(3.0, Math.round(val * 10) / 10));
+                    const clamped = Math.max(0.1, Math.min(3.0, Math.round(val * 1000) / 1000));
                     const next = [...(rowEarHeights.length ? rowEarHeights : Array.from({ length: rowCount }, (_, j) => getEarHeightForRow(j + 1)))];
                     while (next.length < rowCount) next.push(getEarHeightForRow(next.length + 1));
                     next[idx] = clamped;
@@ -455,7 +455,7 @@ export default function SeatingLayout({
                       // Linked: apply same delta to platform height
                       if (linkEarPlatformHeights && idx > 0) {
                         const delta = clamped - currentZ;
-                        const newPlatform = Math.max(0, Math.min(2.0, Math.round((currentPlatformH + delta) * 100) / 100));
+                        const newPlatform = Math.max(0, Math.min(2.0, Math.round((currentPlatformH + delta) * 1000) / 1000));
                         updated = updated.map(seat =>
                           seat.rowNumber === idx + 1 ? { ...seat, platformHeightM: newPlatform } : seat
                         );
@@ -464,27 +464,22 @@ export default function SeatingLayout({
                     }
                   }}
                 />
-                <span className="text-xs" style={{ color: '#625143' }}>m</span>
+                <span className="text-xs" style={{ color: '#625143' }}>{unit}</span>
               </div>
 
               {/* Platform height — rows > 1 */}
               {idx > 0 && (
                 <div className="flex items-center gap-1">
                   <span className="text-xs" style={{ color: '#625143' }}>Platform</span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="2.0"
-                    value={Number.isFinite(currentPlatformH) ? Number(currentPlatformH.toFixed(2)) : 0}
+                  <HeightInput
+                    value={Number.isFinite(currentPlatformH) ? currentPlatformH : 0}
                     disabled={disabled}
                     className="h-8 w-24 text-xs text-center"
                     style={{ backgroundColor: '#ffffff', border: '1px solid #C1B6AD', color: '#1B1A1A' }}
-                    onChange={(e) => {
+                    onChange={(val) => {
                       if (disabled) return;
-                      const val = parseFloat(e.target.value);
                       if (!Number.isFinite(val)) return;
-                      const clamped = Math.max(0, Math.min(2.0, Math.round(val * 100) / 100));
+                      const clamped = Math.max(0, Math.min(2.0, Math.round(val * 1000) / 1000));
                       if (typeof onSetSeatingPositions === 'function' && Array.isArray(seatingPositions)) {
                         let updated = seatingPositions.map(seat =>
                           seat.rowNumber === idx + 1 ? { ...seat, platformHeightM: clamped } : seat
@@ -492,7 +487,7 @@ export default function SeatingLayout({
                         // Linked: apply same delta to ear height
                         if (linkEarPlatformHeights) {
                           const delta = clamped - currentPlatformH;
-                          const newEar = Math.max(0.1, Math.min(3.0, Math.round((currentZ + delta) * 10) / 10));
+                          const newEar = Math.max(0.1, Math.min(3.0, Math.round((currentZ + delta) * 1000) / 1000));
                           updated = updated.map(seat =>
                             seat.rowNumber === idx + 1 ? { ...seat, z: newEar } : seat
                           );
@@ -505,7 +500,7 @@ export default function SeatingLayout({
                       }
                     }}
                   />
-                  <span className="text-xs" style={{ color: '#625143' }}>m</span>
+                  <span className="text-xs" style={{ color: '#625143' }}>{unit}</span>
                 </div>
               )}
 
@@ -601,7 +596,7 @@ export default function SeatingLayout({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Seat Spacing */}
         <div>
-          <Label className={fieldLabelStyle}>Seat Spacing (m)</Label>
+          <Label className={fieldLabelStyle}>Seat Spacing ({unit})</Label>
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -618,22 +613,13 @@ export default function SeatingLayout({
               }}>
               –
             </Button>
-            <Input
-              type="text"
-              inputMode="decimal"
-              min="0.5"
-              max="3.0"
-              step="0.1"
-              value={seatSpacing}
-              onChange={(e) => {
-                if (disabled) return;
-                const raw = e.target.value;
-                if (raw === '') return;
-                const num = Number(raw);
-                if (Number.isFinite(num)) {
-                  const clamped = Math.max(0.5, Math.min(3.0, Math.round(num * 100) / 100));
-                  onSeatSpacingChange?.(clamped);
-                }
+            <LengthField
+              valueM={seatSpacing}
+              unit={unit}
+              allowEmpty={false}
+              onCommitM={(num) => {
+                if (disabled || num == null) return;
+                onSeatSpacingChange?.(Math.max(0.5, Math.min(3.0, num)));
               }}
               disabled={disabled}
               className="h-9 flex-1 text-center"
@@ -658,7 +644,7 @@ export default function SeatingLayout({
 
         {/* Row Spacing */}
         <div>
-          <Label className={fieldLabelStyle}>Row Spacing (m)</Label>
+          <Label className={fieldLabelStyle}>Row Spacing ({unit})</Label>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -673,21 +659,13 @@ export default function SeatingLayout({
               style={stepperBtnStyle}>
               –
             </button>
-            <Input
-              type="text"
-              inputMode="decimal"
-              value={safeRowSpacingValue}
-              onChange={(e) => {
-                if (disabled || rowCount <= 1) return;
-                const raw = e.target.value;
-                if (raw === '') return;
-                const normalized = normaliseRowSpacing(raw);
-                if (normalized !== '') onRowSpacingChange?.(normalized);
-              }}
-              onBlur={(e) => {
-                if (disabled || rowCount <= 1) return;
-                const raw = e.target.value;
-                const normalized = normaliseRowSpacing(raw);
+            <LengthField
+              valueM={safeRowSpacingValue}
+              unit={unit}
+              allowEmpty={false}
+              onCommitM={(m) => {
+                if (disabled || rowCount <= 1 || m == null) return;
+                const normalized = normaliseRowSpacing(m);
                 if (normalized !== '') onRowSpacingChange?.(normalized);
               }}
               disabled={disabled || rowCount <= 1}
@@ -715,15 +693,15 @@ export default function SeatingLayout({
           const offset = Number.isFinite(seatingBlockOffset) ? seatingBlockOffset : 0;
           const frontRowY = centers ? centers[0] : null;
           const frontRowYAtZeroOffset = Number.isFinite(frontRowY) ? frontRowY - offset : null;
-          const displayValue = Number.isFinite(frontRowY) ? Math.round(frontRowY * 100) / 100 : null;
+          const displayValue = Number.isFinite(frontRowY) ? Math.round(frontRowY * 1000) / 1000 : null;
           const handleChange = (desiredFrontRowY) => {
             if (!Number.isFinite(desiredFrontRowY) || !Number.isFinite(frontRowYAtZeroOffset)) return;
             const newOffset = desiredFrontRowY - frontRowYAtZeroOffset;
-            onSeatingBlockOffsetChange?.(clampViewingOffset(Math.round(newOffset * 100) / 100));
+            onSeatingBlockOffsetChange?.(clampViewingOffset(Math.round(newOffset * 1000) / 1000));
           };
           return (
             <div className="sm:col-span-2">
-              <Label className={fieldLabelStyle}>Front Row Distance from Front Wall (m)</Label>
+              <Label className={fieldLabelStyle}>Front Row Distance from Front Wall ({unit})</Label>
               <p className="text-[11px] mb-1.5" style={{ color: '#9CA3AF' }}>
                 Sets the distance from the front wall to Row 1. Other rows are derived from row spacing.
               </p>
@@ -741,17 +719,13 @@ export default function SeatingLayout({
                   }}>
                   –
                 </Button>
-                <Input
-                  type="text"
-                  inputMode="decimal"
-                  step="0.1"
-                  value={displayValue !== null ? displayValue.toFixed(2) : ''}
-                  onChange={(e) => {
-                    if (disabled) return;
-                    const raw = e.target.value;
-                    if (raw === '') return;
-                    const num = Number(raw);
-                    if (Number.isFinite(num)) handleChange(num);
+                <LengthField
+                  valueM={displayValue}
+                  unit={unit}
+                  allowEmpty={false}
+                  onCommitM={(num) => {
+                    if (disabled || num == null) return;
+                    handleChange(num);
                   }}
                   disabled={disabled || displayValue === null}
                   className="h-9 flex-1 text-center"
@@ -777,7 +751,7 @@ export default function SeatingLayout({
                       style={{ backgroundColor: '#F8F8F7', border: '1px solid #ECEAE4', color: '#625143' }}>
                       R{i + 1}
                       <span style={{ color: '#1B1A1A', fontWeight: 600 }}>
-                        {Number.isFinite(y) ? y.toFixed(2) : '—'} m
+                        {Number.isFinite(y) ? fmt(y) : '—'}
                       </span>
                     </span>
                   ))}

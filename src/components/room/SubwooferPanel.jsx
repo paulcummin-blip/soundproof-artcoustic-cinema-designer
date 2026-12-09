@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { CollapsiblePanel } from '@/components/ui/CollapsiblePanel';
 import HeightInput from '@/components/ui/HeightInput';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
 import CrossoverControls from '@/components/room/CrossoverControls';
 import { useProjectCrossover } from '@/components/room/useProjectCrossover';
@@ -60,6 +61,7 @@ function hasFrontLcrSubClash({ speakers, frontSubs, frontSubsCfg }) {
 }
 
 export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearSubsCfg, subWarnings, noWrapper = false, hideCrossover = false }) {
+  const { unit, fmtPrecise } = useMeasurementUnit();
   const roomDimensions = appState?.roomDims;
   const seats = appState?.seatingPositions;
   const compat = useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSubsCfg);
@@ -149,7 +151,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
               </div>
 
               <div className="col-span-12 mt-2">
-                <label className="block text-[12px] text-[#625143] mb-1">Sub bottom height (m)</label>
+                <label className="block text-[12px] text-[#625143] mb-1">Sub bottom height ({unit})</label>
                 <HeightInput
                   value={frontSubsCfg?.bottomHeightM ?? (frontSubsCfg?.mountMode === "wall" ? 0.80 : 0.05)}
                   disabled={disabled || !compat.hasCanonicalInstances}
@@ -218,7 +220,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
               </div>
               {appState?.screenPlaneLocked && Number.isFinite(appState?.lockedScreenFrontPlaneM) && (
                 <p className="text-[11px] text-[#213428] font-medium">
-                  Locked at {(appState.lockedScreenFrontPlaneM * 100).toFixed(1)} cm
+                  Locked at {fmtPrecise(appState.lockedScreenFrontPlaneM)}
                 </p>
               )}
             </div>
@@ -285,7 +287,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
               </div>
 
               <div className="col-span-12 mt-2">
-                <label className="block text-[12px] text-[#625143] mb-1">Sub bottom height (m)</label>
+                <label className="block text-[12px] text-[#625143] mb-1">Sub bottom height ({unit})</label>
                 <HeightInput
                   value={rearSubsCfg?.bottomHeightM ?? (rearSubsCfg?.mountMode === "wall" ? 0.80 : 0.05)}
                   disabled={disabled || !compat.hasCanonicalInstances}

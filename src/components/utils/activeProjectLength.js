@@ -12,6 +12,7 @@ import {
   formatPreciseLength,
   formatSignedLength,
   formatDisplayValue,
+  localiseLengthText,
 } from "@/components/utils/measurementUnits";
 
 export function getActiveMeasurementUnit() {
@@ -26,6 +27,12 @@ export const formatActivePreciseLength = (metres, unit = getActiveMeasurementUni
 
 /** metres -> signed ordinary display ("+10 cm"). */
 export const formatActiveSignedLength = (metres, unit = getActiveMeasurementUnit()) => formatSignedLength(metres, unit);
+
+/** Re-express distances written inside a sentence in the active project's unit. */
+export const localiseActiveLengthText = (text, unit = getActiveMeasurementUnit()) => localiseLengthText(text, unit);
+
+/** millimetres -> true 1 mm precision in the active project's unit (movement instructions). */
+export const formatActiveMillimetres = (mm, unit = getActiveMeasurementUnit()) => formatPreciseLength(Number(mm) / 1000, unit);
 
 /** metres -> ordinary display number without suffix. */
 export const formatActiveValue = (metres, unit = getActiveMeasurementUnit()) => formatDisplayValue(metres, unit);

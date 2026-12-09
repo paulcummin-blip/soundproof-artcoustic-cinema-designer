@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import LcrAcousticCentreField from '@/components/room/LcrAcousticCentreField';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import { getSpeakerModelMeta, normaliseModelKey } from '@/components/models/speakers/registry';
 import { useProductRoleOptions } from '@/components/products/useProductMaster';
 import { PRODUCT_ROLES } from '@/components/products/productMaster';
@@ -68,6 +69,8 @@ function computeRP22Level(splDb, thresholds) {
 }
 
 export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChangeLcrAimMode, lcrAngleDeg, mlpPoint, disabled, allSeatSplMetrics, onP12Update }) {
+  // Subscribes this panel to the project measurement unit (heights are stated in it).
+  useMeasurementUnit();
   const appState = useAppState();
   const { speakerSystem, splConfig = {}, updateGlobalSpl, seatingPositions, screen, frontSubsCfg, subwoofers } = appState || {};
   const { options: standardLcrOptions } = useProductRoleOptions(PRODUCT_ROLES.LCR);
@@ -284,9 +287,9 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     () => centreCabinetOrientation(speakerSystem?.placedSpeakers),
   );
   const [lcrPowerInputValue, setLcrPowerInputValue] = useState(String(splConfig?.lcrW || 100));
-  const [lcrHeightInputValue, setLcrHeightInputValue] = useState(String(clampLcrHeight(Number.isFinite(Number(splConfig?.lcrHeightM)) ? Number(splConfig.lcrHeightM) : defaultLcrHeightM).toFixed(2)));
+  const [lcrHeightInputValue, setLcrHeightInputValue] = useState(String(clampLcrHeight(Number.isFinite(Number(splConfig?.lcrHeightM)) ? Number(splConfig.lcrHeightM) : defaultLcrHeightM).toFixed(3)));
   // Separate L/R height for center_only mode (FC uses lcrHeightInputValue)
-  const [lrHeightInputValue, setLrHeightInputValue] = useState(String(clampLcrHeight(Number.isFinite(Number(splConfig?.lcrLRHeightM)) ? Number(splConfig.lcrLRHeightM) : defaultLcrHeightM).toFixed(2)));
+  const [lrHeightInputValue, setLrHeightInputValue] = useState(String(clampLcrHeight(Number.isFinite(Number(splConfig?.lcrLRHeightM)) ? Number(splConfig.lcrLRHeightM) : defaultLcrHeightM).toFixed(3)));
 
   // The speakers each height control governs — exactly the roles the Front
   // Elevation drag moves, so the field's live height and its movement light
@@ -336,7 +339,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     const flZ = Number(getByRole('FL')?.position?.z);
     const fallback = Number.isFinite(flZ) ? flZ : defaultLcrHeightM;
     const next = clampLcrHeight(Number.isFinite(stored) ? stored : fallback);
-    setLrHeightInputValue(String(Number(next.toFixed(2))));
+    setLrHeightInputValue(String(Number(next.toFixed(3))));
   }, [splConfig?.lcrLRHeightM, defaultLcrHeightM, clampLcrHeight, getByRole]);
 
   const handleLcrPowerChange = useCallback((e) => {
@@ -487,11 +490,11 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     if (lcrHeightManual) {
       const stored = Number.isFinite(Number(splConfig?.lcrHeightM)) ? Number(splConfig.lcrHeightM) : recommendedLcrHeightM;
       const next = clampLcrHeight(stored);
-      setLcrHeightInputValue(String(Number(next.toFixed(2))));
+      setLcrHeightInputValue(String(Number(next.toFixed(3))));
       return;
     }
     const target = recommendedLcrHeightM;
-    setLcrHeightInputValue(String(Number(target.toFixed(2))));
+    setLcrHeightInputValue(String(Number(target.toFixed(3))));
     const stored = Number(splConfig?.lcrHeightM);
     if (!Number.isFinite(stored) || Math.abs(stored - target) > 0.005) {
       updateGlobalSpl?.({ lcrHeightM: target, lcrHeightManual: false });
@@ -515,11 +518,11 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     if (lcrLRHeightManual) {
       const stored = Number.isFinite(Number(splConfig?.lcrLRHeightM)) ? Number(splConfig.lcrLRHeightM) : tvVerticalCentreM;
       const next = clampLcrHeight(stored);
-      setLrHeightInputValue(String(Number(next.toFixed(2))));
+      setLrHeightInputValue(String(Number(next.toFixed(3))));
       return;
     }
     const target = tvVerticalCentreM;
-    setLrHeightInputValue(String(Number(target.toFixed(2))));
+    setLrHeightInputValue(String(Number(target.toFixed(3))));
     const stored = Number(splConfig?.lcrLRHeightM);
     if (!Number.isFinite(stored) || Math.abs(stored - target) > 0.005) {
       updateGlobalSpl?.({ lcrLRHeightM: target, lcrLRHeightManual: false });
@@ -545,7 +548,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     const val = Number(e.target.value);
     const fallback = Number.isFinite(Number(splConfig?.lcrHeightM)) ? Number(splConfig.lcrHeightM) : defaultLcrHeightM;
     const clamped = clampLcrHeight(Number.isFinite(val) ? val : fallback);
-    setLcrHeightInputValue(String(Number(clamped.toFixed(2))));
+    setLcrHeightInputValue(String(Number(clamped.toFixed(3))));
     updateGlobalSpl?.({ lcrHeightM: clamped });
     updatePlacedLcrHeight(clamped);
   }, [clampLcrHeight, defaultLcrHeightM, splConfig?.lcrHeightM, updateGlobalSpl, updatePlacedLcrHeight]);
@@ -556,7 +559,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
       const current = Number(lcrHeightInputValue);
       const clamped = clampLcrHeight(Number.isFinite(current) ? current : recommendedLcrHeightM);
       updateGlobalSpl?.({ lcrHeightManual: true, lcrHeightM: clamped });
-      setLcrHeightInputValue(String(Number(clamped.toFixed(2))));
+      setLcrHeightInputValue(String(Number(clamped.toFixed(3))));
     } else {
       // Leaving manual: reset to the current recommended acoustic-centre height.
       // In center_only mode this moves ONLY FC — FL/FR have their own authority.
@@ -567,7 +570,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
       } else {
         updatePlacedLcrHeight?.(target);
       }
-      setLcrHeightInputValue(String(Number(target.toFixed(2))));
+      setLcrHeightInputValue(String(Number(target.toFixed(3))));
     }
   }, [lcrHeightInputValue, recommendedLcrHeightM, clampLcrHeight, updateGlobalSpl, updatePlacedLcrHeight, updatePlacedFCHeight, frontStageMode]);
 
@@ -699,7 +702,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     // centre (NOT the centre/soundbar height) if not yet set.
     if (nextMode === 'center_only' && !Number.isFinite(Number(splConfig?.lcrLRHeightM))) {
       const tvCentre = clampLcrHeight(tvVerticalCentreM);
-      setLrHeightInputValue(String(Number(tvCentre.toFixed(2))));
+      setLrHeightInputValue(String(Number(tvCentre.toFixed(3))));
       updateGlobalSpl?.({ lcrLRHeightM: tvCentre, lcrLRHeightManual: false });
     }
 
@@ -1002,7 +1005,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                         disabled={disabled}
                         onChange={(val) => {
                           const clamped = clampLcrHeight(val);
-                          setLrHeightInputValue(String(Number(clamped.toFixed(2))));
+                          setLrHeightInputValue(String(Number(clamped.toFixed(3))));
                           updateGlobalSpl?.({ lcrLRHeightM: clamped, lcrLRHeightManual: true });
                           updatePlacedLRHeight(clamped);
                         }}
@@ -1014,7 +1017,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                           onClick={() => {
                             const target = clampLcrHeight(tvVerticalCentreM);
                             updateGlobalSpl?.({ lcrLRHeightM: target, lcrLRHeightManual: false });
-                            setLrHeightInputValue(String(Number(target.toFixed(2))));
+                            setLrHeightInputValue(String(Number(target.toFixed(3))));
                             updatePlacedLRHeight(target);
                           }}
                           disabled={disabled}
@@ -1035,7 +1038,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                       onChange={(val) => {
                         if (!lcrHeightManual) return;
                         const clamped = clampLcrHeight(val);
-                        setLcrHeightInputValue(String(Number(clamped.toFixed(2))));
+                        setLcrHeightInputValue(String(Number(clamped.toFixed(3))));
                         updateGlobalSpl?.({ lcrHeightM: clamped });
                         updatePlacedFCHeight(clamped);
                       }}
@@ -1056,7 +1059,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                     onChange={(val) => {
                       if (!lcrHeightManual) return;
                       const clamped = clampLcrHeight(val);
-                      setLcrHeightInputValue(String(Number(clamped.toFixed(2))));
+                      setLcrHeightInputValue(String(Number(clamped.toFixed(3))));
                       updateGlobalSpl?.({ lcrHeightM: clamped });
                       updatePlacedLcrHeight(clamped);
                     }}

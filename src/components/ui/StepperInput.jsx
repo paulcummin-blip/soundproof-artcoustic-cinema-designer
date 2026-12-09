@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { formatLengthValue, parseLengthInput } from '@/components/utils/measurementUnits';
 
 /**
  * StepperInput — engineering-style numeric input with ▲▼ stepper arrows.
@@ -23,6 +24,7 @@ import React from 'react';
  *   onBlur      — forwarded to the input: movement has stopped
  */
 export default function StepperInput({
+  lengthUnit = null,
   value,
   onChange,
   step = 0.01,
@@ -40,22 +42,36 @@ export default function StepperInput({
   const [draft, setDraft] = React.useState(null); // null = use value prop
 
   const clamp = (v) => Math.max(min, Math.min(max, v));
-  const round = (v) => Math.round(v / step) * step; // avoid float drift
+  // Length mode (lengthUnit set): value / min / max / step are METRES (canonical);
+  // the field shows and accepts the project's unit at true 1 mm resolution.
+  // Otherwise the original behaviour is unchanged.
+  const round = (v) => (lengthUnit
+    ? Number((Math.round(v / 0.001) * 0.001).toFixed(6))
+    : Math.round(v / step) * step); // avoid float drift
 
-  const displayValue = draft !== null ? draft : (Number.isFinite(value) ? value.toFixed(decimals) : '');
+  const displayValue = draft !== null
+    ? draft
+    : (Number.isFinite(value)
+      ? (lengthUnit ? formatLengthValue(value, lengthUnit) : value.toFixed(decimals))
+      : '');
 
   const handleChange = (e) => {
     if (readOnly) return;
     const raw = e.target.value;
     // Allow partial typing
-    if (/^-?\d*\.?\d*$/.test(raw) || raw === '') {
+    const allowed = lengthUnit
+      ? /^-?\d*[.,]?\d*$/.test(raw)
+      : /^-?\d*\.?\d*$/.test(raw);
+    if (allowed || raw === '') {
       setDraft(raw);
     }
   };
 
   const commitDraft = () => {
     if (draft === null) return;
-    const parsed = parseFloat(draft);
+    const parsed = lengthUnit
+      ? parseLengthInput(draft, lengthUnit, { allowNonPositive: true })
+      : parseFloat(draft);
     if (Number.isFinite(parsed)) {
       onChange(clamp(round(parsed)));
     } else {

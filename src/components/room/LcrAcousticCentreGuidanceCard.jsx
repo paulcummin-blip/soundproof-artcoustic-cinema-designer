@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { formatHeightM } from '@/components/utils/acoustics/acousticCentreBand';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 
 const STATUS_META = {
   ideal: { label: 'Ideal', color: '#2d7a4f' },
@@ -23,6 +24,7 @@ function Row({ label, value, strong }) {
 }
 
 export default function LcrAcousticCentreGuidanceCard({ guidance }) {
+  useMeasurementUnit(); // re-render when the project unit changes
   if (!guidance?.isValid) return null;
 
   const { status, minHeightM, maxHeightM, idealHeightM, currentAcousticCentreM, placementOffsetM, mode } = guidance;

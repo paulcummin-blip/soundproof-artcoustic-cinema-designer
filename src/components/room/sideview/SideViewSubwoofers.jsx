@@ -3,6 +3,7 @@ import React from "react";
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import { buildSpeakerInfo } from "@/components/room/speakerInfo/speakerInfoModel";
 import { storedSubwooferBottomM } from "@/components/utils/subwooferDrawingHeight";
+import { formatActivePreciseLength } from "@/components/utils/activeProjectLength";
 
 /**
  * Front and rear subwoofer side profiles for the Side Elevation.
@@ -74,7 +75,7 @@ export default function SideViewSubwoofers({
                     acousticCentreZ_m: bottomZ + subHeightM / 2,
                     orientationOrPreset: orientation,
                     orientation,
-                    extras: [Number.isFinite(bottomZ) ? `Bottom height AFF: ${Math.round(bottomZ * 100)} cm` : null],
+                    extras: [Number.isFinite(bottomZ) ? `Bottom height AFF: ${formatActivePreciseLength(bottomZ)}` : null],
                   }),
                   exclusions: [],
                 }))}>
@@ -148,7 +149,7 @@ export default function SideViewSubwoofers({
                     acousticCentreZ_m: bottomZ + subHeightM / 2,
                     orientationOrPreset: orientation,
                     orientation,
-                    extras: [Number.isFinite(bottomZ) ? `Bottom height AFF: ${Math.round(bottomZ * 100)} cm` : null],
+                    extras: [Number.isFinite(bottomZ) ? `Bottom height AFF: ${formatActivePreciseLength(bottomZ)}` : null],
                   }),
                   exclusions: [],
                 }))}>

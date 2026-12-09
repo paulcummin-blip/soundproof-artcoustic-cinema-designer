@@ -16,6 +16,7 @@ import {
   formatDrawingLength,
   formatSignedLength,
   parseLengthInput,
+  localiseLengthText,
 } from "@/components/utils/measurementUnits";
 
 export default function useMeasurementUnit() {
@@ -43,6 +44,10 @@ export default function useMeasurementUnit() {
       fmtSigned: (m) => formatSignedLength(m, unit),
       /** metres -> drawing annotation text ("4.50 m" | "452 cm" | "4520 mm") */
       fmtDrawing: (m) => formatDrawingLength(m, unit),
+      /** millimetres -> true 1 mm precision text ("250 mm" | "25 cm" | "0.25 m") for movement instructions */
+      fmtMm: (mm) => formatPreciseLength(Number(mm) / 1000, unit),
+      /** re-express distances written inside a sentence in the project unit */
+      localise: (text) => localiseLengthText(text, unit),
       /** typed text in the unit -> metres */
       parse: (raw, opts) => parseLengthInput(raw, unit, opts),
     }),

@@ -1,8 +1,8 @@
 import React from "react";
 import { getSpeakerModelMeta, normaliseModelKey } from "@/components/models/speakers/registry";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
-const mToCm = (m) => Math.round(Number(m) * 100);
 
 // Export font family constant (Century Gothic for print/export)
 const EXPORT_FONT_FAMILY = 'Century Gothic, sans-serif';
@@ -146,6 +146,11 @@ export default function SpeakerPositionsOverlay({
   getCanonicalRole,
   exportMode = 'default',
 }) {
+  // Drawing annotations follow the project's measurement unit (presentation only;
+  // geometry stays in metres). mToCm keeps its name for the existing call sites but
+  // now returns the formatted text including its unit.
+  const { fmtDrawing } = useMeasurementUnit();
+  const mToCm = (m) => fmtDrawing(m);
   if (!(view === "plan" || view === "both")) return null;
 
   const W = Number(dimensions?.width ?? dimensions?.widthM ?? 0);
@@ -196,7 +201,7 @@ export default function SpeakerPositionsOverlay({
   // Returns height in cm: prefers speaker's actual position.z, falls back to bed-layer defaults
   const speakerHeightCm = (s) => {
     const z = Number(s?.position?.z);
-    if (Number.isFinite(z) && z > 0) return Math.round(z * 100);
+    if (Number.isFinite(z) && z > 0) return fmtDrawing(z);
     return mToCm(bedHeightM(s?.role, s?.position?.y));
   };
 
@@ -398,7 +403,7 @@ export default function SpeakerPositionsOverlay({
   const safeRightX = roomRect.x + roomRect.width - SAFE_SIDE_PX;
 
   // Helper for distance formatting
-  const cm = (m) => `${mToCm(m)}cm`;
+  const cm = (m) => `${mToCm(m)}`;
 
   // --- FRONT WALL RENDERER (single line, multiple dots) ---
   const renderFrontDims = () => {
@@ -419,13 +424,13 @@ export default function SpeakerPositionsOverlay({
       const hCm = speakerHeightCm(s);
 
       distanceLabels.push(
-        { x: xPx - 14, y: yLine - 8, text: `${leftCm}cm`, textAnchor: 'end' },
-        { x: xPx + 14, y: yLine - 8, text: `${rightCm}cm`, textAnchor: 'start' }
+        { x: xPx - 14, y: yLine - 8, text: `${leftCm}`, textAnchor: 'end' },
+        { x: xPx + 14, y: yLine - 8, text: `${rightCm}`, textAnchor: 'start' }
       );
       
       roleLabels.push(
         { x: xPx, y: yLine + 16, text: String(s.role || '').toUpperCase(), textAnchor: 'middle' },
-        { x: xPx + 18, y: yLine + 16, text: `H${hCm}cm`, textAnchor: 'start' }
+        { x: xPx + 18, y: yLine + 16, text: `H${hCm}`, textAnchor: 'start' }
       );
     });
     
@@ -491,7 +496,7 @@ export default function SpeakerPositionsOverlay({
                 fontSize={fontSize}
                 fill="#1B1A1A"
               >
-                {leftCm}cm
+                {leftCm}
               </text>
 
               {/* Right distance */}
@@ -503,7 +508,7 @@ export default function SpeakerPositionsOverlay({
                 fontSize={fontSize}
                 fill="#1B1A1A"
               >
-                {rightCm}cm
+                {rightCm}
               </text>
 
               {/* Role centred under the dot */}
@@ -529,7 +534,7 @@ export default function SpeakerPositionsOverlay({
                 fill="#3E4349"
                 fontWeight={400}
               >
-                {`H${hCm}cm`}
+                {`H${hCm}`}
               </text>
             </g>
           );
@@ -563,13 +568,13 @@ export default function SpeakerPositionsOverlay({
       const hCm = speakerHeightCm(s);
 
       distanceLabels.push(
-        { x: xPx - 14, y: distTextY, text: `${leftDistCm}cm`, textAnchor: 'end' },
-        { x: xPx + 14, y: distTextY, text: `${rightDistCm}cm`, textAnchor: 'start' }
+        { x: xPx - 14, y: distTextY, text: `${leftDistCm}`, textAnchor: 'end' },
+        { x: xPx + 14, y: distTextY, text: `${rightDistCm}`, textAnchor: 'start' }
       );
       
       roleLabels.push(
         { x: xPx, y: labelYpx, text: String(s.role || '').toUpperCase(), textAnchor: 'middle' },
-        { x: xPx + 18, y: labelYpx, text: `H${hCm}cm`, textAnchor: 'start' }
+        { x: xPx + 18, y: labelYpx, text: `H${hCm}`, textAnchor: 'start' }
       );
     });
     
@@ -609,7 +614,7 @@ export default function SpeakerPositionsOverlay({
                 fontSize={fontSize}
                 fill={textFill}
               >
-                {mToCm(s.xM)}cm
+                {mToCm(s.xM)}
               </text>
 
               {/* Right distance (below the line, kept visible) */}
@@ -621,7 +626,7 @@ export default function SpeakerPositionsOverlay({
                 fontSize={fontSize}
                 fill={textFill}
               >
-                {mToCm(W - s.xM)}cm
+                {mToCm(W - s.xM)}
               </text>
 
               {/* Role + H: same consistent gap as LCR/sides */}
@@ -646,7 +651,7 @@ export default function SpeakerPositionsOverlay({
                 fill="#3E4349"
                 fontWeight={400}
               >
-                {`H${hCm}cm`}
+                {`H${hCm}`}
               </text>
             </g>
           );
@@ -731,7 +736,7 @@ export default function SpeakerPositionsOverlay({
                   textAnchor="end"
                   style={{ fontSize: crowdedSize, fill: textFill }}
                 >
-                  {distLeft}cm
+                  {distLeft}
                 </text>
 
                 <text
@@ -740,7 +745,7 @@ export default function SpeakerPositionsOverlay({
                   textAnchor="start"
                   style={{ fontSize: crowdedSize, fill: textFill }}
                 >
-                  {distRight}cm
+                  {distRight}
                 </text>
               </g>
 
@@ -761,7 +766,7 @@ export default function SpeakerPositionsOverlay({
                   textAnchor="start"
                   style={{ fontSize: crowdedSize, fill: "#3E4349", fontWeight: 400 }}
                 >
-                  {`H${hCm}cm`}
+                  {`H${hCm}`}
                 </text>
               </g>
             </g>
@@ -854,7 +859,7 @@ export default function SpeakerPositionsOverlay({
                 fontSize={crowdedSize}
                 fill={textFill}
               >
-                {distBack}cm
+                {distBack}
               </text>
 
               <text
@@ -865,7 +870,7 @@ export default function SpeakerPositionsOverlay({
                 fontSize={crowdedSize}
                 fill={textFill}
               >
-                {distFront}cm
+                {distFront}
               </text>
             </g>
           </g>
@@ -1006,8 +1011,8 @@ export default function SpeakerPositionsOverlay({
               const rightDist = mToCm(W - it.xM);
               
               distanceLabels.push(
-                { x: xPx - 14, y: distTextY, text: `${leftDist}cm`, textAnchor: 'end' },
-                { x: xPx + 14, y: distTextY, text: `${rightDist}cm`, textAnchor: 'start' }
+                { x: xPx - 14, y: distTextY, text: `${leftDist}`, textAnchor: 'end' },
+                { x: xPx + 14, y: distTextY, text: `${rightDist}`, textAnchor: 'start' }
               );
             }
           });
@@ -1049,7 +1054,7 @@ export default function SpeakerPositionsOverlay({
                       fontSize={fontSize}
                       fill={textFill}
                     >
-                      {mToCm(it.xM)}cm
+                      {mToCm(it.xM)}
                     </text>
 
                     <text
@@ -1060,7 +1065,7 @@ export default function SpeakerPositionsOverlay({
                       fontSize={fontSize}
                       fill={textFill}
                     >
-                      {mToCm(W - it.xM)}cm
+                      {mToCm(W - it.xM)}
                     </text>
                   </g>
                 );
@@ -1149,7 +1154,7 @@ export default function SpeakerPositionsOverlay({
       }
 
       const roleText = role;
-      const heightText = `H${hCm}cm`;
+      const heightText = `H${hCm}`;
 
       return (
         <g key={`${role}-${idx}`} opacity={0.95}>
@@ -1175,7 +1180,7 @@ export default function SpeakerPositionsOverlay({
                 textAnchor="end"
                 style={{ fontSize: 12, fill: textFill }}
               >
-                {leftDistCm}cm
+                {leftDistCm}
               </text>
               <text
                 x={dotX + 14}
@@ -1183,7 +1188,7 @@ export default function SpeakerPositionsOverlay({
                 textAnchor="start"
                 style={{ fontSize: 12, fill: textFill }}
               >
-                {rightDistCm}cm
+                {rightDistCm}
               </text>
 
               {/* Role centred under the dot */}
@@ -1268,7 +1273,7 @@ export default function SpeakerPositionsOverlay({
                         fontSize={baseSize}
                         fill={textFill}
                       >
-                        {distLeft}cm
+                        {distLeft}
                       </text>
 
                       <text
@@ -1279,7 +1284,7 @@ export default function SpeakerPositionsOverlay({
                         fontSize={baseSize}
                         fill={textFill}
                       >
-                        {distRight}cm
+                        {distRight}
                       </text>
                     </g>
 

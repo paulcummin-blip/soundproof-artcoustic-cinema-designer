@@ -2,7 +2,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // SHARED UTILITY — LCR Acoustic Centre Height Guidance
 //
-// Pure calculation — no React, no imports, no side effects.
+// Pure calculation — no React, no side effects. (The one import is the
+// project-unit text formatter used by formatHeightM, presentation only.)
 // This is design guidance only. It does NOT create an RP22 pass/fail parameter.
 //
 // Design intent:
@@ -13,6 +14,7 @@
 //   - For Artcoustic LCR speakers, speaker.position.z is the acoustic centre
 //     (tweeter is at cabinet midpoint).
 // ─────────────────────────────────────────────────────────────────────────────
+import { formatActivePreciseLength } from "@/components/utils/activeProjectLength";
 
 const DEFAULT_EAR_HEIGHT_M = 1.2;
 const DEFAULT_SCREEN_BOTTOM_M = 0;
@@ -39,7 +41,8 @@ function clamp(value, min, max) {
 export function formatHeightM(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
-  return `${n.toFixed(2)} m`;
+  // Presentation only: the height is stated in the project's measurement unit.
+  return formatActivePreciseLength(n);
 }
 
 /**

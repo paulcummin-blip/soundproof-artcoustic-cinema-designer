@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useAppState } from "@/components/AppStateProvider";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,6 +19,7 @@ import { subwooferDisplayLabel } from "@/components/utils/subwooferDisplayLabel"
  */
 export default function SubwooferSelector({ title, cfg, onChange, disabled = false }) {
   const appState = useAppState();
+  const { fmtPrecise } = useMeasurementUnit();
   const { options: subModels } = useProductRoleOptions(PRODUCT_ROLES.SUBWOOFER);
   const isFront = String(title || "").toLowerCase().includes("front");
   const screenPlaneLocked = appState?.screenPlaneLocked ?? false;
@@ -132,7 +134,7 @@ export default function SubwooferSelector({ title, cfg, onChange, disabled = fal
           </div>
           {screenPlaneLocked && Number.isFinite(appState?.lockedScreenFrontPlaneM) && (
             <p className="text-[11px] text-[#213428] font-medium">
-              Locked at {(appState.lockedScreenFrontPlaneM * 100).toFixed(1)} cm
+              Locked at {fmtPrecise(appState.lockedScreenFrontPlaneM)}
             </p>
           )}
         </div>

@@ -14,7 +14,9 @@
 import React from "react";
 import { Copy, Trash2, Link2, Link2Off } from "lucide-react";
 import { Label } from "@/components/ui/Label";
-import StepperInput from "@/components/ui/StepperInput";
+import PlainStepperInput from "@/components/ui/StepperInput";
+import StepperInput from "@/components/ui/LengthStepper";
+import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -38,7 +40,8 @@ const groupTitleStyle = {
 const fieldLabelStyle = "block mb-1.5 text-xs text-[#6B7280]";
 const helperTextStyle = { fontSize: "10px", color: "#9CA3AF", marginTop: "4px" };
 
-const round2 = (n) => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 100) / 100 : 0);
+// Display value at true 1 mm resolution (the old name is kept for the call sites).
+const round2 = (n) => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 1000) / 1000 : 0);
 
 export default function CustomWallEditor({
   wall,
@@ -49,6 +52,7 @@ export default function CustomWallEditor({
   onDuplicate,
   onClose,
 }) {
+  const { unit } = useMeasurementUnit();
   if (!wall) return null;
 
   const len = wallLength(wall);
@@ -136,7 +140,7 @@ export default function CustomWallEditor({
         <div style={groupTitleStyle}>Dimensions</div>
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <Label className={fieldLabelStyle}>Length (m)</Label>
+            <Label className={fieldLabelStyle}>Length ({unit})</Label>
             <StepperInput
               value={round2(len)}
               step={0.05}
@@ -145,7 +149,7 @@ export default function CustomWallEditor({
             />
           </div>
           <div>
-            <Label className={fieldLabelStyle}>Thickness (m)</Label>
+            <Label className={fieldLabelStyle}>Thickness ({unit})</Label>
             <StepperInput
               value={round2(thickness)}
               step={0.01}
@@ -155,7 +159,7 @@ export default function CustomWallEditor({
           </div>
           <div>
             <Label className={fieldLabelStyle}>Angle (°)</Label>
-            <StepperInput
+            <PlainStepperInput
               value={angle}
               step={1}
               min={-180}
@@ -169,7 +173,7 @@ export default function CustomWallEditor({
         <div style={groupTitleStyle}>Endpoint A</div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label className={fieldLabelStyle}>X (m)</Label>
+            <Label className={fieldLabelStyle}>X ({unit})</Label>
             <StepperInput
               value={round2(wall.p1?.x)}
               step={0.01}
@@ -179,7 +183,7 @@ export default function CustomWallEditor({
             />
           </div>
           <div>
-            <Label className={fieldLabelStyle}>Y (m)</Label>
+            <Label className={fieldLabelStyle}>Y ({unit})</Label>
             <StepperInput
               value={round2(wall.p1?.y)}
               step={0.01}
@@ -194,7 +198,7 @@ export default function CustomWallEditor({
         <div style={groupTitleStyle}>Endpoint B</div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label className={fieldLabelStyle}>X (m)</Label>
+            <Label className={fieldLabelStyle}>X ({unit})</Label>
             <StepperInput
               value={round2(wall.p2?.x)}
               step={0.01}
@@ -204,7 +208,7 @@ export default function CustomWallEditor({
             />
           </div>
           <div>
-            <Label className={fieldLabelStyle}>Y (m)</Label>
+            <Label className={fieldLabelStyle}>Y ({unit})</Label>
             <StepperInput
               value={round2(wall.p2?.y)}
               step={0.01}

@@ -9,11 +9,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Trash2, ChevronDown } from 'lucide-react';
 import { sanitizeProjectorElement } from '@/components/utils/projectorSanitise';
 import { fmtM } from '@/components/utils/formatMetres';
-import StepperInput from '@/components/ui/StepperInput';
+import StepperInput from '@/components/ui/LengthStepper';
+import LengthField from '@/components/units/LengthField';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import CustomWallEditor from '@/components/room/customWall/CustomWallEditor';
 import { createCustomWall, isCustomWall, CUSTOM_WALL_TYPE } from '@/components/room/customWall/customWallGeometry';
 
 export default function RoomElements({ elements = [], onChange, roomDims }) {
+  const { unit, fmtPrecise } = useMeasurementUnit();
   const [drafts, setDrafts] = React.useState({});  // eslint-disable-line
 
   // Per-element collapsed/expanded state. Existing (saved) elements default to
@@ -261,12 +264,12 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
 
   const buildSummary = (element) => {
     if (element?.type === 'projector') {
-      return `X ${fmtM(element?.x_lens_m, '—')} · Y ${fmtM(element?.y_lens_m, '—')} · Z ${fmtM(element?.z_lens_m, '—')} m`;
+      return `X ${fmtPrecise(element?.x_lens_m) || '—'} · Y ${fmtPrecise(element?.y_lens_m) || '—'} · Z ${fmtPrecise(element?.z_lens_m) || '—'}`;
     }
     if (element?.type === 'skylight') {
-      return `Ceiling · ${fmtM(element?.length_m, '—')} × ${fmtM(element?.width_m, '—')} m`;
+      return `Ceiling · ${fmtPrecise(element?.length_m) || '—'} × ${fmtPrecise(element?.width_m) || '—'}`;
     }
-    return `${wallLabel(element?.wall)} wall · ${fmtM(element?.length_m, '—')} m`;
+    return `${wallLabel(element?.wall)} wall · ${fmtPrecise(element?.length_m) || '—'}`;
   };
 
   // Shared report-style typography (matches Room Dimensions section)
@@ -408,15 +411,16 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                   </div>
 
                   {/* Lens Centre */}
-                  <div style={groupTitleStyle}>Lens Centre (m)</div>
+                  <div style={groupTitleStyle}>Lens Centre ({unit})</div>
                   <div className="grid grid-cols-3 gap-3 mb-3">
                     <div>
-                      <Label className={fieldLabelClassName}>Lens X (m)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={fmtM(element?.x_lens_m, '')}
-                        onChange={(e) => updateElement(element.id, 'x_lens_m', e.target.value)}
+                      <Label className={fieldLabelClassName}>Lens X ({unit})</Label>
+                      <LengthField
+                        valueM={element?.x_lens_m}
+                        unit={unit}
+                        allowNonPositive
+                        allowEmpty={false}
+                        onCommitM={(m) => updateElement(element.id, 'x_lens_m', m)}
                         className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                         placeholder="—"
                       />
@@ -436,24 +440,26 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                       </div>
                     </div>
                     <div>
-                      <Label className={fieldLabelClassName}>Lens Y (m)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={fmtM(element?.y_lens_m, '')}
-                        onChange={(e) => updateElement(element.id, 'y_lens_m', e.target.value)}
+                      <Label className={fieldLabelClassName}>Lens Y ({unit})</Label>
+                      <LengthField
+                        valueM={element?.y_lens_m}
+                        unit={unit}
+                        allowNonPositive
+                        allowEmpty={false}
+                        onCommitM={(m) => updateElement(element.id, 'y_lens_m', m)}
                         className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                         placeholder="—"
                       />
                       <div style={helperTextStyle}>From front wall</div>
                     </div>
                     <div>
-                      <Label className={fieldLabelClassName}>Lens Z (m)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={fmtM(element?.z_lens_m, '')}
-                        onChange={(e) => updateElement(element.id, 'z_lens_m', e.target.value)}
+                      <Label className={fieldLabelClassName}>Lens Z ({unit})</Label>
+                      <LengthField
+                        valueM={element?.z_lens_m}
+                        unit={unit}
+                        allowNonPositive
+                        allowEmpty={false}
+                        onCommitM={(m) => updateElement(element.id, 'z_lens_m', m)}
                         className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                         placeholder="—"
                       />
@@ -462,37 +468,37 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                   </div>
 
                   {/* Body Dimensions */}
-                  <div style={groupTitleStyle}>Body Dimensions (m)</div>
+                  <div style={groupTitleStyle}>Body Dimensions ({unit})</div>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <Label className={fieldLabelClassName}>Body Width (m)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={fmtM(element?.body_width_m, '')}
-                        onChange={(e) => updateElement(element.id, 'body_width_m', e.target.value)}
+                      <Label className={fieldLabelClassName}>Body Width ({unit})</Label>
+                      <LengthField
+                        valueM={element?.body_width_m}
+                        unit={unit}
+                        allowEmpty={false}
+                        onCommitM={(m) => updateElement(element.id, 'body_width_m', m)}
                         className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                         placeholder="—"
                       />
                     </div>
                     <div>
-                      <Label className={fieldLabelClassName}>Body Height (m)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={fmtM(element?.body_height_m, '')}
-                        onChange={(e) => updateElement(element.id, 'body_height_m', e.target.value)}
+                      <Label className={fieldLabelClassName}>Body Height ({unit})</Label>
+                      <LengthField
+                        valueM={element?.body_height_m}
+                        unit={unit}
+                        allowEmpty={false}
+                        onCommitM={(m) => updateElement(element.id, 'body_height_m', m)}
                         className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                         placeholder="—"
                       />
                     </div>
                     <div>
-                      <Label className={fieldLabelClassName}>Body Depth (m)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={fmtM(element?.body_depth_m, '')}
-                        onChange={(e) => updateElement(element.id, 'body_depth_m', e.target.value)}
+                      <Label className={fieldLabelClassName}>Body Depth ({unit})</Label>
+                      <LengthField
+                        valueM={element?.body_depth_m}
+                        unit={unit}
+                        allowEmpty={false}
+                        onCommitM={(m) => updateElement(element.id, 'body_depth_m', m)}
                         className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                         placeholder="—"
                       />
@@ -526,14 +532,14 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                         <SelectItem value="ceiling">Ceiling</SelectItem>
                       </SelectContent>
                     </Select>
-                    <div style={helperTextStyle}>Ceiling height: {fmtM(roomDims?.heightM ?? roomDims?.height ?? 2.4)} m. No-go area for in-ceiling speakers; clashes are orange.</div>
+                    <div style={helperTextStyle}>Ceiling height: {fmtPrecise(roomDims?.heightM ?? roomDims?.height ?? 2.4)}. No-go area for in-ceiling speakers; clashes are orange.</div>
                   </div>
 
                   {/* Opening centre — plan X / Y */}
-                  <div style={groupTitleStyle}>Opening Centre (m)</div>
+                  <div style={groupTitleStyle}>Opening Centre ({unit})</div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label className={fieldLabelClassName}>Centre X (m)</Label>
+                      <Label className={fieldLabelClassName}>Centre X ({unit})</Label>
                       <StepperInput
                         value={Number(element?.x_m) || 0}
                         step={0.01}
@@ -544,7 +550,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                       <div style={helperTextStyle}>From left wall</div>
                     </div>
                     <div>
-                      <Label className={fieldLabelClassName}>Centre Y (m)</Label>
+                      <Label className={fieldLabelClassName}>Centre Y ({unit})</Label>
                       <StepperInput
                         value={Number(element?.y_m) || 0}
                         step={0.01}
@@ -561,10 +567,10 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                       span. The UI labels are deliberately swapped so "Width" controls the
                       horizontal span and "Length" controls the front-to-back span, matching the
                       room's own width/length convention without migrating stored geometry. */}
-                  <div style={groupTitleStyle}>Opening Size (m)</div>
+                  <div style={groupTitleStyle}>Opening Size ({unit})</div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label className={fieldLabelClassName}>Width (m)</Label>
+                      <Label className={fieldLabelClassName}>Width ({unit})</Label>
                       <StepperInput
                         value={Number(element?.length_m) || 3.5}
                         step={0.01}
@@ -574,7 +580,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                       <div style={helperTextStyle}>Left to right (X-axis)</div>
                     </div>
                     <div>
-                      <Label className={fieldLabelClassName}>Length (m)</Label>
+                      <Label className={fieldLabelClassName}>Length ({unit})</Label>
                       <StepperInput
                         value={Number(element?.width_m) || 2.32}
                         step={0.01}
@@ -612,7 +618,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                     </div>
 
                     <div>
-                      <Label className={fieldLabelClassName}>Length (m)</Label>
+                      <Label className={fieldLabelClassName}>Length ({unit})</Label>
                       <StepperInput
                         value={Number(element?.length_m) || 0.9}
                         step={0.01}
@@ -654,7 +660,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                       return (
                         <>
                           <div>
-                            <Label className={fieldLabelClassName}>Height from Floor (m)</Label>
+                            <Label className={fieldLabelClassName}>Height from Floor ({unit})</Label>
                             <StepperInput
                               value={elZ}
                               step={0.01}
@@ -665,7 +671,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                             <div style={helperTextStyle}>Bottom of element AFF</div>
                           </div>
                           <div>
-                            <Label className={fieldLabelClassName}>Element Height (m)</Label>
+                            <Label className={fieldLabelClassName}>Element Height ({unit})</Label>
                             <StepperInput
                               value={elH}
                               step={0.01}
@@ -715,7 +721,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                       return (
                         <>
                           <div>
-                            <Label className={fieldLabelClassName}>{labelA} (m)</Label>
+                            <Label className={fieldLabelClassName}>{labelA} ({unit})</Label>
                             <StepperInput
                               value={distA}
                               step={0.01}
@@ -726,7 +732,7 @@ export default function RoomElements({ elements = [], onChange, roomDims }) {
                             <div style={helperTextStyle}>{hintA}</div>
                           </div>
                           <div>
-                            <Label className={fieldLabelClassName}>{labelB} (m)</Label>
+                            <Label className={fieldLabelClassName}>{labelB} ({unit})</Label>
                             <StepperInput
                               value={distB}
                               step={0.01}

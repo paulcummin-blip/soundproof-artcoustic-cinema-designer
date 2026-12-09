@@ -1,6 +1,7 @@
 import React, { useMemo, useSyncExternalStore } from 'react';
 import { Eye, Ruler } from 'lucide-react';
 import { useAppState } from '@/components/AppStateProvider';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 import { calculateViewingAngle, assignRP23Level, buildPerRowViewingData } from '@/components/utils/viewingAngleUtils';
 import { resolveEffectiveVisibleWidthInches } from '@/components/models/screen/resolveEffectiveScreen';
 import RP22GradingPill from '../ui/RP22GradingPill';
@@ -17,6 +18,7 @@ export default function ViewingAnglePanel({
   showMlpRuler = false,
   onShowMlpRulerChange,
 }) {
+  const { fmt } = useMeasurementUnit();
   // Pull derived MLP from app state
   const { mlpY_m, screenFrontPlaneM: appScreenFrontPlaneM } = useAppState() || {};
 
@@ -143,7 +145,7 @@ export default function ViewingAnglePanel({
                   {row.viewingAngleDeg != null ? `${row.viewingAngleDeg.toFixed(1)}°` : '—'}
                 </div>
                 <div style={{ fontSize: 20, fontWeight: 700, color: '#1B1A1A', letterSpacing: '-0.5px' }}>
-                  {`${row.viewingDistanceM.toFixed(2)} m`}
+                  {fmt(row.viewingDistanceM)}
                 </div>
                 {/* RP23 result — the canonical performance pill, so a level reads
                     the same here as on every other Sound Proof surface. */}
