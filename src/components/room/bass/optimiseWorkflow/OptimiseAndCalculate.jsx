@@ -38,6 +38,8 @@ import { useSyncExternalStore } from "react";
 import { Sparkles, AlertCircle, Info, Loader2 } from "lucide-react";
 import { useSharedBassResults } from "../bassResultsStore";
 import { capturePublicationTrace } from "../publicationTraceStore";
+import { retryBassAuthorityPersistence, settleCompletedBassPersistence } from "../completedBassResultStore";
+import { readBassReconciliationStatus } from "../bassReconciliationStatus";
 import { readEngineeringPublishTrigger } from "@/components/engineering/engineeringPublishTrigger";
 import { PUBLICATION_ATTEMPT, readPublicationAttempt } from "@/components/engineering/publicationAcknowledgementStore";
 import { useActiveProjectId } from "@/components/state/project-session";
@@ -1218,9 +1220,21 @@ export default function OptimiseAndCalculate({
         }
         phaseRef.current = "publishing";
         setPublishing(projectId, versionId);
-        const published = await waitForAppliedEngineeringPublication(projectId, versionId, postApplyResultFingerprint, () =>
-          phaseRef.current === "publishing" && sharedRef.current?.cacheKey === postApplyResultFingerprint
-          && getLatestOptimiserRun(projectId, versionId)?.runId === activeRun.runId);
+        const stillApplied = () => phaseRef.current === "publishing"
+          && sharedRef.current?.cacheKey === postApplyResultFingerprint
+          && getLatestOptimiserRun(projectId, versionId)?.runId === activeRun.runId;
+        const settled = await settleCompletedBassPersistence(projectId, versionId);
+        if (!stillApplied()) return;
+        const savedBass = readBassReconciliationStatus(projectId, versionId);
+        if (settled === false && savedBass?.writeFailedFingerprint === postApplyResultFingerprint) {
+          throw new Error(savedBass.writeError || "The updated bass evidence could not be saved.");
+        }
+        if (savedBass?.verifiedFingerprint !== postApplyResultFingerprint) {
+          const saved = await retryBassAuthorityPersistence(projectId, versionId, postApplyResultFingerprint);
+          if (!stillApplied()) return;
+          if (!saved.persisted) throw new Error(saved.error || "The updated bass evidence could not be verified.");
+        }
+        const published = await waitForAppliedEngineeringPublication(projectId, versionId, postApplyResultFingerprint, stillApplied);
         if (!published) return;
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const keys = new Set(receipt.changes.map(r => r.label.split(" · ").pop()));
@@ -1273,7 +1287,7 @@ export default function OptimiseAndCalculate({
         } else if (phase === "recalculating") {
           userMessage = "The optimisation completed, but the recalculated bass result could not be published. Retry the update.";
         } else if (phase === "publishing") {
-          userMessage = "The optimisation completed, but the updated bass result could not be published. Retry the update.";
+          userMessage = "The applied tuning is saved. The updated engineering evidence could not be verified. " + reason;
         } else {
           userMessage = "The optimisation completed, but a post-engine step could not complete. The saved plan is intact.";
         }
