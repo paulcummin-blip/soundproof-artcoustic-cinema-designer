@@ -42,10 +42,15 @@ export function bindPersistedPlan(bucket, plan, storedIdentity) {
   bucket.planBinding = sig ? { sig, identity: storedIdentity || null } : null;
 }
 
-export function planMatchesIdentity(bucket, plan, identity) {
+export function readBoundPlanIdentity(bucket, plan) {
   const sig = planBindingSig(plan);
   const binding = bucket?.planBinding;
-  return !!sig && !!binding?.identity && binding.sig === sig && binding.identity === identity;
+  return sig && binding?.sig === sig ? binding.identity || null : null;
+}
+
+export function planMatchesIdentity(bucket, plan, identity) {
+  const bound = readBoundPlanIdentity(bucket, plan);
+  return !!bound && bound === identity;
 }
 
 /**

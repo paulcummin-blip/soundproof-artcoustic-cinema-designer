@@ -1,7 +1,7 @@
 import { base44 } from '@/api/base44Client';
 import { hasRateLimit } from '../../lib/rateLimitCoordination.js';
 import { frontendBuildId, reportClientFailure, shouldDeferMonitoring } from './clientExperienceMonitor.js';
-import { saveOutcome, trackSaveEvidence } from '@/components/state/saveReliabilityEvidence';
+import { diagnoseSave, trackSaveEvidence } from '@/components/state/saveReliabilityEvidence';
 
 const LIMIT = 20;
 const STORAGE_KEY = 'soundproof-pending-save-measurements-v1';
@@ -58,7 +58,8 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
     observer.stop();
     try {
       if (!projectId || !versionId || hasRateLimit(error)) return;
-      const outcome = saveOutcome(observer.evidence, error, completed);
+      const diagnosis = diagnoseSave(observer.evidence, error, completed);
+      const outcome = diagnosis.outcome;
       if (completed && outcome === "cancelled" && !observer.evidence.dispatched && !observer.evidence.superseded) return;
       const elapsed_ms = Math.max(0, Math.round(performance.now() - start));
       const reconciliation_count = observer.evidence.reconciled;
@@ -67,6 +68,8 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
       const operation_id = crypto.randomUUID();
       const sample = { operation_id, project_id: projectId, version_id: versionId,
         source, outcome, elapsed_ms, retry_count, reconciliation_count,
+        write_attempted: diagnosis.writeAttempted, writes_acknowledged: diagnosis.writesAcknowledged,
+        failure_class: diagnosis.failureClass, failure_reason: diagnosis.reason, reconciliation_result: diagnosis.reconciliation,
         runtime_environment: /preview|sandbox|localhost/.test(location.hostname) ? "preview" : "production",
         frontend_build_id: frontendBuildId };
       pending.push({ sample, queuedAt: Date.now() });
@@ -77,7 +80,7 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
         reportClientFailure({
           code: outcome === 'failed' ? 'DESIGN_SAVE_FAILED' : 'DESIGN_SAVE_UNRESOLVED',
           operation: `design-save-${source}`, projectId, versionId,
-          detail: `Outcome: ${outcome}. Duration: ${elapsed_ms} ms. Reconciliation attempts: ${reconciliation_count}. Save measurement: ${operation_id}.`,
+          detail: `Outcome: ${outcome}. Class: ${diagnosis.failureClass}. Reason: ${diagnosis.reason}. Write attempted: ${diagnosis.writeAttempted ? 'yes' : 'no'}. Writes acknowledged: ${diagnosis.writesAcknowledged}. Reconciliation: ${diagnosis.reconciliation}. Duration: ${elapsed_ms} ms. Reconciliation attempts: ${reconciliation_count}. Save measurement: ${operation_id}.`,
         });
       }
     } catch {

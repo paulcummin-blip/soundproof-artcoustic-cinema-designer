@@ -125,12 +125,21 @@ export async function reportOperationProgress(serviceClient, { operation_id, sta
     const now = new Date().toISOString();
     const timeline = Array.isArray(record.stage_timeline) ? record.stage_timeline : [];
     timeline.push({ stage, timestamp: now });
-    await serviceClient.asServiceRole.entities.MonitoredOperation.update(record.id, {
+    const progress = {
       current_stage: stage,
       last_progress_at: now,
       stage_timeline: timeline,
       ...(record.state === 'suspected_stalled' ? { state: 'running' } : {}),
-    });
+    };
+    const operations = serviceClient.asServiceRole.entities.MonitoredOperation;
+    if (record.operation_type === OPERATION_TYPE.REPORT_EXPORT) {
+      if (!['running', 'suspected_stalled'].includes(record.state)) return { recorded: false, reason: 'terminal' };
+      // A request already in flight must not append progress after failure.
+      const updated = await operations.updateMany({ id: record.id, state: record.state }, { $set: progress });
+      if (updated.updated !== 1) return { recorded: false, reason: 'state_changed' };
+    } else {
+      await operations.update(record.id, progress);
+    }
     return { recorded: true, operation_id, stage };
   } catch (err) {
     console.error(`[operationMonitor] reportOperationProgress failed: ${err?.message || err}`);
@@ -175,6 +184,7 @@ export async function failOperation(serviceClient, {
   operation_id,
   error_code,
   diagnostic_summary = null,
+  stage = null,
   incident_reference = null,
   data_committed = null,
   data_integrity_summary = null,
@@ -192,13 +202,14 @@ export async function failOperation(serviceClient, {
         component:'operation_monitoring',operation:record.operation_type,error_code:error_code || 'UNEXPECTED_ERROR',severity:'high',
         account_id:record.account_id,project_id:record.project_id,version_id:record.version_id,
         diagnostic_summary:diagnostic_summary || 'The monitored operation failed.',
-        operation_id,stage_failed:record.current_stage,stage_timeline:record.stage_timeline,
+        operation_id,stage_failed:stage || record.current_stage,stage_timeline:record.stage_timeline,
         data_committed,data_integrity_summary,
       });
       incident_reference=incident?.reference || null;
     }
     await serviceClient.asServiceRole.entities.MonitoredOperation.update(record.id, {
       state: 'failed',
+      ...(stage ? { current_stage: stage } : {}),
       error_code: error_code || 'UNKNOWN',
       diagnostic_summary,
       incident_reference,
