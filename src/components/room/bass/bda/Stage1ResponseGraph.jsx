@@ -19,7 +19,7 @@
 // @param {number} yMax — common dB axis maximum across all three cards
 // ---------------------------------------------------------------------------
 
-import React from "react";
+import React, { useState } from "react";
 import { STAGE1_SPREAD_STYLE, spreadSwatchStyle } from "./stage1GraphStyle";
 
 const GRAPH_HEIGHT = 72;
@@ -54,7 +54,11 @@ function bandPath(band, sx, sy, yMin, yMax, fMin, fMax) {
 
 // Cards pass a taller `height` and hide the per-card legend (`showLegend={false}`);
 // the legend is shown once in the shared detailed analysis.
-export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height = GRAPH_HEIGHT, showLegend = true }) {
+// `interactiveLegend` (enlarged preview only) turns each legend entry into a
+// show/hide toggle. Hiding only omits the drawing: scales and data are unchanged.
+export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height = GRAPH_HEIGHT, showLegend = true, interactiveLegend = false }) {
+  const [hidden, setHidden] = useState({});
+  const toggle = (key) => setHidden((h) => ({ ...h, [key]: !h[key] }));
   if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) {
     return (
       <div className="rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
@@ -80,6 +84,17 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   const secondaryPath = bandPath(preview.secondaryBand, sx, sy, yMin, yMax, fMin, fMax);
   const markers = (preview.markers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
 
+  const legendEntries = [
+    { key: "rsp", label: "RSP", available: !!rspPath,
+      swatch: <span className="inline-block w-3 h-[1.5px] bg-[#213428]" /> },
+    { key: "avg", label: "Primary avg", available: !!avgPath,
+      swatch: <span className="inline-block w-3 h-[1.5px] border-t border-dashed border-[#625143]" /> },
+    { key: "primary", label: "Primary spread", available: !!primaryPath,
+      swatch: <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("primary")} /> },
+    { key: "secondary", label: "Secondary spread", available: !!secondaryPath,
+      swatch: <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("secondary")} /> },
+  ].filter((entry) => entry.available);
+
   const dbLabelMid = Math.round((yMin + yMax) / 2);
   const dbTopY = sy(yMax, yMin, yMax);
   const dbMidY = sy(dbLabelMid, yMin, yMax);
@@ -89,15 +104,15 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
     <div>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
         {/* Secondary seat-to-seat spread (drawn first, behind Primary) */}
-        {secondaryPath && <path d={secondaryPath} fill={STAGE1_SPREAD_STYLE.secondary.color} fillOpacity={STAGE1_SPREAD_STYLE.secondary.fillOpacity}
+        {secondaryPath && !hidden.secondary && <path d={secondaryPath} fill={STAGE1_SPREAD_STYLE.secondary.color} fillOpacity={STAGE1_SPREAD_STYLE.secondary.fillOpacity}
           stroke={STAGE1_SPREAD_STYLE.secondary.color} strokeOpacity={STAGE1_SPREAD_STYLE.secondary.strokeOpacity} strokeWidth={STAGE1_SPREAD_STYLE.secondary.strokeWidth} />}
         {/* Primary seat-to-seat spread */}
-        {primaryPath && <path d={primaryPath} fill={STAGE1_SPREAD_STYLE.primary.color} fillOpacity={STAGE1_SPREAD_STYLE.primary.fillOpacity}
+        {primaryPath && !hidden.primary && <path d={primaryPath} fill={STAGE1_SPREAD_STYLE.primary.color} fillOpacity={STAGE1_SPREAD_STYLE.primary.fillOpacity}
           stroke={STAGE1_SPREAD_STYLE.primary.color} strokeOpacity={STAGE1_SPREAD_STYLE.primary.strokeOpacity} strokeWidth={STAGE1_SPREAD_STYLE.primary.strokeWidth} />}
         {/* RSP curve (solid) */}
-        {rspPath && <path d={rspPath} fill="none" stroke="#213428" strokeWidth={1.5} />}
+        {rspPath && !hidden.rsp && <path d={rspPath} fill="none" stroke="#213428" strokeWidth={1.5} />}
         {/* Primary average (dashed) */}
-        {avgPath && <path d={avgPath} fill="none" stroke="#625143" strokeWidth={1} strokeDasharray="3,2" />}
+        {avgPath && !hidden.avg && <path d={avgPath} fill="none" stroke="#625143" strokeWidth={1} strokeDasharray="3,2" />}
         {/* Frequency responsible for a failed criterion */}
         {markers.map((m, i) => (
           <g key={`${m.parameter}-${m.group}-${i}`} data-failure-marker={`${m.parameter}-${m.group}`}>
@@ -120,23 +135,21 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
       </svg>
       {showLegend && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]">
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-[1.5px] bg-[#213428]" />
-              RSP
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-[1.5px] border-t border-dashed border-[#625143]" />
-              Primary avg
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("primary")} />
-              Primary spread
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("secondary")} />
-              Secondary spread
-            </span>
+          <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]" data-stage1-graph-legend-toggles={interactiveLegend ? "true" : undefined}>
+            {legendEntries.map((entry) => interactiveLegend ? (
+              <button key={entry.key} type="button" aria-pressed={!hidden[entry.key]}
+                onClick={() => toggle(entry.key)}
+                className={`flex items-center gap-1 py-1 cursor-pointer select-none ${hidden[entry.key] ? "opacity-40 line-through" : ""}`}
+                style={{ touchAction: "manipulation" }}>
+                {entry.swatch}
+                {entry.label}
+              </button>
+            ) : (
+              <span key={entry.key} className="flex items-center gap-1">
+                {entry.swatch}
+                {entry.label}
+              </span>
+            ))}
           </div>
           <div className="text-[8px] text-[#8A7B6A] mt-0.5">
             Predicted relative room response · not product-specific SPL

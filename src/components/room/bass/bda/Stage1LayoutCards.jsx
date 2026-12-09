@@ -189,6 +189,7 @@ function Stage1Card({
               yMax={responseYMax}
               height={CARD_GRAPH_HEIGHT}
               showLegend
+              interactiveLegend
             />
           )}
         >
