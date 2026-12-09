@@ -148,6 +148,7 @@ export default function RoomDesignerHeader({
             onRetryVerification={workflowStatus?.retry || null}
             disabled={!isLoaded}
             onOpenReport={handleProjectReportClick}
+            priceData={priceData}
           />
           <DownloadsMenu
             projectName={projectCadProjectName}

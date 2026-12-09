@@ -14,7 +14,8 @@
  *   • Created                → collapses to a compact status row: Created badge
  *                              + Open action, no large creation card.
  *   • Generating             → Creating… badge, disabled action.
- *   • Not available           → Not Available badge + reason text, no button.
+ *   • Cannot proceed yet      → no badge; the same button, greyed out and disabled
+ *                              (`actDisabled`), with an optional short `hint`.
  *   • Outdated / Failed       → badge + Update / Retry action.
  */
 import React from 'react';
@@ -50,10 +51,23 @@ function badgeClass(state, notAvailable = false) {
  * The prominent in-card creation action. `primary` true → solid Sound Proof
  * dark green; false → outlined dark-green secondary.
  */
-function CreateAction({ label, state, primary, onAct }) {
+function CreateAction({ label, state, primary, onAct, disabled = false }) {
   const isRetry = state === WORKFLOW_STATE.FAILED;
-  const isUpdate = state === WORKFLOW_STATE.OUTDATED;
   const isVerify = state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE;
+  // Cannot proceed yet: a plain greyed-out button that does nothing when
+  // clicked or touched. The reason, when there is one, is stated by the panel.
+  if (disabled) {
+    return (
+      <Button
+        type="button"
+        disabled
+        className="w-full h-9 text-[12px] font-semibold bg-[#ECEAE5] text-[#A39A88] border border-[#E2DED7] opacity-100"
+      >
+        {label}
+        <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+      </Button>
+    );
+  }
   if (primary) {
     return (
       <Button
@@ -130,6 +144,8 @@ export default function DocumentCard({
   stateLabel,
   reason,
   canAct,
+  actDisabled = false,
+  hint = null,
   actLabel,
   onAct,
   onOpen,
@@ -157,9 +173,8 @@ export default function DocumentCard({
     );
   }
   const isCreated = state === WORKFLOW_STATE.READY;
-  const notAvailable = state === WORKFLOW_STATE.NOT_CREATED && !canAct;
   const showDescription = !isCreated && Boolean(description);
-  const badge = badgeClass(state, notAvailable);
+  const badge = badgeClass(state);
 
   // Created → compact card: a heading row (number + full title + status
   // indicator), then a separate row beneath it for the Open and Create New /
@@ -218,10 +233,12 @@ export default function DocumentCard({
           {number}
         </span>
         <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#1B1A1A] flex-1 min-w-0">{label}</span>
-        <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border ${badge} shrink-0`}>
-          <StepGlyph state={state} icon={icon} notAvailable={notAvailable} />
-          {stateLabel}
-        </div>
+        {stateLabel && (
+          <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border ${badge} shrink-0`}>
+            <StepGlyph state={state} icon={icon} />
+            {stateLabel}
+          </div>
+        )}
       </div>
       {showDescription && (
         <p className="text-[11px] text-[#8B8378] leading-snug">{description}</p>
@@ -251,11 +268,10 @@ export default function DocumentCard({
         </button>
       )}
       {canAct ? (
-        <CreateAction label={actLabel} state={state} primary={primary} onAct={onAct} />
-      ) : notAvailable ? (
-        <div className="text-[11px] text-[#A39A88] leading-snug">
-          {reason || 'Complete the previous steps first.'}
-        </div>
+        <>
+          <CreateAction label={actLabel} state={state} primary={primary} onAct={onAct} disabled={actDisabled} />
+          {actDisabled && hint && <p className="text-[11px] text-[#8B8378] leading-snug">{hint}</p>}
+        </>
       ) : state === WORKFLOW_STATE.GENERATING ? (
         <div className="w-full h-9 rounded-md bg-[#F5F4F0] border border-[#E2DED7] flex items-center justify-center text-[12px] font-medium text-[#625143]">
           <Clock className="w-3.5 h-3.5 mr-1.5 animate-pulse" />
