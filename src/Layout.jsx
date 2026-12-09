@@ -60,6 +60,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { hasCapability, isStrictMasterAdmin, isRicherSoundsAdmin } from "@/lib/accountAccess";
 import { useEducationNewContent } from "@/components/education/useEducationNewContent";
 import ShareNotificationSettings from "@/components/account/ShareNotificationSettings";
+import SidebarSignOut from "@/components/account/SidebarSignOut";
 import { loadUserDefaultMeasurementUnit } from "@/components/state/measurementPreferenceStore";
 import { isPilotRecipient } from "@/components/state/sharedProjectStore";
 import { requestDealerNavigationUrl } from "@/components/projects/dealerNavigationRequest";
@@ -839,6 +840,7 @@ export default function Layout({ children, currentPageName }) {
               </div>
             )}
             </div>
+            <SidebarSignOut />
             {!isMobile && (
               <SidebarResizeHandle
                 width={sidebarWidth}

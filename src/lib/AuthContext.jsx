@@ -398,17 +398,19 @@ export const AuthProvider = ({ children }) => {
     };
   }, [isAuthenticated, user?.id, user?.role]);
 
-  const logout = (shouldRedirect = true) => {
+  const logout = (shouldRedirect = true, redirectUrl = window.location.href) => {
     resetAccountAccessRequests();
     setAccessRefreshState(null);
     clearAppParamAuthFallback();
-    setUser(null);
-    setIsAuthenticated(false);
-    
+
     if (shouldRedirect) {
-      // Use the SDK's logout method which handles token cleanup and redirect
-      base44.auth.logout(window.location.href);
+      // The page is leaving. Clearing React auth state here would render the
+      // login redirect and supersede the server-side logout navigation, leaving
+      // the session cookie in place, so state is left to the page reload.
+      base44.auth.logout(redirectUrl);
     } else {
+      setUser(null);
+      setIsAuthenticated(false);
       // Just remove the token without redirect
       base44.auth.logout();
     }
