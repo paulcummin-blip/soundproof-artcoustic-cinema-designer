@@ -1149,25 +1149,30 @@ export default function OptimiseAndCalculate({
           beforeLevels:resultLevels(baseline),changes:changedSettings(prepared.before,prepared),
         };
         const verifiedReceipt = await performElectronicUpdate(receipt);
-        calibrationApplied = true;
         const postApplyDesignFingerprint = sharedRef.current?.cacheKey || null;
         const postApplyResultFingerprint = sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
           || sharedRef.current?.completedBassAuthority?.currentFingerprint || null;
         if (verifiedReceipt?.status !== "verified" || verifiedReceipt.runId !== activeRun.runId
             || !postApplyDesignFingerprint || verifiedReceipt.resultFingerprint !== postApplyDesignFingerprint
-            || !postApplyResultFingerprint || !(persistedPlan || planRunEvidence)
+            || postApplyResultFingerprint !== postApplyDesignFingerprint || !(persistedPlan || planRunEvidence)
             || getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) {
           throw new Error("The verified electronic result no longer matches the current optimisation.");
         }
+        calibrationApplied = true;
+        runTerminalStatus = resolveCanonicalTerminalOutcome({ actionability: { actionable: true } });
+        trace.terminalOutcome = runTerminalStatus;
+        const savedResult = persistedPlan || planRunEvidence;
         const postApplyRecord = stampCompletion({
-          ...(persistedPlan || planRunEvidence),
+          ...savedResult,
+          terminalOutcome: null,
+          run: { ...savedResult.run, outcome: runTerminalStatus },
           savedAt: new Date().toISOString(),
           designFingerprint: postApplyDesignFingerprint,
           resultFingerprint: postApplyResultFingerprint,
           cacheKey: postApplyDesignFingerprint,
           decisionApplied: true,
           electronicApplyDecision: buildElectronicApplyDecision({
-            chosen, receipt: verifiedReceipt || receipt, baseline, runId: activeRun.runId,
+            chosen, receipt: verifiedReceipt, baseline, runId: activeRun.runId,
           }),
         }, { outcome: runTerminalStatus, electronicChangesApplied: true });
         saveTracedRecord(postApplyRecord);
