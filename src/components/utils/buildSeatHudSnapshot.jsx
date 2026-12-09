@@ -177,14 +177,15 @@ export function buildSeatHudSnapshot({
   const distLeft = seatX;
   const distRight = roomWidth - seatX;
   const xNearest = Math.min(distLeft, distRight);
-  const xArrow = distLeft <= distRight ? '⬅️' : '➡️';
-  const yArrow = '⬆️';
+  // Plain text-presentation arrows (no emoji), so they render thin and monochrome in the HUD text colour.
+  const xArrow = distLeft <= distRight ? '\u2190' : '\u2192';
+  const yArrow = '\u2191';
   
   // Build base tooltip data
   const data = {
     seatId: seat.id || 'Seat',
     isPrimary: seat.isPrimary || false,
-    position: `(${xArrow} ${xNearest.toFixed(2)}m, ${yArrow} ${seatY.toFixed(2)}m)`,
+    position: `(${xArrow} ${xNearest.toFixed(2)} m, ${yArrow} ${seatY.toFixed(2)} m)`,
     distanceToScreen: Number.isFinite(distanceToScreen) ? `${distanceToScreen.toFixed(2)}m` : '—',
     distanceToMLP: Number.isFinite(distanceToMLP) ? `${distanceToMLP.toFixed(2)}m` : '—',
     rp23: {
