@@ -42,6 +42,8 @@ import { retryBassAuthorityPersistence, settleCompletedBassPersistence } from ".
 import { readBassReconciliationStatus } from "../bassReconciliationStatus";
 import { readEngineeringPublishTrigger } from "@/components/engineering/engineeringPublishTrigger";
 import { PUBLICATION_ATTEMPT, readPublicationAttempt } from "@/components/engineering/publicationAcknowledgementStore";
+import { currentEngineeringPublication } from "@/components/engineering/currentEngineeringPublication";
+import { fetchDurablePublication } from "@/components/engineering/versionedEngineeringAuthority";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { getStage2State, subscribeStage2 } from "../stage2/stage2PlacementStore";
 import { getImproveBassV2State, useImproveBassV2State, requestCancel, resetImproveBassV2 } from "../improveBassV2/improveBassV2Store";
@@ -146,7 +148,14 @@ async function waitForAppliedEngineeringPublication(projectId, versionId, finger
   while (stillCurrent() && Date.now() < deadline) {
     const attempt = readPublicationAttempt(projectId, versionId);
     const matches = attempt?.bassFingerprint === fingerprint && !!attempt.fingerprint;
-    if (matches && attempt.status === PUBLICATION_ATTEMPT.ACKNOWLEDGED) return true;
+    if (matches && attempt.status === PUBLICATION_ATTEMPT.ACKNOWLEDGED) {
+      const saved = await fetchDurablePublication(projectId, versionId, { force: true, joinPending: true });
+      if (!stillCurrent()) return false;
+      if (currentEngineeringPublication(saved, {
+        projectId, versionId, engineeringFingerprint: attempt.fingerprint, bassFingerprint: fingerprint,
+      })) return true;
+      throw new Error("The published engineering record could not be verified against the applied bass result.");
+    }
     if (requested && matches && attempt.status === PUBLICATION_ATTEMPT.FAILED) {
       throw new Error(attempt.message || "Engineering publication could not be verified.");
     }
