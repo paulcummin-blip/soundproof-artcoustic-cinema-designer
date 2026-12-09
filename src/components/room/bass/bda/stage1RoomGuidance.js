@@ -36,7 +36,7 @@ export function buildStage1RoomGuidance(options) {
   const lines = [`In this room the limit is set by ${parts.join(", ")}.`];
   const hz = failures.map((f) => Number(f.hz)).filter((v) => Number.isFinite(v) && v >= 1);
   if (hz.length > 1 && Math.max(...hz) - Math.min(...hz) <= SAME_REGION_SPAN_HZ) {
-    lines.push(`The failures sit together around ${Math.round(Math.min(...hz))} Hz, which points to a room-mode effect rather than the arrangement itself.`);
+    lines.push(`The failures sit together around ${Math.round(Math.min(...hz))} Hz, which may indicate a room-mode effect rather than the arrangement itself. This is a suggestion from the predicted response, not a confirmed diagnosis.`);
   }
   lines.push("Directions that may help: adjusting the affected seat positions, or treating the room. The arrangements shown have already been compared on acoustic evidence alone.");
   return lines;

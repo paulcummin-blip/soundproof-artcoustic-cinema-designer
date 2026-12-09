@@ -122,11 +122,11 @@ export function resolveAbsorptionAdvice({
     : ABSORPTION_STATUS.CONSIDER;
 
   const reason = frequencyHz != null
-    ? `Persistent modal issue around ${frequencyText(frequencyHz)}`
+    ? `Possible modal issue around ${frequencyText(frequencyHz)}`
     : ABSORPTION_NO_FREQUENCY_REASON;
 
   const headline = frequencyHz != null
-    ? `ADI found a persistent seat-to-seat variation around ${frequencyText(frequencyHz)}. Electronic tuning and practical placement did not fully solve it. Consider low-frequency absorption at the front wall / front corners to reduce modal energy.`
+    ? `ADI found a persistent seat-to-seat variation around ${frequencyText(frequencyHz)}, which may be modal behaviour (not a confirmed diagnosis). Electronic tuning and practical placement did not fully solve it. Consider low-frequency absorption at the front wall / front corners, which can reduce modal energy if that is the cause.`
     : "Electronic tuning and practical placement did not fully solve the remaining seat-to-seat variation. Consider low-frequency absorption as part of the room treatment design.";
 
   // The specific location is only stated when the practical routes have been

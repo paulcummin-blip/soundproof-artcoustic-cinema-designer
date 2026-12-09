@@ -1,4 +1,4 @@
-// ADI-05: calculated improvement options and room-specific guidance.
+// ADI-05: Calculated improvement options and room-specific guidance.
 // Presentation policy over existing candidate results: no threshold, calculation
 // or Apply path is touched, and subwoofer quantity never orders or labels.
 import test from "node:test";

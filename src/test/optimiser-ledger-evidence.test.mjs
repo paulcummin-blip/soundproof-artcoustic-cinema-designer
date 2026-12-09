@@ -472,7 +472,7 @@ test('absorption names the frequency only when it is a real frequency', () => {
     limitingFrequencyHz: 69,
   });
   assert.equal(advice.frequencyHz, 69);
-  assert.match(advice.reason, /Persistent modal issue around 69 Hz/);
+  assert.match(advice.reason, /Possible modal issue around 69 Hz/);
 
   const zero = resolveAbsorptionAdvice({
     p20Level: 1,

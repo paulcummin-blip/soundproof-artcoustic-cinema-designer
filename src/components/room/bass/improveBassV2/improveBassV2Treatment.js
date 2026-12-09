@@ -43,7 +43,7 @@ export function buildTreatmentAdvisory(winner, roomDims) {
   const hasFreqInfo = Number.isFinite(worstFreq) && worstFreq > 0;
 
   // Determine modal family from frequency
-  let modalDescription = "a persistent low-frequency modal feature";
+  let modalDescription = "a persistent low-frequency feature that may be modal";
   if (hasFreqInfo) {
     const lengthM = Number(roomDims?.lengthM) || 0;
     const widthM = Number(roomDims?.widthM) || 0;
@@ -55,18 +55,18 @@ export function buildTreatmentAdvisory(winner, roomDims) {
     const axialHeight = heightM > 0 ? speedOfSound / (2 * heightM) : 0;
 
     if (axialLength > 0 && Math.abs(worstFreq - axialLength) / axialLength < 0.15) {
-      modalDescription = `a ${worstFreq.toFixed(0)} Hz longitudinal-mode feature`;
+      modalDescription = `a ${worstFreq.toFixed(0)} Hz feature close to the room's longitudinal axial mode frequency`;
     } else if (axialWidth > 0 && Math.abs(worstFreq - axialWidth) / axialWidth < 0.15) {
-      modalDescription = `a ${worstFreq.toFixed(0)} Hz lateral-mode feature`;
+      modalDescription = `a ${worstFreq.toFixed(0)} Hz feature close to the room's lateral axial mode frequency`;
     } else if (axialHeight > 0 && Math.abs(worstFreq - axialHeight) / axialHeight < 0.15) {
-      modalDescription = `a ${worstFreq.toFixed(0)} Hz vertical-mode feature`;
+      modalDescription = `a ${worstFreq.toFixed(0)} Hz feature close to the room's vertical axial mode frequency`;
     } else {
-      modalDescription = `a persistent ${worstFreq.toFixed(0)} Hz modal feature`;
+      modalDescription = `a persistent ${worstFreq.toFixed(0)} Hz feature that may be modal`;
     }
   }
 
   const title = "Remaining limitation";
-  const body = `${modalDescription} remains. Consider substantial LF treatment at front/rear-wall or corner pressure zones. Confirm treatment design from in-room measurements.`;
+  const body = `${modalDescription} remains. This suggests modal behaviour but is not a confirmed diagnosis. Consider substantial LF treatment at front/rear-wall or corner pressure zones, and confirm the cause and treatment design from in-room measurements.`;
 
   return {
     title,
