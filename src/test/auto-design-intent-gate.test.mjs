@@ -44,3 +44,17 @@ test('9c. First generation (enabled=true, no snapshot yet) does not generate', (
     false,
   );
 });
+
+import { designSummaryFailureWarrantsAlert } from "../components/report/projectReport/autoDesignIntentGate.js";
+
+test('10. Report not ready (incomplete design/evidence): a missing saved report is expected, no alert', () => {
+  assert.equal(designSummaryFailureWarrantsAlert({ reportReady: false }), false);
+});
+
+test('11. Report ready (complete, current evidence): a missing or unreadable saved report is a genuine failure and alerts', () => {
+  assert.equal(designSummaryFailureWarrantsAlert({ reportReady: true }), true);
+});
+
+test('12. A caller that does not state readiness keeps alerting (genuine failures are never suppressed by default)', () => {
+  assert.equal(designSummaryFailureWarrantsAlert({}), true);
+});
