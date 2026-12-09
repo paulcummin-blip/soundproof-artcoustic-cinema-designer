@@ -1,28 +1,34 @@
 import React, { useState } from "react";
+import {
+  OWNERSHIP_HEADER,
+  ownershipTitleStyle,
+  ownershipSubtitleStyle,
+} from "@/components/projects/ownershipHeaderStyle";
 
-// Brand tokens — kept local so this component is self-contained and can be
-// imported anywhere without a dependency on the page's BRAND object.
-const ACCENT = "#213428";
-const BORDER = "#E2DED7";
 const SELECTED_BG = "#213428"; // Artcoustic brand green
 const SELECTED_TEXT = "#FFFFFF";
-const HOVER_BG = "#F3EFE9";
+const SELECTED_SUBTEXT = "#D9E2DC";
 
 /**
- * AdminAccountBanner — a subtle account-ownership label shown at the top of
- * a project card, visible only to administrators.
+ * AdminAccountBanner — the account-ownership header shown at the top of a
+ * project card, visible only to administrators. It uses the same header styling
+ * as the Artcoustic recipient's Projects page (DealerOriginBanner): muted green
+ * for dealer-owned projects, warm neutral for internally owned projects.
  *
  * Resolution uses the existing project→account ownership relationship:
- *   - No account_id → admin-owned → "ADI / Admin"
+ *   - No account_id → admin-owned → "ADI / Admin" (internal)
+ *   - Internal account type → that account's name (internal)
  *   - account_id resolved to an Account record → that account's business name
  *   - account_id present but Account record not resolved → "Account unknown"
  *
- * It never infers ownership from project names, clients or the viewing user.
- * It changes no ownership, permissions or visibility — it is display only.
+ * It never infers ownership from project names, clients or the viewing user,
+ * and it never shows a sharing indicator: sharing is shown only by
+ * DealerOriginBanner from an actual grant. It changes no ownership,
+ * permissions or visibility — it is display only.
  *
  * Master Admin only: when `interactive` is true the banner becomes a clickable
  * toggle that filters the Projects page to the clicked account. Ordinary
- * admins and dealers always see the static, non-interactive label.
+ * admins always see the static, non-interactive header.
  */
 export default function AdminAccountBanner({
   accountId = null,
@@ -32,16 +38,16 @@ export default function AdminAccountBanner({
   onClick = null,
   // Master-Admin-only: full name of the individual who created the project,
   // resolved from the project's created_by_id. null/empty for historic
-  // projects without verified creator attribution — the banner then shows
-  // the account name alone, never a substituted name.
+  // projects without verified creator attribution — the header then shows the
+  // account name alone, never a substituted name.
   createdByName = null,
 }) {
-  // Hover state is declared at the top level so the Rules of Hooks hold even
-  // though only the interactive (Master Admin) branch uses it.
   const [hovered, setHovered] = useState(false);
 
   const hasAccountId = Boolean(accountId && String(accountId).trim());
   const accountName = account?.name || null;
+  const accountType = String(account?.account_type || "").toLowerCase();
+  const isInternal = !hasAccountId || accountType === "internal" || accountType === "admin";
 
   let label;
   if (!hasAccountId) {
@@ -52,48 +58,34 @@ export default function AdminAccountBanner({
     label = "Account unknown";
   }
 
-  // Shared typography/dimensions — identical to the static banner so the
-  // interactive treatment never changes the card's layout.
+  const creator = interactive && createdByName && String(createdByName).trim()
+    ? String(createdByName).trim()
+    : null;
+  const subtitle = creator
+    ? `Created by ${creator}`
+    : isInternal ? "Internal project" : "Originating dealer";
+
+  const background = isInternal ? OWNERSHIP_HEADER.internalBg : OWNERSHIP_HEADER.dealerBg;
+
+  const content = (isSelected) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...ownershipTitleStyle, ...(isSelected ? { color: SELECTED_TEXT } : {}) }}>
+        {label}
+      </div>
+      <div style={{ ...ownershipSubtitleStyle, ...(isSelected ? { color: SELECTED_SUBTEXT } : {}) }}>
+        {subtitle}
+      </div>
+    </div>
+  );
+
   const baseStyle = {
-    fontSize: 10,
-    fontWeight: 600,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    padding: "10px 22px",
-    lineHeight: 1.4,
+    padding: OWNERSHIP_HEADER.padding,
+    background,
+    borderBottom: `1px solid ${OWNERSHIP_HEADER.border}`,
+    lineHeight: 1.35,
   };
 
-  // Master-Admin-only creator attribution line. Shown only when interactive
-  // (Master Admin) and a verified creator name exists. Historic projects
-  // without creator attribution show the account name alone.
-  const showCreatorLine = interactive && Boolean(createdByName && String(createdByName).trim());
-  const creatorLine = showCreatorLine ? (
-    <span
-      style={{
-        display: "block",
-        marginTop: 2,
-        fontSize: 10,
-        fontWeight: 500,
-        letterSpacing: "0.02em",
-        textTransform: "none",
-        color: "#625143",
-        lineHeight: 1.3,
-      }}
-    >
-      Created by {createdByName}
-    </span>
-  ) : null;
-
   if (interactive && typeof onClick === "function") {
-    const selectedStyle = selected
-      ? {
-          background: SELECTED_BG,
-          color: SELECTED_TEXT,
-          borderBottom: `1px solid ${SELECTED_BG}`,
-        }
-      : { color: ACCENT };
-    const hoverBg = hovered && !selected ? { background: HOVER_BG } : {};
-
     return (
       <button
         type="button"
@@ -107,35 +99,26 @@ export default function AdminAccountBanner({
         aria-pressed={selected}
         style={{
           ...baseStyle,
-          ...selectedStyle,
-          ...hoverBg,
+          ...(selected
+            ? { background: SELECTED_BG, borderBottom: `1px solid ${SELECTED_BG}` }
+            : {}),
           width: "100%",
           border: "none",
-          borderBottom: selected
-            ? `1px solid ${SELECTED_BG}`
-            : `1px solid ${BORDER}`,
+          borderBottom: `1px solid ${selected ? SELECTED_BG : OWNERSHIP_HEADER.border}`,
           textAlign: "left",
           cursor: "pointer",
-          transition: "background 0.15s ease, color 0.15s ease",
+          filter: hovered && !selected ? "brightness(0.97)" : "none",
+          transition: "background 0.15s ease, filter 0.15s ease",
         }}
       >
-        {label}
-        {creatorLine}
+        {content(selected)}
       </button>
     );
   }
 
   return (
-    <div
-      style={{
-        ...baseStyle,
-        color: ACCENT,
-        borderBottom: `1px solid ${BORDER}`,
-      }}
-      title={`Account ownership: ${label}`}
-    >
-      {label}
-      {creatorLine}
+    <div style={baseStyle} title={`Account ownership: ${label}`}>
+      {content(false)}
     </div>
   );
 }
