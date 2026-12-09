@@ -14,6 +14,8 @@
  */
 
 import { assertNotAuthoritativeReadOnly } from "@/components/state/authoritativeReadOnlyMode";
+import { isStoredContentUnchanged } from "@/components/utils/localStorageWriteGuard";
+import { pruneHandoffCache } from "@/components/state/handoffRetention";
 
 const STORAGE_PREFIX = "soundproof:design-review-handoff:v2:";
 const HANDOFF_EVENT = "soundproof:design-review-handoff";
@@ -438,7 +440,6 @@ export function publishDesignReviewHandoff(snapshot) {
     versionId,
     calculationRevision: published.calculationRevision ?? null,
     calculationFingerprint: published.calculationFingerprint ?? null,
-    publishedAt: published.publishedAt,
     showAsdr: published.showAsdr,
     rating: storedRating,
     engineeringSummary: published.engineeringSummary ?? published.rating?.engineeringSummary ?? null,
@@ -457,7 +458,17 @@ export function publishDesignReviewHandoff(snapshot) {
   };
 
   try {
-    window.localStorage.setItem(storageKey(projectId, versionId), JSON.stringify(stored));
+    // publishedAt is the only part that changes on a republish of the same result, so it
+    // is written last and left out of the comparison: an identical settled result does not
+    // replace the stored copy. A changed result is always written.
+    const key = storageKey(projectId, versionId);
+    const contentJson = JSON.stringify(stored).slice(0, -1);
+    const stampFragment = `,"publishedAt":`;
+    if (!isStoredContentUnchanged(key, { startsWith: contentJson + stampFragment, endsWith: '}' })) {
+      const isNewEntry = window.localStorage.getItem(key) === null;
+      window.localStorage.setItem(key, `${contentJson}${stampFragment}${published.publishedAt}}`);
+      if (isNewEntry) pruneHandoffCache(key);
+    }
   } catch {
     // Live same-window handoff remains authoritative if storage is unavailable
     // or the browser quota cannot hold the snapshot.

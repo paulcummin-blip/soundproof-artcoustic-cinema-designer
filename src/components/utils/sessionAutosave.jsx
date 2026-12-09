@@ -13,6 +13,8 @@
 // Each stored payload embeds __versionId and __projectId. On restore, if the
 // stored versionId does not match the current version, the payload is rejected.
 
+import { isStoredContentUnchanged } from "@/components/utils/localStorageWriteGuard";
+
 const LEGACY_KEY = "b44_roomdesigner_autosave_v1";
 const V2_PREFIX = "b44_roomdesigner_autosave_v2:";
 
@@ -154,15 +156,17 @@ export function saveAutosave(payload, versionId, projectId) {
   const pid = projectId || getProjectIdFromUrl();
   const key = getVersionKey(vid);
   try {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        savedAt: Date.now(),
-        payload: { ...payload, __versionId: vid, __projectId: pid },
-      })
-    );
+    // The stored shape is {"savedAt":<time>,"payload":<payload>}. The save time is the only
+    // volatile part, so an identical payload is recognised without parsing the stored copy
+    // and the large value is not replaced. A changed payload is always written.
+    const payloadJson = JSON.stringify({ ...payload, __versionId: vid, __projectId: pid });
+    if (isStoredContentUnchanged(key, { startsWith: '{"savedAt":', endsWith: `,"payload":${payloadJson}}` })) {
+      return "unchanged";
+    }
+    localStorage.setItem(key, `{"savedAt":${Date.now()},"payload":${payloadJson}}`);
+    return "written";
   } catch {
-    // ignore
+    return "failed";
   }
 }
 
