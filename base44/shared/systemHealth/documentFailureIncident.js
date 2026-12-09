@@ -9,6 +9,7 @@ import {
   safeDocumentKind, safeDocumentStage,
 } from './collaborationFailurePolicy.js';
 import { recordCollaborationIncident } from './collaborationIncident.js';
+import { joinOpenDocumentIncident } from './documentClientIncident.js';
 
 /**
  * @param record   the stored MonitoredOperation (service-role read; verified evidence)
@@ -19,11 +20,11 @@ import { recordCollaborationIncident } from './collaborationIncident.js';
 export async function reportDocumentOperationFailure(serviceClient, record, { errorCode = null, summary = null, document = {} } = {}) {
   if (isDocumentIssued(record)) return { issued: true };
   const stage = safeDocumentStage(document.stage) || deriveDocumentStage(record, errorCode);
-  const classification = classifyDocumentFailure({
+  const classification = await joinOpenDocumentIncident(serviceClient, record.operation_id, classifyDocumentFailure({
     kind: safeDocumentKind(document.kind) || 'technical_report',
     stage,
     permissionRefused: document.permissionRefused === true,
-  });
+  }));
   const actor = actorEvidence({
     originatingAccountId: record.account_id,
     actingAccountId: document.actingAccountId,

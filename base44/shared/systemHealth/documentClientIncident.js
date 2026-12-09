@@ -36,6 +36,28 @@ export async function documentAlreadyIssued(service, { operationId, projectId })
   }
 }
 
+// The browser and the server can both report the one failed upload of the same export
+// operation, one as "upload failed" and one as "storage uncertain". They describe the same
+// stored-file problem, so the later report joins the open incident the first one created
+// (same group, one administrator email, both reports kept as evidence). Generation and Library
+// registration failures are different problems and always keep their own groups.
+const UPLOAD_FAMILY = new Set(['DOCUMENT_UPLOAD_FAILED', 'DOCUMENT_STORAGE_UNCERTAIN']);
+
+export async function joinOpenDocumentIncident(client, operationId, classification) {
+  if (!OPERATION_ID.test(String(operationId || '')) || !UPLOAD_FAMILY.has(classification?.error_code)) return classification;
+  try {
+    const found = rows(await client.asServiceRole.entities.SystemHealthIncident.filter(
+      { operation_id: operationId, component: 'document_issuance', incident_status: { $in: ['open', 'investigating'] } },
+      '-last_detected_at', 1,
+    ));
+    const prior = found[0]?.error_code;
+    return prior && UPLOAD_FAMILY.has(prior) ? { ...classification, error_code: prior } : classification;
+  } catch {
+    // An unreadable incident list never hides a failure; it is simply reported on its own.
+    return classification;
+  }
+}
+
 export async function recordClientDocumentFailure(client, user, {
   code, body = {}, projectId = null, versionId = null, originatingAccountId = null, environment = null, detail = null,
 }) {
@@ -46,17 +68,18 @@ export async function recordClientDocumentFailure(client, user, {
   if (body.asset_record_created === true || await documentAlreadyIssued(client.asServiceRole, { operationId: body.operation_id, projectId })) {
     return { recorded: false, reason: 'already_issued' };
   }
-  const classification = classifyDocumentFailure({
+  const classification = await joinOpenDocumentIncident(client, body.operation_id, classifyDocumentFailure({
     kind: safeDocumentKind(body.document_kind) || 'client_proposal',
     stage,
     permissionRefused: body.classification === 'permission',
-  });
+  }));
   const actor = actorEvidence({
     originatingAccountId, actingAccountId: user?.account_id, actingUserId: user?.id,
   });
   const result = await recordCollaborationIncident(client, {
     classification, component: 'document_issuance', operation: String(body.operation || 'document-issue').slice(0, 100),
     actor, projectId, versionId, stage, environment,
+    operationId: OPERATION_ID.test(String(body.operation_id || '')) ? body.operation_id : null,
     groupingScope: `document_issuance:${classification.error_code}`,
     detail,
   });

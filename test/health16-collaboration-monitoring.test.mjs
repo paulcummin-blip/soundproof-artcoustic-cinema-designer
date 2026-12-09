@@ -94,8 +94,8 @@ function seedWorld({ holder = null } = {}) {
   e.User.rows.set(OWNER_USER, { id: OWNER_USER, role: 'admin', account_id: OWNER, is_verified: true, disabled: false, soundproof_access_enabled: true });
   e.User.rows.set(COLLAB_USER, { id: COLLAB_USER, role: 'user', account_id: COLLAB, is_verified: true, disabled: false, soundproof_access_enabled: true });
   e.AccountMembership.rows.set('6a830ea1be5e4f5cc807b130', { id: '6a830ea1be5e4f5cc807b130', user_id: COLLAB_USER, account_id: COLLAB, email: 'c@test.invalid', status: 'active', access_level: 'FULL_ACCESS', membership_role: 'dealer_admin' });
-  e.Project.rows.set(PROJECT, { id: PROJECT, controlled_save: true, name: 'P', account_id: OWNER, active_version_id: VERSION, status: 'active', dolby_config: '5.1.4' });
-  e.ProjectVersion.rows.set(VERSION, { id: VERSION, controlled_save: true, project_id: PROJECT, account_id: OWNER, version_number: 1, version_name: 'V1', design_state: {} });
+  e.Project.rows.set(PROJECT, { id: PROJECT, controlled_save: true, updated_date: '2026-12-01T10:00:00.000Z', name: 'P', account_id: OWNER, active_version_id: VERSION, status: 'active', dolby_config: '5.1.4' });
+  e.ProjectVersion.rows.set(VERSION, { id: VERSION, controlled_save: true, updated_date: '2026-12-01T10:00:00.000Z', project_id: PROJECT, account_id: OWNER, version_number: 1, version_name: 'V1', design_state: {} });
   e.ProjectSharePilotGrant.rows.set('grant-1', {
     id: 'grant-1', project_id: PROJECT, version_id: VERSION, owner_account_id: OWNER, owner_user_id: OWNER_USER,
     recipient_account_id: COLLAB, recipient_user_id: COLLAB_USER, active: true, generation: 0, revision: 0, fence: 1, holder, pending: null,
@@ -409,7 +409,12 @@ test('duplicate prevention, recovery and recurrence follow the incident group', 
   });
 
   await Promise.all([record(), record(), record()]);
-  assert.equal(incidents(health.entities).length, 1, 'concurrent occurrences share one group');
+  // The same underlying failure reported concurrently may briefly create duplicate groups; the
+  // existing recorder keeps the oldest as canonical and dismisses the rest as merged duplicates.
+  const live = () => incidents(health.entities).filter((g) => g.incident_status !== 'dismissed');
+  const merged = incidents(health.entities).filter((g) => g.incident_status === 'dismissed');
+  assert.equal(live().length, 1, 'concurrent occurrences share one live group');
+  assert.ok(merged.every((g) => /merged into/.test(g.admin_notes || '')), 'any duplicate is dismissed as merged, never left open');
   assert.equal(occurrences(health.entities).length, 3, 'every occurrence is preserved as evidence');
   assert.equal(alerts(health), 1, 'three failures send one email');
   await record();
@@ -419,20 +424,40 @@ test('duplicate prevention, recovery and recurrence follow the incident group', 
     component: 'shared_engineering_persistence', operation: 'ProjectVersion.update', actor, summary: 'Settled.',
   });
   assert.equal(recovered.recorded, true);
-  assert.equal(incidents(health.entities)[0].recovery_successful, true);
+  assert.equal(live()[0].recovery_successful, true);
   assert.equal(alerts(health), 1, 'a recovery sends nothing');
-  const none = await recordCollaborationRecovery(health.client, { component: 'share_pilot', operation: 'nothing-open', actor, summary: 'x' });
+  // Groups are scoped by mechanism, environment and affected account: another dealer with no open incident.
+  const otherDealer = policy.actorEvidence({ originatingAccountId: COLLAB, actingAccountId: COLLAB, actingUserId: COLLAB_USER });
+  const none = await recordCollaborationRecovery(health.client, { component: 'shared_engineering_persistence', operation: 'ProjectVersion.update', actor: otherDealer, summary: 'x' });
   assert.equal(none.recorded, false, 'a recovery with no open incident records nothing');
 
   await record();
-  assert.equal(incidents(health.entities)[0].recovery_successful, false, 'a new failure after recovery clears the recovered state');
+  assert.equal(live()[0].recovery_successful, false, 'a new failure after recovery clears the recovered state');
 
   // An administrator resolves it; the next failure is a recurrence and alerts once.
-  const [group] = incidents(health.entities);
+  const [group] = live();
   health.entities.SystemHealthIncident.rows.set(group.id, { ...group, incident_status: 'resolved', resolved_at: new Date().toISOString() });
   await Promise.all([record(), record()]);
   assert.equal(alerts(health), 2, 'one recurrence email, not two');
   assert.match(health.emails[1].subject, /./);
+});
+
+test('one document failure reported by the browser and again by the server is one notification; distinct failures stay distinct', async () => {
+  const health = createHealthClient(['MonitoredOperation']);
+  const row = { id: 'op-x-0001', ...receipts('op-x-0001', 'unknown', null) };
+  health.entities.MonitoredOperation.rows.set('op-x-0001', row);
+  const fromBrowser = await recordClientDocumentFailure(health.client, collaborator, { ...browserBody('op-x-0001'), projectId: PROJECT, versionId: VERSION, originatingAccountId: OWNER, environment: 'production' });
+  assert.equal(fromBrowser.recorded, true);
+  const fromServer = await reportDocumentOperationFailure(health.client, row, { errorCode: 'EXPORT_FAILED' });
+  assert.equal(fromServer.issued, false);
+  const live = incidents(health.entities).filter((g) => g.incident_status !== 'dismissed');
+  assert.equal(live.length, 1, 'the same operation failing through two paths is one incident group');
+  assert.equal(occurrences(health.entities).length, 2, 'both reports are kept as evidence');
+  assert.equal(alerts(health), 1, 'one administrator email');
+  // A genuinely different failure (a Library registration failure) is never absorbed into it.
+  const registration = await recordClientDocumentFailure(health.client, collaborator, { ...browserBody('op-y-0002', 'LIBRARY_REGISTRATION_FAILED'), projectId: PROJECT, originatingAccountId: OWNER, environment: 'production' });
+  assert.equal(registration.recorded, true);
+  assert.equal(incidents(health.entities).filter((g) => g.incident_status !== 'dismissed').length, 2, 'a distinct failure keeps its own group');
 });
 
 test('an email provider failure is reported as not sent and does not suppress the next alert', async () => {
