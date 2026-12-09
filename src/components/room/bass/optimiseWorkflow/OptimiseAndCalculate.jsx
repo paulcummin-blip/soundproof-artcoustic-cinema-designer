@@ -38,6 +38,12 @@ import { useSyncExternalStore } from "react";
 import { Sparkles, AlertCircle, Info, Loader2 } from "lucide-react";
 import { useSharedBassResults } from "../bassResultsStore";
 import { capturePublicationTrace } from "../publicationTraceStore";
+import { retryBassAuthorityPersistence, settleCompletedBassPersistence } from "../completedBassResultStore";
+import { readBassReconciliationStatus } from "../bassReconciliationStatus";
+import { readEngineeringPublishTrigger } from "@/components/engineering/engineeringPublishTrigger";
+import { PUBLICATION_ATTEMPT, readPublicationAttempt } from "@/components/engineering/publicationAcknowledgementStore";
+import { currentEngineeringPublication } from "@/components/engineering/currentEngineeringPublication";
+import { fetchDurablePublication } from "@/components/engineering/versionedEngineeringAuthority";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { getStage2State, subscribeStage2 } from "../stage2/stage2PlacementStore";
 import { getImproveBassV2State, useImproveBassV2State, requestCancel, resetImproveBassV2 } from "../improveBassV2/improveBassV2Store";
@@ -135,6 +141,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hasPublishedCurrentDesign = (shared) =>
   shared?.completedBassAuthority?.authorityStatus === "AUTHORITATIVE"
   && shared?.completedBassAuthority?.contract?.job?.resultFingerprint === shared?.cacheKey;
+
+async function waitForAppliedEngineeringPublication(projectId, versionId, fingerprint, stillCurrent) {
+  const deadline = Date.now() + 45000;
+  let requested = false;
+  while (stillCurrent() && Date.now() < deadline) {
+    const attempt = readPublicationAttempt(projectId, versionId);
+    const matches = attempt?.bassFingerprint === fingerprint && !!attempt.fingerprint;
+    if (matches && attempt.status === PUBLICATION_ATTEMPT.ACKNOWLEDGED) {
+      const saved = await fetchDurablePublication(projectId, versionId, { force: true, joinPending: true });
+      if (!stillCurrent()) return false;
+      if (currentEngineeringPublication(saved, {
+        projectId, versionId, engineeringFingerprint: attempt.fingerprint, bassFingerprint: fingerprint,
+      })) return true;
+      throw new Error("The published engineering record could not be verified against the applied bass result.");
+    }
+    if (requested && matches && attempt.status === PUBLICATION_ATTEMPT.FAILED) {
+      throw new Error(attempt.message || "Engineering publication could not be verified.");
+    }
+    const pending = matches && [PUBLICATION_ATTEMPT.QUEUED, PUBLICATION_ATTEMPT.PUBLISHING].includes(attempt.status);
+    if (!requested && !pending) {
+      const publish = readEngineeringPublishTrigger(projectId, versionId);
+      requested = publish?.({ passive: true, bassFingerprint: fingerprint }) === true;
+    }
+    await sleep(250);
+  }
+  if (!stillCurrent()) return false;
+  throw new Error("The saved tuning is retained. Its engineering publication has not been verified.");
+}
 
 // A preserved old contract is not completion. If the foreground job has ended
 // without publishing the current fingerprint, fail rather than wait forever.
@@ -1149,25 +1183,30 @@ export default function OptimiseAndCalculate({
           beforeLevels:resultLevels(baseline),changes:changedSettings(prepared.before,prepared),
         };
         const verifiedReceipt = await performElectronicUpdate(receipt);
-        calibrationApplied = true;
         const postApplyDesignFingerprint = sharedRef.current?.cacheKey || null;
         const postApplyResultFingerprint = sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
           || sharedRef.current?.completedBassAuthority?.currentFingerprint || null;
         if (verifiedReceipt?.status !== "verified" || verifiedReceipt.runId !== activeRun.runId
             || !postApplyDesignFingerprint || verifiedReceipt.resultFingerprint !== postApplyDesignFingerprint
-            || !postApplyResultFingerprint || !(persistedPlan || planRunEvidence)
+            || postApplyResultFingerprint !== postApplyDesignFingerprint || !(persistedPlan || planRunEvidence)
             || getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) {
           throw new Error("The verified electronic result no longer matches the current optimisation.");
         }
+        calibrationApplied = true;
+        runTerminalStatus = resolveCanonicalTerminalOutcome({ actionability: { actionable: true } });
+        trace.terminalOutcome = runTerminalStatus;
+        const savedResult = persistedPlan || planRunEvidence;
         const postApplyRecord = stampCompletion({
-          ...(persistedPlan || planRunEvidence),
+          ...savedResult,
+          terminalOutcome: null,
+          run: { ...savedResult.run, outcome: runTerminalStatus },
           savedAt: new Date().toISOString(),
           designFingerprint: postApplyDesignFingerprint,
           resultFingerprint: postApplyResultFingerprint,
           cacheKey: postApplyDesignFingerprint,
           decisionApplied: true,
           electronicApplyDecision: buildElectronicApplyDecision({
-            chosen, receipt: verifiedReceipt || receipt, baseline, runId: activeRun.runId,
+            chosen, receipt: verifiedReceipt, baseline, runId: activeRun.runId,
           }),
         }, { outcome: runTerminalStatus, electronicChangesApplied: true });
         saveTracedRecord(postApplyRecord);
@@ -1188,6 +1227,24 @@ export default function OptimiseAndCalculate({
           logRunHistory({ terminalStatus: failure.status, publicationStatus: "not_attempted" }).catch(() => null);
           return;
         }
+        phaseRef.current = "publishing";
+        setPublishing(projectId, versionId);
+        const stillApplied = () => phaseRef.current === "publishing"
+          && sharedRef.current?.cacheKey === postApplyResultFingerprint
+          && getLatestOptimiserRun(projectId, versionId)?.runId === activeRun.runId;
+        const settled = await settleCompletedBassPersistence(projectId, versionId);
+        if (!stillApplied()) return;
+        const savedBass = readBassReconciliationStatus(projectId, versionId);
+        if (settled === false && savedBass?.writeFailedFingerprint === postApplyResultFingerprint) {
+          throw new Error(savedBass.writeError || "The updated bass evidence could not be saved.");
+        }
+        if (savedBass?.verifiedFingerprint !== postApplyResultFingerprint) {
+          const saved = await retryBassAuthorityPersistence(projectId, versionId, postApplyResultFingerprint);
+          if (!stillApplied()) return;
+          if (!saved.persisted) throw new Error(saved.error || "The updated bass evidence could not be verified.");
+        }
+        const published = await waitForAppliedEngineeringPublication(projectId, versionId, postApplyResultFingerprint, stillApplied);
+        if (!published) return;
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const keys = new Set(receipt.changes.map(r => r.label.split(" · ").pop()));
         setComplete(projectId,versionId,{phase:keys.has("Phase"),delay:keys.has("Delay"),
@@ -1239,7 +1296,7 @@ export default function OptimiseAndCalculate({
         } else if (phase === "recalculating") {
           userMessage = "The optimisation completed, but the recalculated bass result could not be published. Retry the update.";
         } else if (phase === "publishing") {
-          userMessage = "The optimisation completed, but the updated bass result could not be published. Retry the update.";
+          userMessage = "The applied tuning is saved. The updated engineering evidence could not be verified. " + reason;
         } else {
           userMessage = "The optimisation completed, but a post-engine step could not complete. The saved plan is intact.";
         }
@@ -1379,6 +1436,30 @@ export default function OptimiseAndCalculate({
           "plan-save", completedPlanFailure(error).status);
         lastErrorPhaseRef.current = "plan-save";
       } finally { setRecoveryBusy(false); }
+      return;
+    }
+    if (phase === "publishing" && completed?.completion?.electronicChangesApplied === true
+      && completed.resultFingerprint === sharedRef.current?.cacheKey
+      && hasPublishedCurrentDesign(sharedRef.current)) {
+      if (recoveryBusy) return;
+      setRecoveryBusy(true);
+      phaseRef.current = "publishing";
+      setPublishing(projectId, versionId);
+      try {
+        const fingerprint = completed.resultFingerprint;
+        const published = await waitForAppliedEngineeringPublication(projectId, versionId, fingerprint, () =>
+          phaseRef.current === "publishing" && sharedRef.current?.cacheKey === fingerprint
+          && getOptimiserPlanAuthority(projectId, versionId)?.run?.runId === completed.run?.runId);
+        if (published) {
+          setRecoveryComplete(projectId, versionId, workflowState.error);
+          lastErrorPhaseRef.current = null;
+        }
+      } catch (error) {
+        setWorkflowError(projectId, versionId, error.message, "publishing");
+      } finally {
+        phaseRef.current = "idle";
+        setRecoveryBusy(false);
+      }
       return;
     }
     if (phase !== "recalculating" && phase !== "publishing") {
@@ -1653,9 +1734,14 @@ export default function OptimiseAndCalculate({
   }, [v2State, isBusy, isComplete]);
 
   useEffect(() => {
-    if (isError || isTimedOut) reportClientFailure({code:'ADI_OPTIMISATION_FAILED',operation:'adi-optimisation',
-      projectId,versionId,detail:workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.')});
-  }, [isError,isTimedOut,projectId,versionId,workflowState?.error]);
+    if (!isError && !isTimedOut) return;
+    const verificationUnavailable = workflowState?.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_VERIFICATION_UNAVAILABLE;
+    reportClientFailure({
+      code: verificationUnavailable ? 'ADI_PLAN_VERIFICATION_UNAVAILABLE' : 'ADI_OPTIMISATION_FAILED',
+      operation: verificationUnavailable ? 'adi-plan-verification' : 'adi-optimisation',
+      projectId, versionId, detail: workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.'),
+    });
+  }, [isError, isTimedOut, projectId, versionId, workflowState?.error, workflowState?.failureKind]);
 
   return (
     <div className="space-y-3">

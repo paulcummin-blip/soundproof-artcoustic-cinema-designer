@@ -73,6 +73,7 @@ export function recordPublicationAttempt(projectId, versionId, attempt) {
   const record = {
     status: attempt?.status || PUBLICATION_ATTEMPT.FAILED,
     fingerprint: attempt?.fingerprint || null,
+    bassFingerprint: attempt?.bassFingerprint || null,
     publishedAt: attempt?.publishedAt || null,
     missing: Array.isArray(attempt?.missing) ? attempt.missing : [],
     message: attempt?.message || null,

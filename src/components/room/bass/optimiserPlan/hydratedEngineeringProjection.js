@@ -81,8 +81,15 @@ export function hydratedEngineeringProjection(designState, shared) {
     }
     return out;
   };
+  const normalizedDesign = normalize(designState, ENGINEERING_DESIGN_KEYS);
+  if (normalizedDesign.spl_config && typeof normalizedDesign.spl_config === "object") {
+    // The receipt changes from verifying to verified after the settings have
+    // been calculated. It is evidence about the tuning, not a tuning input.
+    const { bassAdiReceipt: _receipt, ...engineeringSpl } = normalizedDesign.spl_config;
+    normalizedDesign.spl_config = engineeringSpl;
+  }
   return engineeringIdentity(
-    normalize(designState, ENGINEERING_DESIGN_KEYS),
+    normalizedDesign,
     normalize(shared, ENGINEERING_SHARED_KEYS),
   );
 }

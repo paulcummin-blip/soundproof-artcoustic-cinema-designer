@@ -38,6 +38,7 @@ export function classifyCause(errorCode, component = '') {
     DATA_REQUEST_FAILED:'An application data request returned an error; the operation and HTTP status are recorded.',
     PROJECT_LOAD_FAILED:'The project opening authority reported a failed restore stage.',
     BASS_CALCULATION_FAILED:'The bass calculation authority reported a failure or timeout.',
+    ADI_PLAN_VERIFICATION_UNAVAILABLE: 'The saved design could not be verified for the retained ADI result. This alert does not establish a failed calculation or write.',
     REPORT_SAVED_EVIDENCE_REJECTED: 'The report readiness gate rejected saved engineering evidence after loading completed. The recorded fingerprints identify the disagreement; its underlying cause requires investigation.',
     REPORT_EVIDENCE_READ_FAILED: 'Saved engineering evidence could not be read or restored for the report.',
     DRAFT_REJECTED: 'The proposal writer produced a draft that failed the validation contract. The violation codes are recorded in the diagnostic summary.',
