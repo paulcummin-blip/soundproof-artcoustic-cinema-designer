@@ -404,7 +404,8 @@ export function useEngineeringPublicationEffect({
                 if (cancelled) return null;
                 const design = version?.design_state;
                 const plan = design?.optimiser_plan;
-                const receipt = design?.splConfig?.bassAdiReceipt;
+                const storedSpl = design?.spl_config || design?.splConfig;
+                const receipt = storedSpl?.bassAdiReceipt;
                 const control = getEditingControlState();
                 const mayWrite = !isSharedProject(projectId) || (control.status === 'editing'
                   && control.projectId === String(projectId) && control.expiresAt > Date.now());
@@ -414,7 +415,7 @@ export function useEngineeringPublicationEffect({
                   && plan?.completion?.electronicChangesApplied === true
                   && plan.resultFingerprint === bassFingerprint
                   && isVerifiedCompletion(plan, { projectId, versionId, currentDesignFingerprint: bassFingerprint })
-                  && settingsEqual({ instances: design.subwooferInstances, crossover: design.splConfig.crossover }, receipt.after)) {
+                  && settingsEqual({ instances: design.subwooferInstances, crossover: storedSpl.crossover }, receipt.after)) {
                   const repaired = await retryBassAuthorityPersistence(projectId, versionId, bassFingerprint);
                   if (cancelled) return null;
                   if (!repaired.persisted) {
