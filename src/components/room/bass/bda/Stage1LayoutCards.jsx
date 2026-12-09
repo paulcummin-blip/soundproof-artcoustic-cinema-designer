@@ -33,6 +33,7 @@ import {
 } from "@/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
+import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
@@ -110,10 +111,15 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition }
           strokeWidth={radius*0.32}><title>Reference seating position (RSP)</title></circle>
       )}
       {(option?.coordinates || []).map((coord, index) => {
-        const x = Number(coord?.x);
-        const y = Number(coord?.y);
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-        return <circle key={index} cx={x} cy={y} r={radius} fill="#213428" />;
+        // Representative SUB3-12 footprint (display only): same dimensions and
+        // wall orientation as System Designer Plan View, held inside the room.
+        const footprint = stage1CabinetFootprint(coord, roomDims);
+        if (!footprint) return null;
+        return (
+          <rect key={index} data-stage1-cabinet-footprint={footprint.wall || "free"}
+            x={footprint.x} y={footprint.y} width={footprint.width} height={footprint.height}
+            rx={0} ry={0} fill="#213428" />
+        );
       })}
     </svg>
   );
