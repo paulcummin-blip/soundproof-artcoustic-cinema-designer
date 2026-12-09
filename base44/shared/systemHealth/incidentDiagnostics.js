@@ -38,7 +38,6 @@ export function classifyCause(errorCode, component = '') {
     DATA_REQUEST_FAILED:'An application data request returned an error; the operation and HTTP status are recorded.',
     PROJECT_LOAD_FAILED:'The project opening authority reported a failed restore stage.',
     BASS_CALCULATION_FAILED:'The bass calculation authority reported a failure or timeout.',
-    ADI_PLAN_VERIFICATION_UNAVAILABLE: 'The saved design could not be verified for the retained ADI result. This alert does not establish a failed calculation or write.',
     REPORT_SAVED_EVIDENCE_REJECTED: 'The report readiness gate rejected saved engineering evidence after loading completed. The recorded fingerprints identify the disagreement; its underlying cause requires investigation.',
     REPORT_EVIDENCE_READ_FAILED: 'Saved engineering evidence could not be read or restored for the report.',
     DRAFT_REJECTED: 'The proposal writer produced a draft that failed the validation contract. The violation codes are recorded in the diagnostic summary.',
@@ -49,12 +48,6 @@ export function classifyCause(errorCode, component = '') {
     READINESS_GATE_FAILED: 'The readiness gate blocked generation because the Project Report is stale or missing.',
     COMPARISON_EVIDENCE_MISSING: 'Comparison evidence could not be built for all selected versions.',
     COMPARISON_TABLE_EMPTY: 'The comparison table could not be built from the available evidence.',
-    REPORT_CAPTURE_TIMEOUT: 'The report PDF capture reached its time limit before upload.',
-    REPORT_CAPTURE_FAILED: 'The report PDF could not be captured page-for-page.',
-    REPORT_ASSEMBLY_FAILED: 'The report pages could not be assembled into a valid PDF.',
-    REPORT_UPLOAD_FAILED: 'The report PDF upload or upload receipt could not be confirmed.',
-    REPORT_VERIFICATION_FAILED: 'The stored report PDF could not be verified.',
-    REPORT_RECORD_FAILED: 'The Project Library report record could not be verified.',
     STORAGE_FAILED: 'The report PDF could not be stored to the issued-document library.',
     PRINT_PREPARATION_FAILED: 'Print preparation failed before the print dialogue could open.',
     EXPORT_FAILED: 'The report export failed during preparation.',
@@ -117,7 +110,7 @@ export function determineUserImpact(errorCode, component = '') {
   }
 
   // Retryable failures: the user can retry the operation.
-  if (['DRAFT_REJECTED', 'SECTION_MAPPING_FAILED', 'PROVIDER_FAILED', 'REPORT_CAPTURE_TIMEOUT', 'REPORT_CAPTURE_FAILED', 'REPORT_ASSEMBLY_FAILED', 'STORAGE_FAILED', 'PRINT_PREPARATION_FAILED', 'EXPORT_FAILED'].includes(code)) {
+  if (['DRAFT_REJECTED', 'SECTION_MAPPING_FAILED', 'PROVIDER_FAILED', 'STORAGE_FAILED', 'PRINT_PREPARATION_FAILED', 'EXPORT_FAILED'].includes(code)) {
     return { user_blocked: false, workaround_available: true };
   }
 

@@ -84,8 +84,7 @@ export function diagnoseSave(evidence, error, completed) {
   else if (e.rejected) failureClass = 'write_failed';
   else failureClass = 'outcome_unverified';
 
-  const preflightUnavailable = failureClass === 'not_attempted' && reason === 'verification_unavailable';
-  const outcome = failureClass && !preflightUnavailable ? OUTCOME_FOR_CLASS[failureClass] : 'cancelled';
+  const outcome = failureClass ? OUTCOME_FOR_CLASS[failureClass] : 'cancelled';
   return { ...base, outcome, failureClass, reason, reconciliation };
 }
 

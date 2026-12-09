@@ -19,7 +19,6 @@ export const CLIENT_FAILURES = Object.freeze({
  DESIGN_SAVE_UNRESOLVED: 'A measured design save has an uncertain persistence outcome.',
  BASS_CALCULATION_FAILED: 'The bass calculation failed or timed out.',
  ADI_OPTIMISATION_FAILED: 'The ADI optimisation failed or timed out.',
- ADI_PLAN_VERIFICATION_UNAVAILABLE: 'The ADI result was retained while the saved design identity could not be verified.',
  REPORT_SAVED_EVIDENCE_REJECTED: 'A report rejected previously saved engineering evidence.',
  REPORT_EVIDENCE_READ_FAILED: 'Saved report evidence could not be read.',
 });

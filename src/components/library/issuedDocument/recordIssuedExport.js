@@ -160,9 +160,7 @@ function normalizeFilename(filename) {
 async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry = null, captureMode = 'batched' }) {
   // A caller may resolve its source identity (versions, fingerprints, source
   // state at export) asynchronously — in the background, never on the click.
-  const resolved = typeof identity.resolveSource === 'function'
-    ? (await boundedExportRead(identity.resolveSource, 'Report identity')) || {}
-    : {};
+  const resolved = typeof identity.resolveSource === 'function' ? (await identity.resolveSource()) || {} : {};
   const issued = { ...identity, ...resolved };
   const filename = normalizeFilename(identity.filename);
 
@@ -197,13 +195,13 @@ async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry
   // or internal project legitimately has none: that is reported as "none" and
   // the record is stored without the field — an account is never invented, and
   // the authenticated user's id is never substituted for one.
-  issued.accountId = await boundedExportRead(() => resolveIssuedDocumentAccountId({
+  issued.accountId = await resolveIssuedDocumentAccountId({
     projectId: issued.projectId,
     accountId: issued.accountId,
     readProject: isSharedProject(issued.projectId)
       ? async () => (await readSharedDocumentDesign(issued.projectId, issued.versionId)).project
       : readProjectOwnership,
-  }), 'Report account');
+  });
 
   let captured;
   try {
@@ -371,9 +369,7 @@ async function storeIssuedDocumentOnce({ identity, snapshot, onProgress }) {
   });
 
   updatePendingExport(pendingKey, { compositionHtml: snapshot?.nodeHtml });
-  const capture = () => captureIssuedDocument({ identity, snapshot, onProgress, telemetry, captureMode: 'batched' });
-  const { issued, filename, blob, pageCount, captureDiagnostics, rendering, previewStatus } =
-    await (snapshot?.bodyClass === 'client-report-printing' ? capture() : boundedExportRead(capture, 'Report capture', 130000));
+  const { issued, filename, blob, pageCount, captureDiagnostics, rendering, previewStatus } = await boundedExportRead(() => captureIssuedDocument({ identity, snapshot, onProgress, telemetry, captureMode: 'batched' }), 'Report capture', 130000);
   updatePendingExport(pendingKey, { issued, filename, blob, pageCount, captureDiagnostics, rendering, previewStatus });
 
   // THE PDF IS VERIFIED BEFORE IT IS STORED — and only the PDF. A document exists

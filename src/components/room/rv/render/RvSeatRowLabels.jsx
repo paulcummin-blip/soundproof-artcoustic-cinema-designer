@@ -42,16 +42,17 @@ export default function RvSeatRowLabels({
             {/* Row distance label (ROOM_DIMS overlay only) */}
             {_overlays?.ROOM_DIMS && exportMode !== 'dimensions' && rowDistanceLabelSeatIds.has(seat.id) && (
               <g>
-                <text
-                  x={seatX + 22}
-                  y={seatY}
-                  textAnchor="start"
-                  fontSize={16}
-                  fill="#6B8A8F"
+                {/* Thin monochrome arrow, vertically centred on the 12px label text
+                    (x-height centre sits ~4px above the baseline) and coloured to match it. */}
+                <path
+                  d={`M${seatX + 35} ${seatY + 1} V${seatY - 9} M${seatX + 32} ${seatY - 6} L${seatX + 35} ${seatY - 9} L${seatX + 38} ${seatY - 6}`}
+                  fill="none"
+                  stroke="#1B1A1A"
+                  strokeWidth={1.25}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                   pointerEvents="none"
-                >
-                  ⬆
-                </text>
+                />
                 <text
                   x={seatX + 44}
                   y={seatY}
@@ -61,7 +62,7 @@ export default function RvSeatRowLabels({
                   fill="#1B1A1A"
                   pointerEvents="none"
                 >
-                  {yM.toFixed(2)}m
+                  {yM.toFixed(2)} m
                 </text>
               </g>
             )}

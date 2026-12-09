@@ -39,7 +39,7 @@ import { useOptimiserPlanAuthority, getOptimiserPlanAuthority, setOptimiserPlanA
 import { serializeOptimiserPlan, acknowledgeOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
 import { sameCompletedPlan, planSaveDeadline, joinDesignAutosave } from "@/components/room/bass/optimiserPlan/completedPlanSave.js";
 import { engineeringIdentity, sharedFromSignature, checkPlanDesignCompatibility } from "@/components/room/bass/optimiserPlan/planDesignCompatibility.js";
-import { observePlanBinding, bindPersistedPlan, readBoundPlanIdentity, selectOutgoingPlan } from "@/components/room/bass/optimiserPlan/planBinding.js";
+import { observePlanBinding, bindPersistedPlan, planMatchesIdentity, selectOutgoingPlan } from "@/components/room/bass/optimiserPlan/planBinding.js";
 import { hydratedEngineeringProjection } from "@/components/room/bass/optimiserPlan/hydratedEngineeringProjection.js";
 import { OPTIMISER_FAILURE_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { resolveLandedPlanRecovery } from "@/components/room/bass/optimiserPlan/resolveLandedPlanRecovery.js";
@@ -1313,7 +1313,7 @@ appState, // Pass appState directly for setters
       if (getSaveMode(projectId) !== "server") {
         try { await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId); }
         catch (error) {
-          if (error?.code === DESIGN_CONFLICT) throw error;
+          if (!saveCompletedPlan || error?.code === DESIGN_CONFLICT) throw error;
           throw verificationError("The saved design could not be verified.", error);
         }
       }
@@ -1411,7 +1411,6 @@ appState, // Pass appState directly for setters
             } else if (recovery.reason === "shared_proof_unavailable") {
               throw persistenceError(OUTCOME.ADMISSION_DENIED, "The landed plan could not be verified against the server. Editing control or the saved shared design could not be confirmed; the plan was retained.");
             } else if (compatibility.ok !== true) {
-              if (compatibility.verificationUnavailable) throw verificationError(compatibility.reason);
               throw persistenceError(OUTCOME.ADMISSION_DENIED, compatibility.reason);
             } else if (recovery.reason === "editing_not_authorised") {
               throw persistenceError(OUTCOME.ADMISSION_DENIED, getSaveBlockedMessage(projectId) || "Editing control is not available.");
@@ -1473,16 +1472,13 @@ appState, // Pass appState directly for setters
           const liveIdentity = liveEngineeringIdentity();
           const verdict = checkPlanDesignCompatibility({
             // The run's own validated identity, never one captured at Save time.
-            startedWith: readBoundPlanIdentity(bucket, plan),
+            startedWith: planMatchesIdentity(bucket, plan, liveIdentity) ? liveIdentity : null,
             live: liveIdentity,
             stored: bucket.dirty
               ? hydratedEngineeringProjection(row.design_state, sharedFromSignature(bucket.lastSavedSharedSig))
               : liveIdentity,
           });
-          if (!verdict.ok) {
-            if (verdict.verificationUnavailable) throw verificationError(verdict.reason);
-            throw persistenceError(OUTCOME.ADMISSION_DENIED, verdict.reason);
-          }
+          if (!verdict.ok) throw persistenceError(OUTCOME.ADMISSION_DENIED, verdict.reason);
           // Merge only the plan into the freshly read version; geometry,
           // electronics and historical engineering publications are untouched.
           const planState = {...row.design_state, optimiser_plan:plan};

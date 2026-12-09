@@ -41,10 +41,7 @@ import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite } from "@/comp
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { PUBLICATION_CONTRACT_VERSION, buildFrozenReportProject } from '../../../../shared/engineeringPublicationContract.js';
-import { useCompletedBassAuthority, isAuthoritativeBassContract, retryBassAuthorityPersistence, settleCompletedBassPersistence } from '@/components/room/bass/completedBassResultStore';
-import { findSavedContractForFingerprint, parseTargetCacheBank } from '@/components/room/bass/bassIdentityReconciliation';
-import { isVerifiedCompletion } from '@/components/room/bass/optimiserPlan/adiCompletion';
-import { settingsEqual } from '@/components/room/bass/optimiseWorkflow/electronicApplication';
+import { useCompletedBassAuthority, isAuthoritativeBassContract, settleCompletedBassPersistence } from '@/components/room/bass/completedBassResultStore';
 import { readBassReconciliationStatus } from '@/components/room/bass/bassReconciliationStatus';
 import { readProjectAnalysisCacheRecord, readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
@@ -268,7 +265,7 @@ export function useEngineeringPublicationEffect({
     }
 
     recordPublicationAttempt(projectId, versionId, {
-      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint, bassFingerprint,
+      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,
       message: 'Waiting for assessment to settle before publishing.', gates: preflight.gates,
       publisherRegistered: true,
     });
@@ -314,7 +311,7 @@ export function useEngineeringPublicationEffect({
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
-            fingerprint: engineeringFingerprint, bassFingerprint,
+            fingerprint: engineeringFingerprint,
             publishedAt: saved?.version?.published_at || null,
             gates: preflight.gates,
             assessmentComplete: preflight.assessmentComplete,
@@ -379,7 +376,6 @@ export function useEngineeringPublicationEffect({
             throw new Error(bass?.writeError || 'The current bass evidence could not be verified.');
           }
         }
-        let unverifiedBassRecord;
         const publishAfterCache = async () => {
           if (cancelled) return null;
           if (bassFingerprint) {
@@ -393,8 +389,7 @@ export function useEngineeringPublicationEffect({
             }
             if (record?.current_fingerprint !== bassFingerprint
               || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
-              unverifiedBassRecord = record;
-              return null;
+              throw new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.');
             }
             bassVerified = true;
           }
@@ -424,7 +419,7 @@ export function useEngineeringPublicationEffect({
           const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.PUBLISHING,
-            fingerprint: engineeringFingerprint, bassFingerprint,
+            fingerprint: engineeringFingerprint,
             publisherRegistered: true,
           });
           publicationRequestSent = true;
@@ -463,51 +458,7 @@ export function useEngineeringPublicationEffect({
         };
         // The P14 target-bank writer and the completed-result writer share
         // this lock. Hold it through readback and publication admission.
-        const cacheLockKey = bassCacheKey(projectId, versionId);
-        let response = await withBassCacheWriteLock(cacheLockKey, publishAfterCache);
-        if (!cancelled && unverifiedBassRecord !== undefined) {
-          const record = unverifiedBassRecord;
-          // Repair outside the publication lock: the bass writer acquires the
-          // same lock. Publication then reacquires it and verifies storage.
-          // The target bank may retain an applied ADI result that never
-          // became the current saved bass authority.
-          const cached = findSavedContractForFingerprint({
-            completedByFingerprint: record?.completed_by_fingerprint,
-            bankTargets: parseTargetCacheBank(record?.target_cache).targets,
-            fingerprint: bassFingerprint,
-          }).contract;
-          if (isAuthoritativeBassContract(cached)) {
-            const version = await readProjectVersionRecord(versionId, { force: true });
-            if (cancelled) return;
-            const design = version?.design_state;
-            const plan = design?.optimiser_plan;
-            const storedSpl = design?.spl_config || design?.splConfig;
-            const receipt = storedSpl?.bassAdiReceipt;
-            const control = getEditingControlState();
-            const mayWrite = !isSharedProject(projectId) || (control.status === 'editing'
-              && control.projectId === String(projectId) && control.expiresAt > Date.now());
-            if (mayWrite && version?.id === versionId && version.project_id === projectId
-              && receipt?.status === 'verified' && receipt.projectId === projectId && receipt.versionId === versionId
-              && receipt.resultFingerprint === bassFingerprint && receipt.runId === plan?.run?.runId
-              && plan?.completion?.electronicChangesApplied === true
-              && plan.resultFingerprint === bassFingerprint
-              && isVerifiedCompletion(plan, { projectId, versionId, currentDesignFingerprint: bassFingerprint })
-              && settingsEqual({ instances: design.subwooferInstances, crossover: storedSpl.crossover }, receipt.after)) {
-              const repaired = await retryBassAuthorityPersistence(projectId, versionId, bassFingerprint);
-              if (cancelled) return;
-              if (!repaired.persisted) {
-                failureKind = readBassReconciliationStatus(projectId, versionId)?.persistenceOutcome || OUTCOME.VERIFICATION_UNAVAILABLE;
-                throw new Error(repaired.error);
-              }
-              unverifiedBassRecord = undefined;
-              response = await withBassCacheWriteLock(cacheLockKey, publishAfterCache);
-              if (cancelled) return;
-            }
-          }
-          if (!cancelled && unverifiedBassRecord !== undefined) {
-            throw new Error('The saved bass record does not match the current applied assessment.');
-          }
-        }
+        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);
         // The effect may have been superseded while the backend call was in
         // flight. Do NOT process the response — a newer effect run owns the
         // current attempt state. The guarded recorder would block a stale
@@ -532,7 +483,7 @@ export function useEngineeringPublicationEffect({
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
-            fingerprint: engineeringFingerprint, bassFingerprint,
+            fingerprint: engineeringFingerprint,
             publishedAt: body?.version?.published_at || null,
             httpStatus: response?.status || 200,
             gates: preflight.gates,
@@ -542,7 +493,7 @@ export function useEngineeringPublicationEffect({
         } else {
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.FAILED,
-            fingerprint: engineeringFingerprint, bassFingerprint,
+            fingerprint: engineeringFingerprint,
             publicationOnly: bassVerified,
             failureKind: body?.error ? classifyPersistenceWrite({ response: response || { data: body } }) : OUTCOME.OUTCOME_UNVERIFIED,
             publicationRequestSent,
@@ -560,7 +511,7 @@ export function useEngineeringPublicationEffect({
         // and a lost acknowledgement do not establish a publication failure.
         recordPublicationAttemptGuarded(projectId, versionId, {
           status: PUBLICATION_ATTEMPT.FAILED,
-          fingerprint: engineeringFingerprint, bassFingerprint,
+          fingerprint: engineeringFingerprint,
           publicationOnly: bassVerified,
           failureKind: publicationRequestSent ? classifyPersistenceWrite(err) : failureKind,
           publicationRequestSent,
@@ -600,7 +551,6 @@ export function useEngineeringPublicationEffect({
   // it asks the gate, and never counts as a reason to publish. Every other call
   // (a click, Retry save, the legacy-P17 migration) is an explicit request.
   const publish = useCallback((request) => {
-    if (request?.bassFingerprint && (request.bassFingerprint !== bassFingerprint || !preflight.ready)) return false;
     // The same preflight as auto-publication: a manual click must explain a
     // refused assessment immediately, never bypass it or silently do nothing.
     if (!preflight.ready) {
@@ -613,7 +563,7 @@ export function useEngineeringPublicationEffect({
       return;
     }
     recordPublicationAttempt(projectId, versionId, {
-      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint, bassFingerprint,
+      status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,
       message: 'Publishing the current assessment.', gates: preflight.gates,
       assessmentComplete: preflight.assessmentComplete,
     });
@@ -623,8 +573,7 @@ export function useEngineeringPublicationEffect({
     if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
-    return true;
-  }, [projectId, versionId, engineeringFingerprint, bassFingerprint, preflightKey]);
+  }, [projectId, versionId, engineeringFingerprint, preflightKey]);
 
   // ── LEGACY P17 AUTO-REFRESH (Room Designer open boundary) ────────────────
   // A saved publication from before the coverage-window P17 method stores a

@@ -1,0 +1,77 @@
+// Focused regression for the targeted Stage 1 placement-coverage additions.
+// Run: node src/test/_p7-run.mjs test/stage1-added-coverage.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { generateAddedCoverageCandidates } from '@/components/room/bass/stage1/stage1AddedCoverage';
+import { generateStage1Candidates } from '@/components/room/bass/stage1/stage1CandidateGenerator';
+import { buildPhysicalArrangementFingerprint as fp } from '@/components/room/bass/stage1/stage1PhysicalArrangementFingerprint';
+import { prepareStage1Context, evaluateCandidate } from '@/components/room/bass/stage1/stage1CandidateEvaluation';
+import { runStage1SearchForQuantity } from '@/components/room/bass/stage1/stage1PlacementEngine';
+import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
+
+const DIXON = { widthM: 5.6, lengthM: 6.69, heightM: 2.7 };
+const existing = (q) => generateStage1Candidates(q).candidates;
+
+test('one source: sparse rear-wall sweep, none duplicating the existing search', () => {
+  const added = generateAddedCoverageCandidates(1, existing(1));
+  assert.ok(added.length > 0);
+  for (const c of added) {
+    assert.equal(c.sources.length, 1);
+    assert.equal(c.sources[0].yNorm, 1, 'rear wall');
+  }
+  const have = new Set(existing(1).map(fp));
+  assert.ok(added.every((c) => !have.has(fp(c))));
+});
+
+test('two sources: asymmetric front/rear pairs only, no physical duplicates', () => {
+  const added = generateAddedCoverageCandidates(2, existing(2));
+  assert.ok(added.length > 0);
+  for (const c of added) {
+    assert.deepEqual(c.sources.map((s) => s.yNorm).sort(), [0, 1], 'one front, one rear');
+  }
+  const prints = added.map(fp);
+  assert.equal(new Set(prints).size, prints.length);
+});
+
+test('four sources: all four on ONE wall, front and rear, not independent front/rear pairs', () => {
+  const rows = generateAddedCoverageCandidates(4, existing(4));
+  assert.ok(rows.some((c) => c.sources.every((s) => s.yNorm === 0)), 'front wall row');
+  assert.ok(rows.some((c) => c.sources.every((s) => s.yNorm === 1)), 'rear wall row');
+  for (const c of rows) {
+    assert.equal(c.sources.length, 4);
+    assert.equal(new Set(c.sources.map((s) => s.yNorm)).size, 1, 'one wall only');
+  }
+});
+
+test('representative-cabinet fit removes arrangements no cabinet can occupy (Dixon)', () => {
+  const unfiltered = generateAddedCoverageCandidates(4, existing(4));
+  const fitted = generateAddedCoverageCandidates(4, existing(4), DIXON);
+  assert.ok(fitted.length < unfiltered.length);
+  const ids = new Set(fitted.map((c) => c.id));
+  // 0.05 / 0.45 puts two 0.6 m cabinets 0.04 m into each other and through the side wall.
+  assert.ok(!ids.has('FOUR_SINGLE_WALL_ROW:0.05_0|0.95_0|0.45_0|0.55_0'));
+  assert.ok(ids.has('FOUR_SINGLE_WALL_ROW:0.15_0|0.85_0|0.35_0|0.65_0'));
+});
+
+test('three sources receive no added coverage', () => {
+  assert.deepEqual(generateAddedCoverageCandidates(3, []), []);
+});
+
+test('engine: unique arrangement count excludes duplicates and passes; added arm keeps the baseline pool', async () => {
+  const seats = [1, 2, 3].map((n) => ({ id: `s${n}`, x: 1.4 * n, y: 5, z: 1.2, earHeightM: 1.2, priority: 'primary', rowNumber: 1 }));
+  const rsp = { x: 2.8, y: 3.608, z: 1.2 };
+  const physicsOptions = DEFAULT_BEST_SUB_LAYOUT_PHYSICS;
+  const ctx = prepareStage1Context({ roomDims: DIXON, rspPosition: rsp, seatingPositions: seats, physicsOptions });
+  const pool = { evaluate: async (c, o) => evaluateCandidate(c, ctx, o) };
+  const args = { roomDims: DIXON, rspPosition: rsp, seatingPositions: seats, physicsOptions, quantity: 1, generationId: null, pool };
+  const base = await runStage1SearchForQuantity({ ...args, includeAddedCoverage: false });
+  const next = await runStage1SearchForQuantity({ ...args, includeAddedCoverage: true });
+  assert.equal(base.addedCoverageCandidateCount, 0);
+  assert.ok(next.addedCoverageCandidateCount > 0);
+  assert.ok(base.uniqueArrangementCount <= base.candidateCount);
+  assert.ok(next.uniqueArrangementCount <= next.candidateCount);
+  assert.ok(next.uniqueArrangementCount > base.uniqueArrangementCount);
+  // The baseline refinement pool is kept whole: refinement never shrinks.
+  assert.ok(next.refinementCandidateCount >= base.refinementCandidateCount);
+});

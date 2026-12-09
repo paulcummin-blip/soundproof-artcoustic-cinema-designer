@@ -43,7 +43,6 @@ import {
   PUBLICATION_DOCUMENT,
 } from "@/components/report/projectReport/storeProjectReportPublication";
 import { ensureReportRegistration } from './reportOperationRegistration';
-import { reportExportFailure } from './reportExportFailure';
 import { base44 } from "@/api/base44Client";
 
 // Version metadata is optional — only present when the project has a saved
@@ -147,11 +146,11 @@ export function useClientReportPdfExport({
   // the backend watchdog. Null when no export is in flight.
   const operationIdRef = useRef(null);
   const registrationRef = useRef(null);
-  const reportOperation = useCallback((action, payload = {}, operationId = operationIdRef.current) => {
-    if (!operationId) return;
+  const reportOperation = useCallback((action, payload = {}) => {
+    if (!operationIdRef.current) return;
     base44.functions.invoke('manageMonitoredOperation', {
       action,
-      operation_id: operationId,
+      operation_id: operationIdRef.current,
       ...payload,
     }).catch(() => {});
   }, []);
@@ -217,9 +216,7 @@ export function useClientReportPdfExport({
     if (!registrationRef.current || registrationRef.current.key !== registrationKey || registrationRef.current.confirmed) {
       registrationRef.current = { key: registrationKey, operationId: crypto.randomUUID() };
     }
-    const operationId = registrationRef.current.operationId;
-    operationIdRef.current = operationId;
-    lastMonitorProgress.current = { stage: null, at: 0 };
+    operationIdRef.current = registrationRef.current.operationId;
     lastExportRef.current = null;
 
     const title = buildProjectReportTitle(
@@ -330,7 +327,7 @@ export function useClientReportPdfExport({
       exportTimingsRef.current?.mark('storage_result', outcome.complete ? 'complete' : outcome.storagePending ? 'storage_pending' : 'incomplete');
       if (outcome.complete) {
         setPublication({ status: "complete", failed: [] });
-        reportOperation('complete', {}, operationId);
+        reportOperation('complete');
       } else if (outcome.storagePending) {
         // A typed pending outcome (upload or record acknowledgement still
         // pending) is recoverable, not a terminal failure. The same receipt is
@@ -339,18 +336,15 @@ export function useClientReportPdfExport({
         // success through the existing complete action.
         setPublication({ status: "storage_pending", failed: outcome.pending });
         setError(null);
-        reportOperation('progress', { stage: 'storage_pending' }, operationId);
+        reportOperation('progress', { stage: 'storage_pending' });
       } else if (outcome.failed.length > 0) {
         setPublication({ status: "incomplete", failed: outcome.failed });
         setError(outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.');
-        const failure = outcome.failed.find(item => item.key === PUBLICATION_DOCUMENT.PROJECT_REPORT)?.failure
-          || reportExportFailure(outcome.failed.every(item => item.key === PUBLICATION_DOCUMENT.SPEAKER_DESIGN) ? 'speaker_design' : 'readiness');
-        lastExportRef.current.failure = failure;
-        reportOperation('fail', failure, operationId);
+        reportOperation('fail', { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Document storage incomplete.' });
       } else {
         setPublication({ status: "incomplete", failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: 'The Technical Report was not stored.' }] });
         setError('The Technical Report was not stored. Retry storage.');
-        reportOperation('fail', reportExportFailure('readiness'), operationId);
+        reportOperation('fail', { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Technical Report not stored.' });
       }
     };
 
@@ -446,6 +440,7 @@ export function useClientReportPdfExport({
       window.print();
     } catch (err) {
       setError("PDF preparation failed. Please try again.");
+      reportOperation('fail', { error_code: 'PRINT_PREPARATION_FAILED', diagnostic_summary: 'Print preparation failed.' });
       closeReportPrintWindow(printWindowRef.current);
       printWindowRef.current = null;
       exportTimingsRef.current?.mark('print_error', 'Print preparation failed');
@@ -478,44 +473,22 @@ export function useClientReportPdfExport({
     setExporting(true);
     operationIdRef.current = last.reportIdentity?.uploadOperationId || operationIdRef.current;
     exportTimingsRef.current = createExportTimings();
-    const retryRegistration = documentKey === PUBLICATION_DOCUMENT.PROJECT_REPORT && last.failure?.before_upload;
-    lastMonitorProgress.current = { stage: null, at: 0 };
+    reportOperation('progress', { stage: 'reconcile' });
     setPublication((prev) => ({
       ...prev,
       status: "storing",
       failed: prev.failed.filter((entry) => entry.key !== documentKey),
     }));
     setError(null);
-    let stage = 'reconcile';
-    let result;
-    try {
-      if (retryRegistration) {
-        // A capture failure never prepared an upload. Keep that terminal
-        // attempt intact and give a new capture its own registered operation.
-        last.retryRegistration ??= { operationId: crypto.randomUUID() };
-        const { projectId, versionId } = last.reportIdentity;
-        progressStoreRef.current.set({ stage: 'registration', message: 'Confirming report storage registration…' });
-        await ensureReportRegistration({ attempt: last.retryRegistration,
-          invoke: body => base44.functions.invoke('manageMonitoredOperation', { ...body, ...documentEditingFields(projectId) }),
-          projectId, versionId,
-        });
-        operationIdRef.current = last.retryRegistration.operationId;
-        last.reportIdentity = { ...last.reportIdentity, uploadOperationId: operationIdRef.current };
-        last.retryRegistration = null;
-        last.failure = null;
-      }
-      result = await retryPublicationDocument({
-        key: documentKey,
-        reportIdentity: last.reportIdentity,
-        reportSnapshot: last.reportSnapshot,
-        speakerDesignParams: last.speakerDesignParams,
-        onProgress: progress => { stage = progress.stage; updateProgress(progress); },
-      });
-    } catch (error) {
-      result = { ok: false, error: error?.message || 'Storage recovery failed. Retry storage.' };
-    }
+    const result = await retryPublicationDocument({
+      key: documentKey,
+      reportIdentity: last.reportIdentity,
+      reportSnapshot: last.reportSnapshot,
+      speakerDesignParams: last.speakerDesignParams,
+      onProgress: updateProgress,
+    }).catch(error => ({ ok: false, error: error?.message || 'Storage recovery failed. Retry storage.' }));
     if (result.ok) {
-      if (!publication.failed.some(entry => entry.key !== documentKey)) reportOperation('complete');
+      reportOperation('complete');
       // Re-evaluate the remaining failures: if none remain, the publication is
       // complete; otherwise the incomplete state persists for the other document.
       setPublication((prev) => {
@@ -540,12 +513,7 @@ export function useClientReportPdfExport({
       }));
     } else {
       setError(result.error || 'Report recovery failed. Retry the incomplete document.');
-      // A registration with an unknown outcome retains its ID for reconciliation.
-      if (!last.retryRegistration) {
-        const failure = result.failure || reportExportFailure(documentKey === PUBLICATION_DOCUMENT.SPEAKER_DESIGN ? 'speaker_design' : stage);
-        if (documentKey === PUBLICATION_DOCUMENT.PROJECT_REPORT) last.failure = failure;
-        reportOperation('fail', failure);
-      }
+      reportOperation('fail', { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.' });
       setPublication((prev) => ({
         status: "incomplete",
         failed: prev.failed.some((entry) => entry.key === documentKey)
@@ -557,7 +525,7 @@ export function useClientReportPdfExport({
     }
     exportTimingsRef.current?.report();
     cleanup();
-  }, [cleanup, publication.failed, reportOperation, updateProgress]);
+  }, [cleanup, reportOperation, updateProgress]);
 
   return { exporting, error, progressStore: progressStoreRef.current, handleExport, publication, retryMissing, PUBLICATION_DOCUMENT };
 }

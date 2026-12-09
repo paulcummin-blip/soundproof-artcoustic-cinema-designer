@@ -69,7 +69,7 @@ export function sharedFromSignature(signature) {
  */
 export function checkPlanDesignCompatibility({ startedWith, live, stored }) {
   if (!startedWith || !live || !stored) {
-    return { ok: false, verificationUnavailable: true, reason: "The design identity could not be verified. The ADI result has been retained." };
+    return { ok: false, reason: "The design identity could not be verified. The ADI result has been retained." };
   }
   if (live !== startedWith) {
     return { ok: false, reason: "The design changed after this ADI result was calculated. The result has been retained and was not attached to the changed design." };

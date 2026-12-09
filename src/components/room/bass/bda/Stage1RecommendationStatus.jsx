@@ -1,21 +1,21 @@
 // Stage1RecommendationStatus.jsx
-// ADI-03: recommendation verdict for one Stage 1 card. Provisional Artcoustic
-// recommendation criteria, model-independent; never presented as RP22 grades.
-// ADI-03B: a concise one-line reason built from the card's own qualification
-// values. The common criteria text is shown once beneath all cards.
-// Tiers: Recommended (every arrangement that qualifies; none is ranked above
-// another), Best Available (highest acoustic rank when the criteria are NOT
-// met), Less Suitable and Unable to Assess. Subwoofer quantity never influences
-// a tier.
+// ADI-03: recommendation status for one Stage 1 card: a single quiet label.
+// The label is one of four descriptive states derived from the existing
+// evidence (stage1PresentationState): Recommended, Recommended for primary
+// seating, Further optimisation required, Unable to assess. They describe the
+// evidence; they are not RP22 grades and change no qualification. Provisional
+// Artcoustic criteria, model-independent. The reasons and ranking text live in
+// the shared detailed analysis, and the comparison table shows the figures.
+// Subwoofer quantity never influences a state.
 
 import React from "react";
-import { buildVerdictSummary, buildRankingText } from "./stage1QualificationDisplay";
+import { presentationStateOfRecommendation, PRESENTATION_LABEL } from "./stage1PresentationState";
 
-const TIER_STYLES = {
-  recommended: { label: "Recommended", cls: "bg-[#3F6B4F] text-white" },
-  best_available: { label: "Best Available", cls: "bg-[#8A5A14] text-white" },
-  less_suitable: { label: "Less Suitable", cls: "bg-[#6B6459] text-white" },
-  unable: { label: "Unable to Assess", cls: "bg-[#B7791F] text-white" },
+const STATE_CLASS = {
+  recommended: "text-[#3F6B52]",
+  primary: "text-[#3F6B52]",
+  optimise: "text-[#8C6D2F]",
+  unable: "text-[#8C6D2F]",
 };
 
 function tierOf(recommendation) {
@@ -27,17 +27,15 @@ function tierOf(recommendation) {
 
 export default function Stage1RecommendationStatus({ recommendation }) {
   if (!recommendation) return null;
-  const tier = tierOf(recommendation);
-  const style = TIER_STYLES[tier] || TIER_STYLES.unable;
-  const summary = buildVerdictSummary(recommendation);
-  const ranking = buildRankingText(recommendation);
+  const state = presentationStateOfRecommendation(recommendation);
   return (
-    <div className="mt-1.5 min-h-[58px]" data-recommendation-status={recommendation.status} data-recommendation-tier={tier}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.cls}`}>{style.label}</span>
-      </div>
-      {summary && <p className="mt-1 text-[10px] leading-snug text-[#4A230F]">{summary}</p>}
-      {ranking && <p className="mt-0.5 text-[10px] leading-snug text-[#213428]" data-stage1-ranking-text="true">{ranking}</p>}
+    <div
+      className="mt-1 min-h-[20px] text-[12px] font-medium"
+      data-recommendation-status={recommendation.status}
+      data-recommendation-tier={tierOf(recommendation)}
+      data-recommendation-state={state}
+    >
+      <span className={STATE_CLASS[state]}>{PRESENTATION_LABEL[state]}</span>
     </div>
   );
 }

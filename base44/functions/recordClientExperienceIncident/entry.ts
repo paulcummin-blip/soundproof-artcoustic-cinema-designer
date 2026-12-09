@@ -3,6 +3,7 @@ import { authIncidentAccount, safeAuthCorrelation } from '../../shared/systemHea
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.54';
 import {loadOwnedProject, loadOwnedProjectVersion} from '../../shared/publishedEngineeringRead.js';
 import {recordSystemIncident} from '../../shared/systemHealth/incidentRecorder.js';
+import {clientFailureSeverity} from '../../shared/systemHealth/operationMonitor.js';
 import {CLIENT_FAILURES, safeDiagnostic, safeRoute} from '../../shared/systemHealth/clientIncidentPolicy.js';
 
 export default async function(req) {
@@ -26,7 +27,7 @@ export default async function(req) {
     versionId ||= owned.project.active_version_id || null;
    } catch(error) {
     if(error.code==='FORBIDDEN') {
-     const collaborativeAccount = ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED', 'ADI_OPTIMISATION_FAILED', 'ADI_PLAN_VERIFICATION_UNAVAILABLE'].includes(code)
+     const collaborativeAccount = ['SUBWOOFER_LAYOUT_APPLICATION_FAILED', 'DESIGN_SAVE_FAILED', 'DESIGN_SAVE_UNRESOLVED', 'ADI_OPTIMISATION_FAILED'].includes(code)
       ? await collaborativeTelemetryAccount(base44.asServiceRole.entities,user,projectId,versionId) : null;
      if(!collaborativeAccount) return Response.json({error:'FORBIDDEN'},{status:403});
      accountId=collaborativeAccount;
@@ -45,14 +46,13 @@ export default async function(req) {
   }
   const route=safeRoute(body.page_path);
   const operation=String(body.operation||'application').replace(/[^a-zA-Z0-9_.:-]/g,'').slice(0,100)||'application';
-  const navigationTimeout=code==='DATA_REQUEST_STALLED' && operation==='function:resolveDealerAccountNavigation';
   const detail=safeDiagnostic(body.error_detail);
   const stack=safeDiagnostic(body.component_stack,1800);
   const testRunId=user.role==='admin' && /^ux-test-[a-zA-Z0-9-]{5,80}$/.test(String(body.test_run_id||'')) ? body.test_run_id : null;
   const httpStatus=Number(body.http_status)||null;
   const result=await recordSystemIncident(base44,{
-   runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':'high',
-   operation_id:authenticationFailure||navigationTimeout?safeAuthCorrelation(body.correlation_id):null,
+   runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':clientFailureSeverity(operation,code),
+   operation_id:authenticationFailure?safeAuthCorrelation(body.correlation_id):null,
    account_id:accountId,project_id:projectId,version_id:versionId,page_path:route,
    error_detail:detail,component_stack:stack,http_status:httpStatus,
    test_run_id:testRunId,diagnostic_summary:(testRunId?'CONTROLLED TEST — '+operation+'. ':'')+CLIENT_FAILURES[code]+(authenticationFailure?' Authenticated user: '+user.id+'.':''), grouping_scope:[route,operation,authenticationFailure?user.id:'',testRunId||''].join('::'),

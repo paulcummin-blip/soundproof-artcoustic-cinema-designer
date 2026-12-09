@@ -63,6 +63,7 @@ import { useEducationNewContent } from "@/components/education/useEducationNewCo
 import InstallSoundProofDialog from "@/components/install/InstallSoundProofDialog";
 import ShareNotificationSettings from "@/components/account/ShareNotificationSettings";
 import { isPilotRecipient } from "@/components/state/sharedProjectStore";
+import { requestDealerNavigationUrl } from "@/components/projects/dealerNavigationRequest";
 
 
 // Content-driven sidebar width for the Live RP22 Performance Summary panel.
@@ -380,35 +381,19 @@ export default function Layout({ children, currentPageName }) {
   // Dealer navigation is resolved server-side from the authenticated user's
   // authoritative Sound Proof account. Central Admin never requests or sees it.
   React.useEffect(() => {
-    let cancelled = false;
-
     if (!user || isAdmin || !canUseCommercial) {
       setDealerAccountUrl(null);
-      return () => {
-        cancelled = true;
-      };
+      return undefined;
     }
 
-    (async () => {
-      try {
-        const response = await base44.functions.invoke('resolveDealerAccountNavigation', {});
-        const data = response?.data || {};
-        if (!cancelled) {
-          setDealerAccountUrl(
-            data.eligible === true && typeof data.url === 'string'
-              ? data.url
-              : null,
-          );
-        }
-      } catch {
-        // Optional navigation fails closed: ambiguity or backend failure hides it.
-        if (!cancelled) setDealerAccountUrl(null);
-      }
-    })();
+    // Bounded, cancellable lookup. A cancelled or superseded lookup never touches state, and the
+    // link fails closed (hidden) on timeout or failure.
+    const controller = new AbortController();
+    requestDealerNavigationUrl({ signal: controller.signal }).then((result) => {
+      if (result.status !== 'cancelled' && !controller.signal.aborted) setDealerAccountUrl(result.url);
+    });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [user?.id, isAdmin, canUseCommercial]);
 
   return (

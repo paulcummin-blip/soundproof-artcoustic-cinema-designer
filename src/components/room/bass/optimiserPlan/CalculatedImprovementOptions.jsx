@@ -8,6 +8,7 @@
 
 import React from "react";
 import { deviationText, levelText } from "./optimiserWholeNumberDb.js";
+import { buildCalculatedImprovementPursuit } from "./calculatedImprovementPursuit.js";
 import { formatP19P20DeltaText } from "@/components/utils/rp22/resolveRp22DesignValue";
 
 function line(label, before, after, gainDb) {
@@ -43,6 +44,12 @@ function Option({ option }) {
           : `${option.qualification?.seatsBeyondLimit?.length || 0} seat(s) would still be beyond the provisional seat limit.`}
       </div>
       <div className="text-[#8B7F76]">{option.notRecommendedReason}</div>
+      <div className="mt-0.5 text-[#3E4349]" data-calculated-improvement-pursuit="true">
+        <span className="font-semibold">To pursue it manually:</span>
+        <ul className="ml-4 list-disc text-[#625143]">
+          {buildCalculatedImprovementPursuit(option).map((step) => <li key={step}>{step}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }

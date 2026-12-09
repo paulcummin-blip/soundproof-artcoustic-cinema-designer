@@ -697,7 +697,7 @@ export function retryCompletedBassAuthority(projectId, versionId) {
  *
  * @returns {Promise<{ persisted: boolean, fingerprint: string|null, error: string|null }>}
  */
-export async function retryBassAuthorityPersistence(projectId, versionId, expectedFingerprint = null) {
+export async function retryBassAuthorityPersistence(projectId, versionId) {
   const key = projectKey(projectId, versionId);
   const authority = memoryByProject.get(key);
   const contract = authority?.contract || null;
@@ -708,9 +708,6 @@ export async function retryBassAuthorityPersistence(projectId, versionId, expect
       fingerprint,
       error: "No completed bass result is held for this version, so there is nothing to save.",
     };
-  }
-  if (expectedFingerprint && fingerprint !== expectedFingerprint) {
-    return { persisted: false, fingerprint, error: "The current bass result changed before it could be saved." };
   }
   // The retry is in flight: clear the previous refusal so the report shows the
   // save being attempted again rather than a stale failure.

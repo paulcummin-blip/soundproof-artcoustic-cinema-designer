@@ -25,31 +25,22 @@ export function waitForCapturePaint(win, maxWaitMs = 250) {
  * Bound capture, before any upload starts. An expired capture can never return
  * bytes to the storage caller, even if its renderer completes later.
  */
-export async function withCaptureDeadline(operation, timeoutMs = 120000, { idleMs } = {}) {
+export async function withCaptureDeadline(operation, timeoutMs = 120000) {
   const controller = new AbortController();
-  let deadline;
-  let idle;
-  let expire;
-  const timedOut = new Promise((_, reject) => {
-    expire = () => {
-      const error = new Error('PDF capture timed out before upload. Retry the document generation.');
-      error.captureDiagnostics = { operation: 'capture_timeout' };
-      controller.abort(error);
-      reject(error);
-    };
-    deadline = setTimeout(expire, timeoutMs);
-  });
-  const markProgress = () => {
-    controller.signal.throwIfAborted();
-    if (!idleMs) return;
-    clearTimeout(idle);
-    idle = setTimeout(expire, idleMs);
-  };
-  markProgress();
+  let timer;
   try {
-    return await Promise.race([Promise.resolve().then(() => operation(controller.signal, markProgress)), timedOut]);
+    return await Promise.race([
+      Promise.resolve().then(() => operation(controller.signal)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error('PDF capture timed out before upload. Retry the document generation.');
+          error.captureDiagnostics = { operation: 'capture_timeout' };
+          controller.abort(error);
+          reject(error);
+        }, timeoutMs);
+      }),
+    ]);
   } finally {
-    clearTimeout(deadline);
-    clearTimeout(idle);
+    clearTimeout(timer);
   }
 }

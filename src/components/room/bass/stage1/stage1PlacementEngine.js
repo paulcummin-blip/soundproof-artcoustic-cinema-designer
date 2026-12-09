@@ -19,8 +19,10 @@ import {
   STAGE1_REFINEMENT_POINTS_PER_OCTAVE,
   STAGE1_REFINEMENT_POOL_SIZE,
   STAGE1_REFINEMENT_SIDE_WALL_SUB_CAP,
+  STAGE1_REFINEMENT_ADDED_SLOTS,
 } from "./stage1Constants";
 import { generateStage1Candidates, generateFineCandidates } from "./stage1CandidateGenerator";
+import { generateAddedCoverageCandidates } from "./stage1AddedCoverage";
 import { verifiedFinalist, finalistKey } from "./stage1FinalistEvidence";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { compareScreeningResults } from "./stage1Screening";
@@ -29,7 +31,7 @@ import { isThreeSubFamily, threeSubFamilyBestParam } from "./stage1ThreeSubFamil
 import { validateAProhibition } from "./stage1GeometryValidator";
 import { runBoundedConfirmations } from "../improveBassV2/runBoundedConfirmations.js";
 import { isWallReferencePoint, COORDINATE_SPACE } from "../stage2/installableWallCentreAuthority";
-import { dedupeByPhysicalArrangement } from "./stage1PhysicalArrangementFingerprint";
+import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 
 const round = (v, d = 3) => Number(Number(v || 0).toFixed(d));
@@ -212,6 +214,9 @@ export async function runStage1SearchForQuantity({
   generationId,
   pool,
   stage1Concurrency = STAGE1_CONCURRENCY,
+  // Added placement coverage is part of the search. The switch exists so tests and
+  // measurements can run the existing search alone for comparison.
+  includeAddedCoverage = true,
 }) {
   const started = performance.now();
   const W = Number(roomDims.widthM);
@@ -221,7 +226,16 @@ export async function runStage1SearchForQuantity({
   const runFn = makeEvaluationRunFn(pool);
 
   // ── Coarse search ───────────────────────────────────────────────────
-  const { candidates: coarseCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
+  const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
+  // Added coverage is screened in the same coarse phase, ranked by the same
+  // comparator, and competes on the same evidence as every existing candidate.
+  const addedCandidates = includeAddedCoverage
+    ? generateAddedCoverageCandidates(quantity, existingCandidates, roomDims)
+    : [];
+  for (const added of addedCandidates) {
+    familyCoverage[added.familyId] = (familyCoverage[added.familyId] || 0) + 1;
+  }
+  const coarseCandidates = [...existingCandidates, ...addedCandidates];
 
   // Guard: if already cancelled before the coarse phase launches, do not
   // enter the bounded runner (it would never launch a job and never settle).
@@ -278,6 +292,14 @@ export async function runStage1SearchForQuantity({
 
   if (isAborted()) return null;
 
+  // The arrangements the existing search generates (coarse + fine). Everything the
+  // existing search would have shortlisted and refined is identified by these.
+  const existingFingerprints = new Set(
+    [...existingCandidates, ...fineJobs].map(buildPhysicalArrangementFingerprint),
+  );
+  const isExistingArrangement = (candidate) =>
+    existingFingerprints.has(buildPhysicalArrangementFingerprint(candidate));
+
   const fineRun = await runBoundedConfirmations({
     jobs: fineJobs,
     maxConcurrency: stage1Concurrency,
@@ -329,7 +351,19 @@ export async function runStage1SearchForQuantity({
   // displayed metrics describe the SAME response (no routine 96 PPO path).
   // The mode bank is resolution-independent, so the shared preparedModes is
   // reused; only the frequency axis changes.
-  const refinementPool = selectRefinementPool(wallOnly);
+  // The refinement pool the existing search selects is kept WHOLE, so added
+  // candidates can never crowd out an arrangement the existing search already
+  // validated. Added candidates that rank inside the combined top pool take a few
+  // extra slots (bounded), competing on the same ranking as everything else.
+  const existingRefinementPool = selectRefinementPool(wallOnly.filter(isExistingArrangement));
+  let refinementPool = existingRefinementPool;
+  if (addedCandidates.length > 0) {
+    const kept = new Set(existingRefinementPool.map(buildPhysicalArrangementFingerprint));
+    const extra = selectRefinementPool(wallOnly)
+      .filter((c) => !kept.has(buildPhysicalArrangementFingerprint(c)))
+      .slice(0, STAGE1_REFINEMENT_ADDED_SLOTS);
+    refinementPool = [...existingRefinementPool, ...extra];
+  }
   let refinementResults = [];
   let refinementStats = null;
   if (refinementPool.length > 0 && !isAborted()) {
@@ -364,7 +398,27 @@ export async function runStage1SearchForQuantity({
   refinedSet.sort(compareScreeningResults);
 
   // ── Select finalists with diversity (from the refined set) ─────────
+  const fingerprint = computeStage1Fingerprint({roomDims, rspPosition, seatingPositions, physicsOptions});
   const finalists = selectFinalists(refinedSet, quantity);
+
+  // ── Retain validated qualifying finalists of the existing search ───────
+  // Added candidates compete for the finalist list on the same ranking. An
+  // arrangement the existing search would have shortlisted, that practically
+  // qualifies on its own verified evidence, is never dropped from the list by
+  // that competition (the list may then exceed the usual count by those retained).
+  if (addedCandidates.length > 0) {
+    const listed = new Set(finalists.map(buildPhysicalArrangementFingerprint));
+    for (const existing of selectFinalists(refinedSet.filter(isExistingArrangement), quantity)) {
+      const key = buildPhysicalArrangementFingerprint(existing);
+      if (listed.has(key)) continue;
+      const validated = isFrontRearArrangement(existing)
+        && verifiedFinalist(existing, quantity, fingerprint, seatingPositions)
+        && selectQualifiedCandidate([existing], (f) => finalistKey(f, quantity, fingerprint)).target;
+      if (!validated) continue;
+      finalists.push(existing);
+      listed.add(key);
+    }
+  }
 
   // ── A-prohibition validation on finalists ──────────────────────────
   let aProhibitionPass = true;
@@ -415,7 +469,6 @@ export async function runStage1SearchForQuantity({
   const compactFinalists = finalists.map(compact);
   // Keep the downstream optimisation shortlist intact. The recommendation
   // separately records the best practical candidate from completed refinements.
-  const fingerprint = computeStage1Fingerprint({roomDims, rspPosition, seatingPositions, physicsOptions});
   const practical = refinementResults.filter(f => isFrontRearArrangement(f) &&
     verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareScreeningResults);
   // ADI-03: the first practical candidate that QUALIFIES is recommended; a
@@ -435,6 +488,11 @@ export async function runStage1SearchForQuantity({
     quantity,
     status: "complete",
     candidateCount: deduped.length,
+    // Unique PHYSICAL arrangements evaluated (permutation-invariant coordinates;
+    // different family names for the same cabinet centres count once). This is the
+    // figure shown to the dealer; `candidateCount` counts family-named candidates.
+    uniqueArrangementCount: physicallyDistinct.length,
+    addedCoverageCandidateCount: addedCandidates.length,
     coarseCandidateCount: coarseResults.length,
     fineCandidateCount: fineResults.length,
     refinementCandidateCount: refinementResults.length,
