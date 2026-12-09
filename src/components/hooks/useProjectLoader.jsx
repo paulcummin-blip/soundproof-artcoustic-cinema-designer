@@ -70,7 +70,6 @@ appState, // Pass appState directly for setters
   setScreen, setSeatingPositions, setRoomElements, setOverlays, setDolbyConfig,
   setDolbyPreset, // Added to update the local state in RoomDesignerWithState
   setSpeakerSystem, // From useSpeakerSystemStore, passed down
-  initWithDefaultsAndRules, // From useSpeakerSystemStore, passed down
   placedSpeakers, // Now taken from the prop
   sevenBedLayoutType, // This is now passed in
   setSevenBedLayoutType,
@@ -137,6 +136,7 @@ appState, // Pass appState directly for setters
   // status "loaded" with matching projectId + loadGenerationId before any
   // save (autosave or manual) is permitted.
   const loadGenerationRef = useRef(0);
+  const loadAttemptRef = useRef(0);
   const hydrationAuthorityRef = useRef(null);
   // Structural counts snapshot from the hydrated DB record, used by the
   // destructive-save tripwire to detect accidental hydration wipes.
@@ -362,6 +362,15 @@ appState, // Pass appState directly for setters
       appState?.setProjectHydrationReady?.(false);
     }
     const loadGeneration = loadGenerationRef.current;
+    const loadAttempt = ++loadAttemptRef.current;
+    const loadIsCurrent = () => !signal?.aborted
+      && loadGeneration === loadGenerationRef.current
+      && loadAttempt === loadAttemptRef.current;
+    const assertLoadCurrent = () => {
+      if (!loadIsCurrent()) {
+        throw new DOMException("The design selection changed during refresh.", "AbortError");
+      }
+    };
     const beginLocalHydration = () => {
       hydrationAuthorityRef.current = createAuthority(id, loadGeneration);
       commercialAuthorityRef.current = createCommercialAuthority({
@@ -382,6 +391,7 @@ appState, // Pass appState directly for setters
     try {
       // AbortController signal is not directly supported by the SDK, but the operation is fast.
       const project = await readProjectRecord(id, { forceSharedRefresh: forceRefresh });
+      assertLoadCurrent();
 
       if (project) {
       let p = project;
@@ -400,17 +410,20 @@ appState, // Pass appState directly for setters
         if (!p?.active_version_id && !isSharedProject(id)) {
           failingOperation = "migrateProjectVersions";
           const migRes = await base44.functions.invoke('migrateProjectVersions', { project_id: id });
+          assertLoadCurrent();
           if (migRes?.data?.version_id) {
             if (migRes.data.migrated === true) createdMigrationVersionId = migRes.data.version_id;
             invalidateProjectRead(id);
             failingOperation = "readProjectRecord";
             const reloaded = await readProjectRecord(id);
+            assertLoadCurrent();
             if (reloaded) p = reloaded;
           }
         }
         if (p?.active_version_id) {
           failingOperation = "readProjectVersionRecord";
           const version = await readProjectVersionRecord(p.active_version_id);
+          assertLoadCurrent();
           if (!version || version.id !== p.active_version_id || version.project_id !== id) {
             throw new Error("The selected design version could not be loaded for this project. Retry opening it.");
           }
@@ -421,9 +434,6 @@ appState, // Pass appState directly for setters
         }
       }
 
-      if (signal?.aborted || loadGeneration !== loadGenerationRef.current) {
-        throw new DOMException("The design selection changed during refresh.", "AbortError");
-      }
       const loadedSaveBaseline = createSaveBaseline(p, loadedSaveVersion);
       const currentCanonical = getProjectHydration();
       const previousBaseline = saveBaselineRef.current || currentCanonical.identity?.saveBaseline;
@@ -671,8 +681,11 @@ appState, // Pass appState directly for setters
 
       // Abort is fine – usually navigating away or changing project.
       // Do NOT enable saving on abort — the new project will set its own authority.
-      if (err?.name === "AbortError") {
-        if (beforeEditing) throw err;
+      if (err?.name === "AbortError" || !loadIsCurrent()) {
+        if (beforeEditing) {
+          assertLoadCurrent();
+          throw err;
+        }
         return;
       }
 
@@ -718,7 +731,6 @@ appState, // Pass appState directly for setters
   }, []);
 
   const isHydratingRef = useRef(false); // Initialize with false
-  const lastBootTargetRef = useRef("");
   const autosaveProjectIdRef = useRef(null); // tracks which project the autosave timers belong to
   const isMountedRef = useRef(true);
   // Long-lived timers must dispatch the current committed save callback.
@@ -1202,26 +1214,22 @@ appState, // Pass appState directly for setters
     optimiserPlanAuthority]
   );
 
-  // Boot logic: run when hydrated or target changes – either load a project or initialise defaults
+  // Start and cancel loads by project identity. Room state and the loader
+  // callback can change while that same project's version read is pending.
+  const bootLoadRef = useRef(loadProject);
   useEffect(() => {
-    // CRITICAL: Wait for AppStateProvider to finish autosave restore before applying defaults
-    if (!appState?.isHydrated) return;
+    bootLoadRef.current = loadProject;
+  }, [loadProject]);
 
-    const effectiveProjectId = activeProjectId || projectIdState || null;
-
-    // Derive current boot target key
-    const currentTargetKey = "project:" + effectiveProjectId;
-
-    // Already booted for this exact target? Do nothing.
-    if (lastBootTargetRef.current === currentTargetKey) return;
-
-    // A valid project is always present (the page shell redirects to Projects
-    // when none exists), so there is no scratch/local-draft boot path here.
+  const bootProjectId = activeProjectId || projectIdState || null;
+  const bootReady = appState?.isHydrated;
+  const setProjectHydrationReady = appState?.setProjectHydrationReady;
+  useEffect(() => {
+    if (!bootReady || !bootProjectId) return;
 
     const controller = new AbortController();
 
     try {
-      lastBootTargetRef.current = currentTargetKey;
       // Project switch: increment load generation to invalidate any in-flight
       // saves from the previous project. Cancel pending autosave timers and
       // clear the hydration authority so no database write can occur until
@@ -1240,23 +1248,15 @@ appState, // Pass appState directly for setters
         if (prevRefs?.intervalId) { clearInterval(prevRefs.intervalId); prevRefs.intervalId = null; }
         if (prevRefs?.debounceId) { clearTimeout(prevRefs.debounceId); prevRefs.debounceId = null; }
       }
-      appState?.setProjectHydrationReady?.(false);
-      setProjectIdState(effectiveProjectId);
-      loadProject(controller.signal, effectiveProjectId);
+      setProjectHydrationReady?.(false);
+      setProjectIdState(bootProjectId);
+      void bootLoadRef.current(controller.signal, bootProjectId);
     } catch (e) {
       if (globalThis.__B44_LOGS) console.error("[RoomDesigner] boot init error:", e);
     }
 
     return () => controller.abort();
-  }, [
-  appState?.isHydrated,
-  activeProjectId,
-  projectIdState,
-  appState?.roomDims,
-  initWithDefaultsAndRules,
-  loadProject,
-  setProjectIdState]
-  );
+  }, [bootReady, bootProjectId, setProjectHydrationReady]);
 
 
   const electronicSaveLiveRef = useRef(null);

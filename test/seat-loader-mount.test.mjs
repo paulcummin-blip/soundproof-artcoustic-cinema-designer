@@ -34,10 +34,13 @@ const { act } = await import('react-test-renderer');
 // Import the ACTUAL hook and the hydration store.
 const { useProjectLoader } = await import('@/components/hooks/useProjectLoader');
 const hydrationStore = await import('@/components/state/projectHydrationStore');
+const { base44 } = await import('@/api/base44Client');
+const { useSeatingRebuild } = await import('@/components/hooks/useSeatingRebuild');
+const { INSTANCE_STATUS } = await import('@/components/utils/subwooferInstanceCompatibility');
 
 // ─── Helpers ───────────────────────────────────────────────────────────
 const noop = () => {};
-const stub = new Proxy({}, { get: () => noop });
+const invokeFixture = base44.functions.invoke;
 
 function makeSeats(n) {
   // Minimal valid seating positions: each seat is an object with an id.
@@ -67,9 +70,12 @@ function makeProjectRecord({ id, name, seatingPositions, activeVersionId }) {
   };
 }
 
-function makeVersionRecord({ id, seatingPositions }) {
+function makeVersionRecord({ id, seatingPositions, projectId = 'proj-mount-test' }) {
   return {
     id,
+    project_id: projectId,
+    account_id: 'acct-1',
+    updated_date: '2026-12-09T11:03:00Z',
     version_number: 1,
     version_name: 'Current Design',
     design_state: {
@@ -86,19 +92,36 @@ function makeVersionRecord({ id, seatingPositions }) {
 // Build the full props surface useProjectLoader expects, with real React
 // state for the three fields we observe: seatingPositions, activeVersionId,
 // projectHydrationReady. Everything else is a no-op stub.
-function useTestAppState(initialSeating) {
+function useTestAppState(initialSeating, preHydrate) {
   const [seatingPositions, setSeatingPositions] = React.useState(initialSeating || []);
   const [activeVersionId, setActiveVersionId] = React.useState(null);
-  const [projectHydrationReady, setProjectHydrationReady] = React.useState(false);
+  const [projectHydrationReady, setProjectHydrationReady] = React.useState(preHydrate);
+  const [roomDims, setRoomDims] = React.useState({ widthM: 4.5, lengthM: 6, heightM: 2.4 });
+  const [seatsPerRowByRow, setSeatsPerRowByRow] = React.useState([3]);
+  const [rowCentersM, setRowCentersM] = React.useState([]);
+  const [screen, setScreen] = React.useState({
+    visibleWidthInches: 100, aspectRatio: '16:9', screenPlaneY_m: 0.2,
+  });
 
   const appState = {
     isHydrated: true,
     activeVersionId,
     setActiveVersionId,
-    projectHydrationReady,
+    isProjectHydrationReady: projectHydrationReady,
     setProjectHydrationReady,
-    roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
-    setRoomDims: noop,
+    roomDims,
+    setRoomDims,
+    screen,
+    seatingPositions,
+    setSeatingPositions,
+    rowCentersM,
+    setRowCentersM,
+    mlpY_m: 3,
+    rspMode: 'auto_from_screen',
+    subwooferInstancesStatus: INSTANCE_STATUS.VALID,
+    subwooferInstances: [],
+    seatsPerRowByRow,
+    setSeatsPerRowByRow,
     frontSubsCfg: {},
     rearSubsCfg: {},
     setSeatingRows: noop,
@@ -125,20 +148,19 @@ function useTestAppState(initialSeating) {
     projectIdFromUrl: 'proj-mount-test',
     dolbyPreset: '5.1',
     dimensions: appState.roomDims,
-    screen: {},
+    screen,
     seatingPositions,
     roomElements: [],
     overlays: {},
     frozenTabs: {},
     setDimensions: noop,
-    setScreen: noop,
+    setScreen,
     setSeatingPositions,
     setRoomElements: noop,
     setOverlays: noop,
     setDolbyConfig: noop,
     setDolbyPreset: noop,
     setSpeakerSystem: noop,
-    initWithDefaultsAndRules: noop,
     placedSpeakers: [],
     sevenBedLayoutType: 'rears',
     setSevenBedLayoutType: noop,
@@ -170,8 +192,8 @@ function useTestAppState(initialSeating) {
     setUseRearGlobal: noop,
     rowSpacingM: 1.8,
     setRowSpacingM: noop,
-    seatsPerRowByRow: [3],
-    setSeatsPerRowByRow: noop,
+    seatsPerRowByRow,
+    setSeatsPerRowByRow,
     freeMoveLcr: false,
     setFreeMoveLcr: noop,
     globalSurroundModel: null,
@@ -182,7 +204,7 @@ function useTestAppState(initialSeating) {
     isProjectMode: true,
   };
 
-  return { appState, props, getSeating: () => seatingPositions, getActiveVersionId: () => activeVersionId, getReady: () => projectHydrationReady, setSeatingPositions };
+  return { appState, props, getSeating: () => seatingPositions, getActiveVersionId: () => activeVersionId, getReady: () => projectHydrationReady, setRoomDims, setSeatingPositions };
 }
 
 // ─── Test harness ──────────────────────────────────────────────────────
@@ -208,6 +230,11 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
   readCacheMock.resetSharedProjectReadsForTest();
   projectEntityMock.projectUpdates.length = 0;
   hydrationStore.resetProjectHydration();
+  base44.functions.invoke = async (name, payload) => {
+    if (name !== 'migrateProjectVersions') return invokeFixture(name, payload);
+    return { data: { migrated: true, version_id: versionRecord.id } };
+  };
+  const callsExpectedToReadLegacy = !projectRecord?.active_version_id;
 
   // For project-switch scenarios, point window.location at the new project.
   const activeProjectIdForBoot = switchToProject || 'proj-mount-test';
@@ -228,6 +255,7 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
       clientName: null,
       projectReference: null,
       activeVersionId: projectRecord?.active_version_id || null,
+      saveBaseline: { project: projectRecord, version: projectRecord?.active_version_id ? versionRecord : null },
     });
   }
 
@@ -238,7 +266,7 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
   // Render the test component that mounts useProjectLoader.
   await act(async () => {
     function TestComponent() {
-      const ts = useTestAppState(makeSeats(3)); // start with 3 seats from DB
+      const ts = useTestAppState(makeSeats(3), preHydrate);
       testState = ts;
       loaderApi = useProjectLoader(ts.appState, ts.props);
       return React.createElement('div', null, 'mount');
@@ -258,6 +286,10 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
     && canonicalAtBoot.design === 'loaded'
     && !canonicalAtBoot.error;
   console.log(`  [boundary] wasAlreadyHydrated=${wasAlreadyHydratedAtBoot} (canonical: projectId=${canonicalAtBoot.projectId}, design=${canonicalAtBoot.design})`);
+
+  // Room Designer can normalise room state while the version read is pending.
+  // That render must not abort the only load for the same project.
+  act(() => testState.setRoomDims(dims => ({ ...dims })));
 
   // Simulate a user seat-count change BEFORE the read resolves.
   if (editBeforeResolve) {
@@ -283,13 +315,17 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
   // Resolve ALL pending project reads (boot + reload if forceRefresh).
   const resolveAt = Date.now();
   await act(async () => {
+    let initialRead = true;
     while (readCacheMock.countPendingProjectReads() > 0) {
-      readCacheMock.resolveFirstPendingProjectRecord(projectRecord);
+      readCacheMock.resolveFirstPendingProjectRecord(callsExpectedToReadLegacy && !initialRead
+        ? { ...projectRecord, active_version_id: versionRecord.id }
+        : projectRecord);
+      initialRead = false;
       // Allow the hook to process and potentially fire a version read.
       await new Promise((r) => setTimeout(r, 10));
     }
     // If the project has an active_version_id, resolve any version reads.
-    while (projectRecord?.active_version_id && readCacheMock.countPendingVersionReads() > 0) {
+    while (readCacheMock.countPendingVersionReads() > 0) {
       readCacheMock.resolveFirstPendingVersionRecord(versionRecord);
       await new Promise((r) => setTimeout(r, 10));
     }
@@ -303,6 +339,9 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
   console.log(`  [boundary] post-settle canonical: projectId=${canonicalAfter.projectId}, design=${canonicalAfter.design}`);
 
   // Read the final seating positions from the actual React state.
+  assert(name + ': design reaches loaded', loaderApi.loadState.phase === 'loaded', loaderApi.loadState.phase);
+  assert(name + ': project hydration readiness is restored', testState.getReady() === true);
+  assert(name + ': authoritative version is installed', testState.getActiveVersionId() === versionRecord.id);
   const finalSeats = testState.getSeating();
   console.log(`  final seats: ${finalSeats.length}`);
 
@@ -330,6 +369,7 @@ async function runScenario({ name, preHydrate, projectRecord, versionRecord, edi
   act(() => {
     renderer.unmount();
   });
+  base44.functions.invoke = invokeFixture;
 }
 
 // ─── Run all scenarios ─────────────────────────────────────────────────
@@ -385,7 +425,7 @@ await runScenario({
   name: '5. No active_version_id first-creation (pre-hydrated, edit 3→4)',
   preHydrate: true,
   projectRecord: makeProjectRecord({ id: PROJECT_ID, activeVersionId: null, seatingPositions: makeSeats(3) }),
-  versionRecord: null,
+  versionRecord: makeVersionRecord({ id: VERSION_ID, seatingPositions: makeSeats(3) }),
   editBeforeResolve: makeSeats(4),
   expectedSeats: 4,
   expectClobber: false,
@@ -396,7 +436,7 @@ await runScenario({
   name: '6. No active_version_id first-creation (NOT pre-hydrated, edit 3→4)',
   preHydrate: false,
   projectRecord: makeProjectRecord({ id: PROJECT_ID, activeVersionId: null, seatingPositions: makeSeats(3) }),
-  versionRecord: null,
+  versionRecord: makeVersionRecord({ id: VERSION_ID, seatingPositions: makeSeats(3) }),
   editBeforeResolve: makeSeats(4),
   expectedSeats: 3,
   expectClobber: true,
@@ -423,12 +463,149 @@ await runScenario({
   name: '8. Project switch (pre-hydrated for new project, edit 3→4)',
   preHydrate: true,
   projectRecord: makeProjectRecord({ id: 'proj-other', activeVersionId: 'ver-other', seatingPositions: makeSeats(3) }),
-  versionRecord: makeVersionRecord({ id: 'ver-other', seatingPositions: makeSeats(3) }),
+  versionRecord: makeVersionRecord({ id: 'ver-other', projectId: 'proj-other', seatingPositions: makeSeats(3) }),
   editBeforeResolve: makeSeats(4),
   expectedSeats: 4,
   expectClobber: false,
   switchToProject: 'proj-other',
 });
+
+// Exercise seating rebuild and the real conditional save with in-memory entity
+// adapters. A fresh mount reads the stored version again, as a cold reopen does.
+async function runSeatPersistence() {
+  const projectId = 'proj-professional-test';
+  const versionId = 'ver-professional-test';
+  const report = (label, result, detail) => assert('9. ' + label, result, detail);
+  const writes = [];
+  let project = {
+    ...makeProjectRecord({ id: projectId, activeVersionId: versionId }),
+    commercial_tier: 'PROFESSIONAL',
+    updated_date: '2026-12-09T11:03:00Z',
+    room_width: 5.6,
+    room_length: 6.69,
+    room_height: 2.7,
+  };
+  let version = makeVersionRecord({ id: versionId, projectId, seatingPositions: [] });
+  const initialVersion = { ...version, design_state: { ...version.design_state, seats_per_row_by_row: [] } };
+  version = initialVersion;
+
+  const mockEntity = (kind, read, persist) => ({
+    async filter({ id }) { return id === read().id ? [structuredClone(read())] : []; },
+    async updateMany(query, { $set }) {
+      const row = read();
+      if (row.id !== query.id || row.updated_date !== query.updated_date
+          || (kind === 'version' && row.project_id !== query.project_id)) return { updated: 0 };
+      writes.push(kind);
+      persist({ ...row, ...structuredClone($set), updated_date: String(writes.length) });
+      return { updated: 1 };
+    },
+  });
+  const originalEntities = base44.entities;
+  base44.entities = {
+    Project: mockEntity('project', () => project, row => { project = row; }),
+    ProjectVersion: mockEntity('version', () => version, row => { version = row; }),
+  };
+  let renderer;
+  let loaderApi;
+  let testState;
+  let changeConfig;
+  let setReady;
+  const listeners = new Map();
+  window.addEventListener = (type, callback) => { listeners.set(type, callback); };
+  window.removeEventListener = (type, callback) => {
+    if (listeners.get(type) === callback) listeners.delete(type);
+  };
+
+  function TestDesigner() {
+    const ts = useTestAppState([], false);
+    const [epoch, setEpoch] = React.useState(0);
+    testState = ts;
+    setReady = ts.appState.setProjectHydrationReady;
+    changeConfig = counts => {
+      ts.appState.setSeatsPerRowByRow(counts);
+      setEpoch(value => value + 1);
+    };
+    loaderApi = useProjectLoader(ts.appState, {
+      ...ts.props, projectIdFromUrl: projectId,
+    });
+    const loadedEpoch = React.useRef(0);
+    const reset = React.useRef(false);
+    useSeatingRebuild({
+      appState: ts.appState,
+      resolvedProjectId: projectId,
+      projectIdState: loaderApi.projectId,
+      loadState: loaderApi.loadState,
+      seatingConfigEpoch: epoch,
+      seatingLoadedEpochRef: loadedEpoch,
+      didUserRequestResetRef: reset,
+      _seatsPerRowByRow: ts.appState.seatsPerRowByRow,
+      _seatingRows: 1,
+      _seatsPerRow: 3,
+      _seatSpacing: 0.6,
+      _rowSpacingM: 1.8,
+      _mlpBasis: 'front',
+      stableDimensions: { width: ts.appState.roomDims.widthM, length: ts.appState.roomDims.lengthM },
+    });
+    return null;
+  }
+
+  async function open(beforeReadCompletes) {
+    hydrationStore.resetProjectHydration();
+    readCacheMock.resetSharedProjectReadsForTest();
+    window.location.search = '?project=' + projectId;
+    await act(async () => { renderer = TestRenderer.create(React.createElement(TestDesigner)); });
+    await act(async () => { readCacheMock.resolveFirstPendingProjectRecord(project); });
+    if (beforeReadCompletes) await beforeReadCompletes();
+    await act(async () => { readCacheMock.resolveFirstPendingVersionRecord(version); });
+  }
+
+  try {
+    await open(async () => {
+      const beforeLoad = await loaderApi.handleSaveProject();
+      report('save is blocked while the version read is pending', !beforeLoad.success && writes.length === 0);
+      act(() => testState.setRoomDims(dims => ({ ...dims })));
+    });
+    report('new empty design reaches ready and gets starter seating', testState.getReady() && testState.getSeating().length === 3, loaderApi.loadState.phase);
+    report('starting seating commits no writes on open', writes.length === 0);
+
+    // Readiness is the only dependency that changes on this last render.
+    act(() => setReady(false));
+    act(() => changeConfig([5]));
+    report('retains three seats while hydration is gated', testState.getSeating().length === 3);
+    act(() => setReady(true));
+    report('rebuilds five seats when only readiness changes', testState.getSeating().length === 5);
+
+    const firstSave = await loaderApi.handleSaveProject();
+    report('first save updates the authoritative version', firstSave.success && version.design_state.seating_positions.length === 5, firstSave.error);
+    for (const counts of [[3], [3, 2]]) {
+      const count = counts.reduce((total, row) => total + row, 0);
+      await act(async () => {
+        listeners.get('pointerup')?.({ target: {} });
+        changeConfig(counts);
+      });
+      report('live seat count ' + counts.join('+'), testState.getSeating().length === count);
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 1100)); });
+      const persisted = version.design_state.seating_positions || [];
+      report('autosave persists row counts ' + counts.join('+'),
+        persisted.length === count && counts.every((value, i) => persisted.filter(s => s.rowNumber === i + 1).length === value));
+    }
+
+    act(() => renderer.unmount());
+    renderer = null;
+    const savedSeats = version.design_state.seating_positions;
+    const writeCount = writes.length;
+    await open();
+    const actual = testState.getSeating();
+    report('cold reopen preserves saved positions and priorities',
+      actual.length === savedSeats.length && savedSeats.every((seat, index) =>
+        ['id', 'rowNumber', 'x', 'y', 'z', 'priority'].every(key => actual[index]?.[key] === seat[key])));
+    report('cold reopen makes no writes', writes.length === writeCount);
+  } finally {
+    if (renderer) act(() => renderer.unmount());
+    base44.entities = originalEntities;
+  }
+}
+await runSeatPersistence();
 
 // ─── Summary ────────────────────────────────────────────────────────────
 const passed = results.filter((r) => r.pass).length;

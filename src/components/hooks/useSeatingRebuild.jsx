@@ -530,6 +530,7 @@ export function useSeatingRebuild({
     );
   }, [
     appState?.isHydrated,
+    appState?.isProjectHydrationReady,
     ecState.status,
     ecState.projectId,
     resolvedProjectId,

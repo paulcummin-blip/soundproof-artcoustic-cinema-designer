@@ -996,12 +996,6 @@ function RoomDesignerWithState() {
     }
   }, [publishedPriceData]);
 
-
-
-  const initWithDefaultsAndRules = React.useMemo(
-    () => typeof store?.initWithDefaultsAndRules === "function" ? store.initWithDefaultsAndRules : () => {},
-    [store?.initWithDefaultsAndRules]
-  );
   const setSpeakers = React.useMemo(
     () => typeof store?.setSpeakers === "function" ? store?.setSpeakers : () => {},
     [store?.setSpeakers]
@@ -1184,7 +1178,6 @@ function RoomDesignerWithState() {
       setOverlays: _setOverlays, setDolbyConfig: appState?.setDolbyConfig,
       setDolbyPreset,
       setSpeakerSystem: store.setSpeakerSystem,
-      initWithDefaultsAndRules: initWithDefaultsAndRules,
       placedSpeakers: placedSpeakers,
       sevenBedLayoutType: _sevenBedLayoutType,
       setSevenBedLayoutType: appState?.setSevenBedLayoutType,
