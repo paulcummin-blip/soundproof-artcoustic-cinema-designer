@@ -8,17 +8,16 @@
 //   2 sources: asymmetric front-singleton + rear-singleton pairs
 //   4 sources: four in one row along the front wall or the rear wall
 //
-// Practicality: an added candidate is kept only if the representative cabinet that
-// Stage 1 already uses for its illustrations (SUB3-12) physically fits it: inside the
-// room with the wall buffer, and no two cabinets overlapping. This only keeps Stage 1
-// from recommending an added arrangement that no cabinet can occupy. Product-specific
-// clearance is still verified in Stage 2 for every candidate, unchanged.
+// Model independence: Stage 1 is product-independent, so no specific product's cabinet
+// decides whether a placement is eligible. An added candidate is kept only if it meets
+// the model-independent physical limits below (inside the room, and no two sources on
+// one wall closer than the narrowest catalogued subwoofer cabinet could physically sit).
+// Product-specific cabinet clearance is verified in Stage 2 for the product actually
+// selected, unchanged.
 
 import { FAMILY_IDS } from "./stage1FamilyRegistry";
-import {
-  resolveInstallableWallCentre, validateCabinetBoundary, validateCabinetOverlap,
-} from "../stage2/installableWallCentreAuthority";
-import { getCabinetHeightM } from "@/components/utils/subwooferInstanceMigration";
+import { WALL_BUFFER_M } from "@/components/utils/subwooferInstanceMigration";
+import { subDimsMM } from "@/components/data/subwooferData";
 import { STAGE1_LOCAL_SEARCH } from "./stage1Constants";
 import { filterAProhibited } from "./stage1GeometryValidator";
 import { buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
@@ -72,21 +71,30 @@ function singleWallRows() {
   return out;
 }
 
-const REPRESENTATIVE_MODEL = "sub3-12";
+// Narrowest cabinet width in the catalogue (metres). A model-independent physical
+// floor: no catalogued subwoofer can sit closer to a side wall, or to another cabinet
+// on the same wall, than this allows. It reflects no selected or single model.
+const MIN_CABINET_WIDTH_M = Math.min(...Object.values(subDimsMM).map((d) => d.w)) / 1000;
 
-/** Does the representative cabinet fit every source of the candidate in this room? */
-function fitsRepresentativeCabinet(candidate, roomDims) {
-  const sources = candidate.sources.map((s) => ({
-    ...resolveInstallableWallCentre({
-      roomDims, xNorm: s.xNorm, yNorm: s.yNorm, modelKey: REPRESENTATIVE_MODEL,
-    }),
-    z: 0.05,
-    cabinetHeightM: getCabinetHeightM(REPRESENTATIVE_MODEL, "vertical"),
-  }));
-  const insideRoom = sources.every((s) => validateCabinetBoundary({
-    centre: s, roomDims, cabinetWidthM: s.cabinetWidthM, cabinetDepthM: s.cabinetDepthM,
-  }).valid);
-  return insideRoom && validateCabinetOverlap({ sources }).valid;
+/** Model-independent physical limits for sources placed along the front or rear wall. */
+function passesModelIndependentLimits(candidate, roomDims) {
+  const W = Number(roomDims?.widthM);
+  if (!Number.isFinite(W) || W <= 0) return true;
+  const edge = MIN_CABINET_WIDTH_M / 2 + WALL_BUFFER_M;
+  const byWall = new Map();
+  for (const s of candidate.sources) {
+    const x = s.xNorm * W;
+    if (x < edge - 1e-9 || x > W - edge + 1e-9) return false;
+    if (!byWall.has(s.yNorm)) byWall.set(s.yNorm, []);
+    byWall.get(s.yNorm).push(x);
+  }
+  for (const xs of byWall.values()) {
+    xs.sort((p, q) => p - q);
+    for (let i = 1; i < xs.length; i += 1) {
+      if (xs[i] - xs[i - 1] < MIN_CABINET_WIDTH_M - 1e-9) return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -94,7 +102,7 @@ function fitsRepresentativeCabinet(candidate, roomDims) {
  * existing search already generates are dropped, so nothing is evaluated twice.
  * @param {number} quantity
  * @param {Array} existingCandidates — the existing search's coarse candidates
- * @param {{widthM:number,lengthM:number}} roomDims — for the representative-cabinet fit
+ * @param {{widthM:number,lengthM:number}} roomDims — for the model-independent physical limits
  * @returns {Array} added candidates (A-prohibition filter applied, as for every candidate)
  */
 export function generateAddedCoverageCandidates(quantity, existingCandidates = [], roomDims = null) {
@@ -108,7 +116,7 @@ export function generateAddedCoverageCandidates(quantity, existingCandidates = [
     const fp = buildPhysicalArrangementFingerprint(candidate);
     if (have.has(fp)) continue;
     have.add(fp);
-    if (roomDims && !fitsRepresentativeCabinet(candidate, roomDims)) continue;
+    if (roomDims && !passesModelIndependentLimits(candidate, roomDims)) continue;
     fresh.push(candidate);
   }
   return filterAProhibited(fresh).accepted;
