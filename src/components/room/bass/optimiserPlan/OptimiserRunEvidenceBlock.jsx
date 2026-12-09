@@ -18,6 +18,8 @@ import { LEAST_INTRUSIVE_NOTE, leverTitle } from "./optimiserLeverOrder.js";
 import { OPTIMISER_LEVER_VERDICT, resolveLeverVerdict } from "./optimiserLeverVerdict.js";
 import { deltaText, deviationText, frequencyText, levelText } from "./optimiserWholeNumberDb.js";
 import CrossoverRegionPhaseEvidence from "./CrossoverRegionPhaseEvidence.jsx";
+import CalculatedImprovementOptions from "./CalculatedImprovementOptions.jsx";
+import RoomLimitationGuidance from "./RoomLimitationGuidance.jsx";
 
 /**
  * What a family's counter actually counts. Polarity is explored inside the
@@ -164,6 +166,9 @@ export default function OptimiserRunEvidenceBlock({
     ? evidence.nonAssessableCandidates
     : [];
   const baselineFailed = evidence.baselineValidation?.valid === false;
+  const calculatedOptions = Array.isArray(evidence.calculatedImprovementOptions)
+    ? evidence.calculatedImprovementOptions
+    : [];
 
   const currentP20 = deviationText(current?.p20VariationDb);
   const bestP20 = deviationText(best?.p20VariationDb);
@@ -215,7 +220,9 @@ export default function OptimiserRunEvidenceBlock({
       <div className="mt-0.5 text-[11px] text-[#3E4349] leading-relaxed">
         {baselineFailed || evidence.outcome === "evaluation_incomplete"
           ? "No usable recommendation was confirmed because the evaluation did not complete."
-          : "No safe improvement was confirmed for this design."}
+          : calculatedOptions.length > 0
+            ? "No improvement is recommended for application. Safe calculated improvements are shown below for information."
+            : "No safe improvement was confirmed for this design."}
       </div>
       {best && (
         <div className="mt-1 text-[11px] text-[#1B1A1A] leading-relaxed">
@@ -225,6 +232,9 @@ export default function OptimiserRunEvidenceBlock({
           {delta ? <span className="text-[#8B7F76]"> ({delta} vs current)</span> : null}
         </div>
       )}
+
+      <CalculatedImprovementOptions options={calculatedOptions} className="mt-2" />
+      <RoomLimitationGuidance evidence={evidence} className="mt-2" />
 
       <details className="mt-2">
         <summary className="cursor-pointer text-[11px] font-semibold text-[#625143]">Engineer details</summary>

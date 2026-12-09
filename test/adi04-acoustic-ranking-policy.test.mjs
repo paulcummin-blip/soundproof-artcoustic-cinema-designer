@@ -36,18 +36,19 @@ test("ranking is invariant to the quantity: the same evidence on swapped quantit
   const b = ev(4, 4, 5);
   const forward = markAcousticRanking([opt(1, "recommended", a), opt(2, "recommended", b), opt(4, "recommended", b)]);
   const reversed = markAcousticRanking([opt(1, "recommended", b), opt(2, "recommended", b), opt(4, "recommended", a)]);
-  assert.deepEqual(tiers(forward), ["best_performing", "recommended", "recommended"]);
-  assert.deepEqual(tiers(reversed), ["recommended", "recommended", "best_performing"]);
+  // Every qualifying arrangement is Recommended; none is ranked above another.
+  assert.deepEqual(tiers(forward), ["recommended", "recommended", "recommended"]);
+  assert.deepEqual(tiers(reversed), ["recommended", "recommended", "recommended"]);
 });
 
-test("a modest but genuine acoustic improvement by a larger arrangement wins (no 2 dB / 3 dB threshold)", () => {
+test("qualifying arrangements are all Recommended whatever their acoustic margin", () => {
   const os = markAcousticRanking([opt(1, "recommended", ev(4.9, 4.9, 5.9)), opt(4, "recommended", ev(4.4, 4.3, 5.8))]);
-  assert.deepEqual(tiers(os), ["recommended", "best_performing"]);
+  assert.deepEqual(tiers(os), ["recommended", "recommended"]);
 });
 
-test("a single subwoofer genuinely outperforming larger arrangements is Best Performing", () => {
+test("a single subwoofer outperforming larger qualifying arrangements is not labelled above them", () => {
   const os = markAcousticRanking([opt(1, "recommended", ev(2, 2, 3)), opt(2, "recommended", ev(4, 4, 5)), opt(4, "recommended", ev(5, 5, 6))]);
-  assert.deepEqual(tiers(os), ["best_performing", "recommended", "recommended"]);
+  assert.deepEqual(tiers(os), ["recommended", "recommended", "recommended"]);
 });
 
 test("acoustically equivalent arrangements share a tier and say so, in either quantity order", () => {
@@ -82,12 +83,12 @@ test("unrounded evidence orders arrangements that display the same whole dB", ()
   assert.ok(strict < 0, "2.5 ranks above 2.6 on unrounded evidence");
 });
 
-test("qualification outranks any acoustic score: a non-qualifier is never Best Performing", () => {
+test("qualification outranks any acoustic score: a non-qualifier is never Recommended", () => {
   const os = markAcousticRanking([
     opt(1, NQ, ev(1, 1, 8)), // excellent RSP/Primary, Secondary over the limit
     opt(2, "recommended", ev(3, 3, 5)),
   ]);
-  assert.deepEqual(tiers(os), ["less_suitable", "best_performing"]);
+  assert.deepEqual(tiers(os), ["less_suitable", "recommended"]);
   assert.equal(showChallengingRoomAdvisory(os), false);
 });
 

@@ -44,23 +44,23 @@ test("Primary outranks Secondary: a better Secondary does not beat a clearly wor
   assert.equal(os[0].recommendation.tier, "best_available");
 });
 
-test("qualifying: the best-ranked qualifying arrangement is Best Performing, the rest Recommended", () => {
+test("qualifying: every qualifying arrangement is Recommended, with no winner label", () => {
   const os = markAcousticRanking([
     opt(1, "recommended", 4, ev(3, 4, 4)),
     opt(2, "recommended", 3.5, ev(3, 3.5, 3)),
     opt(4, "not_recommended", 9, ev(9, 9, 9)),
   ]);
-  assert.deepEqual(tiers(os), ["recommended", "best_performing", "less_suitable"]);
+  assert.deepEqual(tiers(os), ["recommended", "recommended", "less_suitable"]);
   assert.equal(showChallengingRoomAdvisory(os), false);
 });
 
-test("a single subwoofer genuinely outperforming larger arrangements is Best Performing", () => {
+test("a single subwoofer outperforming larger qualifying arrangements is not labelled above them", () => {
   const os = markAcousticRanking([
     opt(1, "recommended", 2.2, ev(2.2, 2.1, 3)),
     opt(2, "recommended", 4.1, ev(4.1, 3.8, 5)),
     opt(4, "recommended", 5.2, ev(5.2, 5.1, 5.5)),
   ]);
-  assert.deepEqual(tiers(os), ["best_performing", "recommended", "recommended"]);
+  assert.deepEqual(tiers(os), ["recommended", "recommended", "recommended"]);
 });
 
 test("a modest but genuine improvement from a larger arrangement is ranked first", () => {
