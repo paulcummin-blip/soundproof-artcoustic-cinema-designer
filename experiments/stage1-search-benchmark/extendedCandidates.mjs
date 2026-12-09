@@ -58,7 +58,7 @@ function two() {
   return out;
 }
 
-function four() {
+function four(opts) {
   const out = [];
   const SYM = FAMILY_IDS.FOUR_SYMMETRIC_BOUNDARY_CUSTOM;
   const ASYM = FAMILY_IDS.FOUR_ASYMMETRIC_BOUNDARY_CUSTOM;
@@ -76,19 +76,21 @@ function four() {
     out.push(cand(ASYM, [src(q, 0), src(1 - q, 0), src(0, y), src(1, y)], "asymmetric"));
     out.push(cand(ASYM, [src(q, 1), src(1 - q, 1), src(0, y), src(1, y)], "asymmetric"));
   }
-  // Two mirrored pairs on the same end wall (inner + outer).
-  const qs = range(0.05, 0.45, 0.05);
-  for (const wall of [0, 1]) for (let i = 0; i < qs.length; i += 1) for (let j = i + 1; j < qs.length; j += 1) {
-    out.push(cand(SYM, [src(qs[i], wall), src(1 - qs[i], wall), src(qs[j], wall), src(1 - qs[j], wall)]));
+  // Two mirrored pairs on the same end wall (inner + outer): a topology the existing
+  // four-source family set never generates. Tagged so a sensitivity arm can exclude it.
+  // (The RP22 B wall-midpoint cross is policy-gated and deliberately NOT generated here.)
+  if (opts.sameWallQuads !== false) {
+    const qs = range(0.05, 0.45, 0.05);
+    for (const wall of [0, 1]) for (let i = 0; i < qs.length; i += 1) for (let j = i + 1; j < qs.length; j += 1) {
+      out.push({ ...cand(SYM, [src(qs[i], wall), src(1 - qs[i], wall), src(qs[j], wall), src(1 - qs[j], wall)]), tag: "same-wall-quad" });
+    }
   }
-  // Wall-midpoint cross.
-  out.push(cand(SYM, [src(0.5, 0), src(0.5, 1), src(0, 0.5), src(1, 0.5)]));
   return out;
 }
 
 /** Extended placement coverage for one quantity (A-prohibition filter applied, as in production). */
-export function extendedCandidates(quantity) {
-  const raw = quantity === 1 ? one() : quantity === 2 ? two() : quantity === 4 ? four() : [];
+export function extendedCandidates(quantity, opts = {}) {
+  const raw = quantity === 1 ? one() : quantity === 2 ? two() : quantity === 4 ? four(opts) : [];
   return filterAProhibited(raw).accepted;
 }
 

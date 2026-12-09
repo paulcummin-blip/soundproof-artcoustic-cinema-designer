@@ -76,6 +76,9 @@ const PARAM_FAMILIES = [
 
 /** Pipeline identical to the production engine after candidate generation. */
 function runPipeline(arm, quantity) {
+  const useExtended = arm.startsWith("B");
+  const useLocal = arm.startsWith("C");
+  const unionPool = arm.endsWith("U");
   const t0 = performance.now();
   let evals8 = 0;
   let evals32 = 0;
@@ -92,10 +95,10 @@ function runPipeline(arm, quantity) {
   const base = generateStage1Candidates(quantity).candidates;
   let coarse = base;
   let generatedExtra = 0;
-  if (arm === "B") {
+  if (useExtended) {
     const have = new Set(base.map(buildPhysicalArrangementFingerprint));
     const extra = [];
-    for (const c of extendedCandidates(quantity)) {
+    for (const c of extendedCandidates(quantity, { sameWallQuads: arm !== "B2U" })) {
       const fp = buildPhysicalArrangementFingerprint(c);
       if (have.has(fp)) continue;
       have.add(fp);
@@ -121,7 +124,7 @@ function runPipeline(arm, quantity) {
 
   // Arm C: independent per-source local refinement of the best arrangements.
   let localResults = [];
-  if (arm === "C") {
+  if (useLocal) {
     const evaluatedIds = new Set([...coarseResults, ...fineResults].map((r) => r.id));
     const wallPractical = (list) => dedupeByPhysicalArrangement([...list].sort(compareScreeningResults))
       .filter((c) => c.sources.every((s) => isWallReferencePoint(s.xNorm, s.yNorm)) && isFrontRear(c));
@@ -150,6 +153,19 @@ function runPipeline(arm, quantity) {
   const physicallyDistinct = dedupeByPhysicalArrangement(deduped);
   const wallOnly = physicallyDistinct.filter((c) => c.sources.every((s) => isWallReferencePoint(s.xNorm, s.yNorm)));
   const refinementPool = selectRefinementPool(wallOnly);
+  if (unionPool) {
+    // Sensitivity only: also refine the pool the existing search would have refined,
+    // so the extended arm can never lose an arrangement the existing search finds.
+    const baseIds = new Set(base.map((c) => c.id));
+    const prodOnly = [...coarseResults.filter((r) => baseIds.has(r.id)), ...fineResults];
+    const prodRanked = dedupeByPhysicalArrangement(prodOnly.sort(compareScreeningResults))
+      .filter((c) => c.sources.every((s) => isWallReferencePoint(s.xNorm, s.yNorm)));
+    const have = new Set(refinementPool.map(buildPhysicalArrangementFingerprint));
+    for (const c of selectRefinementPool(prodRanked)) {
+      const fp = buildPhysicalArrangementFingerprint(c);
+      if (!have.has(fp)) { have.add(fp); refinementPool.push(c); }
+    }
+  }
   const refinementResults = refinementPool.map(evalRef).filter(Boolean);
 
   const fingerprint = ctx.fingerprint;
