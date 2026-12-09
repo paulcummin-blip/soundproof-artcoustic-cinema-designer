@@ -75,7 +75,7 @@ test("missing evidence is Unable to assess, never a pass", () => {
   assert.equal(legacy.status, "unable");
 });
 
-test("the top-ranked card states its acoustic ranking, never a quantity preference", () => {
+test("qualifying cards are all Recommended and carry no ranking text; Best Available states acoustic ranking, never a quantity preference", () => {
   const ev = (p19, primary, secondary) => ({
     p19: { deviationDb: p19 }, p20: { primary: { worstDb: primary }, secondary: { worstDb: secondary } }, failures: [],
   });
@@ -83,10 +83,13 @@ test("the top-ranked card states its acoustic ranking, never a quantity preferen
   const ranked = markAcousticRanking([
     opt(1, "recommended", ev(5.4, 5.4, 5.4)), opt(2, "recommended", ev(3, 3, 4)), opt(4, "recommended", ev(2, 2, 3)),
   ]);
-  assert.equal(buildRankingText(ranked[2].recommendation),
-    "Highest acoustic ranking among the arrangements shown that meet the criteria: RSP/Primary ±2 dB, Secondary ±3 dB.");
+  assert.deepEqual(ranked.map((o) => o.recommendation.tier), ["recommended", "recommended", "recommended"]);
+  assert.equal(buildRankingText(ranked[2].recommendation), "");
   assert.equal(buildRankingText(ranked[0].recommendation), "");
-  assert.doesNotMatch(buildRankingText(ranked[2].recommendation), /fewest|smallest|cost|value|invest/i);
+  const none = markAcousticRanking([opt(1, "not_recommended", ev(5.4, 5.4, 9)), opt(4, "not_recommended", ev(2, 2, 8))]);
+  const text = buildRankingText(none[1].recommendation);
+  assert.match(text, /Highest acoustic ranking among the arrangements shown: RSP\/Primary ±2 dB, Secondary ±8 dB\. The acoustic criteria are not met\./);
+  assert.doesNotMatch(text, /fewest|smallest|cost|value|invest/i);
 });
 
 test("graph evidence needs the finalist's own qualified curves; none is never substituted", () => {

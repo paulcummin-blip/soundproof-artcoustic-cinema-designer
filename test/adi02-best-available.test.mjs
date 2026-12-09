@@ -63,14 +63,14 @@ test("a single subwoofer outperforming larger qualifying arrangements is not lab
   assert.deepEqual(tiers(os), ["recommended", "recommended", "recommended"]);
 });
 
-test("a modest but genuine improvement from a larger arrangement is ranked first", () => {
+test("a modest improvement from a larger qualifying arrangement does not relabel any arrangement", () => {
   const os = markAcousticRanking([
     opt(1, "recommended", 4.9, ev(4.9, 4.9, 5.9)),
     opt(2, "recommended", 4.4, ev(4.4, 4.2, 5.8)),
     opt(4, "recommended", 3.4, ev(3.4, 3.3, 5.7)),
   ]);
-  // Displayed ±5, ±4, ±3: a one-dB acoustic gain is enough, with no threshold.
-  assert.deepEqual(tiers(os), ["recommended", "recommended", "best_performing"]);
+  // Every qualifying arrangement is Recommended, whatever its acoustic margin.
+  assert.deepEqual(tiers(os), ["recommended", "recommended", "recommended"]);
 });
 
 test("unable evidence is never a result and never best available", () => {
