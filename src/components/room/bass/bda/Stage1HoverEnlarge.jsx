@@ -41,6 +41,7 @@ function EnlargedPreview({ anchor, pinned, label, onClose, children }) {
   return createPortal(
     <div
       role="dialog" aria-label={`Enlarged ${label}`} data-stage1-enlarged-preview={pinned ? "pinned" : "hover"}
+      onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
       className="fixed z-[1000] rounded-lg border border-[#D9D5CE] bg-white shadow-[0_8px_28px_rgba(33,52,40,0.16)]"
       style={{
         left: layout?.left ?? 0, top: layout?.top ?? 0,

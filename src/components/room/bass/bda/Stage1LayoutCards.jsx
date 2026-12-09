@@ -34,6 +34,7 @@ import {
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
+import Stage1HoverEnlarge from "./Stage1HoverEnlarge";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
@@ -167,17 +168,39 @@ function Stage1Card({
       </div>
       <Stage1RecommendationStatus recommendation={option.recommendation} />
       <div className="mt-4">
-        <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
+        <Stage1HoverEnlarge
+          label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
+          renderEnlarged={() => (
+            <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
+          )}
+        >
+          <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
+        </Stage1HoverEnlarge>
       </div>
       <div className="mt-5">
-        <Stage1ResponseGraph
-          repair={repair}
-          preview={responsePreview}
-          yMin={responseYMin}
-          yMax={responseYMax}
-          height={CARD_GRAPH_HEIGHT}
-          showLegend={false}
-        />
+        <Stage1HoverEnlarge
+          label={`${LAYOUT_TITLES[option.quantity]} response graph`}
+          disabled={!responsePreview}
+          renderEnlarged={() => (
+            <Stage1ResponseGraph
+              repair={repair}
+              preview={responsePreview}
+              yMin={responseYMin}
+              yMax={responseYMax}
+              height={CARD_GRAPH_HEIGHT}
+              showLegend
+            />
+          )}
+        >
+          <Stage1ResponseGraph
+            repair={repair}
+            preview={responsePreview}
+            yMin={responseYMin}
+            yMax={responseYMax}
+            height={CARD_GRAPH_HEIGHT}
+            showLegend={false}
+          />
+        </Stage1HoverEnlarge>
       </div>
       <div className="mt-auto flex items-center gap-2 pt-6">
         {isSelected && !isApplied ? (
