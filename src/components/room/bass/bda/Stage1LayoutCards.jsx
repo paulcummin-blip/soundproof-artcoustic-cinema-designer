@@ -40,7 +40,7 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1QualificationRows from "./Stage1QualificationRows";
 import Stage1CriteriaNote from "./Stage1CriteriaNote";
-import { floorDb, UNABLE_TEXT } from "./stage1QualificationDisplay";
+import { roundDb, UNABLE_TEXT } from "./stage1QualificationDisplay";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
 
@@ -125,10 +125,10 @@ function MetricRow({ label, value, hint }) {
   );
 }
 
-// Screening spreads follow the same whole-dB, rounded-down convention as the
+// Screening spreads follow the same nearest-whole-dB convention as the
 // qualification rows; unavailable evidence reads "Unable to assess".
 function formatDb(value) {
-  const whole = floorDb(value);
+  const whole = roundDb(value);
   return whole === null ? UNABLE_TEXT : `${whole} dB`;
 }
 

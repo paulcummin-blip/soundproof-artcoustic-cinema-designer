@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { prepareStage1Context, evaluateCandidate } from "@/components/room/bass/stage1/stage1CandidateEvaluation";
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from "@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot";
 import {
-  qualifyStage1Response, selectQualifiedCandidate, selectPreferredQuantity,
+  qualifyStage1Response, selectQualifiedCandidate,
   QUALIFICATION_STATUS as QS, RECOMMENDATION_STATUS as RS, PROVISIONAL_P20_LIMIT_DB,
   QUALIFICATION_CRITERIA_VERSION,
 } from "@/components/room/bass/stage1/stage1AcousticQualification";
@@ -113,24 +113,8 @@ test("COMPOSED: evidence keyed to a different finalist, or absent, is Unable", (
   assert.equal(selectQualifiedCandidate([{ id: "a" }], (c) => c.id).status, RS.UNABLE);
 });
 
-const entry = (quantity, status, worst) => ({ quantity, status, worstDeviationDb: worst });
-
-test("COMPOSED: one subwoofer sufficient stays preferred over a marginally better four", () => {
-  assert.equal(selectPreferredQuantity([entry(1, RS.RECOMMENDED, 4), entry(2, RS.RECOMMENDED, 3.5), entry(4, RS.RECOMMENDED, 3)]), 1);
-});
-
-test("COMPOSED: one insufficient, two sufficient", () => {
-  assert.equal(selectPreferredQuantity([entry(1, RS.NOT_RECOMMENDED, 9), entry(2, RS.RECOMMENDED, 4), entry(4, RS.RECOMMENDED, 3.5)]), 2);
-});
-
-test("COMPOSED: four recommended when it gives a meaningful additional benefit", () => {
-  assert.equal(selectPreferredQuantity([entry(1, RS.RECOMMENDED, 5.5), entry(2, RS.RECOMMENDED, 5), entry(4, RS.RECOMMENDED, 2)]), 4);
-  assert.equal(selectPreferredQuantity([entry(1, RS.NOT_RECOMMENDED, 9), entry(2, RS.NOT_RECOMMENDED, 8), entry(4, RS.RECOMMENDED, 4)]), 4);
-});
-
-test("COMPOSED: no tested quantity qualifying recommends none", () => {
-  assert.equal(selectPreferredQuantity([entry(1, RS.NOT_RECOMMENDED, 9), entry(2, RS.NOT_RECOMMENDED, 8), entry(4, RS.UNABLE, null)]), null);
-});
+// Quantity selection thresholds were removed (see adi04-acoustic-ranking-policy):
+// quantity is not a ranking factor, so there is no quantity selector to test.
 
 test("Verdict: card status follows the search result and explains the failure", () => {
   const failing = cand("a", QS.DOES_NOT_QUALIFY, 9, "k", [{ text: "Excessive bass variation across Secondary seating." }]);

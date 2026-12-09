@@ -24,6 +24,9 @@ export function floorDb(value) {
   return finite(value) ? Math.floor(Math.abs(Number(value)) + 1e-9) : null;
 }
 
+/** Same rounded-down convention; kept as an alias for the card's screening-spread formatter. */
+export const roundDb = floorDb;
+
 export function formatDeviationDb(value) {
   const n = floorDb(value);
   return n === null ? UNABLE_TEXT : `±${n} dB`;
@@ -102,19 +105,32 @@ export function buildVerdictSummary(recommendation) {
   return `Not met: ${parts.join("; ")}.`;
 }
 
-/** Actual acoustic benefit sentence for the preferred quantity. */
-export function buildPreferenceText(recommendation) {
-  const p = recommendation?.preference;
-  if (!p) return "";
-  const worst = formatDeviationDb(p.worstDeviationDb);
-  if (p.basis === "best_available") {
-    return `Best arrangement found among those assessed (worst ${worst}). The acoustic criteria are not achieved.`;
+const quantityList = (quantities) => {
+  const names = quantities.map((q) => `${q}-sub`);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+};
+
+/**
+ * Acoustic ranking sentence for a card: why it holds the top acoustic rank, and
+ * which other arrangements it is acoustically equivalent to at the precision
+ * shown. Purely acoustic: no statement about quantity, cost or value.
+ */
+export function buildRankingText(recommendation) {
+  const rank = recommendation?.acousticRank;
+  if (!rank) return "";
+  const parts = [];
+  const tier = recommendation.tier;
+  if (tier === "best_performing" || tier === "best_available") {
+    const secondary = recommendation.evidence?.p20?.secondary
+      ? `, Secondary ${formatDeviationDb(rank.score.secondary)}` : "";
+    const scope = tier === "best_performing"
+      ? "Highest acoustic ranking among the arrangements shown that meet the criteria"
+      : "Highest acoustic ranking among the arrangements shown";
+    parts.push(`${scope}: RSP/Primary ${formatDeviationDb(rank.score.main)}${secondary}.`);
+    if (tier === "best_available") parts.push("The acoustic criteria are not met.");
   }
-  if (p.basis === "benefit") {
-    return `Worst deviation improves from ${formatDeviationDb(p.comparedWorstDeviationDb)} with ${p.comparedQuantity} sub${p.comparedQuantity === 1 ? "" : "s"} to ${worst}.`;
+  if (rank.equivalentQuantities?.length) {
+    parts.push(`Acoustically equivalent to the ${quantityList(rank.equivalentQuantities)} arrangement${rank.equivalentQuantities.length > 1 ? "s" : ""} at the precision shown.`);
   }
-  if (finite(p.largerWorstDeviationDb)) {
-    return `Fewest subwoofers that qualify (worst ${worst}); more subwoofers give ${formatDeviationDb(p.largerWorstDeviationDb)}, not a meaningful gain.`;
-  }
-  return `Fewest subwoofers that qualify (worst ${worst}).`;
+  return parts.join(" ");
 }

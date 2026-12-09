@@ -51,10 +51,6 @@ export const QUALIFICATION_BAND_END_HZ = 120;
 // ARTCOUSTIC provisional seat-consistency limit (dB, after the shared
 // correction). Not an RP22 threshold.
 export const PROVISIONAL_P20_LIMIT_DB = 6;
-// ARTCOUSTIC provisional "meaningful additional benefit" of a larger quantity:
-// the worst assessed deviation must improve by at least this many dB.
-export const PROVISIONAL_MEANINGFUL_BENEFIT_DB = 2;
-
 export const QUALIFICATION_STATUS = Object.freeze({
   QUALIFIES: "qualifies",
   DOES_NOT_QUALIFY: "does_not_qualify",
@@ -310,18 +306,21 @@ export function selectQualifiedCandidate(rankedPractical, keyOf) {
 }
 
 // ---------------------------------------------------------------------------
-// ADI-02: best-available ranking. Applies only among arrangements that were
-// fully assessed and did NOT qualify. Uses the real magnitude of the existing
-// deviations (never a count of failed parameters), in the priority order:
-//   1. RSP and Primary seating response quality (worst of P19 and Primary P20)
+// Acoustic ordering. The ONE ordering used to rank assessed arrangements, both
+// among the candidates of a quantity and across quantities. It applies to
+// fully assessed arrangements, uses the real magnitude of the existing
+// deviations (never a count of failed parameters) and compares the UNROUNDED
+// values, in the priority order:
+//   1. RSP and Primary seating response quality (worse of P19 and Primary P20)
 //   2. Primary seating consistency
 //   3. Secondary seating response quality and consistency
-// Deviations are compared in whole-dB bands so a sub-dB difference is treated
-// as equivalent and the next priority (then the existing front/rear screening
-// rank) decides. These are ARTCOUSTIC provisional ranking tolerances, not
-// acceptance thresholds, and no qualification threshold is altered.
+// There is no tolerance band and no preference for any subwoofer quantity:
+// quantity is not an acoustic property and never ranks an arrangement. Within
+// one quantity an exact tie falls to the existing front/rear screening rank.
+// Whether two arrangements are indistinguishable at the precision shown is
+// decided by the display layer from the whole-dB values the dealer sees; it
+// never changes this order. No qualification threshold is altered.
 // ---------------------------------------------------------------------------
-export const PROVISIONAL_SECONDARY_BENEFIT_DB = 3;
 
 export function bestAvailableScore(evidence) {
   if (!evidence || !finite(evidence.p19?.deviationDb)) return null;
@@ -335,57 +334,10 @@ export function bestAvailableScore(evidence) {
   return { main: Math.max(p19, primary), primary, secondary };
 }
 
-/** Negative when `a` is the better arrangement. */
+/** Negative when `a` is the better arrangement; zero only for an exact tie. */
 export function compareBestAvailable(a, b) {
   for (const key of ["main", "primary", "secondary"]) {
-    const diff = Math.floor(a[key]) - Math.floor(b[key]);
-    if (diff !== 0) return diff;
+    if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1;
   }
   return 0;
-}
-
-/**
- * Best available quantity when none qualifies: the smallest quantity, unless a
- * larger one clearly improves RSP/Primary response, or holds Primary and
- * clearly improves Secondary. Never favours more subwoofers automatically.
- *
- * @param {Array<{quantity:number,score:object|null}>} entries
- * @returns {number|null}
- */
-export function selectBestAvailableQuantity(entries) {
-  const list = (Array.isArray(entries) ? entries : []).filter((e) => e?.score)
-    .sort((a, b) => a.quantity - b.quantity);
-  if (!list.length) return null;
-  let preferred = list[0];
-  for (const entry of list.slice(1)) {
-    const mainGain = preferred.score.main - entry.score.main;
-    const secondaryGain = preferred.score.secondary - entry.score.secondary;
-    const primaryHeld = entry.score.primary <= preferred.score.primary + 1;
-    if (mainGain >= PROVISIONAL_MEANINGFUL_BENEFIT_DB
-      || (mainGain > -1 && primaryHeld && secondaryGain >= PROVISIONAL_SECONDARY_BENEFIT_DB)) {
-      preferred = entry;
-    }
-  }
-  return preferred.quantity;
-}
-
-/**
- * Preferred practical quantity among qualifying options: the smallest
- * qualifying quantity, unless a larger qualifying quantity improves the worst
- * assessed deviation by a meaningful margin. Never favours more subwoofers
- * automatically.
- *
- * @param {Array<{quantity:number,status:string,worstDeviationDb:number|null}>} entries
- * @returns {number|null}
- */
-export function selectPreferredQuantity(entries) {
-  const qualifying = (Array.isArray(entries) ? entries : [])
-    .filter((e) => e?.status === RECOMMENDATION_STATUS.RECOMMENDED && finite(e.worstDeviationDb))
-    .sort((a, b) => a.quantity - b.quantity);
-  if (!qualifying.length) return null;
-  let preferred = qualifying[0];
-  for (const entry of qualifying.slice(1)) {
-    if (preferred.worstDeviationDb - entry.worstDeviationDb >= PROVISIONAL_MEANINGFUL_BENEFIT_DB) preferred = entry;
-  }
-  return preferred.quantity;
 }

@@ -24,7 +24,7 @@
 import { compareScreeningResults } from "../stage1/stage1Screening";
 import { finalistKey, verifiedFinalist } from "../stage1/stage1FinalistEvidence";
 import { getFamilyDisplayMetadata } from "../stage1/stage1FamilyRegistry";
-import { buildRecommendationVerdict, markPreferredPractical } from "./stage1RecommendationVerdict";
+import { buildRecommendationVerdict, markAcousticRanking } from "./stage1RecommendationVerdict";
 import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualification";
 
 const QUANTITY_BUCKETS = [
@@ -215,7 +215,7 @@ export function buildStage1Recommendations(stage1State, context) {
     options.push(option);
   }
 
-  markPreferredPractical(options);
+  markAcousticRanking(options);
   return options;
 }
 export function recommendationTarget(result) {

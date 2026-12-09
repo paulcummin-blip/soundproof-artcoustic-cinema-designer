@@ -9,10 +9,10 @@ import { computeStage1Fingerprint } from "@/components/room/bass/stage1/stage1Fi
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from "@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot";
 import { QUALIFICATION_CRITERIA_VERSION } from "@/components/room/bass/stage1/stage1AcousticQualification";
 import { buildStage1Recommendations } from "@/components/room/bass/bda/stage1RecommendationSelection";
-import { buildRecommendationVerdict, markPreferredPractical } from "@/components/room/bass/bda/stage1RecommendationVerdict";
+import { buildRecommendationVerdict, markAcousticRanking } from "@/components/room/bass/bda/stage1RecommendationVerdict";
 import { buildStage1PreviewFromQualification, normalisePreviewsForDisplay } from "@/components/room/bass/bda/stage1ResponseRecovery";
 import {
-  floorDb, formatDeviationDb, buildEvidenceRows, buildVerdictSummary, buildPreferenceText, p19LimitWholeDb, UNABLE_TEXT,
+  floorDb, formatDeviationDb, buildEvidenceRows, buildVerdictSummary, buildRankingText, p19LimitWholeDb, UNABLE_TEXT,
 } from "@/components/room/bass/bda/stage1QualificationDisplay";
 
 const q = (over = {}) => ({
@@ -73,13 +73,32 @@ test("missing evidence is Unable to assess, never a pass", () => {
   assert.equal(legacy.status, "unable");
 });
 
-test("the preferred quantity states the actual acoustic benefit", () => {
-  const opt = (quantity, status, worst) => ({ quantity, recommendation: { status, worstDeviationDb: worst } });
-  const benefit = markPreferredPractical([opt(1, "recommended", 5.9), opt(2, "recommended", 5), opt(4, "recommended", 2)]);
-  assert.equal(buildPreferenceText(benefit[2].recommendation), "Worst deviation improves from ±5 dB with 1 sub to ±2 dB.");
-  const smallest = markPreferredPractical([opt(1, "recommended", 4), opt(2, "recommended", 3.5), opt(4, "recommended", 3)]);
-  assert.match(buildPreferenceText(smallest[0].recommendation), /Fewest subwoofers that qualify \(worst ±4 dB\)/);
-  assert.equal(buildPreferenceText(smallest[1].recommendation), "");
+test("the top-ranked card states its acoustic ranking, never a quantity preference", () => {
+  const ev = (p19, primary, secondary) => ({
+    p19: { deviationDb: p19 }, p20: { primary: { worstDb: primary }, secondary: { worstDb: secondary } }, failures: [],
+  });
+  const opt = (quantity, status, evidence) => ({ quantity, ready: true, recommendation: { status, evidence, reasons: [] } });
+  const ranked = markAcousticRanking([
+    opt(1, "recommended", ev(5.4, 5.4, 5.4)), opt(2, "recommended", ev(3, 3, 4)), opt(4, "recommended", ev(2, 2, 3)),
+  ]);
+  assert.equal(buildRankingText(ranked[2].recommendation),
+    "Highest acoustic ranking among the arrangements shown that meet the criteria: RSP/Primary ±2 dB, Secondary ±3 dB.");
+  assert.equal(buildRankingText(ranked[0].recommendation), "");
+  assert.doesNotMatch(buildRankingText(ranked[2].recommendation), /fewest|smallest|cost|value|invest/i);
+});
+
+test("arrangements that display identically share a rank and say so, without reordering", () => {
+  const ev = (v, s) => ({ p19: { deviationDb: v }, p20: { primary: { worstDb: v }, secondary: { worstDb: s } }, failures: [] });
+  const opt = (quantity, evidence) => ({ quantity, ready: true, recommendation: { status: "recommended", evidence, reasons: [] } });
+  const ranked = markAcousticRanking([opt(1, ev(3.4, 4.1)), opt(2, ev(3.1, 4.0)), opt(4, ev(5, 5))]);
+  assert.equal(ranked[0].recommendation.tier, "best_performing");
+  assert.equal(ranked[1].recommendation.tier, "best_performing");
+  assert.equal(ranked[2].recommendation.tier, "recommended");
+  assert.equal(ranked[0].recommendation.acousticRank.rank, 1);
+  assert.equal(ranked[1].recommendation.acousticRank.rank, 1);
+  assert.equal(ranked[2].recommendation.acousticRank.rank, 2);
+  assert.match(buildRankingText(ranked[0].recommendation), /Acoustically equivalent to the 2-sub arrangement at the precision shown\./);
+  assert.match(buildRankingText(ranked[1].recommendation), /Acoustically equivalent to the 1-sub arrangement/);
 });
 
 test("graph evidence needs the finalist's own qualified curves; none is never substituted", () => {
@@ -109,7 +128,6 @@ test("NATURAL: pinned finalist, evidence key, qualification, curves and card all
   const pool = { evaluate: async (c, o) => evaluateCandidate(c, prepared, o) };
   const result = await runStage1SearchForQuantity({ ...ctx, quantity: 2, pool, generationId: null });
   const fingerprint = computeStage1Fingerprint(ctx);
-  const [, , ] = [0, 0];
   const options = buildStage1Recommendations({ status: "complete", fingerprint, two_sub_result: result },
     { roomDims: ctx.roomDims, seatingPositions: ctx.seatingPositions });
   const option = options[1];

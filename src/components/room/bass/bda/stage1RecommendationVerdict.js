@@ -16,10 +16,8 @@ import {
   QUALIFICATION_CRITERIA_VERSION,
   QUALIFICATION_STATUS,
   RECOMMENDATION_STATUS,
-  selectPreferredQuantity,
-  selectBestAvailableQuantity,
-  bestAvailableScore,
 } from "../stage1/stage1AcousticQualification";
+import { rankAcousticEvidence } from "./stage1AcousticRanking";
 
 const LEGACY_REASON = "This saved discovery has no acoustic qualification evidence. Re-run the layout search.";
 
@@ -60,59 +58,44 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
   };
 }
 
-/** Flag the preferred practical solution among qualifying options (in place). */
-export function markPreferredPractical(options) {
-  const entries = (options || []).filter(Boolean).map((o) => ({
-    quantity: o.quantity,
-    status: o.recommendation?.status,
-    worstDeviationDb: o.recommendation?.worstDeviationDb,
-  }));
-  const preferred = selectPreferredQuantity(entries);
-  // Annotation only: how the preferred quantity compares with the smallest
-  // qualifying one, so the dealer can see the actual acoustic benefit.
-  const qualifying = entries.filter((e) => e.status === "recommended" && Number.isFinite(e.worstDeviationDb))
-    .sort((a, b) => a.quantity - b.quantity);
-  const smallest = qualifying[0] || null;
-  const preferredEntry = qualifying.find((e) => e.quantity === preferred) || null;
-  const larger = qualifying.filter((e) => smallest && e.quantity > smallest.quantity);
-  (options || []).forEach((o) => {
-    if (!o?.recommendation) return;
-    let preference = null;
-    if (o.quantity === preferred && preferredEntry && smallest) {
-      preference = preferredEntry.quantity === smallest.quantity
-        ? { basis: "smallest", worstDeviationDb: preferredEntry.worstDeviationDb,
-            largerWorstDeviationDb: larger.length ? Math.min(...larger.map((e) => e.worstDeviationDb)) : null }
-        : { basis: "benefit", worstDeviationDb: preferredEntry.worstDeviationDb,
-            comparedQuantity: smallest.quantity, comparedWorstDeviationDb: smallest.worstDeviationDb };
-    }
-    o.recommendation = { ...o.recommendation, preferred: o.quantity === preferred, preference };
-  });
-  markRecommendationTiers(options, preferred);
-  return options;
-}
-
-// ADI-02: presentation tier for every card. The underlying verdict status is
-// never altered: a Best Available card is still Not Recommended acoustically.
-//   preferred | recommended | best_available | less_suitable | unable
-function markRecommendationTiers(options, preferredQuantity) {
+/**
+ * Rank the cards on acoustic evidence alone and set each card's tier (in place).
+ *
+ * One ordering (stage1AcousticRanking): worse of RSP and Primary deviation,
+ * then Primary, then Secondary, on unrounded evidence. Subwoofer quantity is
+ * never a ranking factor: ADI reports engineering evidence, the dealer
+ * explains the options and the client makes the commercial decision.
+ *
+ *   best_performing  highest acoustic rank among arrangements that qualify
+ *   recommended      qualifies (meets the criteria), ranked below the best
+ *   best_available   highest acoustic rank when NONE qualifies; the criteria
+ *                    are not met
+ *   less_suitable    does not qualify and ranks below the best
+ *   unable           evidence or the search is incomplete
+ *
+ * The verdict status itself is never altered: a Best Available card is still
+ * Not Recommended acoustically. Arrangements that display identical whole-dB
+ * values share a rank and a tier and say so.
+ */
+export function markAcousticRanking(options) {
   const list = (options || []).filter((o) => o?.recommendation);
   const anyQualifies = list.some((o) => o.recommendation.status === RECOMMENDATION_STATUS.RECOMMENDED);
-  const scored = list
-    .filter((o) => o.recommendation.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED && o.ready)
-    .map((o) => ({ quantity: o.quantity, score: bestAvailableScore(o.recommendation.evidence) }));
-  const bestQuantity = anyQualifies ? null : selectBestAvailableQuantity(scored);
+  const rankedStatus = anyQualifies ? RECOMMENDATION_STATUS.RECOMMENDED : RECOMMENDATION_STATUS.NOT_RECOMMENDED;
+  const ranks = rankAcousticEvidence(
+    list.filter((o) => o.ready && o.recommendation.status === rankedStatus)
+      .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence })),
+  );
   list.forEach((o) => {
     const rec = o.recommendation;
+    const acousticRank = rec.status === rankedStatus && o.ready ? ranks.get(o.quantity) || null : null;
+    const top = acousticRank?.rank === 1;
     let tier;
     if (rec.status === RECOMMENDATION_STATUS.UNABLE) tier = "unable";
-    else if (rec.status === RECOMMENDATION_STATUS.RECOMMENDED) tier = o.quantity === preferredQuantity ? "preferred" : "recommended";
-    else if (bestQuantity !== null && o.quantity === bestQuantity) tier = "best_available";
-    else tier = "less_suitable";
-    const preference = tier === "best_available"
-      ? { basis: "best_available", worstDeviationDb: rec.worstDeviationDb }
-      : rec.preference;
-    o.recommendation = { ...rec, tier, preference };
+    else if (rec.status === RECOMMENDATION_STATUS.RECOMMENDED) tier = top ? "best_performing" : "recommended";
+    else tier = top ? "best_available" : "less_suitable";
+    o.recommendation = { ...rec, tier, acousticRank };
   });
+  return options;
 }
 
 /**
