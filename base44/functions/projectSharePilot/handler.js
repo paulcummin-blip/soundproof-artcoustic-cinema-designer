@@ -564,7 +564,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
       return reply(200, { active: grant?.active === true && !needsDealerConsent,
         ...(action === 'status' && closing ? { holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner' }
-          : action === 'status' && grant?.active === false && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
+          : action === 'status' && (grant?.active === false || needsDealerConsent) && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
             ? { holder_role: 'owner' } : {}),
         ...(action === 'designer_status' ? { owner_session: pair.dynamic === true && sharedEditingEnabled === true } : {}) });
     }
@@ -694,7 +694,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           { $set: { closing_holder: null, revision: grant.revision + 1 } });
         return cleared?.updated === 1 ? reply(200, { released: true }) : reply(409, { error: 'GRANT_CHANGED' });
       }
-      if (eligibleOwner && action === 'holder' && grant?.active === false &&
+      if (eligibleOwner && action === 'holder' && (grant?.active === false || needsDealerConsent) &&
           (grant.awaiting_selection === false || grant.holder?.ownerBeforeShare === true || pair.stored)) {
         const held = grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now();
         return reply(200, { holder_role: held ? 'owner' : null, editing_enabled: sharedEditingEnabled === true,
