@@ -35,20 +35,16 @@ export const PILOT_PAIRS = [
   },
 ];
 
-// SHARE-02K: account-level, read-only sharing authorisation. Every request still
-// validates project ownership, dealer identity, the exact version, the recipient
-// identity and the dealer's own explicit grant action.
-// STEP-1: this list now only decides who may START a share. Once a dealer has
-// explicitly granted, the stored grant (see explicitGrantStamp) is the authority
-// for every later owner and collaborator decision.
-export const DEALER_SHARE_AUTHORISATIONS = [
-  {
-    // Cinema Rooms
-    ownerAccount: '6afeca03dd5d3a51b1bf7d1b',
-    dealerAccountId: '0e99c41e-713d-4497-af9c-14fb1fd9f719',
-    recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
-  },
-];
+// General dealer sharing. Sharing with Artcoustic is a standard Sound Proof
+// feature: there is no per-dealer allowlist. A dealer may start a share when the
+// verified account, seat and project-ownership rules hold (resolveDealerPair and
+// participant). The one recipient is the verified Artcoustic seat: it is
+// re-verified through participant() on every request and never chosen by a caller.
+// Once a dealer has explicitly granted, the stored grant (see explicitGrantStamp)
+// is the authority for every later owner and collaborator decision.
+export const ARTCOUSTIC_SHARE_RECIPIENT = {
+  user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130',
+};
 
 export async function one(entity, query) {
   const rows = await entity.filter(query, '-created_date', 2);
@@ -79,28 +75,23 @@ export async function membershipIdFor(entities, userId, accountId) {
   return seat?.id ?? null;
 }
 
-// Resolve a read-only pair for a project owned by an authorised dealer account.
-// Returns null (denied) for any project, account, dealer identity or session
-// that does not match. The grant itself is never created here.
+// Resolve the first-share pair for a dealer's own project. The caller must be a
+// seat of the account that owns the project, and the project must carry its
+// originating dealer identity and a current version; anything else is denied.
+// Seat level and account eligibility are verified by participant() before any
+// grant is written; the grant itself is never created here. The recipient side is
+// deliberately absent: Artcoustic reads a share only through the dealer's explicit
+// stored grant (resolveStoredPair).
 export async function resolveDealerPair(entities, session, projectId, knownProject = null) {
   const project = knownProject ?? await one(entities.Project, { id: projectId });
-  const auth = project && DEALER_SHARE_AUTHORISATIONS.find(a => a.ownerAccount === project.account_id);
-  if (!auth || !project.active_version_id || project.dealer_account_id !== auth.dealerAccountId) return null;
-  const base = { dynamic: true, editable: false, projectId, recipient: auth.recipient };
-  if (session.id === auth.recipient.user) {
-    // Recipient side: the owner and version come from the dealer's own grant.
-    const rows = await findGrants(entities, {
-      project_id: projectId, owner_account_id: auth.ownerAccount,
-      recipient_user_id: auth.recipient.user, recipient_account_id: auth.recipient.account,
-    });
-    const g = rows.find(r => r.active === true) || rows[0];
-    if (!g) return null;
-    const membership = await membershipIdFor(entities, g.owner_user_id, auth.ownerAccount);
-    return membership ? { ...base, versionId: project.active_version_id, owner: { user: g.owner_user_id, account: auth.ownerAccount, membership } } : null;
-  }
-  if (session.account_id !== auth.ownerAccount) return null;
-  const membership = await membershipIdFor(entities, session.id, auth.ownerAccount);
-  return membership ? { ...base, versionId: project.active_version_id, owner: { user: session.id, account: auth.ownerAccount, membership } } : null;
+  if (!project?.account_id || !project.active_version_id || !project.dealer_account_id) return null;
+  const recipient = ARTCOUSTIC_SHARE_RECIPIENT;
+  if (project.account_id === recipient.account || session.account_id !== project.account_id) return null;
+  const membership = await membershipIdFor(entities, session.id, project.account_id);
+  return membership ? {
+    dynamic: true, editable: false, projectId, recipient, versionId: project.active_version_id,
+    owner: { user: session.id, account: project.account_id, membership },
+  } : null;
 }
 
 // STEP-1 — stored, explicitly authorised project grants.
@@ -122,12 +113,10 @@ export async function explicitRecipientGrants(entities, session) {
 
 // One project, one owner (the originating dealer account), one collaborator and
 // the project's current version, all taken from the stored explicit grant.
-// Fail-closed: no originating dealer, no version, several collaborators, a seat
-// that no longer exists, or an allowlisted dealer whose identity does not match.
+// Fail-closed: no originating dealer, no version, several collaborators, or a seat
+// that no longer exists.
 export async function resolveStoredPair(entities, session, project) {
   if (!project?.id || !project.account_id || !project.active_version_id || !project.dealer_account_id) return null;
-  const allowlisted = DEALER_SHARE_AUTHORISATIONS.find(a => a.ownerAccount === project.account_id);
-  if (allowlisted && allowlisted.dealerAccountId !== project.dealer_account_id) return null;
   const rows = (await findGrants(entities, { project_id: project.id, owner_account_id: project.account_id })).filter(isExplicitGrant);
   if (rows.length === 0) return null;
   if (new Set(rows.map(r => `${r.recipient_user_id}|${r.recipient_account_id}`)).size !== 1) return null;
@@ -161,7 +150,7 @@ export async function storedPairForGrant(entities, session, grant) {
 
 // The single project-access decision point for the owner and the collaborator:
 // registered pilot pair, else the stored explicit grant, else (for the dealer's first
-// share only) the dealer-authorised pair. An explicit grant always wins, so the
+// share only) the dealer's own pair. An explicit grant always wins, so the
 // owner and collaborator are resolved from the same stored record.
 export async function resolveProjectPair(entities, session, projectId) {
   const registered = PILOT_PAIRS.find(p => p.projectId === projectId);

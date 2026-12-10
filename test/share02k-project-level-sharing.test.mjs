@@ -22,9 +22,9 @@ const table = (rows) => ({
 });
 
 const grants = [
-  // Legacy version-specific records that already exist in production-style data.
-  { id: 'gL1', created_date: '2026-12-01T09:00:00', project_id: 'pL', version_id: 'vL1', owner_account_id: CR, owner_user_id: 'u-cr', recipient_account_id: PAUL_ACC, recipient_user_id: PAUL, active: true, generation: 0 },
-  { id: 'gL2', created_date: '2026-12-02T09:00:00', project_id: 'pL', version_id: 'vL2', owner_account_id: CR, owner_user_id: 'u-cr', recipient_account_id: PAUL_ACC, recipient_user_id: PAUL, active: true, generation: 0 },
+  // Version-specific records the dealer explicitly granted (stamped) before sharing became project-level.
+  { id: 'gL1', created_date: '2026-12-01T09:00:00', project_id: 'pL', version_id: 'vL1', owner_account_id: CR, owner_user_id: 'u-cr', recipient_account_id: PAUL_ACC, recipient_user_id: PAUL, active: true, generation: 0, authorised_by_user_id: 'u-cr', authorised_at: '2026-12-01T09:00:00.000Z' },
+  { id: 'gL2', created_date: '2026-12-02T09:00:00', project_id: 'pL', version_id: 'vL2', owner_account_id: CR, owner_user_id: 'u-cr', recipient_account_id: PAUL_ACC, recipient_user_id: PAUL, active: true, generation: 0, authorised_by_user_id: 'u-cr', authorised_at: '2026-12-02T09:00:00.000Z' },
 ];
 const db = {
   User: table([

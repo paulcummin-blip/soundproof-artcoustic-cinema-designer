@@ -181,9 +181,9 @@ assert.equal((await call(PAUL_S, { action: 'acquire', project_id: 'pLegacy', ses
 assert.equal((await call(PAUL_S, { action: 'grant', ...P })).status, 403, 'collaborator cannot grant');
 assert.equal((await call(PAUL_S, { action: 'revoke', ...P })).status, 403, 'collaborator cannot revoke');
 
-// ── An allowlisted dealer: an explicit stored grant edits; an unstamped legacy grant stays read-only. ──
+// ── Cinema Rooms: an explicit stored grant edits; an unstamped legacy grant stays read-only. ──
 r = await call(CR_S, { action: 'acquire', project_id: 'pCR', session: 'cr-1' });
-assert.equal(r.data.acquired, true, 'stored grant on an allowlisted dealer edits');
+assert.equal(r.data.acquired, true, 'stored grant edits');
 assert.equal((await call(CR_S, { action: 'release', project_id: 'pCR', session: 'cr-1', fence: 1 })).data.released, true);
 r = await call(CR_S, { action: 'acquire', project_id: 'pCRold', session: 'cr-2' });
 assert.equal(r.status, 403); assert.equal(r.data.error, 'EDITING_DISABLED', 'unstamped grant stays read-only');

@@ -1,7 +1,7 @@
 import { projectDesign } from './design.js';
 import { grantState, compareAndSet, readGrant, staleAuthorityReset } from '../../shared/editingGrantStore.js';
 import {
-  PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, one, findGrants, canonicalGrant,
+  PILOT_PAIRS, one, findGrants, canonicalGrant,
   membershipIdFor, resolveProjectPair, participant, scopeFor,
   explicitGrantStamp, explicitRecipientGrants, storedPairForGrant,
 } from '../../shared/sharedProjectAuthority.js';
@@ -29,7 +29,7 @@ import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord, 
 // the dealer owner. James Ellaway (pair 1) is never editable.
 const ADMIN_CUTOVER = { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8492ee7facc01', role: 'admin' };
 
-// PILOT_PAIRS, DEALER_SHARE_AUTHORISATIONS, pair resolution, participant and grant
+// PILOT_PAIRS, the Artcoustic recipient, pair resolution, participant and grant
 // helpers live in shared/sharedProjectAuthority.js (SHARE-02Q1).
 
 const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);
@@ -424,37 +424,16 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       ctx.stage = 'list_scope';
       if (session.role !== 'user' || body.project_id !== undefined) return denied();
       const recipientPairs = PILOT_PAIRS.filter(p => p.recipient.user === session.id);
-      const dealerAuths = DEALER_SHARE_AUTHORISATIONS.filter(a => a.recipient.user === session.id);
-      // STEP-1: shares the dealer explicitly granted are stored, not listed in code.
+      // Shares a dealer explicitly granted are stored grants, not listed in code.
       const storedGrants = await explicitRecipientGrants(entities, session);
-      if (recipientPairs.length === 0 && dealerAuths.length === 0 && storedGrants.length === 0) return denied();
+      if (recipientPairs.length === 0 && storedGrants.length === 0) return denied();
       ctx.stage = 'list_recipient_participant';
       const storedRecipient = storedGrants[0]
         ? { user: session.id, account: session.account_id, membership: await membershipIdFor(entities, session.id, session.account_id) }
         : null;
-      const recipientAccount = await participant(entities, (recipientPairs[0] || dealerAuths[0])?.recipient ?? storedRecipient);
+      const recipientAccount = await participant(entities, recipientPairs[0]?.recipient ?? storedRecipient);
       if (!recipientAccount) return denied();
-      // Dealer-account shares: one pair per project with an active grant.
       const registered = new Set(PILOT_PAIRS.map(p => p.projectId));
-      const seen = new Set();
-      for (const auth of dealerAuths) {
-        const rows = await entities.ProjectSharePilotGrant.filter({
-          owner_account_id: auth.ownerAccount, recipient_user_id: auth.recipient.user,
-          recipient_account_id: auth.recipient.account, active: true,
-        }, '-created_date', 200);
-        for (const g of Array.isArray(rows) ? rows : []) {
-          const key = g.project_id; // one share per project, however many legacy records
-          if (registered.has(g.project_id) || seen.has(key) || g.active !== true ||
-              g.owner_account_id !== auth.ownerAccount || g.recipient_user_id !== auth.recipient.user) continue;
-          seen.add(key);
-          const membership = await membershipIdFor(entities, g.owner_user_id, auth.ownerAccount);
-          if (!membership) continue;
-          recipientPairs.push({
-            dynamic: true, editable: false, projectId: g.project_id, versionId: g.version_id,
-            owner: { user: g.owner_user_id, account: auth.ownerAccount, membership }, recipient: auth.recipient,
-          });
-        }
-      }
 
       const listed = new Set([...registered, ...recipientPairs.map(p => p.projectId)]);
       for (const g of storedGrants) {

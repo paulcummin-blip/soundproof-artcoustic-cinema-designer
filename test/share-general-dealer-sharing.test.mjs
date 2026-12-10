@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { handlePilot } from '../base44/functions/projectSharePilot/handler.js';
+import { authoriseSharedEngineeringRead } from '../base44/shared/sharedProjectAuthority.js';
+
+// General dealer sharing: sharing with Artcoustic is a standard feature. Any dealer seat
+// with Full Access on an active, eligible account may share its OWN project. There is no
+// per-dealer or per-project activation. Every fixture here is internal; no live data.
+
+const PAUL = '6a830b2bf5c2a90e258e4ba5';
+const PAUL_ACC = '6a82f6d2eab0f206c223f012';
+const AVEN = 'acct-avensys';
+const CR = '6afeca03dd5d3a51b1bf7d1b';
+const RIBBLE = 'acct-ribble';
+const SUSPENDED = 'acct-suspended';
+const EXPIRED = 'acct-expired';
+
+let tick = 0;
+const clock = () => new Date(Date.UTC(2026, 11, 10, 10, 0, 0) + (++tick) * 1000).toISOString();
+const matches = (r, q) => Object.entries(q).every(([k, v]) => (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v);
+const table = (rows) => ({
+  rows,
+  filter: async (q = {}) => rows.filter((r) => matches(r, q)).map((r) => ({ ...r })),
+  create: async (d) => { const r = { id: `new${rows.length + 1}`, created_date: clock(), updated_date: clock(), ...d }; rows.push(r); return { ...r }; },
+  delete: async (id) => { rows.splice(rows.findIndex((r) => r.id === id), 1); },
+  updateMany: async (q, u) => {
+    const hit = rows.filter((r) => matches(r, q));
+    hit.forEach((r) => Object.assign(r, u.$set, { updated_date: clock() }));
+    return { updated: hit.length };
+  },
+});
+
+const user = (id, account, extra = {}) => ({ id, role: 'user', account_id: account, is_verified: true, soundproof_access_enabled: true, ...extra });
+const seat = (id, userId, account, level = 'FULL_ACCESS', extra = {}) => ({ id, user_id: userId, account_id: account, status: 'active', access_level: level, ...extra });
+const project = (id, account, dealer, version, name) => ({ id, account_id: account, dealer_account_id: dealer, active_version_id: version, name, updated_date: '2026-12-10T09:00:00.000Z', dealer_name: name });
+const version = (id, projectId, account) => ({ id, project_id: projectId, account_id: account, design_state: { dolby_config: '5.1.4' }, updated_date: '2026-12-10T09:00:00.000Z' });
+
+const grants = [];
+const db = {
+  User: table([
+    user('u-ross', AVEN), user('u-ross-pl', AVEN, { soundproof_access_enabled: false }), user('u-ross-spo', AVEN),
+    user('u-ross-unverified', AVEN, { is_verified: false }), user('u-ross-disabled', AVEN, { disabled: true }),
+    user('u-cr', CR), user('u-ribble', RIBBLE), user('u-susp', SUSPENDED), user('u-exp', EXPIRED),
+    user('u-admin-role', AVEN, { role: 'admin' }), user(PAUL, PAUL_ACC),
+  ]),
+  AccountMembership: table([
+    seat('s-ross', 'u-ross', AVEN, 'FULL_ACCESS', { is_account_admin: true }),
+    seat('s-ross-pl', 'u-ross-pl', AVEN, 'PRICE_LIST_ONLY'), seat('s-ross-spo', 'u-ross-spo', AVEN, 'SOUND_PROOF_ONLY'),
+    seat('s-ross-unverified', 'u-ross-unverified', AVEN), seat('s-ross-disabled', 'u-ross-disabled', AVEN),
+    seat('s-cr', 'u-cr', CR), seat('s-ribble', 'u-ribble', RIBBLE), seat('s-susp', 'u-susp', SUSPENDED), seat('s-exp', 'u-exp', EXPIRED),
+    seat('s-admin', 'u-admin-role', AVEN),
+    seat('6a830ea1be5e4f5cc807b130', PAUL, PAUL_ACC),
+  ]),
+  Account: table([
+    ...[AVEN, CR, RIBBLE, PAUL_ACC].map((id) => ({ id, name: `Name ${id}`, status: 'active', soundproof_eligible: true })),
+    { id: SUSPENDED, name: 'Suspended', status: 'suspended', soundproof_eligible: true },
+    { id: EXPIRED, name: 'Expired', status: 'active', soundproof_eligible: true, soundproof_access_expires_at: '2026-01-01T00:00:00.000Z' },
+  ]),
+  Project: table([
+    project('pDixon', AVEN, 'aven-dealer', 'vDixon', 'Dixon Cinema Room'),
+    project('pRibble', RIBBLE, 'ribble-dealer', 'vRibble', 'Ribble room'),
+    project('pCR', CR, 'cr-dealer', 'vCR', 'Cinema Rooms room'),
+    project('pSusp', SUSPENDED, 'susp-dealer', 'vSusp', 'Suspended room'),
+    project('pExp', EXPIRED, 'exp-dealer', 'vExp', 'Expired room'),
+    { id: 'pInternal', account_id: AVEN, active_version_id: 'vInternal', name: 'No dealer identity' },
+    { id: 'pNoVersion', account_id: AVEN, dealer_account_id: 'aven-dealer', name: 'No version' },
+  ]),
+  ProjectVersion: table([
+    version('vDixon', 'pDixon', AVEN), version('vRibble', 'pRibble', RIBBLE), version('vCR', 'pCR', CR),
+    version('vSusp', 'pSusp', SUSPENDED), version('vExp', 'pExp', EXPIRED), version('vInternal', 'pInternal', AVEN),
+  ]),
+  ProjectStatus: table([]),
+  ProjectSharePilotGrant: table(grants),
+};
+const notified = [];
+const call = async (session, body, extra = {}) => {
+  const res = await handlePilot(
+    new Request('https://x/', { method: 'POST', body: JSON.stringify(body) }),
+    { enabled: true, authenticate: async () => session, service: () => db, sharedEditingEnabled: true, notify: (a) => notified.push(a), ...extra },
+  );
+  return { status: res.status, data: await res.json() };
+};
+const S = (id, account, role = 'user') => ({ id, role, account_id: account });
+const ROSS = S('u-ross', AVEN);
+const PAUL_S = S(PAUL, PAUL_ACC);
+const row = (name, id) => db[name].rows.find((r) => r.id === id);
+
+// 1. Avensys (an account never named in code) can start a share of its own project.
+let r = await call(ROSS, { action: 'status', project_id: 'pDixon' });
+assert.deepEqual(r.data, { active: false }, 'status never creates a grant');
+assert.equal(grants.length, 0);
+assert.deepEqual((await call(PAUL_S, { action: 'list' })).data.projects, [], 'nothing is listed before the dealer shares');
+r = await call(ROSS, { action: 'grant', project_id: 'pDixon' });
+assert.deepEqual(r.data, { active: true });
+assert.equal(grants.length, 1);
+assert.equal(grants[0].authorised_by_user_id, 'u-ross', 'the dealer\'s own explicit grant is stamped');
+assert.equal(grants[0].recipient_user_id, PAUL, 'the recipient is resolved by the server, never supplied by the dealer');
+assert.equal(notified.length, 1);
+assert.deepEqual((await call(ROSS, { action: 'grant', project_id: 'pDixon' })).data, { active: true });
+assert.equal(grants.length, 1, 'no duplicate grant'); assert.equal(notified.length, 1, 'no duplicate notification');
+
+// 2. The shared project appears automatically for Artcoustic, with the originating dealer, and is not duplicated.
+r = await call(PAUL_S, { action: 'list' });
+assert.deepEqual(r.data.projects.map((p) => p.id), ['pDixon']);
+assert.equal(r.data.projects[0].originating_account, `Name ${AVEN}`);
+assert.equal(r.data.projects[0].read_only, true);
+assert.equal((await call(PAUL_S, { action: 'read_shared', project_id: 'pDixon' })).status, 200);
+assert.equal(db.Project.rows.filter((p) => p.name === 'Dixon Cinema Room').length, 1, 'no duplicate project');
+assert.equal(row('Project', 'pDixon').account_id, AVEN, 'the dealer keeps ownership');
+assert.ok(await authoriseSharedEngineeringRead(db, PAUL_S, 'pDixon', 'vDixon'), 'engineering read authority resolves for Artcoustic');
+assert.ok(await authoriseSharedEngineeringRead(db, ROSS, 'pDixon', 'vDixon'), 'and for the owner');
+
+// 3. Cinema Rooms and another dealer share their own projects through the same path.
+assert.deepEqual((await call(S('u-cr', CR), { action: 'grant', project_id: 'pCR' })).data, { active: true });
+assert.deepEqual((await call(S('u-ribble', RIBBLE), { action: 'grant', project_id: 'pRibble' })).data, { active: true });
+assert.deepEqual((await call(PAUL_S, { action: 'list' })).data.projects.map((p) => p.id).sort(), ['pCR', 'pDixon', 'pRibble']);
+
+// 4. Ownership and account isolation.
+const RIBBLE_S = S('u-ribble', RIBBLE);
+for (const action of ['status', 'grant', 'revoke', 'holder']) {
+  assert.equal((await call(RIBBLE_S, { action, project_id: 'pDixon', ...(action === 'holder' ? {} : {}) })).status, 403, `another dealer cannot ${action} Avensys' project`);
+}
+assert.equal((await call(RIBBLE_S, { action: 'acquire', project_id: 'pDixon', session: 'x' })).status, 403);
+assert.equal((await call(PAUL_S, { action: 'grant', project_id: 'pDixon' })).status, 403, 'Artcoustic cannot grant');
+assert.equal((await call(PAUL_S, { action: 'revoke', project_id: 'pDixon' })).status, 403, 'Artcoustic cannot revoke');
+assert.equal((await call(PAUL_S, { action: 'grant', project_id: 'pRibble' })).status, 403);
+
+// 5. Seat level, account eligibility and project completeness are enforced; no grant is created.
+const before = grants.length;
+const refused = [
+  [S('u-ross-pl', AVEN), 'pDixon', 'Price List Only seat'],
+  [S('u-ross-spo', AVEN), 'pDixon', 'Sound Proof Only seat'],
+  [S('u-ross-unverified', AVEN), 'pDixon', 'unverified login'],
+  [S('u-ross-disabled', AVEN), 'pDixon', 'disabled login'],
+  [S('u-admin-role', AVEN, 'admin'), 'pDixon', 'platform admin role is not a dealer seat'],
+  [S('u-susp', SUSPENDED), 'pSusp', 'suspended account'],
+  [S('u-exp', EXPIRED), 'pExp', 'expired account'],
+  [ROSS, 'pInternal', 'project without originating dealer identity'],
+  [ROSS, 'pNoVersion', 'project without a current version'],
+  [ROSS, 'unknown', 'unknown project'],
+  [S('u-ross', 'acct-forged'), 'pDixon', 'session naming a different account'],
+];
+for (const [session, projectId, why] of refused) {
+  assert.equal((await call(session, { action: 'grant', project_id: projectId })).status, 403, `refused: ${why}`);
+}
+assert.equal(grants.length, before, 'no grant was created by a refused request');
+assert.equal((await call(null, { action: 'grant', project_id: 'pDixon' })).status, 401, 'signed-out');
+
+// 6. The master switch still governs every request.
+r = await handlePilot(new Request('https://x/', { method: 'POST', body: JSON.stringify({ action: 'grant', project_id: 'pRibble' }) }),
+  { enabled: false, authenticate: async () => RIBBLE_S, service: () => db });
+assert.equal(r.status, 404);
+
+// 7. Exclusive editing and handover run through the same stored grant; revocation ends it.
+r = await call(ROSS, { action: 'acquire', project_id: 'pDixon', session: 'ross-1' });
+assert.equal(r.data.acquired, true, JSON.stringify(r.data));
+assert.equal(row('Project', 'pDixon').controlled_save, true);
+r = await call(PAUL_S, { action: 'acquire', project_id: 'pDixon', session: 'paul-1' });
+assert.equal(r.status, 409); assert.equal(r.data.error, 'IN_USE');
+let rev = row('ProjectVersion', 'vDixon').updated_date;
+r = await call(ROSS, { action: 'save', project_id: 'pDixon', session: 'ross-1', fence: 1, save_id: 's1', changes: { design_state: { dolby_config: '7.1.4' } }, revision: rev });
+assert.equal(r.data.saved, true);
+assert.equal((await call(ROSS, { action: 'release', project_id: 'pDixon', session: 'ross-1', fence: 1 })).data.released, true);
+r = await call(PAUL_S, { action: 'acquire', project_id: 'pDixon', session: 'paul-1' });
+assert.equal(r.data.acquired, true);
+assert.equal((await call(PAUL_S, { action: 'read_shared', project_id: 'pDixon' })).data.version.design_state.dolby_config, '7.1.4');
+assert.equal((await call(PAUL_S, { action: 'release', project_id: 'pDixon', session: 'paul-1', fence: r.data.fence })).data.released, true);
+
+// 8. Revocation by the dealer is immediate for every Artcoustic action and lifts the boundary.
+assert.deepEqual((await call(ROSS, { action: 'revoke', project_id: 'pDixon' })).data, { active: false });
+assert.equal((await call(PAUL_S, { action: 'read_shared', project_id: 'pDixon' })).status, 403);
+assert.equal((await call(PAUL_S, { action: 'acquire', project_id: 'pDixon', session: 'paul-2' })).status, 403);
+assert.equal(await authoriseSharedEngineeringRead(db, PAUL_S, 'pDixon', 'vDixon'), null);
+assert.deepEqual((await call(PAUL_S, { action: 'list' })).data.projects.map((p) => p.id).sort(), ['pCR', 'pRibble']);
+assert.equal(row('Project', 'pDixon').controlled_save, false, 'the dealer\'s ordinary saving resumes');
+assert.deepEqual((await call(ROSS, { action: 'status', project_id: 'pDixon' })).data, { active: false });
+
+// 9. A fresh explicit re-share after revocation works and is notified again.
+const n = notified.length;
+assert.deepEqual((await call(ROSS, { action: 'grant', project_id: 'pDixon' })).data, { active: true });
+assert.equal(notified.length, n + 1);
+assert.equal(grants.filter((g) => g.project_id === 'pDixon').length, 1, 're-share reuses the project record');
+assert.equal((await call(PAUL_S, { action: 'read_shared', project_id: 'pDixon' })).status, 200);
+
+console.log('share-general-dealer-sharing: all assertions passed');
