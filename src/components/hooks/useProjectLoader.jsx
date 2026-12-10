@@ -736,9 +736,44 @@ appState, // Pass appState directly for setters
   // Long-lived timers must dispatch the current committed save callback.
   // Capturing the first render here can later persist a transient zero plane.
   const autosaveAttemptRef = useRef(null);
+  const departingSaveRef = useRef(null);
+  const waitForDepartingSave = useCallback((projectId, session) => {
+    const work = departingSaveRef.current;
+    return work?.projectId === projectId && work.session === session ? work.result : true;
+  }, []);
   useEffect(() => {
     isMountedRef.current = true;
-    return () => { isMountedRef.current = false; autosaveAttemptRef.current = null; };
+    const pendingSharedEdit = () => {
+      const attempt = autosaveAttemptRef.current;
+      const control = getEditingControlState();
+      if (!attempt || control.status !== "editing" || control.projectId !== String(attempt.projectId)) return null;
+      const bucket = globalThis[`__rdAutosaveRefs_${attempt.projectId}`];
+      return bucket && (bucket.dirty || bucket.inFlight) ? { attempt, bucket, control } : null;
+    };
+    const warnBeforeClose = (event) => {
+      if (pendingSharedEdit()) { event.preventDefault(); event.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", warnBeforeClose);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeClose);
+      const pending = pendingSharedEdit();
+      if (pending) {
+        const { attempt, bucket, control } = pending;
+        // Drain the existing writer and its last queued edit under this session.
+        // Keep the same closure, version and normal save guards across navigation.
+        const finish = async () => {
+          if (bucket.autosaveTask) await bucket.autosaveTask;
+          if (bucket.dirty && getEditingControlState().session === control.session) {
+            await attempt.run({ captureCurrentIntent: true });
+          }
+          return !bucket.dirty && !bucket.inFlight;
+        };
+        departingSaveRef.current = { projectId: control.projectId, session: control.session,
+          result: finish().catch(() => false) };
+      }
+      isMountedRef.current = false;
+      autosaveAttemptRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -1788,6 +1823,7 @@ appState, // Pass appState directly for setters
     loadState,
     autosaveStatus,
     handleSaveProject: manualSaveProject,
+    waitForDepartingSave,
     reloadProject
   };
 }

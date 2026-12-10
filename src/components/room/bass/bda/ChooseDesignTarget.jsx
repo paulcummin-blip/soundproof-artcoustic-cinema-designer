@@ -77,12 +77,6 @@ export default function ChooseDesignTarget({ disabled }) {
   const readyTargetKeys = shared?.p14FamilyProgress?.readyTargetKeys || [];
   const activeTargetKey = progress?.activeTargetKey || null;
 
-  // The selected level is shown as "calculating" only while a calculation for
-  // it is genuinely running (foreground run, or the background run is on it).
-  const selectedCalculating = !!selectedKey && !readyTargetKeys.includes(selectedKey)
-    && (shared?.calculationInProgress === true
-      || (progress?.status === "calculating" && activeTargetKey === selectedKey));
-
   const handleP14Select = (basis, level) => {
     if (disabled) return;
     appState?.updateGlobalSpl?.({
@@ -158,11 +152,6 @@ export default function ChooseDesignTarget({ disabled }) {
             </React.Fragment>
           ))}
         </div>
-        {selectedCalculating && (
-          <div className="mt-1.5 text-[10px] leading-snug text-[#625143]" role="status" data-bda-target-status="calculating">
-            ADI is calculating the achievable Level {selectedLevel} performance for your room. You can continue designing while this assessment completes.
-          </div>
-        )}
       </div>
 
       {/* ── P18 — Bass Extension (basis selector + reference thresholds) ── */}

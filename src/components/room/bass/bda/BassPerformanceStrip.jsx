@@ -33,10 +33,7 @@ import { BASS_AUTHORITY_STATE } from "@/components/room/bass/bassAuthorityState"
 import BassAuthorityStateBar from "@/components/room/bass/bda/BassAuthorityStateBar";
 import useBassAuthorityAutoPublication from "@/components/room/bass/bda/useBassAuthorityAutoPublication";
 import BassRecalculationBar from "@/components/room/bass/bda/BassRecalculationBar";
-import { useEngineeringMode } from "@/components/state/useEngineeringMode";
-import {
-  resolveAssessmentActions, RETRY_ASSESSMENT_GRACE_MS, RETRY_ASSESSMENT_LABEL,
-} from "@/components/room/bass/automaticAssessmentStatus";
+import { resolveRecalculationWarning } from "@/components/room/bass/bda/bassRecalculationWarning";
 
 const PARAM_KEYS = ["p14", "p18", "p19", "p20"];
 const PARAM_LABELS = { p14: "P14", p18: "P18", p19: "P19", p20: "P20" };
@@ -84,25 +81,14 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   const stateAction = readOnly ? null : authorityState.retryPublicationOnly
     ? readEngineeringPublishTrigger(shared?.scopeId, shared?.versionId)
     : (saveFailed || authorityState.retryPersistence) ? autoPublication.retrySave : null;
-  // ADI Stage E: the assessment is automatic. The band never asks the designer
-  // to calculate. Only when the automatic path has genuinely stopped short (a
-  // failed attempt, or a restored design whose stored result is outdated) does
-  // it offer one discreet Retry Assessment, after a short grace so a normal
-  // hand-over between automatic steps never flashes it.
-  const { engineeringMode } = useEngineeringMode();
-  const stalled = shared?.assessmentStalled === true;
-  const [stalledForMs, setStalledForMs] = useState(0);
-  useEffect(() => {
-    if (!stalled) { setStalledForMs(0); return undefined; }
-    const timer = setTimeout(() => setStalledForMs(RETRY_ASSESSMENT_GRACE_MS), RETRY_ASSESSMENT_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, [stalled]);
-  const actions = resolveAssessmentActions({
-    stateCode: authorityState.code, stalled, canCalculate, calculating, readOnly, engineeringMode, stalledForMs,
+  // The design moved on (or a recalculation failed and the previous published
+  // result is retained): say so, beside the button that fixes it. The condition
+  // is read from the same authority state that decides currency — there is no
+  // second change detection here.
+  const recalculationWarning = resolveRecalculationWarning({
+    hasResult,
+    stateCode: authorityState.code,
   });
-  const displayState = actions.showRetry
-    ? { ...authorityState, label: "Bass assessment incomplete", message: "ADI could not complete the bass assessment for the current design.", attention: true }
-    : authorityState;
 
   const active = shared.calculationInProgress || shared.bassLifecycleState === "stale_needs_recalculation";
   useEffect(() => {
@@ -206,22 +192,20 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
       })}
 
       <BassAuthorityStateBar
-        state={displayState}
+        state={authorityState}
         onPrimaryAction={stateAction}
         primaryDisabled={calculating}
-        retry={actions.showRetry && calculate ? { label: RETRY_ASSESSMENT_LABEL, onClick: calculate } : null}
       />
 
-      {/* Manual diagnostic control: Engineering Mode only. */}
-      {actions.showManualCalculate && (
-        <BassRecalculationBar
-          hasResult={hasResult}
-          calculating={calculating}
-          canCalculate={canCalculate}
-          warning={false}
-          onCalculate={calculate}
-        />
-      )}
+      {/* The permanent manual calculate / recalculate control, beside the
+          RP22 results. */}
+      <BassRecalculationBar
+        hasResult={hasResult}
+        calculating={calculating}
+        canCalculate={canCalculate}
+        warning={recalculationWarning}
+        onCalculate={calculate}
+      />
     </div>
   );
 }

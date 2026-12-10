@@ -1,7 +1,9 @@
-// BassRecalculationBar — the manual diagnostic calculate / recalculate control.
-// ADI Stage E: shown ONLY in Engineering Mode (BassPerformanceStrip). Ordinary
-// use is fully automatic; the designer's recovery path is the discreet Retry
-// Assessment. Every click raises the existing authoritative
+// BassRecalculationBar — the permanent manual calculate / recalculate control,
+// placed directly beneath the RP22 P14/P18/P19/P20 results, with the
+// "Calculation Required" warning immediately beside it.
+//
+// ALWAYS visible and available once the design is calculable, including when
+// performance is already current. Every click raises the existing authoritative
 // calculation, saving and publication workflow; this control does no
 // calculation of its own and holds no change detection, warning or fingerprint
 // of any kind — the warning it renders is the flag its parent reads from the

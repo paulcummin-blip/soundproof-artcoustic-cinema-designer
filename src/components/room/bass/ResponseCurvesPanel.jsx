@@ -101,7 +101,7 @@ export default function ResponseCurvesPanel({
             fontFamily: FONT,
           }}
         >
-          Calculated curves appear once ADI completes the bass assessment.
+          Calculate Bass Results to view calculated curves.
         </div>
       )}
     </div>

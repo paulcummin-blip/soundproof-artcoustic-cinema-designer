@@ -7,7 +7,7 @@ import { WORKFLOW_STATE } from '../src/components/documentWorkflow/documentWorkf
 const source = readFileSync(new URL('../src/components/documentWorkflow/DocumentWorkflowPanel.jsx', import.meta.url), 'utf8');
 // Execute the production handlers, including their URL construction. No copy
 // of the generation decision: the old OUTDATED-only condition fails this test.
-function fixture(state, proceed = true, creation = { canCreate: true }) {
+function fixture(state, proceed = true) {
   const urls = [], opened = [];
   const start = source.indexOf('  const navigateToReportRenderer =');
   const end = source.indexOf('  const handleSpeakerDesignAct =', start);
@@ -19,9 +19,8 @@ function fixture(state, proceed = true, creation = { canCreate: true }) {
     REPORT_ROUTE: { VISUAL: '/RP22ClientReport' },
     REPORT_UPDATE_PARAM: 'updateReport', REPORT_AUTOPRINT_PARAM: 'autoPrint',
     REPORT_AUTOSTORE_PARAM: 'autoStore', REPORT_REGENERATE_INTENT_PARAM: 'regenerateIntent',
-    WORKFLOW_STATE, trState: state, console, creation,
-    isSharedProject: () => false, navigate: () => {},
-    contextReview: { review: async () => proceed, getSkippedQuestionIds: () => ['already-skipped'], getConfirmedRevision: () => null },
+    WORKFLOW_STATE, trState: state, console,
+    contextReview: { review: async () => proceed, getSkippedQuestionIds: () => ['already-skipped'] },
     window: { location: { assign: url => urls.push(url) } },
     openIssuedDocument: async record => opened.push(record),
     alert: message => { throw new Error(message); },
@@ -53,11 +52,6 @@ for (const [label, state] of [
 }
 test('cancelled Design Context review never creates a report', async () => {
   const f = fixture(WORKFLOW_STATE.NOT_CREATED, false);
-  await f.context.act();
-  assert.deepEqual(f.urls, []);
-});
-test('a creation attempt while the system or evidence is not ready never reaches the report route', async () => {
-  const f = fixture(WORKFLOW_STATE.NOT_CREATED, true, { canCreate: false });
   await f.context.act();
   assert.deepEqual(f.urls, []);
 });

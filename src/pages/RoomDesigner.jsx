@@ -55,6 +55,7 @@ import { useAnalysisSpeakers } from "@/components/hooks/useAnalysisSpeakers";
 import { useAllSeatSplMetrics } from "@/components/hooks/useAllSeatSplMetrics";
 import { useProjectLoader } from "@/components/hooks/useProjectLoader";
 import SharedProjectReadOnlyBanner from "@/components/roomdesigner/SharedProjectReadOnlyBanner";
+import { useAuth } from "@/lib/AuthContext";
 import EditingControlBanner from "@/components/roomdesigner/EditingControlBanner";
 import { useEditingControl } from "@/components/roomdesigner/useEditingControl";
 import { useSpeakerSystemStore } from "@/components/hooks/useSpeakerSystemStore";
@@ -1163,7 +1164,8 @@ function RoomDesignerWithState() {
     loadState,
     autosaveStatus,
     handleSaveProject: triggerSaveProject,
-    reloadProject
+    reloadProject,
+    waitForDepartingSave
   } = useProjectLoader(    appState, // Pass appState here
     {
       projectIdFromUrl: resolvedProjectId,
@@ -1220,7 +1222,12 @@ function RoomDesignerWithState() {
     });
 
   // SHARE-02B: manage collaborative editing control for pilot projects.
-  const editingControl = useEditingControl(projectIdState, { reloadLatest: () => reloadProject(undefined, { beforeEditing: true }) });
+  const { user: designerUser, isLoadingAuth } = useAuth();
+  const editingControl = useEditingControl(projectIdState, {
+    designerUser: isLoadingAuth ? null : designerUser ?? null,
+    beforeRelease: waitForDepartingSave,
+    reloadLatest: () => reloadProject(undefined, { beforeEditing: true }),
+  });
 
   useEffect(() => {
     if (appState && typeof appState.setSubWarnings === 'function') {
@@ -2088,11 +2095,19 @@ function RoomDesignerWithState() {
     ? appState.setLiveImpactMode
     : setLocalLiveImpactMode;
 
-  if (editingControl.projectId === String(projectIdState) &&
-      ["acquiring", "syncing", "in_use"].includes(editingControl.status)) {
-    return editingControl.status === "in_use"
-      ? <EditingControlBanner />
-      : <div role="status" className="p-4">Opening project…</div>;
+  const sameProject = projectIdState && String(projectIdState) === String(resolvedProjectId);
+  if (!sameProject || editingControl.designerEntry === "checking") {
+    return <div role="status" className="p-4">Opening project…</div>;
+  }
+  if (editingControl.designerEntry !== "ordinary" &&
+      !(editingControl.designerEntry === "controlled" && editingControl.projectId === String(projectIdState) &&
+        editingControl.status === "editing")) {
+    if (editingControl.status === "in_use" && editingControl.projectId === String(projectIdState)) return <EditingControlBanner />;
+    if (["acquiring", "syncing"].includes(editingControl.status)) return <div role="status" className="p-4">Opening project…</div>;
+    const message = editingControl.status === "verifying"
+      ? "Rechecking access to this project…"
+      : "This project could not be opened. Return to Projects to check its availability.";
+    return <div role="status" className="p-4">{message} <a href="/Projects">Return to Projects</a></div>;
   }
 
   return (

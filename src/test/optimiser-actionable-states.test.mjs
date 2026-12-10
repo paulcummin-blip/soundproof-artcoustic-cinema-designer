@@ -196,10 +196,10 @@ describe("ACCEPTANCE 5: a missing or stale bass authority is BASS PERFORMANCE NE
 
     expect(state.outcome).toBe(OPTIMISER_OUTCOME.BASS_UPDATE_REQUIRED);
     expect(state.statusLabel).toBe("Bass Performance Needs Updating");
-    expect(state.nextAction).toMatch(/Use Retry Assessment if it does not complete/);
-    // The ONE control is the assessment retry: it is what lifts the block.
+    expect(state.nextAction).toMatch(/Recalculate Bass Performance before running the optimiser/);
+    // The ONE control is the recalculation: it is what lifts the block.
     expect(state.action).toBe(ADI_OPTIMISER_ACTION.CALCULATE);
-    expect(state.actionLabel).toBe("Retry Assessment");
+    expect(state.actionLabel).toBe("Recalculate Bass Performance");
     expect(state.showApply).toBe(false);
   });
 
@@ -213,7 +213,7 @@ describe("ACCEPTANCE 5: a missing or stale bass authority is BASS PERFORMANCE NE
       { runBlockReason: { code: OPTIMISER_PLAN_RUN_BLOCK.CALCULATION_REQUIRED } },
     );
     expect(stale.message).toMatch(/setup has changed/);
-    expect(never.message).toMatch(/has not completed yet/);
+    expect(never.message).toMatch(/has not been calculated/);
     expect(stale.message).not.toBe(never.message);
   });
 });

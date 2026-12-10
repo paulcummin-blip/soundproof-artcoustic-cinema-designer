@@ -132,10 +132,6 @@ function markStage1Stopped(request, outcome) {
   });
 }
 
-function isRecommendationOwner(ownerRequestId) {
-  return typeof ownerRequestId === "string" && ownerRequestId.startsWith("bda-rec:");
-}
-
 // ── Worker controller ───────────────────────────────────────────────────
 
 export class Stage1PlacementController {
@@ -159,18 +155,9 @@ export class Stage1PlacementController {
   schedule({ projectId, versionId, fingerprint, payload, delay, scopeQuantity = null, recommendationQuantities = null, ownerRequestId = null }) {
     const current = getMemory(projectId, versionId);
     const request = this.activeRequest || this.pendingRequest;
-    const sameWork = !!fingerprint && current.status === "updating"
-      && request?.projectId === projectId && request.versionId === versionId
-      && request.fingerprint === fingerprint;
-    if (sameWork && current.ownerRequestId === ownerRequestId) return;
-    // The automatic recommendation request identity also carries product and P14
-    // inputs that Stage 1 does not depend on. Same geometry fingerprint, same
-    // kind of owner: the running search is still valid, so hand it to the new
-    // request identity instead of cancelling and restarting it.
-    if (sameWork && isRecommendationOwner(current.ownerRequestId) && isRecommendationOwner(ownerRequestId)) {
-      setMemory(projectId, versionId, { ownerRequestId });
-      return;
-    }
+    if (fingerprint && current.status === "updating" && current.ownerRequestId === ownerRequestId
+        && request?.projectId === projectId && request.versionId === versionId
+        && request.fingerprint === fingerprint) return;
 
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     this.cancelActive("superseded");

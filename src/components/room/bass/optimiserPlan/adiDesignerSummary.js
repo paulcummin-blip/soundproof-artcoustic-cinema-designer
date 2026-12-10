@@ -611,7 +611,7 @@ export function resolveApplyPermission({ planView, presentation, recommendedLeve
     return {
       allowed: false,
       reason: planView?.baselineParity?.message
-        || "This optimiser baseline does not match the published bass result. ADI refreshes the bass assessment automatically; use Retry Assessment if it does not complete.",
+        || "This optimiser baseline does not match the published bass result. Recalculate bass performance, then re-run the Optimisation Plan.",
     };
   }
   // The candidate was measured from a different current state than the design

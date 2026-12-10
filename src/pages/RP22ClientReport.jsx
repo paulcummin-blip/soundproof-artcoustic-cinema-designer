@@ -654,7 +654,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
     enabled: autoIntentEnabled,
     onBeforeGenerate: onBeforeGenerateCallback,
     forceRegenerate: reportIntent.regenerateIntent,
-    reportReady: readinessBase.state === REPORT_STATE.READY,
   });
   // The Astra narrative is optional when the writer is simply not enabled for this
   // login: nothing was attempted, and the report's own deterministic summary stands.

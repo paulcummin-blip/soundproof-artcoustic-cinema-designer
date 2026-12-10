@@ -659,8 +659,6 @@ export function buildOptimiserPlan({
     // Phase 9B coordinated physical search summary — always present so a
     // completed plan states what happened to Phase 9B explicitly.
     coordinatedSummary: buildCoordinatedSummary(selection?.coordinatedDiagnostics),
-    // ADI Stage D: calculated seating movements, information only (never applied).
-    seatingAlternatives: Array.isArray(selection?.seatingAlternatives) ? selection.seatingAlternatives : [],
     // The hierarchy gate decision this run reached: electronics completion,
     // the confirmed electronic levels, the placement gate and the seating gate.
     // Persisted so a reopened plan states the SAME decision instead of

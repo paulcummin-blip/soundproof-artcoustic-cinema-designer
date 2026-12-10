@@ -50,15 +50,6 @@ export function shouldShowCoordinatedAlternatives(planView) {
   return CURRENT_PLAN_STATUSES.has(planView?.status);
 }
 
-/**
- * ADI Stage D: seating alternatives follow the same plan-freshness authority, so
- * a seating movement calculated for an earlier design is never shown as current.
- */
-export function shouldShowSeatingAlternatives(planView) {
-  if (!Array.isArray(planView?.seatingAlternatives) || planView.seatingAlternatives.length === 0) return false;
-  return CURRENT_PLAN_STATUSES.has(planView?.status);
-}
-
 const num = (value) => {
   if (value === null || value === undefined || value === "") return null;
   const numeric = Number(value);

@@ -1,7 +1,7 @@
 import { projectDesign } from './design.js';
 import { grantState, compareAndSet, readGrant, staleAuthorityReset } from '../../shared/editingGrantStore.js';
 import {
-  PILOT_PAIRS, one, findGrants, canonicalGrant,
+  PILOT_PAIRS, one, findGrants, canonicalGrant, firstDealerAuthority,
   membershipIdFor, resolveProjectPair, participant, scopeFor,
   explicitGrantStamp, explicitRecipientGrants, storedPairForGrant,
 } from '../../shared/sharedProjectAuthority.js';
@@ -32,7 +32,7 @@ const ADMIN_CUTOVER = { user: '6a1166c68ddc81e5ea2cdf6c', account: '6a2690efdfb8
 // PILOT_PAIRS, the Artcoustic recipient, pair resolution, participant and grant
 // helpers live in shared/sharedProjectAuthority.js (SHARE-02Q1).
 
-const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'controlled_save_status', 'activate_controlled_save']);
+const OWNER_ACTIONS = new Set(['grant', 'revoke', 'status', 'designer_status', 'controlled_save_status', 'activate_controlled_save']);
 const RECIPIENT_ACTIONS = new Set(['list', 'open', 'read_shared', 'read_project_report']);
 const EDITING_ACTIONS = new Set(['acquire', 'release', 'renew', 'save', 'holder', 'recover', 'settle']);
 const ALL_ACTIONS = new Set([...OWNER_ACTIONS, ...RECIPIENT_ACTIONS, ...EDITING_ACTIONS]);
@@ -159,7 +159,7 @@ function editingAdapters(entities, pair) {
   const versionId = pair.versionId;
 
   const compareAndSetBound = (grantId, expectedRevision, next) =>
-    compareAndSet(entities, grantId, expectedRevision, next);
+    compareAndSet(entities, grantId, expectedRevision, next, next.active);
 
   const transition = editingAuthority({ compareAndSet: compareAndSetBound, leaseMs: EDITING_LEASE_MS });
 
@@ -403,6 +403,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         : (body.action === 'open' || body.action === 'read_shared' || body.action === 'read_project_report' || body.action === 'controlled_save_status')
           ? ['action', 'project_id', 'version_id', 'correlation_id']
           : ['action', 'project_id', 'correlation_id'];
+    if (body.action === 'acquire') allowedKeys.push('owner_entry');
+    if (body.owner_entry !== undefined && body.owner_entry !== true) return denied();
     if (body.version_id !== undefined && (typeof body.version_id !== 'string' || !body.version_id)) return denied();
     if (Object.keys(body).some(key => !allowedKeys.includes(key))) return denied();
     // SHARE-02R8: optional diagnostic correlation id (older sessions omit it). It is
@@ -511,9 +513,12 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
 
     ctx.stage = 'grant_lookup';
     const allGrants = await findGrants(entities, scope);
-    const grant = canonicalGrant(allGrants);
+    let grant = canonicalGrant(allGrants);
     const duplicateGrants = false; // legacy per-version records are one project-level share
 
+    const closing = grant?.closing_holder?.expiresAt > Date.now() ? grant.closing_holder : null;
+    const holderSummary = (h) => ({ actor: h.actor, fence: h.fence, expiresAt: h.expiresAt,
+      label: h.actor === pair.recipient.user ? 'Artcoustic' : (projectRow.dealer_name || 'the dealer') });
     if (action === 'controlled_save_status') {
       if (pair.editable !== true || !await participant(entities, pair.recipient) ||
           (pair.adminCutover === true && !await participant(entities, pair.owner))) return denied();
@@ -548,9 +553,13 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     // STATUS — return grant state. Duplicate grants read as inactive
     // (fail-closed) so the owner sees "not shared" and can re-grant from
     // a clean state after the duplicate is resolved.
-    if (action === 'status') {
+    if (action === 'status' || action === 'designer_status') {
       if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
-      return reply(200, { active: grant?.active === true });
+      return reply(200, { active: grant?.active === true,
+        ...(action === 'status' && closing ? { holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner' }
+          : action === 'status' && grant?.active === false && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
+            ? { holder_role: 'owner' } : {}),
+        ...(action === 'designer_status' ? { owner_session: pair.dynamic === true && sharedEditingEnabled === true } : {}) });
     }
 
     // GRANT / REVOKE — toggle the grant. The dealer initiates sharing: if
@@ -566,27 +575,13 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         if (!await participant(entities, pair.recipient)) return denied();
         if (!await one(entities.ProjectVersion, { id: projectRow.active_version_id, project_id: pair.projectId, account_id: pair.owner.account })) return denied();
       }
+      if (!grant && active && pair.dynamic) {
+        grant = await firstDealerAuthority(entities, pair, projectRow);
+        if (!grant) return reply(409, { error: 'GRANT_CHANGED' });
+      }
       if (!grant) {
         if (!active) return reply(200, { active: false });
-        // Claim the one initial insert across all handler instances. Subsequent
-        // shares use the existing generation-checked update, including after revoke.
-        if (!pair.claimField) {
-          if (pair.dynamic !== true) return denied();
-          // Dealer-account share: the dealer's explicit grant creates the record.
-          // Concurrent creates keep the earliest record and drop the later one.
-          const created = await entities.ProjectSharePilotGrant.create({
-            ...scope, version_id: projectRow.active_version_id, owner_user_id: pair.owner.user, active: true, generation: 0, revision: 0, fence: 0, holder: null, pending: null,
-            ...explicitGrantStamp(session.id),
-          });
-          const all = await findGrants(entities, scope);
-          const keep = [...all].sort((a, b) => String(a.created_date).localeCompare(String(b.created_date)) || String(a.id).localeCompare(String(b.id)))[0];
-          if (keep && created?.id && keep.id !== created.id) {
-            await entities.ProjectSharePilotGrant.delete(created.id);
-            return reply(200, { active: true });
-          }
-          fireShareNotification({ pair, grantId: created?.id, generation: 0 });
-          return reply(200, { active: true });
-        }
+        if (!pair.claimField) return denied();
         const configs = await entities.SystemConfig.filter({}, '-created_date', 2);
         if (configs.length !== 1) return denied();
         const claim = await entities.SystemConfig.updateMany(
@@ -611,7 +606,13 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         let allRevoked = true;
         for (const row of allGrants.filter(r => r.active === true)) {
           if (!Number.isSafeInteger(row.generation) || row.generation < 0 || row.generation >= Number.MAX_SAFE_INTEGER) { allRevoked = false; continue; }
-          const reset = staleAuthorityReset(row);
+          const reset = row.holder?.ownerBeforeShare === true ? { guard: { revision: row.revision }, set: {} } : staleAuthorityReset(row);
+          // Close consent immediately. The prior client may still display the
+          // design until its verified expiry or an acknowledged departure.
+          if (pair.dynamic && Number.isInteger(row.revision)) reset.guard.revision = row.revision;
+          if (pair.dynamic && row.holder && !row.holder.ownerBeforeShare && row.holder.expiresAt > Date.now()) {
+            reset.set.closing_holder = row.holder;
+          }
           const res = await entities.ProjectSharePilotGrant.updateMany(
             { ...scope, id: row.id, generation: row.generation, active: true, ...reset.guard },
             { $set: { active: false, generation: row.generation + 1, ...reset.set } },
@@ -621,7 +622,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         if (allRevoked && pair.stored === true) await liftStoredBoundary(entities, pair, await findGrants(entities, scope));
         return allRevoked ? reply(200, { active: false }) : reply(409, { error: 'GRANT_CHANGED' });
       }
-      const reset = staleAuthorityReset(grant);
+      const reset = grant.holder?.ownerBeforeShare === true
+        ? { guard: { revision: grant.revision }, set: {} } : staleAuthorityReset(grant);
       if (pair.dynamic && !Object.hasOwn(grant, 'revision')) {
         // Initialise older grants atomically with dealer consent. A concurrent
         // editing revision or the existing pending-save reset takes precedence.
@@ -646,22 +648,62 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     // settles each save through the shared authority.
     if (EDITING_ACTIONS.has(action)) {
       ctx.stage = 'editing_gate';
-      const editingPermitted = sharedEditingEnabled === true && pair.editable === true;
+      const eligibleOwner = pair.dynamic === true && session.id === pair.owner.user;
+      const openingOwn = eligibleOwner && action === 'acquire' && body.owner_entry === true;
+      const continuingOwn = eligibleOwner && grant?.holder?.ownerBeforeShare === true &&
+        grant.holder.actor === session.id && ['renew', 'release'].includes(action);
+      const ownEntry = openingOwn && grant?.active !== true;
+      const editingPermitted = sharedEditingEnabled === true && (pair.editable === true || ownEntry || continuingOwn);
       if (EDITING_CREATION_ACTIONS.has(action) && !editingPermitted) {
         return reply(403, { error: 'EDITING_DISABLED' });
       }
       ctx.stage = 'editing_grant_state';
-      if (!grant || grant.active !== true || duplicateGrants) return denied();
+      if (ownEntry && !grant && typeof body.session === 'string' && body.session.length > 0) {
+        grant = await firstDealerAuthority(entities, pair, projectRow);
+        if (!grant) return reply(409, { error: 'GRANT_CHANGED' });
+        // A simultaneous first consent may have won. Resolve the stamped
+        // pair afresh rather than treating a shared project as ordinary.
+        if (grant.active) return reply(409, { error: 'GRANT_CHANGED' });
+      }
+      if (closing && (eligibleOwner || grant.active === true)) {
+        if (action === 'acquire' && (ownEntry || grant.active)) return reply(409, { error: 'IN_USE', holder: holderSummary(closing) });
+        if (action === 'holder') return reply(200, { holder: holderSummary(closing),
+          holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner',
+          editing_enabled: sharedEditingEnabled === true, unresolved_save: !!grant.pending, active: grant.active });
+      }
+      if (closing && action === 'release' && closing.actor === session.id &&
+          closing.session === body.session && closing.fence === body.fence && !grant.pending) {
+        const cleared = await entities.ProjectSharePilotGrant.updateMany(
+          { ...scope, id: grant.id, generation: grant.generation, revision: grant.revision },
+          { $set: { closing_holder: null, revision: grant.revision + 1 } });
+        return cleared?.updated === 1 ? reply(200, { released: true }) : reply(409, { error: 'GRANT_CHANGED' });
+      }
+      if (eligibleOwner && action === 'holder' && grant?.active === false &&
+          (grant.awaiting_selection === false || grant.holder?.ownerBeforeShare === true || pair.stored)) {
+        const held = grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now();
+        return reply(200, { holder_role: held ? 'owner' : null, editing_enabled: sharedEditingEnabled === true,
+          unresolved_save: !!grant.pending, active: false });
+      }
+      if (!grant || (grant.active !== true && !ownEntry && !continuingOwn) || duplicateGrants) return denied();
       if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
 
       ctx.stage = 'controlled_boundary';
-      const requiresBoundary = EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted);
+      const occupied = grant.holder?.expiresAt > Date.now();
+      const otherSession = occupied && (grant.holder.actor !== session.id || grant.holder.session !== body.session);
+      if (action === 'acquire' && otherSession && grant.holder.ownerBeforeShare === true && !grant.pending) {
+        return reply(409, { error: 'IN_USE', holder: holderSummary(grant.holder) });
+      }
+      const ordinaryOwner = ownEntry || continuingOwn || (openingOwn && occupied && grant.holder.ownerBeforeShare === true);
+      if (ordinaryOwner && action === 'acquire' && (projectRow.controlled_save === true || grant.pending)) {
+        return reply(409, { error: 'RECOVERY_REQUIRED' });
+      }
+      const requiresBoundary = !ordinaryOwner && (EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted));
       let records = requiresBoundary ? await readEditingRecords(entities, pair, action === 'renew' ? projectRow : null) : null;
       const openable = pair.stored === true && editingPermitted && !!records && !controlledEditingReady(records) &&
         storedBoundaryCanOpen(grant, records);
       if (action === 'acquire' && openable) records = await ensureStoredBoundary(entities, pair, records);
       const boundaryReady = records && (action === 'save' ? controlledFlagsSet(records) : controlledEditingReady(records));
-      if (EDITING_CREATION_ACTIONS.has(action) && !boundaryReady) {
+      if (!ordinaryOwner && EDITING_CREATION_ACTIONS.has(action) && !boundaryReady) {
         return reply(409, { error: 'CONTROLLED_SAVE_NOT_READY' });
       }
 
@@ -683,7 +725,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         const holderRole = live ? (h.actor === currentGrant.recipient ? 'recipient' : 'owner') : null;
         return reply(200, {
           holder_role: holderRole,
-          editing_enabled: editingPermitted && (boundaryReady || openable),
+          editing_enabled: editingPermitted && (boundaryReady || openable || occupied),
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label: h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer') } : null,
@@ -696,9 +738,11 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       if (action === 'acquire') {
         ctx.stage = 'acquire_transition';
         if (!editSession) return denied();
-        const result = await adapters.transition(currentGrant, { action: 'acquire', actor, session: editSession, fence: 0 });
+        const result = await adapters.transition(currentGrant, { action: 'acquire', actor, session: editSession, fence: 0, ownerBeforeShare: ordinaryOwner });
         await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
-        if (result.status === 'ok') return reply(200, { acquired: true, fence: result.grant.fence, expiresAt: result.grant.holder?.expiresAt ?? null });
+        if (result.status === 'ok') return reply(200, { acquired: true, fence: result.grant.fence, expiresAt: result.grant.holder?.expiresAt ?? null,
+          ...(result.grant.holder?.ownerBeforeShare ? { ordinary_owner: true } : {}) });
+        if (result.status === 'conflict') return reply(409, { error: 'GRANT_CHANGED' });
         if (result.status === 'in_use') {
           const h = currentGrant.holder;
           const label = h ? (h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer')) : null;
@@ -735,7 +779,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       if (action === 'release') {
         ctx.stage = 'release_transition';
         if (!editSession || fence === null) return denied();
-        const result = await adapters.transition(currentGrant, { action: 'release', actor, session: editSession, fence });
+        const result = await adapters.transition(currentGrant, { action: 'release', actor, session: editSession, fence, ownerBeforeShare: continuingOwn });
         await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         if (result.status === 'ok') return reply(200, { released: true });
         if (result.status === 'recovery_required') return reply(409, { error: 'RECOVERY_REQUIRED' });
@@ -745,7 +789,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       if (action === 'renew') {
         ctx.stage = 'renew_transition';
         if (!editSession || fence === null) return denied();
-        const result = await adapters.transition(currentGrant, { action: 'renew', actor, session: editSession, fence });
+        const result = await adapters.transition(currentGrant, { action: 'renew', actor, session: editSession, fence, ownerBeforeShare: continuingOwn });
         await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         // SHARE-02R6: echo the verified session and fence so the client can validate
         // the returned authority before it restores editing.

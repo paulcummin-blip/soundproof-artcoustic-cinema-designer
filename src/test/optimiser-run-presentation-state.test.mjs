@@ -344,8 +344,8 @@ describe('TEST 3B: baseline failure and unavailable metrics', () => {
     // The panel says WHY — the baseline could not be validated — and gives the
     // one action that fixes it, both without opening Engineer details.
     expect(state.message).toMatch(/current bass result could not be validated/);
-    expect(state.nextAction).toMatch(/Use Retry Assessment if it does not complete\./);
-    expect(state.actionLabel).toBe('Retry Assessment');
+    expect(state.nextAction).toMatch(/Recalculate Bass Performance before running the optimiser\./);
+    expect(state.actionLabel).toBe('Recalculate Bass Performance');
     // The run's own diagnosis is not lost: it travels with the evidence, which
     // Engineer details reads.
     expect(state.evidence.rejectionReasons.join(' ')).toMatch(/baseline could not be validated/);

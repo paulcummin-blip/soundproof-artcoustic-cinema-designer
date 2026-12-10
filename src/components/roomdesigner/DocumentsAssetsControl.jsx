@@ -91,7 +91,6 @@ export default function DocumentsAssetsControl({
   onRetryVerification = null,
   disabled = false,
   onOpenReport,
-  priceData = null,
 }) {
   const summary = buildSummary(workflowStatus);
 
@@ -170,7 +169,6 @@ export default function DocumentsAssetsControl({
                 onRetryVerification={onRetryVerification}
                 disabled={disabled}
                 onOpenReport={onOpenReport}
-                priceData={priceData}
               />
               <ProjectAssetsSection
                 projectId={projectId}

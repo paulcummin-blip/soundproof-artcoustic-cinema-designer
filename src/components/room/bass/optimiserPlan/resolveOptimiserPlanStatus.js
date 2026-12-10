@@ -224,7 +224,6 @@ export function resolveOptimiserPlanStatus({
       // plan. Developer diagnostics only.
       crossQuantityAudit: plan.crossQuantityAudit || null,
       coordinatedSummary: plan.coordinatedSummary || null,
-      seatingAlternatives: Array.isArray(plan.seatingAlternatives) ? plan.seatingAlternatives : [],
       hierarchyGateDiagnostics: plan.hierarchyGateDiagnostics || null,
       searchStatus: plan.searchStatus || null,
       // Why the run ended, when it ended in a failure that must be stated:
@@ -464,7 +463,6 @@ export function resolveOptimiserPlanStatus({
     // plan. Developer diagnostics only; null when this run recorded none.
     crossQuantityAudit: plan.crossQuantityAudit || null,
     coordinatedSummary: plan.coordinatedSummary || null,
-    seatingAlternatives: Array.isArray(plan.seatingAlternatives) ? plan.seatingAlternatives : [],
     // A publication the run could not complete travels with the record it belongs
     // to, so the panel states the failure rather than a silent success.
     failure: plan.failure || plan.run?.failure || null,

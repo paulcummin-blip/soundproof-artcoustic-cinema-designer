@@ -31,9 +31,6 @@ export default function BassAuthorityStateBar({
   primaryDisabled = false,
   onSecondaryAction = null,
   secondaryDisabled = false,
-  // ADI Stage E: the one discreet recovery action, shown only when the
-  // automatic assessment has genuinely stopped short. { label, onClick }.
-  retry = null,
 }) {
   if (!state?.label) return null;
   const tone = state.attention
@@ -68,17 +65,6 @@ export default function BassAuthorityStateBar({
           style={{ fontSize: "12px", background: "#213428", color: "#FFFFFF" }}
         >
           {state.actionLabel}
-        </button>
-      )}
-      {retry && typeof retry.onClick === "function" && (
-        <button
-          type="button"
-          onClick={retry.onClick}
-          data-retry-assessment="true"
-          className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
-          style={{ fontSize: "11.5px", color: "#625143" }}
-        >
-          {retry.label}
         </button>
       )}
       {showSecondary && (
