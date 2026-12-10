@@ -485,14 +485,21 @@ test('the mounted editor stops its timer on release and an immediate reopen rene
   }
   const timers = new Map();
   let nextTimer = 0;
-  const setIntervalOriginal = globalThis.setInterval;
-  const clearIntervalOriginal = globalThis.clearInterval;
-  globalThis.setInterval = (callback, delay) => {
-    assert.equal(delay, 20_000);
-    timers.set(++nextTimer, callback);
-    return nextTimer;
+  // The hook renews from a one-shot timer aimed at the lease expiry. Only that
+  // renewal timer is captured; the store's own timers run unchanged. A fired
+  // timer removes itself, as a real one does.
+  const setTimeoutOriginal = globalThis.setTimeout;
+  const clearTimeoutOriginal = globalThis.clearTimeout;
+  globalThis.setTimeout = (callback, delay, ...rest) => {
+    if (typeof callback !== 'function' || !String(callback).includes('renewEditingControl(pid, session)')) {
+      return setTimeoutOriginal(callback, delay, ...rest);
+    }
+    assert.ok(Number.isFinite(delay) && delay >= 0);
+    const id = `renew-${++nextTimer}`;
+    timers.set(id, () => { timers.delete(id); callback(); });
+    return id;
   };
-  globalThis.clearInterval = (timer) => timers.delete(timer);
+  globalThis.clearTimeout = (timer) => (timers.delete(timer) || clearTimeoutOriginal(timer));
   let root;
   try {
     await act(async () => { root = create(element(Designer)); });
@@ -516,7 +523,9 @@ test('the mounted editor stops its timer on release and an immediate reopen rene
     // Reproduce a normal server denial with no holder. A mounted hook must
     // neither keep its timer nor send a further renewal for this session.
     await w.entities.ProjectSharePilotGrant.update('grant-1', { holder: null });
-    await act(async () => { newTick(); });
+    // The renewal re-armed the timer for the new expiry; that live timer fires next.
+    const [liveTick = newTick] = timers.values();
+    await act(async () => { liveTick(); });
     assert.equal(w.edit.getEditingControlState().status, 'error');
     assert.equal(timers.size, 0);
     const renewals = w.sent.filter((call) => call.action === 'renew').length;
@@ -525,8 +534,8 @@ test('the mounted editor stops its timer on release and an immediate reopen rene
     await act(async () => { root.unmount(); });
     assert.equal(grantOf(w).holder, null);
   } finally {
-    globalThis.setInterval = setIntervalOriginal;
-    globalThis.clearInterval = clearIntervalOriginal;
+    globalThis.setTimeout = setTimeoutOriginal;
+    globalThis.clearTimeout = clearTimeoutOriginal;
     delete globalThis.__r11Editing;
   }
 });
