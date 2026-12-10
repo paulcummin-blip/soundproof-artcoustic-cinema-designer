@@ -121,6 +121,9 @@ import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult } fro
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
+import { decideAutomaticElectronicRun, claimAutomaticElectronicRun } from "./automaticElectronicOptimisation.js";
+import { useUserQuiet } from "@/components/state/useUserQuiet.js";
+import { useIsDragActive } from "@/components/state/userInteractionStore.js";
 import { useOptimiserPlanView } from "../optimiserPlan/useOptimiserPlanView.js";
 import AdiOptimiserResults from "./AdiOptimiserResults.jsx";
 import { useLeverApplyActions } from "./useLeverApplyActions.js";
@@ -1505,6 +1508,30 @@ export default function OptimiseAndCalculate({
   const handleResetRef = useRef(handleReset);
   handleStartRef.current = handleStart;
   handleResetRef.current = handleReset;
+
+  // ADI Stage B — the optimised prediction is the ordinary result. Once the
+  // selected objective's result is current for a design calculated in this
+  // session, the SAME calibration-only workflow the button starts runs once,
+  // unprompted. It cannot move subwoofers, seating, RSP, loudspeakers, products
+  // or priorities; physical changes remain approval-gated recommendations.
+  const userQuiet = useUserQuiet();
+  const dragActive = useIsDragActive();
+  const autoElectronicTimerRef = useRef(null);
+  const autoElectronicDecision = decideAutomaticElectronicRun({
+    projectId, versionId, shared, readOnly, bassActionDisabled, hasCanonicalInstances,
+    workflowBusy: isBusy || runningRef.current, recoveryBusy,
+    v2Busy: hasActiveJob || planRunStatus === "running",
+    heavyActionRunning: heavyAction?.status === "requested" || heavyAction?.status === "running",
+    stage2Updating: stage2?.status === "updating",
+    userQuiet, isDragging: dragActive,
+  });
+  useEffect(() => {
+    if (!autoElectronicDecision.run) return;
+    if (!claimAutomaticElectronicRun(projectId, versionId, autoElectronicDecision.key)) return;
+    handleResetRef.current();
+    autoElectronicTimerRef.current = setTimeout(() => handleStartRef.current(), 50);
+  }, [autoElectronicDecision.run, autoElectronicDecision.key, projectId, versionId]);
+  useEffect(() => () => clearTimeout(autoElectronicTimerRef.current), []);
 
   // ONE calibration apply action, shared by every surface that offers it: the
   // registered header control and the "Re-optimise Bass Calibration" action on

@@ -23,6 +23,7 @@ import { hasCurrentBassResult } from "./bda/hasCurrentBassResult";
 import { useIsRestoring, setRestoring } from "./bda/restoreStateStore";
 import { beginP14AnalysisJob, publishP14AnalysisProgress, getP14AnalysisProgress } from "./p14AnalysisProgressStore";
 import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler";
+import { useAutomaticBassCalculation, useAutomaticSweepArming } from "./useAutomaticBassCalculation.js";
 import { cancelP14SweepOnDesignChange } from "./p14SweepCancelAuthority";
 import { isBackgroundInputsReady } from "./backgroundInputReadiness";
 import { safeConsole } from "@/components/utils/safeConsole";
@@ -2125,64 +2126,17 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     });
   }, [scopeId, versionId, baseDesignFingerprint, targetKey, targetSweepArmed, foregroundReady, backgroundInputsReady, manualAnalysisRequest, heavyActionRunning, stage2Updating, targetFamilyProgress.resolved, targetFamilyProgress.total, calcAllTargetsRequest, allTargets]);
 
-  // ── Auto-calculate missing target on P14 switch (foreground priority) ──
-  // When the user switches to a missing (uncached) target:
-  //   a. While the background scheduler is running: auto-start a foreground
-  //      calculation (promote to foreground priority). onCalculate() pauses
-  //      the scheduler, the foreground calculation runs and publishes, then
-  //      the resume effect (below) restarts the scheduler for remaining targets.
-  //   b. On project reopen with a partial cache: auto-calculate the missing
-  //      foreground target, then the scheduler fills the remaining targets.
-  //   c. If the scheduler is already calculating this target (it was in the
-  //      queue and the user switched to it): do nothing — the scheduler's job
-  //      is reused, and the publish effect publishes the result when it completes.
-  // Prevents duplicate jobs: at most one calculation per base fingerprint + target.
-  // calculationInProgress is declared earlier (before placement preview) so
-  // it is available in both the effect body and dependency array below.
-  const autoCalculatedKeyRef = useRef(null);
-  useEffect(() => {
-    if (!targetSweepArmed) return;
-    if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
-    if (manualAnalysisRequest || calculationInProgress) return;
-    if (cachedContract) return; // Already cached — publish effect handles it
-    // A current Published Engineering Contract is already the foreground
-    // authority. Its separate bridge effect may still be seeding the target
-    // cache on this render; restoration must win that race and remain idle.
-    if (completedContractMatches) return;
-    // Only auto-calculate once per target key + base design fingerprint
-    const autoKey = `${targetKey}|${baseDesignFingerprint}`;
-    if (autoCalculatedKeyRef.current === autoKey) return;
-    const scheduler = getP14TargetBackgroundScheduler();
-    // c. Scheduler is already calculating this target — reuse the job
-    if (scheduler.currentTarget?.key === targetKey) return;
-    // a. Scheduler is running OR b. partial cache on reopen
-    const hasPartialCache = targetFamilyProgress.resolved > 0
-      && targetFamilyProgress.resolved < targetFamilyProgress.total;
-    // A published contract for a DIFFERENT target proves the physical design
-    // is calculable. When the selected target is missing (not cached, no
-    // matching completed contract), start a foreground calculation
-    // immediately — do not require a partial cache or an active scheduler.
-    // At this point cachedContract is null and completedContractMatches is
-    // false (both returned early above), so hasPublishedContract means a
-    // different-target published contract exists.
-    // A "published different target" is eligible for automatic foreground
-    // calculation ONLY when the published result belongs to the SAME
-    // physical/base design. A physical sub move changes baseDesignFingerprint,
-    // so the old published contract must NOT trigger auto-calculate — that
-    // path belongs to placement preview until the user presses Update Bass
-    // Performance. Legacy contracts without fingerprints.baseDesign are
-    // treated conservatively (not same-design) to avoid reintroducing the
-    // physical-move auto-calculate bug.
-    const hasPublishedDifferentTarget = hasPublishedContract
-      && !!publishedBaseDesign
-      && publishedBaseDesign === baseDesignFingerprint;
-    if (scheduler.hasActiveBatchWork() || hasPartialCache || hasPublishedDifferentTarget) {
-      const result = onCalculate();
-      if (result?.action === "queued") {
-        autoCalculatedKeyRef.current = autoKey;
-      }
-    }
-  }, [targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, targetFamilyProgress.resolved, targetFamilyProgress.total, onCalculate]);
+  // ── Automatic calculation of the selected target (foreground priority) ──
+  // At most one calculation per base fingerprint + target; a target the
+  // scheduler is already calculating is reused, never duplicated.
+  // Stage B: the automatic-calculation effect lives in useAutomaticBassCalculation
+  // (same onCalculate entry, once per target + base design).
+  const { designChangedThisSession } = useAutomaticBassCalculation({
+    scopeId, versionId, targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate,
+    manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches,
+    hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
+    targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating,
+  });
 
   // #1: While the project record is still hydrating, do not present a
   // transitional completed contract as the effective contract — P14 target
@@ -2280,6 +2234,12 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   const hasCurrentResult = hasCurrentBassResult(completedBassAuthority, cacheKey);
   const hasPublishedCurrentDesign = completedBassAuthority?.authorityStatus === BASS_AUTHORITY_STATUS.AUTHORITATIVE
     && completedBassAuthority?.contract?.job?.resultFingerprint === cacheKey;
+  // Stage B: arm the existing P14 sweep once the selected result is current.
+  useAutomaticSweepArming({
+    scopeId, versionId, baseDesignFingerprint, canCalculate, hasPublishedCurrentDesign,
+    manualAnalysisRequest, calculationInProgress, targetSweepArmed, setTargetSweepArmed,
+    isDragging, designChangedThisSession,
+  });
 
   // FIX 3: Explicit success terminal — clear the manual request only after
   // the completed contract becomes the current authoritative result and the
@@ -2531,6 +2491,6 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
         captureEligible,
         captureEligibilityDebug,
       };
-  const value = scopeRef.current.replace({ scopeId, versionId, engineeringPublication, contract: effectiveContract, lifecycle, selectedPriorityMode, optimisationResult: effectiveOptimisationResult, fingerprint: calibrationFingerprint, cacheKey, payload, inputsValid, detailedStatus: effectiveDetailedStatus, detailedError: lifecycle.errorMessage, onPriorityChange: null, onCalculate, onRetry, onCancel, onClearTerminal, canCalculate, calculationInProgress, calculationPhaseLabel, calculationOutcome, bassLifecycleState, terminalMessage, hasCurrentResult, authoritative: sharedAuthoritative, completedBassAuthority: effectiveBassAuthority, seatingPositions, p19SeatAuthority, p14FamilyProgress: targetFamilyProgress, bankIdentityCoherent: bankIdentityCoherence.coherent, bankBaseDesignFingerprint: targetBankIdentity.baseDesignFingerprint, placementPreviewActive, placementPreviewResult, roomPreviewActive, roomPreviewExclusive, roomPreviewResult, roomPreviewUpdating, onRoomPreviewSelection });
+  const value = scopeRef.current.replace({ scopeId, versionId, baseDesignFingerprint, targetKey, engineeringPublication, contract: effectiveContract, lifecycle, selectedPriorityMode, optimisationResult: effectiveOptimisationResult, fingerprint: calibrationFingerprint, cacheKey, payload, inputsValid, detailedStatus: effectiveDetailedStatus, detailedError: lifecycle.errorMessage, onPriorityChange: null, onCalculate, onRetry, onCancel, onClearTerminal, canCalculate, calculationInProgress, calculationPhaseLabel, calculationOutcome, bassLifecycleState, terminalMessage, hasCurrentResult, authoritative: sharedAuthoritative, completedBassAuthority: effectiveBassAuthority, seatingPositions, p19SeatAuthority, p14FamilyProgress: targetFamilyProgress, bankIdentityCoherent: bankIdentityCoherence.coherent, bankBaseDesignFingerprint: targetBankIdentity.baseDesignFingerprint, placementPreviewActive, placementPreviewResult, roomPreviewActive, roomPreviewExclusive, roomPreviewResult, roomPreviewUpdating, onRoomPreviewSelection });
   return <BassResultsProvider value={value}>{children}</BassResultsProvider>;
 }
