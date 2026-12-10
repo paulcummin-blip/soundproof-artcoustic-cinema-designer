@@ -5,12 +5,17 @@
 // nudges cannot walk a design away from the evidence it is being compared to.
 //
 // The tiers come from test/stage-c-movement-tolerance-benchmark.mjs (production
-// engine path, Rooms B and C, 2 and 4 subwoofers, ordinary and null-sensitive
-// positions). Measured: at 100 mm P14 moved <= 0.15 dB, P18 did not move and P19
-// moved <= 0.2 dB, but P20 / Primary-Secondary seat consistency moved up to 8.2 dB
-// (2.8 dB at 50 mm, 1.4 dB at 30 mm, 0.6 dB at 10 mm) at a sensitive position.
-// A universal 100 mm tolerance is therefore NOT supported; only P14/P18/P19-level
-// evidence tolerates it. See experiments/stage-c-validation.
+// engine path, Rooms B and C, 2 and 4 subwoofers, 96 evaluations, ordinary and
+// null-sensitive positions). Worst case over all runs, by displacement from the anchor:
+//    10 mm  P14 0.02 dB  P18 0 Hz  P19 0.01 dB  P20 0.60 dB  Primary 0.42  Secondary 0.63
+//    30 mm  P14 0.06     P18 0     P19 0.23     P20 1.64      Primary 1.38  Secondary 1.64
+//    50 mm  P14 0.08     P18 0     P19 0.46     P20 2.28      Primary 2.81  Secondary 2.28
+//   100 mm  P14 0.15     P18 0     P19 0.83     P20 2.32      Primary 8.22  Secondary 2.32
+// No achieved RP22 performance level changed in any evaluation. P14/P18 tolerate
+// 100 mm, P19 is within about 0.8 dB, but seat consistency (P20, Primary/Secondary)
+// is position-sensitive: up to 8.2 dB at 100 mm at a null-sensitive seat. A universal
+// 100 mm tolerance is therefore NOT supported; seat-consistency evidence only
+// tolerates the 10 mm band. See experiments/stage-c-validation.
 //
 // This module never changes a fingerprint and never makes a result authoritative:
 // formal assessment and document issuance keep requiring the exact current
@@ -60,7 +65,9 @@ function largestDisplacementMm(anchorList, currentList) {
     if (!b) return { structural: true, mm: Infinity };
     mm = Math.max(mm, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 1000);
   }
-  return { structural: false, mm };
+  // Positions are metres at 1 mm resolution: remove floating-point residue (a 10 mm move
+  // computed as 10.000000000000009) so a band edge is never crossed by arithmetic alone.
+  return { structural: false, mm: Math.round(mm * 1000) / 1000 };
 }
 
 /**

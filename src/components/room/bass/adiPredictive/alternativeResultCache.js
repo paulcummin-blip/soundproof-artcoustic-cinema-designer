@@ -8,8 +8,12 @@
 // that product. Bounded (LRU), scoped to a project version and discarded when
 // the baseline design moves on.
 
-export const ALTERNATIVE_CACHE_MAX_ENTRIES = 8;
-export const ALTERNATIVE_CACHE_MAX_PER_MODEL = 4;
+// Sized to the plan (two alternative models x the selected objective plus two more
+// objectives each). A stored compact contract measured 0.6-1.9 MB serialised
+// (median 0.9 MB) in Production target banks, so the bound is kept tight: at most
+// six entries, about 5-6 MB serialised at the median and 11 MB at the largest.
+export const ALTERNATIVE_CACHE_MAX_ENTRIES = 6;
+export const ALTERNATIVE_CACHE_MAX_PER_MODEL = 3;
 
 const entries = new Map(); // key -> { key, scope, modelKey, targetKey, baseDesignFingerprint, contract, limited, touchedAt, storedAt }
 let revision = 0;

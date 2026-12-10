@@ -2139,6 +2139,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     scopeId, versionId, baseDesignFingerprint, targetKey, cacheKey, requested, cachedContract,
     isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, targetSweepArmed, foregroundReady,
     backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative,
+    subItems: [...frontSubsLive, ...rearSubsLive],
     holdWork: !!manualAnalysisRequest || calculationInProgress || isDragging || heavyActionRunning
       || stage2Updating || recommendationsActive || placementPreviewActive || !!restoreLock,
   });

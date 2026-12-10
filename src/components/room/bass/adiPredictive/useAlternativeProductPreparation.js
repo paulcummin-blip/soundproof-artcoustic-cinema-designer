@@ -22,7 +22,7 @@ export function useAlternativeProductPreparation(p) {
   const {
     scopeId, versionId, baseDesignFingerprint, targetKey, cacheKey, requested, cachedContract,
     isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, targetSweepArmed, foregroundReady,
-    backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative, holdWork,
+    backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative, holdWork, subItems,
   } = p;
   const revision = useSyncExternalStore(subscribeAlternativeResults, alternativeCacheRevision, alternativeCacheRevision);
 
@@ -51,7 +51,10 @@ export function useAlternativeProductPreparation(p) {
   // Prepare alternatives while the application is otherwise idle.
   useEffect(() => {
     const scheduler = getAlternativeProductScheduler();
-    if (!ready) { if (scheduler.hasWork()) scheduler.cancel(); return; }
+    // Not ready (calculating, moving, changing product): pause, keep the plan and its
+    // geometry anchor so a small movement does not restart the programme, and drop
+    // anything prepared for a baseline the design has already left.
+    if (!ready) { scheduler.suspend(baseDesignFingerprint); return; }
     if (holdWork) { scheduler.hold(); return; }
     const context = designContextRef.current;
     scheduler.release();
@@ -63,6 +66,7 @@ export function useAlternativeProductPreparation(p) {
         splConfig: authoritative.splConfig, optimisationTransitionHz: authoritative.optimisationTransitionHz,
         physics: authoritative.physics, qStrategy: authoritative.qStrategy, roomDims: authoritative.roomDims,
         seatingPositions: authoritative.seatingPositions, rspPosition: authoritative.rspPosition,
+        subItems,
       },
     });
   }, [ready, holdWork, scopeId, versionId, baseDesignFingerprint, targetKey, allTargets]);

@@ -14,7 +14,8 @@
 import { subscribe as subscribeUserInteraction, isUserInteracting, getIdleResumeDeadline } from "@/components/state/userInteractionStore";
 import { safeConsole } from "@/components/utils/safeConsole";
 import { selectAlternativeModels, buildAlternativePlan, promoteAlternativeJob } from "./alternativeProductPlan";
-import { buildAlternativeDesignContext, listSubwooferCandidates, currentSubwooferModelKeys } from "./alternativeDesignContext";
+import { buildAlternativeDesignContext, listSubwooferCandidates, currentSubwooferModelKeys, positionlessIdentity } from "./alternativeDesignContext";
+import { classifyMovement, shouldRetainBackgroundQueue, snapshotGeometry } from "./movementTolerance";
 import { createJobHandle, runAlternativeJob } from "./alternativeJobRunner";
 import { setAlternativeResult, hasAlternativeResult, retainOnlyAlternativeIdentities, clearAlternativeResults } from "./alternativeResultCache";
 
@@ -22,15 +23,31 @@ const IDLE_DELAY_MS = 1500;
 const IDLE_TIMEOUT_MS = 3000;
 const MAX_JOB_FAILURES = 1;
 
+/** Geometry (for cumulative movement) and positionless identity of a live design. */
+function describeDesign(live) {
+  return {
+    geometry: snapshotGeometry({ seatingPositions: live?.seatingPositions, sources: live?.sources, rspPosition: live?.rspPosition }),
+    identity: positionlessIdentity(live?.fingerprintInputs),
+  };
+}
+
 export class AlternativeProductScheduler {
-  constructor() {
+  constructor({ runJob = runAlternativeJob } = {}) {
+    this.runJob = runJob;
     this.reset();
-    this.stats = { completed: 0, failed: 0, interrupted: 0, totalMs: 0, maxContractBlockMs: 0 };
+    // Measured counts only: nothing here is an estimate.
+    this.stats = {
+      completed: 0, failed: 0, interrupted: 0, totalMs: 0, maxContractBlockMs: 0,
+      planned: 0, retainedPlans: 0, replans: 0, duplicateCompletions: 0,
+    };
     this._unsubscribe = subscribeUserInteraction(() => this.onInteraction());
   }
 
   reset() {
     this.scope = null;            // { projectId, versionId, baseDesignFingerprint }
+    this.anchor = null;           // { geometry, identity } of the last completed calculation (or the plan)
+    this.lastMovement = null;     // classification of the latest baseline change
+    this.plan = [];               // the full ordered plan; the queue is what is still due
     this.queue = [];
     this.live = null;
     this.allTargets = [];
@@ -52,25 +69,82 @@ export class AlternativeProductScheduler {
       && this.scope.baseDesignFingerprint === baseDesignFingerprint;
     this.live = live; // the freshest identical-design inputs; arrays are shared, not copied
     if (sameDesign) {
+      if (this.foregroundTargetKey !== foregroundTargetKey) {
+        // The designer changed the objective: the alternatives for the newly requested
+        // objective now lead the plan (results already prepared are skipped when run).
+        const models = [...new Set(this.plan.map((job) => job.modelKey))];
+        this.plan = buildAlternativePlan({ alternativeModelKeys: models, foregroundTargetKey, allTargets });
+        this.queue = this.plan.slice();
+        this.stats.reprioritised = (this.stats.reprioritised || 0) + 1;
+      }
       this.foregroundTargetKey = foregroundTargetKey;
       if (!this.hasWork() && !this.held) this.armNext();
       return this.queue.length;
     }
     const previous = this.scope;
+    const now = describeDesign(live);
+    // Cumulative movement is measured from the geometry of the last completed
+    // calculation. A small pure movement keeps the plan and its order; the exact
+    // results are still recalculated for the new geometry (identities are exact).
+    const movement = previous && previous.projectId === projectId && previous.versionId === versionId && this.anchor
+      ? classifyMovement(this.anchor.geometry, now.geometry, {
+        sameIdentity: !!now.identity && this.anchor.identity === now.identity && foregroundTargetKey === this.foregroundTargetKey,
+      })
+      : null;
+    if (movement && shouldRetainBackgroundQueue(movement)) {
+      this.lastMovement = movement;
+      this.interrupt();
+      this.clearTimers();
+      this.generation += 1;
+      this.scope = { projectId, versionId, baseDesignFingerprint };
+      this.alternatives = new Map(); // contexts derive from the new live geometry
+      this.failures = new Map();
+      // Earlier completions belong to the old exact geometry: the whole plan is due again, in order.
+      this.queue = this.plan.slice();
+      this.stats.retainedPlans += 1;
+      this.discardObsolete();
+      this.armNext();
+      return this.queue.length;
+    }
     this.cancel();
     // A different project/version never keeps another scope's results; a moved
     // baseline of the same version keeps only identities still reachable from it.
     if (previous && (previous.projectId !== projectId || previous.versionId !== versionId)) clearAlternativeResults(previous.projectId, previous.versionId);
     this.scope = { projectId, versionId, baseDesignFingerprint };
+    this.anchor = now;
+    this.lastMovement = movement;
+    this.live = live;
     this.allTargets = allTargets;
     this.foregroundTargetKey = foregroundTargetKey;
     const models = selectAlternativeModels({ currentModelKeys: currentSubwooferModelKeys(live.sources), candidates: listSubwooferCandidates() });
-    this.queue = buildAlternativePlan({ alternativeModelKeys: models, foregroundTargetKey, allTargets });
-    // Anything stored for an older baseline of this version is obsolete.
-    const liveIdentities = models.map((modelKey) => this.contextFor(modelKey)?.baseDesignFingerprint).filter(Boolean);
-    retainOnlyAlternativeIdentities(projectId, versionId, liveIdentities);
+    this.plan = buildAlternativePlan({ alternativeModelKeys: models, foregroundTargetKey, allTargets });
+    this.queue = this.plan.slice();
+    this.stats.planned += 1;
+    if (previous) this.stats.replans += 1;
+    this.discardObsolete();
     this.armNext();
     return this.queue.length;
+  }
+
+  /** Release every prepared result that no alternative of the current baseline can match. */
+  discardObsolete() {
+    if (!this.scope) return 0;
+    const models = [...new Set(this.queue.map((job) => job.modelKey))];
+    const identities = models.map((modelKey) => this.contextFor(modelKey)?.baseDesignFingerprint).filter(Boolean);
+    return retainOnlyAlternativeIdentities(this.scope.projectId, this.scope.versionId, identities);
+  }
+
+  /**
+   * The design is not ready for preparation (calculating, moving, changing product).
+   * Work pauses and the plan and anchor are kept; if the baseline has already moved
+   * on, results prepared for the old baseline are released immediately.
+   */
+  suspend(baseDesignFingerprint) {
+    if (!this.scope) return;
+    this.hold();
+    if (baseDesignFingerprint && baseDesignFingerprint !== this.scope.baseDesignFingerprint) {
+      retainOnlyAlternativeIdentities(this.scope.projectId, this.scope.versionId, []);
+    }
   }
 
   contextFor(modelKey) {
@@ -153,12 +227,15 @@ export class AlternativeProductScheduler {
     const generation = ++this.generation;
     const scope = this.scope;
     const started = Date.now();
-    const outcome = await runAlternativeJob({ live: this.live, alternative: context, target, whenIdle: () => this.whenIdle(), handle: this.handle });
+    const anchorAtStart = describeDesign(this.live);
+    const outcome = await this.runJob({ live: this.live, alternative: context, target, whenIdle: () => this.whenIdle(), handle: this.handle });
     if (generation !== this.generation) return; // interrupted or superseded: result is obsolete
     this.running = false;
     this.handle = null;
     this.currentJob = null;
     if (outcome.status === "ok") {
+      this.anchor = anchorAtStart; // the geometry of the last completed calculation
+      if (hasAlternativeResult(scope.projectId, scope.versionId, context.baseDesignFingerprint, job.targetKey)) this.stats.duplicateCompletions += 1;
       setAlternativeResult({ projectId: scope.projectId, versionId: scope.versionId, baseDesignFingerprint: context.baseDesignFingerprint, targetKey: job.targetKey, modelKey: job.modelKey, contract: outcome.contract, limited: outcome.limited });
       this.stats.completed += 1;
       this.stats.totalMs += Date.now() - started;

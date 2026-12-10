@@ -12,14 +12,13 @@
 import { orderBackgroundTargets } from "../p14TargetPriorityOrder";
 
 export const MAX_EXTRA_OBJECTIVES_PER_MODEL = 2;
-export const FOOTPRINT_TOLERANCE_MM = 1;
 
 /**
- * Relevant alternatives: other subwoofer models whose cabinet fits inside the
- * footprint the current positions were validated for (an unchanged position can
- * then never violate wall or neighbour clearance). Larger cabinets are not
- * prepared in advance; they calculate on selection against their own clearance.
- * Nearest in rated continuous output first, so the most plausible swap leads.
+ * Relevant alternatives: every other Artcoustic subwoofer model, nearest in rated
+ * continuous output first so the most plausible swap leads. Whether a model fits
+ * the room (cabinet height) is decided when its design identity is built. A model
+ * whose selection would change anything beyond the model and its cabinet height
+ * simply never matches and calculates on selection, as it always did.
  */
 export function selectAlternativeModels({ currentModelKeys, candidates }) {
   const current = new Set((currentModelKeys || []).map((key) => String(key).toLowerCase()));
@@ -28,11 +27,9 @@ export function selectAlternativeModels({ currentModelKeys, candidates }) {
   const list = Array.isArray(candidates) ? candidates : [];
   const base = list.find((model) => String(model.key).toLowerCase() === currentKey);
   if (!base) return [];
-  const fits = (model) => Number(model.widthMm) <= Number(base.widthMm) + FOOTPRINT_TOLERANCE_MM
-    && Number(model.depthMm) <= Number(base.depthMm) + FOOTPRINT_TOLERANCE_MM;
   const baseOutput = Number(base.continuousSplDb);
   return list
-    .filter((model) => String(model.key).toLowerCase() !== currentKey && fits(model))
+    .filter((model) => String(model.key).toLowerCase() !== currentKey)
     .sort((a, b) => Math.abs(Number(a.continuousSplDb) - baseOutput) - Math.abs(Number(b.continuousSplDb) - baseOutput)
       || String(a.key).localeCompare(String(b.key)))
     .map((model) => model.key);
