@@ -12,7 +12,7 @@ const TS = '2026-12-04T10:00:00.000Z';
 
 let clock = 0;
 const match = (r, q) => Object.entries(q).every(([k, v]) =>
-  (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v);
+  (v && typeof v === 'object' && '$in' in v) ? v.$in.includes(r[k]) : (v && typeof v === 'object' && '$exists' in v) ? Object.hasOwn(r,k) === v.$exists : (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v);
 const table = (rows) => ({
   rows,
   filter: async (q = {}) => rows.filter((r) => match(r, q)).map((r) => ({ ...r })),
@@ -157,13 +157,20 @@ assert.equal((await call(PAUL_U, { ...reportRequest, version_id: 'vA1' }, edit))
 assert.equal((await call(PAUL_U, { ...reportRequest, version_id: undefined }, edit)).status, 403);
 assert.equal((await call(PAUL_U, { ...reportRequest, project_id: 'pB', version_id: 'vB1' }, { sharedEditingEnabled: false })).status, 403);
 assert.equal((await call(DEALER, reportRequest, edit)).status, 403);
+const libraryRequest = { action: 'read_project_report', project_id: FIXTURE, library: true };
+const library = await call(PAUL_U, libraryRequest, edit);
+assert.equal(library.status, 200);
+assert.deepEqual(library.data.versions.map(v => [v.id, v.controlled_save]), [['fv1', true], ['fv2', false]]);
+assert.deepEqual(library.data.items.map(row => row.id).sort(), ['other-version', 'report']);
+assert.equal((await call(DEALER, libraryRequest, edit)).status, 403);
 assert.equal((await call(PAUL_U, reportRequest)).status, 403);
 db.ReportSnapshot.filter = async (...args) => {
   fixtureGrant.active = false;
   fixtureGrant.generation += 1;
   return readSnapshots(...args);
 };
-assert.equal((await call(PAUL_U, reportRequest, edit)).status, 403, 'revocation during the read suppresses the report');
+assert.equal((await call(PAUL_U, libraryRequest, edit)).status, 403, 'revocation during the Library read suppresses every row');
+assert.equal((await call(PAUL_U, reportRequest, edit)).status, 403);
 
 // 8. No Project Token or ownership change.
 assert.equal(JSON.stringify(db.Account.rows), tokensBefore);

@@ -267,6 +267,9 @@ export default function DocumentCard({
           {openLabel}
         </button>
       )}
+      {onSecondary && state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
+        <Button type="button" size="sm" variant="outline" onClick={onSecondary}>{secondaryLabel}</Button>
+      )}
       {canAct ? (
         <>
           <CreateAction label={actLabel} state={state} primary={primary} onAct={onAct} disabled={actDisabled} />

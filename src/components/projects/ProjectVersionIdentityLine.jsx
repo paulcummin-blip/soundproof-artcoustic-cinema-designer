@@ -13,7 +13,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { readProjectVersionRecord } from '@/components/state/projectReadCache';
 import { useCanonicalProject } from '@/components/state/projectHydrationStore';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 
@@ -40,9 +40,9 @@ export default function ProjectVersionIdentityLine({ className = '' }) {
     }
     (async () => {
       try {
-        const versions = await base44.entities.ProjectVersion.filter({ id: activeVersionId });
+        const version = await readProjectVersionRecord(activeVersionId);
         if (!cancelled) {
-          setVersionName(Array.isArray(versions) && versions.length ? versions[0].version_name || null : null);
+          setVersionName(version?.project_id === projectId ? version.version_name || null : null);
         }
       } catch {
         // Identity line only: an unreadable version leaves the field blank
@@ -51,7 +51,7 @@ export default function ProjectVersionIdentityLine({ className = '' }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [activeVersionId]);
+  }, [activeVersionId, projectId]);
 
   if (!projectId) return null;
 

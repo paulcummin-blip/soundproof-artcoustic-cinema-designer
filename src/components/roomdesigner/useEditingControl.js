@@ -11,6 +11,7 @@
 // use to show messaging and gate edits/saves.
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "@/components/ui/use-toast";
 import {
   acquireEditingControl,
   canRenewEditingControl,
@@ -19,7 +20,7 @@ import {
   getEditingControlState,
   subscribeEditingControl,
 } from "@/components/state/editingControlStore";
-import { isSharedEditingProject, confirmOwnerGrant } from "@/components/state/sharedProjectStore";
+import { isSharedEditingProject, isSharedProject, confirmOwnerGrant, pilotProjectIdsForOwner, isPilotProject, isPilotRecipient } from "@/components/state/sharedProjectStore";
 
 const RENEW_LEAD_MS = 25_000;
 // Route remounts share the same client store. Finish cleanup before another
@@ -45,7 +46,10 @@ export function useEditingControlState() {
   return ecState;
 }
 
-export function useEditingControl(projectId, { reloadLatest } = {}) {
+export function useEditingControl(projectId, { reloadLatest, designerUser, beforeRelease } = {}) {
+  const designerIdentity = designerUser === undefined ? undefined : designerUser?.id
+    ? JSON.stringify([designerUser.id, designerUser.account_id, designerUser.access_context?.capabilities?.commercial]) : null;
+  const [entry, setEntry] = useState(null);
   const ecState = useEditingControlState();
   const reloadRef = useRef(reloadLatest);
   reloadRef.current = reloadLatest;
@@ -53,7 +57,7 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
   // Acquire / release on project change.
   useEffect(() => {
     const pid = projectId ? String(projectId) : null;
-    if (!pid) return undefined;
+    if (!pid || designerIdentity === null) return undefined;
 
     let cancelled = false;
     let session = null;
@@ -79,28 +83,53 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
       }, Math.max(0, expiry - Date.now() - RENEW_LEAD_MS));
     });
 
-    const acquire = () => {
+    const acquire = (ownerEntry) => {
       if (cancelled) return undefined;
       const acquisition = acquireEditingControl(pid, {
+        ownerEntry,
         beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
       });
       session = getEditingControlState().session;
       return acquisition;
     };
-    // A project is under the editing lease only when it is a shared project or the
-    // owner's server-confirmed grant. Anything else is edited normally.
-    queueTransition(() => (isSharedEditingProject(pid)
-      ? acquire()
-      : confirmOwnerGrant(pid).then((active) => (active ? acquire() : undefined))));
+    // Eligible owners occupy the same session even before granting access.
+    queueTransition(async () => {
+      const record = (kind) => {
+        if (!cancelled && designerIdentity !== undefined) setEntry({ pid, designerIdentity, kind });
+      };
+      try {
+        const designer = designerIdentity !== undefined;
+        const shared = designer
+          ? isSharedProject(pid) || (isPilotRecipient(designerUser) && isPilotProject(pid)) ||
+            await confirmOwnerGrant(pid, { requireAnswer: true, ownerAccountId: designerUser.account_id, ownerUser: designerUser,
+              registeredOwner: pilotProjectIdsForOwner(designerUser).includes(pid) })
+          : isSharedEditingProject(pid) || await confirmOwnerGrant(pid);
+        if (cancelled) return;
+        if (!shared) { record("ordinary"); return; }
+        record("controlled");
+        await acquire(shared === "owner");
+      } catch {
+        record("unavailable");
+      }
+    });
 
     return () => {
       cancelled = true;
       stopRenewal();
       unsubscribe();
-      queueTransition(() => session && releaseEditingControl(pid, session));
+      queueTransition(async () => {
+        if (!session) return;
+        if (await beforeRelease?.(pid, session) === false) {
+          toast({ title: "The last design change could not be confirmed", description: "Reopen the project to check the saved design.", variant: "destructive" });
+          return;
+        }
+        await releaseEditingControl(pid, session);
+      });
       departingRelease = transition;
     };
-  }, [projectId]);
+  }, [projectId, designerIdentity, beforeRelease]);
 
-  return ecState;
+  if (designerIdentity === undefined) return ecState;
+  const currentEntry = entry?.pid === String(projectId) && entry.designerIdentity === designerIdentity;
+  return { ...ecState, designerEntry: currentEntry ? entry.kind : "checking" };
 }

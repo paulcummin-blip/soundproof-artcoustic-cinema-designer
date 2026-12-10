@@ -127,17 +127,26 @@ export function isSharedEditingProject(projectId) {
 // STEP-2: the owner side learns its grant state from the server (the existing
 // `status` action) before opening the designer, so a full reload behaves the same
 // as navigating from the Projects page. Never grants anything by itself.
-export async function confirmOwnerGrant(projectId) {
+export async function confirmOwnerGrant(projectId, { requireAnswer = false, ownerAccountId = null, registeredOwner = false, ownerUser = null } = {}) {
   const id = String(projectId);
-  if (isGrantActive(id)) return true;
-  if (!ownerMayShare()) return false;
+  if (!requireAnswer && isGrantActive(id)) return true;
+  if (!(ownerUser ? isShareEnabledDealer(ownerUser) : ownerMayShare()) && !registeredOwner) return false;
   try {
-    const res = await invokePilotRequest(base44, { action: "status", project_id: id, correlation_id: newCorrelationId() }, { priority: 0 });
+    const res = await invokePilotRequest(base44, { action: requireAnswer ? "designer_status" : "status", project_id: id, correlation_id: newCorrelationId() }, { priority: 0 });
+    if (requireAnswer && typeof res?.data?.active !== "boolean") throw new Error("Sharing status unavailable.");
     const active = res?.data?.active === true;
     setGrantActiveProject(id, active);
-    return active;
-  } catch {
-    return false;
+    return !active && requireAnswer && res?.data?.owner_session === true ? "owner" : active;
+  } catch (error) {
+    if (!requireAnswer) return false;
+    // Older personal projects without a dealer identity are outside dealer
+    // sharing. Confirm that through the account-scoped read before opening.
+    if (!registeredOwner && ownerAccountId && (error?.response?.status ?? error?.status) === 403) {
+      const rows = await base44.entities.Project.filter({ id, account_id: ownerAccountId }, "-updated_date", 1);
+      const own = rows?.[0];
+      if (own?.id === id && own.account_id === ownerAccountId && !own.dealer_account_id && !own.controlled_save) return false;
+    }
+    throw error;
   }
 }
 

@@ -33,7 +33,7 @@ base44.functions.invoke=async(name,payload)=>{
   if(mode==='delay')return new Promise((resolve,reject)=>{pending={resolve,reject}});
   if(mode==='error')throw Object.assign(new Error('unavailable'),{status:503});
  }
- const publication=historical?pub('saved'):mode==='missing'?null:pub('current',mode==='changed'?6:5);
+ const publication=historical?(mode==='missing-history'?null:pub('saved')):mode==='missing'?null:pub('current',mode==='changed'?6:5);
  return {data:{version:{id:'v1',published_fingerprint:'current'},publication,
   status:publication?'published':'stale',acknowledgement:{durably_published:!!publication}}};
 };
@@ -50,7 +50,12 @@ assert.equal(api.technicalReport.state,'verification_unavailable');
 mode='ok';await act(async()=>api.retry());
 assert.equal(calls,started+1);assert.equal(api.verificationError,null);
 for(const key of ['technicalReport','speakerDesign','clientProposal'])assert.equal(api[key].state,'ready');
+mode='missing-history';await act(async()=>api.retry());
+assert.equal(api.technicalReport.state,'verification_unavailable');
+assert.equal(api.currentIssueFingerprint,'current','the existing issued PDF remains unverified but the fresh source is valid');
+assert.equal(api.proposalAvailable,false);
 mode='missing';await act(async()=>api.retry());assert.equal(api.technicalReport.state,'verification_unavailable');
+assert.equal(api.currentIssueFingerprint,null,'missing current evidence cannot enable fresh issuance');
 for(const record of records) record.source_fingerprints.engineeringFingerprint='current';
 mode='error';await act(async()=>api.retry());
 for(const name of ['technicalReport','speakerDesign','clientProposal']) assert.equal(api[name].state,'verification_unavailable');
@@ -109,3 +114,47 @@ assert.equal(api.proposalAvailable, false);
 act(() => tree.unmount());
 setSharedSummaries([]);
 console.log('PASS: shared HTTP 520, verified empty list and exact-version publication read coalescing.');
+
+
+const { useProjectLibraryAssets } = await import('../src/components/library/useProjectLibraryAssets.js');
+const { resolveIssuedDocumentUrl } = await import('../src/components/library/issuedDocument/issuedDocumentActions.js');
+const fixtureId = 'shared-library-project';
+const original = { id:'original', project_id:fixtureId, version_name:'Original Design', version_number:1, controlled_save:true };
+const option = { id:'option', project_id:fixtureId, version_name:'New Design Option', version_number:2, controlled_save:false };
+const fixed = { id:'issued-pdf', project_id:fixtureId, version_id:original.id, document_type:'speaker_design',
+  file_uri:'private/fixture-schedule.pdf', exported_at:'2026-12-10T12:00:00Z' };
+let active = true;
+const opened = [];
+base44.functions.invoke = async (name, body) => {
+  if (!active) throw Object.assign(new Error('Project access withdrawn'), { status:403 });
+  if (name === 'projectSharePilot') {
+    assert.deepEqual(body, { action:'read_project_report', project_id:fixtureId, library:true });
+    return { data:{ project_id:fixtureId, versions:[original, option], items:[], controlled_save:true } };
+  }
+  assert.equal(name, 'readIssuedProjectDocuments');
+  assert.equal(body.project_id, fixtureId);
+  assert.equal(body.version_id, original.id);
+  if (body.record_id) {
+    opened.push(body.record_id);
+    return { data:{signed_url:'https://storage.invalid/verified-asset'} };
+  }
+  return { data:{items:[fixed]} };
+};
+setSharedSummaries([{ id:fixtureId, active_version_id:original.id, versions:[original,option] }]);
+function LibraryHost() { api=useProjectLibraryAssets({projectId:fixtureId,activeVersionId:original.id,recipient:true});return null; }
+await act(async () => { tree=Renderer.create(React.createElement(LibraryHost)); });
+assert.deepEqual(api.versions.map(v => v.id),[original.id,option.id]);
+assert.equal(api.error,null);
+const issued=api.reportExports[0].record;
+assert.equal(issued.id,fixed.id);
+assert.equal(await resolveIssuedDocumentUrl(issued),'https://storage.invalid/verified-asset');
+assert.deepEqual(opened,[fixed.id]);
+active=false;
+await act(async()=>api.reload());
+assert.ok(api.error);
+assert.equal(api.versions.length,0);
+assert.equal(api.reportExports.length,0);
+setSharedSummaries([]);
+await assert.rejects(resolveIssuedDocumentUrl(issued), e=>e.status===403);
+act(()=>tree.unmount());
+console.log('Shared Library lists both authoritative versions, signs the original issued asset and drops stale data on revocation.');

@@ -8,13 +8,16 @@
  */
 
 import { base44 } from '@/api/base44Client';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 
 const NO_FILE_MESSAGE = 'This document is no longer available in storage.';
 
 /** A short-lived URL for the stored file, or null when there is none. */
 export async function resolveIssuedDocumentUrl(record, { expiresIn = 300 } = {}) {
   if (!record) return null;
-  if (record.file_uri && record.document_operation_id && record.id) {
+  if (record.sharedLibraryRecord || isSharedProject(record.project_id) ||
+      (record.file_uri && record.document_operation_id && record.id)) {
+    if (!record.id || !record.project_id || !record.version_id) return null;
     const result = await base44.functions.invoke('readIssuedProjectDocuments', {
       project_id: record.project_id, version_id: record.version_id, record_id: record.id,
     });

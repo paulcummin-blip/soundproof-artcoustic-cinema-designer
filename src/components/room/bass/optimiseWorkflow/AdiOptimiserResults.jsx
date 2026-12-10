@@ -21,6 +21,8 @@
 // ---------------------------------------------------------------------------
 
 import React, { useMemo, useSyncExternalStore } from "react";
+import AdiSeatingAlternatives from "../optimiserPlan/AdiSeatingAlternatives.jsx";
+import { shouldShowSeatingAlternatives } from "../optimiserPlan/coordinatedPhysicalAlternativePresentation.js";
 import { Sparkles, Loader2, Check, Undo2, X, RotateCcw } from "lucide-react";
 import { activeLength, activeLengthMm } from "@/components/utils/activeLengthText";
 import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
@@ -833,6 +835,9 @@ export default function AdiOptimiserResults({
       </div>
 
       {/* The six categories, grouped: electronic adjustments then physical design adjustments */}
+      {!isRunning && shouldShowSeatingAlternatives(planView) && (
+        <AdiSeatingAlternatives alternatives={planView.seatingAlternatives} />
+      )}
       <div className="space-y-1.5" data-adi-result-checklist="true">
         {cats.map((cat, idx) => {
           const lever = cat.leverKey ? leversById[cat.leverKey] : null;

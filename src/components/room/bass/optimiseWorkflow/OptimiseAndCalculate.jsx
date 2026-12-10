@@ -21,7 +21,7 @@ import { evaluateCurrentIntegration } from "./evaluateCurrentIntegration";
 // The existing engineering workflow (Calculate + Improve Bass Response V2) is
 // retained behind an Advanced Diagnostics toggle.
 
-import { unstable_batchedUpdates } from "react-dom";
+import { flushSync, unstable_batchedUpdates } from "react-dom";
 import { clone, stable, electronicContextFromUi, physicalContext, prepareElectronicCandidate, settingsEqual,
   changedSettings, resultLevels, comparisonReceipt, executeElectronicTransaction } from "./electronicApplication.js";
 import { withElectronicPersistence } from "./electronicPersistence.js";
@@ -317,7 +317,10 @@ export default function OptimiseAndCalculate({
         // Capture the cacheKey immediately before the React state mutation so
         // the corresponding verify waits for the advance caused by THIS commit.
         preCommitKeyRef.current=sharedRef.current?.cacheKey||null;
-        unstable_batchedUpdates(()=>{
+        // The plan store binds synchronously to the rendered design. Commit the
+        // acknowledged receipt before the verified plan can notify that store.
+        const commitSettings = record.status === "verified" ? flushSync : unstable_batchedUpdates;
+        commitSettings(()=>{
           commitInstances(settings.instances);
           liveElectronicRef.current.appState.updateGlobalSpl({crossover:settings.crossover,bassAdiReceipt:record});
         });

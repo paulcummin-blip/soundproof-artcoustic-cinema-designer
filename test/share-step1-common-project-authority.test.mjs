@@ -20,7 +20,7 @@ const table = (rows) => ({
   create: async (d) => { const r = { id: `new${rows.length + 1}`, created_date: `2026-12-08T10:00:0${rows.length}`, ...d }; rows.push(r); return { ...r }; },
   delete: async (id) => { rows.splice(rows.findIndex((r) => r.id === id), 1); },
   updateMany: async (q, u) => {
-    const hit = rows.filter((r) => Object.entries(q).every(([k, v]) => (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v));
+    const hit = rows.filter((r) => Object.entries(q).every(([k, v]) => (v && typeof v === 'object' && '$exists' in v) ? Object.hasOwn(r,k) === v.$exists : (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v));
     hit.forEach((r) => Object.assign(r, u.$set));
     return { updated: hit.length };
   },
@@ -147,7 +147,7 @@ assert.ok(created.authorised_at);
 assert.ok((await call(PAUL_S, { action: 'list' })).data.projects.some((p) => p.id === 'pCR'));
 
 // Existing dealer projects and every other grant were not touched.
-assert.equal(JSON.stringify(db.Project.rows), projectsBefore, 'projects unchanged');
+assert.equal(JSON.stringify(db.Project.rows.map(({designer_authority_id, ...data}) => data)), projectsBefore, 'projects unchanged');
 for (const id of ['g-legacy', 'g-nodealer', 'g-two-a', 'g-two-b', 'g-revoked']) {
   assert.equal(JSON.stringify(grants.find((g) => g.id === id)), JSON.stringify(JSON.parse(grantsBefore).find((g) => g.id === id)), `${id} unchanged`);
 }

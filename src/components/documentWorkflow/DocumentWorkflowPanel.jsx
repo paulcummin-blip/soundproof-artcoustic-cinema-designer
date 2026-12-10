@@ -216,7 +216,7 @@ export default function DocumentWorkflowPanel({
     void ensureSpeakerDesignForVersion({
       projectId,
       versionId,
-      engineeringFingerprint: engineeringFingerprint || null,
+      engineeringFingerprint: workflowStatus.currentIssueFingerprint || engineeringFingerprint || null,
     });
   };
 
@@ -282,6 +282,9 @@ export default function DocumentWorkflowPanel({
   const sdIsVerificationUnavailable = sdState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE;
   const cpIsVerificationUnavailable = cpState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE;
 
+  const canIssueFresh = !disabled && !!workflowStatus.currentIssueFingerprint;
+  const freshReport = trIsVerificationUnavailable && technicalReport.record && canIssueFresh;
+  const freshSchedule = sdIsVerificationUnavailable && speakerDesign.record && canIssueFresh;
   // canAct = the action button is shown. actDisabled = it is shown greyed out
   // because the operation cannot proceed yet. Retry-verification never creates a
   // document, so it is not held back by system completeness.
@@ -343,8 +346,8 @@ export default function DocumentWorkflowPanel({
           onAct={trOnAct}
           onOpen={technicalReport.record ? () => openStoredPdf(technicalReport.record) : null}
           openLabel="Open"
-          onSecondary={trState === WORKFLOW_STATE.READY && creation.canCreate ? handleTechnicalReportAct : null}
-          secondaryLabel={trState === WORKFLOW_STATE.READY && creation.canCreate ? 'Create New' : null}
+          onSecondary={(trState === WORKFLOW_STATE.READY || freshReport) && creation.canCreate ? handleTechnicalReportAct : null}
+          secondaryLabel="Create New"
           onDownload={onTrDownload}
           downloadState={trDownloadState}
           primary
@@ -364,6 +367,8 @@ export default function DocumentWorkflowPanel({
           onAct={sdOnAct}
           onOpen={speakerDesign.record ? () => openStoredPdf(speakerDesign.record) : null}
           openLabel="Open"
+          onSecondary={freshSchedule && creation.canCreate ? handleSpeakerDesignAct : null}
+          secondaryLabel="Create New"
           onDownload={onSdDownload}
           downloadState={sdDownloadState}
         />
