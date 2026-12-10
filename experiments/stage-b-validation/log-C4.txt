@@ -1,0 +1,1 @@
+{"room":"Room C","quantity":4,"chosen":"polarity-delay","retention":"candidate applied"}

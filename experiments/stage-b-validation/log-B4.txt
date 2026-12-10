@@ -1,0 +1,1 @@
+{"room":"Room B","quantity":4,"chosen":null,"retention":"Stage 2 prediction retained (no eligible candidate)"}
