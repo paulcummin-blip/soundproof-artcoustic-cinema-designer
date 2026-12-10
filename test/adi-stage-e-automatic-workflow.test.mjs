@@ -164,6 +164,35 @@ const stallInput = {
   autoAttemptedForIdentity: false,
 };
 
+test("a deliberate cancellation survives a reload and only one explicit retry may resume it", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  const values = new Map();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  } });
+  try {
+    resetAutomaticElectronicSession();
+    const key = buildAutomaticElectronicKey("physical", "minimum-L3");
+    assert.equal(claimAutomaticElectronicRun("p", "v", key), true);
+    declineAutomaticElectronicRuns("p", "v");
+    resetAutomaticElectronicSession();
+    assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+    assert.equal(getAutomaticElectronicRunRecord("p", "v", key).state, "declined");
+    assert.equal(getAutomaticElectronicRunRecord("p", "other", key), null);
+    assert.equal(claimAutomaticElectronicRun("p", "v", key, { retryCancelled: true }), true);
+    assert.equal(claimAutomaticElectronicRun("p", "v", key, { retryCancelled: true }), false);
+    assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+    completeAutomaticElectronicRun("p", "v", key);
+    assert.equal(getAutomaticElectronicRunRecord("p", "v", key).state, "completed");
+    assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+  } finally {
+    resetAutomaticElectronicSession();
+    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+    else delete globalThis.sessionStorage;
+  }
+});
+
 test("an attempt that ended without a current result is a stall; waiting and running are not", () => {
   assert.equal(resolveAssessmentStalled(stallInput), false);                       // not yet attempted: still automatic
   assert.equal(resolveAssessmentStalled({ ...stallInput, autoAttemptedForIdentity: true }), true);

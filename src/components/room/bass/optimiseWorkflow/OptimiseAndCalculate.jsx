@@ -123,7 +123,7 @@ import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimise
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 import {
-  decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
+  buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
   releaseAutomaticElectronicRun, declineAutomaticElectronicRuns,
   getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
@@ -1564,10 +1564,8 @@ export default function OptimiseAndCalculate({
   // or an error releases it, so the optimisation is never permanently skipped;
   // a designer Cancel declines it; an in-flight claim blocks duplicate work.
   const autoPendingRef = useRef(null); // { projectId, versionId, key } while the start timer is pending
-  useEffect(() => {
-    if (!autoElectronicDecision.run) return;
-    const key = autoElectronicDecision.key;
-    if (!claimAutomaticElectronicRun(projectId, versionId, key)) return;
+  const startElectronicRun = useCallback((key, retryCancelled = false) => {
+    if (!claimAutomaticElectronicRun(projectId, versionId, key, { retryCancelled })) return;
     handleResetRef.current();
     autoPendingRef.current = { projectId, versionId, key };
     autoElectronicTimerRef.current = setTimeout(async () => {
@@ -1583,7 +1581,10 @@ export default function OptimiseAndCalculate({
         }
       }
     }, 50);
-  }, [autoElectronicDecision.run, autoElectronicDecision.key, projectId, versionId]);
+  }, [projectId, versionId]);
+  useEffect(() => {
+    if (autoElectronicDecision.run) startElectronicRun(autoElectronicDecision.key);
+  }, [autoElectronicDecision.run, autoElectronicDecision.key, startElectronicRun]);
   useEffect(() => () => {
     clearTimeout(autoElectronicTimerRef.current);
     const pending = autoPendingRef.current;
@@ -1700,7 +1701,10 @@ export default function OptimiseAndCalculate({
   const isError = status === "error";
   const previousDesignSaveFailed = isPreviousDesignPlan(savedJointPlan, shared?.cacheKey)
     && (workflowState.failurePhase === "plan-save" || isPlanPersistenceFailure(savedJointPlan?.failure?.status));
-  const isCancelledState = status === "cancelled";
+  const electronicKey = buildAutomaticElectronicKey(shared?.baseDesignFingerprint, shared?.targetKey);
+  const electronicRecord = getAutomaticElectronicRunRecord(projectId, versionId, electronicKey);
+  const deliberatelyCancelled = electronicRecord?.state === "declined";
+  const isCancelledState = status === "cancelled" || deliberatelyCancelled;
   const isComplete = status === "complete";
   // ADI workflow is actively running (or wrapping up) when the workflow store
   // is in an active phase. This is the ONLY signal that decides whether the
@@ -1711,7 +1715,7 @@ export default function OptimiseAndCalculate({
   // ADI Stage E: whether the automatic optimisation will not run again by itself
   // (declined by the designer, or out of attempts).
   const electronicRecovery = electronicRecoveryNeeded({
-    record: getAutomaticElectronicRunRecord(projectId, versionId, autoElectronicDecision.key),
+    record: electronicRecord,
     maxAttempts: AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
   });
   const retainedResult = canRetainApplicableResult(savedJointPlan, {
@@ -1784,7 +1788,7 @@ export default function OptimiseAndCalculate({
         ) : null
       )}
 
-      {!adiWorkflowRunning && showResultsPanel && (retainedResult || (!isError && !isCancelledState && !isTimedOut)) && (
+      {!adiWorkflowRunning && !isCancelledState && showResultsPanel && (retainedResult || (!isError && !isTimedOut)) && (
         <AdiOptimiserResults
           planView={planView}
           completionReceipt={deriveNoChangeReceipt(savedJointPlan, {
@@ -1878,17 +1882,17 @@ export default function OptimiseAndCalculate({
         </div>
       )}
 
-      {/* ── Cancelled state (only when no published result to restore) ── */}
-      {isCancelledState && !hasResults && !readOnly && (
-        <div className="rounded-md border border-[#C1B6AD] bg-[#F1F0EE] p-3">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-[#4A230F]" />
-            <span className="text-[12px] font-semibold text-[#4A230F]">Optimisation cancelled</span>
-          </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-[#4A230F]">Current design remains unchanged.</p>
-          <button type="button" onClick={handleReset} className="mt-2 text-[11px] text-[#4A230F] underline underline-offset-2">
-            {RETRY_ASSESSMENT_LABEL}
-          </button>
+      {isCancelledState && !adiWorkflowRunning && !readOnly && (
+        <div className="space-y-1" role="status">
+          <p className="text-[12px] text-[#625143]">
+            {deliberatelyCancelled ? "Electronic commissioning cancelled." : "Electronic commissioning interrupted."}
+            {hasResults && shared?.hasCurrentResult && " The current bass assessment is available."}
+          </p>
+          <AdiAssessmentRetryLink
+            label={RETRY_ASSESSMENT_LABEL}
+            onClick={() => deliberatelyCancelled ? startElectronicRun(electronicKey, true) : runCalibrationAutoApply()}
+            disabled={bassActionDisabled || recoveryBusy || hasActiveJob || planRunStatus === "running"}
+          />
         </div>
       )}
 

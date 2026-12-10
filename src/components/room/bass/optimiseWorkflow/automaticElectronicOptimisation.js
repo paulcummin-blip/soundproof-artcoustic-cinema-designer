@@ -9,7 +9,7 @@
 // other loudspeakers, products or seat priorities — physical changes stay
 // "Recommended design changes" that need the designer's approval.
 //
-// This module is pure except for a small bounded in-memory session record:
+// Automatic work is tracked in memory. Deliberate cancellation also survives a tab reload:
 //   • which physical designs were calculated in this session (a restored design
 //     keeps its saved optimisation, and is optimised only when none was ever
 //     completed for it);
@@ -61,14 +61,37 @@ const runsOf = (scope) => {
   return m;
 };
 
-/** Claim one automatic run for design+target. Returns true when this caller may start it. */
-export function claimAutomaticElectronicRun(projectId, versionId, key) {
+// Store only the designer's stop decision. Acoustic results and project records
+// continue to use their existing persistence paths.
+const CANCELLED_IN_TAB = "soundproof.adi.cancelled-electronic-runs.v1";
+function cancelledInTab() {
+  try {
+    const keys = JSON.parse(globalThis.sessionStorage?.getItem(CANCELLED_IN_TAB) || "[]");
+    return Array.isArray(keys) ? keys : [];
+  } catch { return []; }
+}
+function setTabCancellation(scope, key, cancelled) {
+  const identity = JSON.stringify([scope, key]);
+  const keys = cancelledInTab().filter(item => item !== identity);
+  if (cancelled) keys.push(identity);
+  try {
+    globalThis.sessionStorage?.setItem(CANCELLED_IN_TAB, JSON.stringify(keys.slice(-MAX_KEYS)));
+  } catch { /* The in-memory claim still protects this session. */ }
+}
+
+/** Only an explicit retry can take over a deliberately cancelled claim. */
+export function claimAutomaticElectronicRun(projectId, versionId, key, { retryCancelled = false } = {}) {
   if (!key) return false;
-  const m = runsOf(scopeOf(projectId, versionId));
-  const rec = m.get(key);
-  if (rec && (rec.state === "in_flight" || rec.state === "completed" || rec.state === "declined")) return false;
-  if (rec && rec.attempts >= MAX_ATTEMPTS) return false;
-  m.set(key, { state: "in_flight", attempts: (rec?.attempts || 0) + 1 });
+  const scope = scopeOf(projectId, versionId);
+  const m = runsOf(scope);
+  const rec = getAutomaticElectronicRunRecord(projectId, versionId, key);
+  if (retryCancelled) {
+    if (rec?.state !== "declined") return false;
+    setTabCancellation(scope, key, false);
+  } else if (rec && (rec.state !== "released" || rec.attempts >= MAX_ATTEMPTS)) {
+    return false;
+  }
+  m.set(key, { state: "in_flight", attempts: retryCancelled ? 1 : (rec?.attempts || 0) + 1 });
   while (m.size > MAX_KEYS) m.delete(m.keys().next().value);
   return true;
 }
@@ -82,8 +105,10 @@ function settle(projectId, versionId, key, state) {
 /** Read-only view of an automatic run's claim record (state and attempts), or null. */
 export function getAutomaticElectronicRunRecord(projectId, versionId, key) {
   if (!key) return null;
-  const rec = runs.get(scopeOf(projectId, versionId))?.get(key);
-  return rec ? { state: rec.state, attempts: rec.attempts } : null;
+  const scope = scopeOf(projectId, versionId);
+  const rec = runs.get(scope)?.get(key);
+  if (rec) return { state: rec.state, attempts: rec.attempts };
+  return cancelledInTab().includes(JSON.stringify([scope, key])) ? { state: "declined", attempts: 0 } : null;
 }
 
 export const AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS = MAX_ATTEMPTS;
@@ -97,7 +122,11 @@ export const releaseAutomaticElectronicRun = (p, v, key) => settle(p, v, key, "r
 export function declineAutomaticElectronicRuns(projectId, versionId) {
   const m = runs.get(scopeOf(projectId, versionId));
   if (!m) return;
-  for (const [key, rec] of m) if (rec.state === "in_flight") m.set(key, { ...rec, state: "declined" });
+  for (const [key, rec] of m) {
+    if (rec.state !== "in_flight") continue;
+    m.set(key, { ...rec, state: "declined" });
+    setTabCancellation(scopeOf(projectId, versionId), key, true);
+  }
 }
 
 export function resetAutomaticElectronicSession() {
