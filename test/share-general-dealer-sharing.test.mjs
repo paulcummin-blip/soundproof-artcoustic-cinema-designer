@@ -291,7 +291,10 @@ assert.equal(saved.data.saved,true);
 assert.equal((await leave(PAUL_S,'collaborator',edit.data.fence)).data.released,true);
 const reopened = await enter(ROSS,'owner-cold');
 assert.equal(reopened.data.acquired,true);
-assert.deepEqual(row('ProjectVersion',ownerVersion).design_state,changed);
+const { _sharedEditBy, _sharedEditAt, _sharedSaveId, ...restored } = row('ProjectVersion',ownerVersion).design_state;
+assert.deepEqual(restored,changed);
+assert.equal(_sharedEditBy,PAUL);
+assert.equal(_sharedSaveId,'first-handover');
 const now = Date.now;
 try {
   // The browser disappeared without releasing. Advance beyond verified expiry.
