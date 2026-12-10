@@ -11,6 +11,9 @@ import {
 import {
   decideAutomaticElectronicRun,
   claimAutomaticElectronicRun,
+  completeAutomaticElectronicRun,
+  releaseAutomaticElectronicRun,
+  declineAutomaticElectronicRuns,
   markSessionBaseDesign,
   isSessionBaseDesign,
   resetAutomaticElectronicSession,
@@ -147,6 +150,38 @@ test("B13: one automatic run per design + target; a cancelled or completed run i
   // A different target of the same design is its own run; other versions are isolated.
   assert.equal(claimAutomaticElectronicRun("p", "v", "base1|minimum-L3"), true);
   assert.equal(isSessionBaseDesign("p", "other", "base1"), false);
+});
+
+test("B13a: a started run is never recorded as completed until the workflow completes", () => {
+  markSessionBaseDesign("p", "v", "base1");
+  const { key } = decideAutomaticElectronicRun(elecReady());
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), true);
+  // In flight: duplicate work is prevented.
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+  completeAutomaticElectronicRun("p", "v", key);
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+});
+
+test("B13b: unmount, navigation or interruption releases the claim so it is never permanently skipped", () => {
+  const key = "base1|minimum-L2";
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), true);
+  releaseAutomaticElectronicRun("p", "v", key); // component unmounted / run interrupted
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), true); // legitimate recovery
+  releaseAutomaticElectronicRun("p", "v", key);
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), false); // bounded: no endless retry loop
+});
+
+test("B13c: a designer Cancel is final; completion cannot be overwritten by a later release", () => {
+  const key = "base1|minimum-L2";
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), true);
+  declineAutomaticElectronicRuns("p", "v");
+  releaseAutomaticElectronicRun("p", "v", key);
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+  const other = "base2|minimum-L2";
+  assert.equal(claimAutomaticElectronicRun("p", "v", other), true);
+  completeAutomaticElectronicRun("p", "v", other);
+  releaseAutomaticElectronicRun("p", "v", other);
+  assert.equal(claimAutomaticElectronicRun("p", "v", other), false);
 });
 
 // ── 5. Physical design is untouched ───────────────────────────────────────

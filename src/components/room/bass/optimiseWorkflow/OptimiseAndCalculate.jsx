@@ -45,6 +45,7 @@ import { cancelBassHeavyAction, useBassHeavyAction } from "../bassHeavyActionSto
 import { buildStageDisplay } from "../improveBassV2/improveBassV2StageMapping";
 import {
   useOptimiseWorkflowState,
+  getOptimiseWorkflowState,
   startWorkflow,
   setOptimising,
   setApplying,
@@ -121,7 +122,10 @@ import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult } fro
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
-import { decideAutomaticElectronicRun, claimAutomaticElectronicRun } from "./automaticElectronicOptimisation.js";
+import {
+  decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
+  releaseAutomaticElectronicRun, declineAutomaticElectronicRuns,
+} from "./automaticElectronicOptimisation.js";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
 import { useIsDragActive } from "@/components/state/userInteractionStore.js";
 import { useOptimiserPlanView } from "../optimiserPlan/useOptimiserPlanView.js";
@@ -1285,6 +1289,7 @@ export default function OptimiseAndCalculate({
 
   const handleCancel = useCallback(() => {
     phaseRef.current = "cancelled";
+    declineAutomaticElectronicRuns(projectId, versionId);
     requestCancel(projectId, versionId);
     cancelBassHeavyAction(projectId, versionId, "Optimise & Calculate cancelled");
     // Also cancel the background controller's active worker
@@ -1525,13 +1530,36 @@ export default function OptimiseAndCalculate({
     stage2Updating: stage2?.status === "updating",
     userQuiet, isDragging: dragActive,
   });
+  // The claim is two-phase: it is "completed" only when the workflow itself
+  // reaches its complete outcome. An unmount before the start, an interruption
+  // or an error releases it, so the optimisation is never permanently skipped;
+  // a designer Cancel declines it; an in-flight claim blocks duplicate work.
+  const autoPendingRef = useRef(null); // { projectId, versionId, key } while the start timer is pending
   useEffect(() => {
     if (!autoElectronicDecision.run) return;
-    if (!claimAutomaticElectronicRun(projectId, versionId, autoElectronicDecision.key)) return;
+    const key = autoElectronicDecision.key;
+    if (!claimAutomaticElectronicRun(projectId, versionId, key)) return;
     handleResetRef.current();
-    autoElectronicTimerRef.current = setTimeout(() => handleStartRef.current(), 50);
+    autoPendingRef.current = { projectId, versionId, key };
+    autoElectronicTimerRef.current = setTimeout(async () => {
+      autoElectronicTimerRef.current = null;
+      autoPendingRef.current = null;
+      try {
+        await handleStartRef.current();
+      } finally {
+        if (getOptimiseWorkflowState(projectId, versionId)?.status === "complete") {
+          completeAutomaticElectronicRun(projectId, versionId, key);
+        } else {
+          releaseAutomaticElectronicRun(projectId, versionId, key);
+        }
+      }
+    }, 50);
   }, [autoElectronicDecision.run, autoElectronicDecision.key, projectId, versionId]);
-  useEffect(() => () => clearTimeout(autoElectronicTimerRef.current), []);
+  useEffect(() => () => {
+    clearTimeout(autoElectronicTimerRef.current);
+    const pending = autoPendingRef.current;
+    if (pending) releaseAutomaticElectronicRun(pending.projectId, pending.versionId, pending.key);
+  }, []);
 
   // ONE calibration apply action, shared by every surface that offers it: the
   // registered header control and the "Re-optimise Bass Calibration" action on

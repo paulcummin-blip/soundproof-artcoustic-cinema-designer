@@ -13,14 +13,14 @@
 //   • which physical designs were calculated in this session (restored designs
 //     are never optimised just because they were opened);
 //   • which design+target keys already had their one automatic run (so a
-//     cancelled, failed or completed run is never silently repeated).
+//     completed or designer-cancelled run is never repeated; an interrupted one is
+//     recoverable, see the claim record below).
 // ---------------------------------------------------------------------------
 
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 
 const MAX_KEYS = 12;
 const sessionDesigns = new Map(); // scope -> Set(baseDesignFingerprint)
-const claimed = new Map();        // scope -> string[] of run keys
 
 const scopeOf = (projectId, versionId) => `${projectId || ""}::${versionId || ""}`;
 
@@ -43,21 +43,56 @@ export function buildAutomaticElectronicKey(baseDesignFingerprint, targetKey) {
   return `${baseDesignFingerprint}|${targetKey}`;
 }
 
-/** One automatic run per design+target per session. Returns true when claimed. */
+// A claim is a two-phase record, never a bare "seen" flag:
+//   in_flight → completed  (the workflow reached its own "complete" outcome)
+//   in_flight → declined   (the designer pressed Cancel: never repeated)
+//   in_flight → released   (unmount before start, interruption, error: may be
+//                           claimed again, up to MAX_ATTEMPTS, so recovery is
+//                           possible without an endless retry loop)
+// A claim that merely started is therefore never recorded as completed, and a
+// run that never finished can never permanently suppress the optimisation.
+const MAX_ATTEMPTS = 2;
+const runs = new Map(); // scope -> Map(key -> { state, attempts })
+
+const runsOf = (scope) => {
+  const m = runs.get(scope) || new Map();
+  runs.set(scope, m);
+  return m;
+};
+
+/** Claim one automatic run for design+target. Returns true when this caller may start it. */
 export function claimAutomaticElectronicRun(projectId, versionId, key) {
   if (!key) return false;
-  const scope = scopeOf(projectId, versionId);
-  const keys = claimed.get(scope) || [];
-  if (keys.includes(key)) return false;
-  keys.push(key);
-  while (keys.length > MAX_KEYS) keys.shift();
-  claimed.set(scope, keys);
+  const m = runsOf(scopeOf(projectId, versionId));
+  const rec = m.get(key);
+  if (rec && (rec.state === "in_flight" || rec.state === "completed" || rec.state === "declined")) return false;
+  if (rec && rec.attempts >= MAX_ATTEMPTS) return false;
+  m.set(key, { state: "in_flight", attempts: (rec?.attempts || 0) + 1 });
+  while (m.size > MAX_KEYS) m.delete(m.keys().next().value);
   return true;
+}
+
+function settle(projectId, versionId, key, state) {
+  const m = runs.get(scopeOf(projectId, versionId));
+  const rec = m?.get(key);
+  if (rec && rec.state === "in_flight") m.set(key, { ...rec, state });
+}
+
+/** The workflow reached its own completed outcome (including "no beneficial change"). */
+export const completeAutomaticElectronicRun = (p, v, key) => settle(p, v, key, "completed");
+/** The run did not complete (unmount before start, interruption, error): it may be claimed again. */
+export const releaseAutomaticElectronicRun = (p, v, key) => settle(p, v, key, "released");
+
+/** The designer cancelled: any in-flight automatic run for this version is never repeated. */
+export function declineAutomaticElectronicRuns(projectId, versionId) {
+  const m = runs.get(scopeOf(projectId, versionId));
+  if (!m) return;
+  for (const [key, rec] of m) if (rec.state === "in_flight") m.set(key, { ...rec, state: "declined" });
 }
 
 export function resetAutomaticElectronicSession() {
   sessionDesigns.clear();
-  claimed.clear();
+  runs.clear();
 }
 
 /**

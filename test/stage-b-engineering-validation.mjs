@@ -10,11 +10,16 @@
 // No project, version or dealer record is touched. No acoustic maths, threshold
 // or production file is modified: this file only calls existing authorities.
 //
+// Scope limits: calculation timings are headless Node timings only; the EQ rows
+// are a rounding-sensitivity check on the published prediction, not an
+// equipment capability assessment (see the EQ LIMITATION note below).
+//
 // Usage: node test/stage-b-engineering-validation.mjs <B|C> <2|4>
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 
+const tScript = performance.now();
 const roomKey = String(process.argv[2] || "B").toUpperCase();
 const quantity = Number(process.argv[3] || 2);
 const MODEL = "SUB2-12";
@@ -160,7 +165,8 @@ try {
       achievedP20VariationDb: a.achievedP20VariationDb, achievedP20Level: a.achievedP20Level,
       worstSeatId: a.worstP20SeatId,
       perSeatP19: [], perSeatP20: rows(a.perSeatP20Results),
-      p14AchievedDb: a.achievedP14Db, p14AchievedLevel: a.achievedP14Level,
+      p14AchievedDb: a.achievedP14Db, p14AchievedLevel: a.achievedP14Level, p14HeadroomDb: a.p14HeadroomDb,
+      achievedP18Level: a.achievedP18Level,
       achievedP18Hz: a.achievedP18FrequencyHz, assessmentStartHz: a.assessmentStartHz, assessmentEndHz: a.assessmentEndHz,
       appliedTuning: tuning.map((t, i) => ({ sourceId: sourceIds[i], delayMs: t.delayMs, gainDb: t.gainDb,
         polarity: t.polarity < 0 ? -1 : 1, phaseControlDeg: 0 })),
@@ -244,14 +250,15 @@ try {
   }
 
   // EQ resolution: apply rounded filter parameters to the published post-EQ curves.
+  // EQ LIMITATION (documented, not worked around): this section only measures how
+  // sensitive the PUBLISHED post-EQ prediction is to rounding of the generated
+  // filter parameters. It is NOT an equipment capability assessment: no validated
+  // filter bank or processor-specific capability model exists in the application,
+  // so no statement is made that any specific processor can implement the EQ.
+  // When the generated bank is empty the rounding rows are identical by
+  // construction and prove nothing; the reference re-assessment also does not
+  // reproduce the authority P19 exactly, so the rows are indicative only.
   const sel = baselineEval.selection.selectedCandidate;
-  const eqKeys = Object.keys(sel).filter((k) => /filter|eq|bank/i.test(k))
-    .map((k) => `${k}:${Array.isArray(sel[k]) ? "array" + sel[k].length : typeof sel[k]}`);
-  console.log("EQ-KEYS", eqKeys.join(" "));
-  console.log("EQ-REASON", sel.designEqStopReason, "|", sel.designEqSelectionReason, "|", sel.designEqFitProfile,
-    "| preErr", sel.preEqHouseCurveErrorDb, "postErr", sel.postEqHouseCurveErrorDb,
-    "| p19Band", baselineEval.authority.assessmentStartHz, baselineEval.authority.assessmentEndHz,
-    "| usableLf", raw.usableLfHz, "transition", raw.transitionHz);
   const bank = (sel.generatedFilterBank || []).filter((f) => f.enabled);
   const q = (f) => Number(f.Q ?? f.q);
   const target = baselineEval.authority.practicalCalibrationTarget?.length
@@ -284,9 +291,71 @@ try {
   }
   } catch (error) { eqRows = [{ error: String(error?.message || error) }]; }
 
+  // ── RP22 parameter report (read from the same authority results; no new threshold) ──
+  // Level numbers are RP22 performance levels (higher is better). P18 is reported as
+  // the extension frequency in Hz with its level; P19/P20 as dB variation with level.
+  const lvl = (v) => (Number.isFinite(Number(v)) ? Number(v) : Number(String(v ?? "").replace(/\D/g, "")) || 0);
+  const params = (r) => {
+    const seats = r.perSeatP20;
+    const worst = (list) => list.reduce((m, s) => (m == null || s.variationDbRaw > m.variationDbRaw ? s : m), null);
+    const w = (list) => { const s = worst(list); return s ? { seat: s.seatId, p20Db: round(s.variationDbRaw, 2), p20Level: s.level } : null; };
+    return {
+      P14: { db: round(r.p14AchievedDb), level: r.p14AchievedLevel, targetDb: TARGET.p14TargetDb,
+        headroomDb: round(r.p14AchievedDb - TARGET.p14TargetDb), objectiveLevel: TARGET.p14TargetLevel,
+        meetsObjective: lvl(r.p14AchievedLevel) >= TARGET.p14TargetLevel },
+      P18: { hz: round(r.achievedP18Hz), level: r.achievedP18Level, basis: TARGET.p18TargetBasis },
+      P19_RSP: { db: round(r.achievedP19VariationDb), level: r.achievedP19Level },
+      P20_worstSeatOverall: w(seats),
+      P20_worstPrimary: w(seats.filter((s) => s.isPrimary)),
+      P20_worstSecondary: w(seats.filter((s) => !s.isPrimary)),
+      seatsP20: seatSummary(r),
+    };
+  };
+  const levelChange = (before, after) => {
+    const d = lvl(after) - lvl(before);
+    return d > 0 ? `improved (L${lvl(before)} to L${lvl(after)})` : d < 0 ? `regressed (L${lvl(before)} to L${lvl(after)})` : `unchanged (L${lvl(after)})`;
+  };
+  const compare = (b, r) => {
+    const pb = params(b), pr = params(r);
+    return {
+      P14: levelChange(b.p14AchievedLevel, r.p14AchievedLevel), P18: levelChange(b.achievedP18Level, r.achievedP18Level),
+      P19: levelChange(b.achievedP19Level, r.achievedP19Level),
+      P20_worst: levelChange(b.achievedP20Level, r.achievedP20Level),
+      P20_primaryDb: `${pb.P20_worstPrimary?.p20Db} to ${pr.P20_worstPrimary?.p20Db}`,
+      P20_secondaryDb: `${pb.P20_worstSecondary?.p20Db} to ${pr.P20_worstSecondary?.p20Db}`,
+      P14HeadroomDeltaDb: round(pr.P14.headroomDb - pb.P14.headroomDb),
+    };
+  };
+  const finalResult = chosen ? chosen._r : baseline;
+  const finalTuning = chosen ? chosen.tuning : baseTuning;
+  const reasonCounts = {};
+  for (const c of candidates) reasonCounts[c.reason || c.decision] = (reasonCounts[c.reason || c.decision] || 0) + 1;
+  const retentionReason = chosen
+    ? `Replaced: candidate "${chosen.id}" passed the production decision, the output/extension safety envelope and the protected-seat check.`
+    : `Retained: no evaluated candidate was eligible (${Object.entries(reasonCounts).map(([k, n]) => `${k} x${n}`).join(", ") || "none evaluated"}).`;
+  const rp22 = {
+    objective: `P14 minimum Level ${TARGET.p14TargetLevel} (${TARGET.p14TargetDb} dB), P18 basis ${TARGET.p18TargetBasis}`,
+    original: params(baseline),
+    final: params(finalResult),
+    finalVsOriginal: compare(baseline, finalResult),
+    objectiveMetOriginal: params(baseline).P14.meetsObjective,
+    objectiveMetFinal: params(finalResult).P14.meetsObjective,
+    otherParameters: "No other RP22 parameter is recalculated by an electronic adjustment: speaker positions, seating, RSP, products and crossover are unchanged, so P1-P13 and P15-P17, P21 are unaffected by construction.",
+    evaluatedCandidates: candidates.map((c) => ({ id: c.id, evaluated: true, accepted: !!chosen && chosen.id === c.id,
+      decision: c.decision, reason: c.reason, safeOutput: c.safeOutput, protectedSeatSafe: c.protectedSeatSafe,
+      settingsChanged: c.changedSettings, vsOriginal: compare(baseline, c._r), final: params(c._r) })),
+  };
+  const timingSummary = {
+    basis: "Headless Node calculation only. Not browser, worker-thread or dealer-visible time.",
+    placementSimulationMs: round(simulationMs, 0), baselineEvaluationMs: baselineEval.ms,
+    candidateEvaluationMs: candidates.map((c) => c.ms), allCandidatesMs: round(candidates.reduce((s, c) => s + c.ms, 0), 0),
+    totalScriptMs: round(now() - tScript, 0),
+  };
+
   const out = {
     metadata: { fixture: "stage-b-engineering-validation", productionCodeModified: false, projectRecordsTouched: false,
       room: room.name, quantity, model: MODEL, target: TARGET, generatedAt: new Date().toISOString() },
+    rp22Report: { ...rp22, originalTuning: baseTuning, finalTuning, retention: retentionReason, timing: timingSummary },
     positionsFixed: raw.sources.map((s) => [round(s.x, 4), round(s.y, 4), round(s.z, 4)]),
     timing: { placementSimulationMs: round(simulationMs, 0), baselineEvaluationMs: baselineEval.ms,
       candidateEvaluationMs: candidates.map((c) => c.ms) },
@@ -304,7 +373,8 @@ try {
   mkdirSync(new URL("../experiments/stage-b-validation/", import.meta.url), { recursive: true });
   writeFileSync(new URL(`../experiments/stage-b-validation/room-${roomKey.toLowerCase()}-q${quantity}.json`, import.meta.url),
     JSON.stringify(out, null, 2));
-  console.log(JSON.stringify({ room: room.name, quantity, chosen: out.chosen, retention: out.retention }));
+  console.log(JSON.stringify({ room: room.name, quantity, chosen: out.chosen, retention: out.retention,
+    original: rp22.original, final: rp22.final, finalVsOriginal: rp22.finalVsOriginal, timing: timingSummary }));
 } finally {
   await server.close();
 }
