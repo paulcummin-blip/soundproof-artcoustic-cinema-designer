@@ -117,7 +117,7 @@ function requiresP18ExplanationRefresh(entry) {
     || entry?.productAnalysis?.parameters?.p18?.achievedExtensionBounded === true;
 }
 
-function isReadyTargetEntry(entry) {
+export function isReadyTargetEntry(entry) {
   return isAuthoritativeBassContract(entry)
     && hasGraphPayload(entry)
     && hasReadyCanonicalP19Contract(entry)

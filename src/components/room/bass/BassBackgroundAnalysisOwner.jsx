@@ -25,6 +25,8 @@ import { beginP14AnalysisJob, publishP14AnalysisProgress, getP14AnalysisProgress
 import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler";
 import { useAutomaticBassCalculation, useAutomaticSweepArming } from "./useAutomaticBassCalculation.js";
 import { cancelP14SweepOnDesignChange } from "./p14SweepCancelAuthority";
+import { useAlternativeProductPreparation } from "./adiPredictive/useAlternativeProductPreparation";
+import { buildCaptureEligibilityDebug } from "./captureEligibilityDebug";
 import { isBackgroundInputsReady } from "./backgroundInputReadiness";
 import { safeConsole } from "@/components/utils/safeConsole";
 import { resolveRspScreenFrontPlaneM, resolveRspScreenWidthM } from "@/components/room/rsp/screenGeometryResolver";
@@ -2131,9 +2133,18 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   // scheduler is already calculating is reused, never duplicated.
   // Stage B: the automatic-calculation effect lives in useAutomaticBassCalculation
   // (same onCalculate entry, once per target + base design).
+  // ADI Stage C: reuse a prepared alternative for exactly this design, and work
+  // ahead on other products/objectives while everything else is idle.
+  const preparedAlternative = useAlternativeProductPreparation({
+    scopeId, versionId, baseDesignFingerprint, targetKey, cacheKey, requested, cachedContract,
+    isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, targetSweepArmed, foregroundReady,
+    backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative,
+    holdWork: !!manualAnalysisRequest || calculationInProgress || isDragging || heavyActionRunning
+      || stage2Updating || recommendationsActive || placementPreviewActive || !!restoreLock,
+  });
   const { designChangedThisSession } = useAutomaticBassCalculation({
     scopeId, versionId, targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate,
-    manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches,
+    manualAnalysisRequest, calculationInProgress, cachedContract: cachedContract || preparedAlternative?.contract || null, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating,
   });
@@ -2437,28 +2448,11 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     && !placementPreviewActive;
   const captureEligible = cachedContractCaptureEligible || !!completedBassAuthority?.authoritative;
   // TEMP DIAG (CAPTURE-DIAG) — diagnostic only, no logic change. Remove after diagnosis.
-  const captureEligibilityDebug = {
-    visibleCachedContractExists: !!visibleCachedContract,
-    visibleCachedContractAuthoritative: !!visibleCachedContract && isAuthoritativeBassContract(visibleCachedContract),
-    visibleCachedContractLimited: !!visibleCachedContract && isValidLimitedP14Contract(visibleCachedContract),
-    visibleCachedContractResultFingerprint: visibleCachedContract?.job?.resultFingerprint || null,
-    cacheKey: cacheKey || null,
-    resultFingerprintMatchesCacheKey: !!visibleCachedContract?.job?.resultFingerprint && !!cacheKey && visibleCachedContract.job.resultFingerprint === cacheKey,
-    visibleCachedContractBaseDesign: visibleCachedContract?.fingerprints?.baseDesign || null,
-    baseDesignFingerprint: baseDesignFingerprint || null,
-    baseDesignMatches: !!visibleCachedContract?.fingerprints?.baseDesign && !!baseDesignFingerprint && visibleCachedContract.fingerprints.baseDesign === baseDesignFingerprint,
-    calculationInProgress: !!calculationInProgress,
-    manualAnalysisRequest: !!manualAnalysisRequest,
-    placementPreviewActive: !!placementPreviewActive,
-    publishedContractIsStale: !!publishedContractIsStale,
-    publishedBaseDesign: publishedBaseDesign || null,
-    completedBassAuthorityAuthoritative: !!completedBassAuthority?.authoritative,
-    completedBassAuthorityStatus: completedBassAuthority?.authorityStatus || null,
-    completedBassAuthorityCurrentFingerprint: completedBassAuthority?.currentFingerprint || null,
-    completedBassAuthorityContractResultFingerprint: completedBassAuthority?.contract?.job?.resultFingerprint || null,
-    cachedContractCaptureEligible: !!cachedContractCaptureEligible,
-    captureEligible: !!captureEligible,
-  };
+  const captureEligibilityDebug = buildCaptureEligibilityDebug({
+    visibleCachedContract, cacheKey, baseDesignFingerprint, calculationInProgress, manualAnalysisRequest,
+    placementPreviewActive, publishedContractIsStale, publishedBaseDesign, completedBassAuthority,
+    cachedContractCaptureEligible, captureEligible,
+  });
   // When capture eligibility is proven by the cached contract, supply the
   // matching contract and fingerprint so captureBeforeApply has a valid
   // resultFingerprint to checkpoint against — even if the raw authority is
