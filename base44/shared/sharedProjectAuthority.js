@@ -183,7 +183,9 @@ export async function storedPairForGrant(entities, session, grant) {
 // owner and collaborator are resolved from the same stored record.
 export async function resolveProjectPair(entities, session, projectId) {
   const registered = PILOT_PAIRS.find(p => p.projectId === projectId);
-  if (registered) return registered;
+  // Editable pilot grants retain their original authority. A historical viewing
+  // permission can become commercial editing only through the dealer's consent.
+  if (registered?.editable === true) return registered;
   const project = await one(entities.Project, { id: projectId });
   if (!project) return null;
   return (await resolveStoredPair(entities, session, project)) || await resolveDealerPair(entities, session, projectId, project);

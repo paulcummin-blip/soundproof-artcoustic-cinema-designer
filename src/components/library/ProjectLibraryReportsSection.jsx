@@ -61,6 +61,7 @@ import {
 } from '@/components/report/reportActionIntent';
 import LiveReportRow from './LiveReportRow';
 import { openIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
+import { isSharedProject } from '@/components/state/sharedProjectStore';
 import ExportedDocumentRow from './ExportedDocumentRow';
 import LibraryArchiveSection from './LibraryArchiveSection';
 import LibraryProposalReadinessBanner from './LibraryProposalReadinessBanner';
@@ -132,7 +133,8 @@ export default function ProjectLibraryReportsSection({
   const openVersionReport = (reportType, versionId, extraParams = null) => {
     const route = PROPOSAL_SOURCE_REPORT_ROUTE[reportType];
     if (!route || !versionId) return;
-    navigate(buildLibraryReportActionUrl({ route, projectId, versionId, extraParams }));
+    navigate(buildLibraryReportActionUrl({ route, projectId, versionId,
+      extraParams: isSharedProject(projectId) ? { ...extraParams, shared: '1' } : extraParams }));
   };
 
   /**
