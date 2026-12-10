@@ -746,9 +746,19 @@ test('opening the same shared card discards the retained hydration and loads the
       root = create(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
         versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: true }));
     });
-    const open = root.root.findAllByType('button').find((button) => button.props.title === 'Open the current version');
-    assert.ok(open);
-    await act(async () => { open.props.onClick(); });
+    const findOpen = () => root.root.findAllByType('button').find((button) => button.props.title === 'Open the current version');
+    assert.ok(findOpen());
+    for (const recipient of [true, false]) {
+      await act(async () => root.update(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
+        versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: recipient, blocked: true })));
+      assert.equal(findOpen().props.disabled, true);
+      assert.equal(root.root.findAllByType('button').every(button => button.props.disabled), true);
+      await act(async () => findOpen().props.onClick());
+      assert.equal(fixtures.href, undefined);
+    }
+    await act(async () => root.update(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
+      versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: true, blocked: false })));
+    await act(async () => { findOpen().props.onClick(); });
     assert.match(fixtures.href, /shared=1/);
     assert.equal(state.getProjectHydration().design, 'pending');
     assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);

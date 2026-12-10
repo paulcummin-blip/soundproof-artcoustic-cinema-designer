@@ -11,7 +11,7 @@
 // use to show messaging and gate edits/saves.
 
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/use-toast";
 import {
   acquireEditingControl,
   canRenewEditingControl,
@@ -120,7 +120,7 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
       queueTransition(async () => {
         if (!session) return;
         if (await beforeRelease?.(pid, session) === false) {
-          toast.error("The last design change could not be confirmed. Reopen the project to check the saved design.");
+          toast({ title: "The last design change could not be confirmed", description: "Reopen the project to check the saved design.", variant: "destructive" });
           return;
         }
         await releaseEditingControl(pid, session);
