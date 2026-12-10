@@ -136,7 +136,7 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
   const reason = useAutoDesignIntentReason(projectId, versionId);
   const key = keyOf(projectId, versionId);
   useEffect(()=>{
-    if(status===AUTO_INTENT.FAILED && projectId && versionId && designSummaryFailureWarrantsAlert({reportReady:reportReadyRef.current}))reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:reason || 'Saved report summary is incomplete.'});
+    if(status===AUTO_INTENT.FAILED && projectId && versionId && designSummaryFailureWarrantsAlert({reportReady:reportReadyRef.current,reason}))reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:reason || 'Saved report summary is incomplete.'});
   },[status,reason,projectId,versionId]);
 
   const run = useCallback(async (generation) => {
@@ -193,7 +193,7 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
     } catch (err) { outcome = AUTO_INTENT.FAILED; refusalReason = err?.message || null; }
     inFlight.delete(key);
     setStatus(key, outcome, generation, refusalReason);
-    if(outcome===AUTO_INTENT.FAILED)reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:refusalReason || 'Report writer did not return an accepted saved summary.'});
+    if(outcome===AUTO_INTENT.FAILED && designSummaryFailureWarrantsAlert({reason:refusalReason}))reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:refusalReason || 'Report writer did not return an accepted saved summary.'});
     window.dispatchEvent(new Event(INTENT_UPDATED_EVENT));
   }, [key, projectId, versionId]);
 

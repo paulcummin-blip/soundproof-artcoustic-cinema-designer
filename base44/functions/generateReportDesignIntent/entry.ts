@@ -4,6 +4,7 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { generateAndSaveReportDesignIntent } from '../../shared/reportDesignIntent/generateAndSaveReportDesignIntent.js';
 import { buildReportDesignIntentAttempt } from '../../shared/reportDesignIntent/buildReportDesignIntentAttempt.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
+import { writerUnavailabilityIsExpected } from '../../shared/reportDesignIntent/writerAvailability.js';
 import { safeDiagnostic } from '../../shared/systemHealth/clientIncidentPolicy.js';
 
 /**
@@ -157,6 +158,9 @@ export default async function(req) {
       }
       const { snapshot, attempt } = outcome;
       if (!attempt.ok) {
+        const expectedUnavailable = writerUnavailabilityIsExpected({
+          attempt, flag: outcome.flag, writerAccountId: coreInput.writerAccountId, isMasterAdmin: coreInput.isMasterAdmin,
+        });
         console.log(
           `[generateReportDesignIntent] generate-only refused reason=${attempt.reason} project=${project_id} version=${version_id} `
           + `by=${user.email || user.id} detail=${attempt.detail || 'none'}`,
@@ -179,7 +183,11 @@ export default async function(req) {
         // ── Preserve the full diagnostic evidence (rejected passage, validator
         // rule, correction attempt and result) in System Health for an
         // administrator. Fail-open: a recording failure never blocks the response.
-        await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id });
+        // The writer intentionally unavailable to this login is an expected state,
+        // not a failure: nothing was attempted, so no incident is raised.
+        if (!expectedUnavailable) {
+          await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id });
+        }
         return Response.json({
           ok: false,
           reason: attempt.reason,
@@ -257,7 +265,15 @@ export default async function(req) {
       // ── Preserve the full diagnostic evidence (rejected passage, validator
       // rule, correction attempt and result) in System Health for an
       // administrator. Fail-open: a recording failure never blocks the response.
-      await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id });
+      // The writer intentionally unavailable to this login is an expected state,
+      // not a failure: nothing was attempted, so no incident is raised. A refusal
+      // for any other reason, or a login whose authorisation could not be
+      // established, is still recorded.
+      if (!writerUnavailabilityIsExpected({
+        attempt, flag: outcome.flag, writerAccountId: coreInput.writerAccountId, isMasterAdmin: coreInput.isMasterAdmin,
+      })) {
+        await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id });
+      }
 
       return Response.json({
         ok: false,
