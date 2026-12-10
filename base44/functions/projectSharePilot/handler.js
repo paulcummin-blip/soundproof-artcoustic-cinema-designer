@@ -520,7 +520,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     ctx.stage = 'grant_lookup';
     const allGrants = await findGrants(entities, scope);
     let grant = canonicalGrant(allGrants);
-    const needsDealerConsent = pair.dynamic === true && grant?.active === true && !isExplicitGrant(grant);
+    const needsDealerConsent = pair.legacyViewingGrant === true && grant?.active === true && !isExplicitGrant(grant);
     const duplicateGrants = false; // legacy per-version records are one project-level share
 
     const closing = grant?.closing_holder?.expiresAt > Date.now() ? grant.closing_holder : null;

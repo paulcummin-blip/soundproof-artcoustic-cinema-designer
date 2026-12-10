@@ -188,7 +188,10 @@ export async function resolveProjectPair(entities, session, projectId) {
   if (registered?.editable === true) return registered;
   const project = await one(entities.Project, { id: projectId });
   if (!project) return null;
-  return (await resolveStoredPair(entities, session, project)) || await resolveDealerPair(entities, session, projectId, project);
+  const stored = await resolveStoredPair(entities, session, project);
+  if (stored) return stored;
+  const dealer = await resolveDealerPair(entities, session, projectId, project);
+  return dealer && registered ? { ...dealer, legacyViewingGrant: true } : dealer;
 }
 
 export async function participant(entities, identity) {
