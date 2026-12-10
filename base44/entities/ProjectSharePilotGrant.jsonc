@@ -56,6 +56,12 @@
       "default": 0,
       "description": "Monotonically increasing editing fence. Incremented on each successful acquire so a stale session's fence never matches the current holder."
     },
+    "closing_holder": {
+      "type": "object",
+      "nullable": true,
+      "description": "After revocation, the former session may still be displaying the design until it leaves or its last verified expiry. This receipt cannot authorise any read, renewal or write.",
+      "properties": {}
+    },
     "holder": {
       "type": "object",
       "nullable": true,

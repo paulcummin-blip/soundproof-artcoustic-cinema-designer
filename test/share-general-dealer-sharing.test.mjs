@@ -305,9 +305,10 @@ try {
   assert.equal((await action(ROSS,'revoke')).data.active,false);
   assert.equal((await action(PAUL_S,'renew',{session:'collaborator-return',fence:recovered.data.fence})).status,403);
   assert.equal((await action(PAUL_S,'read_shared')).status,403);
+  assert.equal((await enter(ROSS,'owner-restored',true)).data.error,'IN_USE','the previous designer must disappear before re-entry');
+  assert.equal((await leave(PAUL_S,'collaborator-return',recovered.data.fence)).data.released,true);
   const again = await enter(ROSS,'owner-restored',true);
   assert.equal(again.data.ordinary_owner,true);
   assert.equal((await leave(ROSS,'owner-restored',again.data.fence)).data.released,true);
 } finally { Date.now=now; }
 assert.equal(row('Project',ownerProject).account_id,AVEN);
-

@@ -29,7 +29,7 @@ function setHolder(projectId, role) {
 }
 
 export function observeUnsharedOwnerStatus(projectId, status) {
-  if (status?.active === false) setHolder(projectId, status.holder_role === "owner" ? "owner" : null);
+  if (status?.active === false) setHolder(projectId, ["owner","recipient"].includes(status.holder_role) ? status.holder_role : null);
 }
 
 export function getProjectEditingHolder(projectId) {

@@ -516,6 +516,9 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     let grant = canonicalGrant(allGrants);
     const duplicateGrants = false; // legacy per-version records are one project-level share
 
+    const closing = grant?.closing_holder?.expiresAt > Date.now() ? grant.closing_holder : null;
+    const holderSummary = (h) => ({ actor: h.actor, fence: h.fence, expiresAt: h.expiresAt,
+      label: h.actor === pair.recipient.user ? 'Artcoustic' : (projectRow.dealer_name || 'the dealer') });
     if (action === 'controlled_save_status') {
       if (pair.editable !== true || !await participant(entities, pair.recipient) ||
           (pair.adminCutover === true && !await participant(entities, pair.owner))) return denied();
@@ -553,8 +556,9 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (action === 'status' || action === 'designer_status') {
       if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
       return reply(200, { active: grant?.active === true,
-        ...(action === 'status' && grant?.active === false && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
-          ? { holder_role: 'owner' } : {}),
+        ...(action === 'status' && closing ? { holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner' }
+          : action === 'status' && grant?.active === false && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
+            ? { holder_role: 'owner' } : {}),
         ...(action === 'designer_status' ? { owner_session: pair.dynamic === true && sharedEditingEnabled === true } : {}) });
     }
 
@@ -603,6 +607,12 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         for (const row of allGrants.filter(r => r.active === true)) {
           if (!Number.isSafeInteger(row.generation) || row.generation < 0 || row.generation >= Number.MAX_SAFE_INTEGER) { allRevoked = false; continue; }
           const reset = row.holder?.ownerBeforeShare === true ? { guard: { revision: row.revision }, set: {} } : staleAuthorityReset(row);
+          // Close consent immediately. The prior client may still display the
+          // design until its verified expiry or an acknowledged departure.
+          if (pair.dynamic && Number.isInteger(row.revision)) reset.guard.revision = row.revision;
+          if (pair.dynamic && row.holder && !row.holder.ownerBeforeShare && row.holder.expiresAt > Date.now()) {
+            reset.set.closing_holder = row.holder;
+          }
           const res = await entities.ProjectSharePilotGrant.updateMany(
             { ...scope, id: row.id, generation: row.generation, active: true, ...reset.guard },
             { $set: { active: false, generation: row.generation + 1, ...reset.set } },
@@ -655,6 +665,19 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         // pair afresh rather than treating a shared project as ordinary.
         if (grant.active) return reply(409, { error: 'GRANT_CHANGED' });
       }
+      if (closing && (eligibleOwner || grant.active === true)) {
+        if (action === 'acquire') return reply(409, { error: 'IN_USE', holder: holderSummary(closing) });
+        if (action === 'holder') return reply(200, { holder: holderSummary(closing),
+          holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner',
+          editing_enabled: sharedEditingEnabled === true, unresolved_save: !!grant.pending, active: grant.active });
+      }
+      if (closing && action === 'release' && closing.actor === session.id &&
+          closing.session === body.session && closing.fence === body.fence && !grant.pending) {
+        const cleared = await entities.ProjectSharePilotGrant.updateMany(
+          { ...scope, id: grant.id, generation: grant.generation, revision: grant.revision },
+          { $set: { closing_holder: null, revision: grant.revision + 1 } });
+        return cleared?.updated === 1 ? reply(200, { released: true }) : reply(409, { error: 'GRANT_CHANGED' });
+      }
       if (eligibleOwner && action === 'holder' && grant?.active === false &&
           (grant.awaiting_selection === false || grant.holder?.ownerBeforeShare === true || pair.stored)) {
         const held = grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now();
@@ -668,9 +691,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       const occupied = grant.holder?.expiresAt > Date.now();
       const otherSession = occupied && (grant.holder.actor !== session.id || grant.holder.session !== body.session);
       if (action === 'acquire' && otherSession && grant.holder.ownerBeforeShare === true && !grant.pending) {
-        const h = grant.holder;
-        return reply(409, { error: 'IN_USE', holder: { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt,
-          label: h.actor === pair.recipient.user ? 'Artcoustic' : (projectRow.dealer_name || 'the dealer') } });
+        return reply(409, { error: 'IN_USE', holder: holderSummary(grant.holder) });
       }
       const ordinaryOwner = ownEntry || continuingOwn || (openingOwn && occupied && grant.holder.ownerBeforeShare === true);
       if (ordinaryOwner && action === 'acquire' && (projectRow.controlled_save === true || grant.pending)) {
