@@ -18,15 +18,16 @@ export function grantState(record) {
 
 // compareAndSet: single-record conditional updateMany on the grant. Returns
 // true only when exactly one row matched the expected revision.
-export async function compareAndSet(entities, grantId, expectedRevision, next) {
+export async function compareAndSet(entities, grantId, expectedRevision, next, expectedActive) {
   try {
     const result = await entities.ProjectSharePilotGrant.updateMany(
-      { id: grantId, revision: expectedRevision, active: next.active },
+      { id: grantId, revision: expectedRevision, ...(typeof expectedActive === "boolean" ? { active: expectedActive } : {}) },
       { $set: {
         revision: next.revision,
         holder: next.holder ?? null,
         pending: next.pending ?? null,
         fence: next.fence,
+        active: next.active,
       } },
     );
     return result?.updated === 1;

@@ -159,7 +159,7 @@ function editingAdapters(entities, pair) {
   const versionId = pair.versionId;
 
   const compareAndSetBound = (grantId, expectedRevision, next) =>
-    compareAndSet(entities, grantId, expectedRevision, next);
+    compareAndSet(entities, grantId, expectedRevision, next, next.active);
 
   const transition = editingAuthority({ compareAndSet: compareAndSetBound, leaseMs: EDITING_LEASE_MS });
 
@@ -659,7 +659,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       ctx.stage = 'controlled_boundary';
       const occupied = grant.holder?.expiresAt > Date.now();
       const otherSession = occupied && (grant.holder.actor !== session.id || grant.holder.session !== body.session);
-      if (action === 'acquire' && otherSession) {
+      if (action === 'acquire' && otherSession && grant.holder.ownerBeforeShare === true && !grant.pending) {
         const h = grant.holder;
         return reply(409, { error: 'IN_USE', holder: { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt,
           label: h.actor === pair.recipient.user ? 'Artcoustic' : (projectRow.dealer_name || 'the dealer') } });
