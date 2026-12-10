@@ -555,6 +555,8 @@ export function buildOptimiserRunEvidence({
     // completed run states what happened to Phase 9B explicitly, whether it
     // produced an actionable plan or not.
     coordinatedSummary: buildCoordinatedSummary(selection?.coordinatedDiagnostics),
+    // ADI Stage D: calculated seating movements, information only (never applied).
+    seatingAlternatives: Array.isArray(selection?.seatingAlternatives) ? selection.seatingAlternatives : [],
     // The hierarchy gate decision this run reached: electronics completion,
     // the confirmed electronic levels (P19 RSP, P20 Primary, P20 Secondary),
     // the electronic candidate the gate assessed (or an explicit Current

@@ -7,6 +7,7 @@ import { classifyVerifiedTradeOff } from "./tradeOffClassifier.js";
 import { countFailingSeats, hasHardSafetyRegression } from "./zeroFailOptimiser.js";
 import { evaluateProtectedSeatSafety } from "./protectedSeatSafetyAuthority.js";
 import { assessCalculatedImprovement, orderCalculatedImprovements } from "./calculatedImprovementOptions.js";
+import { describeSeatingAlternative } from "./seatingAlternatives.js";
 
 /** The conclusion when the current design itself could not be validated. */
 export const CURRENT_BASELINE_UNVALIDATED =
@@ -27,6 +28,9 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
   const eligible = [];
   const tradeOffs = [];
   const calculatedImprovements = [];
+  // ADI Stage D — validated, output-safe, Primary-safe seating movements that are
+  // better than today. Kept beside the recommendation, never applied.
+  const seatingCandidates = [];
   const baseline = baselineCheck.result;
   const candidates = (results || []).filter(r => r && r.candidateKind !== "current" && r.candidateId !== "current");
   const baselineValidation = {
@@ -135,8 +139,10 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
     } else if (materiality.material) {
       evaluations.push({candidateId:result.candidateId,status:"material",materiality});
       eligible.push(result);
+      if (result.candidateKind === "seating") seatingCandidates.push({ result, status: "material" });
     } else {
       evaluations.push({candidateId:result.candidateId,status:"below-materiality",materiality});
+      if (result.candidateKind === "seating") seatingCandidates.push({ result, status: "below-materiality" });
       // A validated, output-safe, protected-seat-safe candidate that is better
       // but below the recommendation bar is retained as a CALCULATED IMPROVEMENT
       // option for the designer: information only, never applied or recommended.
@@ -191,5 +197,13 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
     // Safe, better, not-recommended candidates (information only). Ordered
     // acoustically; empty when there is a winner to recommend.
     calculatedImprovements: winner ? [] : orderCalculatedImprovements(calculatedImprovements),
+    // Seating alternatives, independent of the winner. The winner itself is
+    // already the recommendation (with its own Apply), so it is not repeated.
+    seatingAlternatives: orderCalculatedImprovements(
+      seatingCandidates
+        .filter(({ result }) => result.candidateId !== winner?.candidateId)
+        .map(({ result, status }) => describeSeatingAlternative(baseline, result, status))
+        .filter(Boolean),
+    ),
   };
 }
