@@ -666,7 +666,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         if (grant.active) return reply(409, { error: 'GRANT_CHANGED' });
       }
       if (closing && (eligibleOwner || grant.active === true)) {
-        if (action === 'acquire') return reply(409, { error: 'IN_USE', holder: holderSummary(closing) });
+        if (action === 'acquire' && (ownEntry || grant.active)) return reply(409, { error: 'IN_USE', holder: holderSummary(closing) });
         if (action === 'holder') return reply(200, { holder: holderSummary(closing),
           holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner',
           editing_enabled: sharedEditingEnabled === true, unresolved_save: !!grant.pending, active: grant.active });
