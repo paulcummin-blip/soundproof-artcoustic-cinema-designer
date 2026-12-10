@@ -805,22 +805,29 @@ test('two shares from one dealer use one participant verification per invocation
   const { PILOT_PAIRS } = await import('../base44/shared/sharedProjectAuthority.js');
   const [ , extra, existing ] = PILOT_PAIRS;
   const tables = w.entities._tables;
+  // The third share is one the dealer explicitly granted (commercial consent). An
+  // earlier view-only registration without that consent is no longer listed.
   await w.entities.Project.create({ ...tables.Project.get(existing.projectId), id: extra.projectId,
-    active_version_id: extra.versionId, name: 'Another fixture share' });
+    active_version_id: extra.versionId, name: 'Another fixture share', dealer_account_id: 'dealer-fixture' });
   await w.entities.ProjectVersion.create({ ...tables.ProjectVersion.get(existing.versionId),
     id: extra.versionId, project_id: extra.projectId });
   await w.entities.ProjectSharePilotGrant.create({ ...tables.ProjectSharePilotGrant.get('grant-2'),
-    id: 'additional-grant', project_id: extra.projectId, version_id: extra.versionId });
-  let reads = 0;
+    id: 'additional-grant', project_id: extra.projectId, version_id: extra.versionId,
+    authorised_by_user_id: existing.owner.user, authorised_at: new Date().toISOString() });
+  const reads = { User: 0, AccountMembership: 0, Account: 0 };
   for (const entity of ['User', 'AccountMembership', 'Account']) {
     const filter = w.entities[entity].filter;
     w.entities[entity].filter = (query, ...args) => {
-      if (Object.values(query).includes(existing.owner.user) || Object.values(query).includes(existing.owner.account)) reads++;
+      if (Object.values(query).includes(existing.owner.user) || Object.values(query).includes(existing.owner.account)) reads[entity]++;
       return filter(query, ...args);
     };
   }
   assert.equal((await w.serve({ action: 'list' })).data.projects.length, 3);
-  assert.equal(reads, 3, 'two shares from the same dealer formerly used six participant reads');
+  // One participant verification for the dealer: the owner User and Account are each
+  // read once for both shares. The stored grant adds only its own seat checks.
+  assert.equal(reads.User, 1, 'two shares from the same dealer verify the owner User once');
+  assert.equal(reads.Account, 1, 'two shares from the same dealer verify the owner Account once');
+  assert.ok(reads.AccountMembership <= 3, 'one participant seat read plus the stored grant seat checks only');
   await w.entities.AccountMembership.update(existing.owner.membership, { status: 'inactive' });
   assert.equal((await w.serve({ action: 'list' })).data.projects.length, 1, 'next request still verifies revocation');
 });
