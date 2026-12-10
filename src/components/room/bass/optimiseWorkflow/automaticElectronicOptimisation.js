@@ -10,8 +10,9 @@
 // "Recommended design changes" that need the designer's approval.
 //
 // This module is pure except for a small bounded in-memory session record:
-//   • which physical designs were calculated in this session (restored designs
-//     are never optimised just because they were opened);
+//   • which physical designs were calculated in this session (a restored design
+//     keeps its saved optimisation, and is optimised only when none was ever
+//     completed for it);
 //   • which design+target keys already had their one automatic run (so a
 //     completed or designer-cancelled run is never repeated; an interrupted one is
 //     recoverable, see the claim record below).
@@ -110,7 +111,7 @@ export function resetAutomaticElectronicSession() {
 export function decideAutomaticElectronicRun({
   projectId, versionId, shared, readOnly, bassActionDisabled, hasCanonicalInstances,
   workflowBusy, recoveryBusy, v2Busy, heavyActionRunning, stage2Updating,
-  userQuiet, isDragging,
+  userQuiet, isDragging, electronicMissing = false,
 } = {}) {
   if (readOnly || bassActionDisabled || !hasCanonicalInstances) return { run: false, reason: "not_permitted", key: null };
   if (workflowBusy || recoveryBusy || v2Busy || shared?.calculationInProgress === true) return { run: false, reason: "busy", key: null };
@@ -118,11 +119,20 @@ export function decideAutomaticElectronicRun({
   if (isDragging || !userQuiet) return { run: false, reason: "user_interacting", key: null };
   // The selected result must be the current, authoritative, complete baseline.
   const baseline = canReuseCurrentBaselineForOptimiser(shared);
-  if (!baseline.reuse) return { run: false, reason: `baseline_${baseline.reason}`, key: null };
+  // A restored result that is current but was saved without the optimiser's
+  // baseline evidence is completed by the workflow itself (it recalculates the
+  // baseline first, then optimises); every other unusable baseline waits.
+  const refreshableBaseline = baseline.reason === "missing_baseline_evidence" && electronicMissing === true;
+  if (!baseline.reuse && !refreshableBaseline) return { run: false, reason: `baseline_${baseline.reason}`, key: null };
   const base = shared?.baseDesignFingerprint || null;
   const key = buildAutomaticElectronicKey(base, shared?.targetKey || null);
   if (!key) return { run: false, reason: "identity_unavailable", key: null };
-  // Opening a saved design is a restoration, never an optimisation request.
-  if (!isSessionBaseDesign(projectId, versionId, base)) return { run: false, reason: "restored_design", key: null };
-  return { run: true, reason: "session_design_current", key };
+  // A design calculated in this session is optimised. A restored design keeps
+  // its saved optimisation result; only when that optimisation was never
+  // completed (none saved, or the saved one belongs to an earlier design) does
+  // the same automatic run complete it. Its single claim below still applies,
+  // so a completed, cancelled or failed run is never repeated by itself.
+  if (isSessionBaseDesign(projectId, versionId, base)) return { run: true, reason: "session_design_current", key };
+  if (electronicMissing === true) return { run: true, reason: "restored_design_incomplete", key };
+  return { run: false, reason: "restored_design", key: null };
 }

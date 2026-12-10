@@ -30,6 +30,20 @@ export function useBassReconciliationStatus(projectId, versionId) {
   );
 }
 
+/**
+ * Whether a RESTORED design's saved evidence is outdated: the reconciliation
+ * settled for exactly this identity (cacheKey) and no saved contract matched it.
+ * Until that verdict the saved evidence is kept; a match restores it with no
+ * calculation. Read by the automatic assessment only.
+ */
+export function useRestoredOutdatedVerdict(projectId, versionId, cacheKey) {
+  const status = useBassReconciliationStatus(projectId, versionId);
+  return !!cacheKey
+    && status?.cacheKey === cacheKey
+    && status?.matched === false
+    && status?.reason !== "reconciling";
+}
+
 const scopeKey = (projectId, versionId) =>
   `${String(projectId || "free")}::${String(versionId || "free")}`;
 

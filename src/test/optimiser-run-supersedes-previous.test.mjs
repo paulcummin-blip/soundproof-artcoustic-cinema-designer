@@ -417,7 +417,7 @@ describe("NEW FAILURE USES NEW RUN REASON ONLY", () => {
       runBlockReason: { code: "calculation_required" },
     });
     expect(blocked.outcome).toBe(OPTIMISER_OUTCOME.BASS_UPDATE_REQUIRED);
-    expect(blocked.actionLabel).toBe("Recalculate Bass Performance");
+    expect(blocked.actionLabel).toBe("Retry Assessment");
   });
 });
 

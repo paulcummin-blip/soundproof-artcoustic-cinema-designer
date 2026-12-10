@@ -18,20 +18,20 @@ export const RETRY_ASSESSMENT_LABEL = "Retry Assessment";
 
 /**
  * The automatic bass assessment has genuinely stopped short: its inputs are
- * valid, nothing is running, no current result exists, and the automatic
- * effect will not act again by itself. That is either
- *   • the one automatic attempt for this design + objective already finished
- *     without producing a current result (a genuine calculation failure), or
- *   • a restored saved design whose stored result is outdated: opening a saved
- *     design is a restoration and never rewrites its evidence on its own.
- * Transient waits (designer interacting, higher priority work) are NOT stalled.
+ * valid, nothing is running, no current result exists, and the one automatic
+ * attempt for this design + objective already finished without producing a
+ * current result (a genuine failure or a deliberate cancellation).
+ *
+ * An outdated saved result is NOT a stall: it is an expected design state that
+ * the automatic workflow refreshes by itself, so it never offers Retry.
+ * Transient waits (designer interacting, higher priority work, a restoration
+ * still being verified) are not stalled either.
  */
 export function resolveAssessmentStalled(i = {}) {
   if (!i.isProjectHydrationReady || !i.targetKey || !i.canCalculate) return false;
   if (i.manualAnalysisRequest || i.calculationInProgress) return false;
   if (i.cachedContract || i.completedContractMatches) return false;
-  if (i.autoAttemptedForIdentity) return true;
-  return !!i.hasPublishedContract && !i.designChangedThisSession;
+  return !!i.autoAttemptedForIdentity;
 }
 
 const OUTDATED = new Set([
@@ -57,13 +57,12 @@ export function resolveAssessmentActions({
 }
 
 /**
- * The automatic optimisation did not (or can not) run by itself, so a discreet
- * recovery action is justified:
- *   • the design is a restoration (never optimised just because it was opened),
- *   • or its one automatic run was declined by the designer / ran out of attempts.
+ * The automatic optimisation will not run again by itself, so a discreet
+ * recovery action is justified: its one automatic run was declined by the
+ * designer, or it ran out of attempts. A saved design that has simply not been
+ * optimised yet is NOT recovery: the optimisation completes automatically.
  */
-export function electronicRecoveryNeeded({ reason = null, record = null, maxAttempts = 2 } = {}) {
-  if (reason === "restored_design") return true;
+export function electronicRecoveryNeeded({ record = null, maxAttempts = 2 } = {}) {
   if (!record) return false;
   if (record.state === "declined") return true;
   return record.state === "released" && (record.attempts || 0) >= maxAttempts;

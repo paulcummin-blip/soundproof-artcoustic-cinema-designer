@@ -16,6 +16,7 @@ import { useOptimiseWorkflowState } from "./optimiseWorkflow/optimiseWorkflowSto
 import { createDiagToken, recordDiagStage } from "./bassDiagTokenTrace";
 import { computeBaseDesignFingerprint, buildP14TargetKey, buildP14TargetCombinations } from "./p14TargetDefinitions";
 import { useBassAuthorityReconciliation } from "./useBassAuthorityReconciliation";
+import { useRestoredOutdatedVerdict } from "./bassReconciliationStatus";
 import { useTargetCacheEntry, useTargetCacheProgress, useTargetBankIdentity, clearTargetCacheForDesign, hydrateTargetCache, setTargetCacheEntry, flushTargetCachePersistence, useRestoreLock, clearRestoreLock, getRestoreLock, getTargetBankSnapshot } from "./p14TargetCache";
 import { resolveBankIdentityCoherence, resolveLifecycleWithBankIdentity, shouldProtectBankFromSeed } from "./bankIdentityCoherence";
 import { resolveRestoredAuthorityRebuild } from "./bda/restoreRecoveryAuthority";
@@ -2143,11 +2144,14 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     holdWork: !!manualAnalysisRequest || calculationInProgress || isDragging || heavyActionRunning
       || stage2Updating || recommendationsActive || placementPreviewActive || !!restoreLock,
   });
+  // Restored + outdated = checked against THIS design and no saved result matched.
+  const restoredOutdated = useRestoredOutdatedVerdict(scopeId, versionId, cacheKey);
   const { designChangedThisSession, assessmentStalled } = useAutomaticBassCalculation({
     scopeId, versionId, targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate,
     manualAnalysisRequest, calculationInProgress, cachedContract: cachedContract || preparedAlternative?.contract || null, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
+    targetCacheHydrated, restoredOutdated,
   });
 
   // #1: While the project record is still hydrating, do not present a

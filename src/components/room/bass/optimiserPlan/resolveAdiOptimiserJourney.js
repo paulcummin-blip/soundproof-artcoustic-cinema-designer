@@ -207,17 +207,17 @@ export const OPTIMISER_PLAN_RUN_BLOCK_MESSAGE = Object.freeze({
   [OPTIMISER_PLAN_RUN_BLOCK.MISSING_REQUIRED_DATA]:
     "A subwoofer model and quantity are required before the optimiser can run. Choose the subwoofer system in the Room Designer.",
   [OPTIMISER_PLAN_RUN_BLOCK.TARGET_NOT_SELECTED]:
-    "No bass target has been selected for this design. Select the bass target, then run the Optimisation Plan.",
+    "No bass target has been selected for this design. Select a bass target and ADI will assess it automatically.",
   [OPTIMISER_PLAN_RUN_BLOCK.DESIGN_STALE]:
-    "This design has changed since the bass result was published. Recalculate Bass Results, then run the Optimisation Plan.",
+    "The design has changed. ADI is updating the bass assessment and optimisation will follow automatically.",
   [OPTIMISER_PLAN_RUN_BLOCK.CALCULATION_IN_PROGRESS]:
     "A bass calculation is already running. The Optimisation Plan can run as soon as it finishes.",
   [OPTIMISER_PLAN_RUN_BLOCK.WORKER_FAILED]:
-    "The last bass calculation did not complete. Retry Calculate Bass Results, then run the Optimisation Plan.",
+    "The bass assessment did not complete. Use Retry Assessment.",
   [OPTIMISER_PLAN_RUN_BLOCK.CALCULATION_REQUIRED]:
-    "Calculation required before optimisation. Calculate Bass Results, then run the Optimisation Plan.",
+    "ADI is preparing the bass assessment for this design. Optimisation follows automatically.",
   [OPTIMISER_PLAN_RUN_BLOCK.NO_VALID_BASS_RESULT]:
-    "No valid bass result is available for this design. Calculate Bass Results, then run the Optimisation Plan.",
+    "No valid bass assessment is available for this design yet. ADI completes it automatically, or use Retry Assessment.",
 });
 
 /** First sentence of a diagnosis line — e.g. "Seat-to-seat consistency is the limiting factor." */

@@ -45,10 +45,10 @@ const incompletePlan = (run = null) => ({
 });
 
 const BASS_FIX_LABELS = [
-  "Recalculate Bass Performance",
-  "Calculate Bass Performance",
-  "Recalculate Bass Results",
+  "Retry Assessment",
 ];
+const BASS_NEXT_ACTION =
+  "ADI refreshes the bass assessment automatically. Use Retry Assessment if it does not complete.";
 
 describe("the reason a run could not complete is mapped, never dumped", () => {
   it("1. a baseline that could not be validated says so, and offers the recalculation", () => {
@@ -64,8 +64,8 @@ describe("the reason a run could not complete is mapped, never dumped", () => {
     expect(state.statusLabel).toBe("Bass Performance Needs Updating");
     expect(state.failureCode).toBe(OPTIMISER_FAILURE_CODE.BASELINE_NOT_VALIDATED);
     expect(state.message).toMatch(/current bass result could not be validated/);
-    expect(state.nextAction).toBe("Recalculate Bass Performance before running the optimiser.");
-    expect(state.actionLabel).toBe("Recalculate Bass Performance");
+    expect(state.nextAction).toBe(BASS_NEXT_ACTION);
+    expect(state.actionLabel).toBe("Retry Assessment");
     // The bass calculation is the action that fixes THIS state, so the panel's
     // one button runs it — and it is offered even while the run is blocked.
     expect(state.action).toBe(ADI_OPTIMISER_ACTION.CALCULATE);
@@ -79,9 +79,9 @@ describe("the reason a run could not complete is mapped, never dumped", () => {
     });
 
     expect(state.failureCode).toBe(OPTIMISER_FAILURE_CODE.BASS_NOT_CALCULATED);
-    expect(state.message).toMatch(/has not been calculated/);
-    expect(state.nextAction).toBe("Recalculate Bass Performance before running the optimiser.");
-    expect(state.actionLabel).toBe("Recalculate Bass Performance");
+    expect(state.message).toMatch(/has not completed yet/);
+    expect(state.nextAction).toBe("ADI completes the bass assessment automatically. Use Retry Assessment if it does not complete.");
+    expect(state.actionLabel).toBe("Retry Assessment");
     expect(state.action).toBe(ADI_OPTIMISER_ACTION.CALCULATE);
   });
 
@@ -93,8 +93,8 @@ describe("the reason a run could not complete is mapped, never dumped", () => {
 
     expect(state.failureCode).toBe(OPTIMISER_FAILURE_CODE.BASS_STALE);
     expect(state.message).toMatch(/room or subwoofer setup has changed/);
-    expect(state.nextAction).toBe("Recalculate Bass Performance before running the optimiser.");
-    expect(state.actionLabel).toBe("Recalculate Bass Performance");
+    expect(state.nextAction).toBe(BASS_NEXT_ACTION);
+    expect(state.actionLabel).toBe("Retry Assessment");
     expect(state.action).toBe(ADI_OPTIMISER_ACTION.CALCULATE);
   });
 
@@ -183,7 +183,7 @@ describe("the blocks the panel already explains are left alone", () => {
       planView: incompletePlan(null),
       runBlockReason: { code: OPTIMISER_PLAN_RUN_BLOCK.NO_VALID_BASS_RESULT },
     });
-    expect(state.actionLabel).toBe("Recalculate Bass Performance");
+    expect(state.actionLabel).toBe("Retry Assessment");
     expect(state.action).toBe(ADI_OPTIMISER_ACTION.CALCULATE);
     expect(state.canRun).toBe(true);
   });

@@ -90,20 +90,20 @@ export const OPTIMISER_FAILURE_COPY = Object.freeze({
    */
   [OPTIMISER_FAILURE_CODE.BASELINE_NOT_VALIDATED]: {
     reason: "The current bass result could not be validated, so the optimiser has no baseline to compare against.",
-    nextAction: "Recalculate Bass Performance before running the optimiser.",
-    actionLabel: "Recalculate Bass Performance",
+    nextAction: "ADI refreshes the bass assessment automatically. Use Retry Assessment if it does not complete.",
+    actionLabel: "Retry Assessment",
     fix: OPTIMISER_FAILURE_FIX.BASS_CALCULATION,
   },
   [OPTIMISER_FAILURE_CODE.BASS_NOT_CALCULATED]: {
-    reason: "Bass Performance has not been calculated for this design, so there is no current result to optimise.",
-    nextAction: "Recalculate Bass Performance before running the optimiser.",
-    actionLabel: "Recalculate Bass Performance",
+    reason: "The bass assessment for this design has not completed yet, so there is no current result to optimise.",
+    nextAction: "ADI completes the bass assessment automatically. Use Retry Assessment if it does not complete.",
+    actionLabel: "Retry Assessment",
     fix: OPTIMISER_FAILURE_FIX.BASS_CALCULATION,
   },
   [OPTIMISER_FAILURE_CODE.BASS_STALE]: {
-    reason: "The room or subwoofer setup has changed since Bass Performance was calculated.",
-    nextAction: "Recalculate Bass Performance before running the optimiser.",
-    actionLabel: "Recalculate Bass Performance",
+    reason: "The room or subwoofer setup has changed since the bass assessment was completed.",
+    nextAction: "ADI refreshes the bass assessment automatically. Use Retry Assessment if it does not complete.",
+    actionLabel: "Retry Assessment",
     fix: OPTIMISER_FAILURE_FIX.BASS_CALCULATION,
   },
   /**

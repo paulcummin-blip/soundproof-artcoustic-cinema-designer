@@ -58,9 +58,11 @@ const base = {
   heavyActionRunning: false, stage2Updating: false, hasPublishedContract: false, designChangedThisSession: false,
 };
 
-test("a new design is calculated automatically; an opened saved design is not rewritten", () => {
+test("a new design is calculated automatically; a current saved design is not rewritten", () => {
   assert.equal(decideAutomaticBassCalculation(base).run, true);
+  // A saved design whose evidence has not (yet) been found outdated is kept.
   assert.equal(decideAutomaticBassCalculation({ ...base, hasPublishedContract: true }).run, false);
+  assert.equal(decideAutomaticBassCalculation({ ...base, hasPublishedContract: true, restoredOutdated: false }).run, false);
   assert.equal(decideAutomaticBassCalculation({ ...base, hasPublishedContract: true, designChangedThisSession: true }).run, true);
   assert.equal(decideAutomaticBassCalculation({ ...base, completedContractMatches: true }).run, false);
   assert.equal(decideAutomaticBassCalculation({ ...base, cachedContract: {} }).run, false);
@@ -80,15 +82,48 @@ const electronicInput = (extra = {}) => ({
   heavyActionRunning: false, stage2Updating: false, userQuiet: true, isDragging: false, ...extra,
 });
 
-test("busy or interacting states defer (no recovery offered); a restored design offers it", () => {
+test("an outdated restored design refreshes automatically, once saved evidence is checked and no current result matched", () => {
+  const outdated = { ...base, hasPublishedContract: true, restoredOutdated: true };
+  const d = decideAutomaticBassCalculation(outdated);
+  assert.equal(d.run, true);
+  assert.equal(d.reason, "restored_design_outdated");
+  // The saved prepared results are still being read: nothing is recalculated yet.
+  assert.equal(decideAutomaticBassCalculation({ ...outdated, targetCacheHydrated: false }).run, false);
+  // A current saved result, cached target, interaction or higher-priority work all hold it back.
+  assert.equal(decideAutomaticBassCalculation({ ...outdated, completedContractMatches: true }).run, false);
+  assert.equal(decideAutomaticBassCalculation({ ...outdated, cachedContract: {} }).run, false);
+  assert.equal(decideAutomaticBassCalculation({ ...outdated, userQuiet: false }).run, false);
+  assert.equal(decideAutomaticBassCalculation({ ...outdated, heavyActionRunning: true }).run, false);
+  assert.equal(decideAutomaticBassCalculation({ ...outdated, canCalculate: false }).run, false);
+});
+
+test("busy or interacting states defer; a restored design with no saved optimisation completes it automatically", () => {
   resetAutomaticElectronicSession();
   for (const extra of [{ workflowBusy: true }, { userQuiet: false }, { heavyActionRunning: true }]) {
-    const d = decideAutomaticElectronicRun(electronicInput(extra));
+    const d = decideAutomaticElectronicRun(electronicInput({ ...extra, electronicMissing: true }));
     assert.equal(d.run, false);
-    assert.equal(electronicRecoveryNeeded({ reason: d.reason }), false, d.reason);
   }
-  const restored = decideAutomaticElectronicRun(electronicInput());
-  if (restored.reason === "restored_design") assert.equal(electronicRecoveryNeeded({ reason: restored.reason }), true);
+  // Baseline evidence is present on this restored result only through selectedCandidate.
+  const withEvidence = { ...sharedCurrent, cacheKey: "cal:1",
+    completedBassAuthority: { ...sharedCurrent.completedBassAuthority,
+      contract: { job: { resultFingerprint: "cal:1", status: "complete" }, selectedCandidate: { candidateId: "c" } } } };
+  // A saved optimisation exists: a restored design is preserved.
+  const kept = decideAutomaticElectronicRun(electronicInput({ shared: withEvidence, electronicMissing: false }));
+  assert.equal(kept.run, false);
+  assert.equal(kept.reason, "restored_design");
+  // None was ever completed: the same automatic run completes it.
+  const missing = decideAutomaticElectronicRun(electronicInput({ shared: withEvidence, electronicMissing: true }));
+  assert.equal(missing.run, true);
+  assert.equal(missing.reason, "restored_design_incomplete");
+  // Read-only and collaboration protections still block it.
+  assert.equal(decideAutomaticElectronicRun(electronicInput({ shared: withEvidence, electronicMissing: true, readOnly: true })).run, false);
+  assert.equal(decideAutomaticElectronicRun(electronicInput({ shared: withEvidence, electronicMissing: true, bassActionDisabled: true })).run, false);
+  // A current result saved without baseline evidence is completed by the workflow itself.
+  const compactShared = { ...sharedCurrent, cacheKey: "cal:1" };
+  assert.equal(decideAutomaticElectronicRun(electronicInput({ shared: compactShared, electronicMissing: true })).run, true);
+  assert.equal(decideAutomaticElectronicRun(electronicInput({ shared: compactShared, electronicMissing: false })).run, false);
+  // A stale baseline is never optimised, even when the optimisation is missing.
+  assert.equal(decideAutomaticElectronicRun(electronicInput({ electronicMissing: true })).run, false);
 });
 
 test("the automatic optimisation claim: complete, decline and exhaustion drive the recovery link", () => {
@@ -135,8 +170,8 @@ test("an attempt that ended without a current result is a stall; waiting and run
   assert.equal(resolveAssessmentStalled({ ...stallInput, autoAttemptedForIdentity: true, calculationInProgress: true }), false);
   assert.equal(resolveAssessmentStalled({ ...stallInput, autoAttemptedForIdentity: true, completedContractMatches: true }), false);
   assert.equal(resolveAssessmentStalled({ ...stallInput, autoAttemptedForIdentity: true, canCalculate: false }), false);
-  // A restored saved design with an outdated stored result never recalculates by itself.
-  assert.equal(resolveAssessmentStalled({ ...stallInput, hasPublishedContract: true, designChangedThisSession: false }), true);
+  // An outdated restored result is an expected state refreshed automatically: never a stall.
+  assert.equal(resolveAssessmentStalled({ ...stallInput, hasPublishedContract: true, designChangedThisSession: false }), false);
   assert.equal(resolveAssessmentStalled({ ...stallInput, hasPublishedContract: true, designChangedThisSession: true }), false);
 });
 
@@ -181,6 +216,30 @@ test("the ADI run and recheck buttons are Engineering Mode only; ordinary use ge
   assert.match(source, /engineeringMode \? \(\s*<button/);
   assert.match(source, /: electronicRecovery \? \(\s*<AdiAssessmentRetryLink/);
   assert.doesNotMatch(source, /Your cinema design has changed/);
+  // The dealer-facing "Complete assessment" link is gone; only Retry Assessment remains.
+  assert.doesNotMatch(source, /Complete assessment/);
+  assert.match(source, /label=\{RETRY_ASSESSMENT_LABEL\}/);
+});
+
+test("no dealer-facing text instructs a manual calculation", () => {
+  const files = [
+    "src/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js",
+    "src/components/room/bass/optimiserPlan/optimiserFailureReason.js",
+    "src/components/room/bass/optimiserPlan/optimiserBaselineAuthority.js",
+    "src/components/room/bass/optimiseWorkflow/useRunOptimisationPlan.js",
+    "src/components/room/bass/optimiserPlan/adiDesignerSummary.js",
+  ];
+  for (const f of files) {
+    assert.doesNotMatch(read(f), /Recalculate Bass (Results|Performance)|Calculate Bass (Results|Performance)|then run the Optimisation Plan/, f);
+  }
+});
+
+test("the owner passes the restoration verdict and the saved-result hydration state to the automatic calculation", () => {
+  const owner = read("src/components/room/bass/BassBackgroundAnalysisOwner.jsx");
+  assert.match(owner, /useRestoredOutdatedVerdict\(scopeId, versionId, cacheKey\)/);
+  assert.match(owner, /targetCacheHydrated, restoredOutdated,/);
+  const electronic = read("src/components/room/bass/optimiseWorkflow/OptimiseAndCalculate.jsx");
+  assert.match(electronic, /userQuiet, isDragging: dragActive, electronicMissing,/);
 });
 
 test("the owner publishes the stall signal and the store defaults it off", () => {

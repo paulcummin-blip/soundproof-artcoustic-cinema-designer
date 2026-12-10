@@ -27,6 +27,7 @@ export function useAutomaticBassCalculation(p) {
     manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
+    targetCacheHydrated, restoredOutdated,
   } = p;
   const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);
@@ -75,6 +76,7 @@ export function useAutomaticBassCalculation(p) {
       canCalculate, manualAnalysisRequest, calculationInProgress, cachedContract,
       completedContractMatches, alreadyAttempted: false, isDragging, userQuiet,
       heavyActionRunning, stage2Updating, hasPublishedContract, designChangedThisSession,
+      targetCacheHydrated, restoredOutdated,
     });
     if (!armedRun && !decision.run) return;
     const result = onCalculate();
@@ -83,14 +85,14 @@ export function useAutomaticBassCalculation(p) {
     calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract,
     publishedBaseDesign, baseDesignFingerprint, targetFamilyProgress.resolved,
     targetFamilyProgress.total, onCalculate, isDragging, userQuiet, heavyActionRunning,
-    stage2Updating, designChangedThisSession, equivalentInFlight]);
+    stage2Updating, designChangedThisSession, equivalentInFlight, targetCacheHydrated, restoredOutdated]);
 
   // ADI Stage E: the automatic path has genuinely stopped short (its one
-  // attempt for this design + objective ended without a current result, or a
-  // restored design is outdated). Read by the band to offer a discreet Retry.
+  // attempt for this design + objective ended without a current result). An
+  // outdated restored design is refreshed automatically, never offered Retry.
   const assessmentStalled = resolveAssessmentStalled({
     isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest, calculationInProgress,
-    cachedContract, completedContractMatches, hasPublishedContract, designChangedThisSession,
+    cachedContract, completedContractMatches,
     autoAttemptedForIdentity: !!targetKey && autoCalculatedKeyRef.current === `${targetKey}|${baseDesignFingerprint}`,
   });
 

@@ -117,7 +117,7 @@ import {
 } from "@/components/room/bass/optimiserPlan/optimiserRunTimings.js";
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import { OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
-import { waitForOptimiserPlanSave } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
+import { waitForOptimiserPlanSave, readPublishedOptimiserPlan } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
 import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
@@ -1530,13 +1530,34 @@ export default function OptimiseAndCalculate({
   const { engineeringMode } = useEngineeringMode();
   const dragActive = useIsDragActive();
   const autoElectronicTimerRef = useRef(null);
+  // The saved ADI result for THIS design, read before the automatic decision:
+  // a saved design whose optimisation was never completed (none saved, or the
+  // saved one belongs to an earlier design) completes it automatically. A saved
+  // result still waiting to be restored from the published bass result is not
+  // "missing".
+  const planView = useOptimiserPlanView({
+    projectId,
+    versionId,
+    completedBassAuthority: shared?.completedBassAuthority,
+    currentDesignFingerprint: shared?.cacheKey || null,
+    instances: subwooferInstances,
+    seatingPositions,
+  });
+  const planStatus = planView?.status || null;
+  const planSuperseded = planView?.superseded === true;
+  const showResultsPanel = !planSuperseded && planStatus
+    && ![OPTIMISER_PLAN_STATUS.ABSENT, OPTIMISER_PLAN_STATUS.STALE, OPTIMISER_PLAN_STATUS.UNSUPPORTED].includes(planStatus);
+  const planStale = planStatus === OPTIMISER_PLAN_STATUS.STALE;
+  const electronicMissing = planStatus === OPTIMISER_PLAN_STATUS.ABSENT
+    ? !readPublishedOptimiserPlan(shared?.completedBassAuthority)
+    : !showResultsPanel || planStale;
   const autoElectronicDecision = decideAutomaticElectronicRun({
     projectId, versionId, shared, readOnly, bassActionDisabled, hasCanonicalInstances,
     workflowBusy: isBusy || runningRef.current, recoveryBusy,
     v2Busy: hasActiveJob || planRunStatus === "running",
     heavyActionRunning: heavyAction?.status === "requested" || heavyAction?.status === "running",
     stage2Updating: stage2?.status === "updating",
-    userQuiet, isDragging: dragActive,
+    userQuiet, isDragging: dragActive, electronicMissing,
   });
   // The claim is two-phase: it is "completed" only when the workflow itself
   // reaches its complete outcome. An unmount before the start, an interruption
@@ -1659,14 +1680,6 @@ export default function OptimiseAndCalculate({
   // surface reads) and the existing lever apply/undo handlers. The panel is
   // shown after a run completes, in place of the live checklist, and stays
   // visible until a new run replaces it or the design invalidates the plan.
-  const planView = useOptimiserPlanView({
-    projectId,
-    versionId,
-    completedBassAuthority: shared?.completedBassAuthority,
-    currentDesignFingerprint: shared?.cacheKey || null,
-    instances: subwooferInstances,
-    seatingPositions,
-  });
   const { handleApplyLever, handleUndoLever, leverApplyBusy } = useLeverApplyActions({
     commitInstances,
     commitSeating,
@@ -1681,11 +1694,6 @@ export default function OptimiseAndCalculate({
     projectId,
     versionId,
   });
-  const planStatus = planView?.status || null;
-  const planSuperseded = planView?.superseded === true;
-  const showResultsPanel = !planSuperseded && planStatus
-    && ![OPTIMISER_PLAN_STATUS.ABSENT, OPTIMISER_PLAN_STATUS.STALE, OPTIMISER_PLAN_STATUS.UNSUPPORTED].includes(planStatus);
-  const planStale = planStatus === OPTIMISER_PLAN_STATUS.STALE;
 
   // ── Render ──
   const status = workflowState.status;
@@ -1700,9 +1708,9 @@ export default function OptimiseAndCalculate({
   // — never hasCurrentResult or the stale lifecycle state. A completed run
   // returns to the button.
   const adiWorkflowRunning = isCalculating;
-  // ADI Stage E: whether the automatic optimisation can not start by itself.
+  // ADI Stage E: whether the automatic optimisation will not run again by itself
+  // (declined by the designer, or out of attempts).
   const electronicRecovery = electronicRecoveryNeeded({
-    reason: autoElectronicDecision.reason,
     record: getAutomaticElectronicRunRecord(projectId, versionId, autoElectronicDecision.key),
     maxAttempts: AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
   });
@@ -1750,12 +1758,12 @@ export default function OptimiseAndCalculate({
            existing result areas; nothing is deleted or altered. */}
       {/* State 1 — ADI has not yet run (no current result, design not stale):
            single dark-green button, no explanatory message. */}
-      {/* ADI Stage E — the optimisation is automatic. In ordinary use no
-           routine run button is shown for either state (no plan yet, or the
-           design changed since the plan): the discreet recovery link below
-           appears only when the automatic run did not or can not start by
-           itself (a restored design, a declined or exhausted run). Engineering
-           Mode keeps the original manual diagnostic buttons. */}
+      {/* ADI Stage E — the optimisation is automatic, for new and saved designs
+           alike. In ordinary use no routine run button is shown for either state
+           (no plan yet, or the design changed since the plan): the discreet
+           Retry Assessment link below appears only when the automatic run will
+           not run again by itself (declined by the designer, or out of
+           attempts). Engineering Mode keeps the manual diagnostic buttons. */}
       {!adiWorkflowRunning && !isError && !isCancelledState && !isTimedOut && !readOnly && (!showResultsPanel || planStale) && (
         engineeringMode ? (
           <button
@@ -1769,7 +1777,7 @@ export default function OptimiseAndCalculate({
           </button>
         ) : electronicRecovery ? (
           <AdiAssessmentRetryLink
-            label={autoElectronicDecision.reason === "restored_design" ? "Complete assessment" : RETRY_ASSESSMENT_LABEL}
+            label={RETRY_ASSESSMENT_LABEL}
             onClick={runCalibrationAutoApply}
             disabled={bassActionDisabled}
           />

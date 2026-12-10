@@ -11,7 +11,10 @@
 //   2. decideSweepArming — may the existing P14 target sweep be armed now?
 //
 // Opening a saved design stays a restoration: a design whose published
-// contract is current (or whose target is cached) is never recalculated.
+// contract is current (or whose target is cached) is never recalculated. A
+// restored design whose saved evidence is OUTDATED is an expected state, not a
+// failure: once the restoration has been checked and found no current saved
+// result, the assessment refreshes by itself.
 // ---------------------------------------------------------------------------
 
 /**
@@ -26,13 +29,17 @@ export function decideAutomaticBassCalculation(i = {}) {
   if (i.alreadyAttempted) return { run: false, reason: "already_attempted_for_design" };
   if (i.isDragging || !i.userQuiet) return { run: false, reason: "user_interacting" };
   if (i.heavyActionRunning || i.stage2Updating) return { run: false, reason: "higher_priority_work" };
-  // A design that has never been calculated needs its first result. A design
-  // restored with a published (but not current) contract is recalculated only
-  // once the designer has changed it in this session, so opening a saved design
-  // never rewrites its evidence.
-  const neverCalculated = !i.hasPublishedContract;
-  if (neverCalculated || i.designChangedThisSession) return { run: true, reason: neverCalculated ? "first_calculation" : "design_changed" };
-  return { run: false, reason: "restored_design_unchanged" };
+  // The saved prepared results are still being read: a current saved result
+  // must be found before anything is recalculated.
+  if (i.targetCacheHydrated === false) return { run: false, reason: "restoration_pending" };
+  // A design that has never been calculated needs its first result.
+  if (!i.hasPublishedContract) return { run: true, reason: "first_calculation" };
+  if (i.designChangedThisSession) return { run: true, reason: "design_changed" };
+  // A restored design: only once the saved evidence was checked against this
+  // design and no current result exists is it refreshed. Until that verdict
+  // (or when the check found a current result) the saved evidence is kept.
+  if (i.restoredOutdated === true) return { run: true, reason: "restored_design_outdated" };
+  return { run: false, reason: "restored_design_not_outdated" };
 }
 
 /**
