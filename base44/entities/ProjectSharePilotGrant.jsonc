@@ -2,6 +2,10 @@
   "name": "ProjectSharePilotGrant",
   "type": "object",
   "properties": {
+    "awaiting_selection": {
+      "type": "boolean",
+      "description": "An inactive first-use candidate confers no authority until the service selects it on its owning project."
+    },
     "project_id": {
       "type": "string"
     },

@@ -21,13 +21,12 @@ export function grantState(record) {
 export async function compareAndSet(entities, grantId, expectedRevision, next) {
   try {
     const result = await entities.ProjectSharePilotGrant.updateMany(
-      { id: grantId, revision: expectedRevision },
+      { id: grantId, revision: expectedRevision, active: next.active },
       { $set: {
         revision: next.revision,
         holder: next.holder ?? null,
         pending: next.pending ?? null,
         fence: next.fence,
-        active: next.active,
       } },
     );
     return result?.updated === 1;

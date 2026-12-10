@@ -55,9 +55,38 @@ export async function one(entity, query) {
 // Fetch all grant records matching a scope. Returns [] on no match.
 export async function findGrants(entities, scope) {
   const rows = await entities.ProjectSharePilotGrant.filter(scope, '-created_date', 10);
-  return Array.isArray(rows) ? rows.filter(r =>
+  return Array.isArray(rows) ? rows.filter(r => r.awaiting_selection !== true &&
     Object.entries(scope).every(([key, value]) => r[key] === value)
   ) : [];
+}
+
+// Owner entry and first consent can arrive from different devices at the same
+// instant. Select one initially inactive row on the existing owning project.
+// A lost response can resume from that reference. An unselected row can
+// neither hold the designer nor authorise a read.
+export async function firstDealerAuthority(entities, pair, project) {
+  const scope = scopeFor(pair);
+  const ownerScope = { id: project.id, account_id: pair.owner.account };
+  const table = entities.ProjectSharePilotGrant;
+  let selectedId = project.designer_authority_id;
+  if (!selectedId) {
+    const created = await table.create({ ...scope, version_id: project.active_version_id,
+      owner_user_id: pair.owner.user, active: false, generation: 0, revision: 0,
+      fence: 0, holder: null, pending: null, awaiting_selection: true });
+    await entities.Project.updateMany({ ...ownerScope, designer_authority_id: { $exists: false } },
+      { $set: { designer_authority_id: created.id } });
+    const current = await one(entities.Project, ownerScope);
+    selectedId = current?.designer_authority_id;
+    if (!selectedId) return null;
+    if (selectedId !== created.id) await table.delete(created.id);
+  }
+  const selectedScope = { ...scope, id: selectedId };
+  const selected = await one(table, selectedScope);
+  if (!selected || selected.awaiting_selection !== true) return selected;
+  await table.updateMany({ ...selectedScope, awaiting_selection: true, active: false, revision: 0 },
+    { $set: { awaiting_selection: false } });
+  const ready = await one(table, selectedScope);
+  return ready?.awaiting_selection === false ? ready : null;
 }
 
 // A project may carry several legacy version-specific records as well as a
