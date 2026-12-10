@@ -91,9 +91,23 @@ export function claimAutomaticElectronicRun(projectId, versionId, key, { retryCa
   } else if (rec && (rec.state !== "released" || rec.attempts >= MAX_ATTEMPTS)) {
     return false;
   }
-  m.set(key, { state: "in_flight", attempts: retryCancelled ? 1 : (rec?.attempts || 0) + 1 });
+  m.set(key, { state: "in_flight", retryCancelled, attempts: retryCancelled ? MAX_ATTEMPTS : (rec?.attempts || 0) + 1 });
   while (m.size > MAX_KEYS) m.delete(m.keys().next().value);
   return true;
+}
+
+// The retry owns the tuning it just applied. Its verified post-apply bass
+// calculation is required, but cannot initiate a second electronic search.
+// This scheduler record grants no plan-save or engineering authority.
+export function reserveVerifiedRetryTuning(projectId, versionId, startBase, verifiedBase, target) {
+  const records = runs.get(scopeOf(projectId, versionId));
+  const started = records?.get(buildAutomaticElectronicKey(startBase, target));
+  const key = buildAutomaticElectronicKey(verifiedBase, target);
+  if (!started?.retryCancelled || started.state !== "in_flight" || !key || verifiedBase === startBase) return;
+  const existing = getAutomaticElectronicRunRecord(projectId, versionId, key);
+  if (existing && existing.state !== "released") return;
+  records.set(key, { state: "assessed_by_retry", attempts: started.attempts });
+  while (records.size > MAX_KEYS) records.delete(records.keys().next().value);
 }
 
 function settle(projectId, versionId, key, state) {

@@ -16,7 +16,7 @@ import { decideAutomaticBassCalculation } from "@/components/room/bass/automatic
 import {
   decideAutomaticElectronicRun, claimAutomaticElectronicRun, releaseAutomaticElectronicRun,
   declineAutomaticElectronicRuns, completeAutomaticElectronicRun, getAutomaticElectronicRunRecord,
-  markSessionBaseDesign, buildAutomaticElectronicKey, resetAutomaticElectronicSession,
+  markSessionBaseDesign, buildAutomaticElectronicKey, resetAutomaticElectronicSession, reserveVerifiedRetryTuning,
 } from "@/components/room/bass/optimiseWorkflow/automaticElectronicOptimisation";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -191,6 +191,26 @@ test("a deliberate cancellation survives a reload and only one explicit retry ma
     if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
     else delete globalThis.sessionStorage;
   }
+});
+
+test("a single explicit retry owns only its verified tuning and retains save recovery on error", () => {
+  resetAutomaticElectronicSession();
+  const key = buildAutomaticElectronicKey("before", "L2");
+  const tuned = buildAutomaticElectronicKey("after", "L2");
+  claimAutomaticElectronicRun("p", "v", key);
+  reserveVerifiedRetryTuning("p", "v", "before", "after", "L2");
+  assert.equal(getAutomaticElectronicRunRecord("p", "v", tuned), null);
+  declineAutomaticElectronicRuns("p", "v");
+  claimAutomaticElectronicRun("p", "v", key, { retryCancelled: true });
+  reserveVerifiedRetryTuning("p", "v", "before", "after", "L2");
+  releaseAutomaticElectronicRun("p", "v", key);
+  assert.equal(claimAutomaticElectronicRun("p", "v", key), false);
+  assert.equal(claimAutomaticElectronicRun("p", "v", tuned), false);
+  assert.equal(getAutomaticElectronicRunRecord("p", "v", tuned).state, "assessed_by_retry");
+  assert.equal(claimAutomaticElectronicRun("p", "v", buildAutomaticElectronicKey("new room", "L2")), true);
+  assert.equal(claimAutomaticElectronicRun("p", "v", buildAutomaticElectronicKey("after", "L3")), true);
+  assert.equal(claimAutomaticElectronicRun("p", "other", tuned), true);
+  resetAutomaticElectronicSession();
 });
 
 test("an attempt that ended without a current result is a stall; waiting and running are not", () => {

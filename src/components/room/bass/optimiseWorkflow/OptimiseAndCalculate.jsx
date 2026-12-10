@@ -124,7 +124,7 @@ import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 import {
   buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
-  releaseAutomaticElectronicRun, declineAutomaticElectronicRuns,
+  releaseAutomaticElectronicRun, declineAutomaticElectronicRuns, reserveVerifiedRetryTuning,
   getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
 import { useEngineeringMode } from "@/components/state/useEngineeringMode";
@@ -557,6 +557,8 @@ export default function OptimiseAndCalculate({
     // the start of this execution, and survives through the engine, the plan
     // build, the result save, the save acknowledgement and the run history —
     // regardless of entry button, winner existence or terminal outcome.
+    const startingBase = sharedRef.current?.baseDesignFingerprint;
+    const startingTarget = sharedRef.current?.targetKey;
     const activeRun = beginOptimiserRun(projectId, versionId);
     beginRunTimings(projectId, versionId, activeRun.runId);
 
@@ -1172,6 +1174,10 @@ export default function OptimiseAndCalculate({
             || !postApplyResultFingerprint || !(persistedPlan || planRunEvidence)
             || getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId) {
           throw new Error("The verified electronic result no longer matches the current optimisation.");
+        }
+        if (sharedRef.current.targetKey === startingTarget) {
+          reserveVerifiedRetryTuning(projectId, versionId, startingBase,
+            sharedRef.current.baseDesignFingerprint, startingTarget);
         }
         const postApplyRecord = stampCompletion({
           ...(persistedPlan || planRunEvidence),
