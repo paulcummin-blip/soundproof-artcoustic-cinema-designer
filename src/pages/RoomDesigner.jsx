@@ -1222,11 +1222,8 @@ function RoomDesignerWithState() {
 
   // SHARE-02B: manage collaborative editing control for pilot projects.
   const { user: designerUser, isLoadingAuth } = useAuth();
-  const designerIdentity = !isLoadingAuth && designerUser?.id
-    ? JSON.stringify([designerUser.id, designerUser.account_id, designerUser.access_context?.capabilities?.commercial])
-    : null;
   const editingControl = useEditingControl(projectIdState, {
-    designerIdentity,
+    designerUser: isLoadingAuth ? null : designerUser ?? null,
     reloadLatest: () => reloadProject(undefined, { beforeEditing: true }),
   });
 

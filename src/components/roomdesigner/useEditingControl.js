@@ -19,7 +19,7 @@ import {
   getEditingControlState,
   subscribeEditingControl,
 } from "@/components/state/editingControlStore";
-import { isSharedEditingProject, confirmOwnerGrant } from "@/components/state/sharedProjectStore";
+import { isSharedEditingProject, isSharedProject, confirmOwnerGrant, pilotProjectIdsForOwner, isPilotProject, isPilotRecipient } from "@/components/state/sharedProjectStore";
 
 const RENEW_LEAD_MS = 25_000;
 // Route remounts share the same client store. Finish cleanup before another
@@ -45,7 +45,9 @@ export function useEditingControlState() {
   return ecState;
 }
 
-export function useEditingControl(projectId, { reloadLatest, designerIdentity } = {}) {
+export function useEditingControl(projectId, { reloadLatest, designerUser } = {}) {
+  const designerIdentity = designerUser === undefined ? undefined : designerUser?.id
+    ? JSON.stringify([designerUser.id, designerUser.account_id, designerUser.access_context?.capabilities?.commercial]) : null;
   const [entry, setEntry] = useState(null);
   const ecState = useEditingControlState();
   const reloadRef = useRef(reloadLatest);
@@ -95,9 +97,12 @@ export function useEditingControl(projectId, { reloadLatest, designerIdentity } 
         if (!cancelled && designerIdentity !== undefined) setEntry({ pid, designerIdentity, kind });
       };
       try {
-        const shared = isSharedEditingProject(pid) || await confirmOwnerGrant(pid, {
-          requireAnswer: designerIdentity !== undefined,
-        });
+        const designer = designerIdentity !== undefined;
+        const shared = designer
+          ? isSharedProject(pid) || (isPilotRecipient(designerUser) && isPilotProject(pid)) ||
+            await confirmOwnerGrant(pid, { requireAnswer: true, ownerAccountId: designerUser.account_id,
+              registeredOwner: pilotProjectIdsForOwner(designerUser).includes(pid) })
+          : isSharedEditingProject(pid) || await confirmOwnerGrant(pid);
         if (cancelled) return;
         if (!shared) { record("ordinary"); return; }
         record("controlled");

@@ -196,10 +196,11 @@ export default function ProjectCardPrototype({
   // editing control on this pilot project (null when nobody is editing).
   editingHolder = null,
 }) {
-  // The notice shows only while the OTHER participant is working.
-  const viewerRole = isSharedRecipient ? "recipient" : "owner";
   const reconciling = editingHolder === "reconciling";
-  const otherHolds = !!editingHolder && (reconciling || editingHolder !== viewerRole);
+  // The card is outside System Designer. A holder, even on the same dealer
+  // account in another tab, already owns the one active design session.
+  const inUse = editingHolder === "owner" || editingHolder === "recipient";
+  const holderName = editingHolder === "recipient" ? "Artcoustic" : originatingAccountName || p.dealer_name || "The dealer";
   // SHARE-02M: authoritative editing status (server "holder" read), not a static label.
   useSyncExternalStore(subscribeGrantActive, getGrantActiveVersion, getGrantActiveVersion);
   // UI-03: owner card for a project the dealer is actively sharing with Artcoustic.
@@ -208,7 +209,7 @@ export default function ProjectCardPrototype({
   const sharedEditingLabel = editingAvailable === null ? null
     : !editingAvailable ? "Read-only"
     : reconciling ? "Editing temporarily unavailable"
-    : otherHolds ? `In use by ${originatingAccountName || "the dealer"}`
+    : inUse ? `In use by ${holderName}`
     : "Editing available";
   const prog = holdProgress[p.id] || 0;
 
@@ -472,7 +473,7 @@ export default function ProjectCardPrototype({
             arrowColor={openArrowColor}
             collisions={collisions}
             readOnly={isSharedRecipient}
-            blocked={otherHolds}
+            blocked={inUse || reconciling}
           />
 
           {reconciling && (
@@ -481,21 +482,12 @@ export default function ProjectCardPrototype({
               detail="Editing is unavailable until it has been safely reconciled."
             />
           )}
-          {sharedOut && !otherHolds && !reconciling && editingAvailable === true && (
+          {sharedOut && !inUse && !reconciling && editingAvailable === true && (
             <div style={{ fontSize: 12, color: "#2F6B45", fontWeight: 500 }}>Editing available</div>
           )}
-          {otherHolds && !reconciling && (
-            isSharedRecipient ? (
-              <ProjectEditingStatusNotice
-                title={`${originatingAccountName || "The dealer"} is currently working on this design`}
-              />
-            ) : (
-              <ProjectEditingStatusNotice
-                locked
-                title="Project in use"
-                detail={<>Artcoustic is currently working on your design.<br />Editing will become available when Artcoustic has finished.</>}
-              />
-            )
+          {inUse && (
+            <ProjectEditingStatusNotice locked title="Project in use"
+              detail={`${holderName} is currently working on this design.`} />
           )}
 
         </div>
