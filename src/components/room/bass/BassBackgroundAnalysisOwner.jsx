@@ -2135,7 +2135,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   // (same onCalculate entry, once per target + base design).
   // ADI Stage C: reuse a prepared alternative for exactly this design, and work
   // ahead on other products/objectives while everything else is idle.
-  const preparedAlternative = useAlternativeProductPreparation({
+  const { preparedAlternative, equivalentInFlight } = useAlternativeProductPreparation({
     scopeId, versionId, baseDesignFingerprint, targetKey, cacheKey, requested, cachedContract,
     isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, targetSweepArmed, foregroundReady,
     backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative,
@@ -2147,7 +2147,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     scopeId, versionId, targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate,
     manualAnalysisRequest, calculationInProgress, cachedContract: cachedContract || preparedAlternative?.contract || null, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
-    targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating,
+    targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
   });
 
   // #1: While the project record is still hydrating, do not present a

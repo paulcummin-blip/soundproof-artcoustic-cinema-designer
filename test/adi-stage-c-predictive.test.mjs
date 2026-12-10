@@ -177,6 +177,62 @@ test('changing the objective re-prioritises the plan for the newly requested res
   scheduler.dispose();
 });
 
+test('selecting the product already being prepared waits for that job instead of duplicating it', async () => {
+  let release; let started = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const scheduler = newScheduler(async () => { started += 1; await gate; return okJob(); });
+  const live = liveDesign();
+  schedule(scheduler, live);
+  scheduler.clearTimers();
+  let notified = 0;
+  scheduler.subscribeStatus(() => { notified += 1; });
+  const altFp = buildAlternativeDesignContext(live, 'SUB3-12').baseDesignFingerprint;
+  const run = scheduler.runNext();
+  assert.equal(scheduler.isEquivalentInFlight(altFp, foreground), true, 'the SUB3-12 / selected objective job is in flight');
+  assert.equal(scheduler.isEquivalentInFlight(altFp, allTargets[1].key), false, 'a different objective is not equivalent');
+  assert.equal(scheduler.isEquivalentInFlight(baselineOf(live), foreground), false, 'the current design is not equivalent');
+  // The designer selects SUB3-12: the baseline moves to the in-flight identity.
+  scheduler.suspend(altFp, foreground);
+  assert.equal(scheduler.running, true, 'the equivalent job keeps running');
+  assert.equal(scheduler.stats.interrupted, 0);
+  release();
+  await run;
+  assert.equal(started, 1, 'no second calculation started');
+  assert.equal(hasAlternativeResult(P, V, altFp, foreground), true, 'its result is stored for the owner to reuse');
+  assert.equal(scheduler.isEquivalentInFlight(altFp, foreground), false);
+  assert.ok(notified >= 2, 'the owner is told when the job starts and ends');
+  scheduler.clearTimers();
+  scheduler.dispose();
+});
+
+test('a different request interrupts the in-flight job at once; the requested identity keeps its prepared results', async () => {
+  const scheduler = newScheduler(async () => okJob());
+  const live = liveDesign();
+  schedule(scheduler, live);
+  await drain(scheduler);
+  const altFp = buildAlternativeDesignContext(live, 'SUB3-12').baseDesignFingerprint;
+  const otherFp = buildAlternativeDesignContext(live, 'SUB4-12').baseDesignFingerprint;
+  assert.ok(hasAlternativeResult(P, V, altFp, foreground) && hasAlternativeResult(P, V, otherFp, foreground));
+  scheduler.suspend(altFp, foreground);
+  assert.ok(hasAlternativeResult(P, V, altFp, foreground), 'the requested design keeps every prepared objective');
+  assert.equal(hasAlternativeResult(P, V, otherFp, foreground), false, 'results for other designs are released');
+  scheduler.dispose();
+
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const busy = newScheduler(async () => { await gate; return okJob(); });
+  schedule(busy, live);
+  busy.clearTimers();
+  const run = busy.runNext();
+  busy.suspend(otherFp, foreground); // not the job in flight (SUB3-12)
+  assert.equal(busy.stats.interrupted, 1, 'a non-equivalent job yields immediately');
+  assert.equal(busy.running, false);
+  release();
+  await run;
+  assert.equal(alternativeCacheSize(), 0, 'the superseded job stored nothing');
+  busy.dispose();
+});
+
 test('interaction cancels the in-flight job, discards its result and requeues it first', async () => {
   let release;
   let cancelled = 0;

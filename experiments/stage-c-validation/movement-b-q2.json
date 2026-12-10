@@ -18,10 +18,10 @@
       50,
       100
     ],
-    "generatedAt": "2026-12-10T11:32:48.391Z"
+    "generatedAt": "2026-12-10T12:15:57.566Z"
   },
   "anchor": {
-    "ms": 672.0209110000001,
+    "ms": 675.8579650000001,
     "p14Db": 117.4061376796236,
     "p14Level": 4,
     "p18Hz": 30.792440902433533,
@@ -35,7 +35,7 @@
     "secondaryDb": 9.182664682537435,
     "secondaryLevel": 1
   },
-  "anchorEvaluationMs": 672,
+  "anchorEvaluationMs": 676,
   "ordinary": [
     {
       "scenario": "all seats + RSP, along room length",
@@ -47,7 +47,7 @@
       "dPrimaryDb": -0.185,
       "dSecondaryDb": 0.079,
       "levelChanged": [],
-      "ms": 538
+      "ms": 520
     },
     {
       "scenario": "all seats + RSP, along room length",
@@ -59,7 +59,7 @@
       "dPrimaryDb": -0.583,
       "dSecondaryDb": 0.114,
       "levelChanged": [],
-      "ms": 497
+      "ms": 487
     },
     {
       "scenario": "all seats + RSP, along room length",
@@ -71,7 +71,7 @@
       "dPrimaryDb": -0.935,
       "dSecondaryDb": 0.158,
       "levelChanged": [],
-      "ms": 497
+      "ms": 482
     },
     {
       "scenario": "all seats + RSP, along room length",
@@ -83,7 +83,7 @@
       "dPrimaryDb": -1.872,
       "dSecondaryDb": 0.451,
       "levelChanged": [],
-      "ms": 491
+      "ms": 504
     },
     {
       "scenario": "one primary seat, across room width",
@@ -95,7 +95,7 @@
       "dPrimaryDb": 0.168,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 509
+      "ms": 490
     },
     {
       "scenario": "one primary seat, across room width",
@@ -107,7 +107,7 @@
       "dPrimaryDb": 0.476,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 489
+      "ms": 481
     },
     {
       "scenario": "one primary seat, across room width",
@@ -119,7 +119,7 @@
       "dPrimaryDb": 0.739,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 478
+      "ms": 468
     },
     {
       "scenario": "one primary seat, across room width",
@@ -131,7 +131,7 @@
       "dPrimaryDb": 1.142,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 469
+      "ms": 480
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -143,7 +143,7 @@
       "dPrimaryDb": 0.02,
       "dSecondaryDb": -0.001,
       "levelChanged": [],
-      "ms": 470
+      "ms": 473
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -155,7 +155,7 @@
       "dPrimaryDb": 0.054,
       "dSecondaryDb": -0.007,
       "levelChanged": [],
-      "ms": 486
+      "ms": 465
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -167,7 +167,7 @@
       "dPrimaryDb": 0.08,
       "dSecondaryDb": -0.018,
       "levelChanged": [],
-      "ms": 478
+      "ms": 465
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -179,7 +179,7 @@
       "dPrimaryDb": 0.111,
       "dSecondaryDb": -0.064,
       "levelChanged": [],
-      "ms": 477
+      "ms": 467
     }
   ],
   "sensitive": [
@@ -195,7 +195,7 @@
       "dPrimaryDb": 0.418,
       "dSecondaryDb": 0.604,
       "levelChanged": [],
-      "ms": 462
+      "ms": 455
     },
     {
       "scenario": "all seats + RSP, along room length",
@@ -209,7 +209,7 @@
       "dPrimaryDb": 1.38,
       "dSecondaryDb": 1.644,
       "levelChanged": [],
-      "ms": 466
+      "ms": 451
     },
     {
       "scenario": "all seats + RSP, along room length",
@@ -223,7 +223,7 @@
       "dPrimaryDb": 2.807,
       "dSecondaryDb": 2.284,
       "levelChanged": [],
-      "ms": 463
+      "ms": 448
     },
     {
       "scenario": "all seats + RSP, along room length",
@@ -237,7 +237,7 @@
       "dPrimaryDb": 8.219,
       "dSecondaryDb": 1.487,
       "levelChanged": [],
-      "ms": 472
+      "ms": 454
     },
     {
       "scenario": "one primary seat, across room width",
@@ -251,7 +251,7 @@
       "dPrimaryDb": 0,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 452
+      "ms": 472
     },
     {
       "scenario": "one primary seat, across room width",
@@ -265,7 +265,7 @@
       "dPrimaryDb": 0,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 451
+      "ms": 462
     },
     {
       "scenario": "one primary seat, across room width",
@@ -279,7 +279,7 @@
       "dPrimaryDb": 0,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 472
+      "ms": 466
     },
     {
       "scenario": "one primary seat, across room width",
@@ -293,7 +293,7 @@
       "dPrimaryDb": 0,
       "dSecondaryDb": 0,
       "levelChanged": [],
-      "ms": 453
+      "ms": 465
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -307,7 +307,7 @@
       "dPrimaryDb": 0.019,
       "dSecondaryDb": -0.052,
       "levelChanged": [],
-      "ms": 467
+      "ms": 462
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -321,7 +321,7 @@
       "dPrimaryDb": 0.053,
       "dSecondaryDb": -0.159,
       "levelChanged": [],
-      "ms": 457
+      "ms": 460
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -335,7 +335,7 @@
       "dPrimaryDb": 0.08,
       "dSecondaryDb": -0.231,
       "levelChanged": [],
-      "ms": 456
+      "ms": 455
     },
     {
       "scenario": "subwoofer 1, along its wall",
@@ -349,7 +349,7 @@
       "dPrimaryDb": 0.119,
       "dSecondaryDb": -0.187,
       "levelChanged": [],
-      "ms": 478
+      "ms": 462
     }
   ],
   "summaryByDistance": [
@@ -395,9 +395,9 @@
     }
   ],
   "memory": {
-    "heapStartMb": 159.1,
-    "heapEndMb": 203.5,
-    "rssMb": 663.5
+    "heapStartMb": 103.9,
+    "heapEndMb": 188.5,
+    "rssMb": 748.6
   },
   "overall": {
     "worstP19Db": 0.029,

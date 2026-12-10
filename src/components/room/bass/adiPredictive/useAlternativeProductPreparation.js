@@ -25,6 +25,9 @@ export function useAlternativeProductPreparation(p) {
     backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative, holdWork, subItems,
   } = p;
   const revision = useSyncExternalStore(subscribeAlternativeResults, alternativeCacheRevision, alternativeCacheRevision);
+  const scheduler = getAlternativeProductScheduler();
+  // Re-render when the predictive job starts or ends.
+  useSyncExternalStore(scheduler.subscribeStatus, scheduler.getStatusRevision, scheduler.getStatusRevision);
 
   const preparedAlternative = useMemo(() => {
     if (cachedContract || !baseDesignFingerprint || !targetKey || !cacheKey || scopeId === "free") return null;
@@ -50,11 +53,10 @@ export function useAlternativeProductPreparation(p) {
 
   // Prepare alternatives while the application is otherwise idle.
   useEffect(() => {
-    const scheduler = getAlternativeProductScheduler();
     // Not ready (calculating, moving, changing product): pause, keep the plan and its
     // geometry anchor so a small movement does not restart the programme, and drop
     // anything prepared for a baseline the design has already left.
-    if (!ready) { scheduler.suspend(baseDesignFingerprint); return; }
+    if (!ready) { scheduler.suspend(baseDesignFingerprint, targetKey); return; }
     if (holdWork) { scheduler.hold(); return; }
     const context = designContextRef.current;
     scheduler.release();
@@ -73,5 +75,10 @@ export function useAlternativeProductPreparation(p) {
 
   useEffect(() => () => { getAlternativeProductScheduler().dispose(); }, [scopeId, versionId]);
 
-  return preparedAlternative;
+  // The requested result is already being calculated by the predictive scheduler: the
+  // owner waits for it (and reuses it) instead of starting an equivalent calculation.
+  const equivalentInFlight = !!baseDesignFingerprint && !!targetKey && !cachedContract && !preparedAlternative
+    && scheduler.isEquivalentInFlight(baseDesignFingerprint, targetKey);
+
+  return { preparedAlternative, equivalentInFlight };
 }

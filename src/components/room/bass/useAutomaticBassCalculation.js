@@ -25,7 +25,7 @@ export function useAutomaticBassCalculation(p) {
     scopeId, versionId, targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate,
     manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
-    targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating,
+    targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
   } = p;
   const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);
@@ -58,6 +58,8 @@ export function useAutomaticBassCalculation(p) {
     const scheduler = getP14TargetBackgroundScheduler();
     // The scheduler is already calculating this target — reuse its job.
     if (scheduler.currentTarget?.key === targetKey) return;
+    // ADI Stage C is already calculating this exact product and objective: wait for it.
+    if (equivalentInFlight) return;
     const hasPartialCache = targetFamilyProgress.resolved > 0
       && targetFamilyProgress.resolved < targetFamilyProgress.total;
     // A published contract for a DIFFERENT target is eligible only when it
@@ -80,7 +82,7 @@ export function useAutomaticBassCalculation(p) {
     calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract,
     publishedBaseDesign, baseDesignFingerprint, targetFamilyProgress.resolved,
     targetFamilyProgress.total, onCalculate, isDragging, userQuiet, heavyActionRunning,
-    stage2Updating, designChangedThisSession]);
+    stage2Updating, designChangedThisSession, equivalentInFlight]);
 
   return { designChangedThisSession };
 }

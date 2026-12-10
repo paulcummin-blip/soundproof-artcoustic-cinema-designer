@@ -41,6 +41,27 @@ export class AlternativeProductScheduler {
       planned: 0, retainedPlans: 0, replans: 0, duplicateCompletions: 0,
     };
     this._unsubscribe = subscribeUserInteraction(() => this.onInteraction());
+    this.statusRevision = 0;           // bumps whenever the in-flight job starts or ends
+    this.statusListeners = new Set();
+  }
+
+  /** Subscription for the one in-flight signal the owner needs (see isEquivalentInFlight). */
+  subscribeStatus = (listener) => { this.statusListeners.add(listener); return () => this.statusListeners.delete(listener); };
+  getStatusRevision = () => this.statusRevision;
+  notifyStatus() {
+    this.statusRevision += 1;
+    this.statusListeners.forEach((listener) => { try { listener(); } catch { /* non-fatal */ } });
+  }
+
+  /**
+   * True while the job already being calculated IS the designer's requested result
+   * (same exact design identity and objective). The owner then waits for it instead of
+   * starting a duplicate; the wait ends the moment the job finishes, fails or is interrupted.
+   */
+  isEquivalentInFlight(baseDesignFingerprint, targetKey) {
+    return this.running && !!this.currentJob && !!this.currentContext
+      && this.currentJob.targetKey === targetKey
+      && this.currentContext.baseDesignFingerprint === baseDesignFingerprint;
   }
 
   reset() {
@@ -54,6 +75,8 @@ export class AlternativeProductScheduler {
     this.alternatives = new Map(); // modelKey -> design context (lazy)
     this.failures = new Map();
     this.handle = null;
+    this.currentJob = null;
+    this.currentContext = null;
     this.running = false;
     this.held = false;
     this.timer = null;
@@ -131,19 +154,29 @@ export class AlternativeProductScheduler {
     if (!this.scope) return 0;
     const models = [...new Set(this.queue.map((job) => job.modelKey))];
     const identities = models.map((modelKey) => this.contextFor(modelKey)?.baseDesignFingerprint).filter(Boolean);
+    // The selected design's own identity stays: a designer who just chose a prepared
+    // product may still switch objective and find its prepared result.
+    identities.push(this.scope.baseDesignFingerprint);
     return retainOnlyAlternativeIdentities(this.scope.projectId, this.scope.versionId, identities);
   }
 
   /**
    * The design is not ready for preparation (calculating, moving, changing product).
    * Work pauses and the plan and anchor are kept; if the baseline has already moved
-   * on, results prepared for the old baseline are released immediately.
+   * on, results prepared for the old baseline are released immediately, except results
+   * for the design now requested. A job already calculating exactly the requested result
+   * is left to finish (reused, not duplicated); anything else yields at once.
    */
-  suspend(baseDesignFingerprint) {
+  suspend(baseDesignFingerprint, targetKey) {
     if (!this.scope) return;
-    this.hold();
+    if (baseDesignFingerprint && this.isEquivalentInFlight(baseDesignFingerprint, targetKey)) {
+      this.held = true;
+      this.clearTimers();
+    } else {
+      this.hold();
+    }
     if (baseDesignFingerprint && baseDesignFingerprint !== this.scope.baseDesignFingerprint) {
-      retainOnlyAlternativeIdentities(this.scope.projectId, this.scope.versionId, []);
+      retainOnlyAlternativeIdentities(this.scope.projectId, this.scope.versionId, [baseDesignFingerprint]);
     }
   }
 
@@ -176,7 +209,10 @@ export class AlternativeProductScheduler {
     this.handle = null;
     this.running = false;
     this.stats.interrupted += 1;
+    this.currentJob = null;
+    this.currentContext = null;
     if (job) this.queue.unshift(job);
+    this.notifyStatus();
   }
 
   clearTimers() {
@@ -223,6 +259,8 @@ export class AlternativeProductScheduler {
     if (!context || !target) { this.armNext(); return; }
     this.running = true;
     this.currentJob = job;
+    this.currentContext = context;
+    this.notifyStatus();
     this.handle = createJobHandle();
     const generation = ++this.generation;
     const scope = this.scope;
@@ -233,6 +271,7 @@ export class AlternativeProductScheduler {
     this.running = false;
     this.handle = null;
     this.currentJob = null;
+    this.currentContext = null;
     if (outcome.status === "ok") {
       this.anchor = anchorAtStart; // the geometry of the last completed calculation
       if (hasAlternativeResult(scope.projectId, scope.versionId, context.baseDesignFingerprint, job.targetKey)) this.stats.duplicateCompletions += 1;
@@ -248,6 +287,7 @@ export class AlternativeProductScheduler {
       if (count <= MAX_JOB_FAILURES) this.queue.push(job);
       safeConsole.warn("adi-alternatives", `${job.modelKey} ${job.targetKey}: ${outcome.reason || "failed"}`);
     }
+    this.notifyStatus(); // after the result (if any) is stored, so a waiting owner reuses it
     this.armNext();
   }
 
@@ -256,7 +296,9 @@ export class AlternativeProductScheduler {
     this.generation += 1;
     if (this.handle) this.handle.cancel();
     this.clearTimers();
+    const wasRunning = this.running;
     this.reset();
+    if (wasRunning) this.notifyStatus();
   }
 
   /** Leaving the design (navigation / project change): release every prepared result too. */
