@@ -101,12 +101,15 @@ export function useProjectLibraryAssets({ projectId, activeVersionId = null, rec
     setError(null);
     let resultData = null;
     let caughtError = null;
+    let checkingSharedAccess = isSharedProject(currentProjectId);
     try {
       if (recipient && !isSharedListLoaded()) {
+        checkingSharedAccess = true;
         await loadSharedSummaries();
         if (getSharedListState().status === 'unavailable') throw new Error('Shared project access could not be verified.');
       }
-      if (isSharedProject(currentProjectId)) {
+      checkingSharedAccess = isSharedProject(currentProjectId);
+      if (checkingSharedAccess) {
         resultData = await readSharedLibrary(currentProjectId);
       } else {
         const [versionPage, snapshotPage, exportPage] = await Promise.all([
@@ -136,9 +139,11 @@ export function useProjectLibraryAssets({ projectId, activeVersionId = null, rec
         setIssuedExports(asItems(resultData.exportPage));
       } else {
         console.error('[ProjectLibrary] Failed to load project assets:', caughtError);
-        setVersions([]);
-        setSavedReports([]);
-        setIssuedExports([]);
+        if (checkingSharedAccess) {
+          setVersions([]);
+          setSavedReports([]);
+          setIssuedExports([]);
+        }
         setError(caughtError);
       }
       setLoading(false);
