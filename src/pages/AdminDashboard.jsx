@@ -1,4 +1,3 @@
-import ControlledSavePilot from "@/components/admin/ControlledSavePilot";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
@@ -344,7 +343,6 @@ export default function AdminDashboard() {
 
   return (
     <div style={{ padding: 24, background: BRAND.bg, minHeight: "100vh", color: BRAND.text }}>
-      {user?.id === "6a1166c68ddc81e5ea2cdf6c" && <ControlledSavePilot />}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 26, color: BRAND.text }}>Admin Dashboard</h1>
