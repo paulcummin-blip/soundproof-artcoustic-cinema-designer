@@ -148,7 +148,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
               .filter((entry) => entry?.version_id === version.id)
               .map((entry) => entry?.source_fingerprints?.engineeringFingerprint);
             const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints], { force: tick > 0 });
-            if (!cancelled) setAnalysisCache(publications ? { engineering_publications: publications } : null);
+            if (!cancelled) setAnalysisCache(publications ? { projectId, versionId, engineering_publications: publications } : null);
           } catch (error) {
             if (!cancelled) {
               setAnalysisCache(null);
@@ -268,7 +268,10 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
       ...status[key], state: WORKFLOW_STATE.VERIFICATION_UNAVAILABLE,
     }])),
   } : status;
-  return { loading, retry, verificationError, ...resolvedStatus };
+  const currentIssueFingerprint = !loading && !verificationError &&
+    analysisCache?.projectId === projectId && analysisCache.versionId === versionId &&
+    analysisCache.engineering_publications?.[engineeringFingerprint] ? engineeringFingerprint : null;
+  return { loading, retry, verificationError, currentIssueFingerprint, ...resolvedStatus };
 }
 
 export default useDocumentWorkflowStatus;
