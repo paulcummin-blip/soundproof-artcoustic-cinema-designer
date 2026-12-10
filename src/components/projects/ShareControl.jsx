@@ -1,16 +1,19 @@
 // ShareControl.jsx
 // ----------------
-// SHARE-01 / SHARE-03 pilot: the "Share with Artcoustic" / "Stop sharing"
-// control rendered inside the owner's existing project card, below the
-// Edit/Archive/Delete row and above Project Assets.
+// The "Share with Artcoustic" / "Stop sharing" control rendered inside an eligible
+// dealer's own project card, below the Edit/Archive/Delete row and above Project
+// Assets. Sharing is a standard feature for every Full Access dealer seat.
 //
-// Uses the existing `projectSharePilot` backend function for grant, revoke
-// and status checks. Renders for any pilot project the current user owns;
-// the backend authorises the session per pair.
+// Grant, revoke and status go through the existing `projectSharePilot` backend
+// function, which re-authorises every request (account, seat, project ownership).
+// The Projects page asks the server for each owned project's grant state once and
+// records it in the shared store; this control reads that answer.
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
-import { setGrantActiveProject } from "@/components/state/sharedProjectStore";
+import {
+  setGrantActiveProject, isGrantActive, isGrantKnown, subscribeGrantActive, getGrantActiveVersion,
+} from "@/components/state/sharedProjectStore";
 
 const BRAND = {
   accent: "#213428",
@@ -20,71 +23,29 @@ const BRAND = {
   shared: "#3F5A4A",
 };
 
-export default function ShareControl({ projectId }) {
-  // Rendered only for eligible owner projects (see isPilotOwnerProject); the
-  // backend re-authorises every request.
-  return <ShareControlInner projectId={projectId} />;
-}
+const failureMessage = (verb) => `Could not ${verb} this project. Please try again.`;
 
-function ShareControlInner({ projectId }) {
-  const [active, setActive] = useState(null); // null = unknown, true/false = grant state
+export default function ShareControl({ projectId }) {
+  useSyncExternalStore(subscribeGrantActive, getGrantActiveVersion, getGrantActiveVersion);
+  const active = isGrantActive(projectId);
+  const known = isGrantKnown(projectId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const invokePilot = useCallback((action) => {
-    return base44.functions.invoke("projectSharePilot", {
-      action,
-      project_id: projectId,
-    });
-  }, [projectId]);
-
-  const checkStatus = useCallback(async () => {
+  async function change(action, verb) {
+    setBusy(true);
+    setError(null);
     try {
-      const res = await invokePilot("status");
-      const isActive = res?.data?.active === true;
-      setActive(isActive);
-      setGrantActiveProject(projectId, isActive);
+      const res = await base44.functions.invoke("projectSharePilot", { action, project_id: projectId });
+      setGrantActiveProject(projectId, res?.data?.active === true);
     } catch {
-      setActive(false);
-      setGrantActiveProject(projectId, false);
-    }
-  }, [invokePilot, projectId]);
-
-  useEffect(() => {
-    checkStatus();
-  }, [checkStatus]);
-
-  async function handleShare() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await invokePilot("grant");
-      const isActive = res?.data?.active === true;
-      setActive(isActive);
-      setGrantActiveProject(projectId, isActive);
-    } catch (err) {
-      setError(err?.response?.data?.error || "Failed to share.");
+      setError(failureMessage(verb));
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleRevoke() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await invokePilot("revoke");
-      const isActive = res?.data?.active === false || !res?.data?.active;
-      setActive(isActive);
-      setGrantActiveProject(projectId, isActive);
-    } catch (err) {
-      setError(err?.response?.data?.error || "Failed to revoke.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (active === null) return null;
+  if (!known) return null;
 
   return (
     <div style={{ marginTop: 2 }}>
@@ -93,7 +54,7 @@ function ShareControlInner({ projectId }) {
           <button
             type="button"
             disabled={busy}
-            onClick={handleRevoke}
+            onClick={() => change("revoke", "stop sharing")}
             style={{
               padding: 0,
               border: "none",
@@ -114,7 +75,7 @@ function ShareControlInner({ projectId }) {
         <button
           type="button"
           disabled={busy}
-          onClick={handleShare}
+          onClick={() => change("grant", "share")}
           style={{
             padding: "6px 12px",
             borderRadius: 6,

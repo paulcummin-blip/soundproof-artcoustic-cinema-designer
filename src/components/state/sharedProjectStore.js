@@ -7,9 +7,10 @@
 // the full cached Project + ProjectVersion records returned by the
 // `read_shared` backend action (for canonical System Designer hydration).
 //
-// The store mirrors the backend handler's PILOT_PAIRS so the frontend can
-// identify which projects are pilot projects and which users are pilot
-// participants without a round-trip.
+// The store mirrors the backend's registered collaboration projects and the one
+// Artcoustic recipient seat so the frontend can recognise them without a
+// round-trip. Dealer eligibility is not listed here: every Full Access dealer seat
+// may share its own projects and the server decides each request.
 
 import { base44 } from "@/api/base44Client";
 import { newCorrelationId } from "@/components/state/correlationId";
@@ -94,23 +95,25 @@ function emit() { listeners.forEach((l) => l()); }
 
 // --- Pilot participant checks ---
 
-// SHARE-02K: dealer accounts authorised (server-side) to share any of their own
-// projects read-only with the pilot recipient. Mirrors the backend list.
-const DEALER_SHARE_ACCOUNTS = new Set(["6afeca03dd5d3a51b1bf7d1b"]);
-
+// Sharing with Artcoustic is a standard feature for every dealer seat with Full
+// Access (the same seat level the server requires). This only decides whether the
+// Share action is offered; the server re-verifies account, seat and project
+// ownership on every request.
 export function isShareEnabledDealer(user) {
-  return !!user?.account_id && DEALER_SHARE_ACCOUNTS.has(String(user.account_id));
+  const capabilities = user?.access_context?.capabilities;
+  return !!user?.account_id && capabilities?.commercial === true &&
+    capabilities?.masterAdmin !== true && !isPilotRecipient(user);
 }
 
-// STEP-2: whether the signed-in user belongs to a dealer account that may share.
-// The account comes from the same identity the read context already tracks.
+// STEP-2: whether the signed-in user may be the owner side of a share. Set from the
+// authenticated user by ProjectHydrationProvider, so a seat that can never share
+// (Sound Proof Only, Price List Only, Artcoustic) makes no sharing request.
+let ownerCanShare = false;
+export function setOwnerCanShare(value) {
+  ownerCanShare = value === true;
+}
 function ownerMayShare() {
-  try {
-    const account = JSON.parse(readContext.identity || "null")?.[1];
-    return !!account && DEALER_SHARE_ACCOUNTS.has(String(account));
-  } catch {
-    return false;
-  }
+  return ownerCanShare;
 }
 
 // STEP-2: is this project under the project-level editing lease? Registered pilot
@@ -142,8 +145,12 @@ export function isPilotOwner(user) {
   return isShareEnabledDealer(user) || PILOT_PAIRS.some(p => p.owner.user === user?.id);
 }
 
+// The Artcoustic recipient seat (same seat the server resolves and re-verifies on
+// every request). It sees "Shared with Me"; no dealer is ever named here.
+const ARTCOUSTIC_RECIPIENT_USER = "6a830b2bf5c2a90e258e4ba5";
+
 export function isPilotRecipient(user) {
-  return PILOT_PAIRS.some(p => p.recipient.user === user?.id);
+  return !!user?.id && user.id === ARTCOUSTIC_RECIPIENT_USER;
 }
 
 export function isPilotParticipant(user) {
@@ -167,8 +174,8 @@ export function pilotProjectIdsForOwner(user) {
 }
 
 // Is this project a pilot project owned by the given user?
-// A project owned by an authorised dealer account also qualifies; the server
-// re-validates ownership, version and dealer identity on every request.
+// A project owned by the user's own (eligible) dealer account also qualifies; the
+// server re-validates ownership, version and dealer identity on every request.
 export function isPilotOwnerProject(user, projectId, projectAccountId = null) {
   if (PILOT_PAIRS.some(p => p.owner.user === user?.id && p.projectId === String(projectId))) return true;
   return isShareEnabledDealer(user) && !!projectAccountId && String(projectAccountId) === String(user.account_id);
@@ -480,12 +487,22 @@ export function getGrantActiveProjects() {
   return [...grantActiveProjects];
 }
 
+// Projects whose grant state the server has answered for. The Projects page makes
+// one status request per owned project and every card reads the answer from here.
+let grantKnownProjects = new Set();
+
+export function isGrantKnown(projectId) {
+  return grantKnownProjects.has(String(projectId));
+}
+
 export function setGrantActiveProject(projectId, active) {
   const id = String(projectId);
   const had = grantActiveProjects.has(id);
+  const wasKnown = grantKnownProjects.has(id);
+  grantKnownProjects.add(id);
   if (active) grantActiveProjects.add(id);
   else grantActiveProjects.delete(id);
-  if (had !== grantActiveProjects.has(id)) {
+  if (had !== grantActiveProjects.has(id) || !wasKnown) {
     grantVersion++;
     grantListeners.forEach((l) => l());
   }
@@ -498,6 +515,7 @@ export function subscribeGrantActive(listener) {
 
 export function resetGrantActive() {
   grantActiveProjects = new Set();
+  grantKnownProjects = new Set();
   grantVersion++;
   grantListeners.forEach((l) => l());
 }

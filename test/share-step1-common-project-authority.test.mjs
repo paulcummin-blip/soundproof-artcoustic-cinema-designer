@@ -109,11 +109,10 @@ assert.equal((await call({ id: 'u-d3', role: 'user', account_id: D3 }, { action:
 assert.equal((await call(PAUL_S, { action: 'grant', project_id: 'pD2' })).status, 403, 'collaborator cannot grant');
 assert.equal((await call(PAUL_S, { action: 'revoke', project_id: 'pD2' })).status, 403, 'collaborator cannot revoke');
 
-// No additional sharing is activated: a non-allowlisted dealer cannot start a share.
-r = await call(D2_S, { action: 'grant', project_id: 'pFresh' });
-assert.equal(r.status, 403, 'dealer without a stored explicit grant cannot start sharing');
+// Starting a share is open to every eligible dealer (covered in share-general-dealer-sharing);
+// a status read alone never creates or changes a grant.
+assert.deepEqual((await call(D2_S, { action: 'status', project_id: 'pFresh' })).data, { active: false });
 assert.equal(grants.length, 6, 'no grant was created');
-assert.equal((await call({ id: 'u-d3', role: 'user', account_id: D3 }, { action: 'grant', project_id: 'pLegacy' })).status, 403, 'legacy dealer cannot re-grant');
 
 // Editing stays off while the separate editing switch is off (Step 2 covers editing with it on).
 r = await call(D2_S, { action: 'acquire', project_id: 'pD2', session: 's1' }, { sharedEditingEnabled: false });
@@ -138,7 +137,7 @@ assert.deepEqual(r.data, { active: true });
 assert.equal(grants.find((g) => g.id === 'g-d2').authorised_by_user_id, 'u-d2');
 assert.equal((await call(PAUL_S, { action: 'read_shared', project_id: 'pD2' })).status, 200);
 
-// Allowlisted dealer: unchanged first share, now explicitly stamped.
+// Cinema Rooms: first share is explicitly stamped.
 const CR_S = { id: 'u-cr', role: 'user', account_id: CR };
 r = await call(CR_S, { action: 'grant', project_id: 'pCR' });
 assert.deepEqual(r.data, { active: true });

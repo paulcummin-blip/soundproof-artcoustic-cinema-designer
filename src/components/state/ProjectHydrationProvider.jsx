@@ -16,7 +16,7 @@ import { base44 } from "@/api/base44Client";
 import { readProjectRecord, clearProjectRecordReads } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useAuth } from "@/lib/AuthContext";
-import { resetSharedListLoaded, resetGrantActive, setSharedReadContext, isSharedProject } from "@/components/state/sharedProjectStore";
+import { resetSharedListLoaded, resetGrantActive, setSharedReadContext, isSharedProject, setOwnerCanShare, isShareEnabledDealer } from "@/components/state/sharedProjectStore";
 import { resetProjectEditingStatus } from "@/components/state/projectEditingStatusStore";
 import { clearEditingControl } from "@/components/state/editingControlStore";
 import { resetPilotRequests } from "@/components/state/pilotRequestCoordination";
@@ -42,6 +42,8 @@ export default function ProjectHydrationProvider({ children }) {
   // records can never bleed into a different user's session.
   const identity = user?.id ? JSON.stringify([user.id, user.account_id ?? null]) : null;
   const identityRef = React.useRef(identity);
+  // Whether this seat may own a share (Full Access dealer seat), decided before children read it.
+  setOwnerCanShare(isShareEnabledDealer(user));
   // Reset in the commit phase before a child starts a passive list-load effect.
   useLayoutEffect(() => {
     if (identity !== identityRef.current) {

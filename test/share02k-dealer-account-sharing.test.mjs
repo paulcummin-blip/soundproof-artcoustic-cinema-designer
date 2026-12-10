@@ -38,12 +38,14 @@ const db = {
     { id: 'pA', account_id: CR, dealer_account_id: CR_DEALER, active_version_id: 'vA', name: 'A' },
     { id: 'pB', account_id: CR, dealer_account_id: CR_DEALER, active_version_id: 'vB', name: 'B' },
     { id: 'pOther', account_id: OTHER_ACC, dealer_account_id: 'x', active_version_id: 'vO', name: 'O' },
-    { id: 'pForged', account_id: CR, dealer_account_id: 'not-cinema-rooms', active_version_id: 'vF', name: 'F' },
+    { id: 'pNoDealerId', account_id: CR, active_version_id: 'vF', name: 'F' },
     { id: 'pNoVersion', account_id: CR, dealer_account_id: CR_DEALER, name: 'N' },
   ]),
   ProjectVersion: table([
     { id: 'vA', project_id: 'pA', account_id: CR, design_state: { a: 1 } },
     { id: 'vB', project_id: 'pB', account_id: CR, design_state: { b: 1 } },
+    { id: 'vO', project_id: 'pOther', account_id: OTHER_ACC, design_state: { o: 1 } },
+    { id: 'vF', project_id: 'pNoDealerId', account_id: CR, design_state: { f: 1 } },
   ]),
   ProjectStatus: table([]),
   ProjectSharePilotGrant: table(grants),
@@ -96,8 +98,7 @@ assert.equal(r.status, 200);
 
 // Unauthorised accounts, projects and roles are rejected
 assert.equal((await call({ id: 'u-other', role: 'user', account_id: OTHER_ACC }, { action: 'grant', project_id: 'pA' })).status, 403, 'other dealer cannot share Cinema Rooms project');
-assert.equal((await call({ id: 'u-other', role: 'user', account_id: OTHER_ACC }, { action: 'grant', project_id: 'pOther' })).status, 403, 'unauthorised account');
-assert.equal((await call(CR_USER, { action: 'grant', project_id: 'pForged' })).status, 403, 'dealer identity mismatch');
+assert.equal((await call(CR_USER, { action: 'grant', project_id: 'pNoDealerId' })).status, 403, 'no originating dealer identity');
 assert.equal((await call(CR_USER, { action: 'grant', project_id: 'pNoVersion' })).status, 403, 'no active version');
 assert.equal((await call(CR_USER, { action: 'grant', project_id: 'unknown' })).status, 403, 'unknown project');
 assert.equal((await call({ id: PAUL, role: 'user', account_id: PAUL_ACC }, { action: 'grant', project_id: 'pA' })).status, 403, 'recipient cannot grant');

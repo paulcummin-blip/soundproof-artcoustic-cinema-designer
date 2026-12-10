@@ -39,6 +39,8 @@ import {
   setGrantActiveProject,
 } from "@/components/state/sharedProjectStore";
 import { useProjectEditingStatus, getProjectEditingHolder } from "@/components/state/projectEditingStatusStore";
+import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { newCorrelationId } from "@/components/state/correlationId";
 
 import { waitForDepartingEditingRelease } from "@/components/roomdesigner/useEditingControl";
 
@@ -481,10 +483,10 @@ export default function ProjectsPage() {
     };
   }, [loadAllVersions]);
 
-  // SHARE-01 / SHARE-03: check the pilot owner's sharing grant status for each
-  // pilot project they own, so the "Shared with Artcoustic" filter has the
-  // authoritative per-project grant state. ShareControl also updates this
-  // state when the owner grants or revokes.
+  // Ask the server once for the sharing state of each project the dealer owns, so
+  // every card's Share control and the "Shared with Artcoustic" filter have the
+  // authoritative per-project grant state. ShareControl updates it when the owner
+  // shares or stops sharing. Requests go through the shared rate-limit coordinator.
   useEffect(() => {
     if (!pilotOwner) return;
     let active = true;
@@ -493,8 +495,7 @@ export default function ProjectsPage() {
       ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id)).map((p) => p.id),
     ])];
     ownerProjectIds.forEach(pid => {
-      base44.functions
-        .invoke("projectSharePilot", { action: "status", project_id: pid })
+      invokePilotRequest(base44, { action: "status", project_id: pid, correlation_id: newCorrelationId() }, { isCurrent: () => active })
         .then((res) => { if (active) setGrantActiveProject(pid, res?.data?.active === true); })
         .catch(() => { if (active) setGrantActiveProject(pid, false); });
     });
