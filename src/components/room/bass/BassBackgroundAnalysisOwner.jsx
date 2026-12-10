@@ -2074,10 +2074,10 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       return;
     }
 
-    // FIX 5: Higher-priority work gate. When manual Calculate, Improve Bass
-    // Response / Stage 2, or recommendation work is active, pause the
-    // background sweep (soft pause — preserves the batch). Resume when the
-    // higher-priority work reaches a terminal state.
+    // Selection drives order: re-order a live same-design batch in place (no cancel).
+    if (scheduler.hasActiveBatchWork() && scheduler.currentBaseDesignFingerprint === baseDesignFingerprint) scheduler.reprioritise(targetKey);
+    // FIX 5: Higher-priority work gate: soft-pause the sweep while manual
+    // Calculate, Stage 2 or recommendation work is active; resume afterwards.
     const higherPriorityActive = !!manualAnalysisRequest
       || heavyActionRunning
       || stage2Updating

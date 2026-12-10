@@ -26,6 +26,7 @@ import { isValidLimitedP14Contract } from "./p14LimitedTargetAuthority";
 import { resolveBackgroundTargetAdvance, captureTargetFailureDiagnostics, formatDiagnosticLine, createSweepDiagnostics, MAX_BACKGROUND_TARGET_RETRIES, classifyBackgroundPoolFailure, captureGenerationFailureDiagnostics, formatGenerationFailureLine } from "./p14TargetBackgroundDiagnostics";
 import { requeueInterruptedTargetOnSoftPause } from "./p14TargetSoftPauseRequeue";
 import { pushP14BgTimingRecordFromTimings } from "./p14BgTimingsBuffer";
+import { orderBackgroundTargets } from "./p14TargetPriorityOrder";
 import { safeConsole } from "@/components/utils/safeConsole";
 import { subscribe as subscribeUserInteraction, isUserInteracting, getIdleResumeDeadline } from "@/components/state/userInteractionStore";
 import { beginP14AnalysisJob, pauseP14AnalysisJob, publishP14AnalysisProgress } from "./p14AnalysisProgressStore";
@@ -140,11 +141,8 @@ export class P14TargetBackgroundScheduler {
   /** Schedule background calculation of remaining targets. Same design →
     *  update foreground target and continue; changed design → cancel+restart.
     *
-    *  Remaining targets are sorted by smallest absolute dBC distance from the
-    *  selected (foreground) target. When distances tie, the same Minimum/
-    *  Recommended basis as the selected target is preferred. This ensures the
-    *  closest targets to the user's selection are calculated first, so a P14
-    *  switch to a nearby target is most likely to hit a cached result. */
+    *  Remaining targets are ordered by the RP22 level priority for the selected
+    *  (foreground) target, same basis first (see p14TargetPriorityOrder.js). */
   schedule({ projectId, versionId, baseDesignFingerprint, foregroundTargetKey, allTargets, designContext }) {
     if (this.currentBaseDesignFingerprint !== baseDesignFingerprint || this.projectId !== projectId) {
       this.cancel();
@@ -166,33 +164,26 @@ export class P14TargetBackgroundScheduler {
     this.allTargets = allTargets;
     this.designContext = designContext;
 
-    // Find the foreground target's dB and basis for distance-based sorting
-    const foregroundTarget = allTargets.find((t) => t.key === foregroundTargetKey);
-    const foregroundDb = Number.isFinite(foregroundTarget?.db) ? foregroundTarget.db : null;
-    const foregroundBasis = foregroundTarget?.basis || null;
-
-    // Build the queue of remaining targets, sorted by absolute dBC distance
-    // from the selected target. Same-basis preferred when distances tie.
-    this.queue = allTargets
-      .filter((target) =>
-        target.key !== foregroundTargetKey
-        && target.key !== this.currentTarget?.key
-      )
-      .sort((a, b) => {
-        if (foregroundDb != null && Number.isFinite(a.db) && Number.isFinite(b.db)) {
-          const distA = Math.abs(a.db - foregroundDb);
-          const distB = Math.abs(b.db - foregroundDb);
-          if (Math.abs(distA - distB) > 0.01) return distA - distB;
-          // Tie: same basis as foreground preferred
-          const aSameBasis = a.basis === foregroundBasis ? 0 : 1;
-          const bSameBasis = b.basis === foregroundBasis ? 0 : 1;
-          if (aSameBasis !== bSameBasis) return aSameBasis - bSameBasis;
-        }
-        // Fallback: sort by key for determinism
-        return (a.key || "").localeCompare(b.key || "");
-      });
+    // Remaining targets follow the selected target in the RP22 level priority
+    // order (p14TargetPriorityOrder.js), same basis first.
+    this.queue = orderBackgroundTargets(allTargets, foregroundTargetKey)
+      .filter((target) => target.key !== this.currentTarget?.key);
 
     if (!this.running) this.scheduleNext();
+  }
+
+  /** The designer selected a different target while this batch is live. Re-order
+    *  the not-yet-run targets for the new selection WITHOUT cancelling the batch,
+    *  the in-flight worker or any completed result. Targets that exhausted their
+    *  retries stay out of the queue; completed targets are skipped by runNext(). */
+  reprioritise(foregroundTargetKey) {
+    if (this.cancelled || !this.currentBaseDesignFingerprint
+        || !Array.isArray(this.allTargets) || this.allTargets.length === 0) return;
+    if (this.foregroundTargetKey === foregroundTargetKey) return;
+    this.foregroundTargetKey = foregroundTargetKey;
+    this.queue = orderBackgroundTargets(this.allTargets, foregroundTargetKey)
+      .filter((target) => target.key !== this.currentTarget?.key
+        && !this.failedTargets.has(target.key));
   }
 
   runNext() {
