@@ -1164,7 +1164,8 @@ function RoomDesignerWithState() {
     loadState,
     autosaveStatus,
     handleSaveProject: triggerSaveProject,
-    reloadProject
+    reloadProject,
+    waitForDepartingSave
   } = useProjectLoader(    appState, // Pass appState here
     {
       projectIdFromUrl: resolvedProjectId,
@@ -1224,6 +1225,7 @@ function RoomDesignerWithState() {
   const { user: designerUser, isLoadingAuth } = useAuth();
   const editingControl = useEditingControl(projectIdState, {
     designerUser: isLoadingAuth ? null : designerUser ?? null,
+    beforeRelease: waitForDepartingSave,
     reloadLatest: () => reloadProject(undefined, { beforeEditing: true }),
   });
 

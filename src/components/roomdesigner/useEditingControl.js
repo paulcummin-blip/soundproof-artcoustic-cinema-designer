@@ -11,6 +11,7 @@
 // use to show messaging and gate edits/saves.
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   acquireEditingControl,
   canRenewEditingControl,
@@ -45,7 +46,7 @@ export function useEditingControlState() {
   return ecState;
 }
 
-export function useEditingControl(projectId, { reloadLatest, designerUser } = {}) {
+export function useEditingControl(projectId, { reloadLatest, designerUser, beforeRelease } = {}) {
   const designerIdentity = designerUser === undefined ? undefined : designerUser?.id
     ? JSON.stringify([designerUser.id, designerUser.account_id, designerUser.access_context?.capabilities?.commercial]) : null;
   const [entry, setEntry] = useState(null);
@@ -116,10 +117,17 @@ export function useEditingControl(projectId, { reloadLatest, designerUser } = {}
       cancelled = true;
       stopRenewal();
       unsubscribe();
-      queueTransition(() => session && releaseEditingControl(pid, session));
+      queueTransition(async () => {
+        if (!session) return;
+        if (await beforeRelease?.(pid, session) === false) {
+          toast.error("The last design change could not be confirmed. Reopen the project to check the saved design.");
+          return;
+        }
+        await releaseEditingControl(pid, session);
+      });
       departingRelease = transition;
     };
-  }, [projectId, designerIdentity]);
+  }, [projectId, designerIdentity, beforeRelease]);
 
   if (designerIdentity === undefined) return ecState;
   const currentEntry = entry?.pid === String(projectId) && entry.designerIdentity === designerIdentity;
