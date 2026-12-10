@@ -53,7 +53,7 @@ import { evaluateCanonicalBassAuthority } from "@/components/utils/canonicalBass
 import { buildCanonicalCompletedBassMetricAuthority } from "./canonicalCompletedBassMetricAuthority";
 import { buildMetricPublicationReceipt } from "./metricPublicationReceipt";
 import { isValidLimitedP14Contract } from "./p14LimitedTargetAuthority";
-import { useRecommendationGate } from "@/components/state/recommendationGateStore";
+import { getStage1State, subscribeStage1 } from "./stage1/stage1PlacementStore";
 import { getBassHeavyAction, cancelBassHeavyAction, useBassHeavyAction } from "./bassHeavyActionStore";
 import { createManualBassTimingTrace } from "./manualBassTimingDiagnostics";
 import { consumeCalculateAllTargetsRequest, useCalculateAllTargetsRequest } from "./calculateAllTargetsStore";
@@ -85,7 +85,9 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   }, [previewSelectionContext]);
   const previewListenerSelection = previewSelectionRequest?.context === previewSelectionContext
     ? previewSelectionRequest.selection : null;
-  const recommendationsActive = useRecommendationGate();
+  const stage1Updating = useSyncExternalStore(subscribeStage1,
+    () => getStage1State(scopeId, versionId).status === "updating",
+    () => false);
   const calcAllTargetsRequest = useCalculateAllTargetsRequest();
   const lastInteractionAt = useSyncExternalStore(
     subscribeUserInteraction,
@@ -1923,7 +1925,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       && !placementPreviewActive
       && !heavyActionRunning
       && !stage2Updating
-      && !recommendationsActive
+      && !stage1Updating
       && !!geometryFingerprint
       && sources.length > 0
       && targetFamilyProgress.total > 0
@@ -1968,7 +1970,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     placementPreviewActive,
     heavyActionRunning,
     stage2Updating,
-    recommendationsActive,
+    stage1Updating,
     geometryFingerprint,
     sources.length,
     targetFamilyProgress.total,
@@ -2085,7 +2087,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     const higherPriorityActive = !!manualAnalysisRequest
       || heavyActionRunning
       || stage2Updating
-      || recommendationsActive;
+      || stage1Updating;
 
     if (higherPriorityActive) {
       if (scheduler.hasActiveBatchWork() && !scheduler.foregroundCalculateInProgress) {
@@ -2127,7 +2129,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       allTargets,
       designContext: designContextRef.current,
     });
-  }, [scopeId, versionId, baseDesignFingerprint, targetKey, targetSweepArmed, foregroundReady, backgroundInputsReady, manualAnalysisRequest, heavyActionRunning, stage2Updating, targetFamilyProgress.resolved, targetFamilyProgress.total, calcAllTargetsRequest, allTargets]);
+  }, [scopeId, versionId, baseDesignFingerprint, targetKey, targetSweepArmed, foregroundReady, backgroundInputsReady, manualAnalysisRequest, heavyActionRunning, stage1Updating, stage2Updating, targetFamilyProgress.resolved, targetFamilyProgress.total, calcAllTargetsRequest, allTargets]);
 
   // ── Automatic calculation of the selected target (foreground priority) ──
   // At most one calculation per base fingerprint + target; a target the
@@ -2142,7 +2144,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative,
     subItems: [...frontSubsLive, ...rearSubsLive],
     holdWork: !!manualAnalysisRequest || calculationInProgress || isDragging || heavyActionRunning
-      || stage2Updating || recommendationsActive || placementPreviewActive || !!restoreLock,
+      || stage2Updating || stage1Updating || placementPreviewActive || !!restoreLock,
   });
   // Restored + outdated = checked against THIS design and no saved result matched.
   const restoredOutdated = useRestoredOutdatedVerdict(scopeId, versionId, cacheKey);
