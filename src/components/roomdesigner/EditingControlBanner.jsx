@@ -47,7 +47,8 @@ export default function EditingControlBanner() {
   const ecState = useEditingControlState();
 
   if (!projectId) return null;
-  if (!isSharedEditingProject(projectId)) return null;
+  if (!isSharedEditingProject(projectId) && !(ecState.projectId === String(projectId) && ecState.status === "in_use")) return null;
+  if (ecState.ordinaryOwner && ecState.status === "editing") return null;
 
   const summary = getSharedSummary(projectId);
   const isRecipient = isSharedProject(projectId);

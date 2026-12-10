@@ -83,16 +83,16 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
       }, Math.max(0, expiry - Date.now() - RENEW_LEAD_MS));
     });
 
-    const acquire = () => {
+    const acquire = (ownerEntry) => {
       if (cancelled) return undefined;
       const acquisition = acquireEditingControl(pid, {
+        ownerEntry,
         beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
       });
       session = getEditingControlState().session;
       return acquisition;
     };
-    // A project is under the editing lease only when it is a shared project or the
-    // owner's server-confirmed grant. Anything else is edited normally.
+    // Eligible owners occupy the same session even before granting access.
     queueTransition(async () => {
       const record = (kind) => {
         if (!cancelled && designerIdentity !== undefined) setEntry({ pid, designerIdentity, kind });
@@ -101,13 +101,13 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
         const designer = designerIdentity !== undefined;
         const shared = designer
           ? isSharedProject(pid) || (isPilotRecipient(designerUser) && isPilotProject(pid)) ||
-            await confirmOwnerGrant(pid, { requireAnswer: true, ownerAccountId: designerUser.account_id,
+            await confirmOwnerGrant(pid, { requireAnswer: true, ownerAccountId: designerUser.account_id, ownerUser: designerUser,
               registeredOwner: pilotProjectIdsForOwner(designerUser).includes(pid) })
           : isSharedEditingProject(pid) || await confirmOwnerGrant(pid);
         if (cancelled) return;
         if (!shared) { record("ordinary"); return; }
         record("controlled");
-        await acquire();
+        await acquire(shared === "owner");
       } catch {
         record("unavailable");
       }

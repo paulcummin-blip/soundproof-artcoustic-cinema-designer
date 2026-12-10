@@ -127,16 +127,16 @@ export function isSharedEditingProject(projectId) {
 // STEP-2: the owner side learns its grant state from the server (the existing
 // `status` action) before opening the designer, so a full reload behaves the same
 // as navigating from the Projects page. Never grants anything by itself.
-export async function confirmOwnerGrant(projectId, { requireAnswer = false, ownerAccountId = null, registeredOwner = false } = {}) {
+export async function confirmOwnerGrant(projectId, { requireAnswer = false, ownerAccountId = null, registeredOwner = false, ownerUser = null } = {}) {
   const id = String(projectId);
   if (!requireAnswer && isGrantActive(id)) return true;
-  if (!ownerMayShare() && !registeredOwner) return false;
+  if (!(ownerUser ? isShareEnabledDealer(ownerUser) : ownerMayShare()) && !registeredOwner) return false;
   try {
-    const res = await invokePilotRequest(base44, { action: "status", project_id: id, correlation_id: newCorrelationId() }, { priority: 0 });
+    const res = await invokePilotRequest(base44, { action: requireAnswer ? "designer_status" : "status", project_id: id, correlation_id: newCorrelationId() }, { priority: 0 });
     if (requireAnswer && typeof res?.data?.active !== "boolean") throw new Error("Sharing status unavailable.");
     const active = res?.data?.active === true;
     setGrantActiveProject(id, active);
-    return active;
+    return !active && requireAnswer && res?.data?.owner_session === true ? "owner" : active;
   } catch (error) {
     if (!requireAnswer) return false;
     // Older personal projects without a dealer identity are outside dealer
