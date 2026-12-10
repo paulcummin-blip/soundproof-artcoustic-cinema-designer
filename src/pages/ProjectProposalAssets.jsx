@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
-import { isPilotRecipient } from '@/components/state/sharedProjectStore';
+import { isPilotRecipient, isSharedProject, subscribeSharedProjects } from '@/components/state/sharedProjectStore';
 import { useCanonicalProject } from '@/components/state/projectHydrationStore';
 import ProjectVersionIdentityLine from '@/components/projects/ProjectVersionIdentityLine';
 import ProjectLibraryTabs, { PROJECT_LIBRARY_TAB } from '@/components/library/ProjectLibraryTabs';
@@ -28,7 +28,8 @@ import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypograph
 export default function ProjectProposalAssets() {
   const { user } = useAuth();
   const canonical = useCanonicalProject();
-  return <ProjectLibrary key={JSON.stringify([user?.id, user?.account_id, canonical.projectId])}
+  const shared = React.useSyncExternalStore(subscribeSharedProjects, () => isSharedProject(canonical.projectId));
+  return <ProjectLibrary key={JSON.stringify([user?.id, user?.account_id, canonical.projectId, shared])}
     user={user} canonical={canonical} />;
 }
 

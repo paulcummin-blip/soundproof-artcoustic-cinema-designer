@@ -272,7 +272,9 @@ export { canonicalGrant };
 
 async function listVersions(entities, projectId, accountId, library = false) {
   const rows = await entities.ProjectVersion.filter({ project_id: projectId, account_id: accountId }, 'version_number', 20);
-  return (Array.isArray(rows) ? rows : [])
+  if (library && !Array.isArray(rows) && !Array.isArray(rows?.items)) throw new Error('Version list unavailable');
+  const versions = Array.isArray(rows) ? rows : rows?.items || [];
+  return versions
     .filter(v => v.project_id === projectId && v.account_id === accountId)
     .map(v => ({ id: v.id, version_number: v.version_number ?? null, version_name: v.version_name ?? null,
       ...(library ? { project_id: projectId, published_fingerprint: v.published_fingerprint ?? null,

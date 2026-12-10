@@ -7,7 +7,7 @@ export async function readSharedIssuedDocuments(projectId, versionId) {
     project_id: projectId, version_id: versionId,
   });
   if (!Array.isArray(response?.data?.items)) throw new Error('Issued documents could not be verified.');
-  return response.data;
+  return { ...response.data, items: response.data.items.map(record => ({ ...record, sharedLibraryRecord: true })) };
 }
 
 // Version discovery and report snapshots use the existing project-level grant.
@@ -22,9 +22,7 @@ export async function readSharedLibrary(projectId) {
     // The document reader enforces the controlled-save boundary on the project and version.
     if (!data.controlled_save || !version.controlled_save) continue;
     const documents = await readSharedIssuedDocuments(projectId, version.id);
-    for (const record of documents.items) {
-      exportPage.push({ ...record, sharedLibraryRecord: true });
-    }
+    exportPage.push(...documents.items);
   }
   return { versionPage: data.versions, snapshotPage: data.items, exportPage };
 }
