@@ -78,6 +78,15 @@ function settle(projectId, versionId, key, state) {
   if (rec && rec.state === "in_flight") m.set(key, { ...rec, state });
 }
 
+/** Read-only view of an automatic run's claim record (state and attempts), or null. */
+export function getAutomaticElectronicRunRecord(projectId, versionId, key) {
+  if (!key) return null;
+  const rec = runs.get(scopeOf(projectId, versionId))?.get(key);
+  return rec ? { state: rec.state, attempts: rec.attempts } : null;
+}
+
+export const AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS = MAX_ATTEMPTS;
+
 /** The workflow reached its own completed outcome (including "no beneficial change"). */
 export const completeAutomaticElectronicRun = (p, v, key) => settle(p, v, key, "completed");
 /** The run did not complete (unmount before start, interruption, error): it may be claimed again. */

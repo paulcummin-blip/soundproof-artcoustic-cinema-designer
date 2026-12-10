@@ -65,19 +65,21 @@ export const BASS_AUTHORITY_STATE = Object.freeze({
 
 /** The one copy for each state. Labels are rendered uppercase by the UI. */
 export const BASS_AUTHORITY_COPY = Object.freeze({
+  // ADI Stage E: the assessment is automatic. These states describe what ADI
+  // is doing; none of them asks the designer to start a calculation.
   [BASS_AUTHORITY_STATE.CALCULATING]: {
-    label: "Calculating",
-    message: "Calculating updated bass results — the previous result is shown until this finishes.",
+    label: "Calculating bass performance",
+    message: "ADI is calculating the achievable bass performance for your cinema. You can continue designing while this assessment completes.",
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.PREVIEW_ONLY]: {
-    label: "Update required",
-    message: "Preview of previous results — calculate bass parameters to update RP22 results.",
+    label: "Updating bass performance",
+    message: "Showing a preview. ADI will update the bass performance for the current design.",
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.NEEDS_CALCULATION]: {
-    label: "Not yet calculated",
-    message: "No bass calculation has been completed for this design. Calculate bass parameters to produce RP22 results.",
+    label: "Bass performance pending",
+    message: "ADI calculates the bass performance automatically once the room, speakers and seating are complete.",
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.READ_UNAVAILABLE]: {
@@ -86,8 +88,8 @@ export const BASS_AUTHORITY_COPY = Object.freeze({
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.UPDATE_REQUIRED]: {
-    label: "Update required",
-    message: "Design changes have made the previous bass results outdated. Calculate bass parameters to update RP22 results.",
+    label: "Updating bass performance",
+    message: "Your design has changed. ADI is updating the bass performance; the previous result is shown until it completes.",
     actionLabel: null,
   },
   // The completed result is saved and its publication is being written. This is
@@ -251,7 +253,15 @@ export function resolveBassAuthorityState({
 } = {}) {
   const withCopy = (code) => ({ code, ...BASS_AUTHORITY_COPY[code] });
 
-  if (calculationInProgress === true) return withCopy(BASS_AUTHORITY_STATE.CALCULATING);
+  if (calculationInProgress === true) {
+    // A result already exists for an earlier design: ADI is updating it, not
+    // calculating it for the first time.
+    const updating = !!completedBassAuthority?.contract?.job?.resultFingerprint;
+    return {
+      ...withCopy(BASS_AUTHORITY_STATE.CALCULATING),
+      ...(updating ? { label: "Updating bass performance" } : {}),
+    };
+  }
 
   const status = completedBassAuthority?.authorityStatus || null;
   const contract = completedBassAuthority?.contract || null;

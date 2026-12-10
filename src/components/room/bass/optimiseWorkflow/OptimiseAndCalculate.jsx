@@ -125,7 +125,11 @@ import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.
 import {
   decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
   releaseAutomaticElectronicRun, declineAutomaticElectronicRuns,
+  getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
+import { useEngineeringMode } from "@/components/state/useEngineeringMode";
+import { electronicRecoveryNeeded, isExpectedOptimiserStop, EXPECTED_OPTIMISER_STOP, RETRY_ASSESSMENT_LABEL } from "../automaticAssessmentStatus.js";
+import AdiAssessmentRetryLink from "./AdiAssessmentRetryLink.jsx";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
 import { useIsDragActive } from "@/components/state/userInteractionStore.js";
 import { useOptimiserPlanView } from "../optimiserPlan/useOptimiserPlanView.js";
@@ -797,7 +801,9 @@ export default function OptimiseAndCalculate({
           publicationStatus: "not_attempted",
           publicationError: reason,
         }).catch(() => null);
-        setWorkflowError(projectId, versionId, reason);
+        // A design that moved on during the run is an expected supersession, not a failure.
+        setWorkflowError(projectId, versionId, reason, null,
+          result.status === "stale" ? EXPECTED_OPTIMISER_STOP.SUPERSEDED : null);
         return;
       }
       if (result.status === "blocked") {
@@ -832,7 +838,8 @@ export default function OptimiseAndCalculate({
           publicationStatus: "not_attempted",
           publicationError: result.error || null,
         }).catch(() => null);
-        setWorkflowError(projectId, versionId, result.error);
+        // The baseline was not yet current: an expected incomplete state, not a failure.
+        setWorkflowError(projectId, versionId, result.error, null, EXPECTED_OPTIMISER_STOP.BLOCKED);
         return;
       }
 
@@ -1520,6 +1527,7 @@ export default function OptimiseAndCalculate({
   // unprompted. It cannot move subwoofers, seating, RSP, loudspeakers, products
   // or priorities; physical changes remain approval-gated recommendations.
   const userQuiet = useUserQuiet();
+  const { engineeringMode } = useEngineeringMode();
   const dragActive = useIsDragActive();
   const autoElectronicTimerRef = useRef(null);
   const autoElectronicDecision = decideAutomaticElectronicRun({
@@ -1692,6 +1700,12 @@ export default function OptimiseAndCalculate({
   // — never hasCurrentResult or the stale lifecycle state. A completed run
   // returns to the button.
   const adiWorkflowRunning = isCalculating;
+  // ADI Stage E: whether the automatic optimisation can not start by itself.
+  const electronicRecovery = electronicRecoveryNeeded({
+    reason: autoElectronicDecision.reason,
+    record: getAutomaticElectronicRunRecord(projectId, versionId, autoElectronicDecision.key),
+    maxAttempts: AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
+  });
   const retainedResult = canRetainApplicableResult(savedJointPlan, {
     projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
   }) && savedJointPlan?.run?.runId !== latestJointRun?.runId;
@@ -1708,9 +1722,12 @@ export default function OptimiseAndCalculate({
   }, [v2State, isBusy, isComplete]);
 
   useEffect(() => {
+    // Expected stops (superseded by a newer design, baseline not yet current)
+    // are part of the automatic programme and are never System Health failures.
+    if (isError && isExpectedOptimiserStop(workflowState?.failureKind)) return;
     if (isError || isTimedOut) reportClientFailure({code:'ADI_OPTIMISATION_FAILED',operation:'adi-optimisation',
       projectId,versionId,detail:workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.')});
-  }, [isError,isTimedOut,projectId,versionId,workflowState?.error]);
+  }, [isError,isTimedOut,projectId,versionId,workflowState?.error,workflowState?.failureKind]);
 
   return (
     <div className="space-y-3">
@@ -1733,47 +1750,30 @@ export default function OptimiseAndCalculate({
            existing result areas; nothing is deleted or altered. */}
       {/* State 1 — ADI has not yet run (no current result, design not stale):
            single dark-green button, no explanatory message. */}
-      {!adiWorkflowRunning && !isError && !isCancelledState && !isTimedOut && !showResultsPanel && !planStale && (
-        <button
-          type="button"
-          onClick={runCalibrationAutoApply}
-          disabled={bassActionDisabled}
-          className="w-full rounded-lg bg-[#213428] px-4 py-3 text-[13px] font-semibold text-white transition-opacity hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2"
-        >
-          <Sparkles className="h-4 w-4" />
-          Run ADI Bass Optimisation
-        </button>
-      )}
-
-      {/* State 2 — design has changed since the last ADI analysis (planStale):
-           subtle neutral message + warm-brown "Recheck Bass Performance" button.
-           Not an error or warning box; no animation. The stale signal is owned
-           by the optimiser plan authority (unchanged) — this is presentation only. */}
-      {planStale && !adiWorkflowRunning && !isError && !isCancelledState && !isTimedOut && (
-        <div className="rounded-lg border border-[#E5E5E5] bg-[#F8F8F8] overflow-hidden">
-          <div className="px-4 py-3">
-            <div className="flex items-start gap-2">
-              <Info className="h-4 w-4 text-[#6B6B6B] mt-0.5 shrink-0" />
-              <div>
-                <div className="text-[13px] font-semibold text-[#1F1F1F]">
-                  Your cinema design has changed
-                </div>
-                <div className="text-[11px] leading-relaxed text-[#3E4349] mt-0.5">
-                  ADI can check whether further improvements are possible.
-                </div>
-              </div>
-            </div>
-          </div>
+      {/* ADI Stage E — the optimisation is automatic. In ordinary use no
+           routine run button is shown for either state (no plan yet, or the
+           design changed since the plan): the discreet recovery link below
+           appears only when the automatic run did not or can not start by
+           itself (a restored design, a declined or exhausted run). Engineering
+           Mode keeps the original manual diagnostic buttons. */}
+      {!adiWorkflowRunning && !isError && !isCancelledState && !isTimedOut && !readOnly && (!showResultsPanel || planStale) && (
+        engineeringMode ? (
           <button
             type="button"
             onClick={runCalibrationAutoApply}
             disabled={bassActionDisabled}
-            className="w-full bg-[#625143] px-4 py-3 text-[13px] font-semibold text-white transition-opacity hover:bg-[#4A4133] disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2"
+            className="w-full rounded-lg bg-[#213428] px-4 py-3 text-[13px] font-semibold text-white transition-opacity hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2"
           >
             <Sparkles className="h-4 w-4" />
-            Recheck Bass Performance
+            {planStale ? "Recheck Bass Performance" : "Run ADI Bass Optimisation"}
           </button>
-        </div>
+        ) : electronicRecovery ? (
+          <AdiAssessmentRetryLink
+            label={autoElectronicDecision.reason === "restored_design" ? "Complete assessment" : RETRY_ASSESSMENT_LABEL}
+            onClick={runCalibrationAutoApply}
+            disabled={bassActionDisabled}
+          />
+        ) : null
       )}
 
       {!adiWorkflowRunning && showResultsPanel && (retainedResult || (!isError && !isCancelledState && !isTimedOut)) && (
@@ -1854,7 +1854,7 @@ export default function OptimiseAndCalculate({
             className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : "Retry"}
+            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : RETRY_ASSESSMENT_LABEL}
           </button>
           {workflowState.failurePhase === "plan-save" && !previousDesignSaveFailed && !readOnly && (
             <button
@@ -1879,7 +1879,7 @@ export default function OptimiseAndCalculate({
           </div>
           <p className="mt-1 text-[10px] leading-relaxed text-[#4A230F]">Current design remains unchanged.</p>
           <button type="button" onClick={handleReset} className="mt-2 text-[11px] text-[#4A230F] underline underline-offset-2">
-            Retry
+            {RETRY_ASSESSMENT_LABEL}
           </button>
         </div>
       )}
@@ -1894,7 +1894,7 @@ export default function OptimiseAndCalculate({
           <p className="mt-1 text-[10px] leading-relaxed text-[#4A230F]">{BASS_LIFECYCLE_COPY[BASS_LIFECYCLE_STATE.TIMED_OUT]}</p>
           <div className="mt-2 flex gap-3">
             <button type="button" onClick={handleTimeoutRetry} disabled={recoveryBusy} className="text-[11px] font-semibold text-[#4A230F] underline underline-offset-2 disabled:opacity-50">
-              {recoveryBusy ? "Retrying…" : "Retry"}
+              {recoveryBusy ? "Retrying…" : RETRY_ASSESSMENT_LABEL}
             </button>
             <button type="button" onClick={handleReset} className="text-[11px] text-[#4A230F] underline underline-offset-2">
               Clear

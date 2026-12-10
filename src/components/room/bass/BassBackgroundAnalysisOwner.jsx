@@ -2143,7 +2143,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     holdWork: !!manualAnalysisRequest || calculationInProgress || isDragging || heavyActionRunning
       || stage2Updating || recommendationsActive || placementPreviewActive || !!restoreLock,
   });
-  const { designChangedThisSession } = useAutomaticBassCalculation({
+  const { designChangedThisSession, assessmentStalled } = useAutomaticBassCalculation({
     scopeId, versionId, targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate,
     manualAnalysisRequest, calculationInProgress, cachedContract: cachedContract || preparedAlternative?.contract || null, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
@@ -2486,6 +2486,6 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
         captureEligible,
         captureEligibilityDebug,
       };
-  const value = scopeRef.current.replace({ scopeId, versionId, baseDesignFingerprint, targetKey, engineeringPublication, contract: effectiveContract, lifecycle, selectedPriorityMode, optimisationResult: effectiveOptimisationResult, fingerprint: calibrationFingerprint, cacheKey, payload, inputsValid, detailedStatus: effectiveDetailedStatus, detailedError: lifecycle.errorMessage, onPriorityChange: null, onCalculate, onRetry, onCancel, onClearTerminal, canCalculate, calculationInProgress, calculationPhaseLabel, calculationOutcome, bassLifecycleState, terminalMessage, hasCurrentResult, authoritative: sharedAuthoritative, completedBassAuthority: effectiveBassAuthority, seatingPositions, p19SeatAuthority, p14FamilyProgress: targetFamilyProgress, bankIdentityCoherent: bankIdentityCoherence.coherent, bankBaseDesignFingerprint: targetBankIdentity.baseDesignFingerprint, placementPreviewActive, placementPreviewResult, roomPreviewActive, roomPreviewExclusive, roomPreviewResult, roomPreviewUpdating, onRoomPreviewSelection });
+  const value = scopeRef.current.replace({ scopeId, versionId, baseDesignFingerprint, targetKey, engineeringPublication, contract: effectiveContract, lifecycle, selectedPriorityMode, optimisationResult: effectiveOptimisationResult, fingerprint: calibrationFingerprint, cacheKey, payload, inputsValid, detailedStatus: effectiveDetailedStatus, detailedError: lifecycle.errorMessage, onPriorityChange: null, onCalculate, onRetry, onCancel, onClearTerminal, canCalculate, assessmentStalled, calculationInProgress, calculationPhaseLabel, calculationOutcome, bassLifecycleState, terminalMessage, hasCurrentResult, authoritative: sharedAuthoritative, completedBassAuthority: effectiveBassAuthority, seatingPositions, p19SeatAuthority, p14FamilyProgress: targetFamilyProgress, bankIdentityCoherent: bankIdentityCoherence.coherent, bankBaseDesignFingerprint: targetBankIdentity.baseDesignFingerprint, placementPreviewActive, placementPreviewResult, roomPreviewActive, roomPreviewExclusive, roomPreviewResult, roomPreviewUpdating, onRoomPreviewSelection });
   return <BassResultsProvider value={value}>{children}</BassResultsProvider>;
 }

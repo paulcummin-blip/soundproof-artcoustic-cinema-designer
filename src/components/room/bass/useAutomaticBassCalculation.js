@@ -19,6 +19,7 @@ import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler"
 import { decideAutomaticBassCalculation, decideSweepArming } from "./automaticBassInitiation.js";
 import { markSessionBaseDesign } from "./optimiseWorkflow/automaticElectronicOptimisation.js";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
+import { resolveAssessmentStalled } from "./automaticAssessmentStatus.js";
 
 export function useAutomaticBassCalculation(p) {
   const {
@@ -84,7 +85,16 @@ export function useAutomaticBassCalculation(p) {
     targetFamilyProgress.total, onCalculate, isDragging, userQuiet, heavyActionRunning,
     stage2Updating, designChangedThisSession, equivalentInFlight]);
 
-  return { designChangedThisSession };
+  // ADI Stage E: the automatic path has genuinely stopped short (its one
+  // attempt for this design + objective ended without a current result, or a
+  // restored design is outdated). Read by the band to offer a discreet Retry.
+  const assessmentStalled = resolveAssessmentStalled({
+    isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest, calculationInProgress,
+    cachedContract, completedContractMatches, hasPublishedContract, designChangedThisSession,
+    autoAttemptedForIdentity: !!targetKey && autoCalculatedKeyRef.current === `${targetKey}|${baseDesignFingerprint}`,
+  });
+
+  return { designChangedThisSession, assessmentStalled };
 }
 
 /**

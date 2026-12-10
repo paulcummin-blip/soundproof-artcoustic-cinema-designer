@@ -19,6 +19,9 @@ export const emptyBassResults = () => ({
   onCancel: null,
   onClearTerminal: null,
   canCalculate: false,
+  // ADI Stage E: true only when the automatic assessment has genuinely stopped
+  // short (see automaticAssessmentStatus.js), so a discreet Retry is offered.
+  assessmentStalled: false,
   calculationInProgress: false,
   calculationPhaseLabel: null,
   calculationOutcome: "idle",
