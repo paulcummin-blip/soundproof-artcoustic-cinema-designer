@@ -45,7 +45,8 @@ export function useEditingControlState() {
   return ecState;
 }
 
-export function useEditingControl(projectId, { reloadLatest } = {}) {
+export function useEditingControl(projectId, { reloadLatest, designerIdentity } = {}) {
+  const [entry, setEntry] = useState(null);
   const ecState = useEditingControlState();
   const reloadRef = useRef(reloadLatest);
   reloadRef.current = reloadLatest;
@@ -53,7 +54,7 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
   // Acquire / release on project change.
   useEffect(() => {
     const pid = projectId ? String(projectId) : null;
-    if (!pid) return undefined;
+    if (!pid || designerIdentity === null) return undefined;
 
     let cancelled = false;
     let session = null;
@@ -89,9 +90,22 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
     };
     // A project is under the editing lease only when it is a shared project or the
     // owner's server-confirmed grant. Anything else is edited normally.
-    queueTransition(() => (isSharedEditingProject(pid)
-      ? acquire()
-      : confirmOwnerGrant(pid).then((active) => (active ? acquire() : undefined))));
+    queueTransition(async () => {
+      const record = (kind) => {
+        if (!cancelled && designerIdentity !== undefined) setEntry({ pid, designerIdentity, kind });
+      };
+      try {
+        const shared = isSharedEditingProject(pid) || await confirmOwnerGrant(pid, {
+          requireAnswer: designerIdentity !== undefined,
+        });
+        if (cancelled) return;
+        if (!shared) { record("ordinary"); return; }
+        record("controlled");
+        await acquire();
+      } catch {
+        record("unavailable");
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -100,7 +114,9 @@ export function useEditingControl(projectId, { reloadLatest } = {}) {
       queueTransition(() => session && releaseEditingControl(pid, session));
       departingRelease = transition;
     };
-  }, [projectId]);
+  }, [projectId, designerIdentity]);
 
-  return ecState;
+  if (designerIdentity === undefined) return ecState;
+  const currentEntry = entry?.pid === String(projectId) && entry.designerIdentity === designerIdentity;
+  return { ...ecState, designerEntry: currentEntry ? entry.kind : "checking" };
 }

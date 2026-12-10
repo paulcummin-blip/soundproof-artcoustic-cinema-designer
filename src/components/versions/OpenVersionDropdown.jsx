@@ -59,14 +59,10 @@ export default function OpenVersionDropdown({
   // SHARE-01: when true, the version menu shows existing versions only and
   // hides the "New Design Option" creation control (shared read-only projects).
   readOnly = false,
-  // SHARE-02C: while another editor holds control, the action reads
-  // "View project" and design option creation is hidden. Navigation unchanged.
-  viewOnly = false,
-  // UI-03: the dealer owner cannot open the project while Artcoustic holds
-  // editing control. Muted and disabled; restores automatically on release.
+  // Both participants wait until the current designer has left.
   blocked = false,
 }) {
-  const noCreate = readOnly || viewOnly;
+  const noCreate = readOnly;
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -137,6 +133,7 @@ export default function OpenVersionDropdown({
   };
 
   const handleSelect = async (version) => {
+    if (blocked || loading) return;
     if (version.id !== activeVersionId && onSwitchVersion) {
       try {
         await onSwitchVersion(projectId, version.id);
@@ -149,7 +146,7 @@ export default function OpenVersionDropdown({
   };
 
   const handleCreateNew = async () => {
-    if (!VERSION_CREATION_ENABLED || !onCreateVersion || noCreate) return;
+    if (blocked || loading || !VERSION_CREATION_ENABLED || !onCreateVersion || noCreate) return;
     setCreateError(null);
 
     if (!canCreateVersion) {
@@ -202,7 +199,7 @@ export default function OpenVersionDropdown({
           }}
           title={loading ? "Loading versions…" : "Open the current version"}
         >
-          <span>{loading ? "Loading…" : viewOnly ? "View project" : "Open"}</span>
+          <span>{loading ? "Loading…" : "Open"}</span>
         </button>
 
         {/* Divider between main button and arrow */}
@@ -227,7 +224,7 @@ export default function OpenVersionDropdown({
         </button>
       </div>
 
-      {open && menuPos && createPortal(
+      {open && !blocked && !loading && menuPos && createPortal(
         <div
           ref={menuRef}
           className="fixed rounded-md shadow-xl max-h-[360px] overflow-y-auto"

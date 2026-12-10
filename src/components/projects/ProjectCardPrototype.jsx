@@ -204,7 +204,6 @@ export default function ProjectCardPrototype({
   useSyncExternalStore(subscribeGrantActive, getGrantActiveVersion, getGrantActiveVersion);
   // UI-03: owner card for a project the dealer is actively sharing with Artcoustic.
   const sharedOut = canShare && !isSharedRecipient && isGrantActive(p.id);
-  const artcousticHolds = sharedOut && editingHolder === "recipient";
   const editingAvailable = getProjectEditingAvailable(p.id);
   const sharedEditingLabel = editingAvailable === null ? null
     : !editingAvailable ? "Read-only"
@@ -473,8 +472,7 @@ export default function ProjectCardPrototype({
             arrowColor={openArrowColor}
             collisions={collisions}
             readOnly={isSharedRecipient}
-            viewOnly={otherHolds}
-            blocked={artcousticHolds}
+            blocked={otherHolds}
           />
 
           {reconciling && (
