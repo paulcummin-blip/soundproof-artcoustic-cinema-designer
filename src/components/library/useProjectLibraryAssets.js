@@ -18,6 +18,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { getSharedListState, isSharedListLoaded, isSharedProject, loadSharedSummaries } from '@/components/state/sharedProjectStore';
+import { readSharedLibrary } from './issuedDocument/sharedIssuedDocuments';
 import { subscribeIssuedExportStored } from '@/components/library/issuedExportSignal';
 import {
   createProjectAssetsRefreshState,
@@ -48,7 +50,7 @@ const ISSUED_EXPORT_LIMIT = 200;
 
 const asItems = (result) => (Array.isArray(result) ? result : (result?.items || []));
 
-export function useProjectLibraryAssets({ projectId, activeVersionId = null }) {
+export function useProjectLibraryAssets({ projectId, activeVersionId = null, recipient = false }) {
   const [versions, setVersions] = useState([]);
   const [savedReports, setSavedReports] = useState([]);
   const [issuedExports, setIssuedExports] = useState([]);
@@ -100,21 +102,29 @@ export function useProjectLibraryAssets({ projectId, activeVersionId = null }) {
     let resultData = null;
     let caughtError = null;
     try {
-      const [versionPage, snapshotPage, exportPage] = await Promise.all([
-        base44.entities.ProjectVersion.filter(
-          { project_id: currentProjectId },
-          { sort: 'version_number', limit: 20 },
-        ),
-        base44.entities.ReportSnapshot.filter(
-          { project_id: currentProjectId },
-          { sort: '-generated_at', limit: REPORT_SNAPSHOT_LIMIT },
-        ),
-        base44.entities.ProjectAssetExport.filter(
-          { project_id: currentProjectId },
-          { sort: '-exported_at', limit: ISSUED_EXPORT_LIMIT },
-        ),
-      ]);
-      resultData = { versionPage, snapshotPage, exportPage };
+      if (recipient && !isSharedListLoaded()) {
+        await loadSharedSummaries();
+        if (getSharedListState().status === 'unavailable') throw new Error('Shared project access could not be verified.');
+      }
+      if (isSharedProject(currentProjectId)) {
+        resultData = await readSharedLibrary(currentProjectId);
+      } else {
+        const [versionPage, snapshotPage, exportPage] = await Promise.all([
+          base44.entities.ProjectVersion.filter(
+            { project_id: currentProjectId },
+            { sort: 'version_number', limit: 20 },
+          ),
+          base44.entities.ReportSnapshot.filter(
+            { project_id: currentProjectId },
+            { sort: '-generated_at', limit: REPORT_SNAPSHOT_LIMIT },
+          ),
+          base44.entities.ProjectAssetExport.filter(
+            { project_id: currentProjectId },
+            { sort: '-exported_at', limit: ISSUED_EXPORT_LIMIT },
+          ),
+        ]);
+        resultData = { versionPage, snapshotPage, exportPage };
+      }
     } catch (loadError) {
       caughtError = loadError;
     }
@@ -126,6 +136,9 @@ export function useProjectLibraryAssets({ projectId, activeVersionId = null }) {
         setIssuedExports(asItems(resultData.exportPage));
       } else {
         console.error('[ProjectLibrary] Failed to load project assets:', caughtError);
+        setVersions([]);
+        setSavedReports([]);
+        setIssuedExports([]);
         setError(caughtError);
       }
       setLoading(false);
@@ -133,7 +146,7 @@ export function useProjectLibraryAssets({ projectId, activeVersionId = null }) {
     if (pendingRefresh) {
       load({ silent: consumePendingSilent(refreshStateRef.current) });
     }
-  }, []);
+  }, [recipient]);
 
   // Switching projects resets state immediately so assets from the previous
   // project never appear while the new project's read is outstanding.

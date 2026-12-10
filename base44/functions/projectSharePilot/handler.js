@@ -270,11 +270,13 @@ function unavailable(ctx, error) {
 
 export { canonicalGrant };
 
-async function listVersions(entities, projectId, accountId) {
+async function listVersions(entities, projectId, accountId, library = false) {
   const rows = await entities.ProjectVersion.filter({ project_id: projectId, account_id: accountId }, 'version_number', 20);
   return (Array.isArray(rows) ? rows : [])
     .filter(v => v.project_id === projectId && v.account_id === accountId)
-    .map(v => ({ id: v.id, version_number: v.version_number ?? null, version_name: v.version_name ?? null }));
+    .map(v => ({ id: v.id, version_number: v.version_number ?? null, version_name: v.version_name ?? null,
+      ...(library ? { project_id: projectId, published_fingerprint: v.published_fingerprint ?? null,
+        controlled_save: v.controlled_save === true, created_date: v.created_date, updated_date: v.updated_date } : {}) }));
 }
 
 
@@ -403,6 +405,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         : (body.action === 'open' || body.action === 'read_shared' || body.action === 'read_project_report' || body.action === 'controlled_save_status')
           ? ['action', 'project_id', 'version_id', 'correlation_id']
           : ['action', 'project_id', 'correlation_id'];
+    if (body.action === 'read_project_report') allowedKeys.push('library');
+    if (body.library !== undefined && body.library !== true) return denied();
     if (body.action === 'acquire') allowedKeys.push('owner_entry');
     if (body.owner_entry !== undefined && body.owner_entry !== true) return denied();
     if (body.version_id !== undefined && (typeof body.version_id !== 'string' || !body.version_id)) return denied();
@@ -901,15 +905,17 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (!version) return denied();
 
     let reportSnapshots;
+    let libraryVersions;
     if (action === 'read_project_report') {
-      if (!body.version_id || pair.editable !== true || sharedEditingEnabled !== true) return denied();
+      if ((!body.library && !body.version_id) || pair.editable !== true || sharedEditingEnabled !== true) return denied();
       ctx.stage = 'project_report_read';
+      if (body.library) libraryVersions = await listVersions(entities, project.id, pair.owner.account, true);
       const result = await entities.ReportSnapshot.filter({
         account_id: pair.owner.account,
         project_id: pair.projectId,
-        version_id: version.id,
+        version_id: libraryVersions ? { $in: libraryVersions.map(v => v.id) } : version.id,
         report_type: 'project',
-      }, { sort: '-generated_at', limit: 50 });
+      }, { sort: '-generated_at', limit: libraryVersions ? 100 : 50 });
       reportSnapshots = Array.isArray(result) ? result : result?.items;
       if (!Array.isArray(reportSnapshots)) throw new Error('Unexpected report snapshot response');
     }
@@ -919,7 +925,9 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (!current) return denied();
 
     if (action === 'read_project_report') {
-      return reply(200, { items: reportSnapshots });
+      return reply(200, { items: reportSnapshots, ...(libraryVersions ? {
+        project_id: project.id, versions: libraryVersions, controlled_save: project.controlled_save === true,
+      } : {}) });
     }
 
     if (action === 'open') {

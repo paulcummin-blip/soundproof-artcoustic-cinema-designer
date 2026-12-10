@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
+import { isPilotRecipient } from '@/components/state/sharedProjectStore';
 import { useCanonicalProject } from '@/components/state/projectHydrationStore';
 import ProjectVersionIdentityLine from '@/components/projects/ProjectVersionIdentityLine';
 import ProjectLibraryTabs, { PROJECT_LIBRARY_TAB } from '@/components/library/ProjectLibraryTabs';
@@ -27,7 +28,12 @@ import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypograph
 export default function ProjectProposalAssets() {
   const { user } = useAuth();
   const canonical = useCanonicalProject();
-  const projectId = canonical.projectId;
+  return <ProjectLibrary key={JSON.stringify([user?.id, user?.account_id, canonical.projectId])}
+    user={user} canonical={canonical} />;
+}
+
+function ProjectLibrary({ user, canonical }) {
+  const projectId = user?.id ? canonical.projectId : null;
   const activeVersionId = canonical.identity?.activeVersionId || null;
   const accountId = user?.access_context?.account?.id || user?.account_id || null;
 
@@ -43,7 +49,7 @@ export default function ProjectProposalAssets() {
       : PROJECT_LIBRARY_TAB.IMAGES,
   );
   const focusVersionId = searchParams.get('versionId');
-  const library = useProjectLibraryAssets({ projectId, activeVersionId });
+  const library = useProjectLibraryAssets({ projectId, activeVersionId, recipient: isPilotRecipient(user) });
 
   // Bring the returned version's section into view once its rows are loaded.
   useEffect(() => {
