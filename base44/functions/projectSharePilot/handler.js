@@ -622,6 +622,12 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         return allRevoked ? reply(200, { active: false }) : reply(409, { error: 'GRANT_CHANGED' });
       }
       const reset = staleAuthorityReset(grant);
+      if (pair.dynamic && !Object.hasOwn(grant, 'revision')) {
+        // Initialise older grants atomically with dealer consent. A concurrent
+        // editing revision or the existing pending-save reset takes precedence.
+        reset.guard.revision = { $exists: false };
+        reset.set.revision ??= 0;
+      }
       const updated = await entities.ProjectSharePilotGrant.updateMany(
         { ...scope, id: grant.id, generation: grant.generation, active: grant.active, ...reset.guard },
         { $set: { active, generation: grant.generation + 1, ...reset.set, ...(pair.dynamic ? explicitGrantStamp(session.id) : {}) } },

@@ -16,7 +16,13 @@ const EXPIRED = 'acct-expired';
 
 let tick = 0;
 const clock = () => new Date(Date.UTC(2026, 11, 10, 10, 0, 0) + (++tick) * 1000).toISOString();
-const matches = (r, q) => Object.entries(q).every(([k, v]) => (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v);
+const matches = (row, query) => Object.entries(query).every(([key, value]) => {
+  if (value && typeof value === 'object') {
+    if ('$exists' in value) return Object.hasOwn(row, key) === value.$exists;
+    if ('$ne' in value) return row[key] !== value.$ne;
+  }
+  return row[key] === value;
+});
 const table = (rows) => ({
   rows,
   filter: async (q = {}) => rows.filter((r) => matches(r, q)).map((r) => ({ ...r })),
@@ -180,5 +186,69 @@ assert.deepEqual((await call(ROSS, { action: 'grant', project_id: 'pDixon' })).d
 assert.equal(notified.length, n + 1);
 assert.equal(grants.filter((g) => g.project_id === 'pDixon').length, 1, 're-share reuses the project record');
 assert.equal((await call(PAUL_S, { action: 'read_shared', project_id: 'pDixon' })).status, 200);
+
+// Older shares may predate the editing revision. Only the dealer's explicit
+// re-share may initialise it. Existing fences and admitted saves carry forward.
+const legacyProject = 'pLegacy';
+const legacyVersion = 'vLegacy';
+db.Project.rows.push(project(legacyProject, RIBBLE, 'ribble-dealer', legacyVersion, 'Legacy internal cinema'));
+db.ProjectVersion.rows.push(version(legacyVersion, legacyProject, RIBBLE));
+const legacyGrant = {
+  id: 'older-share', project_id: legacyProject, version_id: legacyVersion,
+  owner_user_id: RIBBLE_S.id, owner_account_id: RIBBLE,
+  recipient_user_id: PAUL, recipient_account_id: PAUL_ACC, generation: 2, active: true,
+};
+grants.push(legacyGrant);
+const legacyCall = (actor, action, fields = {}) => call(actor, { action, project_id: legacyProject, ...fields });
+
+assert.equal((await legacyCall(PAUL_S, 'read_shared')).status, 403);
+assert.equal((await legacyCall(RIBBLE_S, 'status')).data.active, true);
+assert.equal((await legacyCall(RIBBLE_S, 'revoke')).data.active, false);
+assert.equal(Object.hasOwn(legacyGrant, 'revision'), false);
+assert.equal((await legacyCall(PAUL_S, 'grant')).status, 403);
+assert.equal((await legacyCall(ROSS, 'grant')).status, 403);
+assert.equal(Object.hasOwn(legacyGrant, 'revision'), false);
+assert.equal((await legacyCall(RIBBLE_S, 'grant')).data.active, true);
+assert.equal(legacyGrant.authorised_by_user_id, RIBBLE_S.id);
+assert.equal(legacyGrant.revision, 0);
+assert.equal(legacyGrant.generation, 4);
+const legacyEdit = await legacyCall(PAUL_S, 'acquire', { session: 'legacy-edit' });
+assert.equal(legacyEdit.data.acquired, true);
+assert.equal(legacyEdit.data.fence, 1);
+assert.equal((await legacyCall(RIBBLE_S, 'acquire', { session: 'second-editor' })).status, 409);
+assert.equal((await legacyCall(PAUL_S, 'release', { session: 'legacy-edit', fence: 1 })).data.released, true);
+const releasedRevision = legacyGrant.revision;
+await legacyCall(RIBBLE_S, 'revoke');
+await legacyCall(RIBBLE_S, 'grant');
+assert.equal(legacyGrant.revision, releasedRevision);
+assert.equal(legacyGrant.fence, 1);
+assert.equal((await legacyCall(RIBBLE_S, 'acquire', { session: 'handover' })).data.fence, 2);
+assert.equal((await legacyCall(RIBBLE_S, 'release', { session: 'handover', fence: 2 })).data.released, true);
+
+// A revision appearing between the read and conditional update must win.
+await legacyCall(RIBBLE_S, 'revoke');
+delete legacyGrant.revision;
+const updateGrant = db.ProjectSharePilotGrant.updateMany;
+db.ProjectSharePilotGrant.updateMany = async (query, change) => {
+  if (query.id === legacyGrant.id && change.$set.active === true) legacyGrant.revision = 9;
+  return updateGrant(query, change);
+};
+assert.equal((await legacyCall(RIBBLE_S, 'grant')).status, 409);
+assert.equal(legacyGrant.revision, 9);
+assert.equal(legacyGrant.active, false);
+db.ProjectSharePilotGrant.updateMany = updateGrant;
+
+// A re-share must never discard work admitted under an older fence.
+delete legacyGrant.revision;
+const pendingSave = { id: 'unsettled', actor: PAUL, fence: 2, admittedAt: Date.now() };
+legacyGrant.holder = { actor: PAUL, session: 'old-session', fence: 2, expiresAt: Date.now() + 45000 };
+legacyGrant.pending = pendingSave;
+assert.equal((await legacyCall(RIBBLE_S, 'grant')).data.active, true);
+assert.equal(legacyGrant.revision, 1);
+assert.equal(legacyGrant.fence, 2);
+assert.deepEqual(legacyGrant.pending, pendingSave);
+assert.equal(legacyGrant.holder.expiresAt, 0);
+assert.equal((await legacyCall(RIBBLE_S, 'acquire', { session: 'blocked' })).status, 409);
+assert.equal(row('Project', legacyProject).account_id, RIBBLE);
 
 console.log('share-general-dealer-sharing: all assertions passed');
