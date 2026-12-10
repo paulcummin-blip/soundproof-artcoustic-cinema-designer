@@ -312,3 +312,32 @@ try {
   assert.equal((await leave(ROSS,'owner-restored',again.data.fence)).data.released,true);
 } finally { Date.now=now; }
 assert.equal(row('Project',ownerProject).account_id,AVEN);
+
+
+// Reproduce the registered viewing-only pilot using independent in-memory records.
+const legacyPilotId = '6b103e348fe13e01d3ceeb65';
+const pilotOwner = { id: 'u-cr', account_id: CR, role: 'user' };
+db.Project.rows.push(project(legacyPilotId, CR, 'internal-dealer', 'old-view-version', 'Compatibility fixture'));
+db.ProjectVersion.rows.push(version('old-view-version', legacyPilotId, CR));
+const historical = { id: 'old-view-grant', project_id: legacyPilotId, version_id: 'old-view-version',
+  owner_account_id: CR, owner_user_id: pilotOwner.id, recipient_account_id: PAUL_ACC,
+  recipient_user_id: PAUL, generation: 2, active: true };
+grants.push(historical);
+const legacyPilot = (who, action, fields = {}) => call(who, { action, project_id: legacyPilotId, ...fields });
+assert.equal((await legacyPilot(PAUL_S, 'read_shared')).status, 403);
+assert.equal((await legacyPilot(PAUL_S, 'acquire', { session: 'early' })).status, 403);
+assert.ok(!(await call(PAUL_S, { action: 'list' })).data.projects.some(p => p.id === legacyPilotId));
+assert.equal((await legacyPilot(pilotOwner, 'designer_status')).data.owner_session, true);
+const held = await legacyPilot(pilotOwner, 'acquire', { session:'owner-working', owner_entry:true });
+assert.equal(held.data.ordinary_owner, true, JSON.stringify(held.data));
+assert.equal(historical.authorised_at, undefined);
+assert.equal((await legacyPilot(pilotOwner, 'grant')).data.active, true);
+assert.equal(historical.authorised_by_user_id, pilotOwner.id);
+assert.equal(grants.filter(g => g.project_id === legacyPilotId).length, 1);
+assert.ok((await call(PAUL_S, { action: 'list' })).data.projects.some(p => p.id === legacyPilotId));
+assert.equal((await legacyPilot(PAUL_S, 'acquire', { session: 'recipient' })).data.error, 'IN_USE');
+assert.equal((await legacyPilot(pilotOwner,'release',{session:'owner-working',fence:held.data.fence})).data.released,true);
+assert.equal((await legacyPilot(PAUL_S,'acquire',{session:'recipient'})).data.acquired,true);
+assert.equal((await legacyPilot(pilotOwner,'revoke')).data.active,false);
+assert.equal((await legacyPilot(PAUL_S,'read_shared')).status,403);
+console.log('Historical viewing consent, owner-held migration, authoritative grant, exclusive access and revocation passed.');

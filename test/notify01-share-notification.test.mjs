@@ -80,7 +80,7 @@ const service = {
   User: { filter: async (q) => [{ id: q.id, role: 'user', account_id: q.id === OWNER ? '6afeca03dd5d3a51b1bf7d1b' : '6a82f6d2eab0f206c223f012', is_verified: true, soundproof_access_enabled: true }] },
   AccountMembership: { filter: async (q) => [{ id: q.user_id === OWNER ? '6b10396782a1085403b7d33c' : '6a830ea1be5e4f5cc807b130', user_id: q.user_id, account_id: q.account_id, status: 'active', access_level: 'FULL_ACCESS' }] },
   Account: { filter: async (q) => [{ id: q.id, status: 'active', soundproof_eligible: true }] },
-  Project: { filter: async () => [{ id: '6b103e348fe13e01d3ceeb65', account_id: '6afeca03dd5d3a51b1bf7d1b', active_version_id: '6b103e6fe85f530c041b642c' }] },
+  Project: { filter: async () => [{ id: '6b103e348fe13e01d3ceeb65', account_id: '6afeca03dd5d3a51b1bf7d1b', dealer_account_id: 'fixture-dealer', active_version_id: '6b103e6fe85f530c041b642c' }] },
   ProjectVersion: { filter: async () => [{ id: '6b103e6fe85f530c041b642c', project_id: '6b103e348fe13e01d3ceeb65', account_id: '6afeca03dd5d3a51b1bf7d1b' }] },
   ProjectSharePilotGrant: {
     filter: async () => [{ ...state, project_id: '6b103e348fe13e01d3ceeb65', version_id: '6b103e6fe85f530c041b642c', owner_account_id: '6afeca03dd5d3a51b1bf7d1b', owner_user_id: OWNER, recipient_account_id: '6a82f6d2eab0f206c223f012', recipient_user_id: NOTIFY_RECIPIENT.userId }],
@@ -90,7 +90,7 @@ const service = {
 let calls = [];
 const res = await handlePilot(
   new Request('https://x/', { method: 'POST', body: JSON.stringify({ action: 'grant', project_id: '6b103e348fe13e01d3ceeb65' }) }),
-  { enabled: true, authenticate: async () => ({ id: OWNER, role: 'user' }), service: () => service, notify: (a) => { calls.push(a); throw new Error('notifier exploded'); } },
+  { enabled: true, authenticate: async () => ({ id: OWNER, role: 'user', account_id: '6afeca03dd5d3a51b1bf7d1b' }), service: () => service, notify: (a) => { calls.push(a); throw new Error('notifier exploded'); } },
 );
 assert.equal(res.status, 200); assert.deepEqual(await res.json(), { active: true });
 assert.deepEqual(calls.map((c) => c.generation), [1]);

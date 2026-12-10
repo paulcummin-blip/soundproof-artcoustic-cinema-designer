@@ -33,7 +33,7 @@ base44.functions.invoke=async(name,payload)=>{
   if(mode==='delay')return new Promise((resolve,reject)=>{pending={resolve,reject}});
   if(mode==='error')throw Object.assign(new Error('unavailable'),{status:503});
  }
- const publication=historical?pub('saved'):mode==='missing'?null:pub('current',mode==='changed'?6:5);
+ const publication=historical?(mode==='missing-history'?null:pub('saved')):mode==='missing'?null:pub('current',mode==='changed'?6:5);
  return {data:{version:{id:'v1',published_fingerprint:'current'},publication,
   status:publication?'published':'stale',acknowledgement:{durably_published:!!publication}}};
 };
@@ -50,7 +50,12 @@ assert.equal(api.technicalReport.state,'verification_unavailable');
 mode='ok';await act(async()=>api.retry());
 assert.equal(calls,started+1);assert.equal(api.verificationError,null);
 for(const key of ['technicalReport','speakerDesign','clientProposal'])assert.equal(api[key].state,'ready');
+mode='missing-history';await act(async()=>api.retry());
+assert.equal(api.technicalReport.state,'verification_unavailable');
+assert.equal(api.currentIssueFingerprint,'current','the existing issued PDF remains unverified but the fresh source is valid');
+assert.equal(api.proposalAvailable,false);
 mode='missing';await act(async()=>api.retry());assert.equal(api.technicalReport.state,'verification_unavailable');
+assert.equal(api.currentIssueFingerprint,null,'missing current evidence cannot enable fresh issuance');
 for(const record of records) record.source_fingerprints.engineeringFingerprint='current';
 mode='error';await act(async()=>api.retry());
 for(const name of ['technicalReport','speakerDesign','clientProposal']) assert.equal(api[name].state,'verification_unavailable');
