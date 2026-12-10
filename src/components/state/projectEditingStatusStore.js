@@ -28,6 +28,10 @@ function setHolder(projectId, role) {
   listeners.forEach((l) => l());
 }
 
+export function observeUnsharedOwnerStatus(projectId, status) {
+  if (status?.active === false) setHolder(projectId, status.holder_role === "owner" ? "owner" : null);
+}
+
 export function getProjectEditingHolder(projectId) {
   return holders.get(String(projectId)) ?? null;
 }

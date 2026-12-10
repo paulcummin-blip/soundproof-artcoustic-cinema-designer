@@ -553,6 +553,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (action === 'status' || action === 'designer_status') {
       if (duplicateGrants) return reply(409, { error: 'GRANT_CONFLICT' });
       return reply(200, { active: grant?.active === true,
+        ...(action === 'status' && grant?.active === false && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
+          ? { holder_role: 'owner' } : {}),
         ...(action === 'designer_status' ? { owner_session: pair.dynamic === true && sharedEditingEnabled === true } : {}) });
     }
 
@@ -652,6 +654,12 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         // A simultaneous first consent may have won. Resolve the stamped
         // pair afresh rather than treating a shared project as ordinary.
         if (grant.active) return reply(409, { error: 'GRANT_CHANGED' });
+      }
+      if (eligibleOwner && action === 'holder' && grant?.active === false &&
+          (grant.awaiting_selection === false || grant.holder?.ownerBeforeShare === true || pair.stored)) {
+        const held = grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now();
+        return reply(200, { holder_role: held ? 'owner' : null, editing_enabled: sharedEditingEnabled === true,
+          unresolved_save: !!grant.pending, active: false });
       }
       if (!grant || (grant.active !== true && !ownEntry && !continuingOwn) || duplicateGrants) return denied();
       if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
