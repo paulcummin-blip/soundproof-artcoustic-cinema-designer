@@ -10,6 +10,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
 import { newCorrelationId } from "@/components/state/correlationId";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { hasRateLimit } from "@/lib/rateLimitCoordination";
 
 const BASE_INTERVAL_MS = 25_000;
 const MAX_INTERVAL_MS = 120_000;
@@ -26,10 +27,6 @@ function setHolder(projectId, role) {
   holders = new Map(holders).set(id, role);
   version++;
   listeners.forEach((l) => l());
-}
-
-export function observeUnsharedOwnerStatus(projectId, status) {
-  if (status?.active === false) setHolder(projectId, ["owner","recipient"].includes(status.holder_role) ? status.holder_role : null);
 }
 
 export function getProjectEditingHolder(projectId) {
@@ -64,8 +61,8 @@ function fetchHolder(projectId, pending) {
       setHolder(id, role === "owner" || role === "recipient" ? role
         : res?.data?.unresolved_save ? "reconciling" : null);
       return true;
-    } catch {
-      // A failed refresh cannot establish that an observed designer has left.
+    } catch (error) {
+      if (!hasRateLimit(error) && pending === pendingHolders) setHolder(id, null);
       return false;
     }
   })().finally(() => pending.delete(id));

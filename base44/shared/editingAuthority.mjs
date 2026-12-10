@@ -30,10 +30,7 @@ export function editingAuthority({ compareAndSet, now = Date.now, leaseMs = 30_0
         saveId && grant.pending?.id === saveId) {
       return commit(grant, { pending: null, holder: grant.active ? grant.holder : null });
     }
-    // An eligible owner can occupy an unshared design. Consent remains
-    // independent; this option cannot admit a shared write or any recipient.
-    const ownerSession = dealer && request.ownerBeforeShare === true;
-    if (!grant.active && !(ownerSession && ['acquire', 'renew', 'release'].includes(action))) return { status: 'denied' };
+    if (!grant.active) return { status: 'denied' };
 
     if (action === 'acquire') {
       if (grant.pending) return { status: 'recovery_required' };
@@ -49,8 +46,7 @@ export function editingAuthority({ compareAndSet, now = Date.now, leaseMs = 30_0
       if (!session || !Number.isSafeInteger(nextFence)) return { status: 'denied' };
       return commit(grant, {
         fence: nextFence,
-        holder: { actor, session, fence: nextFence, expiresAt: now() + leaseMs,
-          ...(ownerSession ? { ownerBeforeShare: true } : {}) },
+        holder: { actor, session, fence: nextFence, expiresAt: now() + leaseMs },
       });
     }
     if (!owns(grant, actor, session, fence)) return { status: 'denied' };

@@ -225,7 +225,7 @@ export default function CrossoverRecommendation({
       commitInstances(nextInstances);
       write({crossover:nextCrossover,crossoverRecommendation:nextRecord});
       const queued=await onRecalculate({previousCacheKey});
-      if (queued?.action==="blocked") throw new Error("Settings changed, but recalculation could not start. Use Recalculate Bass Results.");
+      if (queued?.action==="blocked") throw new Error("Settings changed, but the assessment could not start. Use Retry Assessment.");
       const started=Date.now();
       let verified=false;
       while(Date.now()-started<120000){
@@ -426,7 +426,7 @@ export default function CrossoverRecommendation({
             {isRestoredPending
               ? "Previous settings restored. The recommendation below is available to apply again."
               : isWorking ? "The selected settings are being calculated and saved."
-              : receiptState.state === "verification-required" ? "Apply is no longer running. Recalculate Bass Results to verify the saved settings."
+              : receiptState.state === "verification-required" ? "Apply is no longer running. ADI verifies the saved settings with the next automatic assessment."
               : "A combined crossover and subwoofer integration improvement is available for approval."}
           </div>
         </div>

@@ -60,12 +60,12 @@ export const BASELINE_PARITY_REASON = Object.freeze({
 
 /** The designer-facing status, copy and action for each blocked parity state. */
 export const BASELINE_PARITY_COPY = Object.freeze({
-  MISSING_STATUS: "Bass calculation required",
-  MISSING_MESSAGE: "ADI needs the current bass calculation before it can optimise this design.",
+  MISSING_STATUS: "Bass assessment pending",
+  MISSING_MESSAGE: "ADI completes the bass assessment automatically before it optimises this design.",
   MISMATCH_STATUS: "Current result mismatch",
-  MISMATCH_MESSAGE: "The optimiser baseline does not match the published bass result. Recalculate bass performance before running ADI.",
+  MISMATCH_MESSAGE: "The optimiser baseline does not match the published bass result. ADI refreshes the assessment automatically; use Retry Assessment if it does not complete.",
   UNKNOWN_STATUS: "Baseline not recorded",
-  CTA: "Calculate Bass Performance",
+  CTA: "Retry Assessment",
 });
 
 /** A finite number, or null. Never coerces null/undefined/"" to 0. */

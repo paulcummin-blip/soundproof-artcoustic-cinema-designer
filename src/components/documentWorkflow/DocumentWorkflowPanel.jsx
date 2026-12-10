@@ -16,9 +16,11 @@
  *              Once Created, collapses to a compact status row with Open.
  *   Images    — a compact row with the actual image count and Manage / Upload.
  *
- * Each step shows one of: Ready to Create, Creating…, Created, Not Available,
- * Outdated, Failed. A document is Created only when its stored file exists
- * and can be accessed after reload.
+ * A step that has not been created shows no badge: its creation button is
+ * enabled only for a complete installed 5.1+ system with complete, current
+ * engineering evidence (useDocumentCreationReadiness), and is otherwise greyed
+ * out. Other steps show Creating…, Created, Outdated or Failed. A document is
+ * Created only when its stored file exists and can be accessed after reload.
  *
  * For legacy projects, the existing header buttons are used instead (this
  * panel is not rendered).
@@ -36,6 +38,7 @@ import { useDesignContextReview } from '@/components/adi/designContext/useDesign
 import { useAuth } from '@/lib/AuthContext';
 import { WORKFLOW_STATE, WORKFLOW_STEP, resolveStepDisplayLabel, NOT_AVAILABLE_LABEL } from './documentWorkflowStatus';
 import { useProjectImageCount } from './useProjectImageCount';
+import { useDocumentCreationReadiness } from './useDocumentCreationReadiness';
 import { useDocumentDownloadStatus } from './useDocumentDownloadStatus';
 import DocumentCard from './DocumentCard';
 
@@ -85,8 +88,12 @@ export default function DocumentWorkflowPanel({
   onRetryVerification = null,
   disabled = false,
   onOpenReport,
+  priceData = null,
 }) {
   const navigate = useNavigate();
+  // The one creation decision: installed 5.1+ system AND complete, current
+  // engineering evidence (the same authority the report page validates with).
+  const creation = useDocumentCreationReadiness({ projectId, versionId, priceData });
   const { technicalReport, speakerDesign, clientProposal, proposalAvailable, loading, verificationError } = workflowStatus;
   const { count: imageCount, loading: imageCountLoading } = useProjectImageCount(projectId);
 
@@ -185,6 +192,7 @@ export default function DocumentWorkflowPanel({
   };
 
   const handleTechnicalReportAct = async () => {
+    if (!creation.canCreate) return;
     // Run the Design Context review before navigating. The designer may
     // answer, skip, or cancel. Cancellation stops the action entirely so no
     // report is generated or stored without the designer's involvement.
@@ -204,7 +212,7 @@ export default function DocumentWorkflowPanel({
   };
 
   const handleSpeakerDesignAct = () => {
-    if (disabled || !projectId || !versionId) return;
+    if (disabled || !creation.canCreate || !projectId || !versionId) return;
     void ensureSpeakerDesignForVersion({
       projectId,
       versionId,
@@ -261,23 +269,35 @@ export default function DocumentWorkflowPanel({
       ? VERIFICATION_UNAVAILABLE_COPY
       : speakerDesign.reason;
 
-  const trLabel = resolveStepDisplayLabel(WORKFLOW_STEP.TECHNICAL_REPORT, trState);
-  const sdLabel = resolveStepDisplayLabel(WORKFLOW_STEP.SPEAKER_DESIGN, sdState);
-  const cpLabel = resolveStepDisplayLabel(WORKFLOW_STEP.CLIENT_PROPOSAL, cpState, proposalAvailable);
+  // A document that has not been created carries no status badge: the creation
+  // button itself shows whether creation is possible. Badges remain for issued,
+  // generating, outdated, failed or unverified documents.
+  const badgeLabel = (stepKey, state) =>
+    state === WORKFLOW_STATE.NOT_CREATED ? null : resolveStepDisplayLabel(stepKey, state, proposalAvailable);
+  const trLabel = badgeLabel(WORKFLOW_STEP.TECHNICAL_REPORT, trState);
+  const sdLabel = badgeLabel(WORKFLOW_STEP.SPEAKER_DESIGN, sdState);
+  const cpLabel = badgeLabel(WORKFLOW_STEP.CLIENT_PROPOSAL, cpState);
 
   const trIsVerificationUnavailable = trState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE;
   const sdIsVerificationUnavailable = sdState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE;
   const cpIsVerificationUnavailable = cpState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE;
 
-  const trCanAct = !disabled && (trIsVerificationUnavailable
-    ? !!onRetryVerification
-    : (trState === WORKFLOW_STATE.NOT_CREATED || trState === WORKFLOW_STATE.OUTDATED || trState === WORKFLOW_STATE.FAILED));
-  const sdCanAct = !disabled && (sdIsVerificationUnavailable
-    ? !!onRetryVerification
-    : (sdState === WORKFLOW_STATE.NOT_CREATED || sdState === WORKFLOW_STATE.OUTDATED || sdState === WORKFLOW_STATE.FAILED));
-  const cpCanAct = !disabled && (cpIsVerificationUnavailable
-    ? !!onRetryVerification
-    : proposalAvailable && (cpState === WORKFLOW_STATE.NOT_CREATED || cpState === WORKFLOW_STATE.OUTDATED || cpState === WORKFLOW_STATE.FAILED));
+  // canAct = the action button is shown. actDisabled = it is shown greyed out
+  // because the operation cannot proceed yet. Retry-verification never creates a
+  // document, so it is not held back by system completeness.
+  const isCreatable = (state) =>
+    state === WORKFLOW_STATE.NOT_CREATED || state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED;
+  const trCanAct = trIsVerificationUnavailable ? !!onRetryVerification : isCreatable(trState);
+  const sdCanAct = sdIsVerificationUnavailable ? !!onRetryVerification : isCreatable(sdState);
+  const cpCanAct = cpIsVerificationUnavailable ? !!onRetryVerification : isCreatable(cpState);
+  const trActDisabled = disabled || (!trIsVerificationUnavailable && !creation.canCreate);
+  const sdActDisabled = disabled || (!sdIsVerificationUnavailable && !creation.canCreate);
+  const cpActDisabled = disabled || (!cpIsVerificationUnavailable && !proposalAvailable);
+  // One short explanation, only while a creation button is held back by the design.
+  const creationHint = !creation.canCreate && !loading
+    && ((trCanAct && !trIsVerificationUnavailable) || (sdCanAct && !sdIsVerificationUnavailable))
+    ? creation.message
+    : null;
 
   const trActLabel = trIsVerificationUnavailable
     ? 'Retry verification'
@@ -294,15 +314,16 @@ export default function DocumentWorkflowPanel({
   const cpOnAct = cpIsVerificationUnavailable ? onRetryVerification : handleClientProposalAct;
 
   const cpIsCreated = cpState === WORKFLOW_STATE.READY;
-  const cpIsUnavailable = cpState === WORKFLOW_STATE.NOT_CREATED && !proposalAvailable;
-  const cpReason = cpIsUnavailable && missingPrerequisites.length > 0
-    ? `Available once the ${missingPrerequisites.join(' and ')} have been created.`
-    : null;
   const cpDisplayReason = cpIsVerificationUnavailable
     ? VERIFICATION_UNAVAILABLE_COPY
     : cpState === WORKFLOW_STATE.OUTDATED
       ? (clientProposal?.freshnessReason || null)
-      : cpReason;
+      : null;
+  // The existing proposal prerequisite, stated once the system itself is ready
+  // (before then the single design hint above already explains what is needed).
+  const cpHint = cpCanAct && !cpIsVerificationUnavailable && !proposalAvailable && creation.canCreate && missingPrerequisites.length > 0
+    ? `Available once the ${missingPrerequisites.join(' and ')} have been created.`
+    : null;
 
   return (
     <div className="space-y-2.5">
@@ -317,12 +338,13 @@ export default function DocumentWorkflowPanel({
           stateLabel={trLabel}
           reason={trDisplayReason}
           canAct={trCanAct}
+          actDisabled={trActDisabled}
           actLabel={trActLabel}
           onAct={trOnAct}
           onOpen={technicalReport.record ? () => openStoredPdf(technicalReport.record) : null}
           openLabel="Open"
-          onSecondary={trState === WORKFLOW_STATE.READY ? handleTechnicalReportAct : null}
-          secondaryLabel={trState === WORKFLOW_STATE.READY ? 'Create New' : null}
+          onSecondary={trState === WORKFLOW_STATE.READY && creation.canCreate ? handleTechnicalReportAct : null}
+          secondaryLabel={trState === WORKFLOW_STATE.READY && creation.canCreate ? 'Create New' : null}
           onDownload={onTrDownload}
           downloadState={trDownloadState}
           primary
@@ -337,6 +359,7 @@ export default function DocumentWorkflowPanel({
           stateLabel={sdLabel}
           reason={sdDisplayReason}
           canAct={sdCanAct}
+          actDisabled={sdActDisabled}
           actLabel={sdActLabel}
           onAct={sdOnAct}
           onOpen={speakerDesign.record ? () => openStoredPdf(speakerDesign.record) : null}
@@ -345,6 +368,10 @@ export default function DocumentWorkflowPanel({
           downloadState={sdDownloadState}
         />
       </div>
+
+      {creationHint && (
+        <p className="text-[11px] text-[#8B8378] leading-snug px-0.5" role="status">{creationHint}</p>
+      )}
 
       <DocumentCard
         verifying={loading}
@@ -355,6 +382,8 @@ export default function DocumentWorkflowPanel({
         stateLabel={cpLabel}
         reason={cpDisplayReason}
         canAct={cpCanAct}
+        actDisabled={cpActDisabled}
+        hint={cpHint}
         actLabel={cpActLabel}
         onAct={cpOnAct}
         onOpen={clientProposal.record ? () => openStoredPdf(clientProposal.record) : null}

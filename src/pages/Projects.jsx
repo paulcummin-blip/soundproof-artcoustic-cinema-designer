@@ -38,7 +38,7 @@ import {
   isGrantActive,
   setGrantActiveProject,
 } from "@/components/state/sharedProjectStore";
-import { useProjectEditingStatus, getProjectEditingHolder, observeUnsharedOwnerStatus } from "@/components/state/projectEditingStatusStore";
+import { useProjectEditingStatus, getProjectEditingHolder } from "@/components/state/projectEditingStatusStore";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
 import { newCorrelationId } from "@/components/state/correlationId";
 
@@ -213,7 +213,7 @@ export default function ProjectsPage() {
   // SHARE-02C: who is currently editing each pilot project this user can see.
   const editingStatusIds = [
     ...pilotProjectIdsForOwner(user).filter((id) => isGrantActive(id)),
-    ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id) && (isGrantActive(p.id) || getProjectEditingHolder(p.id))).map((p) => p.id),
+    ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id) && isGrantActive(p.id)).map((p) => p.id),
     ...(sharedProjects || []).map((s) => s.id).filter(Boolean),
   ];
   const editingStatusScope = user?.id ? JSON.stringify([user.id, user.account_id ?? null]) : null;
@@ -496,11 +496,7 @@ export default function ProjectsPage() {
     ])];
     ownerProjectIds.forEach(pid => {
       invokePilotRequest(base44, { action: "status", project_id: pid, correlation_id: newCorrelationId() }, { isCurrent: () => active })
-        .then((res) => {
-          if (!active) return;
-          setGrantActiveProject(pid, res?.data?.active === true);
-          observeUnsharedOwnerStatus(pid, res?.data);
-        })
+        .then((res) => { if (active) setGrantActiveProject(pid, res?.data?.active === true); })
         .catch(() => { if (active) setGrantActiveProject(pid, false); });
     });
     return () => { active = false; };

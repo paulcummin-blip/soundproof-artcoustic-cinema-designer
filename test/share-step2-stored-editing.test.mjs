@@ -208,9 +208,6 @@ assert.equal((await call(D2_S, { action: 'acquire', ...P, session: 'owner-3' }))
 // Re-share: a fresh lease and a fresh boundary, never the old authority.
 assert.deepEqual((await call(D2_S, { action: 'grant', ...P })).data, { active: true });
 r = await call(PAUL_S, { action: 'acquire', ...P, session: 'collab-4' });
-assert.equal(r.data.error, 'IN_USE', 're-sharing cannot overlap a still-displayed, revoked session');
-assert.equal((await call(PAUL_S, { action: 'release', ...P, session: 'collab-2', fence: live })).data.released, true);
-r = await call(PAUL_S, { action: 'acquire', ...P, session: 'collab-4' });
 assert.equal(r.data.acquired, true); assert.ok(r.data.fence > live);
 assert.equal(row('Project', 'pD2').controlled_save, true);
 assert.equal((await call(PAUL_S, { action: 'release', ...P, session: 'collab-4', fence: r.data.fence })).data.released, true);

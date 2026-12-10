@@ -12,7 +12,7 @@ const TS = '2026-12-04T10:00:00.000Z';
 
 let clock = 0;
 const match = (r, q) => Object.entries(q).every(([k, v]) =>
-  (v && typeof v === 'object' && '$exists' in v) ? Object.hasOwn(r,k) === v.$exists : (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v);
+  (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v);
 const table = (rows) => ({
   rows,
   filter: async (q = {}) => rows.filter((r) => match(r, q)).map((r) => ({ ...r })),

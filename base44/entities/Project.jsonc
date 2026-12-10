@@ -2,27 +2,6 @@
   "name": "Project",
   "type": "object",
   "properties": {
-    "designer_authority_id": {
-      "type": "string",
-      "description": "Service-owned reference to the existing project session and sharing record, selected once on first use.",
-      "rls": {
-        "create": {
-          "user_condition": {
-            "role": "__service_role_only__"
-          }
-        },
-        "update": {
-          "user_condition": {
-            "role": "__service_role_only__"
-          }
-        },
-        "write": {
-          "user_condition": {
-            "role": "__service_role_only__"
-          }
-        }
-      }
-    },
     "controlled_save": {
       "type": "boolean",
       "default": false,

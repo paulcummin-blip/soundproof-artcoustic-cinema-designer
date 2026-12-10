@@ -98,7 +98,8 @@ import AdiBeforeAfterResult from "./AdiBeforeAfterResult.jsx";
 import ReoptimiseCalibrationAction from "./ReoptimiseCalibrationAction.jsx";
 import { useAppliedCalibrationAuthority } from "../appliedCalibrationAuthority/appliedCalibrationAuthorityStore.js";
 import { OPTIMISER_LEVER } from "./optimiserPlanConstants.js";
-import { shouldShowCoordinatedAlternatives } from "./coordinatedPhysicalAlternativePresentation.js";
+import { shouldShowCoordinatedAlternatives, shouldShowSeatingAlternatives } from "./coordinatedPhysicalAlternativePresentation.js";
+import AdiSeatingAlternatives from "./AdiSeatingAlternatives.jsx";
 import { PLACEMENT_KIND } from "./placementRecommendationAuthority.js";
 import { ADI_ENGINEER_DETAILS_TITLE, buildAdiDesignerSummary } from "./adiDesignerSummary.js";
 import {
@@ -1232,6 +1233,9 @@ export default function AdiOptimisationJourney({
           after the designer changes seating, subwoofer positions, quantity or
           RSP authority. The card uses only candidate-owned saved evidence — no
           current live seating values are mixed in. */}
+      {!freshRunActive && !isRunning && shouldShowSeatingAlternatives(planView) && (
+        <AdiSeatingAlternatives alternatives={planView.seatingAlternatives} />
+      )}
       {!freshRunActive && !isRunning && shouldShowCoordinatedAlternatives(planView) && (
         <AdiCoordinatedPhysicalAlternatives
           coordinatedSummary={planView.coordinatedSummary}

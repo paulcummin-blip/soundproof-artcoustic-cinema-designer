@@ -14,7 +14,7 @@ const table = (rows, hooks = {}) => ({
   create: async (d) => { const r = { id: `new${rows.length + 1}`, created_date: `2026-12-04T10:00:0${rows.length}`, ...d }; rows.push(r); return { ...r }; },
   delete: async (id) => { rows.splice(rows.findIndex((r) => r.id === id), 1); },
   updateMany: async (q, u) => {
-    const hit = rows.filter((r) => Object.entries(q).every(([k, v]) => (v && typeof v === 'object' && '$exists' in v) ? Object.hasOwn(r,k) === v.$exists : (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v));
+    const hit = rows.filter((r) => Object.entries(q).every(([k, v]) => (v && typeof v === 'object' && '$ne' in v) ? r[k] !== v.$ne : r[k] === v));
     hit.forEach((r) => Object.assign(r, u.$set));
     return { updated: hit.length };
   },
@@ -111,6 +111,6 @@ r = await call({ id: PAUL, role: 'user', account_id: PAUL_ACC }, { action: 'save
 assert.equal(r.status, 403);
 
 // Ownership and Project Tokens untouched
-assert.equal(JSON.stringify(db.Project.rows.map(({designer_authority_id, ...data}) => data)), projectsBefore, 'projects (ownership) unchanged');
+assert.equal(JSON.stringify(db.Project.rows), projectsBefore, 'projects (ownership) unchanged');
 
 console.log('share02k-dealer-account-sharing: all assertions passed');

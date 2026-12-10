@@ -460,7 +460,7 @@ async function run() {
     const store = fs.readFileSync('src/components/state/projectEditingStatusStore.js', 'utf8');
     assert.match(store, /unresolved_save[\s\S]*"reconciling"/);
     const card = fs.readFileSync('src/components/projects/ProjectCardPrototype.jsx', 'utf8');
-    assert.match(card, /blocked=\{inUse \|\| reconciling\}/);
+    assert.match(card, /otherHolds = !!editingHolder && \(reconciling/);
     console.log('  TEST 14e PASSED: time alone cannot release; card stays unavailable');
   });
 

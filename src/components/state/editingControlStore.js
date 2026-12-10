@@ -31,7 +31,6 @@ let state = {
   fence: null,
   expiresAt: null,
   status: "idle",
-  ordinaryOwner: false,
   holderInfo: null,
   error: null,
   saveOutcomeUnverified: false,
@@ -51,7 +50,7 @@ export function subscribeEditingControl(listener) {
 export function clearEditingControl() {
   cancelRenewalRetry();
   clearTimeout(expiryTimer);
-  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", ordinaryOwner: false, holderInfo: null, error: null, saveOutcomeUnverified: false });
+  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", holderInfo: null, error: null, saveOutcomeUnverified: false });
 }
 
 function genSession() {
@@ -78,41 +77,32 @@ async function invokeWithUnavailableRetry(payload, isCurrent) {
 // beforeEditing: awaited after the server grants control and before status
 // becomes "editing". The designer uses it to load the latest saved design, so
 // a new editor never edits a design that predates the previous editor's save.
-export async function acquireEditingControl(projectId, { beforeEditing, ownerEntry = false } = {}) {
+export async function acquireEditingControl(projectId, { beforeEditing } = {}) {
   const session = genSession();
   clearTimeout(expiryTimer);
-  set({ projectId: String(projectId), session, status: "acquiring", ordinaryOwner: ownerEntry, fence: null, expiresAt: null, holderInfo: null, error: null, saveOutcomeUnverified: false });
+  set({ projectId: String(projectId), session, status: "acquiring", fence: null, expiresAt: null, holderInfo: null, error: null, saveOutcomeUnverified: false });
   try {
     // Non-mutating probe: never attempt to acquire for a project where the
     // server reports collaborative editing as disabled (separate server switch).
     const isCurrent = () => state.session === session;
-    // The fresh owner entry decision already verified editing is enabled.
-    if (!ownerEntry) {
-      const probe = await invokeWithUnavailableRetry(
-        { action: "holder", project_id: String(projectId), correlation_id: newCorrelationId() }, isCurrent,
-      ).catch(err => {
-        const status = err?.response?.status ?? err?.status;
-        if (status === 403 || status === 404) return null;
-        throw err;
-      });
-      if (!isCurrent()) return { acquired: false, superseded: true };
-      if (probe?.data?.editing_enabled !== true) {
-        set({ status: "idle", fence: null });
-        return { acquired: false, idle: true, editingDisabled: true };
-      }
+    const probe = await invokeWithUnavailableRetry(
+      { action: "holder", project_id: String(projectId), correlation_id: newCorrelationId() }, isCurrent,
+    ).catch(err => {
+      const status = err?.response?.status ?? err?.status;
+      if (status === 403 || status === 404) return null;
+      throw err;
+    });
+    if (!isCurrent()) return { acquired: false, superseded: true };
+    if (probe?.data?.editing_enabled !== true) {
+      set({ status: "idle", fence: null });
+      return { acquired: false, idle: true, editingDisabled: true };
     }
-    const request = {
+    const res = await invokeWithUnavailableRetry({
       action: "acquire",
-      ...(ownerEntry ? { owner_entry: true } : {}),
       project_id: String(projectId),
       session,
       correlation_id: newCorrelationId(),
-    };
-    const perform = () => invokeWithUnavailableRetry(request, isCurrent);
-    const res = await perform().catch(err => {
-      if (isCurrent() && (err?.response?.data ?? err?.data)?.error === "GRANT_CHANGED") return perform();
-      throw err;
-    }).catch((err) => {
+    }, isCurrent).catch((err) => {
       const data = err?.response?.data ?? err?.data;
       if (data?.error === "IN_USE" || data?.error === "RECOVERY_REQUIRED") return { data };
       throw err;
@@ -124,7 +114,7 @@ export async function acquireEditingControl(projectId, { beforeEditing, ownerEnt
         set({ status: "expired", fence: data.fence });
         return { acquired: false, expired: true };
       }
-      set({ status: "syncing", ordinaryOwner: data.ordinary_owner === true, fence: data.fence, expiresAt: data.expiresAt });
+      set({ status: "syncing", fence: data.fence, expiresAt: data.expiresAt });
       armExpiry(session, data.fence, data.expiresAt);
       if (beforeEditing) {
         try { await beforeEditing(); }

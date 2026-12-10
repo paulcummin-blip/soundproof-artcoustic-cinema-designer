@@ -42,9 +42,6 @@ import { saveDesignConditionally, saveSharedConditionally } from "@/components/s
  */
 export function getSaveMode(projectId, ecState = getEditingControlState()) {
   if (!projectId) return "direct";
-  if (ecState.projectId === String(projectId) && ecState.ordinaryOwner) {
-    return ecState.status === "editing" ? "direct" : "blocked";
-  }
   if (!isSharedEditingProject(projectId)) return "direct";
   if (ecState.status === "editing" && ecState.projectId === String(projectId)) return "server";
   // Any other state for this project (acquiring, syncing the latest design,

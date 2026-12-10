@@ -379,8 +379,6 @@ async function mountDiscovery(w, waitForDepartingEditingRelease = () => Promise.
     ...w.shared,
     waitForDepartingEditingRelease,
     useAuth: () => ({ user: React.useContext(identity) }),
-    useLocation: () => ({ key: "projects", pathname: "/Projects", search: "" }),
-    clearProjectRecordReads: () => {},
     useActiveProjectId: () => null,
     resetProjectEditingStatus: () => {},
     resetPilotRequests: () => {},
@@ -390,7 +388,6 @@ async function mountDiscovery(w, waitForDepartingEditingRelease = () => Promise.
   const provider = await import(toUrl(
     (await read('../src/components/state/ProjectHydrationProvider.jsx'))
       .replace('from "react"', `from "${hooksUrl}"`)
-      .replace('import { useLocation } from "react-router-dom";', 'const { useLocation } = globalThis.__r11Discovery;')
       .replace(/import\s+\{([^}]+)\}\s+from\s+"@[^"]+";/g, 'const {$1} = globalThis.__r11Discovery;'),
   ));
   const hook = await import(toUrl(
@@ -471,37 +468,6 @@ test('overlapping consumers share a request and an older identity response canno
   assert.equal(await older, undefined);
   assert.deepEqual(w.shared.getSharedListState().projects.map(({ name }) => name), ['P']);
   assert.equal(w.shared.getSharedListState().status, 'ok');
-});
-
-test('System Designer confirms acquisition and waits for the last queued save before handover', async () => {
-  const w = await world();
-  globalThis.__exclusive = { ...w.shared, ...w.edit, toast: () => assert.fail('unexpected save warning') };
-  const reactUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
-  const hook = await import(toUrl((await read('../src/components/roomdesigner/useEditingControl.js'))
-    .replace('from "react"', `from "${reactUrl}"`)
-    .replace(/import\s+\{([^}]+)\}\s+from\s+"@[^"]+";/g, 'const {$1} = globalThis.__exclusive;')));
-  let finishSave;
-  const lastSave = new Promise(resolve => { finishSave = resolve; });
-  const beforeRelease = () => lastSave;
-  const user = { id: PAIR.recipient.user, account_id: PAIR.recipient.account };
-  const renders = [];
-  function Designer() {
-    const state = hook.useEditingControl(PAIR.projectId, { designerUser: user, beforeRelease });
-    renders.push([state.designerEntry, state.status]);
-    return null;
-  }
-  let root;
-  await act(async () => { root = create(element(Designer)); });
-  assert.equal(renders[0][0], 'checking');
-  assert.deepEqual(renders.at(-1), ['controlled', 'editing']);
-  assert.ok(grantOf(w).holder);
-  await act(async () => root.unmount());
-  assert.equal(w.sent.filter(p => p.action === 'release').length, 0);
-  assert.ok(grantOf(w).holder);
-  finishSave(true);
-  await hook.waitForDepartingEditingRelease();
-  assert.equal(grantOf(w).holder, null);
-  delete globalThis.__exclusive;
 });
 
 test('the mounted editor stops its timer on release and an immediate reopen renews only its own fence', async () => {
@@ -780,19 +746,9 @@ test('opening the same shared card discards the retained hydration and loads the
       root = create(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
         versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: true }));
     });
-    const findOpen = () => root.root.findAllByType('button').find((button) => button.props.title === 'Open the current version');
-    assert.ok(findOpen());
-    for (const recipient of [true, false]) {
-      await act(async () => root.update(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
-        versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: recipient, blocked: true })));
-      assert.equal(findOpen().props.disabled, true);
-      assert.equal(root.root.findAllByType('button').every(button => button.props.disabled), true);
-      await act(async () => findOpen().props.onClick());
-      assert.equal(fixtures.href, undefined);
-    }
-    await act(async () => root.update(element(Dropdown, { projectId: PAIR.projectId, projectName: 'P',
-      versions: [oldVersion], activeVersionId: PAIR.versionId, readOnly: true, blocked: false })));
-    await act(async () => { findOpen().props.onClick(); });
+    const open = root.root.findAllByType('button').find((button) => button.props.title === 'Open the current version');
+    assert.ok(open);
+    await act(async () => { open.props.onClick(); });
     assert.match(fixtures.href, /shared=1/);
     assert.equal(state.getProjectHydration().design, 'pending');
     assert.equal(w.shared.getSharedProjectRecord(PAIR.projectId), null);

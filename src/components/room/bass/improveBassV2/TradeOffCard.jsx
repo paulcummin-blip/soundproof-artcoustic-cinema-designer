@@ -401,7 +401,7 @@ export default function TradeOffCard({
           <p className="text-[10px] leading-relaxed text-red-700">
             The bass recalculation did not produce a valid result for this calibration.
             The trade-off was not verified. The before evidence remains visible above.
-            Recalculate bass response and try again, or keep the recommended balance.
+            Use Retry Assessment to try again, or keep the recommended balance.
           </p>
           <p className="text-[10px] leading-relaxed text-red-700" data-verification-failed-reason={verification.reason}>
             Reason: {verification.reason}

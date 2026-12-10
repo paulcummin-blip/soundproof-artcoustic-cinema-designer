@@ -1,0 +1,694 @@
+{
+  "metadata": {
+    "fixture": "stage-b-engineering-validation",
+    "productionCodeModified": false,
+    "projectRecordsTouched": false,
+    "room": "Room B",
+    "quantity": 2,
+    "model": "SUB2-12",
+    "target": {
+      "p14TargetBasis": "minimum",
+      "p14TargetLevel": 2,
+      "p14TargetDb": 112,
+      "p18TargetBasis": "minimum"
+    },
+    "generatedAt": "2026-12-10T11:04:17.454Z"
+  },
+  "rp22Report": {
+    "objective": "P14 minimum Level 2 (112 dB), P18 basis minimum",
+    "original": {
+      "P14": {
+        "db": 117.406,
+        "level": 4,
+        "targetDb": 112,
+        "headroomDb": 5.406,
+        "objectiveLevel": 2,
+        "meetsObjective": true
+      },
+      "P18": {
+        "hz": 30.792,
+        "level": 2,
+        "basis": "minimum"
+      },
+      "P19_RSP": {
+        "db": 1.152,
+        "level": 4
+      },
+      "P20_worstSeatOverall": {
+        "seat": "secondary-centre",
+        "p20Db": 9.18,
+        "p20Level": 1
+      },
+      "P20_worstPrimary": {
+        "seat": "primary-left",
+        "p20Db": 7.08,
+        "p20Level": 1
+      },
+      "P20_worstSecondary": {
+        "seat": "secondary-centre",
+        "p20Db": 9.18,
+        "p20Level": 1
+      },
+      "seatsP20": "primary-left:7.08 primary-centre:0 primary-right:7.08 secondary-left:7.86 secondary-centre:9.18 secondary-right:7.86"
+    },
+    "final": {
+      "P14": {
+        "db": 117.406,
+        "level": 4,
+        "targetDb": 112,
+        "headroomDb": 5.406,
+        "objectiveLevel": 2,
+        "meetsObjective": true
+      },
+      "P18": {
+        "hz": 30.792,
+        "level": 2,
+        "basis": "minimum"
+      },
+      "P19_RSP": {
+        "db": 1.152,
+        "level": 4
+      },
+      "P20_worstSeatOverall": {
+        "seat": "secondary-centre",
+        "p20Db": 9.18,
+        "p20Level": 1
+      },
+      "P20_worstPrimary": {
+        "seat": "primary-left",
+        "p20Db": 7.08,
+        "p20Level": 1
+      },
+      "P20_worstSecondary": {
+        "seat": "secondary-centre",
+        "p20Db": 9.18,
+        "p20Level": 1
+      },
+      "seatsP20": "primary-left:7.08 primary-centre:0 primary-right:7.08 secondary-left:7.86 secondary-centre:9.18 secondary-right:7.86"
+    },
+    "finalVsOriginal": {
+      "P14": "unchanged (L4)",
+      "P18": "unchanged (L2)",
+      "P19": "unchanged (L4)",
+      "P20_worst": "unchanged (L1)",
+      "P20_primaryDb": "7.08 to 7.08",
+      "P20_secondaryDb": "9.18 to 9.18",
+      "P14HeadroomDeltaDb": 0
+    },
+    "objectiveMetOriginal": true,
+    "objectiveMetFinal": true,
+    "otherParameters": "No other RP22 parameter is recalculated by an electronic adjustment: speaker positions, seating, RSP, products and crossover are unchanged, so P1-P13 and P15-P17, P21 are unaffected by construction.",
+    "evaluatedCandidates": [
+      {
+        "id": "polarity-alone",
+        "evaluated": true,
+        "accepted": false,
+        "decision": "hold",
+        "reason": "trade-off-larger-than-the-improvement",
+        "safeOutput": true,
+        "protectedSeatSafe": true,
+        "settingsChanged": true,
+        "vsOriginal": {
+          "P14": "unchanged (L4)",
+          "P18": "unchanged (L2)",
+          "P19": "unchanged (L4)",
+          "P20_worst": "unchanged (L1)",
+          "P20_primaryDb": "7.08 to 7.8",
+          "P20_secondaryDb": "9.18 to 14.59",
+          "P14HeadroomDeltaDb": 0.083
+        },
+        "final": {
+          "P14": {
+            "db": 117.489,
+            "level": 4,
+            "targetDb": 112,
+            "headroomDb": 5.489,
+            "objectiveLevel": 2,
+            "meetsObjective": true
+          },
+          "P18": {
+            "hz": 30.792,
+            "level": 2,
+            "basis": "minimum"
+          },
+          "P19_RSP": {
+            "db": 1.037,
+            "level": 4
+          },
+          "P20_worstSeatOverall": {
+            "seat": "secondary-centre",
+            "p20Db": 14.59,
+            "p20Level": 1
+          },
+          "P20_worstPrimary": {
+            "seat": "primary-left",
+            "p20Db": 7.8,
+            "p20Level": 1
+          },
+          "P20_worstSecondary": {
+            "seat": "secondary-centre",
+            "p20Db": 14.59,
+            "p20Level": 1
+          },
+          "seatsP20": "primary-left:7.8 primary-centre:0 primary-right:7.8 secondary-left:13.75 secondary-centre:14.59 secondary-right:13.75"
+        }
+      },
+      {
+        "id": "polarity-delay",
+        "evaluated": true,
+        "accepted": false,
+        "decision": "hold",
+        "reason": "primary-seat-regressed",
+        "safeOutput": true,
+        "protectedSeatSafe": false,
+        "settingsChanged": true,
+        "vsOriginal": {
+          "P14": "unchanged (L4)",
+          "P18": "unchanged (L2)",
+          "P19": "unchanged (L4)",
+          "P20_worst": "unchanged (L1)",
+          "P20_primaryDb": "7.08 to 13.27",
+          "P20_secondaryDb": "9.18 to 11.12",
+          "P14HeadroomDeltaDb": -0.034
+        },
+        "final": {
+          "P14": {
+            "db": 117.372,
+            "level": 4,
+            "targetDb": 112,
+            "headroomDb": 5.372,
+            "objectiveLevel": 2,
+            "meetsObjective": true
+          },
+          "P18": {
+            "hz": 30.792,
+            "level": 2,
+            "basis": "minimum"
+          },
+          "P19_RSP": {
+            "db": 0.497,
+            "level": 4
+          },
+          "P20_worstSeatOverall": {
+            "seat": "primary-left",
+            "p20Db": 13.27,
+            "p20Level": 1
+          },
+          "P20_worstPrimary": {
+            "seat": "primary-left",
+            "p20Db": 13.27,
+            "p20Level": 1
+          },
+          "P20_worstSecondary": {
+            "seat": "secondary-left",
+            "p20Db": 11.12,
+            "p20Level": 1
+          },
+          "seatsP20": "primary-left:13.27 primary-centre:0 primary-right:13.27 secondary-left:11.12 secondary-centre:9.35 secondary-right:11.12"
+        }
+      },
+      {
+        "id": "polarity-trim",
+        "evaluated": true,
+        "accepted": false,
+        "decision": "hold",
+        "reason": "primary-seat-regressed",
+        "safeOutput": true,
+        "protectedSeatSafe": false,
+        "settingsChanged": true,
+        "vsOriginal": {
+          "P14": "unchanged (L4)",
+          "P18": "unchanged (L2)",
+          "P19": "unchanged (L4)",
+          "P20_worst": "unchanged (L1)",
+          "P20_primaryDb": "7.08 to 14.3",
+          "P20_secondaryDb": "9.18 to 10.7",
+          "P14HeadroomDeltaDb": 0.071
+        },
+        "final": {
+          "P14": {
+            "db": 117.477,
+            "level": 4,
+            "targetDb": 112,
+            "headroomDb": 5.477,
+            "objectiveLevel": 2,
+            "meetsObjective": true
+          },
+          "P18": {
+            "hz": 30.792,
+            "level": 2,
+            "basis": "minimum"
+          },
+          "P19_RSP": {
+            "db": 0.803,
+            "level": 4
+          },
+          "P20_worstSeatOverall": {
+            "seat": "primary-right",
+            "p20Db": 14.3,
+            "p20Level": 1
+          },
+          "P20_worstPrimary": {
+            "seat": "primary-right",
+            "p20Db": 14.3,
+            "p20Level": 1
+          },
+          "P20_worstSecondary": {
+            "seat": "secondary-left",
+            "p20Db": 10.7,
+            "p20Level": 1
+          },
+          "seatsP20": "primary-left:14.3 primary-centre:0 primary-right:14.3 secondary-left:10.7 secondary-centre:10.52 secondary-right:10.7"
+        }
+      },
+      {
+        "id": "allpass-proof",
+        "evaluated": true,
+        "accepted": false,
+        "decision": "hold",
+        "reason": "primary-seat-regressed",
+        "safeOutput": true,
+        "protectedSeatSafe": false,
+        "settingsChanged": true,
+        "vsOriginal": {
+          "P14": "unchanged (L4)",
+          "P18": "unchanged (L2)",
+          "P19": "unchanged (L4)",
+          "P20_worst": "unchanged (L1)",
+          "P20_primaryDb": "7.08 to 14.3",
+          "P20_secondaryDb": "9.18 to 10.7",
+          "P14HeadroomDeltaDb": 0.071
+        },
+        "final": {
+          "P14": {
+            "db": 117.477,
+            "level": 4,
+            "targetDb": 112,
+            "headroomDb": 5.477,
+            "objectiveLevel": 2,
+            "meetsObjective": true
+          },
+          "P18": {
+            "hz": 30.792,
+            "level": 2,
+            "basis": "minimum"
+          },
+          "P19_RSP": {
+            "db": 0.803,
+            "level": 4
+          },
+          "P20_worstSeatOverall": {
+            "seat": "primary-right",
+            "p20Db": 14.3,
+            "p20Level": 1
+          },
+          "P20_worstPrimary": {
+            "seat": "primary-right",
+            "p20Db": 14.3,
+            "p20Level": 1
+          },
+          "P20_worstSecondary": {
+            "seat": "secondary-left",
+            "p20Db": 10.7,
+            "p20Level": 1
+          },
+          "seatsP20": "primary-left:14.3 primary-centre:0 primary-right:14.3 secondary-left:10.7 secondary-centre:10.52 secondary-right:10.7"
+        }
+      }
+    ],
+    "originalTuning": [
+      {
+        "delayMs": 7.977,
+        "gainDb": 0,
+        "polarity": 0
+      },
+      {
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 0
+      }
+    ],
+    "finalTuning": [
+      {
+        "delayMs": 7.977,
+        "gainDb": 0,
+        "polarity": 0
+      },
+      {
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 0
+      }
+    ],
+    "retention": "Retained: no evaluated candidate was eligible (trade-off-larger-than-the-improvement x1, primary-seat-regressed x3).",
+    "timing": {
+      "basis": "Headless Node calculation only. Not browser, worker-thread or dealer-visible time.",
+      "placementSimulationMs": 518,
+      "baselineEvaluationMs": 322,
+      "candidateEvaluationMs": [
+        247,
+        207,
+        216,
+        190
+      ],
+      "allCandidatesMs": 860,
+      "totalScriptMs": 35189
+    }
+  },
+  "positionsFixed": [
+    [
+      2,
+      6.1625,
+      0.35
+    ],
+    [
+      2,
+      0.1375,
+      0.35
+    ]
+  ],
+  "timing": {
+    "placementSimulationMs": 518,
+    "baselineEvaluationMs": 322,
+    "candidateEvaluationMs": [
+      247,
+      207,
+      216,
+      190
+    ]
+  },
+  "baseline": {
+    "tuning": [
+      {
+        "delayMs": 7.977,
+        "gainDb": 0,
+        "polarity": 0
+      },
+      {
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 0
+      }
+    ],
+    "p19": 1.152,
+    "p19Level": 4,
+    "p20": 9.183,
+    "p20Level": 1,
+    "worstSeat": "secondary-centre",
+    "worstSeatPriority": "secondary",
+    "p14Db": 117.406,
+    "p14Level": 4,
+    "p18Hz": 30.792,
+    "seatsP20": "primary-left:7.08 primary-centre:0 primary-right:7.08 secondary-left:7.86 secondary-centre:9.18 secondary-right:7.86"
+  },
+  "baselineAsCandidate": {
+    "decision": "none",
+    "reason": "calibration-improvement-not-material",
+    "statement": "Not applied. The adjustment did not clear the 1 dB action threshold.",
+    "safeOutput": true,
+    "changedSettings": false,
+    "protectedSeatSafe": true,
+    "protectedSeatRegressions": [],
+    "eligible": false
+  },
+  "candidates": [
+    {
+      "id": "polarity-alone",
+      "tuning": [
+        {
+          "delayMs": 0,
+          "gainDb": 0,
+          "polarity": 0
+        },
+        {
+          "delayMs": 0,
+          "gainDb": 0,
+          "polarity": -1
+        }
+      ],
+      "ms": 247,
+      "p19": 1.037,
+      "p19Level": 4,
+      "p20": 14.588,
+      "p20Level": 1,
+      "worstSeat": "secondary-centre",
+      "worstSeatPriority": "secondary",
+      "p14Db": 117.489,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "seatsP20": "primary-left:7.8 primary-centre:0 primary-right:7.8 secondary-left:13.75 secondary-centre:14.59 secondary-right:13.75",
+      "decision": "hold",
+      "reason": "trade-off-larger-than-the-improvement",
+      "statement": "Not applied because the trade-off is larger than the improvement: P19 improves by 0.1 dB while P20 worsens by 5.4 dB (0.02:1 against the 3:1 rule).",
+      "safeOutput": true,
+      "changedSettings": true,
+      "protectedSeatSafe": true,
+      "protectedSeatRegressions": [],
+      "eligible": false
+    },
+    {
+      "id": "polarity-delay",
+      "tuning": [
+        {
+          "delayMs": 16.5,
+          "gainDb": 0,
+          "polarity": 0
+        },
+        {
+          "delayMs": 0,
+          "gainDb": 0,
+          "polarity": -1
+        }
+      ],
+      "ms": 207,
+      "p19": 0.497,
+      "p19Level": 4,
+      "p20": 13.269,
+      "p20Level": 1,
+      "worstSeat": "primary-left",
+      "worstSeatPriority": "primary",
+      "p14Db": 117.372,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "seatsP20": "primary-left:13.27 primary-centre:0 primary-right:13.27 secondary-left:11.12 secondary-centre:9.35 secondary-right:11.12",
+      "decision": "hold",
+      "reason": "primary-seat-regressed",
+      "statement": "The practical candidate regresses P20 at primary-left by 6.2 dB. This is a trade-off, so it has not been applied — your approval is required.",
+      "safeOutput": true,
+      "changedSettings": true,
+      "protectedSeatSafe": false,
+      "protectedSeatRegressions": [
+        {
+          "seatId": "primary-left",
+          "parameter": "P20",
+          "kind": "same-level-raw-regression",
+          "currentLevel": 1,
+          "candidateLevel": 1,
+          "rawDeltaDb": 6.2,
+          "thresholdDb": 1
+        },
+        {
+          "seatId": "primary-right",
+          "parameter": "P20",
+          "kind": "same-level-raw-regression",
+          "currentLevel": 1,
+          "candidateLevel": 1,
+          "rawDeltaDb": 6.2,
+          "thresholdDb": 1
+        }
+      ],
+      "eligible": false
+    },
+    {
+      "id": "polarity-trim",
+      "tuning": [
+        {
+          "delayMs": 10,
+          "gainDb": -6,
+          "polarity": 0
+        },
+        {
+          "delayMs": 0,
+          "gainDb": 0,
+          "polarity": 0
+        }
+      ],
+      "ms": 216,
+      "p19": 0.803,
+      "p19Level": 4,
+      "p20": 14.303,
+      "p20Level": 1,
+      "worstSeat": "primary-right",
+      "worstSeatPriority": "primary",
+      "p14Db": 117.477,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "seatsP20": "primary-left:14.3 primary-centre:0 primary-right:14.3 secondary-left:10.7 secondary-centre:10.52 secondary-right:10.7",
+      "decision": "hold",
+      "reason": "primary-seat-regressed",
+      "statement": "The practical candidate regresses P20 at primary-left by 7.2 dB. This is a trade-off, so it has not been applied — your approval is required.",
+      "safeOutput": true,
+      "changedSettings": true,
+      "protectedSeatSafe": false,
+      "protectedSeatRegressions": [
+        {
+          "seatId": "primary-left",
+          "parameter": "P20",
+          "kind": "same-level-raw-regression",
+          "currentLevel": 1,
+          "candidateLevel": 1,
+          "rawDeltaDb": 7.2,
+          "thresholdDb": 1
+        },
+        {
+          "seatId": "primary-right",
+          "parameter": "P20",
+          "kind": "same-level-raw-regression",
+          "currentLevel": 1,
+          "candidateLevel": 1,
+          "rawDeltaDb": 7.2,
+          "thresholdDb": 1
+        }
+      ],
+      "eligible": false
+    },
+    {
+      "id": "allpass-proof",
+      "tuning": [
+        {
+          "delayMs": 10,
+          "gainDb": -6,
+          "polarity": 0
+        },
+        {
+          "delayMs": 0,
+          "gainDb": 0,
+          "polarity": 0
+        }
+      ],
+      "ms": 190,
+      "p19": 0.803,
+      "p19Level": 4,
+      "p20": 14.303,
+      "p20Level": 1,
+      "worstSeat": "primary-right",
+      "worstSeatPriority": "primary",
+      "p14Db": 117.477,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "seatsP20": "primary-left:14.3 primary-centre:0 primary-right:14.3 secondary-left:10.7 secondary-centre:10.52 secondary-right:10.7",
+      "decision": "hold",
+      "reason": "primary-seat-regressed",
+      "statement": "The practical candidate regresses P20 at primary-left by 7.2 dB. This is a trade-off, so it has not been applied — your approval is required.",
+      "safeOutput": true,
+      "changedSettings": true,
+      "protectedSeatSafe": false,
+      "protectedSeatRegressions": [
+        {
+          "seatId": "primary-left",
+          "parameter": "P20",
+          "kind": "same-level-raw-regression",
+          "currentLevel": 1,
+          "candidateLevel": 1,
+          "rawDeltaDb": 7.2,
+          "thresholdDb": 1
+        },
+        {
+          "seatId": "primary-right",
+          "parameter": "P20",
+          "kind": "same-level-raw-regression",
+          "currentLevel": 1,
+          "candidateLevel": 1,
+          "rawDeltaDb": 7.2,
+          "thresholdDb": 1
+        }
+      ],
+      "eligible": false
+    }
+  ],
+  "chosen": null,
+  "retention": "Stage 2 prediction retained (no eligible candidate)",
+  "deliveredResolution": [
+    {
+      "scenario": "delay 0.5 ms, gain 0.5 dB",
+      "tuning": "8ms/0dB 0ms/0dB",
+      "p19": 1.151,
+      "p19Level": 4,
+      "p20": 9.177,
+      "p20Level": 1,
+      "worstSeat": "secondary-centre",
+      "p14Db": 117.402,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "dP19": -0.001,
+      "dP20": -0.006,
+      "dP14": -0.004,
+      "ms": 201
+    },
+    {
+      "scenario": "delay 0.1 ms, gain 0.5 dB (product UI step)",
+      "tuning": "8ms/0dB 0ms/0dB",
+      "p19": 1.151,
+      "p19Level": 4,
+      "p20": 9.177,
+      "p20Level": 1,
+      "worstSeat": "secondary-centre",
+      "p14Db": 117.402,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "dP19": -0.001,
+      "dP20": -0.006,
+      "dP14": -0.004,
+      "ms": 193
+    },
+    {
+      "scenario": "delay 1 ms, gain 1 dB (coarse)",
+      "tuning": "8ms/0dB 0ms/0dB",
+      "p19": 1.151,
+      "p19Level": 4,
+      "p20": 9.177,
+      "p20Level": 1,
+      "worstSeat": "secondary-centre",
+      "p14Db": 117.402,
+      "p14Level": 4,
+      "p18Hz": 30.792,
+      "dP19": -0.001,
+      "dP20": -0.006,
+      "dP14": -0.004,
+      "ms": 189
+    }
+  ],
+  "eqResolution": [
+    {
+      "scenario": "published filters (reference reassessment)",
+      "p19": 1.4047863129856637,
+      "p19Level": 4,
+      "p20": 9.182664682537407,
+      "p20Level": 1,
+      "p20Seat": "secondary-centre",
+      "filters": 0,
+      "reproducesAuthorityP19": 0.253,
+      "reproducesAuthorityP20": 0
+    },
+    {
+      "scenario": "EQ 1 Hz / 0.5 dB / Q 0.1",
+      "p19": 1.4047863129856637,
+      "p19Level": 4,
+      "p20": 9.182664682537407,
+      "p20Level": 1,
+      "p20Seat": "secondary-centre",
+      "dP19": 0,
+      "dP20": 0
+    },
+    {
+      "scenario": "EQ 1 Hz / 1 dB / Q 0.5 (coarse)",
+      "p19": 1.4047863129856637,
+      "p19Level": 4,
+      "p20": 9.182664682537407,
+      "p20Level": 1,
+      "p20Seat": "secondary-centre",
+      "dP19": 0,
+      "dP20": 0
+    }
+  ]
+}
