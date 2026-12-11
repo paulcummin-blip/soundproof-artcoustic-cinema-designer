@@ -25,6 +25,15 @@ const STATUS_COPY = {
   [STATUS.ERROR]: "The evaluation could not complete.",
 };
 
+const REASON_COPY = {
+  "stage1-refinements-pending": "Stage 1 refinements for this design are not complete yet.",
+  "stage1-refinements-not-retained": "Stage 1 refinements are not retained for a restored design; this is produced when Stage 1 next recalculates.",
+  "design-changed": "The design changed; recommendation pending.",
+  restarting: "Restarting after a design change.",
+  "no-primary-seat": "At least one occupied Primary seat is required.",
+  "mixed-subwoofer-models": "Installed subwoofers are not one model.",
+};
+
 function wallText(arrangement) {
   const wall = (rear) => arrangement.filter((s) => (s.yNorm >= 0.5) === rear).map((s) => pct(s.xNorm)).sort((a, b) => parseFloat(a) - parseFloat(b)).join(" / ");
   return [`Front ${wall(false) || "none"}`, `Rear ${wall(true) || "none"}`].join("  ·  ");
@@ -45,7 +54,7 @@ export default function PrimaryLedEngineeringPanel({ recKey }) {
       {!result && (
         <div className="mt-1.5">
           {STATUS_COPY[state.status] || "Unavailable."}{state.status === STATUS.RUNNING ? progress : ""}
-          {state.reason && state.status !== STATUS.RUNNING ? <span className="text-[#8B8378]"> ({state.reason})</span> : null}
+          {state.reason && state.status !== STATUS.RUNNING ? <span className="text-[#8B8378]"> {REASON_COPY[state.reason] || `(${state.reason})`}</span> : null}
         </div>
       )}
       {result && (

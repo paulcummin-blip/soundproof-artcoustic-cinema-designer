@@ -81,6 +81,8 @@ export function usePrimaryLedRecommendation({
     if (!enabled || !identity || interacting) return undefined;
     const current = getPrimaryLed(recKey);
     if (current.identity === identity && current.status === STATUS.COMPLETE) return undefined;
+    // A verdict computed for a different design is never left standing as current.
+    if (current.status === STATUS.COMPLETE) publishPrimaryLed(recKey, { status: STATUS.WAITING, reason: "design-changed" });
 
     let cancelled = false;
     let pool = null;

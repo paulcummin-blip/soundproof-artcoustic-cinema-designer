@@ -47,6 +47,7 @@ import { useCheckpointedCommits } from "@/components/room/bass/bda/bdaCheckpoint
 import { useEffectiveBassLifecycleState } from "@/components/room/bass/bda/useEffectiveBassLifecycle";
 import { createApplyRecalcSettleState, resolveApplyRecalcSettle } from "@/components/room/bass/bda/applyRecalcSettleAuthority";
 import SubwooferPanel from "@/components/room/SubwooferPanel";
+import PrimaryLedEngineeringPanel from "@/components/room/bass/primaryLed/PrimaryLedEngineeringPanel";
 
 const BassResponse = React.lazy(() =>
   import("@/components/room/BassResponse").then((m) => ({ default: m.default ?? m.BassResponse }))
@@ -352,6 +353,10 @@ export default function BassDesignAssistant({
         onApplied={handleEvaluatedApplied}
       />
       </fieldset>
+
+      {/* Commissioned (Primary-led) recommendation: Engineering Mode validation
+          view only. Read-only; renders nothing for dealers. */}
+      <PrimaryLedEngineeringPanel recKey={recKey} />
 
       {/* ── Subwoofer Selection — front/rear model, quantity, mounting height,
           orientation and screen-position controls, permanently visible beneath
