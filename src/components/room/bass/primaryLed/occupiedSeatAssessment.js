@@ -108,7 +108,7 @@ function unassessable(reason) {
  * @param {Array<{id:string, priority:string}>} p.seats frozen occupied seats
  * @returns {object} { eligible:false, reason } or the assessment
  */
-export function assessOccupiedSeats({ confirmation, seats }) {
+export function assessOccupiedSeats({ confirmation, seats, includeCurves = false }) {
   const conf = confirmation;
   if (!conf) return unassessable("confirmation-unavailable");
   if (conf.physicalRejection || conf.terminal === true) return unassessable("physical-rejection");
@@ -197,19 +197,24 @@ export function assessOccupiedSeats({ confirmation, seats }) {
   const secondary = groupStatistics(seatItems.filter((seat) => seat.group !== PRIMARY), bandFrequencies, bandCurves("secondary"));
   const outsideCount = seatItems.filter((seat) => seat.outside).length;
 
+  // Curves are transported only when asked for (the winning row's display
+  // evidence); the decision itself never needs them after the statistics above.
+  const seatsOut = seatItems.map((seat) => {
+    const { thirdCurve, ...scalars } = seat;
+    return includeCurves ? { ...scalars, thirdBandCurve: keep.map((k) => thirdCurve[k]) } : scalars;
+  });
   return {
     eligible: true,
     anchorDb,
     assessmentStartHz: lo,
     assessmentEndHz: hi,
-    seats: seatItems,
+    seats: seatsOut,
     primary,
     secondary,
     outsideCount,
     worstDb: Math.max(primary.worstDb, secondary.worstDb),
     levels: { p14: levels[0], p18: levels[1], p19: levels[2], p20: levels[3] },
-    bandFrequenciesHz: bandFrequencies,
-    targetBandDb: keep.map((k) => target[k]),
+    ...(includeCurves ? { bandFrequenciesHz: bandFrequencies, targetBandDb: keep.map((k) => target[k]) } : {}),
   };
 }
 
