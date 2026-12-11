@@ -109,11 +109,7 @@ function interpolateCrossing(lowPoint, highPoint, threshold) {
  * @returns {Array} depressions centred inside the 20–80 Hz screening band:
  *   [{ centreHz, depthDb, bandwidthHz, bandwidthFractionOctave, isSevere }]
  */
-export function detectFrequencyDefinedDepressions(curve, rule = STAGE1_NULL_RULE, band = null) {
-  // Optional reporting band (presentation callers widen it); default is the
-  // 20–80 Hz screening band, so screening behaviour is unchanged.
-  const bandMinHz = Number.isFinite(band?.minHz) ? band.minHz : STAGE1_SCREENING_FREQ_MIN_HZ;
-  const bandMaxHz = Number.isFinite(band?.maxHz) ? band.maxHz : STAGE1_SCREENING_FREQ_MAX_HZ;
+export function detectFrequencyDefinedDepressions(curve, rule = STAGE1_NULL_RULE) {
   const points = (Array.isArray(curve) ? curve : [])
     .filter((p) => Number.isFinite(p?.frequency) && p?.frequency > 0 && Number.isFinite(p?.spl))
     .slice()
@@ -159,12 +155,10 @@ export function detectFrequencyDefinedDepressions(curve, rule = STAGE1_NULL_RULE
     const deepest = group.reduce((best, item) => (item.depthDb > best.depthDb ? item : best));
     const centreHz = deepest.frequency;
     // Only report depressions centred inside the 20–80 Hz screening band.
-    if (centreHz < bandMinHz || centreHz > bandMaxHz) continue;
+    if (centreHz < STAGE1_SCREENING_FREQ_MIN_HZ || centreHz > STAGE1_SCREENING_FREQ_MAX_HZ) continue;
 
     depressions.push({
       centreHz,
-      startHz,
-      endHz,
       depthDb: deepest.depthDb,
       bandwidthHz,
       bandwidthFractionOctave,

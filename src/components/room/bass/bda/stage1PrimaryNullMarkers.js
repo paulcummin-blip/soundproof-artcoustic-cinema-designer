@@ -1,42 +1,87 @@
 // stage1PrimaryNullMarkers.js
 // ---------------------------------------------------------------------------
-// PRESENTATION ONLY. Identifies significant, broad cancellations in the
-// PRIMARY seating response for the dashed markers on the Stage 1 graph.
+// PRESENTATION ONLY. Highlights significant, broad cancellations in the PRIMARY
+// seating response for the dashed markers on the Stage 1 graph: the kind an
+// experienced cinema designer would consider problematic.
 //
-// It reuses the existing fractional-octave detector (same smoothing, same
-// reference shoulders = depth measured against the surrounding response) and
-// only changes the presentation thresholds:
+// Artcoustic diagnostic thresholds (NOT RP22 criteria):
 //   deep cancellation   >= 10 dB
 //   severe cancellation >= 15 dB
-//   minimum bandwidth   10 Hz, measured as the width of the region that is
-//                       depressed by at least the deep threshold (10 dB), with
-//                       interpolated edge crossings. Narrow cancellations are
-//                       ignored however deep.
-// These are Artcoustic diagnostic indicators, NOT RP22 criteria. Nothing here
-// feeds ranking, qualification, RP22 grading or the acoustic engine, and the
-// curves it reads are never altered.
+//   minimum bandwidth   10 Hz
 //
-// Assessed: the Primary average and each individual Primary seat, across the
-// whole supplied (displayed) range. Overlapping regions merge into one marker.
-// Secondary seats are never assessed.
+// One consistent definition:
+//   * Depth is measured against the SURROUNDING response: the median of the
+//     (lightly smoothed) response within +/- 1 octave. A median is not pulled
+//     down by the cancellation itself, so broad low-frequency nulls are
+//     measured at their true depth.
+//   * The depressed region is the contiguous span where depth >= 10 dB, with
+//     interpolated edge crossings. Its width in Hz is the cancellation
+//     bandwidth. Narrower than 10 Hz is ignored however deep.
+//
+// Assessed across the whole supplied (displayed) range: the Primary average and
+// every individual Primary seat. Overlapping regions merge into one marker.
+// Secondary seats are never assessed. The curves are read, never altered; no
+// ranking, qualification, RP22 grading or engine code is involved.
 // ---------------------------------------------------------------------------
 
-import { STAGE1_NULL_RULE } from "@/components/room/bass/stage1/stage1Constants";
-import { detectFrequencyDefinedDepressions } from "@/components/room/bass/stage1/stage1NullDetector";
-
+export const PRIMARY_NULL_DEEP_DB = 10;
+export const PRIMARY_NULL_SEVERE_DB = 15;
 export const PRIMARY_NULL_MIN_BANDWIDTH_HZ = 10;
+// Light smoothing (about three points at 32 per octave) only removes
+// single-sample irregularities; the 10 Hz width rule does the real work.
+const SMOOTHING_HALF_OCTAVE = 1 / 24;
+const REFERENCE_HALF_OCTAVE = 1;
 
-export const PRIMARY_NULL_PRESENTATION_RULE = Object.freeze({
-  ...STAGE1_NULL_RULE,
-  broadDepthDb: 10,
-  severeDepthDb: 15,
-  // The detector's octave-fraction gate is off: the width rule here is absolute (Hz).
-  minBandwidthFractionOctave: 0,
-});
+const median = (values) => {
+  const v = values.slice().sort((a, b) => a - b);
+  const n = v.length;
+  return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+};
 
-const detect = (curve, band) =>
-  detectFrequencyDefinedDepressions(curve, PRIMARY_NULL_PRESENTATION_RULE, band)
-    .filter((d) => d.bandwidthHz >= PRIMARY_NULL_MIN_BANDWIDTH_HZ);
+function inWindow(points, centreHz, halfOctave, pick) {
+  const lo = centreHz / 2 ** halfOctave;
+  const hi = centreHz * 2 ** halfOctave;
+  const out = [];
+  for (const p of points) if (p.frequency >= lo && p.frequency <= hi) out.push(pick(p));
+  return out;
+}
+
+/** Cancellations in one curve: [{ centreHz, startHz, endHz, widthHz, depthDb }]. */
+export function detectBroadCancellations(curve) {
+  const points = (Array.isArray(curve) ? curve : [])
+    .filter((p) => Number.isFinite(p?.frequency) && p.frequency > 0 && Number.isFinite(p?.spl))
+    .slice().sort((a, b) => a.frequency - b.frequency);
+  if (points.length < 3) return [];
+
+  const smooth = points.map((p) => {
+    const vals = inWindow(points, p.frequency, SMOOTHING_HALF_OCTAVE, (q) => q.spl);
+    return { frequency: p.frequency, spl: vals.reduce((s, v) => s + v, 0) / vals.length };
+  });
+  const depths = smooth.map((p) => ({
+    frequency: p.frequency,
+    depthDb: Math.max(0, median(inWindow(smooth, p.frequency, REFERENCE_HALF_OCTAVE, (q) => q.spl)) - p.spl),
+  }));
+
+  const crossing = (a, b) => (a.depthDb === b.depthDb ? a.frequency
+    : a.frequency + ((PRIMARY_NULL_DEEP_DB - a.depthDb) / (b.depthDb - a.depthDb)) * (b.frequency - a.frequency));
+
+  const out = [];
+  let i = 0;
+  while (i < depths.length) {
+    if (depths[i].depthDb < PRIMARY_NULL_DEEP_DB) { i += 1; continue; }
+    let j = i;
+    while (j + 1 < depths.length && depths[j + 1].depthDb >= PRIMARY_NULL_DEEP_DB) j += 1;
+    const startHz = i > 0 ? crossing(depths[i - 1], depths[i]) : depths[i].frequency;
+    const endHz = j < depths.length - 1 ? crossing(depths[j], depths[j + 1]) : depths[j].frequency;
+    const deepest = depths.slice(i, j + 1).reduce((b, p) => (p.depthDb > b.depthDb ? p : b));
+    const widthHz = endHz - startHz;
+    if (widthHz >= PRIMARY_NULL_MIN_BANDWIDTH_HZ) {
+      out.push({ centreHz: deepest.frequency, startHz, endHz, widthHz, depthDb: deepest.depthDb });
+    }
+    i = j + 1;
+  }
+  return out;
+}
 
 /**
  * @param {object} preview — { primaryAverage, seats: [{ seatId, priority, curve }] }
@@ -46,18 +91,11 @@ const detect = (curve, band) =>
  *   are. "seat" = a problem confined to individual Primary seat(s).
  */
 export function buildPrimaryNullMarkers(preview) {
-  const average = (preview?.primaryAverage || []).filter((p) => Number.isFinite(p?.spl));
   const primarySeats = (preview?.seats || []).filter((s) => s?.priority === "primary");
-  const allFreqs = [...average, ...primarySeats.flatMap((s) => s.curve || [])]
-    .map((p) => p?.frequency).filter(Number.isFinite);
-  if (!allFreqs.length) return [];
-  // The whole supplied range is assessed (it is the displayed range).
-  const band = { minHz: Math.min(...allFreqs), maxHz: Math.max(...allFreqs) };
-
   const events = [];
-  detect(average, band).forEach((d) => events.push({ ...d, scope: "group", seatId: null }));
+  detectBroadCancellations(preview?.primaryAverage).forEach((d) => events.push({ ...d, scope: "group", seatId: null }));
   primarySeats.forEach((seat) => {
-    detect(seat.curve, band).forEach((d) => events.push({ ...d, scope: "seat", seatId: seat.seatId }));
+    detectBroadCancellations(seat.curve).forEach((d) => events.push({ ...d, scope: "seat", seatId: seat.seatId }));
   });
   if (!events.length) return [];
 
@@ -70,7 +108,7 @@ export function buildPrimaryNullMarkers(preview) {
       last.events.push(e);
       last.endHz = Math.max(last.endHz, e.endHz);
     } else {
-      clusters.push({ startHz: e.startHz, endHz: e.endHz, events: [e] });
+      clusters.push({ endHz: e.endHz, events: [e] });
     }
   }
 
@@ -85,11 +123,11 @@ export function buildPrimaryNullMarkers(preview) {
     return {
       hz: lead.centreHz,
       depthDb: lead.depthDb,
-      severe: lead.depthDb >= PRIMARY_NULL_PRESENTATION_RULE.severeDepthDb,
+      severe: lead.depthDb >= PRIMARY_NULL_SEVERE_DB,
       scope: widespread ? "group" : "seat",
       seatCount,
       primaryTotal,
-      widthHz: lead.bandwidthHz,
+      widthHz: lead.widthHz,
     };
   }).sort((a, b) => a.hz - b.hz);
 }
