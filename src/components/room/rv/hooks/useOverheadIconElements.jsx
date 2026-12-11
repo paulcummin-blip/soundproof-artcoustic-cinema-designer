@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { SpeakerIcon } from "@/components/room/rv/RenderPrimitives";
 import { hasPos } from "@/components/room/rv/RenderPrimitives";
 import { isAssignedModel } from "@/components/room/utils/speakerAssignmentAuthority";
+import { usePlacementWarnings } from "@/components/room/placementZone/usePlacementWarnings";
+import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 
 function rvIsOverheadRole(role) {
   const r = String(role || '').toUpperCase();
@@ -35,6 +37,8 @@ export function useOverheadIconElements({
   handleIconLeave,
   handleIconClick,
 }) {
+  // Same per-speaker P11 placement verdict the bed speakers read.
+  const warnedSpeakerIds = usePlacementWarnings();
   return useMemo(() => {
     if (!placedSpeakers || !placedSpeakers.length) return null;
 
@@ -121,12 +125,14 @@ export function useOverheadIconElements({
               onIconMove={handleIconMove}
               onIconLeave={handleIconLeave}
               onIconClick={handleIconClick}
+              placementWarning={warnedSpeakerIds.has(spk.id || getCanonicalRole(spk.role))}
             />
           );
         })}
       </g>
     );
   }, [
+    warnedSpeakerIds,
     placedSpeakers,
     toPx,
     scale,
