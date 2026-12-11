@@ -33,7 +33,6 @@ import { runBoundedConfirmations } from "../improveBassV2/runBoundedConfirmation
 import { isWallReferencePoint, COORDINATE_SPACE } from "../stage2/installableWallCentreAuthority";
 import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
-import { compactRefinedCandidates } from "./stage1RefinedRetention";
 
 const round = (v, d = 3) => Number(Number(v || 0).toFixed(d));
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -481,15 +480,7 @@ export async function runStage1SearchForQuantity({
   // assessed) practical candidate rather than the top screening rank.
   const target = qualified.target || qualified.bestAvailable || practical[0] || refinementPool.find(isFrontRearArrangement);
   const retained = finalists.some(f => f.id === target?.id);
-  // Primary-led commissioning input: the completed, verified front/rear 32 PPO
-  // refinements in their existing practical rank order, BEFORE the five-finalist
-  // diversity cut. Compact identity, ordered wall references and the existing
-  // provisional qualification fields only; no curves. Memory-only: it is stripped
-  // from persisted Stage 1 records. Read by the commissioned recommendation,
-  // which filters it to the installed inventory.
-  const refinedCandidates = compactRefinedCandidates(practical);
   return {
-    refinedCandidates,
     recommendationStatus: qualified.status,
     qualificationSummary: { ...qualified.counts, criteriaVersion: QUALIFICATION_CRITERIA_VERSION },
     recommendationId: target?.id ?? null,

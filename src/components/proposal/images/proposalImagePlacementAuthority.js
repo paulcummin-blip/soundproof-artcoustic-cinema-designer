@@ -665,9 +665,6 @@ export function makePlacement({ source, role, sectionId, pagePosition, order, co
     source_file_url: source?.file_url || null,
     // Carried so a page can caption its image without a second lookup.
     source_caption: source?.caption || null,
-    // True for approved Artcoustic imagery, which is captioned as such and is
-    // never presented as the client's own cinema.
-    is_artcoustic_fallback: source?.is_artcoustic_fallback === true,
     editorial_role: role,
     crop_orientation: cropOrientationForRole(role),
     focal_point: assetFocalPoint(source),

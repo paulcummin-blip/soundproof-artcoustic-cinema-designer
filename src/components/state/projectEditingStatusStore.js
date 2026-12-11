@@ -57,8 +57,19 @@ function fetchHolder(projectId, pending) {
   if (pending.has(id)) return pending.get(id);
   const request = (async () => {
     try {
-      const res = await invokePilotRequest(base44, { action: "holder", project_id: id, correlation_id: newCorrelationId() }, { background: true });
+      const readHolder = () => invokePilotRequest(base44, { action: "holder", project_id: id, correlation_id: newCorrelationId() }, { background: true });
+      let res = await readHolder();
       if (!res || pending !== pendingHolders) return false;
+      if (res.data?.unresolved_save && res.data.verify_cache_operation) {
+        setHolder(id, "reconciling");
+        const checked = await invokePilotRequest(base44, { action: "recover", project_id: id,
+          save_id: res.data.verify_cache_operation, correlation_id: newCorrelationId() }, { background: true });
+        if (!checked || pending !== pendingHolders) return false;
+        // Another participant may already hold a new fence. Refresh the
+        // ordinary status before enabling Open.
+        res = await readHolder();
+        if (!res || pending !== pendingHolders) return false;
+      }
       setAvailable(id, res?.data?.editing_enabled === true);
       const role = res?.data?.holder_role;
       setHolder(id, role === "owner" || role === "recipient" ? role

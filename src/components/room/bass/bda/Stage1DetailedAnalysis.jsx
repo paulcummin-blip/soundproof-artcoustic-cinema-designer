@@ -10,7 +10,6 @@ import React from "react";
 import Stage1QualificationRows from "./Stage1QualificationRows";
 import Stage1CriteriaNote from "./Stage1CriteriaNote";
 import Stage1GraphLegend from "./Stage1GraphLegend";
-import Stage1RoomNotes from "./Stage1RoomNotes";
 import { screeningRows, MetricRow } from "./Stage1ScreeningRows";
 import { buildVerdictSummary, buildRankingText, UNABLE_TEXT } from "./stage1QualificationDisplay";
 
@@ -63,7 +62,6 @@ export default function Stage1DetailedAnalysis({ options }) {
         <div className="grid gap-8 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
           {list.map((option) => <ArrangementDetail key={option.evidenceKey || option.quantity} option={option} />)}
         </div>
-        <Stage1RoomNotes options={list} />
         <Stage1GraphLegend />
         <Stage1CriteriaNote />
       </div>

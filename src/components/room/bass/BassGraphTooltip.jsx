@@ -2,27 +2,29 @@
 //
 // Presentation-only: does NOT recompute, re-grade, or alter any authority data.
 //
-// INSPECTED CURVE (headline):
+// CURSOR COORDINATES (headline):
 //   FREQUENCY comes from the cursor X position (Recharts `label`, already
 //   converted through the log frequency scale).
-//   SPL is the value of the PLOTTED response curve being inspected, sampled at
-//   that frequency from the same chart row the line is drawn from. The inspected
-//   curve is the visible response curve nearest the cursor's vertical position
-//   (so several seat curves resolve to the one being pointed at) and is named
-//   directly beneath the headline with its own colour. The SPL shown therefore
-//   always corresponds to a plotted line — never to a bare graph coordinate.
+//   SPL comes from the cursor Y pixel position, converted through the
+//   chart's current Y-axis domain via inverse Y-axis scale. This is a pure
+//   graph-coordinate readout — it works over empty graph area, above/below
+//   curves, and between curves, independent of any curve value.
 //
-// TARGET (secondary):
-//   The House Target is a comparison reference, never the inspected response.
+// CURVE VALUES (secondary):
+//   The active response curve (by priority: post-eq > seat-overlay > rsp >
+//   raw > room > sub-max > product-max) is sampled at the cursor frequency
+//   and shown below the headline. The House Target is a comparison reference.
 //
 // Layout:
 //   FREQUENCY              SPL
-//   113.3 Hz               96 dBC
-//   ● FINAL EQ RESPONSE
+//   113.3 Hz               105.0 dBC  (cursor Y)
+//
+//   FINAL EQ RESPONSE
+//   96.4 dBC               (curve value at cursor frequency)
 //
 //   TARGET
 //   102.6 dBC
-//   Below target           -6 dB
+//   Below target           -6.2 dB
 //
 //   CALIBRATION
 //   Operating level adjustment -27 dB   (whole-number; exact values in Expert)
@@ -105,7 +107,6 @@ function Row({ label, value, valueColor }) {
 /**
  * Convert cursor pixel Y to SPL (dBC) using the chart's Y-axis domain and
  * plot area geometry. Y-axis is inverted: top = yMax, bottom = yMin.
- * Used ONLY to choose which plotted curve is being inspected.
  *
  * @param {object} coordinate - Recharts cursor pixel position { x, y }
  * @param {object} viewBox   - Recharts plot area { x, y, width, height }
@@ -153,28 +154,42 @@ export default function BassGraphTooltip({
 
   const [yMin, yMax] = yDomain;
 
+  // ── HEADLINE: cursor coordinates (not curve values) ──
   // Frequency from cursor X — Recharts `label` is the X-axis value at the
   // cursor position, already converted through the log frequency scale.
   const freqValue = isFinite(label) ? Number(label) : null;
   const freqDisplay = freqValue !== null ? formatHz(freqValue) : "—";
 
-  // The cursor's vertical position chooses WHICH plotted curve is inspected.
+  // SPL from cursor Y — pixel → inverse Y-axis scale → dBC.
+  // Works over empty graph area, above/below curves, and between curves.
   const cursorSpl = computeCursorSpl(coordinate, viewBox, yMin, yMax);
+  const cursorSplDisplay = cursorSpl !== null ? formatSpl(cursorSpl) : "—";
 
+  // ── SECONDARY: curve values at cursor frequency ──
+  // The active response curve (by priority: post-eq > seat-overlay > rsp >
+  // raw > room > sub-max > product-max), sampled at the cursor frequency.
   const row = payload?.[0]?.payload;
   const authority = row
     ? resolveTooltipCurveAuthority({
         row,
         series,
         fallbackDataKey: payload[0]?.dataKey || null,
-        cursorSpl,
       })
     : null;
 
   const isPlacementPreview = series.some((s) => s?.kind === "room-response-preview");
-  const inspectedSpl = authority?.responseSpl;
-  const inspectedLabel = isFinite(inspectedSpl) ? authority?.activeCurveLabel : null;
-  const inspectedColor = authority?.activeCurveColor || COLORS.green;
+  // Recharts includes both preview curves in the tooltip payload, with the
+  // previous result first. Resolve the curve nearest the cursor instead.
+  const previewCurve = isPlacementPreview
+    ? series
+        .map((item) => ({ item, spl: row?.[`spl_${item.id}`] }))
+        .filter(({ spl }) => isFinite(spl))
+        .sort((a, b) => Math.abs(Number(a.spl) - cursorSpl) - Math.abs(Number(b.spl) - cursorSpl))[0]
+    : null;
+  const finalEqSpl = isPlacementPreview ? previewCurve?.spl : authority?.responseSpl;
+  const finalEqLabel = isPlacementPreview
+    ? (previewCurve?.item?.label || "Room Response Preview")
+    : (authority?.activeCurveLabel || "FINAL EQ RESPONSE");
   const houseCurveValue = authority?.targetSpl;
   const diffFromTarget = authority?.delta;
   const aboveTarget = authority?.aboveTarget;
@@ -214,7 +229,7 @@ export default function BassGraphTooltip({
       // Ensure the card never captures pointer events — pure readout.
       pointerEvents: "none",
     }}>
-      {/* ── HEADLINE: cursor frequency and the inspected curve's SPL ── */}
+      {/* ── HEADLINE: cursor X/Y coordinates ── */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <div>
           <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: COLORS.muted }}>
@@ -225,23 +240,22 @@ export default function BassGraphTooltip({
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: inspectedColor }}>
+          <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: COLORS.green }}>
             SPL
           </div>
-          <div data-tooltip-spl="true" style={{ fontSize: 15, fontWeight: 700, color: inspectedColor, lineHeight: 1.2 }}>
-            {formatSpl(inspectedSpl)}
+          <div style={{ fontSize: 15, fontWeight: 700, color: COLORS.green, lineHeight: 1.2 }}>
+            {cursorSplDisplay}
           </div>
         </div>
       </div>
 
-      {/* ── The plotted curve this SPL belongs to ── */}
-      {inspectedLabel && (
-        <div data-tooltip-curve={authority.activeCurveId} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-          <span style={{ display: "inline-block", width: 14, height: 3, borderRadius: 2, background: inspectedColor, flexShrink: 0 }} />
-          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: COLORS.dark }}>
-            {inspectedLabel}
-          </span>
-        </div>
+      {/* ── SECONDARY: Final EQ curve value at cursor frequency ── */}
+      {isFinite(finalEqSpl) && (
+        <>
+          <Divider />
+          <SectionLabel color={COLORS.dark}>{finalEqLabel}</SectionLabel>
+          <Row label="Curve value" value={formatSpl(finalEqSpl)} valueColor={COLORS.dark} />
+        </>
       )}
 
       {/* ── TARGET COMPARISON ── */}

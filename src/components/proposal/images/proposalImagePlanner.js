@@ -77,7 +77,6 @@ import {
   isSeatingOptionImage,
 } from './proposalImagePlacementAuthority.js';
 import { isCoverAsset } from '../assetSlotAuthority.js';
-import { isArtcousticFallback } from './artcousticFallbackAuthority.js';
 
 /** At least one full page sits between two uses of the same source. */
 export const MIN_PAGE_GAP = 2;
@@ -147,8 +146,7 @@ export function resolveCoverAssetId({ assets = [], coverImageUrl = null } = {}) 
   }
   const coverAsset = list.find((asset) => isCoverAsset(asset));
   if (coverAsset?.id) return coverAsset.id;
-  // Approved Artcoustic imagery never becomes the cover on its own initiative.
-  return list.find((asset) => asset?.id && !isArtcousticFallback(asset))?.id || null;
+  return list.find((asset) => asset?.id)?.id || null;
 }
 
 /**
@@ -162,14 +160,11 @@ export function resolveCoverAssetId({ assets = [], coverImageUrl = null } = {}) 
 export function planProposalImages({ assets = [], sectionSlots = [], coverAssetId = null } = {}) {
   const usable = (Array.isArray(assets) ? assets : []).filter(isUsableInProposal)
     .map((asset, index) => asset.id ? asset : { ...asset, id: `selected-image-${index}` });
-  // The project's own images, counted apart from approved Artcoustic imagery,
-  // which only ever fills the landscape placements (see artcousticFallbackAuthority).
-  const usableCount = usable.filter((asset) => !isArtcousticFallback(asset)).length;
+  const usableCount = usable.length;
 
-  const projectOwned = usable.filter((asset) => !isArtcousticFallback(asset));
   const coverAsset = usable.find((asset) => asset.id && asset.id === coverAssetId)
-    || projectOwned.find((asset) => isCoverAsset(asset))
-    || projectOwned[0]
+    || usable.find((asset) => isCoverAsset(asset))
+    || usable[0]
     || null;
 
   // A comparison image is a deliberate visual comparison the designer marked:
@@ -540,9 +535,6 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
   const flow = planImageFlow({
     sources: unplaced
       .filter((asset) => !placedIds.has(asset.id))
-      // Approved Artcoustic imagery fills landscape placements only: it never
-      // joins the narrative flow, however many images were uploaded.
-      .filter((asset) => !isArtcousticFallback(asset))
       // THE COVER SOURCE IS NOT BROUGHT BACK INTO THE BODY BY THE PLANNER. A
       // photograph the designer chose for the cover is already printed — on the
       // cover — so the narrative does not show it again merely because the rhythm
@@ -589,7 +581,7 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
   // 7c. What is left is the image section's own: it is carried only when every
   //     narrative page is full, which is the one case in which integrating more
   //     photographs would harm the document's flow.
-  const galleryImages = flow.remainder.filter((asset) => !isArtcousticFallback(asset));
+  const galleryImages = flow.remainder;
 
   const bySection = {};
   placements.forEach((placement) => {
