@@ -17,6 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
+import { buildPrimaryNullMarkers } from "./stage1PrimaryNullMarkers";
 
 /**
  * Map stored response-evidence seat curves to primary/secondary using the
@@ -130,6 +131,7 @@ export function buildStage1PreviewFromQualification(option) {
   const group = (name) => seats.filter((s) => s.priority === name).map((s) => toCurve(s.spl));
   const primary = group("primary");
   const secondary = group("secondary");
+  const previewSeats = seats.map((s) => ({ seatId: s.seatId, priority: s.priority === "primary" ? "primary" : "secondary", curve: toCurve(s.spl) }));
   return {
     evidenceKey: option.evidenceKey,
     // Retained for formal assessment and the detailed view; the cards plot the
@@ -141,10 +143,13 @@ export function buildStage1PreviewFromQualification(option) {
     secondaryAverage: averageCurves(secondary),
     secondaryBand: envelopeCurves(secondary),
     // Each seat's own calculated response, for individual inspection.
-    seats: seats.map((s) => ({ seatId: s.seatId, priority: s.priority === "primary" ? "primary" : "secondary", curve: toCurve(s.spl) })),
+    seats: previewSeats,
     primaryCount: primary.length,
     secondaryCount: secondary.length,
     frequencies: c.frequencies,
+    // Primary-seating nulls (presentation diagnostic) for the standard graph.
+    nullMarkers: buildPrimaryNullMarkers({ primaryAverage: averageCurves(primary), seats: previewSeats }),
+    // Qualification-failure frequencies: Engineering Mode only.
     markers: (option.qualificationFailures || []).filter((f) => Number.isFinite(f.hz))
       .map((f) => ({ hz: f.hz, parameter: f.parameter, group: f.group })),
   };
@@ -191,6 +196,7 @@ export function normalisePreviewsForDisplay(rawPreviews) {
         ? preview.seats.map((s) => ({ ...s, curve: shift(s.curve) }))
         : undefined,
       markers: preview.markers,
+      nullMarkers: preview.nullMarkers,
       primaryCount: preview.primaryCount,
       secondaryCount: preview.secondaryCount,
       frequencies: preview.frequencies,
