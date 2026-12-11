@@ -378,6 +378,10 @@ export default function Stage1LayoutCards({
     () => (Array.isArray(options) ? options : []),
     [options],
   );
+  // Stated only when at least one arrangement actually qualified as Recommended;
+  // when none qualifies the existing best-available guidance speaks instead.
+  const hasRecommendedLocations = !discovering && !waiting && status !== "unavailable"
+    && orderedOptions.some((o) => o?.recommendation?.status === "recommended");
 
   return (
     <div className="space-y-6" data-bda-stage="choose-layout-stage1" data-stage1-status={status}>
@@ -386,13 +390,15 @@ export default function Stage1LayoutCards({
           Choose Subwoofer Layout
         </h4>
         {/* Only a state that needs saying is stated; a ready set speaks for itself. */}
-        {(status === "unavailable" || waiting || discovering) && (
-          <p className="mt-1 text-[12px] text-[#625143]">
+        {(status === "unavailable" || waiting || discovering || hasRecommendedLocations) && (
+          <p className="mt-1 text-[12px] text-[#625143]" data-stage1-status-message={discovering ? "calculating" : hasRecommendedLocations ? "ready" : undefined}>
             {status === "unavailable"
               ? (waitingReason || "Saved placement evidence could not be verified.")
               : waiting
                 ? "Enter room dimensions and seating to discover layouts."
-                : "Discovering model-independent layouts for this room…"}
+                : discovering
+                  ? "ADI is calculating the best subwoofer locations for this room and your chosen seating layout."
+                  : "ADI has identified the recommended subwoofer locations for this room and your chosen seating layout."}
           </p>
         )}
         {Number.isFinite(stage1CandidateCount) && stage1CandidateCount > 0 && !discovering && (
