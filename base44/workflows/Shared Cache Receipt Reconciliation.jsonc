@@ -1,0 +1,44 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "shared_cache_receipt_reconciliation",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "verify_expired_cache_receipts": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "reconcileExpiredCacheReceipts"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Verify expired shared cache writes",
+            "description": "Settle only independently proven writes on expired editing grants."
+          }
+        }
+      }
+    ]
+  },
+  "name": "Shared Cache Receipt Reconciliation",
+  "description": "Every five minutes, verify abandoned authoritative cache writes against their stored receipts and conditionally settle matching expired grants."
+}
