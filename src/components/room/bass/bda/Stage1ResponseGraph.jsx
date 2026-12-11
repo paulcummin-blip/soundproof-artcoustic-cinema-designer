@@ -105,7 +105,9 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   const markers = (preview.markers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
   const off = (key) => !interactiveLegend ? false : !!hidden[key];
 
-  const available = { ...paths, seats: seatPaths.length > 0 };
+  // The RSP is only a toggle when seating is plotted; otherwise it is the sole
+  // evidence and is simply drawn.
+  const available = { ...paths, rsp: seatingPlotted && !!paths.rsp, seats: seatPaths.length > 0 };
   const legendEntries = [...STAGE1_LEGEND_ENTRIES, ...(interactiveLegend ? STAGE1_OPTIONAL_LEGEND_ENTRIES : [])]
     .filter((entry) => available[entry.key]);
 
