@@ -15,8 +15,14 @@
 //     Stage 1/2 caches, the formal RP22 grading and the Room response are not
 //     touched.
 //
-// It is enabled for Engineering Mode. Engineering Mode is the validation
-// surface for this recommendation; nothing is shown to dealers by it.
+// It runs automatically in normal Designer mode for every designer; Engineering
+// Mode does not decide whether it runs, it only adds a diagnostic view of the
+// result (PrimaryLedEngineeringPanel). `enabled` defaults to true and exists so a
+// caller can still switch the work off (tests, read-only contexts).
+//
+// A restored saved design retains no Stage 1 refinement set (it is memory-only
+// by design), so reopening a design starts no Primary-led work and repeats no
+// Stage 1 search: the run begins only once Stage 1 itself next recalculates.
 // ---------------------------------------------------------------------------
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
@@ -36,7 +42,7 @@ export const PRIMARY_LED_START_DELAY_MS = 1500;
 const RESULT_FIELD = Object.freeze({ 1: "one_sub_result", 2: "two_sub_result", 3: "three_sub_result", 4: "four_sub_result" });
 
 export function usePrimaryLedRecommendation({
-  enabled, recKey, projectId, versionId, appState, roomDims, rspPosition, seatingPositions,
+  enabled = true, recKey, projectId, versionId, appState, roomDims, rspPosition, seatingPositions,
   frontSubsCfg, rearSubsCfg, subwooferInstances, amplifierPowerPerSubW, expectedStage1Fingerprint,
 }) {
   const stage1 = useSyncExternalStore(
@@ -49,7 +55,7 @@ export function usePrimaryLedRecommendation({
   const contextId = useMemo(() => resolveBestSubLayoutContextId({ projectId, roomDims }), [projectId, roomDims]);
   const physics = selectBestSubLayoutPhysics(liveInputs, contextId) || DEFAULT_BEST_SUB_LAYOUT_PHYSICS;
 
-  // Nothing is derived while Engineering Mode is off or a drag is active, so the
+  // Nothing is derived while a drag is active (or the work is switched off), so the
   // interaction path carries no additional work.
   const built = useMemo(() => (enabled && !interacting ? buildPrimaryLedInputs({
     appState, roomDims, rspPosition, seatingPositions, frontSubsCfg, rearSubsCfg,

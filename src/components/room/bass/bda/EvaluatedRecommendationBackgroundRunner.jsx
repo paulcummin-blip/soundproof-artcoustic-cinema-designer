@@ -23,7 +23,6 @@ import { deriveRspPosition, deriveAmplifierPowerPerSubW } from "./recommendation
 import { publishEvaluatedRecommendations, clearEvaluatedRecommendations } from "./evaluatedRecommendationsStore";
 import { usePrimaryLedRecommendation } from "../primaryLed/usePrimaryLedRecommendation";
 import { clearPrimaryLed } from "../primaryLed/primaryLedStore";
-import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 
 export default function EvaluatedRecommendationBackgroundRunner({
   appState,
@@ -53,10 +52,9 @@ export default function EvaluatedRecommendationBackgroundRunner({
 
   // The commissioned (Primary-led) recommendation: runs the validated selector
   // in the background once this run's Stage 1 refinements are complete. It reads
-  // the design and publishes to its own store only. Engineering Mode validates it.
-  const { engineeringMode } = useEngineeringMode();
+  // the design and publishes to its own store only. It runs for every designer;
+  // Engineering Mode only adds a diagnostic view of the result.
   usePrimaryLedRecommendation({
-    enabled: engineeringMode,
     recKey: key,
     projectId,
     versionId: versionId || "free",

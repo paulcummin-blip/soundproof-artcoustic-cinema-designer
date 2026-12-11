@@ -461,3 +461,15 @@ test("sanitising a maximum-size set is fast", () => {
   assert.ok(bytes < REVIEW_LIMITS.maxPayloadBytes);
   assert.ok(ms < 100, `took ${ms} ms`);
 });
+
+test("the evidence-size limit still refuses an oversized set outright rather than trimming it", () => {
+  const payload = payloadFor();
+  const freqs = Array.from({ length: 200 }, (_, i) => 20 + i * 0.5);
+  for (const option of payload.stage1.options) {
+    option.qualificationCurves = {
+      frequencies: freqs, rsp: freqs.map(() => 1.23),
+      seats: Array.from({ length: 64 }, (_, i) => ({ seatId: `seat-${i}`, priority: "primary", spl: freqs.map(() => Math.random() * 10 - 5) })),
+    };
+  }
+  assert.throws(() => sanitizeReviewPayload(payload), (error) => error.code === "INVALID_EVIDENCE" && /too large/.test(error.message));
+});

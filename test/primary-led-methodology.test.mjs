@@ -463,7 +463,7 @@ test("only the background runner and the Bass Design Assistant import the Primar
   ]);
 });
 
-test("the background owner is gated on Engineering Mode, waits for a quiet design and evaluates only in workers", () => {
+test("the background owner runs for every designer, waits for a quiet design and evaluates only in workers", () => {
   const hook = fs.readFileSync(path.join(primaryLedDir, "usePrimaryLedRecommendation.js"), "utf8");
   assert.match(hook, /enabled && !interacting \? buildPrimaryLedInputs/);
   assert.match(hook, /if \(!enabled \|\| !identity \|\| interacting\) return undefined/);
@@ -471,7 +471,20 @@ test("the background owner is gated on Engineering Mode, waits for a quiet desig
   assert.match(hook, /evaluateLayout: pool\.evaluateLayout/);
   assert.doesNotMatch(hook, /evaluateLayoutRows|primaryLedEvaluation/);
   const runner = fs.readFileSync(path.join(root, "src/components/room/bass/bda/EvaluatedRecommendationBackgroundRunner.jsx"), "utf8");
-  assert.match(runner, /enabled: engineeringMode/);
+  // No Engineering Mode dependency: the runner neither reads the mode nor passes it.
+  assert.doesNotMatch(runner, /useEngineeringMode|engineeringMode/);
+  assert.match(runner, /usePrimaryLedRecommendation\(\{\s*recKey: key/);
+  assert.match(hook, /enabled = true/);
+  // The prerequisite, quiet-design and cancellation protections are unchanged.
+  assert.match(hook, /stage1Current/);
+  assert.match(hook, /useIsDragActive/);
+  assert.match(hook, /isCancelled: \(\) => cancelled/);
+  assert.match(hook, /pool\.terminate\(\)/);
+  // A restored design retains no refinement set, so reopening starts no run.
+  assert.match(hook, /stage1-refinements-not-retained/);
+  // Engineering Mode only gates the diagnostic panel's visibility.
+  const panel = fs.readFileSync(path.join(primaryLedDir, "PrimaryLedEngineeringPanel.jsx"), "utf8");
+  assert.match(panel, /if \(!engineeringMode\) return null/);
 });
 
 // ── 8. Benchmark Room A replayed end to end through the production engine ──
