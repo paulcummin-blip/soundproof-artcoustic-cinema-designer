@@ -35,8 +35,8 @@ test("a broad Primary null in every Primary seat is a group marker with its dept
 });
 
 test("severity follows the 15 dB threshold; a moderate null is deep but not severe", () => {
-  const deep = markersOf(option([seat("a", "primary", BROAD(48, 14))]));
-  const severe = markersOf(option([seat("a", "primary", BROAD(48, 30))]));
+  const deep = markersOf(option([seat("a", "primary", BROAD(60, 15))]));
+  const severe = markersOf(option([seat("a", "primary", BROAD(60, 30))]));
   assert.equal(deep.length, 1);
   assert.equal(deep[0].severe, false);
   assert.ok(deep[0].depthDb >= 10 && deep[0].depthDb < 15);

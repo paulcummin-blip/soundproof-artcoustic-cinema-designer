@@ -10,10 +10,10 @@
 //   minimum bandwidth   10 Hz
 //
 // One consistent definition:
-//   * Depth is measured against the SURROUNDING response: the median of the
-//     (lightly smoothed) response within +/- 1 octave. A median is not pulled
-//     down by the cancellation itself, so broad low-frequency nulls are
-//     measured at their true depth.
+//   * Depth is measured against the SURROUNDING response: a robust level (60th
+//     percentile) of the lightly smoothed response within +/- 1 octave. It is
+//     not pulled down by the cancellation itself, so broad low-frequency nulls
+//     are measured at close to their true depth.
 //   * The depressed region is the contiguous span where depth >= 10 dB, with
 //     interpolated edge crossings. Its width in Hz is the cancellation
 //     bandwidth. Narrower than 10 Hz is ignored however deep.
@@ -32,10 +32,13 @@ export const PRIMARY_NULL_MIN_BANDWIDTH_HZ = 10;
 const SMOOTHING_HALF_OCTAVE = 1 / 24;
 const REFERENCE_HALF_OCTAVE = 1;
 
-const median = (values) => {
+// "Surrounding response" level: the 60th percentile of the window. Slightly
+// above the median so a broad cancellation (or one near the edge of the range,
+// where the window is truncated) does not drag its own reference down.
+const REFERENCE_PERCENTILE = 0.6;
+const surroundingLevel = (values) => {
   const v = values.slice().sort((a, b) => a - b);
-  const n = v.length;
-  return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+  return v[Math.min(v.length - 1, Math.floor(REFERENCE_PERCENTILE * v.length))];
 };
 
 function inWindow(points, centreHz, halfOctave, pick) {
@@ -59,7 +62,7 @@ export function detectBroadCancellations(curve) {
   });
   const depths = smooth.map((p) => ({
     frequency: p.frequency,
-    depthDb: Math.max(0, median(inWindow(smooth, p.frequency, REFERENCE_HALF_OCTAVE, (q) => q.spl)) - p.spl),
+    depthDb: Math.max(0, surroundingLevel(inWindow(smooth, p.frequency, REFERENCE_HALF_OCTAVE, (q) => q.spl)) - p.spl),
   }));
 
   const crossing = (a, b) => (a.depthDb === b.depthDb ? a.frequency
