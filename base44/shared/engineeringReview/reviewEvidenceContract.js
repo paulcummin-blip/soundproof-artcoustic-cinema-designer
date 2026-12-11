@@ -439,9 +439,14 @@ export function aggregateReviewStatus(reviews) {
   return best;
 }
 
-/** A set is protected from automatic retention once reviewed or annotated. */
+/**
+ * A set is protected from automatic retention once the administrator has touched
+ * it: any status other than unreviewed, any note, or any entry in its review
+ * trail (so a set that was reviewed and then reset is still never pruned).
+ */
 export function isProtectedFromRetention(set) {
   if (set?.review_status && set.review_status !== "unreviewed") return true;
+  if (Array.isArray(set?.review_log) && set.review_log.length > 0) return true;
   return Object.values(set?.reviews || {}).some((review) => review?.status !== "unreviewed" || String(review?.note || "").trim());
 }
 
