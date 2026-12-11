@@ -10,6 +10,10 @@
 
 import { getMeasuredDatasetModule, preloadMeasuredDataset } from "@/components/data/polar/index";
 
+// Both registry paths replace the angle maps when measurements become available.
+// Discover the grid once per pair of maps, never cache a pending or partial load.
+const discoveredDatasets = new WeakMap();
+
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
 // Discover the measured angles present in a horizontal/vertical dataset map, sorted ascending.
@@ -81,6 +85,9 @@ export function loadMeasuredDataset(datasetName) {
 
   const horizontal = mod.horizontal || {};
   const vertical = mod.vertical || {};
+  const cached = discoveredDatasets.get(horizontal);
+  if (cached && cached.vertical === vertical) return cached;
+
   const horizontalAngles = discoverAngles(horizontal);
   const verticalAngles = discoverAngles(vertical);
 
@@ -121,7 +128,7 @@ export function loadMeasuredDataset(datasetName) {
     distinctGapsHz: Array.from(new Set([...hRes.distinctGapsHz, ...vRes.distinctGapsHz])).sort((a, b) => a - b),
   };
 
-  return {
+  const dataset = {
     found: true,
     horizontal,
     vertical,
@@ -131,6 +138,8 @@ export function loadMeasuredDataset(datasetName) {
     frequencyResolution,
     missingDataWarnings: warnings,
   };
+  if (!warnings.length) discoveredDatasets.set(horizontal, dataset);
+  return dataset;
 }
 
 /**

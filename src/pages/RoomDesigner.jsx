@@ -61,7 +61,6 @@ import { useEditingControl } from "@/components/roomdesigner/useEditingControl";
 import { useSpeakerSystemStore } from "@/components/hooks/useSpeakerSystemStore";
 import { useSpeakerReconciliation } from "@/components/hooks/useSpeakerReconciliation";
 import { useSeatingRebuild } from "@/components/hooks/useSeatingRebuild";
-import { useSeatingCentreline } from "@/components/hooks/useSeatingCentreline";
 import { useSubwooferSync } from "@/components/hooks/useSubwooferSync";
 import { useInRoomDepths } from "@/components/hooks/useInRoomDepths";
 import RoomDesignerHeader from "@/components/roomdesigner/RoomDesignerHeader";
@@ -1500,9 +1499,6 @@ function RoomDesignerWithState() {
     stableDimensions,
     _rowEarHeights: appState?.rowEarHeights,
   });
-
-  // Seating is always laterally centred on half the internal room width.
-  useSeatingCentreline({ appState, resolvedProjectId, projectIdState, loadState });
 
   // Manual seating generation - single source of truth
   const handleGenerateSeating = React.useCallback((overrides = {}) => {

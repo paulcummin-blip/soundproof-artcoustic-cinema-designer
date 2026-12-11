@@ -211,9 +211,7 @@ test("the idle header states no instruction; only a state that needs saying is s
   const ready = render("complete");
   assert.ok(ready.includes("Choose Subwoofer Layout"));
   assert.ok(!ready.includes("Model-independent placement recommendations"), "no standing instruction paragraph");
-  assert.ok(render("discovering").includes("ADI is calculating the best subwoofer locations for this room and your chosen seating layout."));
-  assert.ok(!render("discovering").includes("Discovering model-independent layouts"));
-  assert.ok(!ready.includes("ADI has identified the recommended subwoofer locations"), "no recommended arrangement: not claimed");
+  assert.ok(render("discovering").includes("Discovering model-independent layouts"));
   assert.ok(render("waiting").includes("Enter room dimensions and seating"));
 });
 

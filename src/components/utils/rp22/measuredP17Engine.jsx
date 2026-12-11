@@ -185,6 +185,11 @@ export function estimatePredictedResponse({ polarModel, horizontalOffAxisAngle, 
   };
 }
 
+// Priority changes leave many seat and reference angles identical. Reuse only
+// exact measured responses. Geometry, coverage grading and seat scope still run.
+const responsesByDataset = new WeakMap();
+const MAX_RESPONSES_PER_DATASET = 128;
+
 /**
  * Full measured P17 response computation for one speaker at one seat, compared against the RSP.
  * Returns acoustic prediction data ONLY — no RP22 level is assigned here (see file header).
@@ -197,7 +202,33 @@ export function estimatePredictedResponse({ polarModel, horizontalOffAxisAngle, 
  * @param {number} params.rspVerticalOffAxisAngle
  * @param {object} [params.devOverride] - applies only to the seat lookup, never the RSP reference.
  */
-export function computeMeasuredP17Response({
+export function computeMeasuredP17Response(params) {
+  const { polarModel, devOverride, seatHorizontalOffAxisAngle, seatVerticalOffAxisAngle,
+    rspHorizontalOffAxisAngle, rspVerticalOffAxisAngle } = params;
+  const angles = [seatHorizontalOffAxisAngle, seatVerticalOffAxisAngle,
+    rspHorizontalOffAxisAngle, rspVerticalOffAxisAngle];
+  if (devOverride || !angles.every(isNum) || !validatePolarModel(polarModel).readyForMeasuredP17) {
+    return calculateMeasuredResponse(params);
+  }
+
+  const dataset = loadMeasuredDataset(polarModel.dataset);
+  let responses = responsesByDataset.get(dataset);
+  if (!responses) {
+    responses = new Map();
+    responsesByDataset.set(dataset, responses);
+  }
+  const key = angles.join(",");
+  if (responses.has(key)) return responses.get(key);
+
+  const result = calculateMeasuredResponse(params);
+  if (!result.missingMeasuredData) {
+    if (responses.size >= MAX_RESPONSES_PER_DATASET) responses.delete(responses.keys().next().value);
+    responses.set(key, result);
+  }
+  return result;
+}
+
+function calculateMeasuredResponse({
   polarModel,
   seatHorizontalOffAxisAngle,
   seatVerticalOffAxisAngle,

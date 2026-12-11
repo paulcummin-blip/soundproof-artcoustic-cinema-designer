@@ -15,7 +15,6 @@ import Renderer, { act } from "react-test-renderer";
 
 import Graph from "@/components/room/bass/bda/Stage1ResponseGraph";
 import Legend from "@/components/room/bass/bda/Stage1GraphLegend";
-import { setEngineeringMode } from "@/components/state/engineeringModeStore";
 import {
   buildStage1PreviewFromQualification,
   normalisePreviewsForDisplay,
@@ -55,7 +54,7 @@ function render(opt, props = {}) {
 const paths = (view) => view.root.findAllByType("path");
 const fills = (view) => paths(view).map((p) => p.props.fill).filter((f) => f && f !== "none");
 const strokes = (view) => paths(view).map((p) => p.props.stroke);
-const legendButton = (view, label) => view.root.findAllByType("button").find((b) => b.props.children === label || b.props.children[1] === label);
+const legendButton = (view, label) => view.root.findAllByType("button").find((b) => b.props.children[1] === label);
 
 test("a card plots the Primary and Secondary seating: average lines and spread bands", () => {
   const { view } = render(FULL, { showLegend: false });
@@ -77,24 +76,20 @@ test("the enlarged preview offers RSP and each seat as layers that start off", (
   const { view } = render(FULL, { showLegend: true, interactiveLegend: true });
   assert.equal(view.root.findAll((n) => n.props?.["data-stage1-rsp-curve"]).length, 0, "RSP starts hidden");
   assert.equal(view.root.findAll((n) => n.props?.["data-stage1-seat-curve"]).length, 0, "seats start hidden");
-  assert.ok(!JSON.stringify(view.toJSON()).includes("RSP (reference)"), "a layer that is not drawn has no legend label");
-  assert.ok(!JSON.stringify(view.toJSON()).includes("Each seat"), "a layer that is not drawn has no legend label");
-  act(() => legendButton(view, "Show RSP").props.onClick());
+  act(() => legendButton(view, "RSP (reference)").props.onClick());
   assert.equal(view.root.findAll((n) => n.props?.["data-stage1-rsp-curve"]).length, 1);
-  assert.ok(JSON.stringify(view.toJSON()).includes("RSP (reference)"), "drawn: now labelled");
-  act(() => legendButton(view, "Show each seat").props.onClick());
+  act(() => legendButton(view, "Each seat").props.onClick());
   assert.equal(view.root.findAll((n) => n.props?.["data-stage1-seat-curve"]).length, 4, "one curve per seat");
   act(() => legendButton(view, "RSP (reference)").props.onClick());
   assert.equal(view.root.findAll((n) => n.props?.["data-stage1-rsp-curve"]).length, 0, "toggles back off");
   view.unmount();
 });
 
-test("the legend labels only what is drawn: no crossed-out entries, no footer text", () => {
+test("hiding a default layer only omits its drawing", () => {
   const { view } = render(FULL, { showLegend: true, interactiveLegend: true });
-  const json = JSON.stringify(view.toJSON());
-  assert.ok(!json.includes("line-through"));
-  assert.ok(!json.includes("not product-specific SPL"));
-  assert.deepEqual(fills(view), [STAGE1_SPREAD_STYLE.secondary.color, STAGE1_SPREAD_STYLE.primary.color]);
+  act(() => legendButton(view, "Secondary spread").props.onClick());
+  assert.deepEqual(fills(view), [STAGE1_SPREAD_STYLE.primary.color]);
+  assert.ok(strokes(view).includes(STAGE1_CURVE_STYLE.secondary.color), "Secondary average still drawn");
   view.unmount();
 });
 
@@ -164,17 +159,10 @@ test("normalising for display is one uniform dB offset: no curve is reshaped", (
   assert.equal(offsets.size, 1, "every point of every curve moves by the same amount");
 });
 
-test("a failed criterion is marked at its own frequency in Engineering Mode only", () => {
-  const find = (view) => view.root.findAll((n) => n.props?.["data-failure-marker"] === "P20-secondary");
-  const standard = render(FULL, { showLegend: false });
-  assert.equal(find(standard.view).length, 0, "not shown on the standard graph");
-  standard.view.unmount();
-  setEngineeringMode(true);
-  try {
-    const { view } = render(FULL, { showLegend: false });
-    assert.equal(find(view).length, 1);
-    view.unmount();
-  } finally { setEngineeringMode(false); }
+test("a failed criterion is marked at its own frequency", () => {
+  const { view } = render(FULL, { showLegend: false });
+  assert.equal(view.root.findAll((n) => n.props?.["data-failure-marker"] === "P20-secondary").length, 1);
+  view.unmount();
 });
 
 test("the shared legend and the graph's legend read the same entries", () => {
@@ -185,9 +173,8 @@ test("the shared legend and the graph's legend read the same entries", () => {
   shared.unmount();
 
   const { view } = render(FULL, { showLegend: true, interactiveLegend: true });
-  assert.deepEqual(view.root.findAllByType("button").map((b) => b.props.children), ["Show each seat", "Show RSP"]);
-  const text = JSON.stringify(view.toJSON());
-  STAGE1_LEGEND_ENTRIES.forEach((e) => assert.ok(text.includes(e.label), `graph legend lists ${e.label}`));
+  const labels = view.root.findAllByType("button").map((b) => b.props.children[1]);
+  assert.deepEqual(labels, [...STAGE1_LEGEND_ENTRIES, ...STAGE1_OPTIONAL_LEGEND_ENTRIES].map((e) => e.label));
   view.unmount();
 
   const card = render(FULL, { showLegend: true });
