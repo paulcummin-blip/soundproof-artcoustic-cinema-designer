@@ -77,16 +77,24 @@ export default function BassDesignAssistant({
   const previewLive = shared?.authoritative?.normalizedLive || null;
   const previewWorkerStatus = previewLive?.status || null;
   const previewErrorMessage = previewLive?.errorMessage || null;
+  // The Room response is independent of the full assessment (it keeps running
+  // while the assessment calculates), so its status is read from the Room
+  // response itself, not from the stale-only placement mode. It is only the
+  // graph's sole content when no matching calculated result exists
+  // (roomPreviewExclusive); beside a current calculated result it is a quiet
+  // reference and never raises a preparing or failure message.
+  const roomPreviewOnly = shared?.roomPreviewExclusive === true;
+  const roomPreviewResult = shared?.roomPreviewResult || null;
   // True only when a preview worker is actively calculating. When the worker is
   // idle, errored, or the result is ready, this is false — the UI shows a
   // terminal/actionable message instead of an indefinite "Preparing…".
-  const isPreparingPreview = isPlacementPreview
-    && !shared?.placementPreviewResult
+  const isPreparingPreview = roomPreviewOnly
+    && !roomPreviewResult
     && previewWorkerStatus === "calculating";
   // Terminal preview state — preview is active but the worker is not going to
   // produce a result (error, or idle after fingerprint settled with no result).
-  const previewTerminalMessage = isPlacementPreview
-    && !shared?.placementPreviewResult
+  const previewTerminalMessage = roomPreviewOnly
+    && !roomPreviewResult
     && previewWorkerStatus !== "calculating"
     ? (previewErrorMessage
       ? `Preview could not be generated — ${previewErrorMessage}`

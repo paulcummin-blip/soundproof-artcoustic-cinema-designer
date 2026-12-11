@@ -52,3 +52,28 @@ test("the owner derives eligibility from geometry alone, not from the calculatio
   // The lightweight worker is requested whenever the Room response is active.
   assert.match(source, /analysisRequestId:\s*roomPreviewActive \? "room-preview" : null/);
 });
+
+test("the assistant's preparing and failure messages follow the Room response, not the stale-only mode", () => {
+  const source = fs.readFileSync("src/components/room/bass/BassDesignAssistant.jsx", "utf8");
+  const preparing = source.match(/const isPreparingPreview = ([\s\S]*?);/)?.[1] || "";
+  const terminal = source.match(/const previewTerminalMessage = ([\s\S]*?)\n\s*: null;/)?.[1] || "";
+  assert.ok(preparing && terminal, "both messages are derived in the assistant");
+  for (const expression of [preparing, terminal]) {
+    // A full assessment in progress must not remove the Room response's own status.
+    assert.match(expression, /roomPreviewOnly/);
+    assert.match(expression, /roomPreviewResult/);
+    assert.doesNotMatch(expression, /isPlacementPreview|placementPreviewResult|isCalculating/);
+  }
+  // Beside a current calculated result the Room curve is a quiet reference: it never raises a message.
+  assert.match(source, /const roomPreviewOnly = shared\?\.roomPreviewExclusive === true;/);
+});
+
+test("the graph keeps the Room response through the full assessment: only a matching result changes the layers", () => {
+  const source = fs.readFileSync("src/components/room/BassResponse.jsx", "utf8");
+  // The room-only series is built from the Room response alone.
+  assert.match(source, /const roomPreviewActive = sharedBassResults\?\.roomPreviewActive === true;/);
+  assert.match(source, /if \(roomPreviewActive \|\| roomPreviewExclusive\) return placementPreviewGraphSeries \|\| \[\];/);
+  // The calculation flag only adds a status label; it never selects or hides the curve.
+  const seriesBuild = source.match(/const placementPreviewSeries = useMemo\(\(\) => \{([\s\S]*?)\}, \[/)?.[1] || "";
+  assert.doesNotMatch(seriesBuild, /isCalculating|calculationInProgress/);
+});

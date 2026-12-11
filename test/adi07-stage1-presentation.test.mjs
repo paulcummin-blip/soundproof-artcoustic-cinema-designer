@@ -101,14 +101,16 @@ test("a near-limit failure keeps its explicit warning; an RP22 rounding differen
 
 test("all arrangements qualify: all suitable, meaningful acoustic differences identified", () => {
   const text = buildAssessmentSummary(allQualify(), []).join(" ");
-  assert.match(text, /^All 3 arrangements qualify and are suitable for this room\./);
+  assert.match(text, /^All 3 arrangements qualify\./);
   assert.match(text, /Reference position response is tightest with the 4-sub arrangement \(±2 dB\) and widest with the 1-sub arrangement \(±5 dB\)/);
 });
 
 test("some qualify: the specific limitation of the others is explained", () => {
   const text = buildAssessmentSummary(someQualify(), []).join(" ");
   assert.match(text, /^The 2-sub and 4-sub arrangements qualify across the whole listening area\./);
-  assert.match(text, /The 1-sub arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation \(secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB\)\./);
+  assert.match(text, /The 1-sub arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation\./);
+  // The figures live in the table and the detailed analysis, not repeated in the conclusion.
+  assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/);
 });
 
 const states = (options) => options.map((o) => presentationStateOf(o));
@@ -160,15 +162,15 @@ test("visual hierarchy: RSP and Primary are emphasised, Secondary supports, ever
   assert.deepEqual(model.columns.map((c) => c.state), ["primary", "primary", "primary"]);
 });
 
-test("summary leads with the strengths, then the Secondary limitation, then room-specific guidance", () => {
+test("one conclusion: the RSP and Primary criteria are met and Secondary seating is the remaining limit", () => {
   const options = primaryOnly();
   const text = buildAssessmentSummary(options, []).join(" ");
   assert.doesNotMatch(text, /No arrangement meets/);
-  assert.match(text, /^The 1-sub, 2-sub and 4-sub arrangements perform well at the Reference Seating Position and across the Primary listening area, meeting the RSP and Primary criteria\./);
-  assert.match(text, /Full-area qualification is not yet met: secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB \(1-sub\); .*±7 dB at 100 Hz exceeds ±6 dB \(2-sub\); .*\(4-sub\)\./);
-  assert.ok(text.indexOf("perform well") < text.indexOf("Full-area qualification"));
+  assert.match(text, /^The 1-sub, 2-sub and 4-sub arrangements meet the RSP and Primary criteria; Secondary seating is the remaining limit\./);
+  // Stated once: no repeated "performs well" / "Full-area" paragraph, and no figures that the table already shows.
+  assert.doesNotMatch(text, /perform|Full-area|±\d|\bHz\b|exceeds/);
   assert.doesNotMatch(text, /best|winner|fewer|more subwoofers|cost|price|value/i);
-  // Existing room-specific guidance, drawn from the least-limited Secondary result.
+  // Room-specific guidance is kept, drawn from the least-limited Secondary result, for the detailed analysis.
   const guidance = buildSecondaryRoomGuidance(options);
   assert.match(guidance[0], /^In this room the remaining limit is set by a Secondary seat \(±7 dB at 95 Hz\)\./);
   assert.match(guidance.join(" "), /Directions that may help: adjusting the affected seat positions, or treating the room\./);
@@ -176,18 +178,50 @@ test("summary leads with the strengths, then the Secondary limitation, then room
   assert.deepEqual(buildSecondaryRoomGuidance(noneQualify()), []);
 });
 
-test("a single primary-recommended arrangement is acknowledged with its own limitation", () => {
+test("a single primary-recommended arrangement is acknowledged in one sentence", () => {
   const text = buildAssessmentSummary(set(option(2, qual(3.2, 3.1, 8.7, fail("P20", "secondary", 8.7, 100)), "not_recommended")), []).join(" ");
-  assert.match(text, /^The 2-sub arrangement performs well at the Reference Seating Position and across the Primary listening area/);
-  assert.match(text, /Full-area qualification is not yet met: secondary seating consistency ±9 dB at 100 Hz exceeds ±6 dB\./);
+  assert.equal(text, "The 2-sub arrangement meets the RSP and Primary criteria; Secondary seating is the remaining limit.");
 });
 
-test("none qualify: best available stated without implying success; constructive advisory still shown", () => {
+test("room-specific guidance appears once, inside the detailed analysis, not beside the table", () => {
+  const options = primaryOnly();
+  const view = Renderer.create(React.createElement(Cards, {
+    status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+    seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }, { id: "b", x: 2, y: 4.5, priority: "secondary" }],
+    rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
+  }));
+  const notes = view.root.findAll((n) => n.props?.["data-stage1-room-guidance"]);
+  assert.equal(notes.length, 1, "one room-specific note");
+  const details = view.root.findAll((n) => n.type === "details")[0];
+  assert.equal(details.findAll((n) => n.props?.["data-stage1-room-guidance"]).length, 1, "and it is inside the detailed analysis");
+  assert.equal(view.root.findAll((n) => n.props?.["data-stage1-secondary-guidance"]).length, 0, "no second guidance paragraph");
+  view.unmount();
+});
+
+test("the idle header states no instruction; only a state that needs saying is stated", () => {
+  const render = (status) => {
+    const view = Renderer.create(React.createElement(Cards, {
+      status, options: primaryOnly(), roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+      seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
+    }));
+    const json = JSON.stringify(view.toJSON());
+    view.unmount();
+    return json;
+  };
+  const ready = render("complete");
+  assert.ok(ready.includes("Choose Subwoofer Layout"));
+  assert.ok(!ready.includes("Model-independent placement recommendations"), "no standing instruction paragraph");
+  assert.ok(render("discovering").includes("Discovering model-independent layouts"));
+  assert.ok(render("waiting").includes("Enter room dimensions and seating"));
+});
+
+test("none qualify: best available stated without implying success; one short advisory still shown", () => {
   const options = noneQualify();
   const text = buildAssessmentSummary(options, []).join(" ");
   assert.match(text, /^No arrangement meets the acoustic criteria\./);
   assert.match(text, /best available acoustic result is the 1-sub arrangement/);
-  assert.match(text, /limited by primary seating consistency ±7 dB at 70 Hz exceeds ±6 dB/);
+  assert.match(text, /limited by primary seating consistency and secondary seating consistency\./);
+  assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/, "figures stay in the table and the detailed analysis");
   const view = Renderer.create(React.createElement(Cards, {
     status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
     seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
@@ -195,6 +229,11 @@ test("none qualify: best available stated without implying success; constructive
   const html = JSON.stringify(view.toJSON());
   assert.ok(html.includes("data-stage1-challenging-advisory"), "existing constructive guidance retained");
   assert.ok(html.includes("Further optimisation required"));
+  const advisory = view.root.findAll((n) => n.props?.["data-stage1-challenging-advisory"]);
+  assert.equal(advisory.length, 1, "a single advisory paragraph");
+  // The room-specific limit and the WaveForming dependency moved into the detailed analysis.
+  const details = view.root.findAll((n) => n.type === "details")[0];
+  assert.equal(details.findAll((n) => n.props?.["data-stage1-room-notes"]).length, 1);
   view.unmount();
 });
 
