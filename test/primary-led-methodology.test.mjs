@@ -110,16 +110,18 @@ test("±5.000 dB passes and an unrounded 5.01 dB seat blocks the all-seat pass, 
   assert.equal(classifySelection(summariseRow({ id: "x", assessment: pass })), "passing");
   assert.equal(classifySelection(summariseRow({ id: "x", assessment: fail })), "limited");
 
-  // Same decision for a PRIMARY seat: two Primaries d apart sit ±d/2 either side of the mean.
+  // Same decision for PRIMARY seats: two Primaries d apart sit ±d/2 either
+  // side of their mean, so the worst error moves at half the rate of d.
   const prim = (d) => assess([seat("p1", "primary"), seat("p2", "primary", d)]);
-  const p6 = prim(6).seats.find((x) => x.seatId === "p2");
-  const sgn = Math.sign(p6.thirdDb);
-  const half = Math.abs(p6.thirdDb);
-  const dPrimaryPass = 6 + 2 * sgn * (SEAT_SCREEN_LIMIT_DB - 1e-7 - half);
-  assert.equal(prim(dPrimaryPass).outsideCount === 0 || prim(dPrimaryPass).seats.every((x) => Math.abs(x.thirdDb) <= 5), true);
-  const primaryFail = prim(dPrimaryPass + sgn * 0.0201);
-  assert.ok(primaryFail.seats.some((x) => x.group === "primary" && Math.abs(x.thirdDb) > 5));
+  const worstOf = (result) => Math.max(...result.seats.map((x) => Math.abs(x.thirdDb)));
+  const dPrimaryPass = 10 + 2 * (SEAT_SCREEN_LIMIT_DB - 1e-7 - worstOf(prim(10)));
+  const primaryPass = prim(dPrimaryPass);
+  assert.ok(worstOf(primaryPass) <= SEAT_SCREEN_LIMIT_DB);
+  assert.equal(primaryPass.outsideCount, 0);
+  const primaryFail = prim(dPrimaryPass + 2 * 0.0100002);
+  assert.ok(worstOf(primaryFail) > 5.0099 && worstOf(primaryFail) < 5.0101);
   assert.ok(primaryFail.outsideCount >= 1);
+  assert.ok(primaryFail.seats.filter((x) => x.outside).every((x) => x.group === "primary"));
 });
 
 test("a shared depression counts in every affected seat and one outside seat limits the whole row", () => {
