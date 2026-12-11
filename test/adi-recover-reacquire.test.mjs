@@ -10,14 +10,30 @@ const PAIR = {
   recipient: { user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130' },
 };
 
+function matches(row, query) {
+  return Object.entries(query).every(([key, value]) => {
+    if (key === '$or') return value.some(condition => matches(row, condition));
+    const actual = key.split('.').reduce((part, k) => part?.[k], row);
+    if (value && typeof value === 'object') {
+      if ('$in' in value) return value.$in.includes(actual);
+      if ('$lte' in value) return actual <= value.$lte;
+      if ('$gte' in value) return actual >= value.$gte;
+      if ('$gt' in value) return actual > value.$gt;
+    }
+    return actual === value;
+  });
+}
+
 function table() {
   const rows = new Map();
   return {
     rows,
     hooks: {},
-    async filter(query = {}) {
+    async filter(query = {}, sort, limit = Infinity) {
       if (this.hooks.beforeFilter) await this.hooks.beforeFilter();
-      return [...rows.values()].filter((r) => Object.entries(query).every(([k, v]) => (v && typeof v === 'object' && v.$in ? v.$in.includes(r[k]) : r[k] === v))).map((r) => ({ ...r }));
+      const found = [...rows.values()].filter(r => matches(r,query));
+      if (sort === 'id') found.sort((a,b)=>a.id.localeCompare(b.id));
+      return found.slice(0,limit).map(r=>({...r}));
     },
     async create(data) {
       const id = data.id || `rec-${rows.size + 1}-${Math.random().toString(36).slice(2, 8)}`;
@@ -29,7 +45,7 @@ function table() {
     async updateMany(query, op) {
       let updated = 0;
       for (const [id, row] of rows) {
-        if (Object.entries(query).every(([k, v]) => row[k] === v)) { rows.set(id, { ...row, ...op.$set }); updated++; }
+        if (matches(row, query)) { rows.set(id, { ...row, ...op.$set }); updated++; }
       }
       return { updated };
     },
@@ -154,3 +170,100 @@ assert.equal(grantOf(e).pending.id, 'op-1');
 assert.equal(grantOf(e).holder.session, 'old');
 
 console.log('adi-recover-reacquire: all assertions passed');
+
+const { reconcileExpiredCacheGrant, reconcileExpiredCacheReceipts } = await import('../base44/shared/reconcileExpiredCacheReceipts.js');
+const now = Date.now();
+const receipt = { completed_by_fingerprint: { 'cal:v8:test': { status: 'complete', seats: [1,2] } } };
+const cachePlan = { entity: ENGINEERING_WRITE, cacheEntity: 'ProjectAnalysisCache', op: 'update',
+  recordId: 'cache', fields: Object.keys(receipt), digest: await digestOf(receipt),
+  projectId: PAIR.projectId, accountId: PAIR.owner.account, versionId: PAIR.versionId };
+async function abandoned(plan = cachePlan) {
+  const entities = await build({ pendingWrite: plan });
+  await entities.ProjectAnalysisCache.create({ id: 'cache', project_id: PAIR.projectId,
+    version_id: PAIR.versionId, account_id: PAIR.owner.account, ...receipt });
+  return entities;
+}
+async function statusOf(e, actor, action = 'holder', extra = {}) {
+  return handlePilot(new Request('https://app/functions/projectSharePilot', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({project_id:PAIR.projectId,action,...extra})
+  }), { enabled:true,sharedEditingEnabled:true,authenticate:async()=>session(actor),service:()=>e });
+}
+{
+  const e = await abandoned();
+  assert.equal((await (await statusOf(e,PAIR.owner.user)).json()).unresolved_save,true);
+  assert.equal((await acquire(e,PAIR.owner.user)).status,409);
+  const savedRow = structuredClone(e.ProjectAnalysisCache.rows.get('cache'));
+  const [a,b] = await Promise.all([reconcileExpiredCacheReceipts(e),reconcileExpiredCacheReceipts(e)]);
+  assert.equal(a.settled+b.settled,1,'two sweeps can settle exactly once');
+  assert.equal(grantOf(e).revision,5);
+  assert.equal(grantOf(e).fence,7);
+  assert.equal(grantOf(e).holder,null);
+  assert.equal(grantOf(e).pending,null);
+  assert.deepEqual(e.ProjectAnalysisCache.rows.get('cache'),savedRow);
+  assert.equal(e.EngineeringCacheQuarantine.rows.size,0);
+  assert.equal((await reconcileExpiredCacheReceipts(e)).checked,0);
+  assert.equal((await (await statusOf(e,PAIR.owner.user)).json()).unresolved_save,false);
+  const dealer = await (await acquire(e,PAIR.owner.user)).json();
+  assert.deepEqual([dealer.acquired,dealer.fence],[true,8]);
+  assert.notEqual((await statusOf(e,PAIR.recipient.user,'renew',{session:'old',fence:7})).status,200);
+  assert.equal((await acquire(e,PAIR.recipient.user)).status,409);
+  assert.equal((await statusOf(e,PAIR.owner.user,'release',{session:'fresh',fence:8})).status,200);
+}
+
+const keep = async (change, expected) => {
+  const e = await abandoned();
+  const g = grantOf(e);
+  await change(e,g);
+  const before = structuredClone(grantOf(e));
+  assert.equal(await reconcileExpiredCacheGrant(e,grantOf(e),Date.now()),expected);
+  assert.deepEqual(grantOf(e),before);
+};
+await keep(e=>e.ProjectAnalysisCache.rows.delete('cache'),'unproven');
+await keep(e=>e.ProjectAnalysisCache.update('cache',{completed_by_fingerprint:{}}),'unproven');
+await keep(e=>e.ProjectAnalysisCache.update('cache',{account_id:'foreign'}),'unproven');
+await keep(e=>e.ProjectAnalysisCache.update('cache',{updated_date:'2001-01-01T00:00:00Z'}),'unproven');
+await keep((e,g)=>{g.holder.expiresAt=now+60000},'protected');
+await keep((e,g)=>{g.closing_holder={expiresAt:now+60000}},'protected');
+await keep((e,g)=>{g.active=false},'protected');
+await keep((e,g)=>{g.fence++},'protected');
+await keep((e,g)=>{g.pending.plan.writes=[cachePlan,cachePlan]},'protected');
+await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,entity:'EngineeringPublication'}]},'protected');
+await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,cacheEntity:'Stage2PlacementCache'}]},'protected');
+await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,stamped:true}]},'unproven');
+await keep(e=>e.ProjectVersion.update(PAIR.versionId,{controlled_save:false}),'protected');
+{
+  const e = await abandoned();
+  e.ProjectAnalysisCache.hooks.beforeFilter=async()=>{throw new Error('transient cache read')};
+  assert.equal((await reconcileExpiredCacheReceipts(e)).failed,1);
+  assert.equal(grantOf(e).pending.id,'op-1');
+  delete e.ProjectAnalysisCache.hooks.beforeFilter;
+  assert.equal((await reconcileExpiredCacheReceipts(e)).settled,1);
+}
+{
+  const e = await abandoned();
+  e.ProjectAnalysisCache.hooks.beforeFilter=async()=>{
+    await e.ProjectSharePilotGrant.update('g1',{revision:5,holder:{...grantOf(e).holder,expiresAt:Date.now()+60000}});
+  };
+  assert.equal((await reconcileExpiredCacheReceipts(e)).changed,1);
+  assert.equal(grantOf(e).pending.id,'op-1');
+}
+{
+  const e = await abandoned({...cachePlan,op:'create',recordId:undefined});
+  await e.ProjectAnalysisCache.create({...e.ProjectAnalysisCache.rows.get('cache'),id:'duplicate'});
+  assert.equal((await reconcileExpiredCacheReceipts(e)).unproven,1);
+  e.ProjectAnalysisCache.rows.delete('duplicate');
+  assert.equal((await reconcileExpiredCacheReceipts(e)).settled,1);
+}
+{
+  const e = await abandoned();
+  for (let i=0;i<25;i++) {
+    const id='a'+String(i).padStart(2,'0');
+    const g=structuredClone(grantOf(e));
+    g.pending.plan.writes[0].digest='missing';
+    await e.ProjectSharePilotGrant.create({...g,id,project_id:id});
+  }
+  const result=await reconcileExpiredCacheReceipts(e);
+  assert.deepEqual([result.checked,result.protected,result.settled],[26,25,1]);
+}
+console.log('SHARE-03 expired authoritative receipt and dealer handover checks passed');
