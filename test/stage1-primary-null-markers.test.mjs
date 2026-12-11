@@ -15,7 +15,7 @@ const FREQS = Array.from({ length: Math.floor(Math.log2(6) * 32) + 1 }, (_, i) =
 // Flat 0 dB with Gaussian dips: { hz, depth, sigma } (sigma in octaves).
 const curve = (...dips) => FREQS.map((f) => -dips.reduce((s, d) => s + d.depth * Math.exp(-0.5 * (Math.log2(f / d.hz) / d.sigma) ** 2), 0));
 const seat = (seatId, priority, ...dips) => ({ seatId, priority, spl: curve(...dips) });
-const BROAD = (hz, depth) => ({ hz, depth, sigma: 0.14 });
+const BROAD = (hz, depth) => ({ hz, depth, sigma: 0.2 });
 
 function option(seats, failures = []) {
   return {
@@ -50,6 +50,40 @@ test("ordinary variation (shallow broad dip) is not marked", () => {
 test("a narrow numerical dip is not marked, however deep", () => {
   const narrow = { hz: 48, depth: 25, sigma: 0.012 };
   assert.equal(markersOf(option([seat("a", "primary", narrow), seat("b", "primary", narrow)])).length, 0);
+});
+
+test("minimum bandwidth is 10 Hz: every marker is at least 10 Hz wide, a ~6 Hz null is ignored", () => {
+  const m = markersOf(option([seat("a", "primary", BROAD(48, 20)), seat("b", "primary", BROAD(48, 20))]));
+  assert.ok(m[0].widthHz >= 10, `width ${m[0].widthHz}`);
+  // A deep ~6 Hz wide cancellation at 48 Hz is narrow: ignored even though it is deep.
+  const six = { hz: 48, depth: 30, sigma: 0.06 };
+  assert.equal(markersOf(option([seat("a", "primary", six), seat("b", "primary", six)])).length, 0);
+});
+
+test("the same octave width passes at 100 Hz but a 10 Hz-wide rule is absolute, not octave-relative", () => {
+  // ~0.25 octave wide at 100 Hz is >10 Hz (marked); the same octave width at 30 Hz is ~5 Hz (ignored).
+  const wideAt100 = { hz: 100, depth: 25, sigma: 0.12 };
+  const sameAt30 = { hz: 30, depth: 25, sigma: 0.12 };
+  assert.equal(markersOf(option([seat("a", "primary", wideAt100), seat("b", "primary", wideAt100)])).length, 1);
+  assert.equal(markersOf(option([seat("a", "primary", sameAt30), seat("b", "primary", sameAt30)])).length, 0);
+});
+
+test("a problem in most Primary seats is a widespread (group) problem; a few seats stay individual", () => {
+  const hit = (id) => seat(id, "primary", BROAD(60, 22));
+  const clear = (id) => seat(id, "primary");
+  const half = markersOf(option([hit("a"), hit("b"), clear("c"), clear("d")]));
+  assert.equal(half[0].scope, "group", "2 of 4 Primary seats is widespread");
+  const few = markersOf(option([hit("a"), hit("b"), clear("c"), clear("d"), clear("e")]));
+  assert.equal(few[0].scope, "seat", "2 of 5 Primary seats is not widespread");
+  assert.equal(few[0].seatCount, 2);
+  assert.match(formatNullMarkerLabel(few[0]), /· 2 seats$/);
+});
+
+test("the stored response curves are not altered by marker detection", () => {
+  const opt = option([seat("a", "primary", BROAD(48, 20)), seat("b", "primary", BROAD(48, 20))]);
+  const before = JSON.stringify(opt.qualificationCurves);
+  markersOf(opt);
+  assert.equal(JSON.stringify(opt.qualificationCurves), before);
 });
 
 test("a null in one Primary seat only is marked as an individual-seat null", () => {
