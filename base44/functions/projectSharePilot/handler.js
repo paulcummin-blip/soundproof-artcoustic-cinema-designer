@@ -10,6 +10,7 @@ import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
+import { isCacheReceiptPlan, reconcileExpiredCacheGrant } from '../../shared/reconcileExpiredCacheReceipts.js';
 import { settleLandedPendingCacheWrite } from '../../shared/settleLandedPendingCacheWrite.js';
 import { annotateTransition, buildPilotDiagnostic, safeErrorName, shouldRecord, upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 
@@ -744,6 +745,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           editing_enabled: editingPermitted && (boundaryReady || openable || occupied),
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
+          ...(editingPermitted && boundaryReady && !live && currentGrant.pending?.actor === actor && isCacheReceiptPlan(currentGrant.pending)
+            ? { verify_cache_operation: currentGrant.pending.id } : {}),
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label: h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer') } : null,
           pending: currentGrant.pending ? { id: currentGrant.pending.id, actor: currentGrant.pending.actor } : null,
           active: currentGrant.active,
@@ -836,13 +839,19 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       }
 
       if (action === 'recover') {
-        // Recovery: an admin or the pending actor may force-clear a stuck
-        // pending entry. This is only safe after independently verifying the
-        // admitted write's outcome. Here we clear pending and holder so a new
-        // acquire can proceed. The caller must confirm no write is in flight.
+        // Only the original actor may request interactive settlement.
         // Nothing to recover: never clear a live holder through this action.
         if (!currentGrant.pending) return reply(200, { recovered: false, nothing_to_recover: true });
         if (currentGrant.pending.actor !== actor) return denied();
+        // A card can ask to verify only the receipt it actually observed. This
+        // path never acquires, quarantines, or releases an occupied lease.
+        if (Object.hasOwn(body, 'save_id')) {
+          if (typeof body.save_id !== 'string' || !body.save_id || currentGrant.pending.id !== body.save_id) return reply(409, { error: 'RECOVERY_CONFLICT' });
+          const result = await reconcileExpiredCacheGrant(entities, grant);
+          if (result !== 'settled') return reply(409, { error: result === 'changed' ? 'RECOVERY_CONFLICT' : 'OUTCOME_UNCERTAIN' });
+          ctx.recovered = true;
+          return reply(200, { recovered: true });
+        }
         // The pending actor is not trusted to report the outcome: the persisted
         // records must prove it. Uncertain outcomes stay blocked.
         const outcome = await establishOutcome(currentGrant.pending, outcomeReaders(entities));

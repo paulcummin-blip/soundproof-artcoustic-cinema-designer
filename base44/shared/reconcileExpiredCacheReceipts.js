@@ -5,7 +5,15 @@ import { canonicalGrant, findGrants, one } from './sharedProjectAuthority.js';
 
 const authoritativeCaches = new Set(['ProjectAnalysisCache', 'OptimiserRunHistory']);
 
-// The scheduler owns only outcome verification. It cannot admit, rerun, quarantine
+export function isCacheReceiptPlan(pending) {
+  const writes = pending?.plan?.writes;
+  if (!Array.isArray(writes) || writes.length !== 1) return false;
+  const w = writes[0];
+  return w?.entity === ENGINEERING_WRITE && authoritativeCaches.has(w.cacheEntity) &&
+    (w.op === 'update' || (w.op === 'create' && w.stamped === true));
+}
+
+// This verifier owns only outcome verification. It cannot admit, rerun, quarantine
 // or alter a write and cannot acquire a lease for either participant.
 export async function reconcileExpiredCacheGrant(entities, grant, now = Date.now()) {
   const p = grant.pending;
@@ -15,10 +23,9 @@ export async function reconcileExpiredCacheGrant(entities, grant, now = Date.now
       !Number.isSafeInteger(grant.revision) || !Number.isSafeInteger(grant.generation) ||
       !Number.isFinite(p.admittedAt) || p.admittedAt > now || grant.closing_holder?.expiresAt > now) return 'protected';
   if (h && (h.actor !== p.actor || h.fence !== p.fence || !Number.isFinite(h.expiresAt) || h.expiresAt > now)) return 'protected';
-  const writes = p.plan?.writes;
-  const w = Array.isArray(writes) && writes.length === 1 ? writes[0] : null;
-  if (w?.entity !== ENGINEERING_WRITE || !authoritativeCaches.has(w.cacheEntity) ||
-      !['create','update'].includes(w.op) || (w.op === 'update' && !w.recordId) ||
+  if (!isCacheReceiptPlan(p)) return 'protected';
+  const w = p.plan.writes[0];
+  if ((w.op === 'update' && !w.recordId) ||
       !Array.isArray(w.fields) || !w.fields.length || !w.fields.every(f => typeof f === 'string' && f) ||
       !/^[0-9a-f]{64}$/.test(w.digest) || !w.versionId || !w.projectId || !w.accountId ||
       w.projectId !== grant.project_id || w.accountId !== grant.owner_account_id) return 'protected';
@@ -29,7 +36,7 @@ export async function reconcileExpiredCacheGrant(entities, grant, now = Date.now
   if (selected?.id !== grant.id || selected.revision !== grant.revision) return 'changed';
   const project = await one(entities.Project, { id: w.projectId, account_id: w.accountId });
   const version = await one(entities.ProjectVersion, { id: w.versionId, project_id: w.projectId, account_id: w.accountId });
-  if (!project?.controlled_save || !version?.controlled_save) return 'protected';
+  if (project?.controlled_save !== true || version?.controlled_save !== true) return 'protected';
 
   const receiptScope = { project_id: w.projectId, version_id: w.versionId, account_id: w.accountId };
   const query = { ...receiptScope, ...(w.op === 'update' ? { id: w.recordId }

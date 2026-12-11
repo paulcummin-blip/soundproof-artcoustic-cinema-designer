@@ -231,6 +231,7 @@ await keep((e,g)=>{g.pending.plan.writes=[cachePlan,cachePlan]},'protected');
 await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,entity:'EngineeringPublication'}]},'protected');
 await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,cacheEntity:'Stage2PlacementCache'}]},'protected');
 await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,stamped:true}]},'unproven');
+await keep((e,g)=>{g.pending.plan.writes=[{...cachePlan,op:'create',recordId:undefined}]},'protected');
 await keep(e=>e.ProjectVersion.update(PAIR.versionId,{controlled_save:false}),'protected');
 {
   const e = await abandoned();
@@ -249,7 +250,8 @@ await keep(e=>e.ProjectVersion.update(PAIR.versionId,{controlled_save:false}),'p
   assert.equal(grantOf(e).pending.id,'op-1');
 }
 {
-  const e = await abandoned({...cachePlan,op:'create',recordId:undefined});
+  const e = await abandoned({...cachePlan,op:'create',recordId:undefined,stamped:true});
+  await e.ProjectAnalysisCache.update('cache',{cache_op_id:'op-1'});
   await e.ProjectAnalysisCache.create({...e.ProjectAnalysisCache.rows.get('cache'),id:'duplicate'});
   assert.equal((await reconcileExpiredCacheReceipts(e)).unproven,1);
   e.ProjectAnalysisCache.rows.delete('duplicate');
@@ -265,5 +267,18 @@ await keep(e=>e.ProjectVersion.update(PAIR.versionId,{controlled_save:false}),'p
   }
   const result=await reconcileExpiredCacheReceipts(e);
   assert.deepEqual([result.checked,result.protected,result.settled],[26,25,1]);
+}
+{
+  const e = await abandoned();
+  const status = async actor => (await (await statusOf(e,actor)).json());
+  assert.equal((await status(PAIR.recipient.user)).verify_cache_operation,'op-1');
+  assert.equal((await status(PAIR.owner.user)).verify_cache_operation,undefined);
+  assert.equal((await statusOf(e,PAIR.owner.user,'recover',{save_id:'op-1'})).status,403);
+  assert.equal((await statusOf(e,PAIR.recipient.user,'recover',{save_id:'another'})).status,409);
+  assert.equal(grantOf(e).pending.id,'op-1');
+  assert.equal((await statusOf(e,PAIR.recipient.user,'recover',{save_id:'op-1'})).status,200);
+  assert.equal((await status(PAIR.recipient.user)).unresolved_save,false);
+  assert.equal(grantOf(e).holder,null);
+  assert.equal(grantOf(e).fence,7);
 }
 console.log('SHARE-03 expired authoritative receipt and dealer handover checks passed');
