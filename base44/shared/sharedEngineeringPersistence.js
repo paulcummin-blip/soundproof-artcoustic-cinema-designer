@@ -17,6 +17,7 @@ import { canonicalStage2Payload, rawStage2Record } from "./stage2SelectedPayload
 import { authoriseSharedEngineeringRead, one } from './sharedProjectAuthority.js';
 import { admitEngineeringWrite, settleEngineeringWrite, verifyEditingLease } from './sharedEngineeringWriteAdmission.js';
 import { ENGINEERING_WRITE, digestOf, pickFields } from './engineeringWriteOutcome.mjs';
+import { singleCacheMutation, markCacheReplay, rejectionCode, rejectionReceipt, settleRejectedCache } from './rejectedCacheWrite.js';
 import { upstreamFailure } from './sharePilotDiagnostics.js';
 import { CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, loadQuarantine, filterEligible, isRowEligible } from './engineeringCacheEligibility.mjs';
 import { createCachePhaseRecorder, recordCacheWriteEvent } from './systemHealth/engineeringCachePhases.js';
@@ -224,6 +225,7 @@ async function performEngineeringOperation(entities, {
   // `write` is the admission plan; `perform` runs the mutation and returns
   // { body, noop } where noop means a conditional update matched nothing.
   let write = null;
+  let priorRow = null;
   let perform = null;
   // STEP-3: Stage 1/2 placement caches are replaceable calculation caches. They need the
   // project authority and the live editing lease, but no admission, pending operation,
@@ -275,6 +277,7 @@ async function performEngineeringOperation(entities, {
     if (!existing) return fail(404, 'NOT_FOUND');
     if (foreign(existing)) return fail(403, 'FORBIDDEN');
     if (placement && !(await isRowEligible(existing, await prerequisite(() => loadQuarantine(entities, identity, name)), null, { requireAcceptance: false }))) return fail(409, 'CACHE_RECORD_QUARANTINED');
+    priorRow = existing;
     delete data.project_id; delete data.version_id; delete data.account_id;
     if (spec.evidence) {
       // The reference must bind to the fingerprint the row will carry after this write.
@@ -403,7 +406,8 @@ async function performEngineeringOperation(entities, {
     return fail(['IN_USE', 'RECOVERY_REQUIRED', 'EDITING_CONFLICT'].includes(code) ? 409 : 403, code);
   }
 
-  const recorder = createCachePhaseRecorder(entities, { ...diag, operationId: admission.saveId, report, replaceable: false });
+  const recording = { ...diag, operationId: admission.saveId, report, replaceable: false };
+  const recorder = createCachePhaseRecorder(entities, recording);
   recorder.phase('admitted');
   await recorder.open();
 
@@ -417,6 +421,12 @@ async function performEngineeringOperation(entities, {
     }
   }
 
+  if (admission.resumed && singleCacheMutation(write) &&
+      !await markCacheReplay(entities, shared.grant.id, admission.saveId, actor, control.editSession, control.fence)) {
+    await recorder.close('failed', { errorCode: 'RECOVERY_REQUIRED' });
+    return fail(409, 'RECOVERY_REQUIRED');
+  }
+
   let outcome;
   recorder.phase('write_started');
   try {
@@ -424,8 +434,31 @@ async function performEngineeringOperation(entities, {
     recorder.phase('write_returned');
   } catch (error) {
     recorder.phase('write_rejected');
-    // The mutation may or may not have committed: the admission stays in place.
-    await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN', upstream: upstreamFailure(error) });
+    const upstream = upstreamFailure(error);
+    const refusal = !admission.resumed && singleCacheMutation(write) && rejectionCode(error, upstream);
+    if (refusal) {
+      // The single mutation was explicitly refused. Check update targets
+      // against the server's pre-write snapshot before ending admission.
+      let settled = false;
+      recording.rejectionReceipt = rejectionReceipt(write, refusal);
+      await recorder.close('failed', { errorCode:refusal, committed:false, upstream });
+      try {
+        let unchanged = op === 'create';
+        if (op === 'update') {
+          const rows = await table.filter({ id:write.recordId, ...identity, account_id:scope.accountId }, '-updated_date', 2);
+          const row = rows?.[0];
+          unchanged = Array.isArray(rows) && rows.length === 1 && row?.id === write.recordId && row.account_id === scope.accountId &&
+            row.project_id === projectId && row.version_id === versionId &&
+            Number.isFinite(Date.parse(row.updated_date)) && row.updated_date === priorRow.updated_date &&
+            await digestOf(pickFields(row, write.fields)) === await digestOf(pickFields(priorRow, write.fields));
+        }
+        if (unchanged) settled = await settleRejectedCache(entities, shared.grant.id, admission.saveId,
+          actor, control.editSession, control.fence, write);
+      } catch { /* Leave admission protected for the exact on-demand verifier. */ }
+      return fail(refusal === 'CACHE_RATE_LIMITED' ? 429 : 413, refusal,
+        { save_id:admission.saveId, editing_settled:settled, upstream });
+    }
+    await recorder.close('failed', { errorCode: 'WRITE_UNCERTAIN', upstream });
     return fail(409, 'WRITE_UNCERTAIN', { save_id: admission.saveId });
   }
   const settled = await settleEngineeringWrite(entities, { shared, actor, ...control, saveId: admission.saveId, write, definitiveNoop: outcome.noop === true, acknowledgement: outcome.acknowledgement, onPhase: (p) => recorder.phase(p) });

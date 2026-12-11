@@ -1,3 +1,4 @@
+import { provenCacheRejection } from './rejectedCacheWrite.js';
 import { compareAndSet, grantState } from './editingGrantStore.js';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { ENGINEERING_WRITE } from './engineeringWriteOutcome.mjs';
@@ -44,24 +45,29 @@ export async function reconcileExpiredCacheGrant(entities, grant, now = Date.now
     ...(w.stamped === true ? { cache_op_id: p.id } : {}) };
   const fields = [...new Set(['id','project_id','version_id','account_id','created_date','updated_date','cache_op_id',...w.fields])];
   const rows = await entities[w.cacheEntity].filter(query, '-updated_date', 2, 0, fields);
-  // Missing, unreadable, ambiguous or pre-admission content cannot release a grant.
+  // Missing, unreadable or ambiguous content cannot release a grant.
   if (!Array.isArray(rows) || rows.length !== 1) return 'unproven';
   const row = rows[0];
   const time = Date.parse(row[w.op === 'update' ? 'updated_date' : 'created_date']);
-  if (!Number.isFinite(time) || time < p.admittedAt || !row.id ||
+  if (!Number.isFinite(time) || !row.id ||
       (w.op === 'update' && row.id !== w.recordId) ||
       !Object.entries(receiptScope).every(([k,v]) => row[k] === v)) return 'unproven';
-  const outcome = await establishOutcome(p, { readEngineeringRecords: async () => [row] });
-  if (outcome !== 'landed') return 'unproven';
+  const rejected = time < p.admittedAt;
+  if (rejected) {
+    if (!(await provenCacheRejection(entities, p, row))) return 'unproven';
+  } else {
+    const outcome = await establishOutcome(p, { readEngineeringRecords: async () => [row] });
+    if (outcome !== 'landed') return 'unproven';
+  }
 
   const next = { ...grantState(grant), revision: grant.revision + 1, holder: null, pending: null };
   const guard = { ...scope, generation: grant.generation, fence: grant.fence, 'pending.id': p.id,
     'pending.fence': p.fence, 'pending.actor': p.actor, ...(h ? { 'holder.expiresAt': h.expiresAt } : { holder: null }) };
-  return await compareAndSet(entities, grant.id, grant.revision, next, true, guard) ? 'settled' : 'changed';
+  return await compareAndSet(entities, grant.id, grant.revision, next, true, guard) ? (rejected ? 'rejected' : 'settled') : 'changed';
 }
 
 export async function reconcileExpiredCacheReceipts(entities, now = Date.now()) {
-  const counts = { checked: 0, settled: 0, protected: 0, unproven: 0, changed: 0, failed: 0 };
+  const counts = { checked: 0, settled: 0, rejected: 0, protected: 0, unproven: 0, changed: 0, failed: 0 };
   // Grant IDs are immutable. Removing a settled item from the pending set does
   // not shift the next page; unprovable old records cannot starve newer ones.
   let after = null;

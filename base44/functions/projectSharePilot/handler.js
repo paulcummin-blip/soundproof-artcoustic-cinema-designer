@@ -848,6 +848,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         if (Object.hasOwn(body, 'save_id')) {
           if (typeof body.save_id !== 'string' || !body.save_id || currentGrant.pending.id !== body.save_id) return reply(409, { error: 'RECOVERY_CONFLICT' });
           const result = await reconcileExpiredCacheGrant(entities, grant);
+          if (result === 'rejected') return reply(200, { recovered: true, cache_write_committed: false });
           if (result !== 'settled') return reply(409, { error: result === 'changed' ? 'RECOVERY_CONFLICT' : 'OUTCOME_UNCERTAIN' });
           ctx.recovered = true;
           return reply(200, { recovered: true });

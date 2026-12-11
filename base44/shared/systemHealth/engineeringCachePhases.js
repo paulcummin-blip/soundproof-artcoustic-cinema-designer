@@ -37,6 +37,7 @@ export function createCachePhaseRecorder(entities, ctx) {
     ].filter(Boolean).join(' ');
     const patch = {
       ...base(), state, error_code: errorCode, data_committed: committed,
+      ...(ctx.rejectionReceipt && committed === false ? {data_integrity_summary:ctx.rejectionReceipt} : {}),
       completed_at: state === 'completed' ? nowIso() : null,
       diagnostic_summary: summary(metadata),
     };

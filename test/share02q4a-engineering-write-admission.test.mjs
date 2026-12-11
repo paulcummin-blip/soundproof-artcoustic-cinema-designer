@@ -203,3 +203,61 @@ assert.equal(r.status, 200);
 assert.equal(JSON.stringify(grant(db)), grantBefore, 'the share grant is never touched');
 
 console.log('SHARE-02Q4A engineering write admission: all assertions passed');
+// SHARE-04: explicit entity rejection, an intact active lease and a normal retry.
+{
+  const refusal = { originalError: {code:'ERR_BAD_REQUEST',response:{status:429,headers:{'retry-after':'37'}}} };
+  const body = { entity:S2, op:'update', id:'cache', data:{status:'complete',current_fingerprint:'new'}, ...ctl };
+  const setup = () => {
+    const e=build();
+    e[S2].rows.push({id:'cache',project_id:P, version_id:V,account_id:CR,updated_date:TS,
+      current_fingerprint:'old',status:'complete',engineering_publications:{published:{unchanged:true}}});
+    return e;
+  };
+  const e=setup(), before=structuredClone(e[S2].rows[0]), active=structuredClone(grant(e).holder);
+  const update=e[S2].update;
+  e[S2].update=async()=>{throw refusal};
+  const failed=await run(e,PAUL_S,body);
+  assert.deepEqual([failed.status,failed.body.error,failed.body.editing_settled],[429,'CACHE_RATE_LIMITED',true]);
+  assert.deepEqual(grant(e).holder,active);
+  assert.equal(grant(e).pending,null);
+  assert.deepEqual(e[S2].rows[0],before);
+  assert.equal(e.MonitoredOperation.rows[0].data_committed,false);
+  assert.equal((await run(e,OWNER_S,{...body,editing_session:'another'})).status,409);
+  e[S2].update=update;
+  assert.equal((await run(e,PAUL_S,body)).body.editing_settled,true);
+  assert.equal(e[S2].rows[0].current_fingerprint,'new');
+  for (const error of [new Error('timeout'),{status:429},{response:{status:429}},{response:{status:503,headers:{'retry-after':'10'}}},{response:{status:413}}]) {
+    const a=setup();
+    a[S2].update=async()=>{throw error};
+    assert.equal((await run(a,PAUL_S,body)).body.error,'WRITE_UNCERTAIN');
+    assert.ok(grant(a).pending);
+  }
+  for(const change of ['row','fence','replay','read','cas']){
+    const a=setup();
+    a[S2].update=async()=>{
+      if(change==='row') a[S2].rows[0].current_fingerprint='other';
+      if(change==='fence') grant(a).fence++;
+      if(change==='replay') grant(a).pending.replayed=true;
+      if(change==='read') a[S2].filter=async()=>{throw new Error('network')};
+      if(change==='cas') a.ProjectSharePilotGrant.updateMany=async()=>({updated:0});
+      throw refusal;
+    };
+    assert.equal((await run(a,PAUL_S,body)).body.editing_settled,false,change);
+    assert.ok(grant(a).pending,change);
+  }
+  const uncertain=setup();
+  uncertain[S2].update=async()=>{throw new Error('timeout')};
+  await run(uncertain,PAUL_S,body);
+  uncertain[S2].update=async()=>{throw refusal};
+  assert.equal((await run(uncertain,PAUL_S,body)).body.error,'WRITE_UNCERTAIN');
+  assert.equal(grant(uncertain).pending.replayed,true);
+  const big=setup();
+  big[S2].update=async()=>{throw {response:{status:413,data:{code:'entity_record_too_large'}}}};
+  assert.equal((await run(big,PAUL_S,body)).body.error,'RECORD_TOO_LARGE');
+  assert.equal(grant(big).pending,null);
+  const created=setup();
+  created.OptimiserRunHistory.hooks.beforeCommit=async()=>{throw refusal};
+  assert.equal((await run(created,PAUL_S,{...ctl,entity:'OptimiserRunHistory',op:'create',data:{run_id:'sample'}})).body.editing_settled,true);
+  assert.equal(created.OptimiserRunHistory.rows.length,0);
+  console.log('SHARE-04 direct rejection, protection and retry passed');
+}

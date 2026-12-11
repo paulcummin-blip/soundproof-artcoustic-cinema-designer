@@ -10,7 +10,7 @@ const admissionCodes = new Set([
   "RECOVERY_REQUIRED", "EDITING_CONFLICT", "CONTROLLED_SAVE_NOT_READY",
   "EVIDENCE_CONFLICT", "DESIGN_CONFLICT", "CACHE_RECORD_QUARANTINED", "STALE_REVISION",
 ]);
-const definitiveCodes = new Set(["RECORD_TOO_LARGE", "EVIDENCE_UPLOAD_FAILED", "EVIDENCE_VERIFY_FAILED", "EVIDENCE_STORAGE_UNAVAILABLE"]);
+const definitiveCodes = new Set(["CACHE_RATE_LIMITED", "RECORD_TOO_LARGE", "EVIDENCE_UPLOAD_FAILED", "EVIDENCE_VERIFY_FAILED", "EVIDENCE_STORAGE_UNAVAILABLE"]);
 
 export function classifyPersistenceWrite(error) {
   if (error?.persistenceOutcome) return error.persistenceOutcome;

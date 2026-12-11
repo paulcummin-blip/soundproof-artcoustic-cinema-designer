@@ -282,3 +282,64 @@ await keep(e=>e.ProjectVersion.update(PAIR.versionId,{controlled_save:false}),'p
   assert.equal(grantOf(e).fence,7);
 }
 console.log('SHARE-03 expired authoritative receipt and dealer handover checks passed');
+
+// SHARE-04: legacy write_rejected, matching server incident, intact prior row.
+{
+  const refused = async () => {
+    const e=await abandoned(), g=grantOf(e);
+    e.SystemHealthIncident=table();
+    const scope={operation_id:g.pending.id,project_id:PAIR.projectId,version_id:PAIR.versionId,account_id:PAIR.owner.account};
+    await e.ProjectAnalysisCache.update('cache',{updated_date:new Date(g.pending.admittedAt-19000).toISOString(),completed_by_fingerprint:{prior:true}});
+    const stages=['admitted','write_started','write_rejected'].map((stage,i)=>({stage,timestamp:new Date(g.pending.admittedAt+100+i*100).toISOString()}));
+    await e.MonitoredOperation.create({...scope,id:'monitor',operation_type:'engineering_cache_write',
+      stage_timeline:stages,last_progress_at:stages[2].timestamp,current_stage:'write_rejected',state:'failed',
+      data_committed:null,error_code:'WRITE_UNCERTAIN',diagnostic_summary:'ProjectAnalysisCache.update digest='+cachePlan.digest.slice(0,16)+' code=WRITE_UNCERTAIN upstream_status=429 upstream_code=ERR_BAD_REQUEST retry_after=37 upstream_kind=rate_limit'});
+    await e.SystemHealthIncident.create({...scope,id:'incident',component:'shared_engineering_persistence',operation:'ProjectAnalysisCache.update',
+      error_code:'SHARED_PERSISTENCE_UNCERTAIN',stage_failed:'write_uncertain',error_detail:'code=WRITE_UNCERTAIN. Upstream HTTP 429.'});
+    return e;
+  };
+  const verify=e=>statusOf(e,PAIR.recipient.user,'recover',{save_id:'op-1'});
+  const e=await refused();
+  const previous=structuredClone(e.ProjectAnalysisCache.rows.get('cache'));
+  const response=await verify(e);
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).cache_write_committed,false);
+  assert.equal(grantOf(e).holder,null);
+  assert.equal(grantOf(e).pending,null);
+  assert.equal(grantOf(e).fence,7);
+  assert.deepEqual(previous,e.ProjectAnalysisCache.rows.get('cache'));
+  assert.equal((await acquire(e,PAIR.owner.user)).status,200);
+  assert.equal((await acquire(e)).status,409);
+  assert.equal(grantOf(e).fence,8);
+  const both=await refused();
+  const results=await Promise.all([verify(both),verify(both)]);
+  assert.equal(results.filter(x=>x.status===200).length,1);
+  assert.equal(grantOf(both).revision,5);
+  for(const change of [
+    e=>e.SystemHealthIncident.rows.clear(),
+    e=>e.SystemHealthIncident.update('incident',{error_detail:'Upstream HTTP 500.'}),
+    e=>e.MonitoredOperation.update('monitor',{account_id:'other'}),
+    e=>e.MonitoredOperation.update('monitor',{stage_timeline:[]}),
+    e=>e.MonitoredOperation.update('monitor',{diagnostic_summary:'HTTP 429'}),
+    e=>e.MonitoredOperation.update('monitor',{data_committed:true}),
+    e=>e.MonitoredOperation.create({...e.MonitoredOperation.rows.get('monitor'),id:'duplicate'}),
+    e=>e.ProjectAnalysisCache.update('cache',{updated_date:new Date().toISOString()}),
+    e=>e.ProjectAnalysisCache.update('cache',receipt),
+    (e,g)=>{g.pending.replayed=true},
+    (e,g)=>{g.pending.plan.writes=[{...cachePlan,fields:['engineering_publications']}]},
+    (e,g)=>{g.holder.expiresAt=Date.now()+60000},
+    (e,g)=>{g.pending.plan.writes=[{...cachePlan,entity:'ProjectVersion'}]},
+  ]){
+    const a=await refused();
+    await change(a,grantOf(a));
+    const original=structuredClone(grantOf(a));
+    assert.notEqual((await verify(a)).status,200,String(change));
+    assert.deepEqual(grantOf(a),original);
+  }
+  const recent=await refused();
+  recent.SystemHealthIncident.rows.clear();
+  await recent.MonitoredOperation.update('monitor',{data_committed:false,error_code:'CACHE_RATE_LIMITED',
+    data_integrity_summary:JSON.stringify(['CACHE_RATE_LIMITED','ProjectAnalysisCache','update','cache',cachePlan.digest])});
+  assert.equal((await verify(recent)).status,200);
+  console.log('SHARE-04 refusal evidence, abandoned session, concurrent recovery and dealer controls passed');
+}
