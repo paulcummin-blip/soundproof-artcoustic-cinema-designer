@@ -8,16 +8,15 @@ import Stage1LegendSwatch from "./Stage1LegendSwatch";
 
 export default function Stage1GraphLegend() {
   return (
-    <div className="space-y-1.5 text-[11px] text-[#625143]" data-stage1-graph-legend="true">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+    <div className="space-y-1 text-[10px] text-[#625143]" data-stage1-graph-legend="true">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
         {STAGE1_LEGEND_ENTRIES.map((entry) => (
           <span key={entry.key} className="flex items-center gap-1.5">
             <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />{entry.label}
           </span>
         ))}
       </div>
-      <p>Lines show the average response of each seating group; shaded bands show the seat-to-seat spread.</p>
-      <p>Predicted relative room response · not product-specific SPL.</p>
+      <p>Graphs show predicted relative room response, not product-specific SPL. Lines show the average response of each seating group; shaded bands show the seat-to-seat spread.</p>
       <p>Layout plans: squares show seats, the blue ring shows the RSP, dark circles show subwoofers.</p>
     </div>
   );

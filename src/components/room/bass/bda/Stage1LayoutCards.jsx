@@ -388,6 +388,12 @@ export default function Stage1LayoutCards({
       <div>
         <h4 className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           Choose Subwoofer Layout
+          <span
+            className="ml-2 inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-[#C9C2B8] align-middle text-[9px] font-normal text-[#8A7B6A]"
+            title="Graphs show predicted relative room response for the occupied seating, not product-specific SPL."
+            aria-label="Graphs show predicted relative room response for the occupied seating, not product-specific SPL."
+            data-stage1-response-info="true"
+          >i</span>
         </h4>
         {/* Only a state that needs saying is stated; a ready set speaks for itself. */}
         {(status === "unavailable" || waiting || discovering || hasRecommendedLocations) && (
