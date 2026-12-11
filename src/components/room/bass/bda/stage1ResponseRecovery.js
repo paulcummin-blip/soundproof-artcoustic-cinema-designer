@@ -132,10 +132,16 @@ export function buildStage1PreviewFromQualification(option) {
   const secondary = group("secondary");
   return {
     evidenceKey: option.evidenceKey,
+    // Retained for formal assessment and the detailed view; the cards plot the
+    // seating-group responses, not the RSP.
     rspCurve: toCurve(c.rsp),
+    // Group responses are the dB average of the actual calculated seat curves.
     primaryAverage: averageCurves(primary),
     primaryBand: envelopeCurves(primary),
+    secondaryAverage: averageCurves(secondary),
     secondaryBand: envelopeCurves(secondary),
+    // Each seat's own calculated response, for individual inspection.
+    seats: seats.map((s) => ({ seatId: s.seatId, priority: s.priority === "primary" ? "primary" : "secondary", curve: toCurve(s.spl) })),
     primaryCount: primary.length,
     secondaryCount: secondary.length,
     frequencies: c.frequencies,
@@ -177,8 +183,12 @@ export function normalisePreviewsForDisplay(rawPreviews) {
         min: shift(preview.primaryBand?.min),
         max: shift(preview.primaryBand?.max),
       },
+      secondaryAverage: preview.secondaryAverage ? shift(preview.secondaryAverage) : undefined,
       secondaryBand: preview.secondaryBand
         ? { min: shift(preview.secondaryBand.min), max: shift(preview.secondaryBand.max) }
+        : undefined,
+      seats: Array.isArray(preview.seats)
+        ? preview.seats.map((s) => ({ ...s, curve: shift(s.curve) }))
         : undefined,
       markers: preview.markers,
       primaryCount: preview.primaryCount,
@@ -187,12 +197,16 @@ export function normalisePreviewsForDisplay(rawPreviews) {
     };
   });
 
-  // Compute common y-range across all normalised curves.
+  // Compute common y-range across the plotted seating curves. The RSP is not
+  // plotted on the cards, so it only sets the scale when a preview has no seat
+  // evidence at all (the graph then falls back to showing it).
   let yMin = Infinity;
   let yMax = -Infinity;
   for (const p of previews) {
-    for (const curve of [p.rspCurve, p.primaryAverage, p.primaryBand?.min, p.primaryBand?.max,
-      p.secondaryBand?.min, p.secondaryBand?.max]) {
+    const seatCurves = [p.primaryAverage, p.primaryBand?.min, p.primaryBand?.max,
+      p.secondaryAverage, p.secondaryBand?.min, p.secondaryBand?.max];
+    const hasSeatEvidence = seatCurves.some((curve) => (curve || []).some((point) => Number.isFinite(point.spl)));
+    for (const curve of (hasSeatEvidence ? seatCurves : [p.rspCurve])) {
       for (const point of (curve || [])) {
         if (Number.isFinite(point.spl)) {
           yMin = Math.min(yMin, point.spl);

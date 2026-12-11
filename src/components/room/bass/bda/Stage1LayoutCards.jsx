@@ -385,15 +385,16 @@ export default function Stage1LayoutCards({
         <h4 className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           Choose Subwoofer Layout
         </h4>
-        <p className="mt-1 text-[12px] text-[#625143]">
-          {status === "unavailable"
-            ? (waitingReason || "Saved placement evidence could not be verified.")
-            : waiting
-              ? "Enter room dimensions and seating to discover layouts."
-              : discovering
-                ? "Discovering model-independent layouts for this room…"
-                : "Model-independent placement recommendations. Select a layout, then choose a subwoofer model for product evaluation."}
-        </p>
+        {/* Only a state that needs saying is stated; a ready set speaks for itself. */}
+        {(status === "unavailable" || waiting || discovering) && (
+          <p className="mt-1 text-[12px] text-[#625143]">
+            {status === "unavailable"
+              ? (waitingReason || "Saved placement evidence could not be verified.")
+              : waiting
+                ? "Enter room dimensions and seating to discover layouts."
+                : "Discovering model-independent layouts for this room…"}
+          </p>
+        )}
         {Number.isFinite(stage1CandidateCount) && stage1CandidateCount > 0 && !discovering && (
           <p className="mt-1.5 text-[12px] text-[#625143]">
             {stage1CandidateCount >= 100

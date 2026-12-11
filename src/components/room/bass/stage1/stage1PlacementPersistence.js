@@ -15,6 +15,7 @@ import { parseStage1FingerprintScope } from "./stage1RecommendationScope";
 import { recommendationTarget } from "../bda/stage1RecommendationSelection";
 import { finalistKey, verifiedFinalist } from "./stage1FinalistEvidence";
 import { replaceRecommendation, resultField } from "../bda/repairStage1Recommendation";
+import { stripRuntimeOnlyStage1Fields } from "./stage1RefinedRetention";
 
 const BASS_PHYSICS_VERSION = "normalized-physics-v1";
 
@@ -26,7 +27,10 @@ const STAGE1_RESULT_FIELDS = Object.freeze({
   4: "four_sub_result",
 });
 
-function buildPersistedCache(existing, fingerprint, results, status) {
+function buildPersistedCache(existing, fingerprint, fullResults, status) {
+  // Runtime-only inputs (the commissioning refinement set) are never persisted:
+  // saved Stage 1 evidence keeps exactly its prior shape and size.
+  const results = stripRuntimeOnlyStage1Fields(fullResults);
   // The A-prohibition aggregate is computed only over the quantities the run
   // actually searched. A recommendation-scope `[1,2,4]` run has no
   // three_sub_result; the old logic AND-ed the (absent) three-sub check and

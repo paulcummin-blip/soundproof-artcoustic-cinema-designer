@@ -901,7 +901,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
           <div style={{ fontSize: 14, fontWeight: 600, color: "#625143" }}>Select Bass Target</div>
           <div style={{ fontSize: 12, color: "#8B7F76", marginTop: 4 }}>Choose a bass target to view calculated results, or add geometry for the room-only preview</div>
         </div>
-      ) : !hasCurrentBassResult && effectiveVisibleSeries.length === 0 ? (
+      ) : !hasCurrentBassResult && !roomPreviewActive && effectiveVisibleSeries.length === 0 ? (
         <div style={{ border: "1px solid #DCDBD6", borderRadius: 16, background: "#FFFFFF", padding: 24, textAlign: "center", minHeight: 600, display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: "#625143" }}>
             {bassAuthorityStatus === "STALE" ? "Response needs recalculation" : "No response data"}
@@ -1045,6 +1045,11 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
                 Updating…
               </span>
             )}
+            {isCalculating && (
+              <span data-room-preview-assessment="running" style={{ color: "#625143" }} className="font-normal">
+                Full assessment running…
+              </span>
+            )}
           </div>}
           {showPreviewLegend && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-[11px]" style={{ color: "#3E4349" }}>
@@ -1086,7 +1091,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               highlightLabel={showCalculatedOverlays ? (highlightFromInteraction?.label ?? null) : null}
               parameterFocus={showCalculatedOverlays ? parameterFocus : null}
             />
-            {(isCalculating || isPreparingPreview) && engineeringDetailCollapsed && (
+            {(isCalculating || isPreparingPreview) && engineeringDetailCollapsed && !showPreviewLegend && (
               <div className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(248, 247, 244, 0.6)", borderRadius: 8, pointerEvents: "none" }}>
                 <div className="flex items-center gap-2 text-[#625143]">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1099,8 +1104,10 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
             <div style={{ border: "1px solid #DCDBD6", borderRadius: 12, background: "#F8F8F7", padding: 24, color: "#3E4349", fontSize: 13, textAlign: "center", minHeight: 400, display: "flex", alignItems: "center", justifyContent: "center" }}>
               {previewTerminalMessage
                 ? previewTerminalMessage
-                : isPreparingPreview
-                  ? "Preparing room-response preview…"
+                : isPreparingPreview || (roomPreviewActive && effectiveCurveMode === "room")
+                  ? (normalizedLive?.status === "error"
+                    ? "Room response could not be generated for this layout."
+                    : "Preparing room-response preview…")
                   : isCalculating
                     ? "Recalculating…"
                     : multiSeriesForGraph.length > 0
