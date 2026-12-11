@@ -47,7 +47,6 @@ import { useCheckpointedCommits } from "@/components/room/bass/bda/bdaCheckpoint
 import { useEffectiveBassLifecycleState } from "@/components/room/bass/bda/useEffectiveBassLifecycle";
 import { createApplyRecalcSettleState, resolveApplyRecalcSettle } from "@/components/room/bass/bda/applyRecalcSettleAuthority";
 import SubwooferPanel from "@/components/room/SubwooferPanel";
-import PrimaryLedEngineeringPanel from "@/components/room/bass/primaryLed/PrimaryLedEngineeringPanel";
 
 const BassResponse = React.lazy(() =>
   import("@/components/room/BassResponse").then((m) => ({ default: m.default ?? m.BassResponse }))
@@ -78,24 +77,16 @@ export default function BassDesignAssistant({
   const previewLive = shared?.authoritative?.normalizedLive || null;
   const previewWorkerStatus = previewLive?.status || null;
   const previewErrorMessage = previewLive?.errorMessage || null;
-  // The Room response is independent of the full assessment (it keeps running
-  // while the assessment calculates), so its status is read from the Room
-  // response itself, not from the stale-only placement mode. It is only the
-  // graph's sole content when no matching calculated result exists
-  // (roomPreviewExclusive); beside a current calculated result it is a quiet
-  // reference and never raises a preparing or failure message.
-  const roomPreviewOnly = shared?.roomPreviewExclusive === true;
-  const roomPreviewResult = shared?.roomPreviewResult || null;
   // True only when a preview worker is actively calculating. When the worker is
   // idle, errored, or the result is ready, this is false — the UI shows a
   // terminal/actionable message instead of an indefinite "Preparing…".
-  const isPreparingPreview = roomPreviewOnly
-    && !roomPreviewResult
+  const isPreparingPreview = isPlacementPreview
+    && !shared?.placementPreviewResult
     && previewWorkerStatus === "calculating";
   // Terminal preview state — preview is active but the worker is not going to
   // produce a result (error, or idle after fingerprint settled with no result).
-  const previewTerminalMessage = roomPreviewOnly
-    && !roomPreviewResult
+  const previewTerminalMessage = isPlacementPreview
+    && !shared?.placementPreviewResult
     && previewWorkerStatus !== "calculating"
     ? (previewErrorMessage
       ? `Preview could not be generated — ${previewErrorMessage}`
@@ -353,10 +344,6 @@ export default function BassDesignAssistant({
         onApplied={handleEvaluatedApplied}
       />
       </fieldset>
-
-      {/* Commissioned (Primary-led) recommendation: Engineering Mode validation
-          view only. Read-only; renders nothing for dealers. */}
-      <PrimaryLedEngineeringPanel recKey={recKey} />
 
       {/* ── Subwoofer Selection — front/rear model, quantity, mounting height,
           orientation and screen-position controls, permanently visible beneath

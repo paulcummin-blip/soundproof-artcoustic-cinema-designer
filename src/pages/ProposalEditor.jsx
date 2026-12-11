@@ -46,8 +46,6 @@ import useProposalExportIdentity from '@/components/proposal/editor/useProposalE
 import { documentTypeForProposalType } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { resolveProposalExportSource } from '@/components/library/issuedDocument/proposalExportSource';
 import { resolveCoverAsset, resolvePackImages } from '@/components/library/imageScopeAuthority';
-import { withArtcousticFallback } from '@/components/proposal/images/artcousticFallbackAuthority';
-import { useArtcousticFallbackRecords } from '@/components/proposal/images/useArtcousticFallbackRecords';
 import { buildVersionNameMap } from '@/components/library/libraryVersionLabels';
 import { resolveReportFilenameDetails, logReportExportIdentity } from '@/components/report/reportFilenameIdentity';
 import { proposalReportTypeToken } from '@/components/report/reportPdfTitle';
@@ -824,30 +822,20 @@ export default function ProposalEditor() {
     versionNameById,
   }), [projectContext.projectImages, proposal?.selected_version_ids, proposal?.version_id, versionNameById]);
 
-  // The project's own images lead; approved Artcoustic imagery fills only the
-  // landscape placements they leave empty, captioned as Artcoustic imagery. With
-  // none uploaded this is exactly packImages.
-  const artcousticRecords = useArtcousticFallbackRecords();
-  const composedImages = useMemo(() => withArtcousticFallback({
-    projectImages: packImages,
-    fallbackRecords: artcousticRecords,
-    seed: proposal?.id || proposalId,
-  }), [packImages, artcousticRecords, proposal?.id, proposalId]);
-
   // The same editorial image plan the printed pack composes, so the preview and
   // the PDF place the same image on the same page in the same crop. The preview
   // never re-plans, so it cannot disagree with the document that prints.
   const imagePlan = useMemo(() => planProposalImages({
-    assets: composedImages,
+    assets: packImages,
     sectionSlots: composeSectionSlots({
       sections,
       sectionTypes: getSectionsForProposalType(proposal?.proposal_type).map((def) => def.type),
     }),
     coverAssetId: resolveCoverAssetId({
-      assets: composedImages,
+      assets: packImages,
       coverImageUrl: projectContext.coverImageUrl,
     }),
-  }), [composedImages, sections, proposal?.proposal_type, projectContext.coverImageUrl]);
+  }), [packImages, sections, proposal?.proposal_type, projectContext.coverImageUrl]);
 
   // The sections this document actually shows: a section with no definition is
   // never rendered, and a section the designer switched off is not previewed.
@@ -1393,7 +1381,7 @@ export default function ProposalEditor() {
         logoUrl={projectContext.logoUrl}
         sections={documentSections}
         validatedOptionsCopy={optionsImageCopy}
-        projectImages={composedImages}
+        projectImages={packImages}
         recoveredComparisonTable={comparisonTableForDisplay}
       />}
       <ProposalPrintStyles />
