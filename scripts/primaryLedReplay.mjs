@@ -10,15 +10,11 @@
 
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { ROOMS, SUB312_PHYSICS } from "../test/fixtures/primaryLedBenchmark.mjs";
-import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot";
-import { resolveSharedCrossoverLimits, normaliseCrossoverConfig } from "@/components/room/bass/crossoverAuthority";
+import { ROOMS } from "../test/fixtures/primaryLedBenchmark.mjs";
+import { buildRunContext, toCandidate, probeKeysFor, arrangementOf } from "../test/fixtures/primaryLedRunContext.mjs";
 import { admitCandidates } from "@/components/room/bass/primaryLed/primaryLedAdmission";
 import { commissionComparisonSet, recipesForLayout } from "@/components/room/bass/primaryLed/primaryLedCommissioning";
 import { evaluateLayoutRows } from "@/components/room/bass/primaryLed/primaryLedEvaluation";
-import { alternateCrossover } from "@/components/room/bass/primaryLed/primaryLedRecipes";
-import { freezeOccupiedSeats } from "@/components/room/bass/primaryLed/occupiedSeatAssessment";
-import { buildPhysicalArrangementFingerprint } from "@/components/room/bass/stage1/stage1PhysicalArrangementFingerprint";
 
 const [roomArg, outPath, ...rest] = process.argv.slice(2);
 const limitIndex = rest.indexOf("--limit");
@@ -35,42 +31,15 @@ const room = ROOMS[Number(roomArg)];
 if (!room) throw new Error(`room index 0-${ROOMS.length - 1} required`);
 
 const now = () => Number(process.hrtime.bigint()) / 1e6;
-const toCandidate = (entry, index) => ({
-  id: `${entry.family}#${index}`,
-  familyId: entry.family,
-  refined: entry.refined,
-  incumbent: entry.incumbent,
-  sources: entry.refs.map(([xNorm, yNorm]) => ({ xNorm, yNorm })),
-});
 
 // ---- run context ---------------------------------------------------------
-const limits = resolveSharedCrossoverLimits(room.lcr.map((s) => s.modelKey));
-const nominal = normaliseCrossoverConfig(room.savedCrossover, limits);
-const run = {
-  roomDims: room.roomDims,
-  rspPosition: room.rsp,
-  seatingPositions: room.seats,
-  seats: freezeOccupiedSeats(room.seats),
-  amplifierPowerPerSubW: 1000,
-  integration: {
-    speakerSources: room.lcr,
-    crossover: nominal,
-    alternateCrossover: alternateCrossover(nominal, limits),
-    physics: room.physics === "SUB3-12" ? SUB312_PHYSICS : DEFAULT_BEST_SUB_LAYOUT_PHYSICS,
-  },
-  savedEffectiveTuning: room.savedEffectiveTuning,
-  operating: room.operating,
-  correctabilityAssessment: room.correctabilityAssessment,
-  probeDelayMs: room.probeDelayMs,
-};
+const run = buildRunContext(room);
 
 // ---- admission -----------------------------------------------------------
 const candidates = room.union.map(toCandidate).slice(0, Number.isFinite(LIMIT) ? LIMIT : undefined);
 const admission = admitCandidates(candidates, { inventory: room.inventory, roomDims: room.roomDims, obstructions: room.obstructions });
 const refinedLayouts = admission.layouts.filter((l) => l.refined);
-const probeKeys = new Set(room.bankProbes.map((refs) => buildPhysicalArrangementFingerprint({
-  sources: refs.map(([xNorm, yNorm]) => ({ xNorm, yNorm })),
-})));
+const probeKeys = probeKeysFor(room);
 
 // ---- memoised in-thread evaluation + timing -------------------------------
 const cache = new Map();
@@ -111,6 +80,32 @@ const refinedCompute = refinedLayouts.reduce((sum, l) => sum + (layoutMs.get(l.k
 const combined = await compact(admission.layouts);
 const combinedCompute = admission.layouts.reduce((sum, l) => sum + (layoutMs.get(l.key) || 0), 0) + combined.extraMs;
 
+// ---- recorded wider-diagnostic winner ---------------------------------------
+// Rooms B and C recorded their per-seat, formal, tuning and cabinet-centre
+// evidence on the wider-diagnostic winner (26/74, 27/73). Those geometries are
+// outside the compact pool, so the recorded winner is admitted and commissioned
+// explicitly through the same production path to verify the recorded evidence.
+const E = room.expected;
+const arrangement = arrangementOf;
+const detailSpec = E.wider || E.combined;
+const sameArrangement = (layout) => {
+  const a = arrangement(layout);
+  return JSON.stringify([a.front, a.rear]) === JSON.stringify([detailSpec.front, detailSpec.rear]);
+};
+let detailLayout = admission.layouts.find(sameArrangement);
+if (!detailLayout && !Number.isFinite(LIMIT)) {
+  const refs = [...detailSpec.front.map((p) => [p / 100, 0]), ...detailSpec.rear.map((p) => [p / 100, 1])];
+  const extra = admitCandidates([{ id: "recorded-wider", familyId: "recorded-wider", refined: false, incumbent: false,
+    sources: refs.map(([xNorm, yNorm]) => ({ xNorm, yNorm })) }], { inventory: room.inventory, roomDims: room.roomDims, obstructions: room.obstructions });
+  detailLayout = extra.layouts[0] || null;
+}
+const detailResult = detailLayout
+  ? await evaluateLayout({ layout: detailLayout, run, recipes: recipesForLayout(detailLayout, run, probeKeys), includeCurves: false })
+  : null;
+const detailRow = detailResult?.rows?.find((row) => row.recipeName === detailSpec.recipe) || null;
+const widerPool = E.wider && detailLayout && !admission.layouts.includes(detailLayout)
+  ? await compact([...admission.layouts, detailLayout]) : null;
+
 // ---- comparison with the recorded benchmark -------------------------------
 const checks = [];
 const record = (test, expected, actual, tolerance = 0) => {
@@ -118,14 +113,6 @@ const record = (test, expected, actual, tolerance = 0) => {
   const delta = numeric ? actual - expected : null;
   const pass = numeric ? Math.abs(delta) <= tolerance : JSON.stringify(expected) === JSON.stringify(actual);
   checks.push({ test, expected, actual, delta, pass });
-};
-const arrangement = (layout) => {
-  const pct = (s) => Math.round(s.xNorm * 1000) / 10;
-  const sorted = (list) => list.map(pct).sort((a, b) => a - b);
-  return {
-    front: sorted(layout.sources.filter((s) => s.yNorm < 0.5)),
-    rear: sorted(layout.sources.filter((s) => s.yNorm >= 0.5)),
-  };
 };
 const verify = (label, run1, expected) => {
   const r = run1.result;
@@ -138,9 +125,16 @@ const verify = (label, run1, expected) => {
 };
 verify("refined", refined, room.expected.refined);
 verify("combined", combined, room.expected.combined);
+if (widerPool) {
+  const arr = widerPool.result.selectedLayout ? arrangement(widerPool.result.selectedLayout) : { front: null, rear: null };
+  record("wider-pool (union + recorded winner) front wall", E.wider.front, arr.front);
+  record("wider-pool (union + recorded winner) rear wall", E.wider.rear, arr.rear);
+  record("wider-pool (union + recorded winner) recipe", E.wider.recipe, widerPool.result.selected?.recipeName ?? null);
+}
 
-const E = room.expected;
-const sel = refined.result.selected;
+// The recorded per-seat / formal / tuning / cabinet-centre evidence is that of
+// the recorded detail winner resolved above.
+const sel = detailRow;
 if (sel) {
   const a = sel.assessment;
   const f = sel.formal;
@@ -175,6 +169,26 @@ if (sel) {
     const actual = sel.cabinetCentres[i];
     ["x", "y", "z"].forEach((axis, k) => record(`cabinet ${i + 1} ${axis} m`, c[k], actual?.[axis], 1e-9));
   });
+  record("winning source identity order", E.sourceIds, sel.sourceIds);
+}
+// Saved-vector identity receipts (handover section 7, control 4).
+const savedRow = (pctFront) => {
+  const layout = admission.layouts.find((l) => {
+    const a = arrangement(l);
+    return JSON.stringify(a.front) === JSON.stringify([pctFront, 100 - pctFront]) && JSON.stringify(a.rear) === JSON.stringify([pctFront, 100 - pctFront]);
+  });
+  return combined.result.rows.find((r) => r.layoutKey === layout?.key && r.recipeName === "saved");
+};
+[["29/71", 29, E.savedAt29_71], ["23/77", 23, E.savedAt23_77]].forEach(([label, pctFront, expected]) => {
+  if (!expected) return;
+  const row = savedRow(pctFront);
+  record(`saved vector ${label} P19 dB`, expected.p19Db, row?.formal?.p19Db, 0.00002);
+  record(`saved vector ${label} P20 dB`, expected.p20Db, row?.formal?.p20Db, 0.00002);
+});
+// Rows excluded as unassessable (handover section 7, control 3: Dixon).
+if (room.name.startsWith("Dixon")) {
+  const excluded = combined.result.rows.filter((r) => !r.good).map((r) => `${r.layoutId}:${r.recipeName}`).sort();
+  record("Dixon excluded rows (23/77 and 24/76 level-delay)", ["FOUR_THIRD_PAIRS#1:level-delay", "RP22_C#13:level-delay"], excluded);
 }
 record("admitted union layouts", room.counts.union, admission.layouts.length);
 record("refined layouts", room.counts.refined, refinedLayouts.length);
@@ -195,8 +209,11 @@ const report = {
     winnerDisplayMs: Math.round(displayMs),
     layoutsEvaluated: layoutMs.size,
   },
-  limitingSeat: refined.result.limitingSeat ? { seatId: refined.result.limitingSeat.seatId, signedDb: refined.result.limitingSeat.thirdDb } : null,
-  seatsOutside: refined.result.seatsOutside || [],
+  limitingSeat: combined.result.limitingSeat ? { seatId: combined.result.limitingSeat.seatId, signedDb: combined.result.limitingSeat.thirdDb } : null,
+  seatsOutside: combined.result.seatsOutside || [],
+  selected: combined.result.selected ? { ...arrangement(combined.result.selectedLayout), recipe: combined.result.selected.recipeName } : null,
+  selectedRefined: refined.result.selected ? { ...arrangement(refined.result.selectedLayout), recipe: refined.result.selected.recipeName } : null,
+  rowCounts: { refined: refined.result.counts.rows, combined: combined.result.counts.rows },
   checks,
   failed: checks.filter((c) => !c.pass),
   passed: checks.filter((c) => c.pass).length,
