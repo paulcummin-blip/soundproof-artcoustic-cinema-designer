@@ -29,6 +29,7 @@ import { cancelP14SweepOnDesignChange } from "./p14SweepCancelAuthority";
 import { useAlternativeProductPreparation } from "./adiPredictive/useAlternativeProductPreparation";
 import { buildCaptureEligibilityDebug } from "./captureEligibilityDebug";
 import { isBackgroundInputsReady } from "./backgroundInputReadiness";
+import { resolveRoomPreviewState } from "./roomPreviewEligibility";
 import { safeConsole } from "@/components/utils/safeConsole";
 import { resolveRspScreenFrontPlaneM, resolveRspScreenWidthM } from "@/components/room/rsp/screenGeometryResolver";
 import { distanceFor57_5FromWidth } from "@/components/room/seatingUtils";
@@ -462,23 +463,24 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     && !manualAnalysisRequest
     && !!geometryFingerprint;
 
-  // ── Room-only preview (default + stale) ─────────────────────────────
-  // roomPreviewActive: the advisory room-only preview is running whenever
-  // valid geometry exists and no manual calculation is in progress. This is
-  // broader than placementPreviewActive (which requires a stale published
-  // contract) — it covers the default pre-calculation state and any geometry
-  // change, so the graph always shows the room/layout response automatically.
-  const roomPreviewActive = !!geometryFingerprint
-    && sources.length > 0
-    && !!rspPosition
-    && !calculationInProgress
-    && !manualAnalysisRequest;
-  // roomPreviewExclusive: graph shows ONLY the room-only preview curve.
-  // True when no matching authoritative result exists (never calculated, or
-  // the physical design changed). When a matching authoritative result exists,
-  // the graph shows the full calculated layers and the room-only curve is
-  // retained as a reference layer.
-  const roomPreviewExclusive = roomPreviewActive && !completedContractMatches;
+  // ── Room-only preview (default + stale + during full assessment) ─────
+  // roomPreviewActive: the advisory room-only preview runs whenever valid
+  // geometry exists. It is independent of the authoritative assessment: it is
+  // NOT suspended while a manual/automatic calculation is in progress, so the
+  // designer keeps near-immediate Room response feedback when adding, moving or
+  // selecting subwoofer layouts during the full assessment. It uses the existing
+  // lightweight worker only and never writes or publishes any authority.
+  // roomPreviewExclusive: graph shows ONLY the room-only preview curve. True when
+  // no matching authoritative result exists (never calculated, or the physical
+  // design changed). When a matching authoritative result exists, the graph
+  // shows the full calculated layers and the room-only curve is retained as a
+  // reference layer. Policy lives in roomPreviewEligibility (pure).
+  const { roomPreviewActive, roomPreviewExclusive } = resolveRoomPreviewState({
+    geometryFingerprint,
+    sourceCount: sources.length,
+    hasRsp: !!rspPosition,
+    completedContractMatches,
+  });
 
   // Bind automatic preview to this render's normalized geometry. The canonical
   // design key stays stable through transient moves, but changes on commit or

@@ -31,6 +31,8 @@ import useProposalPreparation from '@/components/proposal/wizard/useProposalPrep
 import useAdiKnowledgeGate from '@/components/proposal/wizard/useAdiKnowledgeGate';
 import { captureAdiClarificationLearning } from '@/components/proposal/wizard/adiKnowledgeCapture';
 import { clearWizardDraft, readWizardDraft } from '@/components/proposal/wizard/proposalWizardDraft';
+import ImageryPrompt, { IMAGERY_PROMPT } from '@/components/proposal/wizard/ImageryPrompt';
+import { PROJECT_IMAGERY, readProjectImagery } from '@/components/proposal/wizard/readProjectImagery';
 
 const STEPS = [
   { key: 'project', label: 'Project' },
@@ -152,6 +154,12 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   // The latest generate, so the preparation step can continue into the proposal on
   // its own after the designer returns from their design.
   const generateRef = useRef(null);
+  // The imagery question: asked once per project and version choice, at the moment
+  // the designer asks to create the proposal, when the Library holds no usable
+  // image. Once it has been answered (or the Library has images) it is not asked
+  // again for a retry or an automatic resume.
+  const [imageryPrompt, setImageryPrompt] = useState(null);
+  const imageryResolvedRef = useRef(false);
 
   // ── The project's genuine design versions ──
   // ONE canonical read for the whole wizard: the Type step's availability rule and
@@ -353,6 +361,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     setExplainedQuestions([]);
     setError(null);
     creationRequestIdRef.current = null;
+    imageryResolvedRef.current = false;
   }, [selectedProjectId, markGenerationStarted]);
 
   const handleSelectType = useCallback((type) => {
@@ -367,6 +376,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     setClarifications([]);
     setExplainedQuestions([]);
     creationRequestIdRef.current = null;
+    imageryResolvedRef.current = false;
   }, []);
 
   const handleClientBriefChange = useCallback((brief) => {
@@ -515,6 +525,14 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     if (!selectedProject) { setError('The proposal project could not be identified. Return to the Project step and select it again.'); return; }
     const briefCheck = validateSteeringBrief(clientBrief);
     if (!briefCheck.valid) { setError(briefCheck.reason); return; }
+    // Imagery: with no usable image in the Library the designer is asked, once,
+    // whether to add some or to continue with Artcoustic imagery. Images present
+    // (or a Library that cannot be read) proceed without any prompt.
+    if (!imageryResolvedRef.current) {
+      const imagery = await readProjectImagery({ projectId: selectedProjectId, versionIds: selectedVersionIds });
+      if (imagery === PROJECT_IMAGERY.NONE) { setImageryPrompt(IMAGERY_PROMPT.PERSONAL); return; }
+      imageryResolvedRef.current = true;
+    }
     // Source authority: no current Project Report, no proposal. ONE authority
     // decides this, so the button can never disagree with the panel above it.
     if (!readiness.ready) {
@@ -633,6 +651,26 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   // The latest generate, for the preparation step's automatic continuation.
   generateRef.current = handleGenerate;
 
+  // "Open Project Library": the designer's selections are already kept in the
+  // session draft, so the proposal comes back exactly as it was left.
+  const handleOpenProjectLibrary = () => {
+    if (!selectedProjectId) return;
+    setImageryPrompt(null);
+    setActiveProjectId(selectedProjectId);
+    navigate(`/ProjectProposalAssets?tab=images&projectId=${encodeURIComponent(selectedProjectId)}`);
+  };
+
+  // "Continue" asks the second question; "Create Client Proposal" answers it.
+  const handleImageryPrimary = () => {
+    if (imageryPrompt === IMAGERY_PROMPT.PERSONAL) {
+      setImageryPrompt(IMAGERY_PROMPT.BRAND);
+      return;
+    }
+    imageryResolvedRef.current = true;
+    setImageryPrompt(null);
+    generateRef.current?.();
+  };
+
   // Return directly to the System Designer for the exact project this proposal
   // is for — not the Projects list, and not the globally active project, which
   // may differ from the one selected here. The primary selected version is
@@ -671,9 +709,18 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     </div>
   ) : null;
 
+  const imageryDialog = (
+    <ImageryPrompt
+      stage={imageryPrompt}
+      onOpenLibrary={handleOpenProjectLibrary}
+      onPrimary={handleImageryPrimary}
+      onClose={() => setImageryPrompt(null)}
+    />
+  );
+
   // ── Preparing screen — Sound Proof's own work, one line, one action ──
   if (preparing) {
-    return <div>{proposalIdentity}<ProposalPreparationPanel preparation={panelPreparation} onRetryRead={retryDocumentReadiness} /></div>;
+    return <div>{imageryDialog}{proposalIdentity}<ProposalPreparationPanel preparation={panelPreparation} onRetryRead={retryDocumentReadiness} /></div>;
   }
 
   // ── Generating screen ──
@@ -781,6 +828,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
   return (
     <div>
+      {imageryDialog}
       <div className="text-[11px] uppercase tracking-[0.24em] text-[#A79E8C] mb-4">
         Step {step + 1} of {STEPS.length}
       </div>

@@ -67,6 +67,8 @@ import {
   getStage1State,
 } from "../stage1/stage1PlacementStore";
 import { buildStage1Recommendations } from "./stage1RecommendationSelection";
+import { usePrimaryLed } from "../primaryLed/primaryLedStore";
+import { applyCommissionedSelection } from "../primaryLed/commissionedAuthority";
 import {
   buildStage1PreviewFromQualification,
   normalisePreviewsForDisplay,
@@ -313,10 +315,17 @@ export function useEvaluatedPlacementRecommendations({
   // (product capability). These appear as soon as Stage 1 discovery is
   // complete, regardless of whether a subwoofer model, P14 target or
   // Stage 2 evaluation exists.
-  const stage1Options = useMemo(
-    () => stage1EvidenceMatches ? buildStage1Recommendations(stage1State, { roomDims, seatingPositions }) : [],
-    [stage1EvidenceMatches, stage1State, roomDims, seatingPositions],
-  );
+  // The validated Primary-led (commissioned) selection is the dealer-facing
+  // recommendation for the quantity it assessed, once it is complete and current.
+  // It only chooses which finalist is pinned; the card still reads that
+  // finalist's own keyed Stage 1 evidence. Until it completes (or for a restored
+  // design) the saved Stage 1 recommendation stands. Same key as the runner.
+  const commissioned = usePrimaryLed(`${projectId || "free"}::${versionId || "free"}`);
+  const stage1Options = useMemo(() => {
+    if (!stage1EvidenceMatches) return [];
+    const { state } = applyCommissionedSelection(stage1State, commissioned, seatingPositions);
+    return buildStage1Recommendations(state, { roomDims, seatingPositions });
+  }, [stage1EvidenceMatches, stage1State, commissioned, roomDims, seatingPositions]);
 
   const stage1CandidateCount = useMemo(() => {
     if (!stage1EvidenceMatches) return 0;

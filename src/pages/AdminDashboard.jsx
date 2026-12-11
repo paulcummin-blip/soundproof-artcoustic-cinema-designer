@@ -110,6 +110,13 @@ const CONTENT_SYSTEM_CARDS = [
     href: "/admin/education",
   },
   {
+    title: "Artcoustic Imagery",
+    description: "Approved default images Client Proposals use when a project has none of its own. Separate from dealer branding.",
+    status: "Ready",
+    count: "5 categories",
+    href: "/admin/artcoustic-imagery",
+  },
+  {
     title: "Content Management",
     description: "Publication content — the canonical source for About Sound Proof and client-facing text.",
     status: "Ready",
