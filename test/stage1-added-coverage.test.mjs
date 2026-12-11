@@ -48,23 +48,23 @@ test('four sources: all four on ONE wall, front and rear, not independent front/
   }
 });
 
-test('eligibility is model independent: no SUB3-12 footprint restriction (Dixon)', () => {
+test('eligibility uses the SUB3-12 footprint (600 x 255 mm): a layout is never kept because a smaller cabinet might fit (Dixon)', () => {
   const unfiltered = generateAddedCoverageCandidates(4, existing(4));
   const ids = new Set(generateAddedCoverageCandidates(4, existing(4), DIXON).map((c) => c.id));
-  // 0.05 / 0.45 places inner cabinets 0.56 m apart: too tight for SUB3-12 (0.6 m) but
-  // buildable with narrower catalogued cabinets, so Stage 1 keeps it. Stage 2 clears it
-  // against the product actually selected.
-  assert.ok(ids.has('FOUR_SINGLE_WALL_ROW:0.05_0|0.95_0|0.45_0|0.55_0'));
+  // 0.05 / 0.45 places the inner cabinets 0.56 m apart: narrower than one SUB3-12 (0.6 m),
+  // so the cabinets would overlap. A smaller cabinet might fit, but that is not offered.
+  assert.ok(!ids.has('FOUR_SINGLE_WALL_ROW:0.05_0|0.95_0|0.45_0|0.55_0'));
+  // 0.15 / 0.35 clears: 0.84 m and 1.96 m from the side wall, 1.12 m between neighbours.
   assert.ok(ids.has('FOUR_SINGLE_WALL_ROW:0.15_0|0.85_0|0.35_0|0.65_0'));
-  assert.equal(ids.size, unfiltered.length, 'Dixon excludes nothing');
+  assert.ok(ids.size > 0 && ids.size < unfiltered.length, 'some rows are dropped, some remain');
 });
 
-test('model-independent limits still drop arrangements no catalogued cabinet can occupy', () => {
+test('rows whose SUB3-12 cabinets would overlap or leave the room are dropped', () => {
   const narrow = { widthM: 3.0, lengthM: 5, heightM: 2.5 };
   const ids = new Set(generateAddedCoverageCandidates(4, existing(4), narrow).map((c) => c.id));
-  // 0.25 / 0.35 on a 3.0 m wall: 0.30 m between centres, narrower than any cabinet.
+  // 0.25 / 0.35 on a 3.0 m wall: 0.30 m between centres, half a cabinet.
   assert.ok(!ids.has('FOUR_SINGLE_WALL_ROW:0.25_0|0.75_0|0.35_0|0.65_0'));
-  // 0.05 puts the centre 0.15 m from the side wall: inside the narrowest cabinet's half width.
+  // 0.05 puts the centre 0.15 m from the side wall: inside half a SUB3-12 width (0.30 m).
   assert.ok(![...ids].some((id) => id.includes('0.05_0')));
 });
 

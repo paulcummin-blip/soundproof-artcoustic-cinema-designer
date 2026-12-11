@@ -146,8 +146,9 @@ export function screenCandidate({ transferResult, seatingPositions, candidate })
   const primaryResponseSmoothness = -mean(primaryPerSeat.map((s) => s.variationFromMean));
   const primaryRspCoherence = -mean(primaryPerSeat.map((s) => s.rspDiff));
   const secondarySpatialConsistency = secondaryCurves.length > 1 ? worstSpatialVariation(secondaryCurves) : 0;
-  // Efficiency: mean RSP transfer level in the screening band. Higher = more
-  // efficient room coupling. Product-independent (referenced to flat 94 dB source).
+  // Absolute RSP transfer level in the screening band (referenced to a flat 94 dB
+  // source). DIAGNOSTIC ONLY: it is summed source output, not placement quality, so
+  // it never ranks a placement. Output capability belongs to Stage 2.
   const efficiencyIndicator = rspCurve.length ? mean(rspCurve.map((p) => p.spl)) : 0;
 
   const familyPreferenceRank = getFamilyPreferenceRank(candidate.familyId);
@@ -160,7 +161,6 @@ export function screenCandidate({ transferResult, seatingPositions, candidate })
     primaryResponseSmoothness,
     primaryRspCoherence,
     -secondarySpatialConsistency,
-    efficiencyIndicator,
     -familyPreferenceRank,
   ];
 
@@ -235,15 +235,15 @@ export function buildScreeningSortKey(candidate) {
   //   3. primaryResponseSmoothness    (maximise, tol.smoothnessDb)
   //   4. primaryRspCoherence           (maximise, tol.coherenceDb)
   //   5. secondarySpatialConsistency  (minimise, tol.variationDb)
-  //   6. efficiencyIndicator          (maximise, tol.efficiencyDb)
-  //   7. familyPreferenceRank         (minimise, integer)
+  //   6. familyPreferenceRank         (minimise, integer)
+  // The absolute RSP transfer level is NOT a ranking criterion: additional summed
+  // output must never favour one placement over another.
   const key = [
     Number.isFinite(Number(s.primarySevereProblemCount)) ? Number(s.primarySevereProblemCount) : 0,
     band(s.worstPrimarySpatialVariation, tol.variationDb),
     -band(s.primaryResponseSmoothness, tol.smoothnessDb),
     -band(s.primaryRspCoherence, tol.coherenceDb),
     band(s.secondarySpatialConsistency, tol.variationDb),
-    -band(s.efficiencyIndicator, tol.efficiencyDb),
     Number.isFinite(Number(s.familyPreferenceRank)) ? Number(s.familyPreferenceRank) : 0,
   ];
   return { key, id: String(candidate?.id ?? "") };

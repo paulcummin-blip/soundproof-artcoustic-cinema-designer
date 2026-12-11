@@ -23,6 +23,7 @@ import {
 } from "./stage1Constants";
 import { generateStage1Candidates, generateFineCandidates } from "./stage1CandidateGenerator";
 import { generateAddedCoverageCandidates } from "./stage1AddedCoverage";
+import { stage1CandidateFeasibility } from "./stage1PhysicalFeasibility";
 import { verifiedFinalist, finalistKey } from "./stage1FinalistEvidence";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { compareScreeningResults } from "./stage1Screening";
@@ -236,7 +237,16 @@ export async function runStage1SearchForQuantity({
   for (const added of addedCandidates) {
     familyCoverage[added.familyId] = (familyCoverage[added.familyId] || 0) + 1;
   }
-  const coarseCandidates = [...existingCandidates, ...addedCandidates];
+  // Physical feasibility, BEFORE any acoustic evaluation: only layouts that SUB3-12
+  // cabinets can actually be built to are searched, ranked or recommended. A layout
+  // is never offered because a smaller cabinet might theoretically fit.
+  let physicallyInfeasibleCount = 0;
+  const buildable = (list) => list.filter((candidate) => {
+    if (stage1CandidateFeasibility(candidate, roomDims).feasible) return true;
+    physicallyInfeasibleCount += 1;
+    return false;
+  });
+  const coarseCandidates = buildable([...existingCandidates, ...addedCandidates]);
 
   // Guard: if already cancelled before the coarse phase launches, do not
   // enter the bounded runner (it would never launch a job and never settle).
@@ -274,6 +284,7 @@ export async function runStage1SearchForQuantity({
   // order the serial engine iterated), skipping duplicates of coarse
   // candidates. Cancellation is honoured between families.
   const fineJobs = [];
+  const fineCandidatesToCheck = [];
   for (const familyId of parameterisedFamilies) {
     if (isAborted()) return null;
     const hasFamily = coarseResults.some((r) => r.familyId === familyId);
@@ -287,9 +298,10 @@ export async function runStage1SearchForQuantity({
     for (const candidate of fineCandidates) {
       const exists = coarseResults.some((r) => r.id === candidate.id);
       if (exists) continue;
-      fineJobs.push(candidate);
+      fineCandidatesToCheck.push(candidate);
     }
   }
+  fineJobs.push(...buildable(fineCandidatesToCheck));
 
   if (isAborted()) return null;
 
@@ -502,6 +514,9 @@ export async function runStage1SearchForQuantity({
     // figure shown to the dealer; `candidateCount` counts family-named candidates.
     uniqueArrangementCount: physicallyDistinct.length,
     addedCoverageCandidateCount: addedCandidates.length,
+    // Candidates excluded before evaluation because SUB3-12 cabinets cannot be
+    // built there (outside the room or overlapping). Diagnostic only.
+    physicallyInfeasibleCount,
     coarseCandidateCount: coarseResults.length,
     fineCandidateCount: fineResults.length,
     refinementCandidateCount: refinementResults.length,

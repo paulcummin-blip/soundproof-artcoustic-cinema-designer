@@ -8,19 +8,18 @@
 //   2 sources: asymmetric front-singleton + rear-singleton pairs
 //   4 sources: four in one row along the front wall or the rear wall
 //
-// Model independence: Stage 1 is product-independent, so no specific product's cabinet
-// decides whether a placement is eligible. An added candidate is kept only if it meets
-// the model-independent physical limits below (inside the room, and no two sources on
-// one wall closer than the narrowest catalogued subwoofer cabinet could physically sit).
-// Product-specific cabinet clearance is verified in Stage 2 for the product actually
-// selected, unchanged.
+// Physical reference: Stage 1 acoustics are product-independent, but a recommendation
+// must be buildable. An added candidate is kept only if SUB3-12 cabinets (the Stage 1
+// physical reference, 600 x 255 mm) fit it: inside the room, centred on each source,
+// and not overlapping. A layout is never kept because a smaller cabinet might fit.
+// Product-specific clearance for the subwoofer actually selected is still verified in
+// Stage 2.
 
 import { FAMILY_IDS } from "./stage1FamilyRegistry";
-import { WALL_BUFFER_M } from "@/components/utils/subwooferInstanceMigration";
-import { subDimsMM } from "@/components/data/subwooferData";
 import { STAGE1_LOCAL_SEARCH } from "./stage1Constants";
 import { filterAProhibited } from "./stage1GeometryValidator";
 import { buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
+import { stage1CandidateFeasibility } from "./stage1PhysicalFeasibility";
 
 const roundNorm = (v) => Math.round(v * 1000) / 1000;
 const src = (xNorm, yNorm) => ({ xNorm: roundNorm(xNorm), yNorm: roundNorm(yNorm) });
@@ -71,38 +70,12 @@ function singleWallRows() {
   return out;
 }
 
-// Narrowest cabinet width in the catalogue (metres). A model-independent physical
-// floor: no catalogued subwoofer can sit closer to a side wall, or to another cabinet
-// on the same wall, than this allows. It reflects no selected or single model.
-const MIN_CABINET_WIDTH_M = Math.min(...Object.values(subDimsMM).map((d) => d.w)) / 1000;
-
-/** Model-independent physical limits for sources placed along the front or rear wall. */
-function passesModelIndependentLimits(candidate, roomDims) {
-  const W = Number(roomDims?.widthM);
-  if (!Number.isFinite(W) || W <= 0) return true;
-  const edge = MIN_CABINET_WIDTH_M / 2 + WALL_BUFFER_M;
-  const byWall = new Map();
-  for (const s of candidate.sources) {
-    const x = s.xNorm * W;
-    if (x < edge - 1e-9 || x > W - edge + 1e-9) return false;
-    if (!byWall.has(s.yNorm)) byWall.set(s.yNorm, []);
-    byWall.get(s.yNorm).push(x);
-  }
-  for (const xs of byWall.values()) {
-    xs.sort((p, q) => p - q);
-    for (let i = 1; i < xs.length; i += 1) {
-      if (xs[i] - xs[i - 1] < MIN_CABINET_WIDTH_M - 1e-9) return false;
-    }
-  }
-  return true;
-}
-
 /**
  * Added coverage for one quantity. Candidates that occupy a physical arrangement the
  * existing search already generates are dropped, so nothing is evaluated twice.
  * @param {number} quantity
  * @param {Array} existingCandidates — the existing search's coarse candidates
- * @param {{widthM:number,lengthM:number}} roomDims — for the model-independent physical limits
+ * @param {{widthM:number,lengthM:number}} roomDims — for the SUB3-12 physical feasibility check
  * @returns {Array} added candidates (A-prohibition filter applied, as for every candidate)
  */
 export function generateAddedCoverageCandidates(quantity, existingCandidates = [], roomDims = null) {
@@ -116,7 +89,7 @@ export function generateAddedCoverageCandidates(quantity, existingCandidates = [
     const fp = buildPhysicalArrangementFingerprint(candidate);
     if (have.has(fp)) continue;
     have.add(fp);
-    if (roomDims && !passesModelIndependentLimits(candidate, roomDims)) continue;
+    if (roomDims && !stage1CandidateFeasibility(candidate, roomDims).feasible) continue;
     fresh.push(candidate);
   }
   return filterAProhibited(fresh).accepted;

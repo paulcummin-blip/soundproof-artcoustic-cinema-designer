@@ -19,7 +19,12 @@
 // narrower candidate set, so a newly requested search no longer restores them. Applied
 // designs, saved ADI plans, published engineering and reports do not carry this
 // identity and are unaffected.
-export const STAGE1_PLACEMENT_ALGORITHM_VERSION = "stage1-placement-v9-added-coverage";
+// v10: Stage 1 offers only layouts SUB3-12 cabinets (600 x 255 mm) can actually be built
+// to (inside the room, centred on each source, no overlap), and the absolute RSP transfer
+// level (summed output) no longer ranks placements. The candidate set and finalist
+// selection differ from v9, so placement caches written under v9 are not restored.
+// Applied designs, saved ADI plans, published engineering and reports are unaffected.
+export const STAGE1_PLACEMENT_ALGORITHM_VERSION = "stage1-placement-v10-buildable-level-independent";
 // v3: the three-source family set was added, so a cached Stage 1 result written
 // under v2 has no three_sub_result and is not a current family policy.
 export const STAGE1_FAMILY_POLICY_VERSION = "stage1-family-policy-v3-three-source";
@@ -110,7 +115,6 @@ export const STAGE1_TIE_TOLERANCE = Object.freeze({
   variationDb: 0.15,
   smoothnessDb: 0.15,
   coherenceDb: 0.15,
-  efficiencyDb: 0.1,
 });
 
 // Local search parameters.
@@ -130,6 +134,5 @@ export const STAGE1_RANKING_PRIORITIES = Object.freeze([
   "primaryResponseSmoothness",
   "primaryRspCoherence",
   "secondarySpatialConsistency",
-  "efficiencyIndicator",
   "familyPreferenceRank",
 ]);
