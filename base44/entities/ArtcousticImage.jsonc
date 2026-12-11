@@ -1,7 +1,7 @@
 {
   "name": "ArtcousticImage",
   "type": "object",
-  "description": "An approved Artcoustic brand image used to fill remaining image placements in a Client Proposal when the project's own Library images do not cover them. Global to the platform and entirely separate from dealer-specific branding (BrandAsset) and from project images (ProposalAsset). Read by authorised Sound Proof users so proposals can be composed; created and removed only by the verified master administrator through the manageArtcousticImagery function. The image file is stored publicly so it can print on the proposal PDF.",
+  "description": "The master Artcoustic Image Library: approved Artcoustic imagery that designers can browse and choose for their projects, and that a Client Proposal falls back on only when a project has no usable images of its own. Global to the platform and entirely separate from dealer-specific branding (BrandAsset) and from project images (ProposalAsset). Read by authorised Sound Proof users; created, edited, archived and removed only by the verified master administrator through the manageArtcousticImagery function. The image file is stored publicly so it can print on the proposal PDF. A project that chooses an image keeps its own record pointing at the same file, so editing, archiving or removing a library image never changes a project or an issued proposal that already uses it.",
   "properties": {
     "file_url": {
       "type": "string",
@@ -10,6 +10,11 @@
     "file_name": {
       "type": "string",
       "description": "Original uploaded file name, for the administrator's reference."
+    },
+    "name": {
+      "type": "string",
+      "nullable": true,
+      "description": "Display name shown in the library. Defaults to the file name without its extension."
     },
     "category": {
       "type": "string",
@@ -27,7 +32,17 @@
         "yellow",
         "pink"
       ],
-      "description": "Simple image category: Cinema, Media room, Product, Detail or Lifestyle. Used only to vary the images a proposal draws on."
+      "description": "Simple image category: Cinema, Media room, Product, Detail or Lifestyle."
+    },
+    "product_model": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional Artcoustic loudspeaker model the image shows (for example Q6-3), so designers can find product photography for the models in their design."
+    },
+    "archived": {
+      "type": "boolean",
+      "default": false,
+      "description": "An archived image is hidden from designers and from the automatic fallback, but is kept and can be restored. Projects that already use it are not affected."
     },
     "uploaded_by_name": {
       "type": "string",

@@ -664,7 +664,11 @@ export function makePlacement({ source, role, sectionId, pagePosition, order, co
     source_asset_id: source?.id || null,
     source_file_url: source?.file_url || null,
     // Carried so a page can caption its image without a second lookup.
-    source_caption: source?.caption || null,
+    // An image chosen from the Artcoustic Library always states what it is, even
+    // when the designer has edited its caption.
+    source_caption: source?.artcoustic_label && !String(source?.caption || '').includes(source.artcoustic_label)
+      ? [source?.caption, source.artcoustic_label].filter(Boolean).join(' · ')
+      : (source?.caption || null),
     // True for approved Artcoustic imagery, which is captioned as such and is
     // never presented as the client's own cinema.
     is_artcoustic_fallback: source?.is_artcoustic_fallback === true,
