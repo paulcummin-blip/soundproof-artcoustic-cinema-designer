@@ -436,7 +436,7 @@ test("the Primary-led methodology modules are pure: no React, store, hook, Room 
     const source = fs.readFileSync(file, "utf8");
     const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
     for (const spec of imports) {
-      assert.doesNotMatch(spec, /^react|Store|store\/|\/hooks\/|use[A-Z]|roomPreview|BackgroundRunner|recommendationGate|userInteraction|\.jsx$/, `${path.basename(file)} imports ${spec}`);
+      assert.doesNotMatch(spec, /^react|Store|store\/|\/hooks\/|(^|\/)use[A-Z]|roomPreview|BackgroundRunner|recommendationGate|userInteraction|\.jsx$/, `${path.basename(file)} imports ${spec}`);
     }
   }
 });
