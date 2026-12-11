@@ -187,6 +187,7 @@ export function admitCandidate(candidate, { inventory, roomDims, obstructions = 
       id: candidate.id || null,
       familyId: candidate.familyId || null,
       refined: candidate.refined === true,
+      incumbent: candidate.incumbent === true,
       sources: layoutSources,
       cabinets: cabinets.map((c) => ({ x: c.x, y: c.y, z: c.z })),
     },
@@ -196,7 +197,8 @@ export function admitCandidate(candidate, { inventory, roomDims, obstructions = 
 /**
  * Admit an ordered candidate list. Physical duplicates (the same wall-reference
  * arrangement, whatever the family alias) keep the first generated
- * representative; a refined flag is never lost to a later duplicate.
+ * representative; a refined or incumbent flag is never lost to a later
+ * duplicate.
  * @returns {{ layouts:Array, rejected:Array<{id:string,reason:string}> }}
  */
 export function admitCandidates(candidates, context) {
@@ -208,6 +210,7 @@ export function admitCandidates(candidates, context) {
     if (seen.has(key)) {
       const first = seen.get(key);
       if (candidate.refined === true) first.refined = true;
+      if (candidate.incumbent === true) first.incumbent = true;
       continue;
     }
     const result = admitCandidate(candidate, context);
