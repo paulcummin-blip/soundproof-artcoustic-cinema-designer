@@ -26,6 +26,12 @@ import { OUTCOME, SEAT_SCREEN_LIMIT_DB } from "@/components/room/bass/primaryLed
 import { buildPhysicalArrangementFingerprint } from "@/components/room/bass/stage1/stage1PhysicalArrangementFingerprint";
 import { ROOMS } from "./fixtures/primaryLedBenchmark.mjs";
 import { buildRunContext, toCandidate, probeKeysFor, arrangementOf } from "./fixtures/primaryLedRunContext.mjs";
+import { runPrimaryLedRecommendation, primaryLedRunIdentity, markIncumbent } from "@/components/room/bass/primaryLed/primaryLedRecommendation";
+import { buildPrimaryLedInputs } from "@/components/room/bass/primaryLed/primaryLedLiveInputs";
+import { compactRefinedCandidates, stripRuntimeOnlyStage1Fields } from "@/components/room/bass/stage1/stage1RefinedRetention";
+import { QUALIFICATION_CRITERIA_VERSION, QUALIFICATION_STATUS } from "@/components/room/bass/stage1/stage1AcousticQualification";
+import { finalistKey } from "@/components/room/bass/stage1/stage1FinalistEvidence";
+import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot";
 
 const ROOM_A = ROOMS[2];
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -60,6 +66,7 @@ const asm = ({ P = [1, 1, 1], S = [1, 1, 1], n = 0 }) => ({
   primary: { worstDb: P[0], rmsDb: P[1], spreadDb: P[2] },
   secondary: { worstDb: S[0], rmsDb: S[1], spreadDb: S[2] },
   outsideCount: n,
+  seats: [],
 });
 const row = (id, spec, recipeName = "level-delay", incumbent = false) =>
   summariseRow({ id, layoutKey: id, recipeName, incumbent, assessment: asm(spec) });
@@ -418,9 +425,14 @@ const walk = (dir, out = []) => {
   return out;
 };
 
-test("the Primary-led modules are pure: no React, store, hook, Room preview or UI import", () => {
-  const dir = path.join(root, "src/components/room/bass/primaryLed");
-  for (const file of walk(dir)) {
+// The three runtime-integration modules (presentation store, background owner
+// hook, Engineering panel). Everything else in the folder is the pure methodology.
+const INTEGRATION = new Set(["PrimaryLedEngineeringPanel.jsx", "primaryLedStore.js", "usePrimaryLedRecommendation.js"]);
+const primaryLedDir = path.join(root, "src/components/room/bass/primaryLed");
+
+test("the Primary-led methodology modules are pure: no React, store, hook, Room preview or UI import", () => {
+  const dir = primaryLedDir;
+  for (const file of walk(dir).filter((f) => !INTEGRATION.has(path.basename(f)))) {
     const source = fs.readFileSync(file, "utf8");
     const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
     for (const spec of imports) {
@@ -429,11 +441,37 @@ test("the Primary-led modules are pure: no React, store, hook, Room preview or U
   }
 });
 
-test("nothing in the live Room response, preview or background-assessment path imports the Primary-led modules", () => {
+test("integration modules read the design and publish to their own store: no write path, no Room response, preview or background-assessment import", () => {
+  for (const name of INTEGRATION) {
+    const source = fs.readFileSync(path.join(primaryLedDir, name), "utf8");
+    const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+    for (const spec of imports) {
+      assert.doesNotMatch(spec, /roomPreview|BassResponse|useAutomaticBassCalculation|useAuthoritativeBassResponse|authoritativeBassResponseEngine|BassBackgroundAnalysisOwner|bassResultsStore|completedBassResult|normalizedRoomTransfer|base44Client|engineeringEntity|Persistence/i, `${name} imports ${spec}`);
+    }
+  }
+});
+
+test("only the background runner and the Bass Design Assistant import the Primary-led modules; the Room response, preview and background assessment do not", () => {
   const importers = walk(path.join(root, "src"))
     .filter((file) => !file.includes(`${path.sep}primaryLed${path.sep}`))
-    .filter((file) => /primaryLed\//.test(fs.readFileSync(file, "utf8")));
-  assert.deepEqual(importers.map((f) => path.relative(root, f)), []);
+    .filter((file) => /primaryLed\//.test(fs.readFileSync(file, "utf8")))
+    .map((f) => path.relative(root, f))
+    .sort();
+  assert.deepEqual(importers, [
+    "src/components/room/bass/BassDesignAssistant.jsx",
+    "src/components/room/bass/bda/EvaluatedRecommendationBackgroundRunner.jsx",
+  ]);
+});
+
+test("the background owner is gated on Engineering Mode, waits for a quiet design and evaluates only in workers", () => {
+  const hook = fs.readFileSync(path.join(primaryLedDir, "usePrimaryLedRecommendation.js"), "utf8");
+  assert.match(hook, /enabled && !interacting \? buildPrimaryLedInputs/);
+  assert.match(hook, /if \(!enabled \|\| !identity \|\| interacting\) return undefined/);
+  assert.match(hook, /PRIMARY_LED_START_DELAY_MS/);
+  assert.match(hook, /evaluateLayout: pool\.evaluateLayout/);
+  assert.doesNotMatch(hook, /evaluateLayoutRows|primaryLedEvaluation/);
+  const runner = fs.readFileSync(path.join(root, "src/components/room/bass/bda/EvaluatedRecommendationBackgroundRunner.jsx"), "utf8");
+  assert.match(runner, /enabled: engineeringMode/);
 });
 
 // ── 8. Benchmark Room A replayed end to end through the production engine ──
