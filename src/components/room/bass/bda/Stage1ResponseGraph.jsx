@@ -10,7 +10,8 @@
 // The RSP is not plotted on a card. It stays available as an optional reference
 // layer (and each individual seat likewise) in the enlarged preview only, both
 // off by default. A dashed marker identifies the frequency responsible for a
-// failed qualification criterion.
+// significant Primary-seating null (Artcoustic diagnostic, not an RP22 criterion);
+// qualification-failure markers are shown in Engineering Mode only.
 //
 // Curves are labelled "Predicted relative room response": not measured SPL or
 // final product-specific performance.
@@ -24,6 +25,8 @@ import React, { useId, useState } from "react";
 import { STAGE1_CURVE_STYLE, STAGE1_SPREAD_STYLE, STAGE1_LEGEND_ENTRIES, STAGE1_OPTIONAL_LEGEND_ENTRIES } from "./stage1GraphStyle";
 import { GRAPH_PADDING, makeScales, usable, pointsPath, bandPath, hasSpread } from "./stage1GraphGeometry";
 import Stage1LegendSwatch from "./Stage1LegendSwatch";
+import { useEngineeringMode } from "@/components/state/useEngineeringMode";
+import { formatNullMarkerLabel } from "./stage1PrimaryNullMarkers";
 
 const GRAPH_HEIGHT = 72;
 const TICKS_HZ = [20, 40, 80, 120];
@@ -90,6 +93,7 @@ function Legend({ entries, optional, hidden, interactive, onToggle }) {
 // drawing: scales and data are unchanged.
 export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height = GRAPH_HEIGHT, showLegend = true, interactiveLegend = false }) {
   const [hidden, setHidden] = useState(INITIAL_HIDDEN);
+  const { engineeringMode } = useEngineeringMode();
   const clipId = `s1g-${useId().replace(/:/g, "")}`;
   const toggle = (key) => setHidden((h) => ({ ...h, [key]: !h[key] }));
   if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) return <Unavailable repair={repair} height={height} />;
@@ -118,6 +122,7 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   const rspDrawn = !seatingPlotted || (interactiveLegend && !hidden.rsp);
   const seatsDrawn = interactiveLegend && !hidden.seats;
   const markers = (preview.markers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
+  const nullMarkers = (preview.nullMarkers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
   const off = (key) => !interactiveLegend ? false : !!hidden[key];
 
   // The RSP is only a toggle when seating is plotted; otherwise it is the sole
@@ -154,13 +159,29 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
               strokeWidth={STAGE1_CURVE_STYLE.rsp.strokeWidth} strokeDasharray={seatingPlotted ? STAGE1_CURVE_STYLE.rsp.strokeDasharray : undefined} />
           )}
         </g>
-        {/* Frequency responsible for a failed criterion */}
-        {markers.map((m, i) => (
+        {/* Significant Primary-seating nulls (Artcoustic diagnostic, not RP22) */}
+        {nullMarkers.map((m, i) => {
+          const seatOnly = m.scope === "seat";
+          const label = formatNullMarkerLabel(m);
+          return (
+            <g key={`null-${m.hz}-${i}`} data-null-marker={seatOnly ? "seat" : "group"} data-null-severe={m.severe ? "true" : "false"}>
+              <line x1={sx(m.hz)} x2={sx(m.hz)} y1={GRAPH_PADDING.top} y2={height - GRAPH_PADDING.bottom}
+                stroke="#8A2A1B" strokeOpacity={seatOnly ? 0.55 : 1} strokeWidth={m.severe ? 1.1 : 0.8}
+                strokeDasharray={seatOnly ? "1,2.5" : "2,2"} />
+              <text x={Math.min(sx(m.hz) + 2, width - label.length * 3.4)} y={GRAPH_PADDING.top + 7 + i * 7}
+                fontSize="6.5" fill="#8A2A1B" fillOpacity={seatOnly ? 0.8 : 1} fontWeight={m.severe ? 700 : 400}>
+                {label}
+              </text>
+            </g>
+          );
+        })}
+        {/* Engineering Mode only: the frequency responsible for a failed qualification criterion */}
+        {engineeringMode && markers.map((m, i) => (
           <g key={`${m.parameter}-${m.group}-${i}`} data-failure-marker={`${m.parameter}-${m.group}`}>
             <line x1={sx(m.hz)} x2={sx(m.hz)} y1={GRAPH_PADDING.top} y2={height - GRAPH_PADDING.bottom}
-              stroke="#8A2A1B" strokeWidth={0.8} strokeDasharray="2,2" />
-            <text x={Math.min(sx(m.hz) + 2, width - 26)} y={GRAPH_PADDING.top + 7 + i * 7} fontSize="6.5" fill="#8A2A1B">
-              {`${Math.round(m.hz)} Hz`}
+              stroke="#5B6F8A" strokeWidth={0.8} strokeDasharray="4,2" />
+            <text x={Math.min(sx(m.hz) + 2, width - 40)} y={height - GRAPH_PADDING.bottom - 3 - i * 7} fontSize="6.5" fill="#5B6F8A">
+              {`${m.parameter} ${m.group} · ${Math.round(m.hz)} Hz`}
             </text>
           </g>
         ))}
