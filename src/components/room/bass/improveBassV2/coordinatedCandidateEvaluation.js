@@ -30,7 +30,7 @@ import { diagnoseSharedCancellations } from "./sharedCancellationDiagnostic";
  * @param {object} integrationContext — { roomDims, seatingPositions, rspPosition, speakerSources, crossover, physics }
  * @returns {object|null} rawTransfer with integrationTransfers attached, or null on failure
  */
-export function attachCombinedIntegration(rawTransfer, integrationContext) {
+function attachCombinedIntegration(rawTransfer, integrationContext) {
   if (!rawTransfer?.sources?.length || !integrationContext?.speakerSources?.length) return null;
 
   const seatingPositions = rawTransfer.seatingPositions || integrationContext.seatingPositions;

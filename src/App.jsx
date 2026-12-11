@@ -49,7 +49,6 @@ import AboutSoundProof from './pages/AboutSoundProof';
 import DealerBranding from './pages/DealerBranding';
 import Education from './pages/Education';
 import AdminEducation from './pages/AdminEducation';
-import AdminArtcousticImagery from './pages/AdminArtcousticImagery';
 import AccessGate from '@/components/AccessGate';
 import AccessDeniedScreen from '@/components/AccessDeniedScreen';
 import AdminOnlyRoute from '@/components/AdminOnlyRoute';
@@ -177,7 +176,6 @@ const AuthenticatedApp = () => {
         <Route path="/admin/rp22-config" element={<AccessGate masterAdmin><AdminPlaceholderPage title="RP22 Configuration" description="Compliance parameters and grading thresholds." /></AccessGate>} />
         <Route path="/admin/content" element={<AccessGate masterAdmin><AdminPublicationContent /></AccessGate>} />
         <Route path="/admin/education" element={<AccessGate masterAdmin><AdminEducation /></AccessGate>} />
-        <Route path="/admin/artcoustic-imagery" element={<AccessGate masterAdmin><AdminArtcousticImagery /></AccessGate>} />
         <Route path="/admin/proposal-diagnostics" element={<AccessGate masterAdmin><AdminProposalDiagnostics /></AccessGate>} />
         <Route path="/admin/adi-design-knowledge" element={<AccessGate masterAdmin><AdminAdiDesignKnowledge /></AccessGate>} />
         <Route path="/admin/design-intent-preview" element={<AccessGate masterAdmin><AdminDesignIntentPreview /></AccessGate>} />

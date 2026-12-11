@@ -23,14 +23,16 @@ function theArrangements(quantities) {
 
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// The criteria an arrangement does not meet, by name only ("primary seating
-// consistency"). The figures, limits and frequencies are in the comparison table
-// and the Detailed acoustic analysis, so the conclusion does not repeat them.
-// Any failure, including a marginal one, is named: it is never presented as met.
+// "primary seating consistency ±9 dB at 80 Hz exceeds ±6 dB" for each failed
+// criterion; a marginal failure says so rather than looking like a pass.
 function limitation(column, metrics) {
-  const names = column.rows.filter((r) => r.status === "fail")
-    .map((r) => metrics.find((m) => m.id === r.id)?.short || r.label);
-  return list([...new Set(names)]);
+  const parts = column.rows.filter((r) => r.status === "fail").map((r) => {
+    const name = metrics.find((m) => m.id === r.id)?.short || r.label;
+    const at = r.hzText ? ` ${r.hzText}` : "";
+    const limit = (r.limitText || "").replace(/^Limit /, "").replace(/ \(.*\)$/, "");
+    return r.detail ? `${name} marginally exceeds ${limit}${at}` : `${name} ${r.valueText}${at} exceeds ${limit}`;
+  });
+  return parts.join("; ");
 }
 
 // How the qualifying arrangements differ, metric by metric, at displayed
@@ -71,8 +73,8 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
 
   if (qualifying.length === cols.length) {
     lines.push(cols.length === 1
-      ? `The ${arrangement(cols[0].quantity)} arrangement qualifies.`
-      : `All ${cols.length} arrangements qualify.`);
+      ? `The ${arrangement(cols[0].quantity)} arrangement qualifies and is suitable for this room.`
+      : `All ${cols.length} arrangements qualify and are suitable for this room.`);
     if (cols.length > 1) lines.push(...differenceSentences(model));
     return lines;
   }
@@ -80,18 +82,21 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
   if (qualifying.length) {
     lines.push(`${sentence(theArrangements(qualifying.map((c) => c.quantity)))} ${qualifying.length > 1 ? "qualify" : "qualifies"} across the whole listening area.`);
     for (const c of primaryOnly) {
-      lines.push(`The ${arrangement(c.quantity)} arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation.`);
+      lines.push(`The ${arrangement(c.quantity)} arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation (${limitation(c, model.metrics)}).`);
     }
     for (const c of optimise) {
       const why = limitation(c, model.metrics);
       lines.push(`The ${arrangement(c.quantity)} arrangement does not yet qualify${why ? `: ${why}` : ""}.`);
     }
   } else if (primaryOnly.length) {
-    // One conclusion: the RSP and Primary criteria are met, Secondary seating is
-    // the remaining limit. The figures are in the table, not repeated here.
+    // Lead with the strengths: the Reference Seating Position and Primary area.
     const names = theArrangements(primaryOnly.map((c) => c.quantity));
-    lines.push(`${sentence(names)} meet${primaryOnly.length > 1 ? "" : "s"} the RSP and Primary criteria; Secondary seating is the remaining limit.`);
-    if (primaryOnly.length > 1) lines.push(...differenceSentences(model, ["primary"], ["rsp", "primary"], " at the RSP and Primary seats"));
+    const several = primaryOnly.length > 1;
+    lines.push(`${sentence(names)} ${several ? "perform" : "performs"} well at the Reference Seating Position and across the Primary listening area, meeting the RSP and Primary criteria.`);
+    if (several) lines.push(...differenceSentences(model, ["primary"], ["rsp", "primary"], " at the RSP and Primary seats"));
+    // Then state the remaining limitation, accurately: full-area qualification is not yet met.
+    const limits = primaryOnly.map((c) => (several ? `${limitation(c, model.metrics)} (${arrangement(c.quantity)})` : limitation(c, model.metrics)));
+    lines.push(`Full-area qualification is not yet met: ${limits.join("; ")}.`);
     for (const c of optimise) {
       const why = limitation(c, model.metrics);
       lines.push(`The ${arrangement(c.quantity)} arrangement does not yet meet the RSP or Primary criteria${why ? `: ${why}` : ""}.`);

@@ -21,8 +21,6 @@ import { useEvaluatedPlacementRecommendations } from "./useEvaluatedPlacementRec
 import { useActiveProjectId } from "@/components/state/project-session";
 import { deriveRspPosition, deriveAmplifierPowerPerSubW } from "./recommendationInputs";
 import { publishEvaluatedRecommendations, clearEvaluatedRecommendations } from "./evaluatedRecommendationsStore";
-import { usePrimaryLedRecommendation } from "../primaryLed/usePrimaryLedRecommendation";
-import { clearPrimaryLed } from "../primaryLed/primaryLedStore";
 
 export default function EvaluatedRecommendationBackgroundRunner({
   appState,
@@ -50,25 +48,6 @@ export default function EvaluatedRecommendationBackgroundRunner({
     amplifierPowerPerSubW,
   });
 
-  // The commissioned (Primary-led) recommendation: runs the validated selector
-  // in the background once this run's Stage 1 refinements are complete. It reads
-  // the design and publishes to its own store only. It runs for every designer;
-  // Engineering Mode only adds a diagnostic view of the result.
-  usePrimaryLedRecommendation({
-    recKey: key,
-    projectId,
-    versionId: versionId || "free",
-    appState,
-    roomDims,
-    rspPosition,
-    seatingPositions,
-    frontSubsCfg,
-    rearSubsCfg,
-    subwooferInstances,
-    amplifierPowerPerSubW,
-    expectedStage1Fingerprint: rec.stage1Fingerprint,
-  });
-
   // Publish the latest evaluated options to the shared store. The store no-ops
   // when status, fingerprint and options are unchanged, so consumers do not
   // re-render on every runner tick.
@@ -90,7 +69,7 @@ export default function EvaluatedRecommendationBackgroundRunner({
 
   // Clear the entry when the project/version changes or the runner unmounts,
   // so a stale set of options is never presented against a new design.
-  useEffect(() => () => { clearEvaluatedRecommendations(key); clearPrimaryLed(key); }, [key]);
+  useEffect(() => () => clearEvaluatedRecommendations(key), [key]);
 
   return null;
 }
