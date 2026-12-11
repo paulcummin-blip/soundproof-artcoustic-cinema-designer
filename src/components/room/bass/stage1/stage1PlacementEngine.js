@@ -480,7 +480,19 @@ export async function runStage1SearchForQuantity({
   // assessed) practical candidate rather than the top screening rank.
   const target = qualified.target || qualified.bestAvailable || practical[0] || refinementPool.find(isFrontRearArrangement);
   const retained = finalists.some(f => f.id === target?.id);
+  // Primary-led commissioning input: the completed, verified front/rear 32 PPO
+  // refinements in their existing practical rank order, BEFORE the five-finalist
+  // diversity cut. Compact identity, ordered wall references and the existing
+  // provisional qualification only; no curves. Read by the commissioned
+  // recommendation, which filters it to the installed inventory.
+  const refinedCandidates = practical.map(f => ({
+    id: f.id,
+    familyId: f.familyId,
+    sources: f.sources.map(s => ({ xNorm: s.xNorm, yNorm: s.yNorm })),
+    qualification: f.qualification || null,
+  }));
   return {
+    refinedCandidates,
     recommendationStatus: qualified.status,
     qualificationSummary: { ...qualified.counts, criteriaVersion: QUALIFICATION_CRITERIA_VERSION },
     recommendationId: target?.id ?? null,
