@@ -438,13 +438,16 @@ test("capture never touches a project, version or any dealer record for writing"
 
 test("sanitising a maximum-size set is fast", () => {
   const payload = payloadFor();
-  const n = 200;
-  const freqs = Array.from({ length: n }, (_, i) => 20 + i * 0.5);
+  // A large real room: 24 seats, the 83-point 20-120 Hz grid the engine produces,
+  // 6-character values, and a side-wall alternative on every quantity.
+  const freqs = Array.from({ length: 83 }, (_, i) => 20 + i * 1.2);
+  const curves = () => ({
+    frequencies: freqs, rsp: freqs.map(() => 1.234),
+    seats: Array.from({ length: 24 }, (_, i) => ({ seatId: `seat-r${1 + (i >> 3)}-c${1 + (i % 8)}`, priority: i % 3 ? "primary" : "secondary", spl: freqs.map(() => Math.round(Math.random() * 1e4) / 1e3 - 5) })),
+  });
   for (const option of payload.stage1.options) {
-    option.qualificationCurves = {
-      frequencies: freqs, rsp: freqs.map(() => 1.5),
-      seats: Array.from({ length: 24 }, (_, i) => ({ seatId: `seat-r${1 + (i >> 3)}-c${1 + (i % 8)}`, priority: i % 3 ? "primary" : "secondary", spl: freqs.map(() => Math.random()) })),
-    };
+    option.qualificationCurves = curves();
+    option.sideWallAlternative = { ...option, evidenceKey: option.evidenceKey, qualificationCurves: curves(), placementKind: "alternative" };
   }
   const t0 = performance.now();
   const { bytes } = sanitizeReviewPayload(payload);
