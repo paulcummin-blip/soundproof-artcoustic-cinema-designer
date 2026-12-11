@@ -1,0 +1,161 @@
+{
+  "name": "EngineeringReviewSet",
+  "type": "object",
+  "description": "Private Engineering Review (Phase 1). One record per distinct, successfully completed ADI recommendation set, identified by project, version, Stage 1 fingerprint and Stage 2 fingerprint (set_key). Holds the listing summary and the administrator's review state only; the compact engineering evidence itself is in EngineeringReviewEvidence. Cross-dealer engineering evidence: service-only. Reached solely through the engineeringReview function, which lets an owning dealer session append a set for its own project and lets only the verified platform administrator list, read or annotate. Unreviewed sets are pruned by retention (per-version cap and age); any set carrying a review status other than unreviewed, or a note, is never pruned automatically.",
+  "properties": {
+    "set_key": {
+      "type": "string",
+      "description": "SHA-256 identity of project, version, Stage 1 fingerprint and Stage 2 fingerprint. Computed by the server, never trusted from a caller. One record per set_key."
+    },
+    "schema_version": {
+      "type": "number",
+      "description": "Evidence contract version the set was captured under."
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
+    "account_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Owning dealer account, stamped by the server from the authoritative Project."
+    },
+    "project_name": {
+      "type": "string",
+      "nullable": true,
+      "description": "Project name at capture time (from the authoritative Project)."
+    },
+    "client_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "dealer_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "version_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "captured_by_user_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "stage1_fingerprint": {
+      "type": "string"
+    },
+    "stage2_fingerprint": {
+      "type": "string",
+      "nullable": true,
+      "description": "Null when the set was completed before a subwoofer model and design target were selected (Stage 1 only)."
+    },
+    "digest": {
+      "type": "string",
+      "description": "SHA-256 of the canonical evidence content, used to detect a re-capture of the same set_key that differs in content."
+    },
+    "digest_mismatch_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times the same set_key was captured again with different evidence content. Zero is expected."
+    },
+    "evidence_bytes": {
+      "type": "number",
+      "description": "Size of the stored evidence JSON in bytes."
+    },
+    "has_stage2": {
+      "type": "boolean",
+      "default": false
+    },
+    "has_electronic": {
+      "type": "boolean",
+      "default": false
+    },
+    "recommended_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many of the presented quantities carried a Recommended verdict."
+    },
+    "no_quantity_qualifies": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when no presented quantity qualified (Best Available / Not Recommended only)."
+    },
+    "summary": {
+      "type": "object",
+      "description": "Listing summary: room, seat counts, per-quantity verdicts and the Stage 2 model. Derived by the server from the sanitised evidence.",
+      "properties": {}
+    },
+    "review_status": {
+      "type": "string",
+      "enum": [
+        "unreviewed",
+        "accepted",
+        "challenged",
+        "investigating"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red",
+        "yellow"
+      ],
+      "default": "unreviewed",
+      "description": "Aggregate of the per-target reviews: challenged outranks investigating, which outranks accepted."
+    },
+    "reviews": {
+      "type": "object",
+      "description": "Per-target review state keyed set, q1, q2, q4. Each: { status, note, updated_at, updated_by }.",
+      "properties": {}
+    },
+    "review_log": {
+      "type": "array",
+      "description": "Append-only trail of review changes (latest 40): { at, by, target, status, note_excerpt }.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "reviewed_by": {
+      "type": "string",
+      "nullable": true
+    }
+  },
+  "required": [
+    "set_key",
+    "project_id",
+    "version_id",
+    "captured_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__ENGINEERING_REVIEW_SERVICE_ONLY__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__ENGINEERING_REVIEW_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__ENGINEERING_REVIEW_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__ENGINEERING_REVIEW_SERVICE_ONLY__"
+      }
+    }
+  }
+}

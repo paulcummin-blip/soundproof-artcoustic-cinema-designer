@@ -1,99 +1,115 @@
 // Stage1ResponseGraph.jsx
 // ---------------------------------------------------------------------------
 // Mini predicted relative room-response graph for a Stage 1 recommendation
-// card. Displays the RSP curve (solid), the average Primary-seat curve
-// (dashed), the Primary seat-to-seat spread (sage, in front) and the Secondary
-// seat-to-seat spread (taupe, behind), over the finalist's QUALIFIED 20–120 Hz
-// response with a consistent dB axis across all three cards. The frequency
-// axis is logarithmic and spans only the response data supplied: nothing is
-// extrapolated. A dashed marker identifies the frequency responsible for a
+// card. It plots the OCCUPIED seating: the average response of the Primary
+// seats (dominant line) and of the Secondary seats (lighter line), each with its
+// own seat-to-seat spread band, over the finalist's qualified response with one
+// dB axis shared by every card. The frequency axis is logarithmic and spans only
+// the response data supplied: nothing is extrapolated, flattened or smoothed.
+//
+// The RSP is not plotted on a card. It stays available as an optional reference
+// layer (and each individual seat likewise) in the enlarged preview only, both
+// off by default. A dashed marker identifies the frequency responsible for a
 // failed qualification criterion.
 //
-// Curves are labelled as "Predicted relative room response" — not measured
-// SPL or final product-specific performance. No curves are independently
-// flattened, exaggerated or artificially smoothed.
+// Curves are labelled "Predicted relative room response": not measured SPL or
+// final product-specific performance.
 //
-// @param {object} preview — ({ rspCurve, primaryAverage, primaryBand,
-//   secondaryBand, markers })
-// @param {number} yMin — common dB axis minimum across all three cards
-// @param {number} yMax — common dB axis maximum across all three cards
+// @param {object} preview — { rspCurve, primaryAverage, primaryBand,
+//   secondaryAverage, secondaryBand, seats, primaryCount, secondaryCount, markers }
+// @param {number} yMin / yMax — common dB axis across all cards
 // ---------------------------------------------------------------------------
 
-import React, { useState } from "react";
-import { STAGE1_SPREAD_STYLE, spreadSwatchStyle } from "./stage1GraphStyle";
+import React, { useId, useState } from "react";
+import { STAGE1_CURVE_STYLE, STAGE1_SPREAD_STYLE, STAGE1_LEGEND_ENTRIES, STAGE1_OPTIONAL_LEGEND_ENTRIES } from "./stage1GraphStyle";
+import { GRAPH_PADDING, makeScales, usable, pointsPath, bandPath, hasSpread } from "./stage1GraphGeometry";
+import Stage1LegendSwatch from "./Stage1LegendSwatch";
 
 const GRAPH_HEIGHT = 72;
-const GRAPH_PADDING = { top: 4, right: 4, bottom: 14, left: 4 };
 const TICKS_HZ = [20, 40, 80, 120];
+// Optional layers start hidden; they only exist in the enlarged preview.
+const INITIAL_HIDDEN = { seats: true, rsp: true };
 
-function makeScales(fMin, fMax, width, height) {
-  const innerW = width - GRAPH_PADDING.left - GRAPH_PADDING.right;
-  const innerH = height - GRAPH_PADDING.top - GRAPH_PADDING.bottom;
-  const span = Math.log(fMax / fMin);
-  return {
-    x: (f) => GRAPH_PADDING.left + (Math.log(f / fMin) / span) * innerW,
-    y: (db, yMin, yMax) => GRAPH_PADDING.top + (1 - (db - yMin) / (yMax - yMin)) * innerH,
-  };
+function Unavailable({ repair, height }) {
+  return (
+    <div className="rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
+      <div className="flex flex-col items-center justify-center gap-1 h-full text-[9px] text-[#8A7B6A]">
+        <span role="status">{repair?.active ? "Recovering this response…" : repair?.error || "Unable to assess"}</span>
+        {repair && !repair.active && <button type="button" className="underline" onClick={repair.retry}>Retry response</button>}
+      </div>
+    </div>
+  );
 }
 
-function usable(curve, fMin, fMax) {
-  return (curve || []).filter((p) => Number.isFinite(p.spl) && p.frequency >= fMin && p.frequency <= fMax);
+function Band({ d, kind }) {
+  if (!d) return null;
+  const s = STAGE1_SPREAD_STYLE[kind];
+  return <path d={d} fill={s.color} fillOpacity={s.fillOpacity} stroke={s.color} strokeOpacity={s.strokeOpacity} strokeWidth={s.strokeWidth} />;
 }
 
-function pointsPath(points, sx, sy, yMin, yMax) {
-  return points.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.frequency).toFixed(1)},${sy(p.spl, yMin, yMax).toFixed(1)}`).join(" ");
+function Line({ d, kind }) {
+  if (!d) return null;
+  const s = STAGE1_CURVE_STYLE[kind];
+  return <path d={d} fill="none" stroke={s.color} strokeWidth={s.strokeWidth} strokeLinejoin="round" />;
 }
 
-function bandPath(band, sx, sy, yMin, yMax, fMin, fMax) {
-  const lo = usable(band?.min, fMin, fMax);
-  const hi = usable(band?.max, fMin, fMax);
-  if (lo.length < 2 || hi.length < 2) return "";
-  const back = lo.slice().reverse().map((p) => `L${sx(p.frequency).toFixed(1)},${sy(p.spl, yMin, yMax).toFixed(1)}`).join(" ");
-  return `${pointsPath(hi, sx, sy, yMin, yMax)} ${back} Z`;
+function LegendToggles({ entries, hidden, onToggle }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]" data-stage1-graph-legend-toggles="true">
+      {entries.map((entry) => (
+        <button key={entry.key} type="button" aria-pressed={!hidden[entry.key]} onClick={() => onToggle(entry.key)}
+          className={`flex items-center gap-1 py-1 cursor-pointer select-none ${hidden[entry.key] ? "opacity-40 line-through" : ""}`}
+          style={{ touchAction: "manipulation" }}>
+          <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />
+          {entry.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 // Cards pass a taller `height` and hide the per-card legend (`showLegend={false}`);
 // the legend is shown once in the shared detailed analysis.
 // `interactiveLegend` (enlarged preview only) turns each legend entry into a
-// show/hide toggle. Hiding only omits the drawing: scales and data are unchanged.
+// show/hide toggle and offers the optional layers. Hiding only omits the
+// drawing: scales and data are unchanged.
 export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height = GRAPH_HEIGHT, showLegend = true, interactiveLegend = false }) {
-  const [hidden, setHidden] = useState({});
+  const [hidden, setHidden] = useState(INITIAL_HIDDEN);
+  const clipId = `s1g-${useId().replace(/:/g, "")}`;
   const toggle = (key) => setHidden((h) => ({ ...h, [key]: !h[key] }));
-  if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) {
-    return (
-      <div className="rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
-        <div className="flex flex-col items-center justify-center gap-1 h-full text-[9px] text-[#8A7B6A]">
-          <span role="status">{repair?.active ? "Recovering this response…" : repair?.error || "Unable to assess"}</span>
-          {repair && !repair.active && <button type="button" className="underline" onClick={repair.retry}>Retry response</button>}
-        </div>
-      </div>
-    );
-  }
+  if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) return <Unavailable repair={repair} height={height} />;
 
   // Axis spans exactly the supplied evidence (no extrapolation).
   const freqs = (preview.rspCurve || []).map((p) => p.frequency).filter(Number.isFinite);
   const fMin = Math.min(...freqs);
   const fMax = Math.max(...freqs);
-  const { x: sx, y: sy } = makeScales(fMin, fMax, width, height);
+  const { x: sx, y: sy, innerW, innerH } = makeScales(fMin, fMax, width, height);
+  const line = (curve) => {
+    const pts = usable(curve, fMin, fMax);
+    return pts.length >= 2 ? pointsPath(pts, sx, sy, yMin, yMax) : "";
+  };
+  const band = (b, count) => (hasSpread(count) ? bandPath(b, sx, sy, yMin, yMax, fMin, fMax) : "");
 
-  const rsp = usable(preview.rspCurve, fMin, fMax);
-  const avg = usable(preview.primaryAverage, fMin, fMax);
-  const rspPath = rsp.length >= 2 ? pointsPath(rsp, sx, sy, yMin, yMax) : "";
-  const avgPath = avg.length >= 2 ? pointsPath(avg, sx, sy, yMin, yMax) : "";
-  const primaryPath = bandPath(preview.primaryBand, sx, sy, yMin, yMax, fMin, fMax);
-  const secondaryPath = bandPath(preview.secondaryBand, sx, sy, yMin, yMax, fMin, fMax);
+  const paths = {
+    primary: line(preview.primaryAverage),
+    primarySpread: band(preview.primaryBand, preview.primaryCount),
+    secondary: line(preview.secondaryAverage),
+    secondarySpread: band(preview.secondaryBand, preview.secondaryCount),
+    rsp: line(preview.rspCurve),
+  };
+  const seatPaths = (preview.seats || []).map((s) => ({ ...s, d: line(s.curve) })).filter((s) => s.d);
+  // With no seating response at all the RSP is the only evidence there is.
+  const seatingPlotted = !!(paths.primary || paths.secondary);
+  const rspDrawn = !seatingPlotted || (interactiveLegend && !hidden.rsp);
+  const seatsDrawn = interactiveLegend && !hidden.seats;
   const markers = (preview.markers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
+  const off = (key) => !interactiveLegend ? false : !!hidden[key];
 
-  const legendEntries = [
-    { key: "rsp", label: "RSP", available: !!rspPath,
-      swatch: <span className="inline-block w-3 h-[1.5px] bg-[#213428]" /> },
-    { key: "avg", label: "Primary avg", available: !!avgPath,
-      swatch: <span className="inline-block w-3 h-[1.5px] border-t border-dashed border-[#625143]" /> },
-    { key: "primary", label: "Primary spread", available: !!primaryPath,
-      swatch: <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("primary")} /> },
-    { key: "secondary", label: "Secondary spread", available: !!secondaryPath,
-      swatch: <span className="inline-block w-3 h-[6px]" style={spreadSwatchStyle("secondary")} /> },
-  ].filter((entry) => entry.available);
+  // The RSP is only a toggle when seating is plotted; otherwise it is the sole
+  // evidence and is simply drawn.
+  const available = { ...paths, rsp: seatingPlotted && !!paths.rsp, seats: seatPaths.length > 0 };
+  const legendEntries = [...STAGE1_LEGEND_ENTRIES, ...(interactiveLegend ? STAGE1_OPTIONAL_LEGEND_ENTRIES : [])]
+    .filter((entry) => available[entry.key]);
 
   const dbLabelMid = Math.round((yMin + yMax) / 2);
   const dbTopY = sy(yMax, yMin, yMax);
@@ -102,17 +118,27 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
 
   return (
     <div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
-        {/* Secondary seat-to-seat spread (drawn first, behind Primary) */}
-        {secondaryPath && !hidden.secondary && <path d={secondaryPath} fill={STAGE1_SPREAD_STYLE.secondary.color} fillOpacity={STAGE1_SPREAD_STYLE.secondary.fillOpacity}
-          stroke={STAGE1_SPREAD_STYLE.secondary.color} strokeOpacity={STAGE1_SPREAD_STYLE.secondary.strokeOpacity} strokeWidth={STAGE1_SPREAD_STYLE.secondary.strokeWidth} />}
-        {/* Primary seat-to-seat spread */}
-        {primaryPath && !hidden.primary && <path d={primaryPath} fill={STAGE1_SPREAD_STYLE.primary.color} fillOpacity={STAGE1_SPREAD_STYLE.primary.fillOpacity}
-          stroke={STAGE1_SPREAD_STYLE.primary.color} strokeOpacity={STAGE1_SPREAD_STYLE.primary.strokeOpacity} strokeWidth={STAGE1_SPREAD_STYLE.primary.strokeWidth} />}
-        {/* RSP curve (solid) */}
-        {rspPath && !hidden.rsp && <path d={rspPath} fill="none" stroke="#213428" strokeWidth={1.5} />}
-        {/* Primary average (dashed) */}
-        {avgPath && !hidden.avg && <path d={avgPath} fill="none" stroke="#625143" strokeWidth={1} strokeDasharray="3,2" />}
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Predicted relative room response for the Primary and Secondary seating"
+        className="w-full rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
+        <defs>
+          <clipPath id={clipId}><rect x={GRAPH_PADDING.left} y={GRAPH_PADDING.top} width={innerW} height={innerH} /></clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          {/* Spreads sit behind the lines; Secondary behind Primary. */}
+          {!off("secondarySpread") && <Band d={paths.secondarySpread} kind="secondary" />}
+          {!off("primarySpread") && <Band d={paths.primarySpread} kind="primary" />}
+          {seatsDrawn && seatPaths.map((s) => (
+            <path key={s.seatId} d={s.d} fill="none" data-stage1-seat-curve={s.seatId}
+              stroke={STAGE1_CURVE_STYLE[s.priority].color} strokeWidth={STAGE1_CURVE_STYLE.seat.strokeWidth}
+              strokeOpacity={STAGE1_CURVE_STYLE.seat.strokeOpacity} />
+          ))}
+          {!off("secondary") && <Line d={paths.secondary} kind="secondary" />}
+          {!off("primary") && <Line d={paths.primary} kind="primary" />}
+          {rspDrawn && paths.rsp && (
+            <path d={paths.rsp} fill="none" data-stage1-rsp-curve="true" stroke={STAGE1_CURVE_STYLE.rsp.color}
+              strokeWidth={STAGE1_CURVE_STYLE.rsp.strokeWidth} strokeDasharray={seatingPlotted ? STAGE1_CURVE_STYLE.rsp.strokeDasharray : undefined} />
+          )}
+        </g>
         {/* Frequency responsible for a failed criterion */}
         {markers.map((m, i) => (
           <g key={`${m.parameter}-${m.group}-${i}`} data-failure-marker={`${m.parameter}-${m.group}`}>
@@ -135,22 +161,18 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
       </svg>
       {showLegend && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]" data-stage1-graph-legend-toggles={interactiveLegend ? "true" : undefined}>
-            {legendEntries.map((entry) => interactiveLegend ? (
-              <button key={entry.key} type="button" aria-pressed={!hidden[entry.key]}
-                onClick={() => toggle(entry.key)}
-                className={`flex items-center gap-1 py-1 cursor-pointer select-none ${hidden[entry.key] ? "opacity-40 line-through" : ""}`}
-                style={{ touchAction: "manipulation" }}>
-                {entry.swatch}
-                {entry.label}
-              </button>
-            ) : (
-              <span key={entry.key} className="flex items-center gap-1">
-                {entry.swatch}
-                {entry.label}
-              </span>
-            ))}
-          </div>
+          {interactiveLegend ? (
+            <LegendToggles entries={legendEntries} hidden={hidden} onToggle={toggle} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]">
+              {legendEntries.map((entry) => (
+                <span key={entry.key} className="flex items-center gap-1">
+                  <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />
+                  {entry.label}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="text-[8px] text-[#8A7B6A] mt-0.5">
             Predicted relative room response · not product-specific SPL
           </div>
