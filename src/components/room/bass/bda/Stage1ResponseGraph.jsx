@@ -53,15 +53,30 @@ function Line({ d, kind }) {
   return <path d={d} fill="none" stroke={s.color} strokeWidth={s.strokeWidth} strokeLinejoin="round" />;
 }
 
-function LegendToggles({ entries, hidden, onToggle }) {
+// One quiet legend line. Only curves that are drawn are labelled. A drawn
+// optional layer is a button that removes it again; one that is not drawn is
+// offered as a small "Show ..." action, never as a crossed-out label.
+function Legend({ entries, optional, hidden, interactive, onToggle }) {
+  const shown = [...entries, ...(interactive ? optional.filter((e) => !hidden[e.key]) : [])];
+  const offered = interactive ? optional.filter((e) => hidden[e.key]) : [];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]" data-stage1-graph-legend-toggles="true">
-      {entries.map((entry) => (
-        <button key={entry.key} type="button" aria-pressed={!hidden[entry.key]} onClick={() => onToggle(entry.key)}
-          className={`flex items-center gap-1 py-1 cursor-pointer select-none ${hidden[entry.key] ? "opacity-40 line-through" : ""}`}
-          style={{ touchAction: "manipulation" }}>
-          <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />
-          {entry.label}
+    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[7.5px] text-[#8A7B6A]" data-stage1-graph-legend-toggles={interactive ? "true" : undefined}>
+      {shown.map((entry) => (
+        entry.optional ? (
+          <button key={entry.key} type="button" aria-pressed="true" onClick={() => onToggle(entry.key)}
+            className="flex items-center gap-1 py-0.5 cursor-pointer select-none" style={{ touchAction: "manipulation" }}>
+            <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />{entry.label}
+          </button>
+        ) : (
+          <span key={entry.key} className="flex items-center gap-1 py-0.5">
+            <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />{entry.label}
+          </span>
+        )
+      ))}
+      {offered.map((entry) => (
+        <button key={entry.key} type="button" aria-pressed="false" onClick={() => onToggle(entry.key)}
+          className="py-0.5 underline-offset-2 hover:underline cursor-pointer select-none opacity-70" style={{ touchAction: "manipulation" }}>
+          {entry.key === "seats" ? "Show each seat" : "Show RSP"}
         </button>
       ))}
     </div>
@@ -108,8 +123,8 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   // The RSP is only a toggle when seating is plotted; otherwise it is the sole
   // evidence and is simply drawn.
   const available = { ...paths, rsp: seatingPlotted && !!paths.rsp, seats: seatPaths.length > 0 };
-  const legendEntries = [...STAGE1_LEGEND_ENTRIES, ...(interactiveLegend ? STAGE1_OPTIONAL_LEGEND_ENTRIES : [])]
-    .filter((entry) => available[entry.key]);
+  const legendEntries = STAGE1_LEGEND_ENTRIES.filter((entry) => available[entry.key]);
+  const optionalEntries = STAGE1_OPTIONAL_LEGEND_ENTRIES.filter((entry) => available[entry.key]);
 
   const dbLabelMid = Math.round((yMin + yMax) / 2);
   const dbTopY = sy(yMax, yMin, yMax);
@@ -160,23 +175,8 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
         ))}
       </svg>
       {showLegend && (
-        <>
-          {interactiveLegend ? (
-            <LegendToggles entries={legendEntries} hidden={hidden} onToggle={toggle} />
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-[8px] text-[#8A7B6A]">
-              {legendEntries.map((entry) => (
-                <span key={entry.key} className="flex items-center gap-1">
-                  <Stage1LegendSwatch swatch={entry.swatch} kind={entry.kind} />
-                  {entry.label}
-                </span>
-              ))}
-            </div>
-          )}
-          <div className="text-[8px] text-[#8A7B6A] mt-0.5">
-            Predicted relative room response · not product-specific SPL
-          </div>
-        </>
+        <Legend entries={legendEntries} optional={optionalEntries} hidden={hidden}
+          interactive={interactiveLegend} onToggle={toggle} />
       )}
     </div>
   );
