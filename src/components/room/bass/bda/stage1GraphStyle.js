@@ -9,9 +9,23 @@ export const STAGE1_CURVE_STYLE = {
   primary: { color: "#2E5E47", strokeWidth: 2.25 },
   secondary: { color: "#9C8F7B", strokeWidth: 1.25 },
   // Optional layers (enlarged preview only), off by default.
-  seat: { strokeWidth: 0.8, strokeOpacity: 0.6, strokeWidthActive: 1.8 },
+  seat: { strokeWidth: 0.8, strokeOpacity: 0.6 },
   rsp: { color: "#1B1A1A", strokeWidth: 1, strokeDasharray: "3,2" },
 };
+
+// Legend entries, in drawing order. The graph and the shared legend both read
+// these, so they can never disagree. `optional` layers are off by default and
+// are offered only in the enlarged preview.
+export const STAGE1_LEGEND_ENTRIES = [
+  { key: "primary", label: "Primary average", swatch: "curve", kind: "primary" },
+  { key: "primarySpread", label: "Primary spread", swatch: "spread", kind: "primary" },
+  { key: "secondary", label: "Secondary average", swatch: "curve", kind: "secondary" },
+  { key: "secondarySpread", label: "Secondary spread", swatch: "spread", kind: "secondary" },
+];
+export const STAGE1_OPTIONAL_LEGEND_ENTRIES = [
+  { key: "seats", label: "Each seat", swatch: "seat", kind: "primary", optional: true },
+  { key: "rsp", label: "RSP (reference)", swatch: "rsp", kind: "rsp", optional: true },
+];
 
 export const STAGE1_SPREAD_STYLE = {
   // Muted Artcoustic green: reads as a light sage band behind the Primary line.
