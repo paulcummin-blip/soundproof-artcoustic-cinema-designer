@@ -1,13 +1,13 @@
 /**
  * ImageGalleryToolbar
  * -------------------
- * "Project images", the one Add images action, and (only when the project has
+ * "Project images", the Upload images and Artcoustic Image Library actions, and (only when the project has
  * more than one design version, or version-specific images) a single view filter.
  * Presentation only.
  */
 
 import React from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import { Images, Loader2, Plus } from 'lucide-react';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 
 export default function ImageGalleryToolbar({
@@ -18,6 +18,7 @@ export default function ImageGalleryToolbar({
   onScopeChange,
   destinationLabel = null,
   onAdd,
+  onOpenLibrary = null,
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5" style={{ fontFamily: REPORT_FONT_BODY }}>
@@ -40,6 +41,17 @@ export default function ImageGalleryToolbar({
         {destinationLabel && (
           <span className="text-xs text-[#8A8477]">Adding to {destinationLabel}</span>
         )}
+        {onOpenLibrary && (
+          <button
+            type="button"
+            onClick={onOpenLibrary}
+            disabled={uploading}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-[#213428] bg-white text-[#213428] text-sm font-medium hover:bg-[#F5F4F0] disabled:opacity-60 transition-colors"
+          >
+            <Images className="w-4 h-4" />
+            Artcoustic Image Library
+          </button>
+        )}
         <button
           type="button"
           onClick={onAdd}
@@ -47,7 +59,7 @@ export default function ImageGalleryToolbar({
           className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#213428] text-white text-sm font-medium hover:bg-[#2A4434] disabled:opacity-60 transition-colors"
         >
           {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          {uploading ? 'Adding…' : 'Add images'}
+          {uploading ? 'Adding…' : 'Upload images'}
         </button>
       </div>
     </div>

@@ -825,9 +825,10 @@ export default function ProposalEditor() {
     versionNameById,
   }), [projectContext.projectImages, proposal?.selected_version_ids, proposal?.version_id, versionNameById]);
 
-  // The project's own images lead; approved Artcoustic imagery fills only the
-  // landscape placements they leave empty, captioned as Artcoustic imagery. With
-  // none uploaded this is exactly packImages.
+  // Approved Artcoustic imagery is added automatically ONLY when the project has
+  // no usable image of its own; it then fills landscape placements, captioned as
+  // Artcoustic imagery. Otherwise this is exactly packImages (which includes any
+  // image the designer chose from the Artcoustic Image Library).
   const artcousticRecords = useArtcousticFallbackRecords();
   const composedImages = useMemo(() => withArtcousticFallback({
     projectImages: packImages,

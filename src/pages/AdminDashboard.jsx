@@ -110,10 +110,10 @@ const CONTENT_SYSTEM_CARDS = [
     href: "/admin/education",
   },
   {
-    title: "Artcoustic Imagery",
-    description: "Approved default images Client Proposals use when a project has none of its own. Separate from dealer branding.",
+    title: "Artcoustic Image Library",
+    description: "Approved Artcoustic imagery designers can choose for their projects. Client Proposals also fall back on it when a project has no images of its own.",
     status: "Ready",
-    count: "5 categories",
+    count: "Image library",
     href: "/admin/artcoustic-imagery",
   },
   {

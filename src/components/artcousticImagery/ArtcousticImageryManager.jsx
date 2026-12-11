@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Loader2, Plus } from 'lucide-react';
+import { ImagePlus, Loader2, Plus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -9,181 +9,211 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  ARTCOUSTIC_IMAGE_CATEGORIES,
-  ARTCOUSTIC_IMAGE_CATEGORY_LABELS,
-} from '@/components/proposal/images/artcousticFallbackAuthority';
+import ImageDropArea from '@/components/library/gallery/ImageDropArea';
 import ArtcousticImageTile from './ArtcousticImageTile';
+import ArtcousticImagePreview from './ArtcousticImagePreview';
+import ArtcousticImageEditDialog from './ArtcousticImageEditDialog';
+import ArtcousticUploadDialog from './ArtcousticUploadDialog';
+import ArtcousticLibraryFilters from './ArtcousticLibraryFilters';
+import { useArtcousticLibrary } from './useArtcousticLibrary';
+import { ALL_CATEGORIES, filterLibraryImages, productModelsOf } from './artcousticLibraryFilter';
 
 const FONT = { fontFamily: 'Didact Gothic, sans-serif' };
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 const MAX_BYTES = 20 * 1024 * 1024;
+const GRID = 'grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
+
+const invoke = async (payload) => {
+  const response = await base44.functions.invoke('manageArtcousticImagery', payload);
+  if (response?.data?.error) throw new Error(response.data.error);
+  return response?.data;
+};
 
 /**
- * Approved Artcoustic imagery: the default images a Client Proposal draws on when
- * a project's own Library has none to give. Kept apart from dealer branding.
- * Writes go through manageArtcousticImagery, which accepts only the verified
- * master administrator.
+ * The Artcoustic Image Library, as the administrator manages it. Writes go
+ * through manageArtcousticImagery, which accepts only the verified master
+ * administrator; designers can only browse and choose.
  */
 export default function ArtcousticImageryManager() {
-  const [images, setImages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [busyCategory, setBusyCategory] = useState(null);
+  const { images, loading, error: loadError, reload } = useArtcousticLibrary({ includeArchived: true });
+  const [category, setCategory] = useState(ALL_CATEGORIES);
+  const [query, setQuery] = useState('');
+  const [model, setModel] = useState('');
+  const [pendingFiles, setPendingFiles] = useState([]);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(null);
-  const inputRef = useRef(null);
-  const uploadCategoryRef = useRef(null);
+  const addInputRef = useRef(null);
+  const replaceInputRef = useRef(null);
+  const replaceTargetRef = useRef(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const result = await base44.entities.ArtcousticImage.list('created_date', 300);
-      setImages(Array.isArray(result) ? result : (result?.items || []));
-      setError(null);
-    } catch (e) {
-      setError('The approved images could not be loaded. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const models = useMemo(() => productModelsOf(images), [images]);
+  const visible = useMemo(() => filterLibraryImages(images, { category, query, model }), [images, category, query, model]);
 
-  useEffect(() => { refresh(); }, [refresh]);
-
-  const invoke = async (payload) => {
-    const response = await base44.functions.invoke('manageArtcousticImagery', payload);
-    if (response?.data?.error) throw new Error(response.data.error);
-    return response?.data;
-  };
-
-  const chooseFiles = (category) => {
-    uploadCategoryRef.current = category;
-    inputRef.current?.click();
-  };
-
-  const handleFiles = async (event) => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
-    const category = uploadCategoryRef.current;
-    if (!files.length || !category) return;
-    const invalid = files.find((file) => !ACCEPT.split(',').includes(file.type) || file.size > MAX_BYTES);
-    if (invalid) {
+  const stageFiles = (files) => {
+    const list = (files || []).filter((file) => file?.type?.startsWith('image/'));
+    if (!list.length) { setError('Add JPEG, PNG or WebP images.'); return; }
+    if (list.some((file) => !ACCEPT.split(',').includes(file.type) || file.size > MAX_BYTES)) {
       setError('Use JPEG, PNG or WebP images up to 20 MB.');
       return;
     }
-    setBusyCategory(category);
     setError(null);
+    setPendingFiles(list);
+  };
+
+  const confirmAdd = async ({ category: chosen, product_model }) => {
+    setProgress({ done: 0, total: pendingFiles.length });
     try {
-      for (const file of files) {
+      for (let index = 0; index < pendingFiles.length; index += 1) {
+        const file = pendingFiles[index];
         const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-        await invoke({ action: 'create', file_url, file_name: file.name, category });
+        await invoke({ action: 'create', file_url, file_name: file.name, category: chosen, product_model });
+        setProgress({ done: index + 1, total: pendingFiles.length });
       }
+      setPendingFiles([]);
     } catch (e) {
-      setError(e?.message || 'The image could not be added. Please try again.');
+      setError(e?.message || 'The images could not be added. Please try again.');
+      setPendingFiles([]);
     } finally {
-      setBusyCategory(null);
-      await refresh();
+      setProgress(null);
+      await reload();
+    }
+  };
+
+  const run = async (payload, failure) => {
+    try {
+      await invoke(payload);
+      setError(null);
+    } catch (e) {
+      setError(e?.message || failure);
+    }
+    await reload();
+  };
+
+  const saveEdit = async (values) => {
+    setSaving(true);
+    await run({ action: 'update', id: editing.id, ...values }, 'The image could not be updated. Please try again.');
+    setSaving(false);
+    setEditing(null);
+  };
+
+  const handleReplace = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const target = replaceTargetRef.current;
+    if (!file || !target) return;
+    if (!ACCEPT.split(',').includes(file.type) || file.size > MAX_BYTES) { setError('Use a JPEG, PNG or WebP image up to 20 MB.'); return; }
+    try {
+      const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+      await run({ action: 'replace', id: target.id, file_url, file_name: file.name }, 'The image could not be replaced.');
+    } catch (e) {
+      setError(e?.message || 'The image could not be replaced. Please try again.');
     }
   };
 
   const confirmRemove = async () => {
     const target = removing;
     setRemoving(null);
-    if (!target) return;
-    try {
-      await invoke({ action: 'delete', id: target.id });
-    } catch (e) {
-      setError(e?.message || 'The image could not be removed. Please try again.');
-    }
-    await refresh();
+    if (target) await run({ action: 'delete', id: target.id }, 'The image could not be removed. Please try again.');
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="text-2xl font-normal text-[#1B1A1A]" style={FONT}>Artcoustic Imagery</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#625143]" style={FONT}>
-        Approved images a Client Proposal uses to fill remaining image placements when a project&apos;s own
-        Library has none to give. Project images always come first, and these are captioned as Artcoustic imagery.
-      </p>
+    <ImageDropArea onFiles={stageFiles} disabled={Boolean(progress)}>
+      <div className="w-full" style={FONT}>
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-normal text-[#1B1A1A]">Artcoustic Image Library</h1>
+            <p className="mt-2 text-sm text-[#625143]">Manage imagery available to Sound Proof designers.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => addInputRef.current?.click()}
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#213428] px-5 text-sm font-medium text-white transition-colors hover:bg-[#2A4434]"
+          >
+            <Plus className="h-4 w-4" /> Add images
+          </button>
+        </div>
 
-      <input ref={inputRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={handleFiles} />
+        <input ref={addInputRef} type="file" accept={ACCEPT} multiple className="hidden"
+          onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ''; stageFiles(files); }} />
+        <input ref={replaceInputRef} type="file" accept={ACCEPT} className="hidden" onChange={handleReplace} />
 
-      {error && <p role="alert" className="mt-6 text-sm text-[#7A2E10]">{error}</p>}
+        <ArtcousticLibraryFilters
+          category={category} onCategory={setCategory}
+          query={query} onQuery={setQuery}
+          models={models} model={model} onModel={setModel}
+        />
 
-      {loading ? (
-        <div className="flex justify-center py-24"><Loader2 className="h-5 w-5 animate-spin text-[#A79E8C]" /></div>
-      ) : (
-        ARTCOUSTIC_IMAGE_CATEGORIES.map((category) => {
-          const list = images.filter((image) => image.category === category);
-          const busy = busyCategory === category;
-          return (
-            <section key={category} className="mt-10 border-t border-[#E5E1D8] pt-6">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-[11px] uppercase tracking-[0.2em] text-[#8A8477]" style={FONT}>
-                  {ARTCOUSTIC_IMAGE_CATEGORY_LABELS[category]} · {list.length}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => chooseFiles(category)}
-                  disabled={busyCategory !== null}
-                  className="flex items-center gap-2 px-4 py-2 text-xs uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#3E4349] disabled:opacity-40"
-                  style={{ backgroundColor: '#213428', ...FONT }}
-                >
-                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                  {busy ? 'Adding…' : 'Add images'}
-                </button>
+        {(error || loadError) && <p role="alert" className="mt-5 text-sm text-[#7A2E10]">{error || loadError}</p>}
+
+        {loading ? (
+          <div className="flex justify-center py-24"><Loader2 className="h-5 w-5 animate-spin text-[#A79E8C]" /></div>
+        ) : (
+          <>
+            {visible.length === 0 ? (
+              <p className="py-16 text-center text-sm text-[#8A8477]">
+                {images.length === 0 ? 'No images yet. Add images to build the library.' : 'No images match.'}
+              </p>
+            ) : (
+              <div className={`${GRID} mt-8`}>
+                {visible.map((image) => (
+                  <ArtcousticImageTile
+                    key={image.id}
+                    image={image}
+                    onPreview={setPreview}
+                    onEdit={setEditing}
+                    onReplace={(target) => { replaceTargetRef.current = target; replaceInputRef.current?.click(); }}
+                    onArchive={(target) => run({ action: 'update', id: target.id, archived: target.archived !== true }, 'The image could not be updated.')}
+                    onRemove={setRemoving}
+                  />
+                ))}
               </div>
-              {list.length === 0 ? (
-                <p className="text-sm text-[#A79E8C]" style={FONT}>No images yet.</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {list.map((image) => (
-                    <ArtcousticImageTile key={image.id} image={image} onPreview={setPreview} onRemove={setRemoving} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })
-      )}
+            )}
 
-      <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
-        <DialogContent className="max-w-4xl rounded-none border-[#DCDBD6] bg-white p-4">
-          <DialogHeader className="sr-only">
-            <DialogTitle>{preview?.file_name || 'Image preview'}</DialogTitle>
-            <DialogDescription>Preview of the approved Artcoustic image.</DialogDescription>
-          </DialogHeader>
-          {preview && <img src={preview.file_url} alt={preview.file_name || 'Artcoustic image'} className="max-h-[75vh] w-full object-contain" />}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(removing)} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
-        <DialogContent className="max-w-md rounded-none border-[#DCDBD6] bg-white p-8">
-          <DialogHeader className="space-y-3 text-left">
-            <DialogTitle className="text-2xl font-normal text-[#1B1A1A]" style={FONT}>Remove this image?</DialogTitle>
-            <DialogDescription className="text-sm leading-relaxed text-[#625143]" style={FONT}>
-              It will no longer be used in new or reopened Client Proposals. Dealer project images are not affected.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-6 gap-4 sm:justify-start">
             <button
               type="button"
-              onClick={confirmRemove}
-              className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#3E4349]"
-              style={{ backgroundColor: '#213428', ...FONT }}
+              onClick={() => addInputRef.current?.click()}
+              className="mt-10 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#DCDBD6] bg-white/60 py-10 text-[#625143] transition-colors hover:border-[#213428] hover:bg-white"
             >
-              Remove image
+              <ImagePlus className="mb-2 h-7 w-7 text-[#8A8477]" strokeWidth={1.5} />
+              <span className="text-[15px] font-semibold text-[#1B1A1A]">Drag and drop images</span>
+              <span className="mt-1 text-sm text-[#8A8477]">Upload multiple images at once</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setRemoving(null)}
-              className="px-2 py-2.5 text-xs uppercase tracking-[0.14em] text-[#625143] hover:text-[#1B1A1A]"
-              style={FONT}
-            >
-              Cancel
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+          </>
+        )}
+
+        <ArtcousticUploadDialog
+          files={pendingFiles}
+          defaultCategory={category === ALL_CATEGORIES ? 'cinema' : category}
+          progress={progress}
+          onConfirm={confirmAdd}
+          onClose={() => setPendingFiles([])}
+        />
+        <ArtcousticImagePreview image={preview} onClose={() => setPreview(null)} />
+        <ArtcousticImageEditDialog image={editing} saving={saving} onSave={saveEdit} onClose={() => setEditing(null)} />
+
+        <Dialog open={Boolean(removing)} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
+          <DialogContent className="max-w-md rounded-2xl border-[#DCDBD6] bg-white p-8" style={FONT}>
+            <DialogHeader className="space-y-3 text-left">
+              <DialogTitle className="text-2xl font-normal text-[#1B1A1A]">Remove this image?</DialogTitle>
+              <DialogDescription className="text-sm leading-relaxed text-[#625143]">
+                It leaves the library. Projects and issued proposals that already use it are not affected.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="mt-4 gap-3 sm:justify-start">
+              <button type="button" onClick={confirmRemove} className="h-10 rounded-lg bg-[#213428] px-5 text-sm font-medium text-white hover:bg-[#2A4434]">
+                Remove image
+              </button>
+              <button type="button" onClick={() => setRemoving(null)} className="h-10 px-3 text-sm text-[#625143] hover:text-[#1B1A1A]">
+                Cancel
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </ImageDropArea>
   );
 }

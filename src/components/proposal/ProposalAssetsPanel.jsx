@@ -39,12 +39,15 @@ import ImageGalleryGrid from '@/components/library/gallery/ImageGalleryGrid';
 import ImageGalleryEmptyState from '@/components/library/gallery/ImageGalleryEmptyState';
 import ImageDetailDialog from '@/components/library/gallery/ImageDetailDialog';
 import ImageDeleteConfirm from '@/components/library/gallery/ImageDeleteConfirm';
+import ArtcousticLibraryPicker from '@/components/artcousticImagery/ArtcousticLibraryPicker';
+import { buildLibraryAssetRecord } from '@/components/library/gallery/artcousticLibraryAssetRecord';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 
 /**
  * Project image gallery — the Library's Images tab.
  *
- * Images are shown as a thumbnail gallery with one Add images action (several
+ * Images are shown as a thumbnail gallery with Upload images and Artcoustic Image
+ * Library actions (library images become ordinary project images). Several
  * files at once, or dropped anywhere on the gallery). Each image keeps exactly
  * the stored record it always had: its position is its existing slot (Image 1 to
  * Image 10, so ordering is what proposals and reports already read), the cover is
@@ -74,6 +77,7 @@ export default function ProposalAssetsPanel({
   const [notice, setNotice] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const fileInputRef = useRef(null);
 
   // The current project identity is held in a ref so the stable load callback
@@ -240,6 +244,40 @@ export default function ProposalAssetsPanel({
     if (skipped > 0) messages.push(`A gallery holds ${MAX_GALLERY_IMAGES} images, so ${skipped === 1 ? '1 image was' : `${skipped} images were`} not added.`);
     setNotice(messages.length ? messages.join(' ') : null);
     setUploading(false);
+  };
+
+  /**
+   * Add images chosen from the Artcoustic Image Library. Each becomes an ordinary
+   * project image in the next free position, reusing the library's stored file.
+   */
+  const handleAddFromLibrary = async (selected) => {
+    if (!uploadGroup || uploading) return;
+    const { slots, accepted } = planUploads(assignmentsFor(uploadGroup), selected.length);
+    if (accepted === 0) {
+      setNotice(`A gallery holds ${MAX_GALLERY_IMAGES} images. Delete one to add another.`);
+      setLibraryOpen(false);
+      return;
+    }
+    setNotice(null);
+    setUploading(true);
+    const results = await Promise.allSettled(selected.slice(0, accepted).map((image, index) => (
+      base44.entities.ProposalAsset.create(buildLibraryAssetRecord({
+        image,
+        slot: slots[index],
+        projectId,
+        accountId,
+        scope: uploadGroup.scope,
+        versionId: uploadGroup.versionId,
+      }))
+    )));
+    const failed = results.filter((result) => result.status === 'rejected');
+    failed.forEach((result) => console.error('Failed to add library image:', result.reason));
+    if (failed.length < results.length) notifyProjectImagesChanged(projectId);
+    setNotice(failed.length > 0
+      ? `${failed.length === 1 ? '1 image' : `${failed.length} images`} could not be added. Please try again.`
+      : null);
+    setUploading(false);
+    setLibraryOpen(false);
   };
 
   const handlePicked = (event) => {
@@ -512,6 +550,7 @@ export default function ProposalAssetsPanel({
           onScopeChange={setScopeFilter}
           destinationLabel={uploadGroup?.scope === IMAGE_SCOPE.VERSION ? uploadGroup.label : null}
           onAdd={openPicker}
+          onOpenLibrary={() => setLibraryOpen(true)}
         />
 
         {error && assets.length > 0 && (
@@ -588,6 +627,14 @@ export default function ProposalAssetsPanel({
         }}
       />
       <ImageDeleteConfirm asset={pendingDelete} onCancel={() => setPendingDelete(null)} onConfirm={handleDelete} />
+      <ArtcousticLibraryPicker
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        onAdd={handleAddFromLibrary}
+        adding={uploading}
+        capacity={uploadGroup ? planUploads(assignmentsFor(uploadGroup), MAX_GALLERY_IMAGES).accepted : 0}
+        addedIds={new Set((uploadGroup?.assets || []).map((asset) => asset.artcoustic_library_id).filter(Boolean))}
+      />
     </div>
   );
 }

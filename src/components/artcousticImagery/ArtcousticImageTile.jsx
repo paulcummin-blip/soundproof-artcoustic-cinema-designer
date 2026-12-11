@@ -1,26 +1,66 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ARTCOUSTIC_IMAGE_CATEGORY_LABELS } from '@/components/proposal/images/artcousticFallbackAuthority';
+import { imageDisplayName } from './artcousticLibraryFilter';
 
-/** One approved image: click to preview, remove with the corner action. */
-export default function ArtcousticImageTile({ image, onPreview, onRemove }) {
+const FONT = { fontFamily: 'Didact Gothic, sans-serif' };
+
+/** One library image: a large thumbnail, its name and category, and a quiet actions menu. */
+export default function ArtcousticImageTile({ image, onPreview, onEdit, onReplace, onArchive, onRemove }) {
+  const name = imageDisplayName(image);
+  const archived = image.archived === true;
   return (
-    <div className="group relative aspect-[4/3] overflow-hidden border border-[#DCDBD6] bg-white">
+    <div style={FONT}>
       <button
         type="button"
         onClick={() => onPreview(image)}
-        className="block h-full w-full"
-        aria-label={`Preview ${image.file_name || 'image'}`}
+        aria-label={`Preview ${name}`}
+        className="group block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#E5E1D8] bg-[#F5F4F0] transition-shadow hover:shadow-md"
       >
-        <img src={image.file_url} alt={image.file_name || 'Artcoustic image'} className="h-full w-full object-cover" loading="lazy" />
+        <img
+          src={image.file_url}
+          alt={name}
+          loading="lazy"
+          className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${archived ? 'opacity-40' : ''}`}
+        />
       </button>
-      <button
-        type="button"
-        onClick={() => onRemove(image)}
-        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center bg-white/90 text-[#625143] opacity-0 transition-opacity hover:text-[#7A2E10] focus:opacity-100 group-hover:opacity-100"
-        aria-label={`Remove ${image.file_name || 'image'}`}
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-      </button>
+      <div className="mt-2 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-[#1B1A1A]">{name}</p>
+          <p className="truncate text-xs text-[#8A8477]">
+            {ARTCOUSTIC_IMAGE_CATEGORY_LABELS[image.category] || image.category}
+            {image.product_model ? ` · ${image.product_model}` : ''}
+            {archived ? ' · Archived' : ''}
+          </p>
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Actions for ${name}`}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#625143] hover:bg-[#EDEAE3]"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" style={FONT}>
+            <DropdownMenuItem onSelect={() => onEdit(image)}>Edit details</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onReplace(image)}>Replace image</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onArchive(image)}>{archived ? 'Restore' : 'Archive'}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onRemove(image)} className="text-[#7A2E10] focus:text-[#7A2E10]">
+              Remove
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }

@@ -84,6 +84,7 @@ export default function ImageTile({
         <div className="flex flex-wrap gap-1 min-w-0">
           {isCover && <Pill dark>Cover</Pill>}
           {versionLabel && <Pill>{versionLabel}</Pill>}
+          {asset.artcoustic_library_id && <Pill>Artcoustic</Pill>}
           {hidden && (
             <Pill><span className="inline-flex items-center gap-1"><EyeOff className="w-3 h-3" />Not in proposal</span></Pill>
           )}

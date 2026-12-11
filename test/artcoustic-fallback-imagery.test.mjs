@@ -5,7 +5,8 @@
  * placements, composed by the existing planner.
  *
  * Checks, and nothing else:
- *   - project images always come first and are never displaced;
+ *   - the automatic fallback is offered only when the project has no usable image,
+ *     and images the designer chose from the library count as project images;
  *   - Artcoustic imagery never becomes the cover, joins the narrative flow, the
  *     gallery, the seating page or a comparison page;
  *   - it fills landscape feature placements only, each image at most once, and
@@ -29,6 +30,8 @@ import {
 import {
   ARTCOUSTIC_FALLBACK_LIMIT,
   ARTCOUSTIC_IMAGE_CAPTION,
+  ARTCOUSTIC_INSTALLATION_LABEL,
+  artcousticImageLabel,
   hasProjectSpecificImagery,
   isArtcousticFallback,
   selectArtcousticFallbackImages,
@@ -101,12 +104,29 @@ test('too few approved images: nothing repeats and nothing is invented', () => {
   assert.deepEqual(selectArtcousticFallbackImages({ records: [record('y', 'unknown')], seed: 's' }), [], 'unknown category ignored');
 });
 
-test('project images come first, and no approved image means no change at all', () => {
+test('automatic fallback is offered ONLY when the project has no usable image', () => {
   const project = [projectImage('a'), projectImage('b')];
-  const composed = withArtcousticFallback({ projectImages: project, fallbackRecords: LIBRARY, seed: 's' });
-  assert.deepEqual(composed.slice(0, 2), project);
-  assert.ok(composed.slice(2).every(isArtcousticFallback));
-  assert.equal(withArtcousticFallback({ projectImages: project, fallbackRecords: [], seed: 's' }), project);
+  // Any usable project image: nothing is added automatically.
+  assert.equal(withArtcousticFallback({ projectImages: project, fallbackRecords: LIBRARY, seed: 's' }), project);
+  assert.equal(withArtcousticFallback({ projectImages: [projectImage('a')], fallbackRecords: LIBRARY, seed: 's' }).length, 1);
+  // Only hidden images: none is usable, so the fallback is offered.
+  const hidden = [{ ...projectImage('h'), usage: 'do_not_use' }];
+  assert.ok(withArtcousticFallback({ projectImages: hidden, fallbackRecords: LIBRARY, seed: 's' }).some(isArtcousticFallback));
+  // Nothing in the library: unchanged.
+  assert.equal(withArtcousticFallback({ projectImages: [], fallbackRecords: [], seed: 's' }).length, 0);
+});
+
+test('an image the designer chose from the library is a project image that suppresses the fallback', () => {
+  const chosen = { ...projectImage('lib'), artcoustic_library_id: 'x', artcoustic_label: 'Illustrative installation image, not this client\u2019s room' };
+  assert.equal(hasProjectSpecificImagery([chosen]), true);
+  assert.equal(withArtcousticFallback({ projectImages: [chosen], fallbackRecords: LIBRARY, seed: 's' }).length, 1);
+});
+
+test('archived library images are never offered, and every chosen image states what it is', () => {
+  const archived = LIBRARY.map((record) => ({ ...record, archived: true }));
+  assert.equal(selectArtcousticFallbackImages({ records: archived, seed: 's' }).length, 0);
+  assert.equal(artcousticImageLabel({ category: 'cinema' }), ARTCOUSTIC_INSTALLATION_LABEL);
+  assert.equal(artcousticImageLabel({ category: 'product', product_model: 'Q6-3' }), 'Artcoustic Q6-3');
 });
 
 test('with no project image the plan fills landscape placements from Artcoustic imagery, never the cover', () => {
