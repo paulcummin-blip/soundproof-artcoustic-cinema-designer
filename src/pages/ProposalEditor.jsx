@@ -57,6 +57,7 @@ import ProposalRenderBoundary from '@/components/proposal/editor/ProposalRenderB
 import ProposalGenerationPanel from '@/components/proposal/generation/ProposalGenerationPanel';
 import ProposalReviewRequiredDialog from '@/components/proposal/editor/ProposalReviewRequiredDialog';
 import ProposalSectionSidebar from '@/components/proposal/editor/ProposalSectionSidebar';
+import { projectProposalsPath, regenerateProposalPath } from '@/components/proposal/proposalRoutes';
 import ProposalEditorNotices from '@/components/proposal/editor/ProposalEditorNotices';
 import ProposalClientBriefPanel from '@/components/proposal/editor/ProposalClientBriefPanel';
 import useProposalReviewGate from '@/components/proposal/editor/useProposalReviewGate';
@@ -969,11 +970,11 @@ export default function ProposalEditor() {
   // waiting for the sections, or reporting why it cannot show the proposal. It is
   // never blank, and every state carries a way back to the Proposal Centre.
   if (!proposalId) {
-    return <Navigate to="/ProposalCentre" replace />;
+    return <Navigate to={projectProposalsPath(proposal?.project_id || null)} replace />;
   }
 
-  const goToProposalCentre = () => navigate('/ProposalCentre');
-  const goToRegeneration = () => navigate(`/ProposalCentre?regenerateFrom=${proposalId}`);
+  const goToProposalCentre = () => navigate(projectProposalsPath(proposal?.project_id || null));
+  const goToRegeneration = () => navigate(regenerateProposalPath({ proposalId, projectId: proposal?.project_id || null }));
   const editorView = resolveProposalEditorState({
     loading,
     loadError,
@@ -1045,6 +1046,7 @@ export default function ProposalEditor() {
       <div className="flex flex-1 min-h-0 overflow-hidden">
       {/* ── Left: Section navigation ── */}
       <ProposalSectionSidebar
+        libraryPath={projectProposalsPath(proposal?.project_id || null)}
         clientBrief={clientBrief}
         onShowClientBrief={() => setShowClientBrief(true)}
         sections={sections}

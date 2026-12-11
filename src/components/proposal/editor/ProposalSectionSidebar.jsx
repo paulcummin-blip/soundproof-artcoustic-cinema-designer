@@ -29,6 +29,7 @@ import { ChevronLeft } from 'lucide-react';
 import ProposalSectionNav from '@/components/proposal/ProposalSectionNav';
 
 export default function ProposalSectionSidebar({
+  libraryPath = '/ProjectProposalAssets?tab=proposals',
   clientBrief = '',
   onShowClientBrief,
   sections = [],
@@ -48,11 +49,11 @@ export default function ProposalSectionSidebar({
     <div className="w-56 border-r border-[#DCDBD6] bg-white flex flex-col overflow-hidden">
       <div className="p-4 border-b border-[#DCDBD6]">
         <Link
-          to="/ProposalCentre"
+          to={libraryPath}
           className="flex items-center gap-1 text-xs text-[#625143] hover:text-[#213428] mb-2"
         >
           <ChevronLeft className="w-3 h-3" />
-          Proposal Centre
+          Project Library
         </Link>
         <div
           className="text-[10px] uppercase tracking-[0.16em] text-[#A79E8C] mt-2"

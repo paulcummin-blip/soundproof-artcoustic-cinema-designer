@@ -7,6 +7,6 @@ import { useParams, Navigate } from 'react-router-dom';
  */
 export default function ProposalDirectLink() {
   const { proposalId } = useParams();
-  if (!proposalId) return <Navigate to="/ProposalCentre" replace />;
+  if (!proposalId) return <Navigate to="/ProjectProposalAssets?tab=proposals" replace />;
   return <Navigate to={`/ProposalEditor?proposalId=${proposalId}`} replace />;
 }

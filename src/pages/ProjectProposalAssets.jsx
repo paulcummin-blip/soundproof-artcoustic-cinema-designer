@@ -7,7 +7,7 @@ import ProjectVersionIdentityLine from '@/components/projects/ProjectVersionIden
 import ProjectLibraryTabs, { PROJECT_LIBRARY_TAB } from '@/components/library/ProjectLibraryTabs';
 import ProjectLibraryImagesSection from '@/components/library/ProjectLibraryImagesSection';
 import ProjectLibraryReportsSection from '@/components/library/ProjectLibraryReportsSection';
-import ProjectLibraryProposalsSection from '@/components/library/ProjectLibraryProposalsSection';
+import ProjectLibraryProposalsPanel from '@/components/library/ProjectLibraryProposalsPanel';
 import ProjectLibraryStorageDiagnostics from '@/components/library/ProjectLibraryStorageDiagnostics';
 import LibraryReadError from '@/components/library/LibraryReadError';
 import useProjectLibraryAssets from '@/components/library/useProjectLibraryAssets';
@@ -44,9 +44,10 @@ function ProjectLibrary({ user, canonical }) {
   // Library is opened without those parameters in every other route, so the
   // default section is unchanged.
   const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    searchParams.get('tab') === PROJECT_LIBRARY_TAB.REPORTS
-      ? PROJECT_LIBRARY_TAB.REPORTS
+    requestedTab === PROJECT_LIBRARY_TAB.REPORTS || requestedTab === PROJECT_LIBRARY_TAB.PROPOSALS
+      ? requestedTab
       : PROJECT_LIBRARY_TAB.IMAGES,
   );
   const focusVersionId = searchParams.get('versionId');
@@ -122,24 +123,11 @@ function ProjectLibrary({ user, canonical }) {
         )}
 
         {activeTab === PROJECT_LIBRARY_TAB.PROPOSALS && (
-          library.loading ? (
-            <p className="text-sm text-[#8A8477] py-16 text-center" style={{ fontFamily: REPORT_FONT_BODY }}>
-              Loading issued proposals…
-            </p>
-          ) : library.error && library.proposalExports.length === 0 ? (
-            <LibraryReadError onRetry={() => library.reload()} />
-          ) : (
-            <>
-              {library.error && library.proposalExports.length > 0 && (
-                <LibraryReadError onRetry={() => library.reload()} variant="banner" />
-              )}
-              <ProjectLibraryProposalsSection
-                proposalExports={library.proposalExports}
-                versionById={library.versionById}
-                versionNameById={library.versionNameById}
-              />
-            </>
-          )
+          <ProjectLibraryProposalsPanel
+            projectId={projectId}
+            activeVersionId={activeVersionId}
+            library={library}
+          />
         )}
       </div>
     </div>

@@ -41,6 +41,7 @@ import { useProjectImageCount } from './useProjectImageCount';
 import { useDocumentCreationReadiness } from './useDocumentCreationReadiness';
 import { useDocumentDownloadStatus } from './useDocumentDownloadStatus';
 import DocumentCard from './DocumentCard';
+import { createProposalPath } from '@/components/proposal/proposalRoutes';
 
 /**
  * UploadedImagesRow — a compact row showing the project's uploaded image
@@ -222,21 +223,10 @@ export default function DocumentWorkflowPanel({
 
   const handleClientProposalAct = () => {
     if (!projectId) return;
-    const params = new URLSearchParams();
-    params.set('create', '1');
-    params.set('projectId', projectId);
-    if (versionId) params.set('versionId', versionId);
-    if (isSharedProject(projectId)) {
-      params.set('shared', '1');
-      navigate(`/ProposalCentre?${params.toString()}`);
-    } else window.location.assign(`/ProposalCentre?${params.toString()}`);
-  };
-
-  const openProposalCentre = () => {
-    if (!projectId) return;
-    const params = new URLSearchParams();
-    if (versionId) params.set('versionId', versionId);
-    window.location.assign(`/ProposalCentre?${params.toString()}`);
+    const shared = isSharedProject(projectId);
+    const destination = createProposalPath({ projectId, versionId, shared });
+    if (shared) navigate(destination);
+    else window.location.assign(destination);
   };
 
   const openImageLibrary = () => {
@@ -394,7 +384,7 @@ export default function DocumentWorkflowPanel({
         onOpen={clientProposal.record ? () => openStoredPdf(clientProposal.record) : null}
         openLabel="Open"
         primary={proposalAvailable && !cpIsCreated}
-        onSecondary={cpIsCreated ? openProposalCentre : null}
+        onSecondary={cpIsCreated ? handleClientProposalAct : null}
         secondaryLabel={cpIsCreated ? 'Create New' : null}
         onDownload={onCpDownload}
         downloadState={cpDownloadState}

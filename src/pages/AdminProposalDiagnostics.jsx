@@ -52,11 +52,11 @@ export default function AdminProposalDiagnostics() {
       ) : (
         <>
           <Link
-            to="/ProposalCentre"
+            to="/ProjectProposalAssets?tab=proposals"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT_BODY, fontSize: 13, color: '#213428' }}
           >
             <ArrowLeft style={{ width: 14, height: 14 }} />
-            Proposal Centre
+            Project Library
           </Link>
 
           {loading && (

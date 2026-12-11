@@ -79,9 +79,15 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   // selection step and a stale session draft for another project is never
   // silently resumed.
   const [restoredDraft] = useState(() => (regenerateFrom || !initialProjectId ? null : readWizardDraft({ projectId: initialProjectId, versionId: initialVersionId })));
-  const [step, setStep] = useState(regenerateFrom ? 2 : (restoredDraft?.step ?? (initialVersionId ? 2 : 0)));
+  // A project that is already established (opened from its System Designer, its
+  // Library or an existing proposal) is carried forward: the Project step is never
+  // shown, and a version the designer was working on is already selected.
+  const projectLocked = !!initialProjectId || !!regenerateFrom;
+  const firstStep = projectLocked ? 1 : 0;
+  const carriedVersionId = regenerateFrom ? null : initialVersionId;
+  const [step, setStep] = useState(regenerateFrom ? 2 : Math.max(firstStep, restoredDraft?.step ?? firstStep));
   const [selectedProjectId, setSelectedProjectId] = useState(regenerateFrom?.project_id || restoredDraft?.projectId || initialProjectId || null);
-  const [proposalType, setProposalType] = useState(regenerateFrom?.proposal_type || restoredDraft?.proposalType || (initialVersionId ? 'system_summary' : null));
+  const [proposalType, setProposalType] = useState(regenerateFrom?.proposal_type || restoredDraft?.proposalType || (initialProjectId ? 'system_summary' : null));
   const [selectedVersionIds, setSelectedVersionIds] = useState(() => {
     if (!regenerateFrom) {
       return Array.isArray(restoredDraft?.selectedVersionIds)
@@ -366,9 +372,10 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
   const handleSelectType = useCallback((type) => {
     setProposalType(type);
-    setSelectedVersionIds([]);
+    // The version the designer arrived with stays selected whichever type they choose.
+    setSelectedVersionIds(carriedVersionId ? [carriedVersionId] : []);
     creationRequestIdRef.current = null;
-  }, []);
+  }, [carriedVersionId]);
 
   const handleSelectVersions = useCallback((versionIds) => {
     setSelectedVersionIds(versionIds);
@@ -378,6 +385,26 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     creationRequestIdRef.current = null;
     imageryResolvedRef.current = false;
   }, []);
+
+  // Sensible defaults for an established project. A project that can only build one
+  // kind of proposal skips the Type step, and a project with a single design version
+  // has that version selected. Each runs once; the designer can change either.
+  const typeStepResolvedRef = useRef(false);
+  const onlyVersionPickedRef = useRef(false);
+  useEffect(() => {
+    if (!projectLocked || regenerateFrom || !selectedProjectId || versionsLoading) return;
+    if (!typeStepResolvedRef.current) {
+      typeStepResolvedRef.current = true;
+      if (step === 1 && canonicalVersionCount < 2) setStep(2);
+    }
+    if (!onlyVersionPickedRef.current) {
+      onlyVersionPickedRef.current = true;
+      if (canonicalVersionCount === 1 && selectedVersionIds.length === 0 && proposalType === 'system_summary') {
+        handleSelectVersions([canonicalVersions[0].id]);
+      }
+    }
+  }, [projectLocked, regenerateFrom, selectedProjectId, versionsLoading, step, canonicalVersionCount,
+    canonicalVersions, selectedVersionIds, proposalType, handleSelectVersions]);
 
   const handleClientBriefChange = useCallback((brief) => {
     setClientBrief(brief);
@@ -522,7 +549,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
   const handleGenerate = async () => {
     if (generationInFlightRef.current || !selectedProjectId || selectedVersionIds.length === 0) return;
-    if (!selectedProject) { setError('The proposal project could not be identified. Return to the Project step and select it again.'); return; }
+    if (!selectedProject) { setError('The proposal project could not be identified. Return to the project and choose Create Client Proposal again.'); return; }
     const briefCheck = validateSteeringBrief(clientBrief);
     if (!briefCheck.valid) { setError(briefCheck.reason); return; }
     // Imagery: with no usable image in the Library the designer is asked, once,
@@ -770,7 +797,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   // a condition that is not actually blocking.
   const generateBlockReason = (() => {
     if (!canProceed[0]) return 'Choose a project to generate a proposal for.';
-    if (!selectedProject) return 'Identifying the proposal project. If this does not complete, return to the Project step and select it again.';
+    if (!selectedProject) return 'Identifying the proposal project. If this does not complete, return to the project and choose Create Client Proposal again.';
     if (!canProceed[1]) return 'Choose the report type to generate.';
     if (!canProceed[2]) {
       const minimum = selectedType?.minVersions || 1;
@@ -830,13 +857,13 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     <div>
       {imageryDialog}
       <div className="text-[11px] uppercase tracking-[0.24em] text-[#A79E8C] mb-4">
-        Step {step + 1} of {STEPS.length}
+        Step {step + 1 - firstStep} of {STEPS.length - firstStep}
       </div>
       <h2
         className="text-[32px] leading-none font-normal text-[#1B1A1A] tracking-tight mb-10"
         style={{ fontFamily: 'Didact Gothic, sans-serif' }}
       >
-        Create Proposal
+        Create Client Proposal
       </h2>
 
       {parentProposalId && (
@@ -847,7 +874,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       )}
 
       {proposalIdentity}
-      <WizardStepper steps={STEPS} currentStep={step} />
+      <WizardStepper steps={STEPS.slice(firstStep)} currentStep={step - firstStep} />
 
       {/* Step 0 — Select Project */}
       {step === 0 && (
@@ -975,7 +1002,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
       {/* Navigation */}
       <div className="flex gap-4 mt-12 pt-8 border-t border-[#E5E1D8]">
-        {step > 0 && (
+        {step > firstStep && (
           <button
             onClick={() => setStep(step - 1)}
             className="px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#625143] hover:text-[#1B1A1A] transition-colors"

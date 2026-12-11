@@ -151,7 +151,7 @@ export function groupArchivedDocuments(entries = []) {
  * the document is there rather than inferring it. Stated by document type.
  */
 export const CURRENT_FILE_EXPLANATION = Object.freeze({
-  project: 'This version’s report. Proposal Centre reads it as the proposal source.',
+  project: 'This version’s report. Client Proposals read it as their source.',
   speaker_design: 'This version’s equipment schedule. Supporting documentation, not a proposal source.',
 });
 

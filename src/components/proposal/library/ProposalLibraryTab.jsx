@@ -32,12 +32,15 @@ function createRequestId(prefix) {
     || `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
+export default function ProposalLibraryTab({ onCreateProposal, onRegenerate, projectId = null }) {
   const navigate = useNavigate();
   const canonical = useCanonicalProject();
-  const focusedProjectId = canonical?.projectId || null;
+  // Inside a Project Library the list is fixed to that one project: no project
+  // chooser, and nothing is shown when the project has no proposals yet.
+  const embedded = !!projectId;
+  const focusedProjectId = projectId || canonical?.projectId || null;
 
-  const [projectFilter, setProjectFilter] = useState('all');
+  const [projectFilter, setProjectFilter] = useState(projectId || 'all');
   const [filterTouched, setFilterTouched] = useState(false);
   const [view, setView] = useState('active');
   const [projects, setProjects] = useState([]);
@@ -51,6 +54,7 @@ export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
   }, [filterTouched, focusedProjectId]);
 
   useEffect(() => {
+    if (embedded) return undefined;
     let cancelled = false;
     (async () => {
       try {
@@ -183,6 +187,7 @@ export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
     onRestore: handleRestore,
   };
 
+  if (library.loading && embedded) return null;
   if (library.loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 border-t border-[#E5E1D8]">
@@ -208,6 +213,7 @@ export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
     );
   }
 
+  if (library.proposals.length === 0 && embedded) return null;
   if (library.proposals.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-24 border-t border-[#E5E1D8]">
@@ -227,7 +233,7 @@ export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
           style={{ backgroundColor: '#213428', fontFamily: REPORT_FONT_BODY }}
         >
           <Plus className="w-3.5 h-3.5" />
-          Create Proposal
+          Create Client Proposal
         </button>
       </div>
     );
@@ -275,6 +281,7 @@ export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
             </button>
           </div>
 
+          {!embedded && (
           <label className="flex items-center gap-2 text-xs text-[#8A8477]" style={{ fontFamily: REPORT_FONT_BODY }}>
             Project
             <select
@@ -292,6 +299,7 @@ export default function ProposalLibraryTab({ onCreateProposal, onRegenerate }) {
               ))}
             </select>
           </label>
+          )}
         </div>
 
         <button

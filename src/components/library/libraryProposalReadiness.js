@@ -77,8 +77,8 @@ export const LIBRARY_CHECKLIST_STATUS = Object.freeze({
 
 /** Every action the banner offers. */
 export const LIBRARY_READINESS_ACTION = Object.freeze({
-  CREATE_PROPOSAL: 'Create Proposal',
-  VIEW_PROPOSAL_CENTRE: 'View Proposal Centre',
+  CREATE_PROPOSAL: 'Create Client Proposal',
+  VIEW_PROPOSAL_CENTRE: 'View Proposals',
   UPDATE_REQUIRED: 'Update required reports',
   GENERATE_REQUIRED: 'Generate required reports',
   VIEW_REPORTS: 'View reports',

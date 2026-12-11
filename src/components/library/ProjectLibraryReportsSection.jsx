@@ -61,6 +61,7 @@ import {
 } from '@/components/report/reportActionIntent';
 import LiveReportRow from './LiveReportRow';
 import { openIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
+import { createProposalPath, projectProposalsPath } from '@/components/proposal/proposalRoutes';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import ExportedDocumentRow from './ExportedDocumentRow';
 import LibraryArchiveSection from './LibraryArchiveSection';
@@ -153,8 +154,8 @@ export default function ProjectLibraryReportsSection({
   });
 
   /** The places the readiness banner sends the designer. */
-  const openProposalCentre = () => navigate('/ProposalCentre');
-  const createProposal = () => navigate('/ProposalCentre?create=1');
+  const openProposalCentre = () => navigate(projectProposalsPath(projectId));
+  const createProposal = () => navigate(createProposalPath({ projectId, shared: isSharedProject(projectId) }));
 
   /** "View reports": the version sections below the banner, from the top. */
   const viewReports = () => {

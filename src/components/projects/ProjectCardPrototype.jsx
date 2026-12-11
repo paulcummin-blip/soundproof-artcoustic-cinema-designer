@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { getAgeDays, formatAge } from "@/components/utils/projectAge";
 import { DEFAULT_STATUSES, normalizeStatusId } from "@/components/projects/statusDefaults";
 import OpenVersionDropdown from "@/components/versions/OpenVersionDropdown";
+import { projectProposalsPath } from "@/components/proposal/proposalRoutes";
 import ProjectIdentityLine from "@/components/projects/ProjectIdentityLine";
 import { dolbySystemLabel } from "@/shared/systemFormat";
 import AdminAccountBanner from "@/components/projects/AdminAccountBanner";
@@ -642,6 +643,22 @@ export default function ProjectCardPrototype({
 
         {/* Project Assets — available for owned projects only. Shared
             recipients cannot access project assets through RLS. */}
+        {!isSharedRecipient && (
+          <a
+            href={projectProposalsPath(p.id)}
+            style={{
+              display: "block",
+              marginTop: 8,
+              fontSize: 13,
+              fontWeight: 500,
+              color: BRAND.subtext,
+              textDecoration: "underline",
+              textUnderlineOffset: 3,
+            }}
+          >
+            Client Proposals
+          </a>
+        )}
         {!isSharedRecipient && (
           <div style={{ marginTop: 8 }}>
             <ProjectAssetsSection projectId={p.id} projectName={p.name} compact project={p} />

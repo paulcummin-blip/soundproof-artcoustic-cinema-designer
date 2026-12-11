@@ -39,7 +39,7 @@ export default function GenerateStep({
   error,
   onRetry,
   onBack,
-  backLabel = 'Back to Proposal Centre',
+  backLabel = 'Back',
   incidentReference = null,
   incidentRecorded = false,
   recoveryAvailable = false,

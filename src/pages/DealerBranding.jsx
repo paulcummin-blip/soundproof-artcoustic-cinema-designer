@@ -1,6 +1,7 @@
 import React from "react";
 import { useAuth } from "@/lib/AuthContext";
 import DealerBrandingPanel from "@/components/account/DealerBrandingPanel";
+import BrandAssetsPanel from "@/components/proposal/BrandAssetsPanel";
 
 export default function DealerBranding() {
   const { user } = useAuth();
@@ -17,6 +18,13 @@ export default function DealerBranding() {
           </p>
         </div>
         <DealerBrandingPanel accountId={accountId} />
+        <div className="mt-12 border-t border-[#DCDBD6] pt-8">
+          <h2 className="m-0 text-xl font-bold">Client Proposal Branding</h2>
+          <p className="mt-1 mb-6 text-sm text-[#3E4349]">
+            Your company details, logos and defaults, used on every Client Proposal you create.
+          </p>
+          <BrandAssetsPanel accountId={accountId} />
+        </div>
       </div>
     </div>
   );

@@ -5,8 +5,8 @@
  *
  * Only an EXPORTED proposal appears here, and what appears is the fixed PDF that
  * was issued — not the editable proposal. Drafts, editable revisions and
- * comparisons still being worked on stay in the Proposal Centre, so a working
- * document is never confused with an issued one.
+ * comparisons still being worked on are listed above it by the Library's
+ * proposals panel, so a working document is never confused with an issued one.
  *
  * Each issued proposal states its latest PDF on the page; the older PDFs of the
  * same proposal are folded away below it, behind the Library's one archive
@@ -14,7 +14,6 @@
  */
 
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Presentation } from 'lucide-react';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 import ExportedDocumentRow from './ExportedDocumentRow';
@@ -31,24 +30,13 @@ export default function ProjectLibraryProposalsSection({
   versionById = new Map(),
   versionNameById = new Map(),
 }) {
-  const navigate = useNavigate();
-
   if (proposalExports.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20">
+      <div className="flex flex-col items-center justify-center py-16">
         <Presentation className="w-9 h-9 text-[#DCDBD6] mb-4" />
         <p className="text-sm text-[#8A8477] text-center max-w-md leading-relaxed" style={{ fontFamily: REPORT_FONT_BODY }}>
-          No proposal assets yet. Export a proposal PDF from the Proposal Centre and the issued document appears here.
-          Drafts and editable revisions stay in the Proposal Centre.
+          No issued proposals yet. Export a proposal PDF from the proposal editor and it appears here.
         </p>
-        <button
-          type="button"
-          onClick={() => navigate('/ProposalCentre')}
-          className="mt-6 px-6 py-3 text-xs uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#3E4349]"
-          style={{ backgroundColor: '#213428', fontFamily: REPORT_FONT_BODY }}
-        >
-          Open Proposal Centre
-        </button>
       </div>
     );
   }

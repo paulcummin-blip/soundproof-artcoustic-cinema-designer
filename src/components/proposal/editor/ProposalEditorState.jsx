@@ -152,7 +152,7 @@ export default function ProposalEditorState({
                 style={actions.regenerate || actions.retry ? SECONDARY_BUTTON : PRIMARY_BUTTON}
               >
                 <ArrowLeft style={{ width: 15, height: 15 }} />
-                Back to Proposal Centre
+                Back to Project Library
               </button>
             )}
           </div>
