@@ -22,6 +22,7 @@ const stale = () => [
   ...rowOf(2, 3, 2.0 - 0.6, 3.2, 1.5),
   ...rowOf(3, 2, 2.0 - 0.3, 5.0, 1.8),
 ];
+const strip = (src) => src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
 
 test("reopening a design with stale coordinates recentres every row on W/2", () => {
   const out = recentreSeatingRows(stale(), 4.26);
@@ -56,12 +57,27 @@ test("already-centred seating is returned unchanged (same reference, no write, n
   assert.equal(recentreSeatingRows(centred, 4.26), centred);
 });
 
-test("a row containing a deliberately repositioned seat is left alone", () => {
-  const seats = [...rowOf(1, 3, 0.5, 1.4, 1.2), ...rowOf(2, 3, 0.5, 3.2, 1.5)];
-  seats[1] = { ...seats[1], positionSource: "user" };
+test("manually repositioned (user-placed) seats get no exception: every row is centred", () => {
+  const seats = [...rowOf(1, 3, 0.5, 1.4, 1.2), ...rowOf(2, 3, 0.5, 3.2, 1.5)]
+    .map((s) => ({ ...s, positionSource: "user" }));
+  seats[1] = { ...seats[1], x: seats[1].x + 0.2 }; // a stray lateral offset on one seat
   const out = recentreSeatingRows(seats, 4.26);
-  out.filter((s) => s.rowNumber === 1).forEach((s, i) => assert.equal(s.x, seats[i].x));
-  assert.ok(Math.abs(centreOf(out, 2) - 2.13) < 1e-9);
+  [1, 2].forEach((r) => assert.ok(Math.abs(centreOf(out, r) - 2.13) < 1e-9, `row ${r}`));
+  out.forEach((s, i) => {
+    ["y", "z", "priority", "platformHeightM", "positionSource"].forEach((k) => assert.equal(s[k], seats[i][k], k));
+  });
+});
+
+test("seat dragging is longitudinal only: the drag handler never writes seat X", () => {
+  const src = fs.readFileSync(new URL("../src/components/room/rv/hooks/useSeatDragHandler.jsx", import.meta.url), "utf8");
+  const code = strip(src);
+  assert.doesNotMatch(code, /\bx:\s|\.x\s*=/);
+  assert.match(code, /y: baseY \+ clampedDelta/);
+});
+
+test("the centreline rule has no user-placed exception", () => {
+  const src = fs.readFileSync(new URL("../src/components/room/seatingCentreline.js", import.meta.url), "utf8");
+  assert.doesNotMatch(strip(src), /positionSource|userPlaced/);
 });
 
 test("invalid width or empty seating is a no-op; independent RSP is not a seat", () => {
@@ -72,8 +88,7 @@ test("invalid width or empty seating is a no-op; independent RSP is not a seat",
   const empty = [];
   assert.equal(recentreSeatingRows(empty, 4.26), empty);
   const src = fs.readFileSync(new URL("../src/components/room/seatingCentreline.js", import.meta.url), "utf8");
-  const code = src.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
-  assert.doesNotMatch(code, /manual_rsp|manualRsp|rspMode|mlpX/);
+  assert.doesNotMatch(strip(src), /manual_rsp|manualRsp|rspMode|mlpX/);
 });
 
 test("engineering fingerprints include seat X, so moved seats invalidate prior results", () => {

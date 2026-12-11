@@ -5,8 +5,8 @@
 // coordinate is touched. Seat spacing within a row, longitudinal (Y) positions,
 // ear heights (z), platform heights, priorities and ids are preserved.
 //
-// A row that contains a seat the designer deliberately repositioned
-// (positionSource === 'user') is an intentional layout and is left alone.
+// There is no exception: seats can only be repositioned forwards and
+// backwards by the designer, so every row is centred however it was placed.
 // The independent RSP position (manual_rsp_x_m) is not a seat and is never
 // read or written here.
 
@@ -31,17 +31,15 @@ export function recentreSeatingRows(seats, roomWidthM) {
     const x = Number(seat?.x);
     if (!Number.isFinite(x)) return;
     const key = Number.isFinite(Number(seat?.rowNumber)) ? Number(seat.rowNumber) : 1;
-    if (!rows.has(key)) rows.set(key, { min: x, max: x, indices: [], userPlaced: false });
+    if (!rows.has(key)) rows.set(key, { min: x, max: x, indices: [] });
     const row = rows.get(key);
     row.min = Math.min(row.min, x);
     row.max = Math.max(row.max, x);
     row.indices.push(index);
-    if (seat?.positionSource === 'user') row.userPlaced = true;
   });
 
   const shiftByIndex = new Map();
   rows.forEach((row) => {
-    if (row.userPlaced) return;
     const dx = centreX - (row.min + row.max) / 2;
     if (Math.abs(dx) <= MOVE_EPS_M) return;
     row.indices.forEach((i) => shiftByIndex.set(i, dx));
