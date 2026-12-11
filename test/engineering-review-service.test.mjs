@@ -440,10 +440,15 @@ test("sanitising a maximum-size set is fast", () => {
   const payload = payloadFor();
   // A large real room: 24 seats, the 83-point 20-120 Hz grid the engine produces,
   // 6-character values, and a side-wall alternative on every quantity.
-  const freqs = Array.from({ length: 83 }, (_, i) => 20 + i * 1.2);
+  // The engine rounds every qualification-curve value to two decimals before it
+  // is recorded (stage1AcousticQualification round2), so the fixture does the
+  // same. Unrounded floating-point values are not what the engine produces and
+  // would inflate the payload with 17-digit noise the real evidence never has.
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const freqs = Array.from({ length: 83 }, (_, i) => round2(20 + i * 1.2));
   const curves = () => ({
-    frequencies: freqs, rsp: freqs.map(() => 1.234),
-    seats: Array.from({ length: 24 }, (_, i) => ({ seatId: `seat-r${1 + (i >> 3)}-c${1 + (i % 8)}`, priority: i % 3 ? "primary" : "secondary", spl: freqs.map(() => Math.round(Math.random() * 1e4) / 1e3 - 5) })),
+    frequencies: freqs, rsp: freqs.map(() => 1.23),
+    seats: Array.from({ length: 24 }, (_, i) => ({ seatId: `seat-r${1 + (i >> 3)}-c${1 + (i % 8)}`, priority: i % 3 ? "primary" : "secondary", spl: freqs.map(() => round2(Math.random() * 10 - 5)) })),
   });
   for (const option of payload.stage1.options) {
     option.qualificationCurves = curves();
