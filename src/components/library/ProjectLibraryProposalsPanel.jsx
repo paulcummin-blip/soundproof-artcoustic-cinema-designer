@@ -34,7 +34,7 @@ export default function ProjectLibraryProposalsPanel({ projectId, activeVersionI
     <div className="space-y-12">
       <div className="flex items-center justify-between gap-6">
         <p className="text-sm text-[#625143]" style={{ fontFamily: REPORT_FONT_BODY }}>
-          Draft and issued proposals for this project.
+          Edit an existing proposal, or create a new one.
         </p>
         {projectId && (
           <button

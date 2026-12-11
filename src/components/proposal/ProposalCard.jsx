@@ -207,7 +207,7 @@ function ProposalCard({
               fontFamily: 'Didact Gothic, sans-serif',
             }}
           >
-            Open Proposal
+            Edit Proposal
           </button>
         )}
       </div>

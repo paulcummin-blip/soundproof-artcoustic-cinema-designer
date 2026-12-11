@@ -327,7 +327,7 @@ test('TEST 11 — regeneration creates a linked revision and never overwrites th
   // The wizard states the proposal it regenerates, names it, and passes the link.
   expect(WIZARD).toContain('const parentProposalId = regenerateFrom?.id || null;');
   expect(WIZARD).toContain('parent_proposal_id: parentProposalId,');
-  expect(WIZARD).toContain('A new revision will be created and linked to it');
+  expect(WIZARD).toContain('This creates a new revision from the latest design');
   // A regeneration still starts at the Generate step; a fresh creation starts
   // where the designer left off (or at the first step when nothing is carried).
   expect(WIZARD).toContain('const [step, setStep] = useState(regenerateFrom ? 2 : Math.max(firstStep, restoredDraft?.step ?? firstStep));');

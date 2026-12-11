@@ -46,7 +46,7 @@ export default function ProposalLibraryActions({
       <DropdownMenuContent align="end" className="bg-white border-[#DCDBD6] text-[#1B1A1A]">
         <DropdownMenuItem onClick={() => onOpen?.(proposal)} className="cursor-pointer hover:!bg-[#F8F8F7]">
           <FileText className="w-4 h-4 mr-2" />
-          Open
+          Edit proposal
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onRename?.(proposal)} className="cursor-pointer hover:!bg-[#F8F8F7]">
           <Pencil className="w-4 h-4 mr-2" />
@@ -58,7 +58,7 @@ export default function ProposalLibraryActions({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onRegenerate?.(proposal)} className="cursor-pointer hover:!bg-[#F8F8F7]">
           <RefreshCw className="w-4 h-4 mr-2" />
-          Regenerate from latest source
+          Create new revision
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onExport?.(proposal)} className="cursor-pointer hover:!bg-[#F8F8F7]">
           <Download className="w-4 h-4 mr-2" />

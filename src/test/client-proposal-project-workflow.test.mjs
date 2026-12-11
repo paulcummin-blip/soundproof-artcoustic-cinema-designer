@@ -29,8 +29,8 @@ test('the create flow never shows a project picker and bare links open the libra
   expect(host).not.toContain('ProposalLibraryTab');
   const wizard = read('src/components/proposal/CreateProposalWizard.jsx');
   expect(wizard).toContain('const projectLocked = !!initialProjectId || !!regenerateFrom;');
-  expect(wizard).toContain('STEPS.slice(firstStep)');
-  expect(wizard).toContain('step > firstStep');
+  expect(wizard).toContain('visibleStepIndexes.map((i) => STEPS[i])');
+  expect(wizard).toContain('previousVisibleStep !== undefined');
 });
 
 test('the retained wizard steps and the editor are untouched', () => {

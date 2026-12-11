@@ -846,6 +846,16 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     return parts.length > 0 ? parts.join(', ') : 'None';
   })();
 
+  // The steps the designer is actually shown. A project that is already
+  // established has no Project step, and a revision or a project with one design
+  // version has no Type step, so the first visible step is always Step 1.
+  const typeStepHidden = projectLocked && (!!regenerateFrom || versionsLoading || canonicalVersionCount < 2);
+  const visibleStepIndexes = STEPS.map((_, i) => i).filter((i) => !(
+    (i === 0 && projectLocked) || (i === 1 && typeStepHidden)
+  ));
+  const visiblePosition = Math.max(1, visibleStepIndexes.filter((i) => i <= step).length);
+  const previousVisibleStep = [...visibleStepIndexes].reverse().find((i) => i < step);
+
   const handleNext = () => {
     // The step's block is stated once — by the document status card above, and by
     // Next being unavailable. No second warning sentence is placed beside it.
@@ -857,24 +867,24 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     <div>
       {imageryDialog}
       <div className="text-[11px] uppercase tracking-[0.24em] text-[#A79E8C] mb-4">
-        Step {step + 1 - firstStep} of {STEPS.length - firstStep}
+        Step {visiblePosition} of {visibleStepIndexes.length}
       </div>
       <h2
         className="text-[32px] leading-none font-normal text-[#1B1A1A] tracking-tight mb-10"
         style={{ fontFamily: 'Didact Gothic, sans-serif' }}
       >
-        Create Client Proposal
+        {regenerateFrom ? 'Create New Revision' : 'Create Client Proposal'}
       </h2>
 
       {parentProposalId && (
         <p className="text-sm text-[#625143] leading-relaxed mb-10 -mt-6">
-          Regenerating from the original proposal. A new revision will be created and linked to it —
-          the original is kept exactly as it is.
+          This creates a new revision from the latest design. The original proposal is kept exactly
+          as it is; to change its wording, edit it instead.
         </p>
       )}
 
       {proposalIdentity}
-      <WizardStepper steps={STEPS.slice(firstStep)} currentStep={step - firstStep} />
+      <WizardStepper steps={visibleStepIndexes.map((i) => STEPS[i])} currentStep={visiblePosition - 1} />
 
       {/* Step 0 — Select Project */}
       {step === 0 && (
@@ -1002,9 +1012,9 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
       {/* Navigation */}
       <div className="flex gap-4 mt-12 pt-8 border-t border-[#E5E1D8]">
-        {step > firstStep && (
+        {previousVisibleStep !== undefined && (
           <button
-            onClick={() => setStep(step - 1)}
+            onClick={() => setStep(previousVisibleStep)}
             className="px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#625143] hover:text-[#1B1A1A] transition-colors"
           >
             Back
