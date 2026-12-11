@@ -15,6 +15,7 @@ import Renderer, { act } from "react-test-renderer";
 
 import Graph from "@/components/room/bass/bda/Stage1ResponseGraph";
 import Legend from "@/components/room/bass/bda/Stage1GraphLegend";
+import { setEngineeringMode } from "@/components/state/engineeringModeStore";
 import {
   buildStage1PreviewFromQualification,
   normalisePreviewsForDisplay,
@@ -163,10 +164,17 @@ test("normalising for display is one uniform dB offset: no curve is reshaped", (
   assert.equal(offsets.size, 1, "every point of every curve moves by the same amount");
 });
 
-test("a failed criterion is marked at its own frequency", () => {
-  const { view } = render(FULL, { showLegend: false });
-  assert.equal(view.root.findAll((n) => n.props?.["data-failure-marker"] === "P20-secondary").length, 1);
-  view.unmount();
+test("a failed criterion is marked at its own frequency in Engineering Mode only", () => {
+  const find = (view) => view.root.findAll((n) => n.props?.["data-failure-marker"] === "P20-secondary");
+  const standard = render(FULL, { showLegend: false });
+  assert.equal(find(standard.view).length, 0, "not shown on the standard graph");
+  standard.view.unmount();
+  setEngineeringMode(true);
+  try {
+    const { view } = render(FULL, { showLegend: false });
+    assert.equal(find(view).length, 1);
+    view.unmount();
+  } finally { setEngineeringMode(false); }
 });
 
 test("the shared legend and the graph's legend read the same entries", () => {
