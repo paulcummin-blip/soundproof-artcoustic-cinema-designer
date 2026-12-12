@@ -46,6 +46,13 @@ export const ARTCOUSTIC_SHARE_RECIPIENT = {
   user: '6a830b2bf5c2a90e258e4ba5', account: '6a82f6d2eab0f206c223f012', membership: '6a830ea1be5e4f5cc807b130',
 };
 
+// SHARE-04: DISCOVERY is separate from EDITING. Every registered pair naming this
+// user as the recipient is a candidate for the Shared with Me list, whether or not
+// the pair is editable. Being listed grants nothing: the list action still requires
+// an active grant, the verified owner and recipient participants, the project and
+// its current version on every request, and open/read/editing keep their own checks.
+export const registeredRecipientPairs = (userId) => PILOT_PAIRS.filter(p => p.recipient.user === userId);
+
 export async function one(entity, query) {
   const rows = await entity.filter(query, '-created_date', 2);
   return Array.isArray(rows) && rows.length === 1 &&

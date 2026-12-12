@@ -2,7 +2,7 @@ import { projectDesign } from './design.js';
 import { grantState, compareAndSet, readGrant, staleAuthorityReset } from '../../shared/editingGrantStore.js';
 import {
   PILOT_PAIRS, one, findGrants, canonicalGrant, firstDealerAuthority,
-  membershipIdFor, resolveProjectPair, participant, scopeFor,
+  membershipIdFor, resolveProjectPair, participant, scopeFor, registeredRecipientPairs,
   explicitGrantStamp, explicitRecipientGrants, isExplicitGrant, storedPairForGrant,
 } from '../../shared/sharedProjectAuthority.js';
 import { editingAuthority } from './editingAuthority.mjs';
@@ -432,15 +432,21 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (action === 'list') {
       ctx.stage = 'list_scope';
       if (session.role !== 'user' || body.project_id !== undefined) return denied();
-      const recipientPairs = PILOT_PAIRS.filter(p => p.editable === true && p.recipient.user === session.id);
+      // SHARE-04: visibility is independent of editing eligibility. Every registered
+      // share naming this recipient is a candidate; editing stays gated by pair.editable
+      // and the editing switch in the actions below. A registered share the dealer has
+      // since authorised explicitly resolves through its stored grant, as before.
+      const registeredPairs = registeredRecipientPairs(session.id);
+      const recipientPairs = registeredPairs.filter(p => p.editable === true);
+      const viewOnlyPairs = new Map(registeredPairs.filter(p => p.editable !== true).map(p => [p.projectId, p]));
       // Shares a dealer explicitly granted are stored grants, not listed in code.
       const storedGrants = await explicitRecipientGrants(entities, session);
-      if (recipientPairs.length === 0 && storedGrants.length === 0) return denied();
+      if (registeredPairs.length === 0 && storedGrants.length === 0) return denied();
       ctx.stage = 'list_recipient_participant';
       const storedRecipient = storedGrants[0]
         ? { user: session.id, account: session.account_id, membership: await membershipIdFor(entities, session.id, session.account_id) }
         : null;
-      const recipientAccount = await participant(entities, recipientPairs[0]?.recipient ?? storedRecipient);
+      const recipientAccount = await participant(entities, registeredPairs[0]?.recipient ?? storedRecipient);
       if (!recipientAccount) return denied();
       const registered = new Set(PILOT_PAIRS.filter(p => p.editable === true).map(p => p.projectId));
 
@@ -449,8 +455,9 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         if (listed.has(g.project_id)) continue;
         listed.add(g.project_id);
         const storedPair = await storedPairForGrant(entities, session, g);
-        if (storedPair) recipientPairs.push(storedPair);
+        if (storedPair) { recipientPairs.push(storedPair); viewOnlyPairs.delete(g.project_id); }
       }
+      recipientPairs.push(...viewOnlyPairs.values());
 
       const projects = [];
       const ownerAccounts = new Map();

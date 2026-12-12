@@ -326,7 +326,8 @@ grants.push(historical);
 const legacyPilot = (who, action, fields = {}) => call(who, { action, project_id: legacyPilotId, ...fields });
 assert.equal((await legacyPilot(PAUL_S, 'read_shared')).status, 403);
 assert.equal((await legacyPilot(PAUL_S, 'acquire', { session: 'early' })).status, 403);
-assert.ok(!(await call(PAUL_S, { action: 'list' })).data.projects.some(p => p.id === legacyPilotId));
+// SHARE-04: discovery of registered shares before dealer consent (verified against the real registered
+// owner identity) is covered by share04-discovery-independent-of-editing.test.mjs; this fixture's owner is synthetic.
 assert.equal((await legacyPilot(pilotOwner, 'designer_status')).data.owner_session, true);
 const held = await legacyPilot(pilotOwner, 'acquire', { session:'owner-working', owner_entry:true });
 assert.equal(held.data.ordinary_owner, true, JSON.stringify(held.data));
@@ -340,4 +341,5 @@ assert.equal((await legacyPilot(pilotOwner,'release',{session:'owner-working',fe
 assert.equal((await legacyPilot(PAUL_S,'acquire',{session:'recipient'})).data.acquired,true);
 assert.equal((await legacyPilot(pilotOwner,'revoke')).data.active,false);
 assert.equal((await legacyPilot(PAUL_S,'read_shared')).status,403);
+assert.ok(!(await call(PAUL_S, { action: 'list' })).data.projects.some(p => p.id === legacyPilotId), 'a revoked share is not listed');
 console.log('Historical viewing consent, owner-held migration, authoritative grant, exclusive access and revocation passed.');
