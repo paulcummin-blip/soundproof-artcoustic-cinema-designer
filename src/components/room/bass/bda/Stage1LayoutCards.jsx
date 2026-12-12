@@ -44,6 +44,7 @@ import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
 import Stage1SeatLegend from "./Stage1SeatLegend";
+import { stage1InfoTooltipText } from "./stage1InfoTooltipText";
 import { buildSeatAssessment, anySeatAssessed } from "./stage1SeatAssessment";
 
 // The screening-context rows now live in the shared detailed analysis; the
@@ -392,8 +393,8 @@ export default function Stage1LayoutCards({
           Choose Subwoofer Layout
           <span
             className="ml-2 inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-[#C9C2B8] align-middle text-[9px] font-normal text-[#8A7B6A]"
-            title="Graphs show predicted relative room response for the occupied seating, not product-specific SPL."
-            aria-label="Graphs show predicted relative room response for the occupied seating, not product-specific SPL."
+            title={stage1InfoTooltipText()}
+            aria-label={stage1InfoTooltipText()}
             data-stage1-response-info="true"
           >i</span>
         </h4>
