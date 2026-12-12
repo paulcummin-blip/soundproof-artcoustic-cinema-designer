@@ -33,7 +33,7 @@ These come from the permanent Sound Proof development instructions and are not r
 
 These practical limits are recorded in the register as a `confirmed_finding`. They are refinements, not prerequisites (EP-10): ADI uses its adjustments today and does not wait for them. Do not describe an improvement as supported where one of them applies.
 
-- **ADI-L010:** ordinary bass assessment is subwoofer-only; the combined response is built inside the ADI run and only P19 and P20 are assessed on it. The speaker roll-off is an approximation, not measured. There is no speaker-channel delay variable, no frequency-dependent main-speaker headroom model and no per-processor profile. Parametric EQ is applied to every confirmed finalist by the canonical EQ pool, not varied inside the crossover search. The independent LFE low-pass is kept separate. Finalist screening ranks on P20, so a P19-led crossover gain may be ranked out before confirmation.
+- **ADI-L010:** ordinary bass assessment is subwoofer-only; the combined response is built inside the ADI run and only P19 and P20 are assessed on it. The speaker roll-off is an approximation, not measured. There is no speaker-channel delay variable, no frequency-dependent main-speaker headroom model and no per-processor profile. Parametric EQ is applied to every confirmed finalist by the canonical EQ pool, not varied inside the crossover search. The independent LFE low-pass is kept separate. Finalist screening previously ranked on P20 only; **ADI-L012** (M-006) corrected this by adding a cheap RSP response-quality track, so a P19-led crossover gain is retained for full confirmation.
 
 ## Development requirement
 

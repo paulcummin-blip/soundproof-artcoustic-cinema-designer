@@ -144,7 +144,7 @@
       "title": "Practical modelling limits of the combined crossover optimisation",
       "status": "confirmed_finding",
       "category": "optimisation",
-      "lesson": "Confirmed by reading the current code, not by measurement. These are refinements, not prerequisites: none of them blocks ADI from using crossover, slopes, delay, gain, polarity, phase and EQ today (see ADI-L011). (1) Ordinary bass assessment is subwoofer-only (assessCombined is false); the combined speaker and subwoofer response is built inside the ADI integration run, so a crossover change does not update every RP22 surface. The search assesses P19 and P20 on it and credits nothing else to crossover. (2) The speaker low-frequency roll-off is a smooth 2nd-order Butterworth at the published low-frequency limit, not a measured response. (3) The combined model has no separate speaker-channel delay variable and uses a fixed broad-band speaker level reference. (4) The search checks subwoofer P14 headroom; there is no frequency-dependent main-speaker headroom model, and a crossover recommendation makes no main-speaker headroom claim. (5) Parametric EQ is not varied inside the crossover search, but it is used: every confirmed finalist runs the canonical EQ pool and EQ safety limits on the combined response before it can be recommended. (6) Processor capability is the 12 and 24 dB/octave Linkwitz-Riley slopes plus each loudspeaker model's minimum crossover, with no per-processor profile. (7) The independent LFE low-pass is not part of the crossover search and stays separate. (8) Finalists are screened and ranked on the P20 seat-to-seat figure of the pre-EQ combined response, so a crossover whose main benefit is a shared RSP peak around 100 Hz (P19) can be ranked below the finalist cut before canonical confirmation sees it. Not yet measured on a real room. (9) RESOLVED in this change: the crossover-region wording that said the region is not modelled has been corrected, because the combined crossover integration does model it.",
+      "lesson": "Confirmed by reading the current code, not by measurement. These are refinements, not prerequisites: none of them blocks ADI from using crossover, slopes, delay, gain, polarity, phase and EQ today (see ADI-L011). (1) Ordinary bass assessment is subwoofer-only (assessCombined is false); the combined speaker and subwoofer response is built inside the ADI integration run, so a crossover change does not update every RP22 surface. The search assesses P19 and P20 on it and credits nothing else to crossover. (2) The speaker low-frequency roll-off is a smooth 2nd-order Butterworth at the published low-frequency limit, not a measured response. (3) The combined model has no separate speaker-channel delay variable and uses a fixed broad-band speaker level reference. (4) The search checks subwoofer P14 headroom; there is no frequency-dependent main-speaker headroom model, and a crossover recommendation makes no main-speaker headroom claim. (5) Parametric EQ is not varied inside the crossover search, but it is used: every confirmed finalist runs the canonical EQ pool and EQ safety limits on the combined response before it can be recommended. (6) Processor capability is the 12 and 24 dB/octave Linkwitz-Riley slopes plus each loudspeaker model's minimum crossover, with no per-processor profile. (7) The independent LFE low-pass is not part of the crossover search and stays separate. (8) Finalists are screened and ranked on the P20 seat-to-seat figure of the pre-EQ combined response, so a crossover whose main benefit is a shared RSP peak around 100 Hz (P19) can be ranked below the finalist cut before canonical confirmation sees it. RESOLVED by ADI-L012 (response-quality shortlisting). (9) RESOLVED in this change: the crossover-region wording that said the region is not modelled has been corrected, because the combined crossover integration does model it.",
       "evidence": [
         { "type": "doc", "ref": "src/components/room/bass/useAuthoritativeBassResponse.js" },
         { "type": "doc", "ref": "src/components/room/bass/speakerLfResponseModel.js" },
@@ -154,7 +154,22 @@
       "engineering_review_refs": [],
       "methodology": [],
       "regression": [],
-      "outstanding": "Optional refinements only. Check whether the finalist screening should also rank by a cheap RSP-peak measure so a P19-led crossover gain is never screened out; compare the combined model with REW or calibrator measurements when available; decide whether any RP22 parameter beyond P19 and P20 legitimately uses the combined response."
+      "outstanding": "Optional refinements only. Compare the combined model with REW or calibrator measurements when available; decide whether any RP22 parameter beyond P19 and P20 legitimately uses the combined response."
+    },
+    {
+      "id": "ADI-L012",
+      "title": "Crossover shortlisting keeps response-quality candidates (P19-led)",
+      "status": "accepted_correction",
+      "category": "optimisation",
+      "lesson": "Crossover candidates were screened and shortlisted on seat-to-seat P20 only, so a crossover whose main benefit was a smoother RSP response, such as a reduced peak around 100 Hz, could be ranked out before canonical confirmation. Screening now also carries a cheap RSP response-quality measure (smoothed combined RSP deviation from the house-curve shape, level removed). A candidate with a material (0.25 dB) quality gain and no seat beyond its confirmation protection (Primary 0.5 dB, Secondary 2 dB) is retained: its best start is seeded, one quality parent joins the joint search, and up to three join the confirmation finalists. Full canonical confirmation, parametric EQ, the acceptance gate, headroom and safety limits are unchanged, and the measure is never shown or graded. Validated on a synthetic 100 Hz peak case; not yet measured on a captured real room.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js" },
+        { "type": "doc", "ref": "test/adi-p19-shortlisting.test.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-006"],
+      "regression": ["test/adi-p19-shortlisting.test.mjs", "test/adi-automatic-optimisation-principle.test.mjs"],
+      "outstanding": null
     },
     {
       "id": "ADI-L011",

@@ -5,6 +5,9 @@ import { normaliseCrossoverConfig, resolveSharedCrossoverLimits } from "../cross
 import { combineTunedResponse } from "../combinedTuningResponse";
 import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritativeAssessment";
 import { evaluateStage2ConfirmationWithTuning } from "../stage2/stage2CanonicalEvaluation";
+import {
+  rspResponseQualityDb, primaryWorstP20, qualityRank, selectQualityShortlist, buildFinalistSet,
+} from "./crossoverScreeningQuality";
 
 const copyTuning = values => values.map(t => ({
   ...t, delayMs: Number(t.delayMs) || 0, gainDb: Number(t.gainDb) || 0,
@@ -109,6 +112,7 @@ export function runCrossoverIntegrationSearch({
     independentTested: 0, jointTrials: 0, rejected: [], searchVersion: "joint-crossover-v1",
     band: [baseline.assessmentStartHz,baseline.assessmentEndHz],
   };
+  const priorityMap = new Map((rawTransfer.seatPriorityMap || []).map(([id, p]) => [String(id), p]));
   const seen = new Map();
   const all = [];
   function screen(candidate) {
@@ -129,7 +133,12 @@ export function runCrossoverIntegrationSearch({
     const mean = result.perSeatResults.reduce((v,s)=>v+s.variationDbRaw,0)/result.perSeatResults.length;
     const effort = candidate.tuning.reduce((v,t,i)=>v+Math.abs(t.gainDb-currentTuning[i].gainDb)*0.02+
       Math.abs(t.delayMs-currentTuning[i].delayMs)*0.01+Math.abs(t.phaseControlDeg-currentTuning[i].phaseControlDeg)*0.0002,0);
-    const record = {...candidate, key, score:result.worstSeat.variationDbRaw+0.05*mean+effort};
+    // Second screening track: RSP response quality (no EQ, no grade). It keeps a
+    // crossover whose benefit is a smoother response rather than seat consistency.
+    const quality = rspResponseQualityDb(combined.combinedBySeat.rsp, baseline.assessmentStartHz, baseline.assessmentEndHz);
+    const perSeat = result.perSeatResults.map(s => ({seatId:s.seatId,variationDbRaw:s.variationDbRaw}));
+    const qRank = qualityRank({quality,primaryWorst:primaryWorstP20(result.perSeatResults,priorityMap),effort});
+    const record = {...candidate, key, score:result.worstSeat.variationDbRaw+0.05*mean+effort, quality, perSeat, qualityRank:qRank};
     seen.set(key,record); all.push(record); diagnostics.screened++;
     if (candidate.crossover.linkFrequencies === false) diagnostics.independentTested++;
     return record;
@@ -153,6 +162,9 @@ export function runCrossoverIntegrationSearch({
       const group=starts.map(tuning=>screen({crossover:cross,tuning})).filter(Boolean).sort((a,b)=>a.score-b.score);
       diagnostics.jointTrials+=3;
       if(group[0])seeds.push(group[0]);
+      // Also keep this setting's best response-quality start when it is a different candidate.
+      const qualitySeed=selectQualityShortlist(group,baselineScreen,priorityMap,1)[0];
+      if(qualitySeed&&qualitySeed!==group[0])seeds.push(qualitySeed);
     }
   }
   diagnostics.crossoverScreeningMs = performance.now() - baselineDone;
@@ -162,6 +174,13 @@ export function runCrossoverIntegrationSearch({
   let beam=[baselineScreen,...diagnostics.slopePairs.flatMap(([hp,lp])=>seeds.filter(c=>c.crossover.speakerHpSlopeDbPerOct===hp&&c.crossover.subwooferLpSlopeDbPerOct===lp).sort((a,b)=>a.score-b.score).slice(0,2))].filter(Boolean);
   // Deterministic joint neighbourhoods change gain, delay and all-pass phase
   // together, including common delay relative to the screen channels.
+  // One extra parent: the best response-quality candidate found so far, so its
+  // neighbourhood is explored even when its seat consistency ranks it out.
+  const withQualityParent=(list,pool)=>{
+    const q=selectQualityShortlist(pool,baselineScreen,priorityMap,1)[0];
+    return q&&!list.some(c=>c.key===q.key)?[...list,q]:list;
+  };
+  beam=withQualityParent(beam,all);
   let randomState=1729;
   const rand=()=>{randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/4294967296;};
   for(let pass=0;pass<3;pass++){
@@ -185,7 +204,7 @@ export function runCrossoverIntegrationSearch({
         if(c)next.push(c);
       }
     }
-    beam=diagnostics.slopePairs.flatMap(([hp,lp])=>next.filter(c=>c.crossover.speakerHpSlopeDbPerOct===hp&&c.crossover.subwooferLpSlopeDbPerOct===lp).sort((a,b)=>a.score-b.score).slice(0,2));
+    beam=withQualityParent(diagnostics.slopePairs.flatMap(([hp,lp])=>next.filter(c=>c.crossover.speakerHpSlopeDbPerOct===hp&&c.crossover.subwooferLpSlopeDbPerOct===lp).sort((a,b)=>a.score-b.score).slice(0,2)),next);
   }
   diagnostics.jointSearchMs = performance.now() - jointStarted;
   diagnostics.jointCandidates = diagnostics.screened - diagnostics.crossoverCandidates;
@@ -202,9 +221,11 @@ export function runCrossoverIntegrationSearch({
   }
   diagnostics.refinementMs = performance.now() - refinementStarted;
   diagnostics.refinementCandidates = diagnostics.screened - diagnostics.crossoverCandidates - diagnostics.jointCandidates;
-  const ranked=all.slice().sort((a,b)=>a.score-b.score);
-  const diverse=diagnostics.slopePairs.flatMap(([hp,lp])=>ranked.filter(c=>c.crossover.speakerHpSlopeDbPerOct===hp&&c.crossover.subwooferLpSlopeDbPerOct===lp).slice(0,1));
-  const finalists=[...new Map([...ranked.slice(0,8),...diverse].map(c=>[c.key,c])).values()];
+  // Seat-consistency finalists as before, plus the best response-quality
+  // candidates (at most three) so a crossover that mainly smooths the response
+  // is confirmed rather than discarded by the P20-based ranking.
+  const {finalists,qualityOnly,qualityShortlisted}=buildFinalistSet({all,slopePairs:diagnostics.slopePairs,baselineRecord:baselineScreen,priorityMap});
+  diagnostics.shortlisting={baselineQualityDb:baselineScreen?.quality??null,qualityShortlisted,qualityOnlyFinalists:qualityOnly.length};
   diagnostics.baselineMs=baselineDone-started;
   diagnostics.screeningMs=performance.now()-baselineDone;
   const candidates=[];

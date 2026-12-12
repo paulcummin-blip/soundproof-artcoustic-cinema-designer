@@ -16,6 +16,16 @@ To add an entry: give it the next `M-nnn` id, link it from the register lesson(s
 - **Regression:** `test/stage1-primary-response-quality.test.mjs`, `test/stage1-simpler-layout-preference.test.mjs`
 - **Not changed:** RP22 grading, thresholds, qualification criteria, ranking, the acoustic engine, Stage 2.
 
+## M-006 · Response-quality track in crossover shortlisting (P19-led candidates)
+
+- **Accepted:** 2026-12-12 (joint crossover search `joint-crossover-v1`; no placement, qualification, ranking or RP22 input changed, so no cache version moves)
+- **Lessons:** ADI-L009, ADI-L010, ADI-L011, ADI-L012
+- **Change:** The crossover search screened and shortlisted candidates on seat-to-seat P20 only, so a crossover whose main benefit was a smoother RSP response (for example a reduced peak around 100 Hz) could be ranked out before canonical confirmation. Screening now also records a cheap RSP response-quality measure: the largest deviation of the 1/3-octave smoothed combined RSP response from the house-curve shape across the fixed assessment band, level removed. It is promotion evidence only, never a grade. A candidate is retained on this track when quality improves by at least 0.25 dB (the confirmation threshold) and no seat regresses by more than the confirmation limits (Primary 0.5 dB, Secondary 2 dB). Retained candidates are ranked by quality with a small weight on the worst Primary seat. The best quality start of each crossover setting is kept as a seed, one quality parent joins the joint search each pass (about 8% more screening), and at most three quality candidates join the existing finalists for confirmation.
+- **Unchanged:** every finalist still runs the full canonical confirmation (parametric EQ pool, P18, P19, P20), the acceptance gate (0.25 dB P19 or P20 improvement, 0.1 dB P19 regression limit), P14 headroom, physical validation, per-seat protections and the 12/24 dB/oct and loudspeaker minimum crossover limits. RP22 definitions and grading are unchanged. No new user control.
+- **Rationale:** ADI should not discard a useful crossover because its principal benefit is response quality rather than seating consistency (EP-09, EP-10).
+- **Evidence:** synthetic 100 Hz peak case in `test/adi-p19-shortlisting.test.mjs`: the P20-only top eight excludes the peak-reducing candidate and the shortlist retains it. Not yet measured on a captured real room.
+- **Regression:** `test/adi-p19-shortlisting.test.mjs`, `test/adi-automatic-optimisation-principle.test.mjs`
+
 ## M-004 · Preference for the simpler layout when acoustic performance is materially equivalent
 
 - **Accepted:** 2026-12-12 (`adi-simpler-layout-2`, which supersedes `adi-simpler-layout-1` the same day; the Stage 1 placement algorithm stays v10 and the Stage 1 cache stays v3, because no placement, candidate, qualification or ranking input changed and the preference is derived at presentation, never persisted in the cache)

@@ -393,6 +393,7 @@ export default function DesignReviewPage() {
         >
           <TechnicalInstalledCalibration
             subwooferInstances={projectDetails?.subwooferInstances || []}
+            crossover={projectDetails?.spl_config?.crossover || null}
             roomDims={{
               widthM: projectDetails?.room_width,
               lengthM: projectDetails?.room_length,

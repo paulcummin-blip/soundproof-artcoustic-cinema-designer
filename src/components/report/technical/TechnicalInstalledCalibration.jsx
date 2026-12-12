@@ -98,8 +98,31 @@ function formatDelay(delayMs) {
 function formatGain(gainDb) {
   const n = Number(gainDb);
   if (!Number.isFinite(n) || n === 0) return "0 dB";
-  const sign = n > 0 ? "+" : "";
-  return `${sign}${Math.round(Math.abs(n))} dB`;
+  // Gain is applied in 0.5 dB steps and is usually negative: show the stored
+  // value with its sign rather than a rounded magnitude.
+  const sign = n > 0 ? "+" : "-";
+  return `${sign}${Math.round(Math.abs(n) * 10) / 10} dB`;
+}
+
+/**
+ * Format the all-pass phase setting in degrees.
+ */
+function formatPhase(instance) {
+  const n = Number(instance?.phaseControlDeg ?? instance?.phaseAdjust);
+  return Number.isFinite(n) && n !== 0 ? `${Math.round(n)}°` : "0°";
+}
+
+/**
+ * Describe the installed crossover (speaker high-pass and subwoofer low-pass).
+ */
+function formatCrossoverLine(crossover) {
+  const hz = Number(crossover?.frequencyHz);
+  if (!Number.isFinite(hz) || hz <= 0) return null;
+  const subHz = crossover.linkFrequencies === false && Number(crossover.subwooferFrequencyHz) > 0
+    ? Number(crossover.subwooferFrequencyHz) : hz;
+  const hp = Number(crossover.speakerHpSlopeDbPerOct) || 24;
+  const lp = Number(crossover.subwooferLpSlopeDbPerOct) || 24;
+  return `Speaker high-pass ${Math.round(hz)} Hz, ${hp} dB/oct. Subwoofer low-pass ${Math.round(subHz)} Hz, ${lp} dB/oct.`;
 }
 
 /**
@@ -117,7 +140,7 @@ function formatPolarity(polarity) {
  * @param {object} roomDims - { widthM, lengthM, heightM }
  * @param {boolean} showInPrint - if true, renders print-friendly layout
  */
-export default function TechnicalInstalledCalibration({ subwooferInstances, roomDims, showInPrint = false }) {
+export default function TechnicalInstalledCalibration({ subwooferInstances, roomDims, crossover = null, showInPrint = false }) {
   const rows = useMemo(() => {
     if (!Array.isArray(subwooferInstances)) return [];
     return subwooferInstances
@@ -128,6 +151,7 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
         location: resolveLocationLabel(inst, roomDims),
         delay: formatDelay(inst.delayMs),
         gain: formatGain(inst.gainDb),
+        phase: formatPhase(inst),
         polarity: formatPolarity(inst.polarity),
         tuningSource: inst.tuningSource || "manual",
       }));
@@ -136,8 +160,9 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
   if (rows.length === 0) return null;
 
   const hasAnyTuning = rows.some((r) =>
-    r.delay !== "0.0 ms" || r.gain !== "0.0 dB" || r.polarity === "Inverted"
+    r.delay !== "0.0 ms" || r.gain !== "0 dB" || r.phase !== "0°" || r.polarity === "Inverted"
   );
+  const crossoverLine = formatCrossoverLine(crossover);
 
   return (
     <div style={{
@@ -218,6 +243,17 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
               Gain
             </th>
             <th style={{
+              textAlign: "right",
+              padding: showInPrint ? "1.5mm 2mm" : "8px 12px",
+              color: COLORS.muted,
+              fontWeight: 600,
+              fontSize: showInPrint ? "7pt" : "10px",
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+            }}>
+              Phase
+            </th>
+            <th style={{
               textAlign: "center",
               padding: showInPrint ? "1.5mm 2mm" : "8px 12px",
               color: COLORS.muted,
@@ -265,6 +301,14 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
               <td style={{
                 padding: showInPrint ? "1.5mm 2mm" : "8px 12px",
                 color: COLORS.body,
+                textAlign: "right",
+                fontVariantNumeric: "tabular-nums",
+              }}>
+                {row.phase}
+              </td>
+              <td style={{
+                padding: showInPrint ? "1.5mm 2mm" : "8px 12px",
+                color: COLORS.body,
                 textAlign: "center",
               }}>
                 {row.polarity}
@@ -273,6 +317,16 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
           ))}
         </tbody>
       </table>
+      {crossoverLine && (
+        <div style={{
+          fontSize: showInPrint ? "7pt" : "11px",
+          color: COLORS.body,
+          fontFamily: FONT_BODY,
+          marginTop: showInPrint ? "2mm" : "10px",
+        }}>
+          <span style={{ color: COLORS.muted }}>Crossover: </span>{crossoverLine}
+        </div>
+      )}
     </div>
   );
 }
