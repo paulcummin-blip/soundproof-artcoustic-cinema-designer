@@ -5,6 +5,15 @@ import { stableStringify } from "@/components/proposal/engineeringAuthority/engi
 // Uses the existing records and permissions. No new revision field or lock.
 // The SDK's single-id conditional update rechecks updated_date at write time.
 export const DESIGN_CONFLICT = "DESIGN_SAVE_CONFLICT";
+// A protected (controlled-save) project is written only by the server's authorised
+// editing-session save. A direct write is never attempted for it from here.
+export const PROTECTED_SAVE_BLOCKED = "PROTECTED_SAVE_BLOCKED";
+// The write was dispatched and the server updated no records while the record stayed unchanged.
+export const SAVE_NOT_ACCEPTED = "SAVE_NOT_ACCEPTED";
+export const PROTECTED_SAVE_MESSAGE = "This is a protected project and no authorised editing session is active, so saving is paused. Nothing was written. Your changes are kept in this browser.";
+export const isProtectedRecord = record => record?.controlled_save === true;
+export const isProtectedBaseline = baseline => isProtectedRecord(baseline?.project) || isProtectedRecord(baseline?.version);
+export const protectedSaveError = () => Object.assign(new Error(PROTECTED_SAVE_MESSAGE), { code: PROTECTED_SAVE_BLOCKED });
 // Compare the JSON actually sent to storage, not omitted undefined properties.
 const wireCopy = value => JSON.parse(JSON.stringify(value ?? null));
 const same = (a, b) => stableStringify(wireCopy(a)) === stableStringify(wireCopy(b));
@@ -69,6 +78,8 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
   const row = await latest(entity, original.id);
   assertScope();
   verifyIdentity(row, baseline, kind);
+  // Protected record: refuse before any write is dispatched.
+  if (isProtectedRecord(row)) throw protectedSaveError();
   // A lost response may already have saved exactly this payload.
   if (matches(row, patch, keys)) {
     if (!matches(original, patch, keys)) {
@@ -117,6 +128,11 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
     throw conflict(baseline, "A newer saved change won the save conflict. It was not overwritten.");
   }
   if (failure) throw failure;
+  // Zero records updated while the record is exactly as it was read: nothing changed
+  // underneath the save, so the write itself was refused. Not a concurrent change.
+  if (result?.updated === 0 && observed.updated_date === row.updated_date) {
+    throw Object.assign(new Error("The save was not accepted: no records were updated and the saved design is unchanged. Your edits remain open."), { code: SAVE_NOT_ACCEPTED });
+  }
   throw new Error("The record changed while saving. Your edits remain open; retry the save.");
 }
 export async function saveDesignConditionally(baseline, designState, assertScope = () => {}, client = base44) {

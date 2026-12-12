@@ -138,6 +138,12 @@ export default function RoomDesignerVersionBar({
             'Another tab changed this design. Your edits remain here. Review them before reloading the saved version.'}
         </div>
       )}
+      {autosaveStatus === 'protected' && (
+        <div role="alert" className="w-full text-sm" style={{ color: '#A33A2B' }}>
+          {globalThis[`__rdAutosaveRefs_${projectId}`]?.lastError ||
+            'This is a protected project and no authorised editing session is active, so saving is paused. Your changes are kept in this browser.'}
+        </div>
+      )}
     </div>
   );
 }

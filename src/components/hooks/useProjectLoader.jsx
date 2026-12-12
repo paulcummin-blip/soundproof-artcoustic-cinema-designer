@@ -7,7 +7,7 @@ import { observeSaveEvidence } from '@/components/state/saveReliabilityEvidence'
 import { useState, useCallback, useEffect, useRef } from "react";
 import { registerElectronicPersistence } from "@/components/room/bass/optimiseWorkflow/electronicPersistence.js";
 import { Project } from "@/entities/Project";
-import { DESIGN_CONFLICT, createSaveBaseline, sameHydratedDesign, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
+import { DESIGN_CONFLICT, PROTECTED_SAVE_MESSAGE, isProtectedBaseline, createSaveBaseline, sameHydratedDesign, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord, readProjectVersionRecord, invalidateProjectRead } from "@/components/state/projectReadCache";
 import { isSharedProject } from "@/components/state/sharedProjectStore";
@@ -909,6 +909,14 @@ appState, // Pass appState directly for setters
       }
       if (!r.dirty || r.inFlight) return;
 
+      // Protected project without an acquired editing session: never attempt a direct
+      // write. The edits stay in the browser and the designer is told why.
+      if (getSaveMode(effectiveProjectId) !== "server" && isProtectedBaseline(saveBaselineRef.current)) {
+        r.lastError = PROTECTED_SAVE_MESSAGE;
+        setAutosaveStatus("protected");
+        return;
+      }
+
       r.inFlight = true;
       setAutosaveStatus("saving");
 
@@ -1562,6 +1570,12 @@ appState, // Pass appState directly for setters
     if (saveMode === "blocked") {
       setAutosaveStatus("error");
       return { success: false, error: getSaveBlockedMessage(effectiveProjectId) };
+    }
+    if (saveMode !== "server" && isProtectedBaseline(saveBaselineRef.current)) {
+      const protectedBucket = globalThis[`__rdAutosaveRefs_${effectiveProjectId}`];
+      if (protectedBucket) protectedBucket.lastError = PROTECTED_SAVE_MESSAGE;
+      setAutosaveStatus("protected");
+      return { success: false, error: PROTECTED_SAVE_MESSAGE };
     }
 
     // HARD SAVE AUTHORITY: manual save must obey the same hydration gate as autosave.

@@ -43,6 +43,7 @@ export function SaveStatusIndicator({ status = 'idle' }) {
     dirty: { dot: '#B7791F', text: 'Unsaved', color: '#8A6A21' },
     error: { dot: '#A33A2B', text: 'Save failed — edits kept', color: '#A33A2B' },
     conflict: { dot: '#A33A2B', text: 'Save conflict — edits kept', color: '#A33A2B' },
+    protected: { dot: '#A33A2B', text: 'Protected project — not saved, edits kept', color: '#A33A2B' },
     hydrating: { dot: '#8B8378', text: 'Loading…', color: '#8B8378' },
     idle: null,
   };

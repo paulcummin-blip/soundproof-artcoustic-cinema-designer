@@ -29,6 +29,8 @@ export function classifySaveReason(error) {
   const message = String(error.message || '');
   const status = Number(error.response?.status ?? error.status);
   if (error.code === 'DESIGN_SAVE_CONFLICT' || error.saveReliabilityConflict) return 'revision_conflict';
+  if (error.code === 'PROTECTED_SAVE_BLOCKED') return 'editing_control';
+  if (error.code === 'SAVE_NOT_ACCEPTED') return 'rejected_by_server';
   if (SCOPE_CHANGED.test(message)) return 'scope_changed';
   if (BUSY.test(message)) return 'save_in_progress';
   if (BASELINE.test(message)) return 'baseline_unavailable';
