@@ -22,7 +22,8 @@ import { useActiveProjectId } from "@/components/state/project-session";
 import { deriveRspPosition, deriveAmplifierPowerPerSubW } from "./recommendationInputs";
 import { publishEvaluatedRecommendations, clearEvaluatedRecommendations } from "./evaluatedRecommendationsStore";
 import { usePrimaryLedRecommendation } from "../primaryLed/usePrimaryLedRecommendation";
-import { clearPrimaryLed } from "../primaryLed/primaryLedStore";
+import { clearPrimaryLed, usePrimaryLed, PRIMARY_LED_STATUS } from "../primaryLed/primaryLedStore";
+import { useEngineeringReviewCapture } from "@/components/engineeringReview/useEngineeringReviewCapture";
 
 export default function EvaluatedRecommendationBackgroundRunner({
   appState,
@@ -68,6 +69,13 @@ export default function EvaluatedRecommendationBackgroundRunner({
     amplifierPowerPerSubW,
     expectedStage1Fingerprint: rec.stage1Fingerprint,
   });
+
+  // Archive each distinct completed assessment for the private Engineering
+  // Review. Asynchronous and failure-tolerant: it can never affect the design.
+  const primaryLed = usePrimaryLed(key);
+  const recommendationSettled = [PRIMARY_LED_STATUS.COMPLETE, PRIMARY_LED_STATUS.UNAVAILABLE, PRIMARY_LED_STATUS.ERROR]
+    .includes(primaryLed.status);
+  useEngineeringReviewCapture({ projectId, versionId, rec, roomDims, rspPosition, seatingPositions, recommendationSettled });
 
   // Publish the latest evaluated options to the shared store. The store no-ops
   // when status, fingerprint and options are unchanged, so consumers do not

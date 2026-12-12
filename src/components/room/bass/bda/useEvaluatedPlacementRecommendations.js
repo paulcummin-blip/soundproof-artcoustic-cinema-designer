@@ -421,5 +421,15 @@ export function useEvaluatedPlacementRecommendations({
     stage1Fingerprint: expectedStage1Fingerprint,
     stage1CandidateCount,
     stage1Previews,
+    // What Engineering Review needs of the formal Stage 2 result: present only
+    // while that result is complete and current. Read by reference, never recalculated.
+    stage2Review: stage2EvidenceMatches
+      ? {
+        state: stage2State,
+        model: inputs.selectedSubModel,
+        p14TargetKey: inputs.p14TargetKey,
+        amplifierPowerPerSubW: inputs.amplifierPowerPerSubW,
+      }
+      : null,
   };
 }
