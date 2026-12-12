@@ -1,8 +1,9 @@
 import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { useEffect, useRef } from "react";
-import { buildRowCenters, distanceFor57_5FromWidth } from "@/components/room/seatingUtils";
+import { buildRowCenters } from "@/components/room/seatingUtils";
 import { resolveSeatPriority, resolveGeneratedSeatPriority } from "@/components/utils/seatPriorityAuthority";
+import { resolveDefaultRsp, isGeneratedLayout, alignGeneratedSeats } from "@/components/room/seating/defaultSeatingAuthority";
 
 const TV_KEY_TO_INCHES = {
   tv65: 55.55,
@@ -76,6 +77,10 @@ export function useSeatingRebuild({
   // Tracks the last room width/length so a room-dimension change triggers a
   // rebuild of generated (auto) seats, while user-placed seats are preserved.
   const prevRoomDimsRef = useRef(null);
+  // Project id whose default seating was generated in this session and is still
+  // an untouched default. Only that layout follows the auto RSP while the
+  // screen geometry settles; saved designs and edited layouts never do.
+  const pristineDefaultProjectRef = useRef(null);
   // Helper: get ear height for a 1-based row index, falling back to step pattern
   const getRowZ = (rowIndex) => {
     const h = _rowEarHeights?.[rowIndex];
@@ -134,15 +139,11 @@ export function useSeatingRebuild({
       const setSeats = appState?.setSeatingPositions;
       if (typeof setSeats !== 'function') return;
 
-      const screenFrontPlaneM = Number.isFinite(Number(appState?.screenFrontPlaneM))
-        ? Number(appState.screenFrontPlaneM)
-        : (Number.isFinite(Number(appState?.screen?.screenPlaneY_m)) && Number(appState.screen.screenPlaneY_m) > 0
-            ? Number(appState.screen.screenPlaneY_m)
-            : Number(appState?.screen?.floatDepthM) || 0.20);
-
-      const visibleWidthInches = resolveVisibleWidthInches(appState?.screen);
-      const idealDistM = distanceFor57_5FromWidth(visibleWidthInches * 0.0254);
-      const _screenDerivedBaseY = screenFrontPlaneM + idealDistM;
+      const _screenDerivedBaseY = resolveDefaultRsp({
+        screen: appState?.screen,
+        screenFrontPlaneM: appState?.screenFrontPlaneM,
+        roomWidthM: Number(stableDimensions?.width) || 4.5,
+      })?.y;
       const rspAnchorY =
         appState?.rspMode === "auto_from_screen" && Number.isFinite(appState?.mlpY_m)
           ? appState.mlpY_m
@@ -229,6 +230,54 @@ export function useSeatingRebuild({
     );
     prevRoomDimsRef.current = { width: currentRoomW, length: currentRoomL };
 
+    // ── INITIAL DEFAULT ↔ RSP ALIGNMENT ──────────────────────────────────────
+    // The default row is generated as soon as the project opens, which can be
+    // before the screen plane is published. Until the designer touches the
+    // seating, that untouched default follows the shared auto RSP so the centre
+    // seat sits exactly on it. Any user seat, seating control change, reset,
+    // manual seating offset or non-auto RSP ends this for the session.
+    if (pristineDefaultProjectRef.current) {
+      const stillPristine =
+        isLoadedProject &&
+        pristineDefaultProjectRef.current === hasProjectId &&
+        currentSeats.length > 0 &&
+        isGeneratedLayout(currentSeats) &&
+        !userHasChangedSeatingSinceLoad &&
+        !didUserRequestResetRef.current &&
+        !roomDimsChanged &&
+        (appState?.rspMode || "auto_from_screen") === "auto_from_screen" &&
+        !(Number(appState?.seatingBlockOffset) > 0);
+      if (!stillPristine) {
+        pristineDefaultProjectRef.current = null;
+      } else {
+        const rsp = resolveDefaultRsp({
+          screen: appState?.screen,
+          screenFrontPlaneM: appState?.screenFrontPlaneM,
+          roomWidthM: currentRoomW,
+        });
+        const rowCount = Math.max(...currentSeats.map((s) => Number(s.rowNumber) || 1));
+        const rawCentres = rsp
+          ? buildRowCenters(rsp.y, rowCount, Number(_rowSpacingM) || 1.8, seatingArrangementBasis || _mlpBasis) || []
+          : [];
+        if (rsp && rawCentres.length === rowCount) {
+          const centres = rawCentres.map((y) => Math.max(0, Math.min(currentRoomL, Number(y))));
+          const aligned = alignGeneratedSeats({
+            seats: currentSeats,
+            rowCentresM: centres,
+            centreX: rsp.x,
+            spacingX: Number(_seatSpacing) || 0.6,
+          });
+          if (aligned !== currentSeats && typeof appState?.setSeatingPositions === 'function') {
+            appState.setSeatingPositions(aligned);
+          }
+          if (typeof appState?.setRowCentersM === 'function' && !arraysEqualWithin1mm(appState?.rowCentersM || [], centres)) {
+            appState.setRowCentersM(centres);
+          }
+        }
+      }
+    }
+    // ── END INITIAL DEFAULT ↔ RSP ALIGNMENT ──────────────────────────────────
+
     // ── LOADED-PROJECT PRESERVATION GUARD ────────────────────────────────────
     // For any loaded project where the user has NOT yet changed seating controls
     // or requested a reset, preserve the restored seating unconditionally —
@@ -260,13 +309,12 @@ export function useSeatingRebuild({
     // ── END LOADED-PROJECT PRESERVATION GUARD ────────────────────────────────
 
     // ── 57.5° LOCK: calculate live RSP regardless of project mode ─────────────
-    const liveScreenFrontPlaneM = Number.isFinite(Number(appState?.screenFrontPlaneM)) && Number(appState.screenFrontPlaneM) > 0
-      ? Number(appState.screenFrontPlaneM)
-      : (Number.isFinite(Number(appState?.screen?.screenPlaneY_m)) && Number(appState.screen.screenPlaneY_m) > 0
-          ? Number(appState.screen.screenPlaneY_m)
-          : Number(appState?.screen?.floatDepthM) || 0.20);
     const liveVisibleWidthInches = resolveVisibleWidthInches(appState?.screen);
-    const liveFix57MlpY = liveScreenFrontPlaneM + distanceFor57_5FromWidth(liveVisibleWidthInches * 0.0254);
+    const liveFix57MlpY = resolveDefaultRsp({
+      screen: appState?.screen,
+      screenFrontPlaneM: appState?.screenFrontPlaneM,
+      roomWidthM: currentRoomW,
+    })?.y;
     const liveRow1AbsoluteY = Number(appState?.seatingBlockOffset);
     const liveRow1IsSet = Number.isFinite(liveRow1AbsoluteY) && liveRow1AbsoluteY > 0;
 
@@ -423,17 +471,14 @@ export function useSeatingRebuild({
     if (centers.length < list.length) {
       const rowsNeeded = list.length;
 
-      const screenFrontPlaneM = Number.isFinite(Number(appState?.screenFrontPlaneM))
-        ? Number(appState.screenFrontPlaneM)
-        : (Number.isFinite(Number(appState?.screen?.screenPlaneY_m)) && Number(appState.screen.screenPlaneY_m) > 0
-            ? Number(appState.screen.screenPlaneY_m)
-            : Number(appState?.screen?.floatDepthM) || 0.20);
-      const visibleWidthInches = resolveVisibleWidthInches(appState?.screen);
-      const liveMlpY = screenFrontPlaneM + distanceFor57_5FromWidth(visibleWidthInches * 0.0254);
-      const mlpY =
-        appState?.rspMode === "auto_from_screen" && Number.isFinite(appState?.mlpY_m)
-          ? appState.mlpY_m
-          : (Number.isFinite(liveMlpY) ? liveMlpY : appState?.mlpY_m);
+      // The anchor is the shared auto RSP calculation itself, never a stored
+      // copy that may still hold a pre-geometry value.
+      const liveMlpY = resolveDefaultRsp({
+        screen: appState?.screen,
+        screenFrontPlaneM: appState?.screenFrontPlaneM,
+        roomWidthM: currentRoomW,
+      })?.y;
+      const mlpY = Number.isFinite(liveMlpY) ? liveMlpY : appState?.mlpY_m;
       const rowSpacing = Number(_rowSpacingM) || 1.8;
       const mlpReference = seatingArrangementBasis || _mlpBasis;
 
@@ -517,6 +562,18 @@ export function useSeatingRebuild({
     // and is preserved per-seat via resolveSeatPriority(prev) above.
     setSeats((prev) => (seatsEqualWithin1mm(prev, seats) ? prev : seats));
 
+    // A default layout generated from nothing on a freshly opened project stays
+    // aligned with the auto RSP until the designer changes the seating.
+    if (
+      isLoadedProject &&
+      currentSeats.length === 0 &&
+      !regenerateAll &&
+      (appState?.rspMode || "auto_from_screen") === "auto_from_screen" &&
+      !(Number(appState?.seatingBlockOffset) > 0)
+    ) {
+      pristineDefaultProjectRef.current = hasProjectId;
+    }
+
     // Update seatingBlockOffset ref so next render can detect further changes
     prevSeatingBlockOffsetRef.current = liveRow1AbsoluteY;
 
@@ -559,6 +616,7 @@ export function useSeatingRebuild({
     appState?.screen?.visibleWidthInches,
     appState?.screen?.tvPresetKey,
     appState?.screen?.tvWidthMm,
+    appState?.screen?.manualSize,
     _rowEarHeights,
     appState?.rspMode,
   ]);

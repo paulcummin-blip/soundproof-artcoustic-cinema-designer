@@ -420,8 +420,8 @@ function RoomDesignerWithState() {
                 ? Number(_screen?.floatDepthM)
                 : 0.20));
 
-    const screenVisibleWidthM =
-      Number(screenVisibleWidthInchesEffective) * 0.0254;
+    // Same viewable-width authority as the displayed RSP (useEffectiveRsp below).
+    const screenVisibleWidthM = resolveRspScreenWidthM(_screen);
 
     const rows = Number(_seatingRows) || 1;
     const rowSpacing = Number(_rowSpacingM) || 1.8; // default 1.8m
@@ -542,7 +542,8 @@ function RoomDesignerWithState() {
   stableDimensions?.length,
   appState?.roomDims?.lengthM,
   _screen?.screenPlaneY_m,
-  _screen?.floatDepthM]
+  _screen?.floatDepthM,
+  _screen?.manualSize]
   );
 
   // ── mlpAnchorEffective moved below X publication effect (Stage B1) ──────────
