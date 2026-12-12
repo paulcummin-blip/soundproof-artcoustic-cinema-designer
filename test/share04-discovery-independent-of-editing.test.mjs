@@ -72,10 +72,10 @@ const build = () => ({
   ProjectSharePilotGrant: table([grant(JAMES), grant(COLLAB)]),
 });
 
-const run = async (db, session, body) => {
+const run = async (db, session, body, extra = {}) => {
   const res = await handlePilot(
     new Request('https://x/', { method: 'POST', body: JSON.stringify(body) }),
-    { enabled: true, authenticate: async () => session, service: () => db, sharedEditingEnabled: true },
+    { enabled: true, authenticate: async () => session, service: () => db, sharedEditingEnabled: true, ...extra },
   );
   return { status: res.status, data: await res.json() };
 };
@@ -97,10 +97,10 @@ const both = [COLLAB.projectId, JAMES.projectId].sort();
   assert.equal(JSON.stringify([db.Project.rows, db.ProjectVersion.rows, db.ProjectSharePilotGrant.rows]), before,
     'discovery never changes the owner project, saved design or the grant');
 
-  // 2. Visibility does not confer editing: the non-editable pair still cannot be edited,
-  //    while the editable pair keeps its editing path.
-  assert.equal((await run(db, PAUL_S, { action: 'acquire', project_id: JAMES.projectId, session: 's-james' })).status, 403,
-    'a listed non-editable share cannot be edited');
+  // 2. Visibility does not confer editing: with the editing switch off a listed share still cannot be edited
+  //    (James Ellaway's own editing path is covered by share04-legacy-share-editing.test.mjs).
+  assert.equal((await run(db, PAUL_S, { action: 'acquire', project_id: JAMES.projectId, session: 's-james' }, { sharedEditingEnabled: false })).status, 403,
+    'a listed share cannot be edited while editing is disabled');
   const editable = await run(db, PAUL_S, { action: 'holder', project_id: COLLAB.projectId });
   assert.notEqual(editable.status, 404);
 }

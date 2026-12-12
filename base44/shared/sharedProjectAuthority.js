@@ -139,12 +139,26 @@ export const explicitGrantStamp = (userId) => ({ authorised_by_user_id: userId, 
 export const isExplicitGrant = (g) => !!g && typeof g.authorised_by_user_id === 'string' && g.authorised_by_user_id !== '' &&
   typeof g.authorised_at === 'string' && g.authorised_at !== '';
 
-// Active, explicit grants naming this session as the collaborator.
+// SHARE-04: a share the originating dealer created before grants were stamped.
+// Its registered pair names the exact project, owner user and account, and recipient,
+// so the dealer's own grant record is authority without the stamp; nothing is inferred
+// from a different project, owner or recipient. It then follows the same stored-share
+// methodology as every other dealer share, so the dealer need not share it again.
+export const isLegacyRegisteredShare = (g) => !!g && PILOT_PAIRS.some(p => p.editable !== true &&
+  p.projectId === g.project_id && p.owner.account === g.owner_account_id && p.owner.user === g.owner_user_id &&
+  p.recipient.account === g.recipient_account_id && p.recipient.user === g.recipient_user_id);
+
+export const isAuthorisedShare = (g) => isExplicitGrant(g) || isLegacyRegisteredShare(g);
+
+// The dealer user whose seat authorised the share.
+const shareAuthoriser = (g) => isExplicitGrant(g) ? g.authorised_by_user_id : g.owner_user_id;
+
+// Active, authorised grants naming this session as the collaborator.
 export async function explicitRecipientGrants(entities, session) {
   const rows = await entities.ProjectSharePilotGrant.filter(
     { recipient_user_id: session.id, recipient_account_id: session.account_id, active: true }, '-created_date', 200);
   return (Array.isArray(rows) ? rows : []).filter(g => g.active === true && g.recipient_user_id === session.id &&
-    g.recipient_account_id === session.account_id && isExplicitGrant(g));
+    g.recipient_account_id === session.account_id && isAuthorisedShare(g));
 }
 
 // One project, one owner (the originating dealer account), one collaborator and
@@ -153,14 +167,14 @@ export async function explicitRecipientGrants(entities, session) {
 // that no longer exists.
 export async function resolveStoredPair(entities, session, project) {
   if (!project?.id || !project.account_id || !project.active_version_id || !project.dealer_account_id) return null;
-  const rows = (await findGrants(entities, { project_id: project.id, owner_account_id: project.account_id })).filter(isExplicitGrant);
+  const rows = (await findGrants(entities, { project_id: project.id, owner_account_id: project.account_id })).filter(isAuthorisedShare);
   if (rows.length === 0) return null;
   if (new Set(rows.map(r => `${r.recipient_user_id}|${r.recipient_account_id}`)).size !== 1) return null;
   const g = canonicalGrant(rows);
   if (!g.recipient_user_id || !g.recipient_account_id || g.recipient_account_id === project.account_id) return null;
   const [recipientSeat, authoriserSeat] = await Promise.all([
     membershipIdFor(entities, g.recipient_user_id, g.recipient_account_id),
-    membershipIdFor(entities, g.authorised_by_user_id, project.account_id),
+    membershipIdFor(entities, shareAuthoriser(g), project.account_id),
   ]);
   if (!recipientSeat || !authoriserSeat) return null;
   let ownerUser;

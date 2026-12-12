@@ -20,17 +20,22 @@ export function grantState(record) {
 // true only when exactly one row matched the expected revision.
 export async function compareAndSet(entities, grantId, expectedRevision, next, expectedActive, expectedState = {}) {
   try {
-    const result = await entities.ProjectSharePilotGrant.updateMany(
-      { ...expectedState, id: grantId, revision: expectedRevision, ...(typeof expectedActive === "boolean" ? { active: expectedActive } : {}) },
-      { $set: {
-        revision: next.revision,
-        holder: next.holder ?? null,
-        pending: next.pending ?? null,
-        fence: next.fence,
-        active: next.active,
-      } },
-    );
-    return result?.updated === 1;
+    const update = { $set: {
+      revision: next.revision,
+      holder: next.holder ?? null,
+      pending: next.pending ?? null,
+      fence: next.fence,
+      active: next.active,
+    } };
+    const attempt = async (revision) => (await entities.ProjectSharePilotGrant.updateMany(
+      { ...expectedState, id: grantId, revision, ...(typeof expectedActive === "boolean" ? { active: expectedActive } : {}) },
+      update,
+    ))?.updated === 1;
+    if (await attempt(expectedRevision)) return true;
+    // SHARE-04: a grant created before editing revisions existed has no revision field
+    // and reads as revision 0 (grantState). Match that exact state; the write below
+    // stamps the revision, so this can succeed only once.
+    return expectedRevision === 0 ? await attempt({ $exists: false }) : false;
   } catch {
     return false;
   }
