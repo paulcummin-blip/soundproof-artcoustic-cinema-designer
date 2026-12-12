@@ -45,6 +45,8 @@ import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritati
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 import { MAX_BOOST_DB, MAX_CUT_DB } from "@/components/utils/realisticPostCalibrationPrediction";
 
+import { ADI_EVIDENCE_METHOD_VERSION } from "./stage1EvidenceMethod";
+
 export const QUALIFICATION_CRITERIA_VERSION = "adi03-provisional-1";
 export const QUALIFICATION_BAND_START_HZ = 20;
 export const QUALIFICATION_BAND_END_HZ = 120;
@@ -99,6 +101,7 @@ function covers(curve, startHz, endHz) {
 function unable(key, reason) {
   return {
     version: QUALIFICATION_CRITERIA_VERSION,
+    methodVersion: ADI_EVIDENCE_METHOD_VERSION,
     provisional: true,
     key: key ?? null,
     status: QUALIFICATION_STATUS.UNABLE,
@@ -316,6 +319,7 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
 
   return {
     version: QUALIFICATION_CRITERIA_VERSION,
+    methodVersion: ADI_EVIDENCE_METHOD_VERSION,
     provisional: true,
     key: key ?? null,
     status: failures.length ? QUALIFICATION_STATUS.DOES_NOT_QUALIFY : QUALIFICATION_STATUS.QUALIFIES,
