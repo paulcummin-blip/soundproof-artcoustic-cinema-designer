@@ -1,0 +1,46 @@
+# ADI Engineering Principles
+
+Version-controlled. Read this before changing any ADI placement, ranking, qualification or recommendation behaviour.
+Every principle below traces to a lesson in `engineering-knowledge-register.json`. A principle is only as settled as its register status: where the register says a lesson is a confirmed finding or an outstanding investigation, it is **not** yet an accepted rule.
+
+Related, deliberately separate: **ADI Design Knowledge** (`manageAdiDesignKnowledge`) records *design rationale* captured from dealers' answers. This document records *engineering method*. They are never merged.
+
+## Governing rules
+
+These come from the permanent Sound Proof development instructions and are not restated or weakened here.
+
+1. Physical plausibility, REW agreement, RP22 intent and professional credibility take precedence over mathematical perfection.
+2. Recommendations follow acoustic evidence only. Never subwoofer quantity, price, budget or commercial value.
+3. Formal RP22 requirements, Artcoustic recommendations, provisional criteria, predictions and measurements are always kept distinct.
+4. No acoustic calculation, optimisation algorithm, threshold or RP22 method changes without explicit approval and a documented justification.
+
+## Principles
+
+| ID | Principle | Register lesson |
+|---|---|---|
+| EP-01 | Physical feasibility is a prerequisite for acoustic recommendation. A layout that cannot be built is never ranked, recommended or drawn. Stage 1 uses the SUB3-12 footprint (600 x 255 mm) as the reference. | ADI-L001 |
+| EP-02 | Placement and SPL capability are separate decisions. Stage 1 ranks placement on acoustic utility, independent of output level. Product capability belongs to Stage 2. | ADI-L002 |
+| EP-03 | Additional subwoofer locations must provide meaningful acoustic benefit. The threshold for "meaningful" is not yet defined. | ADI-L003 (outstanding) |
+| EP-04 | Primary seating takes precedence. Individual Primary seats are protected, not only their average. Secondary seats are assessed but never override Primary. | ADI-L004 |
+| EP-05 | Where extra complexity gives no worthwhile acoustic benefit, prefer the simpler installation, stated as an engineering difference and not a commercial judgement. The rule is not yet defined. | ADI-L005 (outstanding) |
+| EP-06 | Highlight broad, commercially significant cancellations. Do not mark narrow theoretical dips. | ADI-L006 |
+| EP-07 | Credibility over perfection: once a result is physically plausible, agrees broadly with REW, fits RP22 intent and can be presented to a client, treat it as resolved. | ADI-L007 |
+
+## Development requirement
+
+When an ADI investigation confirms a weakness, completing that work includes all four of:
+
+1. a register entry (lesson and status);
+2. supporting evidence (Engineering Review set keys where a captured set exists, otherwise a named experiment, test or document);
+3. the accepted correction, with a methodology history entry;
+4. permanent regression coverage, an automated test that fails if the weakness returns.
+
+Do not mark an entry `accepted_correction` until the correction is implemented and its regression test exists and passes. Unfinished work stays `confirmed_finding` or `outstanding_investigation`.
+
+`test/adi-engineering-register.test.mjs` enforces the structure, including that the current Stage 1 algorithm version appears in the methodology history.
+
+## Reserved for later (not implemented)
+
+- REW measurement feedback: measurements will be recorded as evidence labelled separately from electronic-optimisation results. No field, storage or workflow exists yet.
+- Read-only AnDI access to this register and to Engineering Review. No endpoint or agent exists yet.
+- Nothing here changes methodology automatically. Every methodology change is proposed, reviewed and accepted by a person.

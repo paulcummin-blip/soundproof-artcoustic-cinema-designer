@@ -1,0 +1,112 @@
+{
+  "register_version": 1,
+  "purpose": "Structured ADI Engineering Knowledge Register. Links engineering lessons to evidence, methodology history and regression tests. Engineering Review is the reference case library: this register stores only set_key references, never engineering payloads.",
+  "statuses": {
+    "principle": "An engineering principle with no single defect behind it. Governs judgement and review.",
+    "confirmed_finding": "A weakness or behaviour confirmed by evidence. No accepted correction is implemented yet.",
+    "accepted_correction": "Confirmed, corrected in code, recorded in methodology history, and covered by passing regression tests.",
+    "outstanding_investigation": "Under investigation. The finding or the correction is not settled."
+  },
+  "lessons": [
+    {
+      "id": "ADI-L001",
+      "title": "Physical feasibility is a prerequisite for acoustic recommendation",
+      "status": "accepted_correction",
+      "category": "placement",
+      "lesson": "Stage 1 recommended a four-on-one-wall row (x = 1.10, 1.54, 2.86, 3.30 m) whose SUB3-12 cabinets overlap. An unbuildable layout must never be ranked, recommended or illustrated.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" },
+        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-001"],
+      "regression": ["test/stage1-physical-feasibility.test.mjs", "test/stage1-added-coverage.test.mjs"],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L002",
+      "title": "Placement and SPL capability are separate engineering decisions",
+      "status": "accepted_correction",
+      "category": "ranking",
+      "lesson": "Stage 1 ranked partly on absolute RSP transfer level, which favours more sources by level alone. Placement is ranked on acoustic utility only; output level and product capability are Stage 2.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-001"],
+      "regression": ["test/stage1-physical-feasibility.test.mjs", "test/stage1-ranking-transitivity-and-placement-defects.test.mjs"],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L003",
+      "title": "Additional subwoofer locations must provide meaningful acoustic benefit",
+      "status": "confirmed_finding",
+      "category": "recommendation",
+      "lesson": "In the 4.4 x 6 x 2.4 m, one-row test room the recommended four-source arrangement gave no benefit over the recommended two-source one (P19 +/-2.66 vs +/-2.47 dB; Primary P20 0.91 vs 0.82 dB). A like-for-like comparison differed by 0.1 dB or less. This is one room, not a general rule.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" },
+        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": [],
+      "outstanding": "OI-001: no acoustic criterion for 'meaningful benefit' is defined or implemented. It must be acoustic, never quantity- or price-based (Hard Rule 3). A regression case is required before this can be marked accepted_correction."
+    },
+    {
+      "id": "ADI-L004",
+      "title": "Primary seating takes precedence, with individual Primary seats protected",
+      "status": "accepted_correction",
+      "category": "seating",
+      "lesson": "Primary seats are protected as individuals, not only as an average. Secondary seats are assessed but never excluded from evaluation and never override Primary.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/utils/seatPriorityAuthority.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-002"],
+      "regression": ["test/primary-led-dealer-authority.test.mjs", "test/primary-seating-guidance.test.mjs", "test/stage1-primary-null-markers.test.mjs"],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L005",
+      "title": "Prefer simpler installations where additional complexity gives no worthwhile benefit",
+      "status": "confirmed_finding",
+      "category": "recommendation",
+      "lesson": "Where a simpler arrangement qualifies and a more complex one adds no worthwhile acoustic benefit, the simpler installation should be preferred, stated as an engineering difference and never as a price or quantity judgement.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": [],
+      "outstanding": "OI-001 (shared with ADI-L003): the preference rule is not defined or implemented, and the benefit threshold is undecided. Not resolved."
+    },
+    {
+      "id": "ADI-L006",
+      "title": "Highlight commercially significant broad cancellations, not narrow theoretical imperfections",
+      "status": "accepted_correction",
+      "category": "presentation",
+      "lesson": "The Stage 1 graph marks broad Primary-seat cancellations only (minimum 10 Hz bandwidth, severity at 15 dB, Secondary-only nulls never marked). Narrow numerical dips are ignored, and stored response curves are never altered by marker detection.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/bda/stage1PrimaryNullMarkers.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-003"],
+      "regression": ["test/stage1-primary-null-markers.test.mjs", "test/stage1-response-graph-presentation.test.mjs"],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L007",
+      "title": "Physical plausibility, REW agreement, RP22 intent and professional credibility outrank mathematical perfection",
+      "status": "principle",
+      "category": "governance",
+      "lesson": "A mathematically valid but physically implausible result is not acceptable, and an unexpected result does not by itself prove the code wrong. Once a result is plausible, broadly agrees with REW, fits RP22 intent and is credible to a client, it is resolved. Recorded dead ends: a narrow reference band for P18 gave false F3 failures, and extrapolating flat product curves below 20 Hz falsified LF capability.",
+      "evidence": [
+        { "type": "doc", "ref": "docs/adi/ADI_ENGINEERING_PRINCIPLES.md" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": [],
+      "outstanding": null
+    }
+  ]
+}
