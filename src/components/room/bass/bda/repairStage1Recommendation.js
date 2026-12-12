@@ -1,5 +1,4 @@
 import { finalistKey, verifiedFinalist } from "../stage1/stage1FinalistEvidence";
-import { finalistMethodCurrent } from "../stage1/stage1EvidenceMethod";
 import { STAGE1_REFINEMENT_POINTS_PER_OCTAVE } from "../stage1/stage1Constants";
 import { recommendationTarget } from "./stage1RecommendationSelection";
 import { createStage1EvaluationPool } from "../stage1/stage1EvaluationPool";
@@ -28,7 +27,6 @@ export async function refineMissingResponse(bucket, option, context, signal, poo
       pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE, returnResponseEvidence: true,
     });
     if (!verifiedFinalist(result, option.quantity, option.fingerprint, context.seatingPositions) ||
-        !finalistMethodCurrent(result) ||
         result.responseEvidence.key !== option.evidenceKey) {
       throw new Error("The worker returned incomplete or mismatched response evidence.");
     }

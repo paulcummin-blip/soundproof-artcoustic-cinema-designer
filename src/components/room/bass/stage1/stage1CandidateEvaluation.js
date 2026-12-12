@@ -17,7 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { prepareModeBank } from "@/bass/core/rewBassEngine";
-import { computeNormalizedRoomTransfer, computeSourceTransfers } from "../normalizedRoomTransferEngine";
+import { computeNormalizedRoomTransfer } from "../normalizedRoomTransferEngine";
 import {
   STAGE1_SCREENING_FREQ_MIN_HZ,
   STAGE1_SCREENING_FREQ_MAX_HZ,
@@ -87,46 +87,15 @@ function buildResponseEvidence(transfer) {
   };
 }
 
-function stage1Source(s, i, roomDims) {
-  return {
+function candidateToSources(candidate, roomDims) {
+  return candidate.sources.map((s, i) => ({
     id: `stage1-src-${i + 1}`,
     x: s.xNorm * roomDims.widthM,
     y: s.yNorm * roomDims.lengthM,
     z: STAGE1_FALLBACK_SOURCE_HEIGHT_M,
     placement: "front",
     tuning: { gainDb: 0, delayMs: 0, polarity: 0 },
-  };
-}
-
-function candidateToSources(candidate, roomDims) {
-  return candidate.sources.map((s, i) => stage1Source(s, i, roomDims));
-}
-
-/**
- * Identity of one source's transfer within a run: where it stands and the
- * frequency resolution it is calculated at. Everything else that shapes the
- * transfer (room, listeners, physics) is fixed by the run's shared context.
- */
-export function stage1SourceTransferKey(source, pointsPerOctave) {
-  return `${pointsPerOctave}|${source.xNorm}|${source.yNorm}`;
-}
-
-/**
- * Calculate one source's complex transfer to every listener. Used to calculate each
- * distinct source position once per run; the candidates that contain it then sum it
- * instead of recalculating it.
- */
-export function computeStage1SourceTransfer(source, context, pointsPerOctave) {
-  const { roomDims, rspPosition, seatingPositions, physicsOptions, preparedModes } = context;
-  return computeSourceTransfers({
-    roomDims,
-    rspPosition,
-    seatingPositions,
-    source: stage1Source(source, 0, roomDims),
-    physicsOptions,
-    pointsPerOctave,
-    preparedModes,
-  });
+  }));
 }
 
 /**
@@ -136,8 +105,6 @@ export function computeStage1SourceTransfer(source, context, pointsPerOctave) {
  * @param {object} context — shared prepared context
  * @param {object} [options]
  * @param {number} [options.pointsPerOctave] — resolution (default discovery 8 PPO)
- * @param {object} [options.sourceTransfers] — source transfers keyed by
- *   stage1SourceTransferKey, already calculated for this run
  * @param {boolean} [options.returnResponseEvidence] — attach compact 20–80 Hz
  *   response curves to the result so the preview graph and metrics share data
  * @returns {object|null} { ...candidate, screening, transfer[, responseEvidence] }
@@ -149,13 +116,6 @@ export function evaluateCandidate(candidate, context, options = {}) {
     ? options.pointsPerOctave
     : STAGE1_POINTS_PER_OCTAVE;
   const sources = candidateToSources(candidate, roomDims);
-  // Source transfers calculated once for the run (see stage1SourceTransferKey). A
-  // source with none supplied is calculated here, exactly as before.
-  const supplied = options.sourceTransfers || null;
-  const sourceTransferLookup = supplied
-    ? (listenerKey, sourceIndex) =>
-        supplied[stage1SourceTransferKey(candidate.sources[sourceIndex], pointsPerOctave)]?.[listenerKey] ?? null
-    : null;
   const transfer = computeNormalizedRoomTransfer({
     roomDims,
     rspPosition,
@@ -164,7 +124,6 @@ export function evaluateCandidate(candidate, context, options = {}) {
     physicsOptions,
     pointsPerOctave,
     preparedModes,
-    sourceTransferLookup,
   });
   if (transfer.status !== "complete") return null;
   const screening = screenCandidate({ transferResult: transfer, seatingPositions, candidate });

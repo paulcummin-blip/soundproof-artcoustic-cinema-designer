@@ -91,23 +91,6 @@ export function createStage1EvaluationPool({
     else if (!stopped) signal.addEventListener("abort", cancel, { once: true });
   }
 
-  // Calculate one source position's transfer to every listener (see
-  // stage1SourceTransferKey): each distinct position is calculated once per run.
-  async function computeSource(source, options = {}) {
-    const slot = await acquire();
-    if (stopped) throw failure || new Error("Stage 1 evaluation pool terminated");
-    return new Promise((resolve, reject) => {
-      const requestId = `stage1-source:${++sequence}`;
-      slot.pending = { requestId, resolve, reject };
-      arm(slot, "evaluation");
-      report("job_posted", slot, { requestId });
-      try {
-        slot.worker.postMessage({ type: "source", requestId, source, pointsPerOctave: options.pointsPerOctave });
-      }
-      catch (error) { fail(slot, `Stage 1 evaluation dispatch failed: ${error?.message || error}`); }
-    });
-  }
-
   async function evaluate(candidate, options = {}) {
     const slot = await acquire();
     if (stopped) throw failure || new Error("Stage 1 evaluation pool terminated");
@@ -125,7 +108,6 @@ export function createStage1EvaluationPool({
           candidate,
           pointsPerOctave: Number.isFinite(options.pointsPerOctave) ? options.pointsPerOctave : undefined,
           returnResponseEvidence: options.returnResponseEvidence === true,
-          sourceTransfers: options.sourceTransfers || undefined,
         });
       }
       catch (error) { fail(slot, `Stage 1 evaluation dispatch failed: ${error?.message || error}`); }
@@ -133,7 +115,6 @@ export function createStage1EvaluationPool({
   }
   return {
     evaluate,
-    computeSource,
     terminateAll: stop,
     throwIfFailed() { if (failure) throw failure; },
     get size() { return stopped ? 0 : slots.length; },

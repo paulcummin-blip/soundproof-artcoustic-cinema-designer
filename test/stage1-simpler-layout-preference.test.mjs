@@ -12,10 +12,6 @@
 // unchanged; the dealer sees a simple explanation while the figures and the 2 dB
 // threshold stay in the detailed analysis and the Engineering Review evidence.
 //
-// These fixtures carry no response-quality evidence, so they exercise the consistency
-// and RSP rules exactly as before; Primary seat response quality (adi-simpler-layout-3,
-// methodology M-005) is covered in test/stage1-primary-response-quality.test.mjs.
-//
 // Run: node --import ./test/_alias-register.mjs --test test/stage1-simpler-layout-preference.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -208,14 +204,14 @@ test("Engineering Review keeps the decision: the preference record, its measures
   const pref = reference()[0].recommendation.simplerLayout;
   const kept = cleanJson({ simplerLayout: pref }, { nodes: 0 }).simplerLayout;
   assert.deepEqual(kept, pref);
-  assert.equal(kept.version, "adi-simpler-layout-3");
+  assert.equal(kept.version, "adi-simpler-layout-2");
   assert.equal(kept.thresholdDb, 2);
   assert.equal(kept.notEarned[0].reason, "below_threshold");
 });
 
-test("versioning: the preference is stamped adi-simpler-layout-3; no placement, ranking or cache input changed", () => {
-  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-3");
-  assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-3");
+test("versioning: the preference is stamped adi-simpler-layout-2; no placement, ranking or cache input changed", () => {
+  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-2");
+  assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-2");
   // The preference is derived at presentation from stored qualification evidence and is never persisted in
   // the Stage 1 cache, so neither the algorithm version nor the cache version may change with it.
   assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v10-buildable-level-independent");

@@ -4,18 +4,6 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
-## M-005 · Primary seat response quality distinguished from seating consistency
-
-- **Accepted:** 2026-12-12 (`adi-simpler-layout-3`, which supersedes `adi-simpler-layout-2`; the qualification criteria stay `adi03-provisional-1`, the Stage 1 placement algorithm stays v10 and the Stage 1 cache stays v3, because no placement, candidate, qualification verdict or ranking input changed)
-- **Lessons:** ADI-L008
-- **Change:** Stage 1 qualification now also records, for every occupied seat, the seat's own deviation from the target after the same shared correction (the canonical P19 evaluator applied to the seat's own curve, 20-120 Hz), plus the worst Primary and worst Secondary seat. This is evidence only: qualification, ranking, tiers and RP22 grading never read it. The simpler-layout preference now credits three measures, in this order: worst Primary seat response quality (against the target), worst Primary seat consistency (vs the RSP) and worst Secondary seat consistency (vs the RSP), each at the retained provisional 2 dB. A gain on one Primary measure may not be bought with a Primary deterioration of 1 dB or more on the other, and a Secondary gain may not cost a Primary measure 1 dB or more. The RSP is still not a placement objective: an improvement visible only in the RSP's own figure, with no Primary seat sharing it, never earns a location.
-- **Presentation:** the comparison table shows "Primary seat response" (worst Primary seat from the target) beside "Primary seating consistency", with no pass/fail limit. The dealer sentence names the benefit in plain language ("a noticeably closer match to the target bass response at the Primary seating"); the detailed analysis states the three measures and the 2 dB threshold. A discovery saved before this evidence existed shows no such row and is compared on the measures it carries.
-- **Rationale:** A zero deviation from the RSP does not establish good response quality. P20 compares a seat with the RSP, so a Primary seat at the RSP always reads 0 dB. Consistency and quality are different engineering facts, and ADI must tell the dealer which one an additional location improves.
-- **Reference case (single room, not a universal rule):** "test 12/12". Worst Primary seat vs the RSP: 0.03 dB for one, two and four sources. The same seat against the target: +/-4.59, +/-2.02 and +/-1.83 dB. Before: one subwoofer recommended. After: two (the second location earns 2.6 dB), four add 0.2 dB.
-- **Evidence:** `experiments/stage1-primary-response/compare.mjs` (reproduces the saved fingerprint, then the figures)
-- **Regression:** `test/stage1-primary-response-quality.test.mjs`, `test/stage1-simpler-layout-preference.test.mjs`
-- **Not changed:** RP22 grading, thresholds, qualification criteria, ranking, the acoustic engine, Stage 2.
-
 ## M-004 · Preference for the simpler layout when acoustic performance is materially equivalent
 
 - **Accepted:** 2026-12-12 (`adi-simpler-layout-2`, which supersedes `adi-simpler-layout-1` the same day; the Stage 1 placement algorithm stays v10 and the Stage 1 cache stays v3, because no placement, candidate, qualification or ranking input changed and the preference is derived at presentation, never persisted in the cache)

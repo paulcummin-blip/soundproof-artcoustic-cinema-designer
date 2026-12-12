@@ -14,7 +14,6 @@ import { parseStage1FingerprintScope } from "./stage1RecommendationScope";
 
 import { recommendationTarget } from "../bda/stage1RecommendationSelection";
 import { finalistKey, verifiedFinalist } from "./stage1FinalistEvidence";
-import { finalistMethodCurrent } from "./stage1EvidenceMethod";
 import { replaceRecommendation, resultField } from "../bda/repairStage1Recommendation";
 import { stripRuntimeOnlyStage1Fields } from "./stage1RefinedRetention";
 
@@ -225,8 +224,7 @@ export async function saveRepairedResponse(projectId, versionId, option, evidenc
     if (signal.aborted) throw new Error("Response recovery cancelled.");
     if (!isStage1CacheValid(saved, option.fingerprint)) throw verificationError("The saved discovery does not match this response. Reload the saved design.");
     const bucket = replaceRecommendation(saved[field], option, evidence);
-    const savedTarget = recommendationTarget(saved[field]);
-    if (verifiedFinalist(savedTarget, option.quantity, option.fingerprint, seats) && finalistMethodCurrent(savedTarget)) return saved[field];
+    if (verifiedFinalist(recommendationTarget(saved[field]), option.quantity, option.fingerprint, seats)) return saved[field];
     const mirror = "completed_by_fingerprint." + saved.current_fingerprint + "." + field;
     const match = { id: saved.recordId, status: "complete", current_fingerprint: saved.current_fingerprint, [field]: saved[field] };
     const result = await writePlacementCache(() => entity.updateMany(match, {

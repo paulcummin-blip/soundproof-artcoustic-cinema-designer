@@ -105,46 +105,6 @@ function buildSourceLayout(subs) {
   };
 }
 
-// The engine options every source/listener transfer is calculated with.
-function buildTransferEngineOptions(physicsOptions, pointsPerOctave) {
-  return {
-    ...physicsOptions,
-    freqMinHz: 15,
-    freqMaxHz: 200,
-    smoothing: "none",
-    ...(Number.isFinite(pointsPerOctave) ? { pointsPerOctave } : {}),
-  };
-}
-
-function simulateSourceForListener(roomDims, listener, sub, engineOptions, precomputedModes) {
-  const listenerZ = Number.isFinite(Number(listener.z)) ? Number(listener.z) : 1.2;
-  return simulateBassResponseRewCore(
-    { widthM: roomDims.widthM, lengthM: roomDims.lengthM, heightM: roomDims.heightM },
-    { x: listener.x, y: listener.y, z: listenerZ },
-    sub,
-    FLAT_SOURCE_CURVE,
-    { ...engineOptions, precomputedModes },
-  );
-}
-
-/**
- * One source's complex pressure at every listener, exactly as the summation below
- * would calculate it. A source's transfer does not depend on any other source, so a
- * caller that has already calculated it can supply it back through
- * `sourceTransferLookup` and the summation is unchanged to the last bit.
- * @returns {Object} { [listenerKey]: { freqsHz, complexPressure } }
- */
-export function computeSourceTransfers({ roomDims, rspPosition, seatingPositions, source, physicsOptions = {}, pointsPerOctave, preparedModes }) {
-  const engineOptions = buildTransferEngineOptions(physicsOptions, pointsPerOctave);
-  const precomputedModes = Array.isArray(preparedModes) ? preparedModes : prepareModeBank(roomDims, engineOptions);
-  const byListener = {};
-  buildListeners(rspPosition, seatingPositions).forEach((listener) => {
-    const result = simulateSourceForListener(roomDims, listener, source, engineOptions, precomputedModes);
-    byListener[listener.__listenerKey] = { freqsHz: result.freqsHz, complexPressure: result.complexPressure };
-  });
-  return byListener;
-}
-
 /**
  * Compute the normalized room-transfer response for all listener positions.
  *
@@ -171,9 +131,6 @@ export function computeNormalizedRoomTransfer({
   preparedModes,
   listenerSelection = null,
   useExactPreviewBatch = false,
-  // Optional (listenerKey, sourceIndex) => { freqsHz, complexPressure } | null for
-  // source transfers already calculated by computeSourceTransfers.
-  sourceTransferLookup = null,
 }) {
   const startedAtMs = (typeof performance !== "undefined" && performance.now)
     ? performance.now()
@@ -291,7 +248,13 @@ export function computeNormalizedRoomTransfer({
   // and pass it to every engine call via options.precomputedModes. This avoids
   // redundant mode computation across N subs × M listeners with zero behaviour
   // change — the engine uses the precomputed bank exactly as if it computed it.
-  const engineOptions = buildTransferEngineOptions(physicsOptions, pointsPerOctave);
+  const engineOptions = {
+    ...physicsOptions,
+    freqMinHz: 15,
+    freqMaxHz: 200,
+    smoothing: "none",
+    ...(Number.isFinite(pointsPerOctave) ? { pointsPerOctave } : {}),
+  };
   const precomputedModes = Array.isArray(preparedModes)
     ? preparedModes
     : prepareModeBank(roomDims, engineOptions);
@@ -330,9 +293,26 @@ export function computeNormalizedRoomTransfer({
     subsForSimulation.forEach((sub, sourceIndex) => {
       if (!Number.isFinite(sub?.x) || !Number.isFinite(sub?.y) || !Number.isFinite(sub?.z)) return;
 
-      const rewResult = batchTransfers?.byListener.get(listenerKey)?.get(sourceIndex)
-        ?? sourceTransferLookup?.(listenerKey, sourceIndex)
-        ?? simulateSourceForListener(roomDims, listener, sub, engineOptions, precomputedModes);
+      const listenerZ = Number.isFinite(Number(listener.z)) ? Number(listener.z) : 1.2;
+
+      const rewResult = batchTransfers?.byListener.get(listenerKey)?.get(sourceIndex) ?? simulateBassResponseRewCore(
+        {
+          widthM: roomDims.widthM,
+          lengthM: roomDims.lengthM,
+          heightM: roomDims.heightM,
+        },
+        {
+          x: listener.x,
+          y: listener.y,
+          z: listenerZ,
+        },
+        sub,
+        FLAT_SOURCE_CURVE,
+        {
+          ...engineOptions,
+          precomputedModes,
+        }
+      );
 
       sourceComplexTransfers.push({
         sourceIndex,

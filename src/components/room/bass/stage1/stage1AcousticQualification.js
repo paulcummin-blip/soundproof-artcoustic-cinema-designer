@@ -45,8 +45,6 @@ import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritati
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 import { MAX_BOOST_DB, MAX_CUT_DB } from "@/components/utils/realisticPostCalibrationPrediction";
 
-import { ADI_EVIDENCE_METHOD_VERSION } from "./stage1EvidenceMethod";
-
 export const QUALIFICATION_CRITERIA_VERSION = "adi03-provisional-1";
 export const QUALIFICATION_BAND_START_HZ = 20;
 export const QUALIFICATION_BAND_END_HZ = 120;
@@ -101,7 +99,6 @@ function covers(curve, startHz, endHz) {
 function unable(key, reason) {
   return {
     version: QUALIFICATION_CRITERIA_VERSION,
-    methodVersion: ADI_EVIDENCE_METHOD_VERSION,
     provisional: true,
     key: key ?? null,
     status: QUALIFICATION_STATUS.UNABLE,
@@ -122,68 +119,6 @@ function groupSummary(results) {
     worstSeatId: worst.seatId,
     worstLevel: worst.level,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Seat RESPONSE QUALITY (methodology M-005): how closely each occupied seat's
-// own response, after the same shared correction, follows the target. This is
-// deliberately distinct from P20, which measures how far a seat differs from the
-// RSP: a Primary seat that coincides with the RSP is 0 dB from it whatever the
-// response there looks like, so P20 alone can never say whether that seat's bass
-// is good. The same canonical P19 evaluator is applied to the seat's own curve,
-// so a seat at the RSP reads exactly its P19 value. Read-only evidence: it is
-// never read by qualification, and no criterion or threshold uses it.
-// ---------------------------------------------------------------------------
-
-function qualityGroup(rows) {
-  if (!rows.length) return null;
-  const worst = rows.reduce((w, r) => (r.deviationDb > w.deviationDb ? r : w), rows[0]);
-  return { count: rows.length, worstDb: worst.deviationDb, worstHz: worst.hz, worstSeatId: worst.seatId };
-}
-
-/** Per-seat deviation from the target plus the Primary/Secondary worst seat; null when any seat cannot be evaluated. */
-function seatResponseQuality(seatInputs, priorityOf, correct, targetCurve, startHz, endHz) {
-  const seats = [];
-  for (const s of seatInputs) {
-    const r = evaluateP19AbsoluteTargetDeviation({
-      rspPostEqCurve: correct(s.curve),
-      canonicalTargetCurve: targetCurve,
-      assessmentStartHz: startHz,
-      assessmentEndHz: endHz,
-    });
-    if (!r || !finite(r.maxAbsDeviationDb)) return null;
-    seats.push({
-      seatId: s.seatId,
-      priority: priorityOf(s.seatId) === PRIMARY ? "primary" : "secondary",
-      deviationDb: r.maxAbsDeviationDb,
-      hz: r.worstFrequencyHz,
-    });
-  }
-  return {
-    basis: "seat-vs-target",
-    primary: qualityGroup(seats.filter((s) => s.priority === "primary")),
-    secondary: qualityGroup(seats.filter((s) => s.priority === "secondary")),
-    seats,
-  };
-}
-
-// Target, anchor and the one shared cut-only correction, derived from the RSP
-// exactly once and used by qualification and by the response-quality evidence.
-function buildSharedCorrection(rsp, startHz) {
-  const anchorDb = deriveResponseAnchoredTarget({ rawCurve: rsp, startHz, endHz: 200 });
-  if (!finite(anchorDb)) return { error: "A target anchor could not be derived from the response." };
-  const targetAt = (f) => Number(anchorDb) + artcousticHouseCurveOffsetAt(f);
-  const targetCurve = rsp.map((p) => ({ frequency: p.frequency, spl: targetAt(p.frequency) }));
-  const smoothedRsp = applyBassSmoothing(rsp, "third")
-    .map((p) => ({ frequency: Number(p.frequency), spl: Number(p.spl) }))
-    .filter((p) => finite(p.frequency) && finite(p.spl));
-  if (!smoothedRsp.length) return { error: "The response could not be smoothed for assessment." };
-  const correctionDb = (f) => {
-    const smoothed = interpolate(smoothedRsp, f);
-    return Math.max(-MAX_CUT_DB, Math.min(MAX_BOOST_DB, targetAt(f) - smoothed));
-  };
-  const correct = (curve) => curve.map((p) => ({ frequency: p.frequency, spl: p.spl + correctionDb(p.frequency) }));
-  return { anchorDb: Number(anchorDb), targetCurve, correct };
 }
 
 /**
@@ -221,11 +156,22 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
     return unable(key, `A listening-position response does not cover the ${startHz}–${endHz} Hz assessment band.`);
   }
 
-  // Target anchor (canonical response-anchored vertical level from the RSP) and
-  // one idealised, cut-only shared correction derived from the RSP.
-  const shared = buildSharedCorrection(rsp, startHz);
-  if (shared.error) return unable(key, shared.error);
-  const { anchorDb, targetCurve, correct } = shared;
+  // Target anchor: canonical response-anchored vertical level from the RSP.
+  const anchorDb = deriveResponseAnchoredTarget({ rawCurve: rsp, startHz, endHz: 200 });
+  if (!finite(anchorDb)) return unable(key, "A target anchor could not be derived from the response.");
+  const targetAt = (f) => Number(anchorDb) + artcousticHouseCurveOffsetAt(f);
+  const targetCurve = rsp.map((p) => ({ frequency: p.frequency, spl: targetAt(p.frequency) }));
+
+  // One idealised, cut-only shared correction derived from the RSP.
+  const smoothedRsp = applyBassSmoothing(rsp, "third")
+    .map((p) => ({ frequency: Number(p.frequency), spl: Number(p.spl) }))
+    .filter((p) => finite(p.frequency) && finite(p.spl));
+  if (!smoothedRsp.length) return unable(key, "The response could not be smoothed for assessment.");
+  const correctionDb = (f) => {
+    const smoothed = interpolate(smoothedRsp, f);
+    return Math.max(-MAX_CUT_DB, Math.min(MAX_BOOST_DB, targetAt(f) - smoothed));
+  };
+  const correct = (curve) => curve.map((p) => ({ frequency: p.frequency, spl: p.spl + correctionDb(p.frequency) }));
 
   const rspPostEq = correct(rsp);
   const p19 = evaluateP19AbsoluteTargetDeviation({
@@ -266,10 +212,6 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
     deviationDb: result.variationDbRaw,
     hz: result.worstFrequencyHz,
   }));
-  // Each seat's own response against the target (M-005). Evidence only.
-  const responseQuality = seatResponseQuality(
-    seatInputs, (id) => priorityById.get(id) || PRIMARY, correct, targetCurve, startHz, endHz,
-  );
 
   const failures = [];
   const p19Level = Number(p19.level);
@@ -319,7 +261,6 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
 
   return {
     version: QUALIFICATION_CRITERIA_VERSION,
-    methodVersion: ADI_EVIDENCE_METHOD_VERSION,
     provisional: true,
     key: key ?? null,
     status: failures.length ? QUALIFICATION_STATUS.DOES_NOT_QUALIFY : QUALIFICATION_STATUS.QUALIFIES,
@@ -329,7 +270,6 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
     p20: { primary: primarySummary, secondary: secondarySummary },
     p20Limit: { provisionalDb: PROVISIONAL_P20_LIMIT_DB },
     seatResults,
-    responseQuality,
     curves,
     failures,
     unableReason: null,

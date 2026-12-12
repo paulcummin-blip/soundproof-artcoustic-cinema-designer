@@ -76,17 +76,21 @@ export async function firstDealerAuthority(entities, pair, project) {
   const ownerScope = { id: project.id, account_id: pair.owner.account };
   const table = entities.ProjectSharePilotGrant;
   let selectedId = project.designer_authority_id;
-  if (!selectedId) {
+  if (selectedId == null) {
+    // Older projects can store an explicit null. Claim only the observed
+    // empty state, never an existing reference or a concurrent winner.
+    const unclaimed = selectedId === null ? { $eq: null } : { $exists: false };
     const created = await table.create({ ...scope, version_id: project.active_version_id,
       owner_user_id: pair.owner.user, active: false, generation: 0, revision: 0,
       fence: 0, holder: null, pending: null, awaiting_selection: true });
-    await entities.Project.updateMany({ ...ownerScope, designer_authority_id: { $exists: false } },
+    await entities.Project.updateMany({ ...ownerScope, designer_authority_id: unclaimed },
       { $set: { designer_authority_id: created.id } });
     const current = await one(entities.Project, ownerScope);
     selectedId = current?.designer_authority_id;
     if (!selectedId) return null;
     if (selectedId !== created.id) await table.delete(created.id);
   }
+  if (typeof selectedId !== 'string' || !selectedId) return null;
   const selectedScope = { ...scope, id: selectedId };
   const selected = await one(table, selectedScope);
   if (!selected || selected.awaiting_selection !== true) return selected;

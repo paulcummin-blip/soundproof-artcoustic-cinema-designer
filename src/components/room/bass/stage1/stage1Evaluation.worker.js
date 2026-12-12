@@ -18,7 +18,7 @@
 // finalist selection — those stay on the orchestrator (the Stage 1 worker).
 // ---------------------------------------------------------------------------
 
-import { prepareStage1Context, evaluateCandidate, computeStage1SourceTransfer } from "./stage1CandidateEvaluation";
+import { prepareStage1Context, evaluateCandidate } from "./stage1CandidateEvaluation";
 
 let context = null;
 
@@ -28,20 +28,6 @@ self.onmessage = (event) => {
   if (message.type === "init") {
     context = prepareStage1Context(message.context || {});
     self.postMessage({ type: "ready", requestId: message.requestId });
-    return;
-  }
-
-  if (message.type === "source") {
-    if (!context) {
-      self.postMessage({ type: "error", requestId: message.requestId, error: "Stage 1 evaluation worker not initialised" });
-      return;
-    }
-    try {
-      const result = computeStage1SourceTransfer(message.source, context, message.pointsPerOctave);
-      self.postMessage({ type: "complete", requestId: message.requestId, result });
-    } catch (err) {
-      self.postMessage({ type: "error", requestId: message.requestId, error: err?.message || String(err) });
-    }
     return;
   }
 
@@ -60,9 +46,8 @@ self.onmessage = (event) => {
       const options = {
         pointsPerOctave: Number.isFinite(message.pointsPerOctave) ? message.pointsPerOctave : undefined,
         returnResponseEvidence: message.returnResponseEvidence === true,
-        sourceTransfers: message.sourceTransfers,
       };
-      const hasOptions = options.pointsPerOctave !== undefined || options.returnResponseEvidence || options.sourceTransfers;
+      const hasOptions = options.pointsPerOctave !== undefined || options.returnResponseEvidence;
       const result = evaluateCandidate(message.candidate, context, hasOptions ? options : undefined);
       self.postMessage({ type: "complete", requestId: message.requestId, result });
     } catch (err) {

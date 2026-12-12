@@ -16,7 +16,6 @@ import {
   STAGE1_DIVERSITY_MIN_DISPLACEMENT_NORM,
   STAGE1_CONCURRENCY,
   STAGE1_FALLBACK_SOURCE_HEIGHT_M,
-  STAGE1_POINTS_PER_OCTAVE,
   STAGE1_REFINEMENT_POINTS_PER_OCTAVE,
   STAGE1_REFINEMENT_POOL_SIZE,
   STAGE1_REFINEMENT_SIDE_WALL_SUB_CAP,
@@ -36,7 +35,6 @@ import { isWallReferencePoint, COORDINATE_SPACE } from "../stage2/installableWal
 import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
-import { createSourceTransferStore } from "./stage1SourceTransferStore";
 
 const round = (v, d = 3) => Number(Number(v || 0).toFixed(d));
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -157,13 +155,10 @@ function selectFinalists(ranked, quantity) {
  * to the evaluation pool and time it. Rejects on worker error so the bounded
  * runner records an isolated failure (never aborts siblings).
  */
-function makeEvaluationRunFn(pool, store) {
+function makeEvaluationRunFn(pool) {
   return async function runFn(candidate) {
     const t0 = now();
-    const sourceTransfers = store.forCandidate(candidate, STAGE1_POINTS_PER_OCTAVE);
-    const result = sourceTransfers
-      ? await pool.evaluate(candidate, { sourceTransfers })
-      : await pool.evaluate(candidate);
+    const result = await pool.evaluate(candidate);
     return { result, workerMs: now() - t0 };
   };
 }
@@ -175,7 +170,7 @@ function makeEvaluationRunFn(pool, store) {
  * the same response. Rejects on worker error so the bounded runner records an
  * isolated failure (never aborts siblings).
  */
-function makeRefinementRunFn(pool, store) {
+function makeRefinementRunFn(pool) {
   return async function runFn(candidate) {
     const t0 = now();
     // Preserve the 8 PPO discovery screening as diagnostics before the refined
@@ -184,7 +179,6 @@ function makeRefinementRunFn(pool, store) {
     const result = await pool.evaluate(candidate, {
       pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE,
       returnResponseEvidence: true,
-      sourceTransfers: store.forCandidate(candidate, STAGE1_REFINEMENT_POINTS_PER_OCTAVE),
     });
     if (result) result.discoveryScreening = discoveryScreening;
     return { result, workerMs: now() - t0 };
@@ -225,17 +219,13 @@ export async function runStage1SearchForQuantity({
   // Added placement coverage is part of the search. The switch exists so tests and
   // measurements can run the existing search alone for comparison.
   includeAddedCoverage = true,
-  // Source transfers calculated for this search. A full search shares one store
-  // across its quantities; a lone quantity creates its own.
-  sourceStore = null,
 }) {
   const started = performance.now();
   const W = Number(roomDims.widthM);
   const L = Number(roomDims.lengthM);
 
   const isAborted = () => !!(generationId && generationId.cancelled);
-  const store = sourceStore || createSourceTransferStore(pool);
-  const runFn = makeEvaluationRunFn(pool, store);
+  const runFn = makeEvaluationRunFn(pool);
 
   // ── Coarse search ───────────────────────────────────────────────────
   const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
@@ -260,9 +250,6 @@ export async function runStage1SearchForQuantity({
 
   // Guard: if already cancelled before the coarse phase launches, do not
   // enter the bounded runner (it would never launch a job and never settle).
-  if (isAborted()) return null;
-
-  await store.ensure(coarseCandidates, STAGE1_POINTS_PER_OCTAVE);
   if (isAborted()) return null;
 
   const coarseRun = await runBoundedConfirmations({
@@ -325,9 +312,6 @@ export async function runStage1SearchForQuantity({
   );
   const isExistingArrangement = (candidate) =>
     existingFingerprints.has(buildPhysicalArrangementFingerprint(candidate));
-
-  await store.ensure(fineJobs, STAGE1_POINTS_PER_OCTAVE);
-  if (isAborted()) return null;
 
   const fineRun = await runBoundedConfirmations({
     jobs: fineJobs,
@@ -396,12 +380,10 @@ export async function runStage1SearchForQuantity({
   let refinementResults = [];
   let refinementStats = null;
   if (refinementPool.length > 0 && !isAborted()) {
-    await store.ensure(refinementPool, STAGE1_REFINEMENT_POINTS_PER_OCTAVE);
-    if (isAborted()) return null;
     const refinementRun = await runBoundedConfirmations({
       jobs: refinementPool,
       maxConcurrency: stage1Concurrency,
-      runFn: makeRefinementRunFn(pool, store),
+      runFn: makeRefinementRunFn(pool),
       isAborted,
     });
     if (isAborted()) return null;
@@ -594,7 +576,6 @@ export async function runFullStage1Search({
     4: "four_sub_result",
   };
   const results = {};
-  const sourceStore = createSourceTransferStore(pool);
 
   for (const quantity of quantities) {
     if (generationId && generationId.cancelled) return null;
@@ -607,7 +588,6 @@ export async function runFullStage1Search({
       generationId,
       pool,
       stage1Concurrency,
-      sourceStore,
     });
     if (generationId && generationId.cancelled) return null;
     if (result) results[quantityResultKeys[quantity]] = result;

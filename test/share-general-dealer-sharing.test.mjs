@@ -19,6 +19,7 @@ const clock = () => new Date(Date.UTC(2026, 11, 10, 10, 0, 0) + (++tick) * 1000)
 const matches = (row, query) => Object.entries(query).every(([key, value]) => {
   if (value && typeof value === 'object') {
     if ('$exists' in value) return Object.hasOwn(row, key) === value.$exists;
+    if ('$eq' in value) return row[key] === value.$eq;
     if ('$ne' in value) return row[key] !== value.$ne;
   }
   return row[key] === value;
@@ -343,3 +344,40 @@ assert.equal((await legacyPilot(pilotOwner,'revoke')).data.active,false);
 assert.equal((await legacyPilot(PAUL_S,'read_shared')).status,403);
 assert.ok(!(await call(PAUL_S, { action: 'list' })).data.projects.some(p => p.id === legacyPilotId), 'a revoked share is not listed');
 console.log('Historical viewing consent, owner-held migration, authoritative grant, exclusive access and revocation passed.');
+// A project with an explicitly null reference and six interrupted first entries.
+{
+  const id = 'unselected-owner', vid = 'unselected-version';
+  const p = { ...project(id, AVEN, 'dealer', vid, 'Null reference'), designer_authority_id: null, controlled_save: false };
+  const v = version(vid, id, AVEN);
+  const before = structuredClone(v);
+  db.Project.rows.push(p);
+  db.ProjectVersion.rows.push(v);
+  const rows = () => grants.filter(g => g.project_id === id);
+  for (let i = 0; i < 6; i++) {
+    grants.push({ id: 'inert-' + i, project_id: id, version_id: vid, owner_account_id: AVEN,
+      owner_user_id: ROSS.id, recipient_account_id: PAUL_ACC, recipient_user_id: PAUL,
+      active: false, generation: 0, revision: 0, fence: 0, awaiting_selection: true,
+      holder: null, closing_holder: null, pending: null, created_date: clock() });
+  }
+  const inert = structuredClone(rows());
+  const acquire = session => call(ROSS, { project_id: id, action: 'acquire', owner_entry: true, session });
+  const attempts = await Promise.all(['a', 'b'].map(acquire));
+  assert.equal(attempts.filter(x => x.data.acquired).length, 1, JSON.stringify(attempts));
+  const grant = rows().find(g => g.id === p.designer_authority_id);
+  assert.equal(grant.awaiting_selection, false);
+  assert.equal(grant.active, false);
+  assert.equal(grant.fence, 1);
+  assert.equal(grant.revision, 1);
+  assert.equal(grant.holder.ownerBeforeShare, true);
+  assert.equal((await acquire('other')).data.error, 'IN_USE');
+  assert.equal((await call(PAUL_S, { project_id: id, action: 'read_shared' })).status, 403);
+  assert.equal((await call(ROSS, { project_id: id, action: 'release', session: grant.holder.session, fence: 1 })).data.released, true);
+  assert.equal((await acquire('reopen')).data.fence, 2);
+  assert.equal(p.designer_authority_id, grant.id);
+  assert.equal(rows().length, 7);
+  assert.deepEqual(rows().filter(g => g.awaiting_selection), inert);
+  assert.equal(p.controlled_save, false);
+  assert.deepEqual(v, before);
+  console.log('Null reference, concurrent selection, exclusion, release and reopen passed.');
+}
+

@@ -67,7 +67,6 @@ import {
   getStage1State,
 } from "../stage1/stage1PlacementStore";
 import { buildStage1Recommendations } from "./stage1RecommendationSelection";
-import { hasNoPrimarySeat } from "@/components/utils/seatPriorityAuthority";
 import { usePrimaryLed } from "../primaryLed/primaryLedStore";
 import { applyCommissionedSelection } from "../primaryLed/commissionedAuthority";
 import {
@@ -84,7 +83,7 @@ function buildSeatPriorityMap(seatingPositions) {
   return map;
 }
 
-export function deriveEvaluatedInputs({
+function deriveEvaluatedInputs({
   roomDims,
   rspPosition,
   seatingPositions,
@@ -115,10 +114,6 @@ export function deriveEvaluatedInputs({
   const seatsValid = Array.isArray(seatingPositions) && seatingPositions.length > 0;
 
   const geometryReady = roomValid && rspValid && seatsValid;
-  // The search is built around the Primary seats. Until the designer has chosen
-  // them the result would be thrown away the moment they do, so nothing is searched.
-  // A saved result for the current design is still restored.
-  const hasPrimarySeat = !hasNoPrimarySeat(seatingPositions);
   const hasModel = Boolean(selectedSubModel);
   const hasP14 = hasP14Target;
   // Stage 1 is product- and P14-independent: it only needs valid room geometry,
@@ -133,7 +128,6 @@ export function deriveEvaluatedInputs({
     currentQuantity,
     amplifierPowerPerSubW,
     geometryReady,
-    hasPrimarySeat,
     hasModel,
     hasP14,
     canEvaluate,
@@ -234,7 +228,7 @@ export function useEvaluatedPlacementRecommendations({
   // Stage 1 is geometry-only: it starts as soon as room, seating and RSP are
   // valid — it does NOT require a subwoofer model or P14 target. Stage 2
   // requires the model and P14 target in addition to geometry.
-  const stage1Enabled = recGateActive && !explicitPlacementRunning && inputs.geometryReady && inputs.hasPrimarySeat;
+  const stage1Enabled = recGateActive && !explicitPlacementRunning && inputs.geometryReady;
   const stage2Enabled = recGateActive && !explicitPlacementRunning && inputs.canEvaluate;
 
   // Pass the SAME requestId to both hooks. When geometry changes, both reset
@@ -348,7 +342,7 @@ export function useEvaluatedPlacementRecommendations({
     if (!inputs.geometryReady) return "waiting";
     if (stage1.evidenceUnavailable) return "unavailable";
     if (stage1State?.status === "error") return "error";
-    if (!stage1EvidenceMatches) return inputs.hasPrimarySeat ? "discovering" : "awaiting-primary";
+    if (!stage1EvidenceMatches) return "discovering";
     return stage1Options.length === 3 && stage1Options.every(option => option?.ready) ? "complete" : "incomplete";
   })();
 
