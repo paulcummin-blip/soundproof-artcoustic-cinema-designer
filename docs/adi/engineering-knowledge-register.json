@@ -188,6 +188,23 @@
       "outstanding": null
     },
     {
+      "id": "ADI-L014",
+      "title": "Response-quality screening judges the Primary listening positions, not only the RSP",
+      "status": "accepted_correction",
+      "category": "optimisation",
+      "lesson": "Crossover response-quality screening (ADI-L012, ADI-L013) measured the RSP alone. A candidate could therefore look better because the RSP was smoother while a Primary seat stayed poor or got worse. Screening now takes the same peak, cancellation and crossover-region evidence at every Primary seat, from the per-seat combined responses the screening has already calculated (no further simulation), and each measure is the worse of the RSP and the worst Primary seat. An RSP-only improvement that leaves a Primary seat poor is therefore not retained, a filled cancellation at a Primary seat is retained even when the RSP is already clean, and no Primary seat's worst-case deviation, cancellation depth or crossover-region deviation may worsen by more than 0.5 dB (the existing Primary protection). Mean Primary-seat quality carries a small ranking weight so a gain at a Primary seat that is not the single worst one still orders candidates. Secondary seats are not part of this evidence. The candidate limits, the 0.25 dB materiality threshold, the at most three quality finalists, the canonical confirmation, the EQ boost allowance and safety limits, the acceptance gate and formal RP22 grading are unchanged. Demonstrated on the Room D reference room (headless timing 67 s: 4 s transfer capture, about 3 s screening of 565 candidates including Primary evidence, 53 s canonical confirmation of 14 finalists, about 3.8 s each, which dominates the run; the candidate limits were deliberately left unchanged); not yet measured on a captured real room.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js" },
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
+        { "type": "doc", "ref": "scripts/runElectronicOptimisationRepresentative.mjs" },
+        { "type": "doc", "ref": "test/adi-p19-shortlisting.test.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-008"],
+      "regression": ["test/adi-p19-shortlisting.test.mjs", "test/adi-automatic-optimisation-principle.test.mjs"],
+      "outstanding": null
+    },
+    {
       "id": "ADI-L011",
       "title": "Practical prediction: useful and plausible, not a replica of the installation",
       "status": "principle",

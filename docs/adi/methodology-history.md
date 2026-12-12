@@ -16,6 +16,16 @@ To add an entry: give it the next `M-nnn` id, link it from the register lesson(s
 - **Regression:** `test/stage1-primary-response-quality.test.mjs`, `test/stage1-simpler-layout-preference.test.mjs`
 - **Not changed:** RP22 grading, thresholds, qualification criteria, ranking, the acoustic engine, Stage 2.
 
+## M-008 · Response-quality screening includes the Primary listening positions
+
+- **Accepted:** 2026-12-12 (joint crossover search `joint-crossover-v1`; no placement, qualification, ranking or RP22 input changed, so no cache version moves)
+- **Lessons:** ADI-L014 (extends ADI-L012 and ADI-L013; principles EP-09, EP-10, EP-11)
+- **Change:** The peak, cancellation and crossover-region evidence of M-007 is taken at every Primary seat as well as the RSP, from the per-seat combined responses the screening already calculates. Each measure is the worse of the RSP and the worst Primary seat, so an RSP improvement cannot conceal a poor Primary seat. A candidate is retained on a material (0.25 dB) gain in that combined evidence and is refused when any Primary seat's worst-case deviation, cancellation depth or crossover-region deviation worsens by more than 0.5 dB. Mean Primary-seat quality adds a 0.1 weight to the ranking. Secondary seats are not part of this evidence.
+- **Unchanged:** candidate limits (1,400 screenings, at most three quality finalists), the confirmation pipeline with the parametric EQ pool, boost allowance and safety limits, the P19/P20 acceptance gate and per-seat protections, P14 headroom, physical validation and RP22 grading.
+- **Rationale:** Primary seats are where clients sit. An RSP-only view could promote a candidate that helped the reference point at the expense of a listening position (EP-11).
+- **Evidence:** Room D reference room run through the combined electronic optimisation (`scripts/runElectronicOptimisationRepresentative.mjs`): baseline P19 2.72 dB and P20 7.39 dB; best verified candidate P20 4.57 dB (improved by 2.82 dB) with P19 2.77 dB (within the 0.1 dB regression limit) and Primary seats at 2.43 / 0 / 2.54 dB against 2.06 / 0 / 2.06 dB (within the 0.5 dB protection); a second candidate improved both P19 (2.22 dB) and P20 (6.68 dB). Headless run time 67 s: 4 s transfer capture, 6 s baseline, about 3 s screening 565 candidates, 53 s canonical confirmation of 14 finalists (10 refused by the safety gate). One room, not a general result. Unit evidence in `test/adi-p19-shortlisting.test.mjs`.
+- **Regression:** `test/adi-p19-shortlisting.test.mjs`, `test/adi-automatic-optimisation-principle.test.mjs`
+
 ## M-007 · Crossover shortlisting covers peaks, cancellations and the crossover region
 
 - **Accepted:** 2026-12-12 (joint crossover search `joint-crossover-v1`; no placement, qualification, ranking or RP22 input changed, so no cache version moves)
