@@ -406,6 +406,10 @@ export default function ComparisonDataStatusSection({
         </div>
       )}
 
+      {/* 8. Comparison standard */}
+      <div style={{ marginTop: 14, fontSize: 11, lineHeight: 1.45, color: BRAND.subtext }}>
+        All speakers, including Artcoustic, are compared using the same conditions and RP22 grading method.
+      </div>
     </div>
   );
 }

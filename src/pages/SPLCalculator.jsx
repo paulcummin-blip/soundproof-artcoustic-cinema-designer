@@ -572,12 +572,12 @@ export default function SPLCalculatorPage() {
 
         <div style={{ background: BRAND.panel, border: `1px solid ${BRAND.border}`, borderRadius: 14, padding: 18 }}>
           <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gap: "8px 12px", alignItems: "end", padding: "0 16px 8px", fontSize: 11, color: BRAND.hint, textTransform: "uppercase", letterSpacing: "0.07em" }}>
-            <div>Speaker</div><div /><div style={{ textAlign: "right" }}>Retail inc VAT</div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>LCR SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P12</div></div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>Surround SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P13</div></div><div />
+            <div>Artcoustic speaker model</div><div /><div style={{ textAlign: "right" }}>Retail inc VAT</div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>LCR SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P12</div></div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>Surround SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P13</div></div><div />
           </div>
 
           <div style={{ marginBottom: 8 }}>
             <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gridTemplateRows: artShowDataNote ? "auto auto" : "auto", gap: "8px 12px", alignItems: "center", padding: "18px 16px", border: `1px solid ${BRAND.border}`, borderRadius: 12, background: BRAND.panel }}>
-              <SpeakerNameCell manufacturer="Artcoustic" model={art?.model || ""} placeholder="Choose speaker" color={BRAND.text} mutedColor={BRAND.hint}>
+              <SpeakerNameCell model={art?.model || ""} placeholder="Choose speaker" color={BRAND.text} mutedColor={BRAND.hint}>
                 <select value={art?.id || ""} onChange={(e) => setArtId(e.target.value)} aria-label="Artcoustic speaker">
                   {artcousticVisible.map((s) => <option key={s.id} value={s.id}>Artcoustic · {s.model}</option>)}
                 </select>
@@ -614,7 +614,6 @@ export default function SPLCalculatorPage() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <div>
               <div style={{ fontSize: 15, fontWeight: 700 }}>Other speakers</div>
-              <div style={{ fontSize: 12, color: BRAND.subtext }}>All speakers, including Artcoustic, are compared using the same conditions and RP22 grading method.</div>
             </div>
             <button type="button" onClick={addCompetitor} disabled={selectedCompetitorIds.length >= 5 || competitorRows.length === 0} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 11px", borderRadius: 9, border: `1px solid ${BRAND.border}`, background: "#FFF", color: BRAND.text, cursor: competitorRows.length ? "pointer" : "not-allowed", opacity: selectedCompetitorIds.length >= 5 || competitorRows.length === 0 ? 0.45 : 1 }}><Plus size={15} /> Add speaker</button>
           </div>
