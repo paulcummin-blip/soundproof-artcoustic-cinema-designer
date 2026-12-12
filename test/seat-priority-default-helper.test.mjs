@@ -8,7 +8,7 @@ import {
   resolveGeneratedSeatPriority, resolveSeatPriority, hasNoPrimarySeat,
 } from "@/components/utils/seatPriorityAuthority";
 import {
-  allSeatsStartSecondary, hasPrimarySeat, shouldOfferSeatPriorityHelper, roomDimensionsEstablished,
+  allSeatsStartSecondary, hasPrimarySeat, shouldOfferSeatPriorityHelper,
 } from "@/components/room/seatPriorityHelper/seatPriorityHelperLogic";
 
 const seat = (id, priority) => ({ id, x: 1, y: 3, z: 1.2, ...(priority ? { priority } : {}) });
@@ -87,16 +87,25 @@ test("seen state is remembered per design and the opt-out cache defaults to off"
   delete globalThis.window;
 });
 
-test("room dimensions are established only once they differ from the starting room or were changed", () => {
-  assert.equal(roomDimensionsEstablished({ widthM: 4.5, lengthM: 6, heightM: 2.4 }), false);
-  assert.equal(roomDimensionsEstablished({}), false);
-  assert.equal(roomDimensionsEstablished({ widthM: 5.2, lengthM: 7.1, heightM: 2.6 }), true);
-  assert.equal(roomDimensionsEstablished({ widthM: 4.5, lengthM: 6, heightM: 2.4 }, true), true);
+test("room dimensions play no part in offering the helper", () => {
+  const logic = fs.readFileSync("src/components/room/seatPriorityHelper/seatPriorityHelperLogic.js", "utf8");
+  assert.ok(!logic.includes("roomDimensionsEstablished") && !logic.includes("dimsDifferFromGeneric"));
+  const panel = fs.readFileSync("src/components/roomdesigner/RoomDesignerControlsPanel.jsx", "utf8");
+  assert.ok(!panel.includes("dimensionsEstablished") && !panel.includes("startingDimsRef"));
+  const helper = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx", "utf8");
+  assert.ok(!helper.includes("dimensionsEstablished") && !helper.includes("openedWithDimensions"));
+});
+
+test("seats generated while the menu is already open surface the helper", () => {
+  const helper = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx", "utf8");
+  assert.ok(helper.includes("if (eligible && seatingOpen && !latched) setLatched(true)"));
+  assert.equal(offer({ seats: [] }), false);
+  assert.equal(offer({}), true); // the same inputs with seats present now qualify
 });
 
 test("the helper is a pop-up timed by the Seating Layout menu, not an inline panel", () => {
   const helper = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx", "utf8");
-  assert.ok(helper.includes("seatingOpen") && helper.includes("dimensionsEstablished"));
+  assert.ok(helper.includes("seatingOpen"));
   assert.ok(helper.includes("createPortal"));
   const panel = fs.readFileSync("src/components/roomdesigner/RoomDesignerControlsPanel.jsx", "utf8");
   assert.ok(panel.includes("seatingOpen={seatingOpen}"));

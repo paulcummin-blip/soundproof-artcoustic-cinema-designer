@@ -1,9 +1,9 @@
 // SeatPriorityHelper.jsx
 // ---------------------------------------------------------------------------
 // "Which seats matter most?" — a compact, once-per-design pop-up shown when the
-// designer first opens the Seating Layout menu, after valid room dimensions
-// have been established and seats exist (every seat starts Secondary). It is
-// never shown when a project opens or while room dimensions are being entered.
+// Seating Layout menu is open, seats exist and none is Primary (every seat
+// starts Secondary). Room dimensions are irrelevant. If seats are first
+// generated while the menu is already open, it appears at that point.
 //
 // It never changes a seat's priority and has no seat-selection UI of its own:
 // its main action closes it and takes the designer to the existing Seat
@@ -12,7 +12,7 @@
 // remembered for the user across projects and sessions.
 // ---------------------------------------------------------------------------
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,21 +30,16 @@ import {
 const FONT = { fontFamily: "Didact Gothic, sans-serif" };
 
 /**
- * @param {boolean} seatingOpen            the Seating Layout menu is open
- * @param {boolean} dimensionsEstablished  valid room dimensions have been established
+ * @param {boolean} seatingOpen  the Seating Layout menu is open
  */
 export default function SeatPriorityHelper({
-  seats, projectId, readOnly = false, seatingOpen = false, dimensionsEstablished = false,
+  seats, projectId, readOnly = false, seatingOpen = false,
 }) {
   const [optedOut, setOptedOut] = useState(readCachedHelperOptOut);
   const [preferenceLoaded, setPreferenceLoaded] = useState(false);
   const [latched, setLatched] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
-  // Whether the menu was opened with dimensions already established. A menu
-  // opened earlier (while dimensions were still being entered) never qualifies.
-  const openedWithDimensions = useRef(false);
-  const wasOpen = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -55,12 +50,6 @@ export default function SeatPriorityHelper({
     });
     return () => { live = false; };
   }, []);
-
-  useEffect(() => {
-    if (seatingOpen && !wasOpen.current) openedWithDimensions.current = dimensionsEstablished;
-    if (!seatingOpen) openedWithDimensions.current = false;
-    wasOpen.current = seatingOpen;
-  }, [seatingOpen, dimensionsEstablished]);
 
   const eligible = shouldOfferSeatPriorityHelper({
     seats, projectId, readOnly, optedOut, preferenceLoaded,
@@ -73,11 +62,11 @@ export default function SeatPriorityHelper({
     if (projectId && hasPrimarySeat(seats)) markSeatPriorityHelperSeen(projectId);
   }, [projectId, seats]);
 
-  // Offered once the menu is open (opened after dimensions were established) and
-  // seats exist; it then stays until dealt with.
+  // Offered as soon as the menu is open and seats exist (including seats
+  // generated while it is already open); it then stays until dealt with.
   useEffect(() => {
-    if (eligible && seatingOpen && openedWithDimensions.current && !latched) setLatched(true);
-  }, [eligible, seatingOpen, dimensionsEstablished, latched]);
+    if (eligible && seatingOpen && !latched) setLatched(true);
+  }, [eligible, seatingOpen, latched]);
 
   const visible = latched && !dismissed;
 

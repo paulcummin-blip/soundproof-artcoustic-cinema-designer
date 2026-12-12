@@ -10,7 +10,6 @@
 // ---------------------------------------------------------------------------
 
 import { SECONDARY, PRIMARY, resolveSeatPriority } from "@/components/utils/seatPriorityAuthority";
-import { dimsDifferFromGeneric } from "@/components/utils/roomDimensionsEditedAuthority";
 
 const hasSeats = (seats) => Array.isArray(seats) && seats.length > 0;
 
@@ -39,16 +38,4 @@ export function shouldOfferSeatPriorityHelper({
   if (!projectId || !preferenceLoaded) return false;
   if (readOnly || seen || optedOut) return false;
   return allSeatsStartSecondary(seats);
-}
-
-/**
- * Valid room dimensions have been established: the designer has supplied real
- * dimensions (any differing from the generic starting room) or has changed them
- * in this session. A brand-new project still on its starting room is not.
- */
-export function roomDimensionsEstablished(dims, changedThisSession = false) {
-  if (changedThisSession) return true;
-  const w = Number(dims?.widthM), l = Number(dims?.lengthM), h = Number(dims?.heightM);
-  if (!(w > 0 && l > 0 && h > 0)) return false;
-  return dimsDifferFromGeneric(w, l, h);
 }
