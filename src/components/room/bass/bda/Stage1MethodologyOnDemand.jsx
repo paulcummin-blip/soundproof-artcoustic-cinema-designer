@@ -8,6 +8,7 @@
 import React from "react";
 import Stage1CriteriaNote from "./Stage1CriteriaNote";
 import Stage1GraphLegend from "./Stage1GraphLegend";
+import Stage1MethodologySummary from "./Stage1MethodologySummary";
 import Stage1RoomNotes from "./Stage1RoomNotes";
 import Stage1QualificationRows from "./Stage1QualificationRows";
 import { useEngineeringMode } from "@/components/state/useEngineeringMode";
@@ -71,9 +72,10 @@ export default function Stage1MethodologyOnDemand({ options, suitability }) {
       </Section>
       <Section title="Methodology and thresholds" testId="methodology">
         <div className="space-y-4">
-          <Stage1CriteriaNote />
-          {detail.length > 0 && <div className="space-y-1 text-[11px] leading-snug text-[#4A230F]">{detail.map((l, i) => <p key={i}>{l}</p>)}</div>}
-          <Stage1GraphLegend />
+          <Stage1MethodologySummary />
+          {engineeringMode && <Stage1CriteriaNote />}
+          {engineeringMode && detail.length > 0 && <div className="space-y-1 text-[11px] leading-snug text-[#4A230F]">{detail.map((l, i) => <p key={i}>{l}</p>)}</div>}
+          {engineeringMode && <Stage1GraphLegend />}
         </div>
       </Section>
       {engineeringMode && <Section title="Engineering evidence" testId="engineering"><EngineeringEvidence options={options} /></Section>}
