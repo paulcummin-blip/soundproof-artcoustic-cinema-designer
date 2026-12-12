@@ -47,6 +47,30 @@ export function resolveSeatPriority(seat) {
 }
 
 /**
+ * Priority for a seat being generated.
+ *
+ * A seat that already exists keeps exactly the priority it carries (a legacy
+ * seat with none stored still resolves to PRIMARY, so saved designs never
+ * change). A seat that did not exist before is NEW and starts as SECONDARY:
+ * the designer chooses which seats matter most, nothing is assumed.
+ * @param {object|undefined} previousSeat the existing seat with the same id
+ * @returns {"primary" | "secondary"}
+ */
+export function resolveGeneratedSeatPriority(previousSeat) {
+  return previousSeat ? resolveSeatPriority(previousSeat) : SECONDARY;
+}
+
+/**
+ * True when seats exist and none is classified Primary. Never assigns anything.
+ * @param {Array<object>} seats
+ * @returns {boolean}
+ */
+export function hasNoPrimarySeat(seats) {
+  const list = Array.isArray(seats) ? seats : [];
+  return list.length > 0 && !list.some((s) => resolveSeatPriority(s) === PRIMARY);
+}
+
+/**
  * Toggle any seat's priority between Primary and Secondary.
  * Returns the SAME array reference when no change is made.
  *

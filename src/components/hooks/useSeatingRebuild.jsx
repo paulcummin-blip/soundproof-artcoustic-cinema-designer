@@ -2,7 +2,7 @@ import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { useEffect, useRef } from "react";
 import { buildRowCenters, distanceFor57_5FromWidth } from "@/components/room/seatingUtils";
-import { resolveSeatPriority } from "@/components/utils/seatPriorityAuthority";
+import { resolveSeatPriority, resolveGeneratedSeatPriority } from "@/components/utils/seatPriorityAuthority";
 
 const TV_KEY_TO_INCHES = {
   tv65: 55.55,
@@ -192,7 +192,7 @@ export function useSeatingRebuild({
             rowNumber: rowIndex + 1,
             positionSource: scratchPrev?.positionSource || 'auto',
             platformHeightM: Number.isFinite(scratchPrev?.platformHeightM) ? scratchPrev.platformHeightM : defaultPlatformH,
-            priority: resolveSeatPriority(scratchPrev),
+            priority: resolveGeneratedSeatPriority(scratchPrev),
           });
         }
       });
@@ -508,7 +508,7 @@ export function useSeatingRebuild({
           isPrimary: prev?.isPrimary || false,
           isSecondary: prev?.isSecondary || false,
           platformHeightM: Number.isFinite(prev?.platformHeightM) ? prev.platformHeightM : defaultPlatformH,
-          priority: resolveSeatPriority(prev),
+          priority: resolveGeneratedSeatPriority(prev),
         });
       }
     });

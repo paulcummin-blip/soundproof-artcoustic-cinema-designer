@@ -104,9 +104,9 @@ export function useSpeakerSystemStore() {
       const y = Math.max(0.10, Math.min(room.length - 1.2, d));
       const spacing = 0.6;
       setSeatingPositions([
-      { id: "seat-left", x: cx - spacing, y, z: 1.2, rowNumber: 1, seatNumber: 1 },
-      { id: "seat-center", x: cx, y, z: 1.2, rowNumber: 1, isPrimary: true },
-      { id: "seat-right", x: cx + spacing, y, z: 1.2, rowNumber: 1, seatNumber: 3 }]
+      { id: "seat-left", x: cx - spacing, y, z: 1.2, rowNumber: 1, seatNumber: 1, priority: "secondary" },
+      { id: "seat-center", x: cx, y, z: 1.2, rowNumber: 1, isPrimary: true, priority: "secondary" },
+      { id: "seat-right", x: cx + spacing, y, z: 1.2, rowNumber: 1, seatNumber: 3, priority: "secondary" }]
       );
     }
 
