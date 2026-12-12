@@ -218,6 +218,22 @@
       "methodology": [],
       "regression": ["test/adi-automatic-optimisation-principle.test.mjs", "test/phase-crossover-region-lever.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L015",
+      "title": "Search effort follows acoustic difficulty, not room size",
+      "status": "accepted_correction",
+      "category": "placement",
+      "lesson": "The Stage 1 search is a dependable coarse baseline, and it always runs. Whether more calculation is worthwhile is decided by the acoustic evidence it produced: no arrangement meeting the provisional criteria, little seat-consistency margin, a broad Primary-seat cancellation, or substantial differences between the promising arrangements. Only then does ADI explore additional wall positions next to the best arrangements, in bounded waves, refining only the promising ones and stopping when the refined evidence shows no meaningful gain. Good results trigger no additional calculation. A larger room is never a reason for a larger search. Every additional arrangement passes the same physical-feasibility, duplicate and A-prohibition checks, and no scoring, qualification criterion or RP22 grade changes. The count shown to the dealer is the number of genuine, distinct, completed arrangement evaluations; progress is never simulated or estimated.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/stage1-adaptive/compare.mjs" },
+        { "type": "doc", "ref": "docs/adi/adaptive-search-validation.md" },
+        { "type": "doc", "ref": "src/components/room/bass/stage1/stage1AdaptiveSearch.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-009"],
+      "regression": ["test/stage1-adaptive-search.test.mjs", "test/stage1-search-progress.test.mjs"],
+      "outstanding": null
     }
   ]
 }

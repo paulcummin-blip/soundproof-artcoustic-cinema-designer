@@ -4,6 +4,17 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-009 · Adaptive placement search: effort follows acoustic difficulty
+
+- **Accepted:** 2026-12-12 (algorithm `stage1-placement-v11-adaptive-search`, adaptive search `adaptive-1`; placement caches written under v10 are not restored for a new search, applied designs, saved ADI plans, published engineering and reports are unaffected)
+- **Lessons:** ADI-L015 (principle EP-12)
+- **Change:** The coarse, fine and refinement search runs unchanged. Its own refined, qualified evidence then decides whether a small bounded additional search is worthwhile: no arrangement meets the provisional criteria (strong), the best arrangement has little seat-consistency margin, a broad Primary-seat cancellation, or the three most promising arrangements differ by more than 3 dB (moderate). Otherwise nothing more is calculated. The additional search tries wall positions next to the best arrangements (mirrored-pair and single-source moves), screens them at the discovery resolution, refines at most three per wave, and runs a further wave only when the refined evidence shows a gain of at least 0.25 dB over the baseline's best. Budgets: moderate 16 arrangements, one wave; strong 20 per wave, two waves, at most six refinements.
+- **Live feedback:** the dealer sees a running count of genuine, completed, distinct arrangement evaluations with the phases "Evaluating subwoofer locations…", "Exploring additional locations…" and "Refining promising arrangements…". The final statement of the number of arrangements evaluated is unchanged and includes the additional ones.
+- **Rationale:** Acoustic complexity, not room size, should determine engineering effort. A good result needs no extra calculation; a poor one justifies looking next to the best arrangements before concluding that nothing better exists.
+- **Evidence:** `experiments/stage1-adaptive/compare.mjs`; results in `docs/adi/adaptive-search-validation.md`. Straightforward designs: no additional arrangements, no change in time. Challenging rooms: 6 to 20 additional arrangements, 15 to 40 percent more time, Primary seat response improved by 0.6 to 1.0 dB for a single source in four rooms, no gain found for two and four sources in the two hardest rooms.
+- **Regression:** `test/stage1-adaptive-search.test.mjs`, `test/stage1-search-progress.test.mjs`
+- **Not changed:** the acoustic engine, scoring and ranking, qualification criteria, RP22 grading, Primary-seat protections, physical feasibility, duplicate prevention, Stage 2. The triggers are search-effort triggers only: they are not qualification criteria and not RP22 requirements.
+
 ## M-005 · Primary seat response quality distinguished from seating consistency
 
 - **Accepted:** 2026-12-12 (`adi-simpler-layout-3`, which supersedes `adi-simpler-layout-2`; the qualification criteria stay `adi03-provisional-1`, the Stage 1 placement algorithm stays v10 and the Stage 1 cache stays v3, because no placement, candidate, qualification verdict or ranking input changed)
