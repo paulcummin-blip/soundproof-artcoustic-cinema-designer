@@ -122,6 +122,39 @@
       "methodology": ["M-005"],
       "regression": ["test/stage1-primary-response-quality.test.mjs", "test/stage1-simpler-layout-preference.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L009",
+      "title": "ADI automatically evaluates and uses every physically achievable, acoustically valid adjustment",
+      "status": "principle",
+      "category": "optimisation",
+      "lesson": "ADI evaluates and uses every physically achievable, acoustically valid adjustment that can meaningfully improve system performance and the applicable RP22 parameters: crossover frequency, high-pass and low-pass slopes, subwoofer delay, gain, polarity, phase and parametric EQ, where supported. They are engineering variables inside the one ADI optimisation, not separate decisions for the designer. 100 Hz stays the initial Artcoustic crossover, and alternatives are limited to what the selected loudspeakers (their minimum crossover) and realistic processor settings (12 or 24 dB/octave, whole-Hz frequencies) allow. Candidates are judged on the combined speaker and subwoofer response, including phase and crossover interaction, with Primary seating response quality and consistency first and every individual Primary seat protected. A change that only improves a numerical score without a credible acoustic benefit is rejected, headroom and product limits are respected, and the worthwhile settings join the single recommended package that the designer accepts through the existing Apply workflow, with no extra approval step or menu. The accepted settings are retained in the engineering evidence so the installer knows exactly what to set. Crossover filtering is never used to improve LFE extension (P18), output capability or any assessment that is not a combined-response measure, and no RP22 definition is changed. IMPLEMENTATION STATE: the joint crossover and electronic integration search already varies frequency, both slopes, delay, gain, phase and polarity together, confirms finalists through the canonical pipeline and applies them as one package. The modelling limits that remain are recorded in ADI-L010.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
+        { "type": "doc", "ref": "src/components/room/bass/combinedSystemResponse.js" },
+        { "type": "doc", "ref": "src/components/room/bass/crossoverAuthority.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": ["test/adi-automatic-optimisation-principle.test.mjs"],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L010",
+      "title": "Modelling limits of the combined crossover optimisation",
+      "status": "confirmed_finding",
+      "category": "optimisation",
+      "lesson": "Confirmed by reading the current code, not by measurement. (1) Ordinary bass assessment is subwoofer-only (assessCombined is false); the combined speaker and subwoofer response is built only inside the ADI integration run, so a crossover change does not update every RP22 surface. Only P19 and P20 are assessed on the combined response by the search; no other parameter is credited to crossover. (2) The speaker low-frequency roll-off is a smooth 2nd-order Butterworth at the model's published low-frequency limit, not a measured Artcoustic response curve. (3) The combined model has no separate speaker-channel delay or level variable: the speaker level reference is a fixed broad-band figure. (4) Main-speaker headroom is not modelled against frequency: the P12/P13 comparison uses a fixed 100 Hz convention and the search checks subwoofer P14 headroom only, so a crossover recommendation makes no main-speaker headroom claim. (5) Parametric EQ is not a variable of the joint crossover search (it tests delay, polarity, trim, phase, gain, frequency and slopes). (6) Processor capability is represented only by the 12 and 24 dB/octave Linkwitz-Riley slopes and the frequency limits per loudspeaker model; there is no per-processor profile. (7) The independent LFE low-pass filter is not part of the crossover search and must stay separate. (8) crossoverRegionPhaseAuthority still states that the crossover region is not modelled, which no longer describes the joint integration search. The existing tests lock that wording, so it needs a deliberate reconciliation.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/useAuthoritativeBassResponse.js" },
+        { "type": "doc", "ref": "src/components/room/bass/speakerLfResponseModel.js" },
+        { "type": "doc", "ref": "src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js" },
+        { "type": "doc", "ref": "src/components/utils/spl/comparisonAssumptions.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": [],
+      "outstanding": "Validate the combined model against REW or calibrator measurements through the crossover region; decide which RP22 parameters beyond P19 and P20 legitimately use the combined response; reconcile the crossover-region wording; consider a frequency-dependent main-speaker headroom check and a processor capability profile before extending the search to parametric EQ."
     }
   ]
 }
