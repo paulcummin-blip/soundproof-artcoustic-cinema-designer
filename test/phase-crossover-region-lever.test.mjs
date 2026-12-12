@@ -126,10 +126,11 @@ describe('PHASE TESTED OR CLEARLY MARKED NOT EVALUATED', () => {
 
     expect(phase.crossoverRegion.state).toBe(PHASE_LEVER_STATE.NOT_TESTED_UNSUPPORTED);
     expect(phase.crossoverRegion.stateLabel)
-      .toBe('Not yet supported — crossover-region phase is not modelled');
+      .toBe('Included in crossover integration');
     expect(phase.statusLabel).toBe(phase.crossoverRegion.stateLabel);
     expect(phase.reason).toBe(CROSSOVER_REGION_NOT_EVALUATED_REASON);
-    expect(phase.reason).toMatch(/does not model crossover-region phase between the main speakers and subwoofers/);
+    expect(phase.reason).toMatch(/Handled in crossover integration/);
+    expect(phase.reason).not.toMatch(/not model|not yet supported/i);
   });
 
   it('never presents a sub-only phase search as crossover-region alignment', () => {
@@ -144,8 +145,9 @@ describe('PHASE TESTED OR CLEARLY MARKED NOT EVALUATED', () => {
     expect(phase.candidatesEvaluated).toBe(12);
     expect(phase.bestAttemptScope).toBe('subwoofer_phase_only');
     expect(phase.crossoverRegion.subPhaseOnly.tested).toBe(true);
-    expect(phase.crossoverRegion.subPhaseOnly.note).toMatch(/not crossover-region alignment/);
-    expect(phase.crossoverRegion.supportReason).toMatch(/no main-speaker high-pass path/);
+    expect(phase.crossoverRegion.subPhaseOnly.note).toMatch(/not a separate crossover-region adjustment/);
+    expect(phase.crossoverRegion.supportReason).toMatch(/combined speaker and subwoofer response/);
+    expect(phase.crossoverRegion.supportReason).not.toMatch(/no main-speaker high-pass path/);
   });
 
   it('has the wording ready for when the region can be evaluated', () => {
@@ -173,11 +175,12 @@ describe('NO UNSAFE APPLY', () => {
     expect(ledger.every((family) => family.applicable === false)).toBe(true);
   });
 
-  it('states in a saved plan that crossover-region phase is not modelled', () => {
+  it('states in a saved plan that crossover-region phase is handled in crossover integration', () => {
     const statement = PLAN_FAMILY_STATEMENTS.find((entry) => entry.key === 'phase');
     expect(statement).toBeTruthy();
-    expect(statement.statement).toMatch(/not yet supported/);
-    expect(statement.statement).toMatch(/does not model phase/);
+    expect(statement.statement).toMatch(/handled in crossover integration/);
+    expect(statement.statement).toMatch(/optimised together/);
+    expect(statement.statement).not.toMatch(/not yet supported|does not model/i);
   });
 
   it('keeps the evidence block free of any Apply control', () => {

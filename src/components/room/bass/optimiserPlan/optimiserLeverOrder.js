@@ -98,9 +98,10 @@ export const PLAN_FAMILY_STATEMENTS = Object.freeze([
   {
     key: "phase",
     statement:
-      "Crossover-region phase is not yet supported. The optimiser does not model phase between "
-      + "the main speakers and subwoofers through the 80–150 Hz crossover region, so no phase "
-      + "change is offered for separate application.",
+      "Crossover-region phase is handled in crossover integration, not as a separate adjustment. "
+      + "Crossover frequency, slopes, delay, gain, phase and polarity are optimised together on the "
+      + "combined speaker and subwoofer response through the 80–150 Hz region, so no separate phase "
+      + "change is offered for application.",
   },
   {
     key: "layout",

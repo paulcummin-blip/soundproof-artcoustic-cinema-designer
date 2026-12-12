@@ -141,10 +141,10 @@
     },
     {
       "id": "ADI-L010",
-      "title": "Modelling limits of the combined crossover optimisation",
+      "title": "Practical modelling limits of the combined crossover optimisation",
       "status": "confirmed_finding",
       "category": "optimisation",
-      "lesson": "Confirmed by reading the current code, not by measurement. (1) Ordinary bass assessment is subwoofer-only (assessCombined is false); the combined speaker and subwoofer response is built only inside the ADI integration run, so a crossover change does not update every RP22 surface. Only P19 and P20 are assessed on the combined response by the search; no other parameter is credited to crossover. (2) The speaker low-frequency roll-off is a smooth 2nd-order Butterworth at the model's published low-frequency limit, not a measured Artcoustic response curve. (3) The combined model has no separate speaker-channel delay or level variable: the speaker level reference is a fixed broad-band figure. (4) Main-speaker headroom is not modelled against frequency: the P12/P13 comparison uses a fixed 100 Hz convention and the search checks subwoofer P14 headroom only, so a crossover recommendation makes no main-speaker headroom claim. (5) Parametric EQ is not a variable of the joint crossover search (it tests delay, polarity, trim, phase, gain, frequency and slopes). (6) Processor capability is represented only by the 12 and 24 dB/octave Linkwitz-Riley slopes and the frequency limits per loudspeaker model; there is no per-processor profile. (7) The independent LFE low-pass filter is not part of the crossover search and must stay separate. (8) crossoverRegionPhaseAuthority still states that the crossover region is not modelled, which no longer describes the joint integration search. The existing tests lock that wording, so it needs a deliberate reconciliation.",
+      "lesson": "Confirmed by reading the current code, not by measurement. These are refinements, not prerequisites: none of them blocks ADI from using crossover, slopes, delay, gain, polarity, phase and EQ today (see ADI-L011). (1) Ordinary bass assessment is subwoofer-only (assessCombined is false); the combined speaker and subwoofer response is built inside the ADI integration run, so a crossover change does not update every RP22 surface. The search assesses P19 and P20 on it and credits nothing else to crossover. (2) The speaker low-frequency roll-off is a smooth 2nd-order Butterworth at the published low-frequency limit, not a measured response. (3) The combined model has no separate speaker-channel delay variable and uses a fixed broad-band speaker level reference. (4) The search checks subwoofer P14 headroom; there is no frequency-dependent main-speaker headroom model, and a crossover recommendation makes no main-speaker headroom claim. (5) Parametric EQ is not varied inside the crossover search, but it is used: every confirmed finalist runs the canonical EQ pool and EQ safety limits on the combined response before it can be recommended. (6) Processor capability is the 12 and 24 dB/octave Linkwitz-Riley slopes plus each loudspeaker model's minimum crossover, with no per-processor profile. (7) The independent LFE low-pass is not part of the crossover search and stays separate. (8) Finalists are screened and ranked on the P20 seat-to-seat figure of the pre-EQ combined response, so a crossover whose main benefit is a shared RSP peak around 100 Hz (P19) can be ranked below the finalist cut before canonical confirmation sees it. Not yet measured on a real room. (9) RESOLVED in this change: the crossover-region wording that said the region is not modelled has been corrected, because the combined crossover integration does model it.",
       "evidence": [
         { "type": "doc", "ref": "src/components/room/bass/useAuthoritativeBassResponse.js" },
         { "type": "doc", "ref": "src/components/room/bass/speakerLfResponseModel.js" },
@@ -154,7 +154,22 @@
       "engineering_review_refs": [],
       "methodology": [],
       "regression": [],
-      "outstanding": "Validate the combined model against REW or calibrator measurements through the crossover region; decide which RP22 parameters beyond P19 and P20 legitimately use the combined response; reconcile the crossover-region wording; consider a frequency-dependent main-speaker headroom check and a processor capability profile before extending the search to parametric EQ."
+      "outstanding": "Optional refinements only. Check whether the finalist screening should also rank by a cheap RSP-peak measure so a P19-led crossover gain is never screened out; compare the combined model with REW or calibrator measurements when available; decide whether any RP22 parameter beyond P19 and P20 legitimately uses the combined response."
+    },
+    {
+      "id": "ADI-L011",
+      "title": "Practical prediction: useful and plausible, not a replica of the installation",
+      "status": "principle",
+      "category": "governance",
+      "lesson": "Sound Proof is a predictive design tool, not a substitute for on-site calibration. ADI uses every realistic acoustic adjustment the existing engine supports (crossover frequency, slopes, delay, gain, polarity, phase and parametric EQ) wherever it gives a credible benefit on the combined speaker and subwoofer response. For example, a crossover change that reduces a significant response peak around 100 Hz is considered and used when the combined response supports it. The target is sensible, physically plausible predictions, not perfect replication. Useful improvements are never held back for measured loudspeaker phase data, per-processor profiles or frequency-dependent headroom models. Existing product limits, EQ safety limits, Primary-seat protections and the formal RP22 definitions still apply. Worthwhile adjustments join the one ADI optimisation package without a per-adjustment explanation to the designer, and the settings are retained for commissioning and technical reference.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
+        { "type": "doc", "ref": "src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": ["test/adi-automatic-optimisation-principle.test.mjs", "test/phase-crossover-region-lever.test.mjs"],
+      "outstanding": null
     }
   ]
 }

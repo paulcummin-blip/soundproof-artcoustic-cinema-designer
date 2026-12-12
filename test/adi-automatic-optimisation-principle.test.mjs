@@ -4,16 +4,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// EP-09 / ADI-L009: ADI automatically optimises every valid electronic variable
-// as one package. Source-level guards: they fail if a variable is dropped from the
-// joint search, the 100 Hz start is lost, LFE extension is credited to crossover,
-// or the principle and its limits leave the register.
+// EP-09 / ADI-L009 and EP-10 / ADI-L011: ADI uses every realistic electronic
+// adjustment as one package, predictions are practical not exact, and the
+// crossover region is described as modelled. Source-level guards.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
 const search = read("src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js");
 const authority = read("src/components/room/bass/crossoverAuthority.js");
+const regionCopy = read("src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js");
+const leverOrder = read("src/components/room/bass/optimiserPlan/optimiserLeverOrder.js");
+const evidenceCopy = read("src/components/room/bass/optimiserPlan/optimiserCalibrationEvidence.js");
+const canonical = read("src/components/room/bass/stage2/stage2CanonicalEvaluation.js");
 const register = JSON.parse(read("docs/adi/engineering-knowledge-register.json"));
 const principles = read("docs/adi/ADI_ENGINEERING_PRINCIPLES.md");
 
@@ -37,13 +40,15 @@ test("loudspeaker minimum crossovers are applied to every candidate", () => {
   assert.match(search, /candidate\.crossover = normaliseCrossoverConfig\(candidate\.crossover, limits\)/);
 });
 
-test("candidates are judged on the combined response and confirmed canonically", () => {
+test("candidates use the combined response and finalists run the canonical chain including EQ", () => {
   assert.match(search, /combineTunedResponse\(rawTransfer/);
   assert.match(search, /evaluateStage2ConfirmationWithTuning/);
   assert.match(search, /responseBasis:"combined-lcr-sub"/);
+  assert.match(canonical, /eqFilterBank/);
+  assert.match(canonical, /EQ candidate pool|EQ pool/);
 });
 
-test("a gain without credible benefit is rejected and Primary seats are protected", () => {
+test("a gain without credible benefit is rejected and Primary seats and headroom are protected", () => {
   assert.match(search, /No useful P19 or P20 improvement/);
   assert.match(search, /Insufficient P14 headroom/);
   assert.match(search, /before\.isPrimary \? 0\.5 : 2/);
@@ -51,16 +56,27 @@ test("a gain without credible benefit is rejected and Primary seats are protecte
 });
 
 test("crossover filtering is not credited to LFE extension or output capability", () => {
-  // The search accepts only P19 and P20 evidence (plus subwoofer P14 headroom).
   assert.ok(!/achievedP18|p18Extension|achievedP12|achievedP13/.test(search));
   assert.ok(search.includes("achievedP19VariationDb") && search.includes("achievedP20VariationDb"));
 });
 
-test("the principle and its modelling limits are in the register and the principles document", () => {
+test("no outdated claim that the crossover region is not modelled remains in the copy", () => {
+  for (const [name, text] of Object.entries({ regionCopy, leverOrder, evidenceCopy })) {
+    assert.doesNotMatch(text, /does not model (crossover-region )?phase/i, name);
+    assert.doesNotMatch(text, /no main-speaker high-pass path/i, name);
+    assert.doesNotMatch(text, /crossover region is not evaluated/i, name);
+    assert.doesNotMatch(text, /crossover-region phase is not modelled/i, name);
+  }
+  assert.match(regionCopy, /Included in crossover integration/);
+});
+
+test("the principles and the practical modelling limits are in the register and the principles document", () => {
   const byId = Object.fromEntries(register.lessons.map((l) => [l.id, l]));
   assert.equal(byId["ADI-L009"]?.status, "principle");
   assert.equal(byId["ADI-L010"]?.status, "confirmed_finding");
   assert.ok(byId["ADI-L010"].outstanding);
-  assert.ok(principles.includes("EP-09"));
-  assert.ok(principles.includes("ADI-L009") && principles.includes("ADI-L010"));
+  assert.equal(byId["ADI-L011"]?.status, "principle");
+  for (const id of ["EP-09", "EP-10", "ADI-L009", "ADI-L010", "ADI-L011"]) {
+    assert.ok(principles.includes(id), `${id} missing from principles`);
+  }
 });

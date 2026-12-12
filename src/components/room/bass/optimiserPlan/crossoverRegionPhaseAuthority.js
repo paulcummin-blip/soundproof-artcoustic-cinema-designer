@@ -13,14 +13,18 @@
 // WHAT THIS MODULE STATES, AND WHY
 // The optimiser's phase actuator is `phaseControlDeg`: a subwoofer-only,
 // unity-magnitude first-order all-pass referenced at 80 Hz (see
-// bass/core/subwooferPhaseControl.js). The room transfer model contains no
-// main-speaker high-pass path, no crossover slope and no main/sub summation
-// term. The crossover region is therefore NOT evaluated, and this module says
-// so rather than presenting sub-only all-pass phase as crossover alignment.
+// bass/core/subwooferPhaseControl.js). The crossover region itself IS modelled:
+// the combined speaker + subwoofer response (combinedSystemResponse.js) applies
+// the complex main-speaker high-pass and subwoofer low-pass, both slopes, and
+// sums them coherently, and the crossover integration search
+// (improveBassV2/crossoverIntegrationSearch.js) optimises frequency, slopes,
+// delay, gain, phase and polarity together. There is therefore no SEPARATE
+// crossover-region phase lever to apply, and this module says that, rather than
+// claiming the region is not modelled.
 //
-// When the engine gains a crossover-region model, set
-// CROSSOVER_REGION_PHASE_SUPPORTED to true: the row copy, the status vocabulary
-// and the resolver below are already written for it. No bass maths lives here,
+// CROSSOVER_REGION_PHASE_SUPPORTED stays false only in the sense that this row
+// offers no separate, applyable phase adjustment. The state keys are kept so
+// saved plans and the row vocabulary remain valid. No bass maths lives here,
 // and nothing here evaluates, scores or recalculates anything.
 // ---------------------------------------------------------------------------
 
@@ -37,11 +41,13 @@ export const TYPICAL_CROSSOVER_SLOPE_DB_PER_OCT = 24;
  */
 export const CROSSOVER_REGION_PHASE_SUPPORTED = false;
 
-/** Why the crossover region is not evaluated — technical detail, verbatim. */
+/** Why there is no separate crossover-region phase adjustment — technical detail, verbatim. */
 export const CROSSOVER_REGION_PHASE_SUPPORT_REASON =
-  "The optimiser's phase actuator is a subwoofer-only first-order all-pass referenced at 80 Hz "
-  + "(phaseControlDeg). The room transfer model has no main-speaker high-pass path, no crossover "
-  + "slope and no main/sub summation term, so phase through the crossover region cannot be evaluated.";
+  "Phase is a subwoofer-only first-order all-pass referenced at 80 Hz (phaseControlDeg), searched "
+  + "with the other subwoofer settings. The crossover region itself (main-speaker high-pass, "
+  + "subwoofer low-pass, both slopes and their complex summation) is modelled and optimised in the "
+  + "crossover integration step on the combined speaker and subwoofer response, so there is no "
+  + "separate crossover-region phase adjustment to apply.";
 
 /** The row title. This is what the dealer reads. */
 export const PHASE_CROSSOVER_REGION_TITLE = "Phase — crossover-region alignment";
@@ -53,8 +59,9 @@ export const CROSSOVER_REGION_PURPOSE =
 
 /** Stated when the model cannot evaluate the crossover region. Used verbatim. */
 export const CROSSOVER_REGION_NOT_EVALUATED_REASON =
-  "Not yet supported. The current optimiser does not model crossover-region phase between the main "
-  + "speakers and subwoofers.";
+  "Handled in crossover integration. Crossover frequency, slopes, delay, gain, phase and polarity are "
+  + "optimised together on the combined speaker and subwoofer response, so no separate crossover-region "
+  + "phase change is offered.";
 
 /**
  * Why 80–150 Hz matters. Stated with the lever so an issue in that band is never
@@ -69,8 +76,8 @@ export const CROSSOVER_REGION_BAND_NOTE =
  * presented as crossover-region alignment.
  */
 export const SUB_PHASE_ONLY_NOTE =
-  "Subwoofer-only all-pass phase was searched in this run. That is not crossover-region alignment: "
-  + "it rotates one subwoofer group against another, with no main-speaker path in the model.";
+  "Subwoofer all-pass phase was searched on its own in this run. It is not a separate crossover-region "
+  + "adjustment: the interaction with the main speakers is optimised in crossover integration.";
 
 /** The five states this lever's row may show. Nothing else is a valid state. */
 export const PHASE_LEVER_STATE = Object.freeze({
@@ -86,7 +93,7 @@ export const PHASE_LEVER_STATE_LABEL = Object.freeze({
   [PHASE_LEVER_STATE.TESTED_NO_IMPROVEMENT]: "Tested — no useful improvement",
   [PHASE_LEVER_STATE.TESTED_REJECTED]: "Tested — rejected",
   [PHASE_LEVER_STATE.NOT_TESTED_UNSUPPORTED]:
-    "Not yet supported — crossover-region phase is not modelled",
+    "Included in crossover integration",
   [PHASE_LEVER_STATE.NOT_APPLICABLE]: "Not applicable",
 });
 

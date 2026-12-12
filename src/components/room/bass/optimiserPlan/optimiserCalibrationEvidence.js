@@ -727,7 +727,7 @@ function buildPhaseEvidence({ selection, baseline, appliedLevers }) {
 
   const scope = [
     `Subwoofer-only all-pass alignment${referenceHz != null ? ` referenced at ${referenceHz} Hz` : ""}`,
-    "the speaker/sub crossover region is not evaluated",
+    "the speaker/sub crossover region is optimised in crossover integration",
   ].join(" — ");
 
   const tested = optionCount != null ? optionCount > 0 : Boolean(bestCandidate);
