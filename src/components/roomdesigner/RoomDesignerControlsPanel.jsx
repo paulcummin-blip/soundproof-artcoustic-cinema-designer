@@ -1,4 +1,5 @@
-import React, { Suspense, useState, useMemo, useEffect } from "react";
+import React, { Suspense, useState, useMemo, useEffect, useRef } from "react";
+import { roomDimensionsEstablished } from "@/components/room/seatPriorityHelper/seatPriorityHelperLogic";
 import { REVIEW_PRIMARY_SEATING_EVENT } from "@/components/room/bass/bda/primarySeatingGuidance";
 import { Ruler, Monitor, Users, Speaker, Waves, Box, FileText } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/CollapsiblePanel";
@@ -155,6 +156,20 @@ export default function RoomDesignerControlsPanel({
   const [speakersOpen, setSpeakersOpen] = useState(false);
   const [seatingOpen, setSeatingOpen] = useState(false);
 
+  // Valid room dimensions are "established" once they differ from the generic
+  // starting room, or the designer has changed them in this session. Used only
+  // to time the "Which seats matter most?" helper.
+  const startingDimsRef = useRef(null);
+  const [dimsChanged, setDimsChanged] = useState(false);
+  useEffect(() => {
+    const dims = [_roomDims?.widthM, _roomDims?.lengthM, _roomDims?.heightM];
+    if (!dims.every((d) => Number.isFinite(Number(d)) && Number(d) > 0)) return;
+    const key = dims.join("|");
+    if (startingDimsRef.current === null) startingDimsRef.current = key;
+    else if (startingDimsRef.current !== key) setDimsChanged(true);
+  }, [_roomDims?.widthM, _roomDims?.lengthM, _roomDims?.heightM]);
+  const dimensionsEstablished = roomDimensionsEstablished(_roomDims, dimsChanged);
+
   // ADI seating-priority guidance: "Review Primary seating" opens the existing
   // Seating Layout controls and brings the Primary / Secondary selector into view.
   // Nothing is reclassified here; the designer chooses.
@@ -238,6 +253,8 @@ export default function RoomDesignerControlsPanel({
           seats={seatingPositions}
           projectId={projectId}
           readOnly={isSharedReadOnly(projectId, ecState)}
+          seatingOpen={seatingOpen}
+          dimensionsEstablished={dimensionsEstablished}
         />
 
         {/* Always-mounted background runner for the evaluated 1/2/4-subwoofer

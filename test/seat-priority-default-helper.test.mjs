@@ -8,7 +8,7 @@ import {
   resolveGeneratedSeatPriority, resolveSeatPriority, hasNoPrimarySeat,
 } from "@/components/utils/seatPriorityAuthority";
 import {
-  allSeatsStartSecondary, hasPrimarySeat, shouldOfferSeatPriorityHelper,
+  allSeatsStartSecondary, hasPrimarySeat, shouldOfferSeatPriorityHelper, roomDimensionsEstablished,
 } from "@/components/room/seatPriorityHelper/seatPriorityHelperLogic";
 
 const seat = (id, priority) => ({ id, x: 1, y: 3, z: 1.2, ...(priority ? { priority } : {}) });
@@ -85,6 +85,28 @@ test("seen state is remembered per design and the opt-out cache defaults to off"
   assert.equal(hasSeenSeatPriorityHelper("p2"), false);
   assert.equal(readCachedHelperOptOut(), false);
   delete globalThis.window;
+});
+
+test("room dimensions are established only once they differ from the starting room or were changed", () => {
+  assert.equal(roomDimensionsEstablished({ widthM: 4.5, lengthM: 6, heightM: 2.4 }), false);
+  assert.equal(roomDimensionsEstablished({}), false);
+  assert.equal(roomDimensionsEstablished({ widthM: 5.2, lengthM: 7.1, heightM: 2.6 }), true);
+  assert.equal(roomDimensionsEstablished({ widthM: 4.5, lengthM: 6, heightM: 2.4 }, true), true);
+});
+
+test("the helper is a pop-up timed by the Seating Layout menu, not an inline panel", () => {
+  const helper = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx", "utf8");
+  assert.ok(helper.includes("seatingOpen") && helper.includes("dimensionsEstablished"));
+  assert.ok(helper.includes("createPortal"));
+  const panel = fs.readFileSync("src/components/roomdesigner/RoomDesignerControlsPanel.jsx", "utf8");
+  assert.ok(panel.includes("seatingOpen={seatingOpen}"));
+});
+
+test("the pop-up draws the project's own seats in the existing oval symbol", () => {
+  const helper = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx", "utf8");
+  assert.ok(helper.includes("<SeatPriorityIllustration seats={seats}"));
+  const art = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityIllustration.jsx", "utf8");
+  assert.ok(art.includes("resolveSeatPriority") && art.includes("seat.x") && art.includes("<ellipse"));
 });
 
 test("the helper has no seat-selection UI of its own and the main action reuses the existing controls", () => {
