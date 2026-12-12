@@ -13,6 +13,7 @@ import { registerAssumedLevelHandler } from "@/components/state/assumedLevelStor
 import OptionsPanel from "@/components/roomdesigner/OptionsPanel";
 import RoomDimensionReflowBanner from "@/components/room/RoomDimensionReflowBanner";
 import SeatBoundaryWarning from "@/components/room/SeatBoundaryWarning";
+import SeatPriorityHelper from "@/components/room/seatPriorityHelper/SeatPriorityHelper";
 
 const RoomDimensions = React.lazy(() =>
   import("@/components/room/RoomDimensions").then((m) => ({ default: m.default ?? m.RoomDimensions }))
@@ -232,6 +233,12 @@ export default function RoomDesignerControlsPanel({
 
         <RoomDimensionReflowBanner />
         <SeatBoundaryWarning />
+        <SeatPriorityHelper
+          key={projectId || "no-project"}
+          seats={seatingPositions}
+          projectId={projectId}
+          readOnly={isSharedReadOnly(projectId, ecState)}
+        />
 
         {/* Always-mounted background runner for the evaluated 1/2/4-subwoofer
             recommendations. Owns the single Stage 1/2 evaluation so the

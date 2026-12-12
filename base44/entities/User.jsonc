@@ -223,6 +223,11 @@
       "nullable": true,
       "description": "The user's most recent explicit measurement-unit selection, used as the default for NEW projects only. Set via base44.auth.updateMe on a deliberate selection; never changed by opening or hydrating a project and never rewrites an existing project's own measurement_unit. Null or missing = metres. Presentation only."
     },
+    "hide_seat_priority_helper": {
+      "type": "boolean",
+      "nullable": true,
+      "description": "The user's choice to stop showing the 'Which seats matter most?' helper that appears once when seating is first established in a new design. True = never show; null or missing = show. Set by the user via base44.auth.updateMe. Presentation only: it never changes seat priorities or any engineering."
+    },
     "share_push_notifications": {
       "type": "boolean",
       "nullable": true,
