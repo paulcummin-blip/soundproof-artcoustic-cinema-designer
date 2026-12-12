@@ -12,11 +12,17 @@
 // cost and any commercial factor are never inputs.
 // ---------------------------------------------------------------------------
 
-import { buildEvidenceRows, roundDb } from "./stage1QualificationDisplay";
+import { buildEvidenceRows, formatDeviationDb, roundDb } from "./stage1QualificationDisplay";
 import { presentationStateOf } from "./stage1PresentationState";
 
+// Response quality (how closely a seat follows the target) and consistency (how
+// alike the seats are) are separate measures. A Primary seat at the RSP is 0 dB
+// from it whatever its response looks like, so the quality row sits beside the
+// consistency row rather than being implied by it. Response quality is evidence
+// the preference reads, not a qualification criterion: it has no pass/fail limit.
 export const COMPARISON_METRICS = [
   { id: "rsp", label: "Reference position response", sub: "RSP deviation from target", short: "reference position response" },
+  { id: "primaryResponse", label: "Primary seat response", sub: "Worst Primary seat from target", short: "primary seat response against the target", evidenceOnly: true },
   { id: "primary", label: "Primary seating consistency", sub: "Worst Primary seat vs RSP", short: "primary seating consistency" },
   { id: "secondary", label: "Secondary seating consistency", sub: "Worst Secondary seat vs RSP", short: "secondary seating consistency" },
 ];
@@ -26,7 +32,16 @@ function rawValue(recommendation, id) {
   const ev = recommendation?.evidence;
   if (!ev) return null;
   if (id === "rsp") return ev.p19?.deviationDb;
+  if (id === "primaryResponse") return ev.responseQuality?.primary?.worstDb;
   return ev.p20?.[id]?.worstDb;
+}
+
+// The row for an evidence-only measure: a figure with no criterion to pass or fail.
+function evidenceOnlyRow(recommendation, ready, id) {
+  const value = ready ? rawValue(recommendation, id) : null;
+  return Number.isFinite(value)
+    ? { status: "info", valueText: formatDeviationDb(value), detail: "" }
+    : { status: "unrecorded", valueText: "", detail: "" };
 }
 
 /** Whole-dB (nearest) value shown for a metric; null when unavailable. */
@@ -77,7 +92,9 @@ export function buildComparisonModel(options, seatingPositions = []) {
     ? withEvidence.some((c) => c.rows.find((r) => r.id === "secondary")?.status !== "none")
     : (seatingPositions || []).some((s) => s?.priority === "secondary");
 
-  const metrics = COMPARISON_METRICS.filter((m) => m.id !== "secondary" || hasSecondary).map((metric) => {
+  const shown = (m) => (m.id === "secondary" ? hasSecondary
+    : m.evidenceOnly ? columns.some((c) => c.ready && metricWholeDb(c.rec, m.id) !== null) : true);
+  const metrics = COMPARISON_METRICS.filter(shown).map((metric) => {
     const values = columns.map((c) => (c.ready ? metricWholeDb(c.rec, metric.id) : null));
     const comparable = values.filter((v) => v !== null);
     const best = comparable.length >= 2 ? Math.min(...comparable) : null;
@@ -86,7 +103,7 @@ export function buildComparisonModel(options, seatingPositions = []) {
       // RSP and Primary carry the strongest emphasis; Secondary is supporting.
       emphasis: metric.id === "secondary" ? "supporting" : "primary",
       cells: columns.map((c, i) => {
-        const row = c.rows.find((r) => r.id === metric.id);
+        const row = metric.evidenceOnly ? evidenceOnlyRow(c.rec, c.ready, metric.id) : c.rows.find((r) => r.id === metric.id);
         return {
           columnKey: c.key,
           status: row.status,

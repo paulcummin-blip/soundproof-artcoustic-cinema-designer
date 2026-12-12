@@ -25,6 +25,7 @@ These come from the permanent Sound Proof development instructions and are not r
 | EP-05 | Where extra complexity gives no worthwhile acoustic benefit, prefer the simpler installation, stated as an engineering difference and not a commercial judgement. It never overrides a better qualification state and has no fixed quantity penalty. | ADI-L005 |
 | EP-06 | Highlight broad, commercially significant cancellations. Do not mark narrow theoretical dips. | ADI-L006 |
 | EP-07 | Credibility over perfection: once a result is physically plausible, agrees broadly with REW, fits RP22 intent and can be presented to a client, treat it as resolved. | ADI-L007 |
+| EP-08 | Response quality and seating consistency are different facts. A Primary seat's own response against the target is never inferred from its deviation from the RSP: a seat at the RSP is 0 dB from it whatever its response looks like. ADI credits an additional location for the worst Primary seat's response quality, the worst Primary seat's consistency or the worst Secondary seat's consistency (provisional 2 dB), never for the RSP alone, and never at a Primary deterioration of 1 dB or more. | ADI-L008 |
 
 ## Development requirement
 
