@@ -4,6 +4,7 @@
 // projects with missing/invalid saved dimensions from silently loading
 // generic defaults and producing misleading RP22 calculations.
 
+import fs from 'node:fs';
 import {
   resolveRoomDimsIntegrity,
   roomDimsIntegrityBlocksCalculation,
@@ -163,6 +164,45 @@ test('blocksCalculation returns false for null/undefined integrity', () => {
 
 test('blocksCalculation returns false for valid', () => {
   assert(!roomDimsIntegrityBlocksCalculation({ status: 'valid', missingFields: [] }));
+});
+
+// ── New design running on the standard starting room ──
+test('new design with persisted default dimensions is VALID', () => {
+  const r = resolveRoomDimsIntegrity({
+    id: 'proj-new', room_width: 4.5, room_length: 6.0, room_height: 2.4, room_dimensions_edited: false,
+  });
+  assertEqual(r.status, ROOM_DIMS_INTEGRITY.VALID);
+});
+
+test('unedited design with no stored geometry yet (as merged from a version) is VALID', () => {
+  const r = resolveRoomDimsIntegrity({
+    id: 'proj-new2', roomDims: '{"widthM":0,"lengthM":0,"heightM":0}',
+    room_width: 0, room_length: 0, room_height: 0, room_dimensions_edited: false,
+  });
+  assertEqual(r.status, ROOM_DIMS_INTEGRITY.VALID);
+  assert(!roomDimsIntegrityBlocksCalculation(r));
+});
+
+test('genuine missing geometry still warns: edited design, partial, or unset flag', () => {
+  const none = { room_width: null, room_length: null, room_height: null };
+  assertEqual(resolveRoomDimsIntegrity({ id: 'a', ...none, room_dimensions_edited: true }).status, ROOM_DIMS_INTEGRITY.MISSING);
+  assertEqual(resolveRoomDimsIntegrity({ id: 'b', ...none }).status, ROOM_DIMS_INTEGRITY.MISSING);
+  assertEqual(
+    resolveRoomDimsIntegrity({ id: 'c', room_width: 4.5, room_length: 6, room_height: null, room_dimensions_edited: false }).status,
+    ROOM_DIMS_INTEGRITY.MISSING,
+  );
+  assertEqual(
+    resolveRoomDimsIntegrity({ id: 'd', room_width: 4.5, room_length: 6, room_height: -1, room_dimensions_edited: false }).status,
+    ROOM_DIMS_INTEGRITY.INVALID,
+  );
+});
+
+test('creation persists the standard room unless real dimensions are supplied', () => {
+  const src = fs.readFileSync(new URL('../base44/functions/createProfessionalProject/entry.ts', import.meta.url), 'utf8');
+  assert(src.includes('positiveOr(body.room_width, 4.5)'));
+  assert(src.includes('positiveOr(body.room_length, 6.0)'));
+  assert(src.includes('positiveOr(body.room_height, 2.4)'));
+  assert(src.includes('room_dimensions_edited: !!suppliedDims'));
 });
 
 // ── Report ──

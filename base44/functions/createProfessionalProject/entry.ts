@@ -147,6 +147,10 @@ export default async function(req) {
     }
     const projectName = (body.name && String(body.name).trim()) || 'Untitled Professional Project';
 
+    const positiveOr = (value: unknown, fallback: number) => {
+      const n = Number(value);
+      return value != null && Number.isFinite(n) && n > 0 ? n : fallback;
+    };
     const suppliedDims = (body.room_length != null && Number.isFinite(Number(body.room_length)))
       || (body.room_width != null && Number.isFinite(Number(body.room_width)))
       || (body.room_height != null && Number.isFinite(Number(body.room_height)));
@@ -163,9 +167,14 @@ export default async function(req) {
       project_reference: body.project_reference || '',
       project_status: body.project_status || 'Prospective',
       created_by_name: creatorName,
-      room_length: body.room_length ?? null,
-      room_width: body.room_width ?? null,
-      room_height: body.room_height ?? null,
+      // A new design starts with real, persisted room geometry. Supplied values
+      // win; otherwise the standard starting room (4.5 x 6.0 x 2.4 m, the same
+      // starting room the Room Designer uses) is stored as actual dimensions.
+      // room_dimensions_edited below still records that the dealer has not
+      // supplied them, so the incomplete-project cleanup rule is unchanged.
+      room_length: positiveOr(body.room_length, 6.0),
+      room_width: positiveOr(body.room_width, 4.5),
+      room_height: positiveOr(body.room_height, 2.4),
       dolby_config: body.dolby_config || null,
       target_spl: body.target_spl ?? null,
       amplifier_power: body.amplifier_power ?? null,

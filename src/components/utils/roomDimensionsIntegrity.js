@@ -89,6 +89,17 @@ export function resolveRoomDimsIntegrity(storedProject) {
 
   const { width, length, height } = extractStoredDimensions(storedProject);
 
+  // A design the dealer has not yet given its own dimensions
+  // (room_dimensions_edited explicitly false) that holds no stored geometry yet
+  // is running on the standard starting room, which is valid geometry and is
+  // what every calculation uses. Only an unset flag, or any partly stored,
+  // negative or non-numeric value, is still treated as genuinely missing.
+  const isAbsent = (v) => v == null || v === '' || Number(v) === 0;
+  if (storedProject.room_dimensions_edited === false
+    && isAbsent(width) && isAbsent(length) && isAbsent(height)) {
+    return { status: ROOM_DIMS_INTEGRITY.VALID, missingFields: [] };
+  }
+
   const missingFields = [];
   let hasInvalid = false;
 
