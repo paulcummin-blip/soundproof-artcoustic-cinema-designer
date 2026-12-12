@@ -107,6 +107,21 @@
       "methodology": [],
       "regression": [],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L008",
+      "title": "Primary seat response quality is not Primary seat consistency relative to the RSP",
+      "status": "accepted_correction",
+      "category": "recommendation",
+      "lesson": "Three different things are measured and must never be conflated: (1) Primary seat RESPONSE QUALITY, how closely the worst Primary seat's own response follows the target; (2) Primary seat CONSISTENCY, how far the worst Primary seat differs from the RSP (P20); (3) Secondary seating consistency. A Primary seat that coincides with the RSP is 0 dB from it whatever its response looks like, so zero deviation from the RSP does not establish good acoustic response. FIRST REFERENCE CASE (single room, not a universal rule): in 'test 12/12' (4.5 x 6 x 2.4 m, one Primary seat at the RSP, two Secondary seats; Stage 1 fingerprint stage1:v1:99482e238357fd85) the worst Primary seat deviated from the RSP by 0.03 dB with one, two and four sources, yet its own response against the target was +/-4.59 dB (one source), +/-2.02 dB (two) and +/-1.83 dB (four). The simpler-layout preference read only consistency and the RSP-only exclusion, so it recommended one subwoofer and said two and four offered no significant improvement, although the second location improved the Primary seat's response by 2.6 dB (RP22 P19 Level 2 to Level 4). Correction (adi-simpler-layout-3): each seat's own response against the target is computed with the canonical P19 evaluator after the same shared correction, and an additional location may now earn its place through the worst Primary seat's response quality, the worst Primary seat's consistency or the worst Secondary seat's consistency, at the retained provisional 2 dB. An improvement may not be bought with a Primary deterioration of 1 dB or more on another Primary measure. The RSP is still not an independent placement objective. The extra evidence is read only by the preference and the comparison table: no tier, rank, qualification verdict, threshold or RP22 grade changes. A discovery saved before this evidence existed is compared on the measures it carries and is never estimated; it gains the measure when its layout search next runs. Result for the reference case: two subwoofers are recommended (the second earns its place at 2.6 dB), four add 0.2 dB and do not.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/stage1-primary-response/compare.mjs" },
+        { "type": "doc", "ref": "src/components/room/bass/bda/stage1SimplerLayoutPreference.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-005"],
+      "regression": ["test/stage1-primary-response-quality.test.mjs", "test/stage1-simpler-layout-preference.test.mjs"],
+      "outstanding": null
     }
   ]
 }

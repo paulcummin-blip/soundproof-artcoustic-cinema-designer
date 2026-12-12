@@ -26,6 +26,7 @@ import { finalistKey, verifiedFinalist } from "../stage1/stage1FinalistEvidence"
 import { getFamilyDisplayMetadata } from "../stage1/stage1FamilyRegistry";
 import { buildRecommendationVerdict, markAcousticRanking } from "./stage1RecommendationVerdict";
 import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualification";
+import { finalistMethodCurrent } from "../stage1/stage1EvidenceMethod";
 
 const QUANTITY_BUCKETS = [
   { quantity: 1, key: "one_sub_result" },
@@ -153,7 +154,10 @@ function buildStage1Option(finalist, quantity, placementKind, fingerprint, conte
   if (!finalist) return null;
   const key = finalistKey(finalist, quantity, fingerprint);
   if (!key || !context?.roomDims) return null;
-  const ready = verifiedFinalist(finalist, quantity, fingerprint, context.seatingPositions);
+  // Evidence from an earlier assessment method is refreshed through the same
+  // recovery as a missing response: the design and its other evidence are untouched.
+  const ready = verifiedFinalist(finalist, quantity, fingerprint, context.seatingPositions)
+    && (!result || finalistMethodCurrent(finalist));
   const coordinates = buildCoordinates(finalist, context.roomDims);
   if (coordinates.length === 0) return null;
   if (coordinates.some((c) => !Number.isFinite(c.x) || !Number.isFinite(c.y))) return null;

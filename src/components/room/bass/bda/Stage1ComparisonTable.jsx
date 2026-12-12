@@ -29,7 +29,7 @@ const STATE_TEXT = {
 
 function MetricCell({ cell, supporting }) {
   const failed = cell.status === "fail";
-  const unavailable = cell.status === "unable" || cell.status === "none";
+  const unavailable = cell.status === "unable" || cell.status === "none" || cell.status === "unrecorded";
   const failTone = supporting ? QUIET_AMBER : AMBER;
   const tone = failed ? failTone : cell.strongest ? GREEN : supporting ? QUIET : NEUTRAL;
   const weight = supporting
@@ -40,7 +40,7 @@ function MetricCell({ cell, supporting }) {
       data-comparison-state={cell.status} data-comparison-strongest={cell.strongest ? "true" : undefined}>
       {unavailable ? (
         <span className={`text-[12px] ${cell.status === "unable" ? AMBER : "text-[#8A7B6A]"}`}>
-          {cell.status === "none" ? "No secondary seats" : UNABLE_TEXT}
+          {cell.status === "none" ? "No secondary seats" : cell.status === "unrecorded" ? "Not in saved evidence" : UNABLE_TEXT}
         </span>
       ) : (
         <span className={`${supporting ? "text-[15px]" : "text-[22px]"} leading-none ${tone} ${weight}`}

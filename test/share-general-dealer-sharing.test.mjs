@@ -380,4 +380,3 @@ console.log('Historical viewing consent, owner-held migration, authoritative gra
   assert.deepEqual(v, before);
   console.log('Null reference, concurrent selection, exclusion, release and reopen passed.');
 }
-

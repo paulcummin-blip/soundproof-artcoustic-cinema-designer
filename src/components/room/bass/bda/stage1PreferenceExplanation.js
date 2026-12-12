@@ -24,16 +24,20 @@ export function subsList(quantities) {
   return `${joined} ${quantities.length === 1 && quantities[0] === 1 ? "subwoofer" : "subwoofers"}`;
 }
 
+// What an additional location gave, in the dealer's words. Response quality (how
+// closely a Primary seat follows the target) and consistency (how alike the seats
+// are) are different benefits and are described differently.
 const BENEFIT = {
-  primary: "more consistent bass across the Primary seating",
-  secondary: "more consistent bass across the Secondary seating",
+  primaryResponse: "a noticeably closer match to the target bass response at the Primary seating",
+  primary: "noticeably more consistent bass across the Primary seating",
+  secondary: "noticeably more consistent bass across the Secondary seating",
 };
 
 /** @returns {string[]} natural-language sentences; empty when there is no preference */
 export function preferenceLines(pref) {
   if (!pref) return [];
   const lines = pref.earned.map((e) =>
-    `${cap(subs(e.to))} give noticeably ${BENEFIT[e.metricId] || "more consistent bass"} than ${subs(e.from)}.`);
+    `${cap(subs(e.to))} give ${BENEFIT[e.metricId] || BENEFIT.primary} than ${subs(e.from)}.`);
   const traded = pref.notEarned.filter((n) => n.reason === "primary_deterioration");
   const plain = pref.notEarned.filter((n) => n.reason !== "primary_deterioration");
   if (plain.length) {
@@ -41,7 +45,8 @@ export function preferenceLines(pref) {
     lines.push(`${cap(subsList(plain.map((n) => n.quantity)))} offer no significant acoustic improvement${where}.`);
   }
   if (traded.length) {
-    lines.push(`${cap(subsList(traded.map((n) => n.quantity)))} improve the Secondary seating only at the expense of the Primary seating, so ADI does not prefer them.`);
+    const secondaryOnly = traded.every((n) => n.metricId === "secondary");
+    lines.push(`${cap(subsList(traded.map((n) => n.quantity)))} improve ${secondaryOnly ? "the Secondary seating" : "some Primary seating measures"} only at the expense of ${secondaryOnly ? "the Primary seating" : "others"}, so ADI does not prefer them.`);
   }
   return lines;
 }
@@ -53,7 +58,7 @@ const arrangement = (q) => `${q}-sub`;
 export function preferenceDetailLines(pref) {
   if (!pref) return [];
   const lines = [
-    `Number of locations (provisional Artcoustic preference, not an RP22 requirement): an additional location is preferred only when it improves the worst Primary seat or the worst Secondary seat by at least ${pref.thresholdDb} dB. An improvement to the RSP alone does not justify an additional location, and a Secondary improvement does not justify a Primary deterioration of ${pref.primaryDeteriorationLimitDb} dB or more.`,
+    `Number of locations (provisional Artcoustic preference, not an RP22 requirement): an additional location is preferred only when it improves the worst Primary seat's response against the target, the worst Primary seat's consistency with the RSP, or the worst Secondary seat's consistency by at least ${pref.thresholdDb} dB. An improvement that appears only at the RSP, where no Primary seat sits, does not justify an additional location, and no improvement justifies a Primary deterioration of ${pref.primaryDeteriorationLimitDb} dB or more.`,
   ];
   for (const e of pref.earned) {
     lines.push(`The ${arrangement(e.to)} arrangement improves ${e.metric} by ${db(e.improvementDb)} dB over the ${arrangement(e.from)} arrangement, a meaningful improvement.`);
