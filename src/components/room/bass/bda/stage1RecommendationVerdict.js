@@ -29,7 +29,7 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
   // The values that decided the verdict, for display. Only ever the finalist's
   // own keyed qualification, and only when it completed assessment.
   const evidence = valid && q.status !== QUALIFICATION_STATUS.UNABLE
-    ? { p19: q.p19, p20: q.p20, failures: q.failures || [], limit: q.p20Limit?.provisionalDb ?? null }
+    ? { p19: q.p19, p20: q.p20, failures: q.failures || [], limit: q.p20Limit?.provisionalDb ?? null, seatResults: q.seatResults || null }
     : null;
   base.evidence = evidence;
 

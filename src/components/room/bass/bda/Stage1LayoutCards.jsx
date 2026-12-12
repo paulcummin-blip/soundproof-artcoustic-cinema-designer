@@ -41,6 +41,9 @@ import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
 import PrimarySeatingAdvisory from "./PrimarySeatingAdvisory";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
+import Stage1SchematicSeats from "./Stage1SchematicSeats";
+import Stage1SeatLegend from "./Stage1SeatLegend";
+import { buildSeatAssessment, anySeatAssessed } from "./stage1SeatAssessment";
 
 // The screening-context rows now live in the shared detailed analysis; the
 // depression formatter stays importable from here.
@@ -95,6 +98,7 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition }
   const length = Number(roomDims?.lengthM) || 1;
   const radius = Math.max(0.04, Math.min(width, length) * 0.04);
   const pad = radius * 1.5;
+  const seatAssessment = useMemo(() => buildSeatAssessment(option), [option]);
   return (
     <svg preserveAspectRatio="xMidYMid meet" viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${length + 2 * pad}`} className="h-44 w-full rounded border border-[#EFEDE8] bg-[#FAF9F7]"
       role="img" aria-label={`Schematic: ${option?.quantity || 0} subwoofers`}>
@@ -104,10 +108,7 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition }
         strokeWidth={Math.max(0.03, radius * 0.3)} />
       <line x1={0} y1={length} x2={width} y2={length} stroke="#1B1A1A"
         strokeWidth={Math.max(0.03, radius * 0.3)} />
-      {(seatingPositions || []).filter(s => Number.isFinite(s?.x) && Number.isFinite(s?.y)).map((seat, i) => (
-        <rect key={seat.id || i} x={seat.x-radius*0.7} y={seat.y-radius*0.7}
-          width={radius*1.4} height={radius*1.4} rx={radius*0.3} fill="#998C79"><title>Seat {i + 1}</title></rect>
-      ))}
+      <Stage1SchematicSeats seats={seatingPositions} assessment={seatAssessment} />
       {Number.isFinite(rspPosition?.x) && Number.isFinite(rspPosition?.y) && (
         <circle cx={rspPosition.x} cy={rspPosition.y} r={radius*1.3} fill="none" stroke="#346684"
           strokeWidth={radius*0.32}><title>Reference seating position (RSP)</title></circle>
@@ -448,6 +449,7 @@ export default function Stage1LayoutCards({
           );
         })}
       </div>
+      {!discovering && anySeatAssessed(orderedOptions) && <Stage1SeatLegend />}
       {!discovering && orderedOptions.every((o) => !o) && !waiting && (
         <p className="text-[11px] text-[#625143]">No wall arrangements discovered for this room. Manual placement remains available.</p>
       )}

@@ -203,6 +203,15 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
   }
   const primarySummary = groupSummary(primary);
   const secondarySummary = groupSummary(secondary);
+  // Each seat's own full-precision P20 deviation from the RSP, the values the
+  // group summaries above are the worst of. Read-only evidence for the
+  // per-seat presentation; qualification never reads it.
+  const seatResults = p20.perSeatResults.map((result) => ({
+    seatId: String(result.seatId),
+    priority: (priorityById.get(String(result.seatId)) || PRIMARY) === PRIMARY ? "primary" : "secondary",
+    deviationDb: result.variationDbRaw,
+    hz: result.worstFrequencyHz,
+  }));
 
   const failures = [];
   const p19Level = Number(p19.level);
@@ -260,6 +269,7 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
     p19: { deviationDb: p19.maxAbsDeviationDb, hz: p19.worstFrequencyHz, level: p19Level },
     p20: { primary: primarySummary, secondary: secondarySummary },
     p20Limit: { provisionalDb: PROVISIONAL_P20_LIMIT_DB },
+    seatResults,
     curves,
     failures,
     unableReason: null,
