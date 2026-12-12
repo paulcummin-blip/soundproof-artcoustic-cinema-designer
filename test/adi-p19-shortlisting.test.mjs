@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  rspResponseProfile,
   rspResponseQualityDb,
   primaryWorstP20,
   qualityRank,
@@ -149,5 +150,74 @@ describe("search wiring keeps the canonical pipeline and safety gate", () => {
   it("uses the quality track for seeds and a joint-search parent", () => {
     expect(search).toMatch(/qualitySeed/);
     expect(search).toMatch(/withQualityParent\(/);
+  });
+  it("measures peaks, cancellations and the installed crossover region", () => {
+    expect(search).toMatch(/rspResponseProfile\(/);
+    expect(search).toMatch(/dip:profile\.dipDb/);
+    expect(search).toMatch(/region:profile\.regionDb/);
+  });
+});
+
+// Cancellations: a dip at the crossover (for example a delay or polarity
+// mismatch between the loudspeakers and subwoofers) is as much a response
+// problem as a peak, and EQ should not be asked to boost into it.
+describe("cancellations and the crossover region", () => {
+  const dipped = curve({ peakDb: -9, peakHz: 100 });
+  const smooth = curve({ peakDb: 0 });
+
+  it("separates a cancellation from a peak", () => {
+    const dip = rspResponseProfile(dipped, ...band, 100);
+    const peak = rspResponseProfile(curve({ peakDb: 7 }), ...band, 100);
+    expect(dip.dipDb).toBeGreaterThan(3);
+    expect(dip.peakDb).toBeLessThan(1);
+    expect(peak.peakDb).toBeGreaterThan(3);
+    expect(peak.dipDb).toBeLessThan(1);
+    expect(dip.qualityDb).toBeGreaterThan(rspResponseProfile(smooth, ...band, 100).qualityDb + 2.5);
+  });
+
+  it("sees a crossover-region fault but not the same fault far below the crossover", () => {
+    const atCrossover = rspResponseProfile(dipped, ...band, 100);
+    const farBelow = rspResponseProfile(curve({ peakDb: -9, peakHz: 30 }), ...band, 100);
+    expect(atCrossover.regionDb).toBeGreaterThan(3);
+    expect(farBelow.regionDb).toBeLessThan(1);
+  });
+
+  const priorityMap = priority;
+  const baseline = rec({ score: 4, quality: 7, perSeat: seats(3.0, 3.2, 4.0) });
+  const withShape = (r, shape) => ({ ...r, ...shape, qualityRank: qualityRank({ quality: r.quality, ...shape, primaryWorst: 3.2 }) });
+  const base = withShape(baseline, { dip: 7, region: 7 });
+
+  it("retains a candidate that fills the crossover cancellation even when P20 does not improve", () => {
+    const fixed = withShape(rec({ score: 4.6, quality: 1.5, perSeat: seats(3.0, 3.2, 4.0) }), { dip: 1.5, region: 1.5 });
+    const consistency = Array.from({ length: 10 }, (_, i) => rec({ score: 3 + i * 0.05, quality: 7, perSeat: seats(2.8, 3.0, 3.8) }));
+    const { finalists } = buildFinalistSet({
+      all: [base, fixed, ...consistency], slopePairs: [[24, 24]], baselineRecord: base, priorityMap,
+    });
+    expect(finalists.some((c) => c.key === fixed.key)).toBe(true);
+  });
+
+  it("keeps a cancellation-led candidate when peak-led candidates would fill the quality slots", () => {
+    const peaks = Array.from({ length: 4 }, (_, i) => withShape(
+      rec({ score: 6 + i, quality: 2 + i * 0.1, perSeat: seats(3.0, 3.2, 4.0) }), { dip: 7, region: 7 }));
+    const cancel = withShape(rec({ score: 9, quality: 6, perSeat: seats(3.0, 3.2, 4.0) }), { dip: 2, region: 6.5 });
+    const picks = selectQualityShortlist([...peaks, cancel], { ...base, dip: 7, region: 7, quality: 7 }, priorityMap);
+    expect(picks.length).toBe(3);
+    expect(picks.some((c) => c.key === cancel.key)).toBe(true);
+  });
+
+  it("rejects fixing a peak by deepening a cancellation", () => {
+    const trade = withShape(rec({ score: 4, quality: 3, perSeat: seats(3.0, 3.2, 4.0) }), { dip: 7.6, region: 3 });
+    expect(selectQualityShortlist([trade], base, priorityMap)).toEqual([]);
+  });
+
+  it("prefers the shallower cancellation when worst-case quality is equal, so EQ boost is not relied on", () => {
+    const deep = withShape(rec({ score: 4, quality: 3, perSeat: seats(3.0, 3.2, 4.0) }), { dip: 3, region: 3 });
+    const shallow = withShape(rec({ score: 4, quality: 3, perSeat: seats(3.0, 3.2, 4.0) }), { dip: 1, region: 1 });
+    expect(selectQualityShortlist([deep, shallow], base, priorityMap, 1)).toEqual([shallow]);
+  });
+
+  it("still protects every Primary seat when a cancellation is filled", () => {
+    const harms = withShape(rec({ score: 4, quality: 2, perSeat: seats(3.7, 3.2, 4.0) }), { dip: 1, region: 1 });
+    expect(selectQualityShortlist([harms], base, priorityMap)).toEqual([]);
   });
 });

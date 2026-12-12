@@ -76,7 +76,8 @@ test("the principles and the practical modelling limits are in the register and 
   assert.equal(byId["ADI-L010"]?.status, "confirmed_finding");
   assert.ok(byId["ADI-L010"].outstanding);
   assert.equal(byId["ADI-L011"]?.status, "principle");
-  for (const id of ["EP-09", "EP-10", "ADI-L009", "ADI-L010", "ADI-L011"]) {
+  assert.equal(byId["ADI-L013"]?.status, "accepted_correction");
+  for (const id of ["EP-09", "EP-10", "EP-11", "ADI-L009", "ADI-L010", "ADI-L011", "ADI-L013"]) {
     assert.ok(principles.includes(id), `${id} missing from principles`);
   }
 });

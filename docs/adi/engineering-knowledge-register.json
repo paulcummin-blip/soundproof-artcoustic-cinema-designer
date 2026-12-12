@@ -172,6 +172,22 @@
       "outstanding": null
     },
     {
+      "id": "ADI-L013",
+      "title": "Crossover shortlisting considers peaks and cancellations, summation before EQ",
+      "status": "accepted_correction",
+      "category": "optimisation",
+      "lesson": "The response-quality track of ADI-L012 measured peaks only in effect. It now measures the smoothed combined RSP response for both broad peaks and cancellations, plus the deviation inside the crossover region (0.6 to 1.7 times the installed crossover), against the house-curve shape with level removed. A candidate is retained when it materially (0.25 dB) lowers the worst-case deviation, the deepest cancellation or the crossover-region deviation, without deepening a cancellation or breaking a seat protection (Primary 0.5 dB, Secondary 2 dB). Ranking weights cancellation depth and crossover-region deviation extra, so constructive summation through delay, phase, polarity, crossover frequency and slopes is preferred to relying on EQ, which cannot fill a deep cancellation without boosting into it. At least one cancellation-led candidate is kept among the (at most three) quality finalists. The measure is promotion evidence only and is never shown or graded. Every finalist still runs the canonical confirmation: the parametric EQ pool with its boost allowance and EQ safety limits, P19, P20, headroom, physical validation and the Primary-seat protections. Validated on synthetic peak and cancellation cases; not yet measured on a captured real room.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js" },
+        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
+        { "type": "doc", "ref": "test/adi-p19-shortlisting.test.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-007"],
+      "regression": ["test/adi-p19-shortlisting.test.mjs", "test/adi-automatic-optimisation-principle.test.mjs"],
+      "outstanding": null
+    },
+    {
       "id": "ADI-L011",
       "title": "Practical prediction: useful and plausible, not a replica of the installation",
       "status": "principle",

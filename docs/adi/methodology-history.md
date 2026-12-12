@@ -16,6 +16,16 @@ To add an entry: give it the next `M-nnn` id, link it from the register lesson(s
 - **Regression:** `test/stage1-primary-response-quality.test.mjs`, `test/stage1-simpler-layout-preference.test.mjs`
 - **Not changed:** RP22 grading, thresholds, qualification criteria, ranking, the acoustic engine, Stage 2.
 
+## M-007 · Crossover shortlisting covers peaks, cancellations and the crossover region
+
+- **Accepted:** 2026-12-12 (joint crossover search `joint-crossover-v1`; no placement, qualification, ranking or RP22 input changed, so no cache version moves)
+- **Lessons:** ADI-L013 (extends ADI-L012; principles EP-09, EP-10, EP-11)
+- **Change:** The response-quality screening of M-006 now separates the smoothed combined RSP response into its worst peak, its deepest cancellation and its worst deviation inside the crossover region (0.6 to 1.7 times the installed crossover, measured around the installed crossover so candidates compare like for like). A candidate is retained on a material (0.25 dB) gain in any of the three, provided no cancellation deepens by more than 0.25 dB and every seat protection holds (Primary 0.5 dB, Secondary 2 dB). Ranking adds a quarter-weight on cancellation depth and on crossover-region deviation, so acoustic summation (delay, phase, polarity, crossover frequency and slopes) ranks ahead of options that would need EQ to boost into a cancellation. One cancellation-led candidate is always kept among the at most three quality finalists. Parent selection and per-setting seeding use the same rule.
+- **Unchanged:** every finalist still runs the full canonical confirmation (parametric EQ pool with its boost allowance and safety limits, P18, P19, P20), the acceptance gate (0.25 dB P19 or P20 improvement, 0.1 dB P19 regression limit), P14 headroom, physical validation, per-seat protections, the loudspeaker minimum crossover and the 12/24 dB/oct slopes. RP22 definitions and grading are unchanged. No new user control or explanation: worthwhile results join the existing ADI package.
+- **Rationale:** a crossover cancellation is as much a response problem as a peak, and constructive summation is more robust than EQ (EP-09, EP-10, EP-11).
+- **Evidence:** synthetic 100 Hz peak and cancellation cases in `test/adi-p19-shortlisting.test.mjs` (profile separation, crossover-region sensitivity, retention among ten better-consistency candidates, reserved cancellation slot, rejection of a peak fixed by deepening a cancellation, shallower-cancellation preference, Primary protection). Not yet measured on a captured real room.
+- **Regression:** `test/adi-p19-shortlisting.test.mjs`, `test/adi-automatic-optimisation-principle.test.mjs`
+
 ## M-006 · Response-quality track in crossover shortlisting (P19-led candidates)
 
 - **Accepted:** 2026-12-12 (joint crossover search `joint-crossover-v1`; no placement, qualification, ranking or RP22 input changed, so no cache version moves)
