@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isMasterAdmin } from "@/lib/accountAccess";
 import { shouldShowDataWarning, shouldShowOpenBackWarning } from "@/components/spl/ComparisonWarnings";
 import SpeakerInfo from "@/components/spl/SpeakerInfo";
+import SpeakerNameCell from "@/components/spl/SpeakerNameCell";
 import ComparisonDataStatusSection from "@/components/spl/ComparisonDataStatusSection";
 import SelectedSpeakerExplanation from "@/components/spl/SelectedSpeakerExplanation";
 import DataQualityGuide from "@/components/spl/DataQualityGuide";
@@ -40,7 +41,7 @@ const BRAND = {
   accent: "#C1B6AD",
 };
 
-const ROW_GRID = "minmax(200px, 260px) 48px 140px 110px 110px 72px";
+const ROW_GRID = "minmax(240px, 340px) 24px 130px 120px 120px 72px";
 
 function DataNote({ record }) {
   if (!record) return null;
@@ -94,18 +95,17 @@ function Rp22Pill({ parameter, level, subLabel = null }) {
   return (
     <div
       style={{
-        minWidth: 86,
-        padding: "7px 12px",
+        minWidth: 96,
+        padding: "8px 12px",
         borderRadius: 8,
         border: `1px solid ${colors?.border || BRAND.border}`,
         background: colors?.bg || BRAND.soft,
         color: colors?.text || BRAND.text,
-        fontSize: 13,
-        fontWeight: 700,
         textAlign: "center",
       }}
     >
-      {parameter} · {normalized || "—"}
+      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.06em", lineHeight: 1.1, opacity: 0.8 }}>{parameter}</div>
+      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15 }}>{normalized || "—"}</div>
       {subLabel && (
         <div style={{ fontSize: 9, fontWeight: 600, marginTop: 3, opacity: 0.85 }}>{subLabel}</div>
       )}
@@ -204,7 +204,7 @@ function artcousticInfoRows(speaker, price, result = null) {
   ];
 }
 
-function SpeakerRow({ eyebrow, name, price, result, accent = false, note = null, dataNoteRecord = null, onRemove = null, infoRows = null, sourceUrl = null, datasheetUrl = null }) {
+function SpeakerRow({ eyebrow, manufacturer, model, price, result, accent = false, note = null, dataNoteRecord = null, onRemove = null, infoRows = null, sourceUrl = null, datasheetUrl = null }) {
   const showDataNote = dataNoteRecord && (shouldShowDataWarning(dataNoteRecord) || shouldShowOpenBackWarning(dataNoteRecord));
   return (
     <div
@@ -214,19 +214,18 @@ function SpeakerRow({ eyebrow, name, price, result, accent = false, note = null,
         gridTemplateRows: showDataNote ? "auto auto" : "auto",
         gap: "8px 12px",
         alignItems: "center",
-        padding: "14px 16px",
+        padding: "18px 16px",
         border: `1px solid ${accent ? BRAND.accent : BRAND.border}`,
         background: accent ? "#FCFBFA" : BRAND.panel,
         borderRadius: 12,
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: BRAND.hint, marginBottom: 2 }}>{eyebrow}</div>
-        <div style={{ fontSize: 16, fontWeight: 700, color: BRAND.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
+        <SpeakerNameCell eyebrow={eyebrow} manufacturer={manufacturer} model={model} color={BRAND.text} mutedColor={BRAND.hint} />
         {note && <div style={{ marginTop: 3, fontSize: 12, color: BRAND.subtext }}>{note}</div>}
       </div>
       <div />
-      <div style={{ fontSize: 14, fontWeight: 600, color: BRAND.text, textAlign: "right" }}>{formatPrice(price)}</div>
+      <div style={{ fontSize: 20, fontWeight: 600, color: BRAND.text, textAlign: "right" }}>{formatPrice(price)}</div>
       <Rp22Pill parameter="P12" level={result?.grades?.p12} />
       <Rp22Pill parameter="P13" level={result?.grades?.p13} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
@@ -577,12 +576,14 @@ export default function SPLCalculatorPage() {
           </div>
 
           <div style={{ marginBottom: 8 }}>
-            <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gridTemplateRows: artShowDataNote ? "auto auto" : "auto", gap: "8px 12px", alignItems: "center", padding: "14px 16px", border: `1px solid ${BRAND.border}`, borderRadius: 12, background: BRAND.panel }}>
-              <select value={art?.id || ""} onChange={(e) => setArtId(e.target.value)} style={{ border: `1px solid ${BRAND.border}`, borderRadius: 10, padding: "10px 12px", background: "#FFF", fontWeight: 700, color: BRAND.text }}>
-                {artcousticVisible.map((s) => <option key={s.id} value={s.id}>Artcoustic · {s.model}</option>)}
-              </select>
+            <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gridTemplateRows: artShowDataNote ? "auto auto" : "auto", gap: "8px 12px", alignItems: "center", padding: "18px 16px", border: `1px solid ${BRAND.border}`, borderRadius: 12, background: BRAND.panel }}>
+              <SpeakerNameCell manufacturer="Artcoustic" model={art?.model || ""} placeholder="Choose speaker" color={BRAND.text} mutedColor={BRAND.hint}>
+                <select value={art?.id || ""} onChange={(e) => setArtId(e.target.value)} aria-label="Artcoustic speaker">
+                  {artcousticVisible.map((s) => <option key={s.id} value={s.id}>Artcoustic · {s.model}</option>)}
+                </select>
+              </SpeakerNameCell>
               <div />
-              <div style={{ fontWeight: 600, textAlign: "right" }}>{formatPrice(artPrice(art))}</div>
+              <div style={{ fontSize: 20, fontWeight: 600, textAlign: "right" }}>{formatPrice(artPrice(art))}</div>
               <Rp22Pill parameter="P12" level={artResult?.grades?.p12} />
               <Rp22Pill parameter="P13" level={artResult?.grades?.p13} />
               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
@@ -596,7 +597,8 @@ export default function SPLCalculatorPage() {
             <div style={{ marginBottom: 8 }}>
               <SpeakerRow
                 eyebrow="Suggested Artcoustic equivalent"
-                name={`Artcoustic · ${suggestedArt.speaker.model}`}
+                manufacturer="Artcoustic"
+                model={suggestedArt.speaker.model}
                 price={suggestedArt.price}
                 result={suggestedArt.result}
                 accent
@@ -628,15 +630,15 @@ export default function SPLCalculatorPage() {
                 const compShowDataNote = record && shouldShowOpenBackWarning(record);
                 return (
                   <div key={`${id}-${index}`} style={{ border: `1px solid ${BRAND.border}`, borderRadius: 12, overflow: "hidden", background: BRAND.panel }}>
-                    <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gridTemplateRows: compShowDataNote ? "auto auto" : "auto", gap: "8px 12px", alignItems: "center", padding: "14px 16px" }}>
-                      <div style={{ minWidth: 0 }}>
-                        <select value={id} onChange={(e) => updateSelectedCompetitor(index, e.target.value)} style={{ width: "100%", border: 0, background: "transparent", fontSize: 15, fontWeight: 700, color: id ? BRAND.text : BRAND.subtext, minWidth: 0 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gridTemplateRows: compShowDataNote ? "auto auto" : "auto", gap: "8px 12px", alignItems: "center", padding: "18px 16px" }}>
+                      <SpeakerNameCell manufacturer={candidate?.manufacturer || ""} model={candidate?.model || ""} color={BRAND.text} mutedColor={BRAND.hint}>
+                        <select value={id} onChange={(e) => updateSelectedCompetitor(index, e.target.value)} aria-label="Alternative speaker">
                           <option value="">Choose alternative speaker</option>
                           {competitorRows.map((c) => <option key={c.id} value={c.id}>{c.optionLabel}</option>)}
                         </select>
-                      </div>
+                      </SpeakerNameCell>
                       <div />
-                      <div style={{ fontWeight: 600, textAlign: "right" }}>{record ? formatPrice(numeric(record?.retail_price_inc_vat)) : "—"}</div>
+                      <div style={{ fontSize: 20, fontWeight: 600, textAlign: "right" }}>{record ? formatPrice(numeric(record?.retail_price_inc_vat)) : "—"}</div>
                       <Rp22Pill parameter="P12" level={item?.result?.grades?.p12} subLabel={candidate?.pillLabel} />
                       <Rp22Pill parameter="P13" level={item?.result?.grades?.p13} subLabel={candidate?.pillLabel} />
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
