@@ -15,6 +15,6 @@ export function stage1InfoTooltipText() {
     "Graphs show predicted relative room response for the occupied seating, not product-specific SPL.",
     `Seat markers are a provisional Stage 1 assessment (${QUALIFICATION_BAND_START_HZ}–${QUALIFICATION_BAND_END_HZ} Hz, model-independent). A bold outline marks a Primary seat.`,
     `Good consistency: the seat stays within ±${PROVISIONAL_P20_LIMIT_DB} dB of the RSP after a shared correction. This seat limit is an Artcoustic provisional criterion, not an RP22 grade. The RSP itself must stay within RP22 P19 Level 1 (±${p19LimitWholeDb()} dB) of the target.`,
-    "Needs improvement: the seat is outside that limit. Deviations are shown to the nearest whole dB, but qualification uses unrounded values.",
+    "Could be improved: the seat is outside that limit. Deviations are shown to the nearest whole dB, but the assessment (Artcoustic provisional qualification) uses unrounded values.",
   ].join("\n\n");
 }

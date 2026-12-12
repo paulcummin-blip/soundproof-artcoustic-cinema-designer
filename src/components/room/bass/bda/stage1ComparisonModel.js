@@ -60,7 +60,7 @@ function stateOf(option) {
 // distinct: the RP22 P19 figure is graded on whole dB rounded DOWN, so a value
 // that displays above the shown limit can still meet Level 1.
 function noteFor(row, recommendation) {
-  if (row.status === "fail") return row.detail ? "Marginally exceeds limit" : "Exceeds limit";
+  if (row.status === "fail") return row.detail ? "Just outside the target range" : "Outside the target range";
   if (row.id === "rsp" && row.status === "pass" && row.detail) {
     const graded = Math.floor(Number(recommendation?.evidence?.p19?.deviationDb));
     return `Meets RP22 Level 1 (graded ±${graded} dB)`;

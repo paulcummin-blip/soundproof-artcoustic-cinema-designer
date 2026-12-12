@@ -15,12 +15,12 @@
 //   * an RP22 P19 pass whose displayed value is above the shown limit (RP22
 //     grades P19 on whole dB rounded down, so 5.7 dB is graded 5 dB and meets
 //     Level 1) is marked as within RP22 Level 1.
-// Unavailable evidence reads "Unable to assess", never a dash.
+// Unavailable evidence reads "Not yet assessed", never a dash.
 // ---------------------------------------------------------------------------
 
 import { gradeP19 } from "@/components/utils/rp22/bassGradingAuthority";
 
-export const UNABLE_TEXT = "Unable to assess";
+export const UNABLE_TEXT = "Not yet assessed";
 
 const finite = (v) => v !== null && v !== "" && v !== undefined && Number.isFinite(Number(v));
 
@@ -95,13 +95,19 @@ export function buildEvidenceRows(recommendation) {
   ];
 }
 
-/** Concise reason a card is recommended or not, from the same rows. */
-export function buildVerdictSummary(recommendation) {
+/**
+ * Concise reason a card performs well or could be improved, from the same rows.
+ * Dealer wording by default; { engineering: true } returns the exact qualification
+ * statement ("Not met: ...") shown in Engineering Mode.
+ */
+export function buildVerdictSummary(recommendation, { engineering = false } = {}) {
   if (!recommendation) return "";
   if (recommendation.status === "unable") return recommendation.reasons?.[0] || UNABLE_TEXT;
   const rows = buildEvidenceRows(recommendation);
   const failedRows = rows.filter((r) => r.status === "fail");
-  if (recommendation.status === "recommended") return "All qualification criteria met.";
+  if (recommendation.status === "recommended") {
+    return engineering ? "All qualification criteria met." : "Good performance across the assessed seating.";
+  }
   if (!failedRows.length) return recommendation.reasons?.[0] || "";
   const names = { rsp: "RSP from target", primary: "Primary seat vs RSP", secondary: "Secondary seat vs RSP" };
   const parts = failedRows.map((r) => {
@@ -110,7 +116,7 @@ export function buildVerdictSummary(recommendation) {
     const limit = r.limitText.replace(/^Limit /, "").replace(/ \(.*\)$/, "");
     return `${names[r.id]} ${r.valueText}${r.hzText ? ` ${r.hzText}` : ""} exceeds ${limit}`;
   });
-  return `Not met: ${parts.join("; ")}.`;
+  return `${engineering ? "Not met" : "Could be improved"}: ${parts.join("; ")}.`;
 }
 
 const quantityList = (quantities) => {

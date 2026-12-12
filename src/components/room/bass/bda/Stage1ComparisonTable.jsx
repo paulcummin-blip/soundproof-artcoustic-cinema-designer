@@ -9,6 +9,7 @@
 import React from "react";
 import { buildComparisonModel } from "./stage1ComparisonModel";
 import { UNABLE_TEXT } from "./stage1QualificationDisplay";
+import { PRESENTATION_LABEL, presentationDetailOfRecommendation } from "./stage1PresentationState";
 
 const GREEN = "text-[#3F6B52]";
 const AMBER = "text-[#9A6A1F]";
@@ -19,12 +20,12 @@ const NEUTRAL = "text-[#1B1A1A]";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
 
-// "primary": RSP and Primary criteria met; full-area qualification is not yet met.
+// "primary": RSP and Primary criteria met; full-area performance can still improve.
 const STATE_TEXT = {
-  qualifies: { text: "Qualifies", cls: NEUTRAL },
-  primary: { text: "Qualifies for primary seating", sub: "Secondary seating requires further optimisation", cls: GREEN },
-  optimise: { text: "Further optimisation required", cls: AMBER },
-  unable: { text: UNABLE_TEXT, cls: AMBER },
+  qualifies: { text: PRESENTATION_LABEL.recommended, cls: NEUTRAL },
+  primary: { text: PRESENTATION_LABEL.primary, sub: "Secondary seating could be improved", cls: GREEN },
+  optimise: { text: PRESENTATION_LABEL.optimise, cls: AMBER },
+  unable: { text: PRESENTATION_LABEL.unable, cls: AMBER },
 };
 
 function MetricCell({ cell, supporting }) {
@@ -85,15 +86,17 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
           ))}
           <tr data-comparison-row="qualification">
             <th scope="row" className="px-4 py-3 align-top text-left font-normal">
-              <div className="text-[13px] text-[#1B1A1A]">Acoustic qualification</div>
-              <div className="text-[10px] text-[#8A7B6A]">Artcoustic provisional criteria</div>
+              <div className="text-[13px] text-[#1B1A1A]">Acoustic suitability</div>
+              <div className="text-[10px] text-[#8A7B6A]">Artcoustic design advice</div>
             </th>
             {model.columns.map((c) => {
               const s = STATE_TEXT[c.state];
               return (
                 <td key={c.key} className={`px-4 py-3 align-top text-[13px] ${s.cls}`} data-qualification-state={c.state}>
                   {s.text}
-                  {s.sub && <div className={`mt-0.5 text-[10px] ${QUIET_AMBER}`}>{s.sub}</div>}
+                  {(s.sub || presentationDetailOfRecommendation(c.rec)) && (
+                    <div className={`mt-0.5 text-[10px] ${QUIET_AMBER}`}>{s.sub || presentationDetailOfRecommendation(c.rec)}</div>
+                  )}
                 </td>
               );
             })}

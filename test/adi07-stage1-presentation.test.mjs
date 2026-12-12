@@ -13,6 +13,7 @@ import { buildAssessmentSummary } from "@/components/room/bass/bda/stage1Assessm
 import Cards from "@/components/room/bass/bda/Stage1LayoutCards";
 import { presentationStateOf, PRESENTATION_LABEL } from "@/components/room/bass/bda/stage1PresentationState";
 import { buildSecondaryRoomGuidance } from "@/components/room/bass/bda/stage1RoomGuidance";
+import { setEngineeringMode } from "@/components/state/engineeringModeStore";
 
 const qual = (p19, primary, secondary, failures = []) => ({
   version: QUALIFICATION_CRITERIA_VERSION, key: "k", status: failures.length ? "does_not_qualify" : "qualifies",
@@ -92,7 +93,7 @@ test("a near-limit failure keeps its explicit warning; an RP22 rounding differen
   const secondary = metric(buildComparisonModel(near, []), "secondary").cells[0];
   assert.equal(secondary.valueText, "±6 dB");
   assert.equal(secondary.status, "fail");
-  assert.equal(secondary.note, "Marginally exceeds limit");
+  assert.equal(secondary.note, "Just outside the target range");
   const rp22 = set(option(1, qual(5.7, 3, 3), "recommended"));
   const rsp = metric(buildComparisonModel(rp22, []), "rsp").cells[0];
   assert.equal(rsp.valueText, "±6 dB");
@@ -109,7 +110,7 @@ test("all arrangements qualify: one plain recommendation, with the worthwhile be
 test("some qualify: the recommendation is stated once and the specific limitation of the others is explained", () => {
   const text = buildAssessmentSummary(someQualify(), []).join(" ");
   assert.match(text, /^ADI recommends 2 subwoofers\. Four subwoofers offer no significant acoustic improvement in this room\./);
-  assert.match(text, /One subwoofer meets the RSP and Primary criteria; Secondary seating needs further optimisation\./);
+  assert.match(text, /One subwoofer performs well at the RSP and primary seating; secondary seating could be improved\./);
   // The figures live in the table and the detailed analysis, not repeated in the conclusion.
   assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/);
 });
@@ -123,10 +124,10 @@ test("four descriptive states are derived from the existing evidence; the verdic
   assert.equal(presentationStateOf(unable), "unable");
   assert.equal(presentationStateOf({ ...unable, ready: false }), "unable");
   assert.deepEqual(PRESENTATION_LABEL, {
-    recommended: "Recommended",
-    primary: "Recommended for primary seating",
-    optimise: "Further optimisation required",
-    unable: "Unable to assess",
+    recommended: "Good performance",
+    primary: "Good performance at primary seating",
+    optimise: "Could be improved",
+    unable: "Not yet assessed",
   });
   // A primary-only arrangement is still Not Recommended in the verdict: formal qualification is unchanged.
   assert.equal(someQualify()[0].recommendation.status, "not_recommended");
@@ -145,9 +146,11 @@ test("cards show the four labels and the table says full-area qualification is n
     rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
   }));
   const json = JSON.stringify(view.toJSON());
-  assert.ok(json.includes("Recommended for primary seating"));
-  assert.ok(json.includes("Qualifies for primary seating"));
-  assert.ok(json.includes("Secondary seating requires further optimisation"));
+  assert.ok(json.includes("Good performance at primary seating"));
+  assert.ok(json.includes("Acoustic suitability"));
+  assert.ok(json.includes("Secondary seating could be improved"));
+  assert.ok(!json.includes("Acoustic qualification"), "dealer-facing wording is Acoustic suitability");
+  assert.ok(!json.includes("Qualifies"), "no certificate wording");
   assert.ok(!json.includes("data-stage1-challenging-advisory"), "no challenging-room alarm when the primary area performs well");
   view.unmount();
 });
@@ -167,9 +170,9 @@ test("one conclusion: the RSP and Primary criteria are met and Secondary seating
   const options = primaryOnly();
   const text = buildAssessmentSummary(options, []).join(" ");
   assert.doesNotMatch(text, /No arrangement meets/);
-  assert.match(text, /^ADI recommends 1 subwoofer, which meets the RSP and Primary criteria\. Secondary seating needs further optimisation\./);
+  assert.match(text, /^ADI recommends 1 subwoofer, which performs well at the RSP and primary seating\. Secondary seating could be improved\./);
   // Stated once: no repeated "performs well" / "Full-area" paragraph, and no figures that the table already shows.
-  assert.doesNotMatch(text, /perform|Full-area|±\d|\bHz\b|exceeds/);
+  assert.doesNotMatch(text, /Full-area|±\d|\bHz\b|exceeds/);
   assert.doesNotMatch(text, /best|winner|fewer|more subwoofers|cost|price|value/i);
   // Room-specific guidance is kept, drawn from the least-limited Secondary result, for the detailed analysis.
   const guidance = buildSecondaryRoomGuidance(options);
@@ -181,7 +184,7 @@ test("one conclusion: the RSP and Primary criteria are met and Secondary seating
 
 test("a single primary-recommended arrangement is acknowledged in one sentence", () => {
   const text = buildAssessmentSummary(set(option(2, qual(3.2, 3.1, 8.7, fail("P20", "secondary", 8.7, 100)), "not_recommended")), []).join(" ");
-  assert.equal(text, "ADI recommends 2 subwoofers, which meet the RSP and Primary criteria. Secondary seating needs further optimisation.");
+  assert.equal(text, "ADI recommends 2 subwoofers, which perform well at the RSP and primary seating. Secondary seating could be improved.");
 });
 
 test("room-specific guidance appears once, inside the detailed analysis, not beside the table", () => {
@@ -221,7 +224,7 @@ test("the idle header states no instruction; only a state that needs saying is s
 test("none qualify: best available stated without implying success; one short advisory still shown", () => {
   const options = noneQualify();
   const text = buildAssessmentSummary(options, []).join(" ");
-  assert.match(text, /^No arrangement meets the acoustic criteria\./);
+  assert.match(text, /^No arrangement yet gives good performance across the listening area\./);
   assert.match(text, /best available acoustic result is 1 subwoofer/);
   assert.match(text, /limited by primary seating consistency and secondary seating consistency\./);
   assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/, "figures stay in the table and the detailed analysis");
@@ -231,7 +234,7 @@ test("none qualify: best available stated without implying success; one short ad
   }));
   const html = JSON.stringify(view.toJSON());
   assert.ok(html.includes("data-stage1-challenging-advisory"), "existing constructive guidance retained");
-  assert.ok(html.includes("Further optimisation required"));
+  assert.ok(html.includes("Could be improved"));
   const advisory = view.root.findAll((n) => n.props?.["data-stage1-challenging-advisory"]);
   assert.equal(advisory.length, 1, "a single advisory paragraph");
   // The room-specific limit and the WaveForming dependency moved into the detailed analysis.
@@ -248,16 +251,25 @@ test("detailed analysis is a collapsed-by-default section that keeps every exist
     rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
   }));
   const details = view.root.findAll((n) => n.type === "details");
-  assert.equal(details.length, 1);
-  assert.equal(details[0].props.open, undefined, "collapsed by default");
+  assert.equal(details.filter((d) => d.props["data-stage1-detailed-analysis"]).length, 1, "one detailed analysis");
+  assert.ok(details.every((d) => d.props.open === undefined), "the analysis and its on-demand sections are collapsed by default");
   const json = JSON.stringify(details[0].children.map(String)) + JSON.stringify(view.toJSON());
-  for (const marker of ["data-stage1-qualification-rows", "data-stage1-screening-context", "data-stage1-graph-legend", "data-stage1-criteria", "Deepest RSP depression", "Primary seat-to-seat variation"]) {
+  for (const marker of ["data-stage1-suitability", "data-stage1-screening-context", "data-stage1-graph-legend", "data-stage1-criteria", "Deepest RSP depression", "Primary seat-to-seat variation", "data-stage1-methodology"]) {
     assert.ok(json.includes(marker), `${marker} retained in the detailed analysis`);
   }
-  // Qualification rows now live only inside the one shared detailed analysis.
-  const inDetails = details[0].findAll((n) => n.props?.["data-stage1-qualification-rows"]).length;
-  const everywhere = view.root.findAll((n) => n.props?.["data-stage1-qualification-rows"]).length;
-  assert.equal(inDetails, 3);
-  assert.equal(everywhere, 3);
+  // The exact qualification rows are Engineering Mode evidence inside the one shared detailed analysis.
+  assert.equal(view.root.findAll((n) => n.props?.["data-stage1-qualification-rows"]).length, 0, "hidden outside Engineering Mode");
   view.unmount();
+
+  setEngineeringMode(true);
+  const engineering = Renderer.create(React.createElement(Cards, {
+    status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+    seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }, { id: "b", x: 2, y: 4.5, priority: "secondary" }],
+    rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
+  }));
+  const inDetails = engineering.root.findAll((n) => n.type === "details")[0].findAll((n) => n.props?.["data-stage1-qualification-rows"]).length;
+  assert.equal(inDetails, 3, "exact qualification rows retained in Engineering Mode");
+  assert.ok(JSON.stringify(engineering.toJSON()).includes("Not met:"), "exact qualification statement retained in Engineering Mode");
+  engineering.unmount();
+  setEngineeringMode(false);
 });

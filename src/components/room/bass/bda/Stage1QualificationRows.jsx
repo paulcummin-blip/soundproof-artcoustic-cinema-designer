@@ -40,7 +40,7 @@ export default function Stage1QualificationRows({ recommendation }) {
   return (
     <div className="space-y-1.5" data-stage1-qualification-rows="true">
       <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8A7B6A]">
-        Qualification · 20–120 Hz
+        Qualification criteria · 20–120 Hz
       </div>
       {rows.map((row) => <Row key={row.id} row={row} />)}
     </div>

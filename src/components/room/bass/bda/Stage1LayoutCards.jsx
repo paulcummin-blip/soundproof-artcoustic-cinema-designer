@@ -462,7 +462,7 @@ export default function Stage1LayoutCards({
         <>
           <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
           <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />
-          <Stage1DetailedAnalysis options={orderedOptions} />
+          <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} />
         </>
       )}
     </div>

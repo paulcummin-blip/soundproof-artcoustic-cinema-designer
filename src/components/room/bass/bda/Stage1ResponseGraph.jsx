@@ -37,7 +37,7 @@ function Unavailable({ repair, height }) {
   return (
     <div className="rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
       <div className="flex flex-col items-center justify-center gap-1 h-full text-[9px] text-[#8A7B6A]">
-        <span role="status">{repair?.active ? "Recovering this response…" : repair?.error || "Unable to assess"}</span>
+        <span role="status">{repair?.active ? "Recovering this response…" : repair?.error || "Not yet assessed"}</span>
         {repair && !repair.active && <button type="button" className="underline" onClick={repair.retry}>Retry response</button>}
       </div>
     </div>

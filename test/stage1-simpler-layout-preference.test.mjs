@@ -148,7 +148,7 @@ test("a simpler arrangement is never preferred over one in a better state: Prima
   );
   assert.equal(primaryFails[0].recommendation.simplerLayout, null, "a failing simpler layout is not compared at all");
   assert.deepEqual(tiers(primaryFails), ["less_suitable", "recommended"]);
-  assert.match(text(primaryFails), /^ADI recommends 2 subwoofers\. One subwoofer does not yet qualify: primary seating consistency\.$/);
+  assert.match(text(primaryFails), /^ADI recommends 2 subwoofers\. One subwoofer could be improved in primary seating consistency\.$/);
 });
 
 test("when only Secondary seating limits, the simpler layout is recommended for the RSP and Primary seating", () => {
@@ -156,14 +156,14 @@ test("when only Secondary seating limits, the simpler layout is recommended for 
   const opts = set(option(2, qual(2.4, 2.2, 13.1, f), "not_recommended"), option(4, qual(2.3, 2.1, 12.4, f), "not_recommended"));
   assert.deepEqual(tiers(opts), ["less_suitable", "best_available"], "ADI-04 ranking is unchanged");
   assert.equal(opts[0].recommendation.simplerLayout.preferredQuantity, 2);
-  assert.equal(text(opts), "ADI recommends 2 subwoofers, which meet the RSP and Primary criteria. Secondary seating needs further optimisation. Four subwoofers offer no significant acoustic improvement in this room.");
+  assert.equal(text(opts), "ADI recommends 2 subwoofers, which perform well at the RSP and primary seating. Secondary seating could be improved. Four subwoofers offer no significant acoustic improvement in this room.");
 });
 
 test("when nothing meets the criteria, the best available result is stated and the preference only when it agrees", () => {
   const f = fail("P20", "primary", 7, 80);
   const agrees = set(option(2, qual(4.0, 7.0, 4.0, f), "not_recommended"), option(4, qual(3.5, 7.2, 3.8, f), "not_recommended"));
   assert.equal(agrees[0].recommendation.simplerLayout.preferredQuantity, 2);
-  assert.match(text(agrees), /^No arrangement meets the acoustic criteria\. The best available acoustic result is 2 subwoofers, limited by primary seating consistency\./);
+  assert.match(text(agrees), /^No arrangement yet gives good performance across the listening area\. The best available acoustic result is 2 subwoofers, limited by primary seating consistency\./);
   assert.match(text(agrees), /Four subwoofers offer no significant acoustic improvement in this room\./);
   const differs = set(option(2, qual(4.0, 8.0, 4.2, f), "not_recommended"), option(4, qual(3.9, 7.0, 4.1, f), "not_recommended"));
   assert.equal(differs[0].recommendation.simplerLayout.preferredQuantity, 2);

@@ -38,16 +38,16 @@ function leadLines(top, group, pref) {
   if (top === "qualifies") {
     return preferred !== null
       ? [`ADI recommends ${numeral(preferred)}.`]
-      : [`${cap(subsList(quantities))} qualify.`];
+      : [`${cap(subsList(quantities))} ${plural(quantities) ? "show" : "shows"} good performance.`];
   }
   if (preferred !== null) {
-    return [`ADI recommends ${numeral(preferred)}, which ${preferred === 1 ? "meets" : "meet"} the RSP and Primary criteria. Secondary seating needs further optimisation.`];
+    return [`ADI recommends ${numeral(preferred)}, which ${preferred === 1 ? "performs" : "perform"} well at the RSP and primary seating. Secondary seating could be improved.`];
   }
-  return [`${cap(subsList(quantities))} meet the RSP and Primary criteria; Secondary seating needs further optimisation.`];
+  return [`${cap(subsList(quantities))} ${plural(quantities) ? "perform" : "performs"} well at the RSP and primary seating; secondary seating could be improved.`];
 }
 
 function bestAvailableLines(optimise, metrics) {
-  const lines = ["No arrangement meets the acoustic criteria."];
+  const lines = ["No arrangement yet gives good performance across the listening area."];
   const best = optimise.find((c) => c.rec?.tier === "best_available");
   if (!best) return { lines, best: null };
   const why = limitation(best, metrics);
@@ -85,20 +85,19 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
 
   if (top === "qualifies" && primaryOnly.length) {
     const quantities = primaryOnly.map((c) => c.quantity);
-    lines.push(`${cap(subsList(quantities))} ${plural(quantities) ? "meet" : "meets"} the RSP and Primary criteria; Secondary seating needs further optimisation.`);
+    lines.push(`${cap(subsList(quantities))} ${plural(quantities) ? "perform" : "performs"} well at the RSP and primary seating; secondary seating could be improved.`);
   }
   if (top !== "optimise") {
     for (const c of optimise) {
       const why = limitation(c, model.metrics);
-      const verb = c.quantity === 1 ? "does" : "do";
       lines.push(top === "qualifies"
-        ? `${cap(subs(c.quantity))} ${verb} not yet qualify${why ? `: ${why}` : ""}.`
-        : `${cap(subs(c.quantity))} ${verb} not yet meet the RSP or Primary criteria${why ? `: ${why}` : ""}.`);
+        ? `${cap(subs(c.quantity))} could be improved${why ? ` in ${why}` : ""}.`
+        : `${cap(subs(c.quantity))} could be improved at the RSP or primary seating${why ? `: ${why}` : ""}.`);
     }
   }
   if (unable.length) {
     const quantities = unable.map((c) => c.quantity);
-    lines.push(`Evidence for ${subsList(quantities)} is incomplete, so ${plural(quantities) ? "they cannot" : "it cannot"} be assessed.`);
+    lines.push(`${cap(subsList(quantities))} ${plural(quantities) ? "have" : "has"} not yet been assessed.`);
   }
   return lines;
 }

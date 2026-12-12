@@ -17,7 +17,7 @@ export function MetricRow({ label, value, hint }) {
 }
 
 // Screening spreads follow the same nearest-whole-dB convention as the
-// qualification rows; unavailable evidence reads "Unable to assess".
+// qualification rows; unavailable evidence reads "Not yet assessed".
 function formatDb(value) {
   const whole = roundDb(value);
   return whole === null ? UNABLE_TEXT : `${whole} dB`;

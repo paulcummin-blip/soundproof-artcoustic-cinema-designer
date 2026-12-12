@@ -25,12 +25,32 @@ export const PRESENTATION_STATE = {
   UNABLE: "unable",
 };
 
+// Dealer-facing wording: acoustic design advice, not a pass/fail certificate.
+// The exact qualification criteria stay in the methodology and Engineering Mode.
 export const PRESENTATION_LABEL = {
-  recommended: "Recommended",
-  primary: "Recommended for primary seating",
-  optimise: "Further optimisation required",
-  unable: "Unable to assess",
+  recommended: "Good performance",
+  primary: "Good performance at primary seating",
+  optimise: "Could be improved",
+  unable: "Not yet assessed",
 };
+
+const AREA_TEXT = { rsp: "the RSP", primary: "primary seating", secondary: "secondary seating" };
+const AREA_ORDER = ["rsp", "primary", "secondary"];
+
+/**
+ * Where an arrangement could be improved, in natural words, from the failures the
+ * existing qualification already recorded. "" when there is nothing to improve or
+ * the evidence is unavailable. Presentation only.
+ * @param {object|null} recommendation — verdict from buildRecommendationVerdict
+ */
+export function presentationDetailOfRecommendation(recommendation) {
+  if (recommendation?.status !== "not_recommended" || !recommendation.evidence) return "";
+  const groups = new Set((recommendation.evidence.failures || []).map((f) => f.group));
+  const areas = AREA_ORDER.filter((g) => groups.has(g)).map((g) => AREA_TEXT[g]);
+  if (!areas.length) return "";
+  const joined = areas.length > 1 ? `${areas.slice(0, -1).join(", ")} and ${areas[areas.length - 1]}` : areas[0];
+  return `${joined.charAt(0).toUpperCase()}${joined.slice(1)} could be improved`;
+}
 
 /** @param {object|null} recommendation — verdict from buildRecommendationVerdict */
 export function presentationStateOfRecommendation(recommendation) {

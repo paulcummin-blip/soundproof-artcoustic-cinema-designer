@@ -24,7 +24,7 @@ const q = (over = {}) => ({
 });
 const verdict = (qual, searchStatus) => buildRecommendationVerdict({ recommendationStatus: searchStatus }, { qualification: qual }, "k", true);
 
-test("deviations round to the NEAREST whole dB; unavailable reads Unable to assess, never a dash", () => {
+test("deviations round to the NEAREST whole dB; unavailable reads Not yet assessed, never a dash", () => {
   assert.equal(roundDb(5.99), 6);
   assert.equal(roundDb(6.4), 6);
   assert.equal(roundDb(6.5), 7);
@@ -43,8 +43,12 @@ test("a marginal failure is not disguised by rounding", () => {
   assert.equal(secondary.detail, "Marginally exceeds the provisional limit");
   assert.equal(rows.find((r) => r.id === "primary").status, "pass");
   assert.equal(
-    buildVerdictSummary(verdict(q(), "not_recommended")),
+    buildVerdictSummary(verdict(q(), "not_recommended"), { engineering: true }),
     "Not met: Secondary seat vs RSP at 120 Hz — Marginally exceeds the provisional limit.",
+  );
+  assert.equal(
+    buildVerdictSummary(verdict(q(), "not_recommended")),
+    "Could be improved: Secondary seat vs RSP at 120 Hz — Marginally exceeds the provisional limit.",
   );
 });
 
@@ -56,7 +60,8 @@ test("a clear failure names the failed criterion with its value and frequency", 
   assert.equal(secondary.hzText, "at 120 Hz");
   assert.equal(secondary.detail, "");
   assert.equal(secondary.limitText, "Limit ±6 dB");
-  assert.equal(buildVerdictSummary(verdict(failing, "not_recommended")), "Not met: Secondary seat vs RSP ±9 dB at 120 Hz exceeds ±6 dB.");
+  assert.equal(buildVerdictSummary(verdict(failing, "not_recommended"), { engineering: true }), "Not met: Secondary seat vs RSP ±9 dB at 120 Hz exceeds ±6 dB.");
+  assert.equal(buildVerdictSummary(verdict(failing, "not_recommended")), "Could be improved: Secondary seat vs RSP ±9 dB at 120 Hz exceeds ±6 dB.");
 });
 
 test("a qualifying card shows its actual passing values and the same rows as a failing card", () => {
@@ -65,10 +70,11 @@ test("a qualifying card shows its actual passing values and the same rows as a f
   assert.deepEqual(rows.map((r) => r.id), ["rsp", "primary", "secondary"]);
   assert.ok(rows.every((r) => r.status === "pass"));
   assert.equal(rows[0].limitText, `Limit ±${p19LimitWholeDb()} dB (RP22 P19 Level 1)`);
-  assert.equal(buildVerdictSummary(ok), "All qualification criteria met.");
+  assert.equal(buildVerdictSummary(ok, { engineering: true }), "All qualification criteria met.");
+  assert.equal(buildVerdictSummary(ok), "Good performance across the assessed seating.");
 });
 
-test("missing evidence is Unable to assess, never a pass", () => {
+test("missing evidence is Not yet assessed, never a pass", () => {
   const legacy = buildRecommendationVerdict({}, { id: "x" }, "k", true);
   assert.equal(legacy.evidence, null);
   assert.ok(buildEvidenceRows(legacy).every((r) => r.status === "unable" && r.valueText === UNABLE_TEXT));
