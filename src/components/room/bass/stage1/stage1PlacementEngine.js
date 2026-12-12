@@ -228,6 +228,9 @@ export async function runStage1SearchForQuantity({
   // Source transfers calculated for this search. A full search shares one store
   // across its quantities; a lone quantity creates its own.
   sourceStore = null,
+  // Optional live progress reporter (stage1SearchProgress). Observes completed
+  // evaluations only; it never influences candidates, ranking or results.
+  progress = null,
 }) {
   const started = performance.now();
   const W = Number(roomDims.widthM);
@@ -235,7 +238,15 @@ export async function runStage1SearchForQuantity({
 
   const isAborted = () => !!(generationId && generationId.cancelled);
   const store = sourceStore || createSourceTransferStore(pool);
-  const runFn = makeEvaluationRunFn(pool, store);
+  const evaluationRunFn = makeEvaluationRunFn(pool, store);
+  // Coarse and fine evaluations are counted as they genuinely complete.
+  const runFn = progress
+    ? async (candidate, index) => {
+      const entry = await evaluationRunFn(candidate, index);
+      progress.record(quantity, entry?.result);
+      return entry;
+    }
+    : evaluationRunFn;
 
   // ── Coarse search ───────────────────────────────────────────────────
   const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
@@ -262,6 +273,7 @@ export async function runStage1SearchForQuantity({
   // enter the bounded runner (it would never launch a job and never settle).
   if (isAborted()) return null;
 
+  progress?.setPhase("evaluating");
   await store.ensure(coarseCandidates, STAGE1_POINTS_PER_OCTAVE);
   if (isAborted()) return null;
 
@@ -396,6 +408,7 @@ export async function runStage1SearchForQuantity({
   let refinementResults = [];
   let refinementStats = null;
   if (refinementPool.length > 0 && !isAborted()) {
+    progress?.setPhase("refining");
     await store.ensure(refinementPool, STAGE1_REFINEMENT_POINTS_PER_OCTAVE);
     if (isAborted()) return null;
     const refinementRun = await runBoundedConfirmations({
@@ -570,6 +583,7 @@ export async function runFullStage1Search({
   recommendationQuantities = null,
   pool,
   stage1Concurrency = STAGE1_CONCURRENCY,
+  progress = null,
 }) {
   const overallStart = performance.now();
   const physics = physicsOptions || DEFAULT_BEST_SUB_LAYOUT_PHYSICS;
@@ -608,10 +622,12 @@ export async function runFullStage1Search({
       pool,
       stage1Concurrency,
       sourceStore,
+      progress,
     });
     if (generationId && generationId.cancelled) return null;
     if (result) results[quantityResultKeys[quantity]] = result;
   }
+  progress?.setPhase("finalising");
 
   const totalMs = performance.now() - overallStart;
   return {

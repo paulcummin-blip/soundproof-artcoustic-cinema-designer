@@ -16,6 +16,7 @@
 import { runFullStage1Search } from "./stage1PlacementEngine";
 import { createStage1EvaluationPool } from "./stage1EvaluationPool";
 import { STAGE1_CONCURRENCY } from "./stage1Constants";
+import { createStage1SearchProgress } from "./stage1SearchProgress";
 
 let activeJob = null;
 
@@ -48,9 +49,17 @@ self.onmessage = (event) => {
     onProgress: detail => self.postMessage({ type: "progress", requestId, fingerprint, detail }),
   });
 
+  // Live count of genuinely completed evaluations; throttled inside the helper.
+  const progress = createStage1SearchProgress({
+    emit: detail => {
+      if (!cancellationChecker.cancelled) self.postMessage({ type: "search_progress", requestId, fingerprint, detail });
+    },
+  });
+
   (async () => {
     try {
       const result = await runFullStage1Search({
+        progress,
         roomDims: payload.roomDims,
         rspPosition: payload.rspPosition,
         seatingPositions: payload.seatingPositions,

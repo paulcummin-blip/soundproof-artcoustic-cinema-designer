@@ -35,6 +35,7 @@ import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecomm
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
 import Stage1HoverEnlarge from "./Stage1HoverEnlarge";
+import Stage1SearchStatus from "./Stage1SearchStatus";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
@@ -263,6 +264,7 @@ export default function Stage1LayoutCards({
   onApplied,
   waitingReason,
   stage1CandidateCount,
+  stage1Progress,
   stage1Previews,
 }) {
   const [selectedKey, setSelectedKey] = useState(null);
@@ -410,6 +412,7 @@ export default function Stage1LayoutCards({
                   : "ADI has identified the recommended subwoofer locations for this room and your chosen seating layout."}
           </p>
         )}
+        {discovering && <Stage1SearchStatus progress={stage1Progress} />}
         {Number.isFinite(stage1CandidateCount) && stage1CandidateCount > 0 && !discovering && (
           <p className="mt-1.5 text-[12px] text-[#625143]">
             {stage1CandidateCount >= 100

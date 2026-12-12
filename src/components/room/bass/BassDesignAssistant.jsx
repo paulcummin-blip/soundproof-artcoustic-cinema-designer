@@ -349,6 +349,7 @@ export default function BassDesignAssistant({
         commitInstances={wrappedCommitInstances}
         stage1Fingerprint={evaluatedRecommendations.stage1Fingerprint}
         stage1CandidateCount={evaluatedRecommendations.stage1CandidateCount}
+        stage1Progress={evaluatedRecommendations.stage1Progress}
         stage1Previews={evaluatedRecommendations.stage1Previews}
         onApplied={handleEvaluatedApplied}
       />

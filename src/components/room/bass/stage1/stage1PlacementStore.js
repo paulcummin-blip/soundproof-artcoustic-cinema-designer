@@ -22,6 +22,7 @@ function emptyState(projectId, versionId) {
     four_sub_result: null,
     errorMessage: null,
     isUpdating: false,
+    searchProgress: null,
     workerStarted: 0,
     completedAtMs: null,
     hydratedFromCache: false,
@@ -72,6 +73,7 @@ export function publishHydratedStage1(projectId, versionId, fingerprint, results
     four_sub_result: results?.four_sub_result || null,
     errorMessage: null,
     isUpdating: false,
+    searchProgress: null,
     hydratedFromCache: true,
     completedAtMs: Date.now(),
   });
@@ -84,6 +86,7 @@ export function markStage1Updating(projectId, versionId, fingerprint, ownerReque
     ownerRequestId,
     isUpdating: true,
     errorMessage: null,
+    searchProgress: null,
     hydratedFromCache: false,
     runtimeDiagnostics: { scheduledAtMs: Date.now(), jobsPosted: 0, jobsCompleted: 0, jobsFailed: 0, workersReady: 0, events: [] },
   });
@@ -99,6 +102,7 @@ export function publishStage1Complete(projectId, versionId, fingerprint, results
     four_sub_result: results?.four_sub_result || null,
     errorMessage: null,
     isUpdating: false,
+    searchProgress: null,
     hydratedFromCache: false,
     completedAtMs: Date.now(),
   });
@@ -109,6 +113,7 @@ export function markStage1Idle(projectId, versionId) {
     status: "idle",
     fingerprint: null,
     isUpdating: false,
+    searchProgress: null,
     errorMessage: null,
   });
 }
@@ -118,6 +123,7 @@ export function markStage1Error(projectId, versionId, fingerprint, errorMessage)
     status: "error",
     fingerprint,
     isUpdating: false,
+    searchProgress: null,
     errorMessage,
   });
 }
@@ -128,6 +134,7 @@ function markStage1Stopped(request, outcome) {
     status: outcome === "superseded" || outcome === "request-fingerprint-stale" ? "stale" : "cancelled",
     fingerprint: request.fingerprint,
     isUpdating: false,
+    searchProgress: null,
     errorMessage: null,
   });
 }
@@ -225,6 +232,15 @@ export class Stage1PlacementController {
     const active = this.activeRequest;
     if (!active || message.requestId !== active.requestId) return; // stale
     if (message.fingerprint !== active.fingerprint) return; // stale fingerprint
+
+    if (message.type === "search_progress") {
+      // Genuine completed-evaluation count from the search itself (already throttled).
+      const detail = message.detail || {};
+      setMemory(active.projectId, active.versionId, {
+        searchProgress: { evaluatedCount: Number(detail.evaluatedCount) || 0, phase: detail.phase || null },
+      });
+      return;
+    }
 
     if (message.type === "progress") {
       const previous = getMemory(active.projectId, active.versionId).runtimeDiagnostics || { events: [] };

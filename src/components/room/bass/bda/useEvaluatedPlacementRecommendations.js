@@ -352,6 +352,14 @@ export function useEvaluatedPlacementRecommendations({
     return stage1Options.length === 3 && stage1Options.every(option => option?.ready) ? "complete" : "incomplete";
   })();
 
+  // Live count of arrangements genuinely evaluated by the search now running for
+  // the CURRENT inputs. Null whenever the search is not running for them.
+  const stage1Progress = !stage1EvidenceMatches
+    && stage1State?.status === "updating"
+    && stage1State?.fingerprint === expectedStage1Fingerprint
+    ? stage1State.searchProgress || null
+    : null;
+
   // ── Stage 1 preview curves (from refined response evidence) ───────
   // The 32 PPO refinement pass already stored the refined response evidence
   // on each finalist. The preview graph and the displayed metrics therefore
@@ -426,6 +434,7 @@ export function useEvaluatedPlacementRecommendations({
     stage1Status,
     stage1Fingerprint: expectedStage1Fingerprint,
     stage1CandidateCount,
+    stage1Progress,
     stage1Previews,
     // What Engineering Review needs of the formal Stage 2 result: present only
     // while that result is complete and current. Read by reference, never recalculated.
