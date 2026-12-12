@@ -7,6 +7,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   rspResponseProfile,
+  primarySeatProfiles,
+  responseEvidence,
+  primaryResponseProtectionHolds,
   rspResponseQualityDb,
   primaryWorstP20,
   qualityRank,
@@ -153,8 +156,12 @@ describe("search wiring keeps the canonical pipeline and safety gate", () => {
   });
   it("measures peaks, cancellations and the installed crossover region", () => {
     expect(search).toMatch(/rspResponseProfile\(/);
-    expect(search).toMatch(/dip:profile\.dipDb/);
-    expect(search).toMatch(/region:profile\.regionDb/);
+    expect(search).toMatch(/responseEvidence\(/);
+  });
+  it("judges every Primary seat from the per-seat responses already combined", () => {
+    expect(search).toMatch(/primarySeatProfiles\(combined\.combinedBySeat,/);
+    // No second simulation: screening never calls the modal engine itself.
+    expect(search).not.toMatch(/simulateAuthoritativeBassResponse|evaluateStage2Placement/);
   });
 });
 
@@ -219,5 +226,62 @@ describe("cancellations and the crossover region", () => {
   it("still protects every Primary seat when a cancellation is filled", () => {
     const harms = withShape(rec({ score: 4, quality: 2, perSeat: seats(3.7, 3.2, 4.0) }), { dip: 1, region: 1 });
     expect(selectQualityShortlist([harms], base, priorityMap)).toEqual([]);
+  });
+});
+
+// The response is judged at the Primary listening positions too, from the per-seat
+// curves already calculated. An RSP improvement must not conceal a poor Primary seat.
+describe("Primary listening positions in response-quality screening", () => {
+  const curves = { rsp: curve({ peakDb: 0 }), p1: curve({ peakDb: -9, peakHz: 100 }), p2: curve({ peakDb: 0 }), s1: curve({ peakDb: -12, peakHz: 100 }) };
+  const ids = ["rsp", "p1", "p2", "s1"];
+  const profiles = (c) => primarySeatProfiles(c, ids, priority, ...band, 100);
+
+  it("profiles only Primary seats, never the RSP or Secondary seats", () => {
+    expect(profiles(curves).map((s) => s.seatId)).toEqual(["p1", "p2"]);
+  });
+
+  it("takes the worse of the RSP and the worst Primary seat", () => {
+    const rsp = rspResponseProfile(curves.rsp, ...band, 100);
+    const evidence = responseEvidence(rsp, profiles(curves));
+    expect(rsp.dipDb).toBeLessThan(1);
+    expect(evidence.dip).toBeGreaterThan(3);
+    expect(evidence.primaryQuality).toBeGreaterThan(3);
+    expect(evidence.quality).toBeGreaterThanOrEqual(evidence.rspQuality);
+  });
+
+  const ev = (rspC, seatC) => responseEvidence(rspProfileOf(rspC), primarySeatProfiles(seatC, ids, priority, ...band, 100));
+  const rspProfileOf = (c) => rspResponseProfile(c, ...band, 100);
+  const shaped = (record, evidence) => ({ ...record, ...evidence, qualityRank: qualityRank({ quality: evidence.quality, dip: evidence.dip, region: evidence.region, primaryMean: evidence.primaryMean, primaryWorst: 3.2 }) });
+  const baseEv = ev(curves.rsp, curves);
+  const baseRec = shaped(rec({ score: 4, quality: 0, perSeat: seats(3.0, 3.2, 4.0) }), baseEv);
+
+  it("does not let a cleaner RSP conceal a Primary seat that is still poor", () => {
+    // RSP was already clean. Nothing changes at the Primary seat with the cancellation.
+    const same = shaped(rec({ score: 4, quality: 0, perSeat: seats(3.0, 3.2, 4.0) }), ev(curve({ peakDb: 0, level: 91 }), curves));
+    expect(selectQualityShortlist([same], baseRec, priority)).toEqual([]);
+  });
+
+  it("retains a candidate whose benefit is a filled cancellation at a Primary seat, with the RSP already clean", () => {
+    const filled = { ...curves, p1: curve({ peakDb: -2, peakHz: 100 }) };
+    const candidate = shaped(rec({ score: 4.5, quality: 0, perSeat: seats(3.0, 3.2, 4.0) }), ev(curves.rsp, filled));
+    expect(candidate.quality).toBeLessThan(baseRec.quality - 2);
+    expect(selectQualityShortlist([candidate], baseRec, priority)).toEqual([candidate]);
+  });
+
+  it("rejects a smoother RSP bought by deepening a Primary seat's cancellation", () => {
+    const roughRspBase = shaped(rec({ score: 4, quality: 0, perSeat: seats(3.0, 3.2, 4.0) }), ev(curve({ peakDb: 6, peakHz: 100 }), curves));
+    const worse = { ...curves, p2: curve({ peakDb: -9, peakHz: 100 }) };
+    const candidate = shaped(rec({ score: 4, quality: 0, perSeat: seats(3.0, 3.2, 4.0) }), ev(curve({ peakDb: 0 }), worse));
+    expect(selectQualityShortlist([candidate], roughRspBase, priority)).toEqual([]);
+  });
+
+  it("does not protect or reward Secondary seats through this evidence", () => {
+    const secondaryWorse = { ...curves, s1: curve({ peakDb: -20, peakHz: 100 }) };
+    expect(ev(curves.rsp, secondaryWorse).quality).toBeCloseTo(baseEv.quality, 6);
+  });
+
+  it("holds when baseline Primary evidence is absent, and fails if a Primary seat vanishes", () => {
+    expect(primaryResponseProtectionHolds(undefined, [])).toBe(true);
+    expect(primaryResponseProtectionHolds(baseEv.perSeatResponse, baseEv.perSeatResponse.slice(1))).toBe(false);
   });
 });

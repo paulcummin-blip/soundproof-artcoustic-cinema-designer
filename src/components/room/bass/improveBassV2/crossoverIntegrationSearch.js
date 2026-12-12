@@ -6,7 +6,7 @@ import { combineTunedResponse } from "../combinedTuningResponse";
 import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritativeAssessment";
 import { evaluateStage2ConfirmationWithTuning } from "../stage2/stage2CanonicalEvaluation";
 import {
-  rspResponseProfile, primaryWorstP20, qualityRank, selectQualityShortlist, buildFinalistSet,
+  rspResponseProfile, primarySeatProfiles, responseEvidence, primaryWorstP20, qualityRank, selectQualityShortlist, buildFinalistSet,
 } from "./crossoverScreeningQuality";
 
 const copyTuning = values => values.map(t => ({
@@ -137,11 +137,14 @@ export function runCrossoverIntegrationSearch({
     // crossover whose benefit is a smoother response rather than seat consistency.
     // Peaks and cancellations both count. The crossover region is measured around
     // the installed crossover so every candidate is compared like for like.
-    const profile = rspResponseProfile(combined.combinedBySeat.rsp, baseline.assessmentStartHz, baseline.assessmentEndHz, currentCrossover.frequencyHz);
-    const quality = profile.qualityDb;
+    // The same evidence is taken at every Primary seat from the per-seat responses
+    // already combined above, and the worse of RSP and Primary decides.
+    const rspProfile = rspResponseProfile(combined.combinedBySeat.rsp, baseline.assessmentStartHz, baseline.assessmentEndHz, currentCrossover.frequencyHz);
+    const seatProfiles = primarySeatProfiles(combined.combinedBySeat, rawTransfer.seatIds, priorityMap, baseline.assessmentStartHz, baseline.assessmentEndHz, currentCrossover.frequencyHz);
+    const evidence = responseEvidence(rspProfile, seatProfiles);
     const perSeat = result.perSeatResults.map(s => ({seatId:s.seatId,variationDbRaw:s.variationDbRaw}));
-    const qRank = qualityRank({quality,dip:profile.dipDb,region:profile.regionDb,primaryWorst:primaryWorstP20(result.perSeatResults,priorityMap),effort});
-    const record = {...candidate, key, score:result.worstSeat.variationDbRaw+0.05*mean+effort, quality, peak:profile.peakDb, dip:profile.dipDb, region:profile.regionDb, perSeat, qualityRank:qRank};
+    const qRank = qualityRank({quality:evidence.quality,dip:evidence.dip,region:evidence.region,primaryWorst:primaryWorstP20(result.perSeatResults,priorityMap),primaryMean:evidence.primaryMean,effort});
+    const record = {...candidate, key, score:result.worstSeat.variationDbRaw+0.05*mean+effort, ...evidence, perSeat, qualityRank:qRank};
     seen.set(key,record); all.push(record); diagnostics.screened++;
     if (candidate.crossover.linkFrequencies === false) diagnostics.independentTested++;
     return record;
@@ -228,7 +231,7 @@ export function runCrossoverIntegrationSearch({
   // candidates (at most three) so a crossover that mainly smooths the response
   // is confirmed rather than discarded by the P20-based ranking.
   const {finalists,qualityOnly,qualityShortlisted}=buildFinalistSet({all,slopePairs:diagnostics.slopePairs,baselineRecord:baselineScreen,priorityMap});
-  diagnostics.shortlisting={baselineQualityDb:baselineScreen?.quality??null,baselinePeakDb:baselineScreen?.peak??null,baselineCancellationDb:baselineScreen?.dip??null,baselineCrossoverRegionDb:baselineScreen?.region??null,qualityShortlisted,qualityOnlyFinalists:qualityOnly.length};
+  diagnostics.shortlisting={baselineQualityDb:baselineScreen?.quality??null,baselineRspQualityDb:baselineScreen?.rspQuality??null,baselinePrimaryQualityDb:baselineScreen?.primaryQuality??null,baselinePeakDb:baselineScreen?.peak??null,baselineCancellationDb:baselineScreen?.dip??null,baselineCrossoverRegionDb:baselineScreen?.region??null,qualityShortlisted,qualityOnlyFinalists:qualityOnly.length};
   diagnostics.baselineMs=baselineDone-started;
   diagnostics.screeningMs=performance.now()-baselineDone;
   const candidates=[];

@@ -1,5 +1,9 @@
 // Cheap response-quality evidence for crossover shortlisting.
 //
+// The response is judged at the RSP AND at every Primary listening position, using
+// the per-seat responses the screening has already calculated. The worse of the
+// two decides, so an RSP improvement cannot conceal poor Primary-seat performance.
+//
 // The joint crossover search screens thousands of candidates on the seat-to-seat
 // P20 figure. A crossover whose main benefit is a smoother RSP response (a
 // reduced peak, a filled cancellation, a cleaner crossover region) can leave P20
@@ -21,6 +25,7 @@ const PRIMARY_REGRESSION_DB = 0.5;
 const SECONDARY_REGRESSION_DB = 2;
 // Weight of Primary-seat consistency when ranking by quality, and finalist cap.
 const PRIMARY_TIEBREAK = 0.1;
+const PRIMARY_MEAN_WEIGHT = 0.1;
 export const QUALITY_FINALIST_LIMIT = 3;
 // Crossover region examined for integration, as a fraction of the installed crossover.
 const REGION_LOW = 0.6;
@@ -72,6 +77,59 @@ export function rspResponseProfile(curve, startHz, endHz, crossoverHz) {
   return { peakDb, dipDb, qualityDb: Math.max(peakDb, dipDb), regionDb };
 }
 
+/**
+ * The same profile for every Primary seat's own combined response. The curves are
+ * the per-seat responses the screening has already calculated; nothing is
+ * simulated again. Seats without a usable curve are omitted.
+ */
+export function primarySeatProfiles(combinedBySeat, seatIds, priorityMap, startHz, endHz, crossoverHz) {
+  const out = [];
+  for (const seatId of seatIds || []) {
+    if (seatId === "rsp" || !isPrimary(priorityMap, seatId)) continue;
+    const profile = rspResponseProfile(combinedBySeat?.[seatId], startHz, endHz, crossoverHz);
+    if (Number.isFinite(profile.qualityDb)) out.push({ seatId: String(seatId), ...profile });
+  }
+  return out;
+}
+
+/**
+ * Response evidence for one candidate: the RSP and every Primary seat, judged
+ * together. Each measure is the WORSE of the RSP and the worst Primary seat, so a
+ * smoother RSP cannot hide a Primary seat that is still poor, and a Primary seat
+ * improvement counts even when the RSP is already clean.
+ */
+export function responseEvidence(rspProfile, seatProfiles) {
+  const seats = seatProfiles || [];
+  const worst = key => Math.max(rspProfile[key], ...seats.map(s => s[key]));
+  const primaryQuality = seats.length ? Math.max(...seats.map(s => s.qualityDb)) : null;
+  return {
+    quality: worst("qualityDb"), peak: worst("peakDb"), dip: worst("dipDb"), region: worst("regionDb"),
+    rspQuality: rspProfile.qualityDb, primaryQuality,
+    primaryMean: seats.length ? seats.reduce((v, s) => v + s.qualityDb, 0) / seats.length : null,
+    perSeatResponse: seats.map(s => ({ seatId: s.seatId, quality: s.qualityDb, dip: s.dipDb, region: s.regionDb })),
+  };
+}
+
+/**
+ * No Primary seat's own response may deteriorate (worst-case, cancellation or
+ * crossover region) by more than the Primary protection. Without baseline
+ * Primary evidence there is nothing to protect; a Primary seat the baseline had
+ * but the candidate lacks fails.
+ */
+export function primaryResponseProtectionHolds(baselineSeats, candidateSeats) {
+  if (!Array.isArray(baselineSeats) || !baselineSeats.length) return true;
+  const next = new Map((candidateSeats || []).map(s => [String(s.seatId), s]));
+  for (const before of baselineSeats) {
+    const after = next.get(String(before.seatId));
+    if (!after) return false;
+    for (const key of ["quality", "dip", "region"]) {
+      if (!Number.isFinite(after[key])) return false;
+      if (after[key] > before[key] + PRIMARY_REGRESSION_DB) return false;
+    }
+  }
+  return true;
+}
+
 /** Worst-case deviation (peak or cancellation) of the smoothed RSP response. */
 export function rspResponseQualityDb(curve, startHz, endHz) {
   return rspResponseProfile(curve, startHz, endHz).qualityDb;
@@ -92,11 +150,14 @@ export function primaryWorstP20(perSeatResults, priorityMap) {
  * crossover-region deviation count extra, so constructive summation is preferred
  * to relying on EQ. Primary seats break ties.
  */
-export function qualityRank({ quality, dip = 0, region = 0, primaryWorst, effort = 0 }) {
+export function qualityRank({ quality, dip = 0, region = 0, primaryWorst, primaryMean, effort = 0 }) {
   const primary = Number.isFinite(primaryWorst) ? primaryWorst : 0;
   const d = Number.isFinite(dip) ? dip : 0;
   const r = Number.isFinite(region) ? region : 0;
-  return quality + DIP_WEIGHT * d + REGION_WEIGHT * r + PRIMARY_TIEBREAK * primary + effort;
+  // Mean Primary-seat response quality lets a gain at a Primary seat that is not
+  // the single worst one still order candidates.
+  const m = Number.isFinite(primaryMean) ? primaryMean : 0;
+  return quality + DIP_WEIGHT * d + REGION_WEIGHT * r + PRIMARY_MEAN_WEIGHT * m + PRIMARY_TIEBREAK * primary + effort;
 }
 
 /** True when no seat is worse than the baseline by more than its protection allows. */
@@ -135,7 +196,8 @@ export function selectQualityShortlist(records, baselineRecord, priorityMap, lim
       && (improvesBy(gain(baselineRecord.quality, r.quality)) || cancellationLed(baselineRecord, r))
       && !worsensBy(gain(baselineRecord.quality, r.quality))
       && !worsensBy(gain(baselineRecord.dip, r.dip))
-      && seatProtectionsHold(baselineRecord.perSeat, r.perSeat, priorityMap))
+      && seatProtectionsHold(baselineRecord.perSeat, r.perSeat, priorityMap)
+      && primaryResponseProtectionHolds(baselineRecord.perSeatResponse, r.perSeatResponse))
     .sort((a, b) => a.qualityRank - b.qualityRank);
   const picks = eligible.slice(0, limit);
   const extra = eligible.find(r => cancellationLed(baselineRecord, r));

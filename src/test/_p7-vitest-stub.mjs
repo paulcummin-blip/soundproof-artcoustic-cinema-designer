@@ -59,6 +59,11 @@ function matchers(value, negated) {
     toBeGreaterThanOrEqual: (expected) => check(Number(value) >= Number(expected), `>= ${expected}, got ${show(value)}`),
     toBeLessThan: (expected) => check(Number(value) < Number(expected), `< ${expected}, got ${show(value)}`),
     toBeLessThanOrEqual: (expected) => check(Number(value) <= Number(expected), `<= ${expected}, got ${show(value)}`),
+    // Vitest semantics: |received - expected| < 10^-digits / 2 (digits default 2).
+    toBeCloseTo: (expected, digits = 2) => check(
+      Number.isFinite(Number(value)) && Math.abs(Number(value) - Number(expected)) < (10 ** -digits) / 2,
+      `close to ${expected} (${digits} digits), got ${show(value)}`,
+    ),
     toBeUndefined: () => check(value === undefined, `undefined, got ${show(value)}`),
     toBeDefined: () => check(value !== undefined, `defined, got undefined`),
     toBeNull: () => check(value === null, `null, got ${show(value)}`),
