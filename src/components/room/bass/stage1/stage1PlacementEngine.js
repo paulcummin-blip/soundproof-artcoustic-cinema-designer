@@ -37,6 +37,17 @@ import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
 import { createSourceTransferStore } from "./stage1SourceTransferStore";
+import {
+  STAGE1_ADAPTIVE_SEARCH_VERSION,
+  assessAdaptiveNeed,
+  generateAdaptiveCandidates,
+  selectAdaptiveRefinements,
+  adaptiveWaveCount,
+  adaptiveRefineSlots,
+  adaptiveRefinePerWave,
+  improvesOnBaselineBest,
+  summariseBestEvidence,
+} from "./stage1AdaptiveSearch";
 
 const round = (v, d = 3) => Number(Number(v || 0).toFixed(d));
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -225,6 +236,10 @@ export async function runStage1SearchForQuantity({
   // Added placement coverage is part of the search. The switch exists so tests and
   // measurements can run the existing search alone for comparison.
   includeAddedCoverage = true,
+  // Adaptive additional search (stage1AdaptiveSearch). Runs only when the baseline
+  // evidence justifies it; the switch exists so tests and measurements can run the
+  // baseline search alone for comparison.
+  adaptive = true,
   // Source transfers calculated for this search. A full search shares one store
   // across its quantities; a lone quantity creates its own.
   sourceStore = null,
@@ -357,7 +372,7 @@ export async function runStage1SearchForQuantity({
   // Deduplicate by id
   const seen = new Map();
   for (const r of allResults) seen.set(r.id, r);
-  const deduped = Array.from(seen.values());
+  let deduped = Array.from(seen.values());
   deduped.sort(compareScreeningResults);
 
   // ── Collapse physical duplicates before the shortlist limit ────────
@@ -370,7 +385,7 @@ export async function runStage1SearchForQuantity({
   // removes duplicates BEFORE the shortlist limit is applied, so a
   // duplicate family can no longer exclude a genuinely distinct candidate.
   // No acoustic physics, scoring weights or Stage 2 geometry are touched.
-  const physicallyDistinct = dedupeByPhysicalArrangement(deduped);
+  let physicallyDistinct = dedupeByPhysicalArrangement(deduped);
 
   // ── Wall-only filter before finalist selection ─────────────────────
   // All recommended positions must correspond to genuine wall-boundary
@@ -380,9 +395,11 @@ export async function runStage1SearchForQuantity({
   // the five-finalist truncation. A source is wall-boundary when xNorm is
   // 0 or 1 (left/right wall) OR yNorm is 0 or 1 (front/rear wall). This
   // uses the existing isWallReferencePoint authority — no new geometry.
-  const wallOnly = physicallyDistinct.filter((candidate) =>
+  const wallBoundary = (list) => list.filter((candidate) =>
     candidate.sources.every((source) =>
       isWallReferencePoint(source.xNorm, source.yNorm)));
+  let wallOnly = wallBoundary(physicallyDistinct);
+  const fingerprint = computeStage1Fingerprint({roomDims, rspPosition, seatingPositions, physicsOptions});
 
   // ── 32 PPO refinement of the bounded finalist pool ─────────────────
   // The validated approach: re-evaluate a bounded pool of the top 8 PPO
@@ -422,6 +439,98 @@ export async function runStage1SearchForQuantity({
     refinementStats = refinementRun.stats;
   }
 
+  // ── Adaptive additional search ──────────────────────────────────────
+  // The baseline above is complete and unchanged. Its refined, qualified evidence
+  // now decides whether a small bounded search next to the promising arrangements
+  // is worthwhile. Good results end here with no extra calculation.
+  let adaptiveSearch = null;
+  let adaptiveEvaluatedCount = 0;
+  if (adaptive && !isAborted()) {
+    const baselinePractical = refinementResults.filter(f => isFrontRearArrangement(f) &&
+      verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareScreeningResults);
+    const baselineQualified = selectQualifiedCandidate(baselinePractical, f => finalistKey(f, quantity, fingerprint));
+    const need = assessAdaptiveNeed({ practical: baselinePractical, qualified: baselineQualified });
+    adaptiveSearch = {
+      version: STAGE1_ADAPTIVE_SEARCH_VERSION,
+      level: need.level,
+      reasons: need.reasons,
+      before: summariseBestEvidence({ practical: baselinePractical, qualified: baselineQualified }),
+      after: null,
+      wavesRun: 0,
+      candidateCount: 0,
+      evaluatedCount: 0,
+      refinedCount: 0,
+      infeasibleCount: 0,
+    };
+    if (need.level > 0) {
+      // Waves of increasing distance from the promising arrangements. Each wave's
+      // most promising arrangements are refined at once, and a further wave runs
+      // only when that refined evidence shows a meaningful acoustic gain over the
+      // baseline's best. Otherwise the search stops there.
+      let slotsLeft = adaptiveRefineSlots(need.level);
+      for (let wave = 0; wave < adaptiveWaveCount(need.level) && !isAborted(); wave += 1) {
+        const generated = generateAdaptiveCandidates({
+          level: need.level,
+          wave,
+          seeds: need.seeds,
+          known: new Set(physicallyDistinct.map(buildPhysicalArrangementFingerprint)),
+          roomDims,
+        });
+        adaptiveSearch.candidateCount += generated.candidates.length;
+        adaptiveSearch.infeasibleCount += generated.infeasibleCount;
+        if (generated.candidates.length === 0) continue;
+        progress?.setPhase("exploring");
+        await store.ensure(generated.candidates, STAGE1_POINTS_PER_OCTAVE);
+        if (isAborted()) return null;
+        const exploreRun = await runBoundedConfirmations({
+          jobs: generated.candidates,
+          maxConcurrency: stage1Concurrency,
+          runFn,
+          isAborted,
+        });
+        if (isAborted()) return null;
+        const explored = collectEvaluated(exploreRun.results);
+        adaptiveSearch.wavesRun = wave + 1;
+        adaptiveSearch.evaluatedCount += explored.length;
+        adaptiveEvaluatedCount = adaptiveSearch.evaluatedCount;
+
+        // The new arrangements join the discovery set under the same ranking,
+        // physical de-duplication and wall filter as every other candidate.
+        const waveIds = new Set(explored.map((c) => c.id));
+        deduped = [...deduped.filter((c) => !waveIds.has(c.id)), ...explored];
+        deduped.sort(compareScreeningResults);
+        physicallyDistinct = dedupeByPhysicalArrangement(deduped);
+        wallOnly = wallBoundary(physicallyDistinct);
+
+        const toRefine = selectAdaptiveRefinements({
+          existingFrontRear: wallOnly.filter((c) => isExistingArrangement(c) && isFrontRearArrangement(c)),
+          adaptiveFrontRear: wallOnly.filter((c) => waveIds.has(c.id) && isFrontRearArrangement(c)),
+          compare: compareScreeningResults,
+          poolSize: STAGE1_REFINEMENT_POOL_SIZE,
+          slots: Math.min(slotsLeft, adaptiveRefinePerWave(need.level)),
+        });
+        if (toRefine.length === 0 || isAborted()) break;
+        progress?.setPhase("refining");
+        await store.ensure(toRefine, STAGE1_REFINEMENT_POINTS_PER_OCTAVE);
+        if (isAborted()) return null;
+        const adaptiveRefinement = await runBoundedConfirmations({
+          jobs: toRefine,
+          maxConcurrency: stage1Concurrency,
+          runFn: makeRefinementRunFn(pool, store),
+          isAborted,
+        });
+        if (isAborted()) return null;
+        const refinedAdaptive = collectEvaluated(adaptiveRefinement.results)
+          .filter(f => isFrontRearArrangement(f) && verifiedFinalist(f, quantity, fingerprint, seatingPositions));
+        slotsLeft -= toRefine.length;
+        adaptiveSearch.refinedCount += toRefine.length;
+        refinementResults = [...refinementResults, ...collectEvaluated(adaptiveRefinement.results)];
+        if (!refinedAdaptive.some((f) => improvesOnBaselineBest(f, need.best))) break;
+        if (slotsLeft <= 0) break;
+      }
+    }
+  }
+
   // The refinement runFn already preserved the 8 PPO discovery screening on
   // each refined result as `discoveryScreening`; `screening` is the refined
   // 32 PPO screening used for ranking and display. Index refined results by id.
@@ -442,7 +551,6 @@ export async function runStage1SearchForQuantity({
   refinedSet.sort(compareScreeningResults);
 
   // ── Select finalists with diversity (from the refined set) ─────────
-  const fingerprint = computeStage1Fingerprint({roomDims, rspPosition, seatingPositions, physicsOptions});
   const finalists = selectFinalists(refinedSet, quantity);
 
   // ── Retain validated qualifying finalists of the existing search ───────
@@ -450,7 +558,7 @@ export async function runStage1SearchForQuantity({
   // arrangement the existing search would have shortlisted, that practically
   // qualifies on its own verified evidence, is never dropped from the list by
   // that competition (the list may then exceed the usual count by those retained).
-  if (addedCandidates.length > 0) {
+  if (addedCandidates.length > 0 || adaptiveEvaluatedCount > 0) {
     const listed = new Set(finalists.map(buildPhysicalArrangementFingerprint));
     for (const existing of selectFinalists(refinedSet.filter(isExistingArrangement), quantity)) {
       const key = buildPhysicalArrangementFingerprint(existing);
@@ -531,7 +639,9 @@ export async function runStage1SearchForQuantity({
   // from persisted Stage 1 records. Read by the commissioned recommendation,
   // which filters it to the installed inventory.
   const refinedCandidates = compactRefinedCandidates(practical);
+  if (adaptiveSearch) adaptiveSearch.after = summariseBestEvidence({ practical, qualified });
   return {
+    adaptiveSearch,
     refinedCandidates,
     recommendationStatus: qualified.status,
     qualificationSummary: { ...qualified.counts, criteriaVersion: QUALIFICATION_CRITERIA_VERSION },

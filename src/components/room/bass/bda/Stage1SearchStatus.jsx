@@ -7,7 +7,8 @@ import React from "react";
 
 const PHASE_LABELS = {
   evaluating: "Evaluating subwoofer locations…",
-  refining: "Refining promising locations…",
+  exploring: "Exploring additional locations…",
+  refining: "Refining promising arrangements…",
   finalising: "Finalising recommendations…",
 };
 

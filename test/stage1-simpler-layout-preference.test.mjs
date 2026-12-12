@@ -218,7 +218,7 @@ test("versioning: the preference is stamped adi-simpler-layout-3; no placement, 
   assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-3");
   // The preference is derived at presentation from stored qualification evidence and is never persisted in
   // the Stage 1 cache, so neither the algorithm version nor the cache version may change with it.
-  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v10-buildable-level-independent");
+  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v11-adaptive-search");
   assert.equal(STAGE1_CACHE_VERSION, 3);
 });
 

@@ -15,6 +15,7 @@ import { buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangement
 
 export const STAGE1_SEARCH_PHASES = Object.freeze({
   EVALUATING: "evaluating",
+  EXPLORING: "exploring",
   REFINING: "refining",
   FINALISING: "finalising",
 });
