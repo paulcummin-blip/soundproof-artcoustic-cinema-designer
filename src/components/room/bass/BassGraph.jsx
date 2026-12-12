@@ -22,6 +22,7 @@ export default function BassGraph({
   linearHzAxis = false,
   rewStyleMode = false,
   yDomain,
+  yAxisLabel = 'SPL (dB)',
   xDomain = null,
   yMin = null,
   yMax = null,
@@ -298,7 +299,7 @@ export default function BassGraph({
                         ticks={finalYTicks}
                         allowDataOverflow={true}
                         tickFormatter={(tick) => Number.isFinite(Number(tick)) ? Number(tick).toFixed(0) : ''}
-                        label={{ value: 'SPL (dB)', angle: -90, position: 'insideLeft', className: 'font-body text-[#3E4349]' }}
+                        label={{ value: yAxisLabel, angle: -90, position: 'insideLeft', className: 'font-body text-[#3E4349]' }}
                         className="font-body text-xs"
                         tick={{ fill: '#3E4349' }}
                         allowDecimals={false}
@@ -306,11 +307,20 @@ export default function BassGraph({
                     <Tooltip content={(props) => <BassGraphTooltip {...props} series={isMulti ? allMultiSeries : []} operatingLevelOffsetDb={operatingLevelOffsetDb} correctionTrace={correctionTrace} smoothingMode={smoothingMode} yDomain={[finalYMin, finalYMax]} />} shared cursor={false} />
 
                     {/* Schroeder frequency line (on-scale only) */}
-                    {Number.isFinite(schroederFrequency) && schroederFrequency > 0 && schroederFrequency <= 200 && (
+                    {Number.isFinite(schroederFrequency) && schroederFrequency >= xMin && schroederFrequency <= xMax && (
                         <ReferenceLine 
                             x={schroederFrequency} 
                             stroke="#4A230F" 
+                            strokeWidth={1}
+                            strokeOpacity={0.5}
                             strokeDasharray="4 4"
+                            label={{
+                              value: `Schroeder ${schroederFrequency.toFixed(0)} Hz`,
+                              position: 'insideTopRight',
+                              fill: '#625143',
+                              fontSize: 9,
+                              className: 'font-body',
+                            }}
                         />
                     )}
 
@@ -533,7 +543,7 @@ export default function BassGraph({
                     )}
                     
                     {/* Schroeder frequency header label (top-right) */}
-                    {schroederFrequency > 0 && Number.isFinite(schroederFrequency) && (
+                    {schroederFrequency > xMax && Number.isFinite(schroederFrequency) && (
                         <text
                             x="98%"
                             y={20}

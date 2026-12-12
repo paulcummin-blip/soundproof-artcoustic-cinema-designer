@@ -29,7 +29,7 @@ import { cancelP14SweepOnDesignChange } from "./p14SweepCancelAuthority";
 import { useAlternativeProductPreparation } from "./adiPredictive/useAlternativeProductPreparation";
 import { buildCaptureEligibilityDebug } from "./captureEligibilityDebug";
 import { isBackgroundInputsReady } from "./backgroundInputReadiness";
-import { resolveRoomPreviewState } from "./roomPreviewEligibility";
+import { resolveRoomPreviewState, DEFAULT_ROOM_PREVIEW_SELECTION } from "./roomPreviewEligibility";
 import { safeConsole } from "@/components/utils/safeConsole";
 import { resolveRspScreenFrontPlaneM, resolveRspScreenWidthM } from "@/components/room/rsp/screenGeometryResolver";
 import { distanceFor57_5FromWidth } from "@/components/room/seatingUtils";
@@ -85,7 +85,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     });
   }, [previewSelectionContext]);
   const previewListenerSelection = previewSelectionRequest?.context === previewSelectionContext
-    ? previewSelectionRequest.selection : null;
+    ? previewSelectionRequest.selection : DEFAULT_ROOM_PREVIEW_SELECTION;
   const stage1Updating = useSyncExternalStore(subscribeStage1,
     () => getStage1State(scopeId, versionId).status === "updating",
     () => false);

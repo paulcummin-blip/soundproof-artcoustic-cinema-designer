@@ -17,6 +17,12 @@
 // ---------------------------------------------------------------------------
 
 /**
+ * Listener scope prepared before the graph asks for another one, so the default
+ * (RSP) room response is already calculated when Bass Design opens.
+ */
+export const DEFAULT_ROOM_PREVIEW_SELECTION = Object.freeze({ mode: "rsp" });
+
+/**
  * @param {object} p
  * @param {string|null} p.geometryFingerprint  live product-independent geometry identity
  * @param {number} p.sourceCount               number of valid subwoofer sources

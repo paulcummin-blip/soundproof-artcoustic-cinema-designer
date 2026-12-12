@@ -32,6 +32,8 @@ import { DEFAULT_BASS_CURVE_VISIBILITY } from "@/components/room/bass/BassCurveV
 import { buildRp22GraphMarkers } from "@/components/room/bass/rp22GraphMarkers";
 import { formatP20MarkerLabel } from "@/components/room/bass/p20DisplayAuthority";
 import ResponseCurvesPanel from "@/components/room/bass/ResponseCurvesPanel";
+import GraphOptionsPanel from "@/components/room/bass/GraphOptionsPanel";
+import { buildRoomResponseDisplay } from "@/components/room/bass/roomResponseDisplay";
 import CopyLiveBassValidationButton from "@/components/room/bass/CopyLiveBassValidationButton";
 import CopyEqForensicTraceButton from "@/components/room/bass/CopyEqForensicTraceButton";
 import EqDiscoveryAuditPanel from "@/components/room/bass/EqDiscoveryAuditPanel";
@@ -226,10 +228,10 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   const [showRsp, setShowRsp] = useState(true);
   const [showRealSeatOverlays, setShowRealSeatOverlays] = useState(false);
   const [curveVisibility, setCurveVisibility] = useState(DEFAULT_BASS_CURVE_VISIBILITY);
-  // Response Curves display mode: "room" (live room-only) or "calculated"
-  // (authoritative layers). The engine locks to "room" while the calculated
-  // result is stale; the designer can otherwise choose. Presentation only.
-  const [curveDisplayMode, setCurveDisplayMode] = useState("calculated");
+  // Response Curves display mode: "room" (live room-only, the default) or
+  // "calculated" (authoritative layers, chosen in Graph Options). The engine
+  // locks to "room" while the calculated result is stale. Presentation only.
+  const [curveDisplayMode, setCurveDisplayMode] = useState("room");
 
   // Design EQ is part of the authoritative bass assessment path. It is fixed on;
   // the graph controls below change presentation only and never change RP22 results.
@@ -576,9 +578,20 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
     return multiSeriesForGraph.filter((series) => series.kind === "raw");
   }, [roomPreviewActive, roomPreviewExclusive, placementPreviewGraphSeries, multiSeriesForGraph]);
 
+  // Default Room Response: the product-independent curve at a nominal level
+  // (one constant display offset, no extra smoothing) with a range that holds
+  // the whole response. Presentation only.
+  const roomDisplay = useMemo(() => buildRoomResponseDisplay(roomOnlySeries), [roomOnlySeries]);
+
   const effectiveVisibleSeries = effectiveCurveMode === "room"
-    ? roomOnlySeries
+    ? roomDisplay.series
     : visibleMultiSeries;
+
+  // Selecting an RP22 parameter explains it on the calculated graph.
+  const selectedGraphMetric = graphInteraction?.selectedMetric || null;
+  useEffect(() => {
+    if (selectedGraphMetric && calculatedAvailable) setCurveDisplayMode("calculated");
+  }, [selectedGraphMetric, calculatedAvailable]);
 
   // During preview only, an explicit pill choice must win over a seat focused
   // earlier from a P20 pill, so the preview follows what the designer clicked.
@@ -973,68 +986,39 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
         </div>
         )}
 
-        {engineeringDetailCollapsed ? (
-          <>
-            <SeatResponseScopeControls
-              rspPosition={rspPosition}
-              orderedSeats={orderedSeats}
-              selectedSeatIds={selectedSeatIds}
-              getSeatColor={getSeatColor}
-              onSelectRsp={previewAwareSelectRsp}
-              onSelectSeat={previewAwareSelectSeat}
-              onSelectAll={previewAwareSelectAllSeats}
-              previewActive={roomPreviewActive}
-            />
-            {/* Response Curves panel — one compact control surface for the graph.
-                 Replaces the legacy Expert Curve View. Room = live room-only
-                 preview; Calculated = authoritative layers (only when valid). */}
-            <ResponseCurvesPanel
-              mode={effectiveCurveMode}
-              onModeChange={setCurveDisplayMode}
-              roomAvailable={roomPreviewActive || roomPreviewExclusive || multiSeriesForGraph.some((s) => s.kind === "raw")}
-              calculatedAvailable={calculatedAvailable}
-              curveVisibility={curveVisibility}
-              onCurveVisibilityChange={setCurveVisibility}
-              layerAvailability={layerAvailability}
-              markers={showCalculatedOverlays ? rp22GraphMarkers : null}
-            />
-          </>
-        ) : (
-          <>
-            {/* P14 presentation header removed from default view — values shown in result cards above */}
-
-            <SeatResponseScopeControls
-              rspPosition={rspPosition}
-              orderedSeats={orderedSeats}
-              selectedSeatIds={selectedSeatIds}
-              getSeatColor={getSeatColor}
-              onSelectRsp={previewAwareSelectRsp}
-              onSelectSeat={previewAwareSelectSeat}
-              onSelectAll={previewAwareSelectAllSeats}
-              previewActive={roomPreviewActive}
-            />
-
-            <ResponseCurvesPanel
-              mode={effectiveCurveMode}
-              onModeChange={setCurveDisplayMode}
-              roomAvailable={roomPreviewActive || roomPreviewExclusive || multiSeriesForGraph.some((s) => s.kind === "raw")}
-              calculatedAvailable={calculatedAvailable}
-              curveVisibility={curveVisibility}
-              onCurveVisibilityChange={setCurveVisibility}
-              layerAvailability={layerAvailability}
-              markers={showCalculatedOverlays ? rp22GraphMarkers : null}
-            />
-          </>
-        )}
-
-        <div className="mt-2">
-          <ParameterFocusBar disabled={!hasCurrentBassResult || roomPreviewExclusive} />
-        </div>
+        <GraphOptionsPanel>
+          <SeatResponseScopeControls
+            rspPosition={rspPosition}
+            orderedSeats={orderedSeats}
+            selectedSeatIds={selectedSeatIds}
+            getSeatColor={getSeatColor}
+            onSelectRsp={previewAwareSelectRsp}
+            onSelectSeat={previewAwareSelectSeat}
+            onSelectAll={previewAwareSelectAllSeats}
+            previewActive={roomPreviewActive}
+          />
+          <ResponseCurvesPanel
+            mode={effectiveCurveMode}
+            onModeChange={setCurveDisplayMode}
+            roomAvailable={roomPreviewActive || roomPreviewExclusive || multiSeriesForGraph.some((s) => s.kind === "raw")}
+            calculatedAvailable={calculatedAvailable}
+            curveVisibility={curveVisibility}
+            onCurveVisibilityChange={setCurveVisibility}
+            layerAvailability={layerAvailability}
+            markers={showCalculatedOverlays ? rp22GraphMarkers : null}
+          />
+          {showCalculatedOverlays && (
+            <div className="mt-2">
+              <ParameterFocusBar disabled={!hasCurrentBassResult || roomPreviewExclusive} />
+            </div>
+          )}
+        </GraphOptionsPanel>
 
         <div className={engineeringDetailCollapsed ? "mt-2 flex-1 min-h-[400px] relative" : "mt-2"}>
           {showPreviewLegend && <div className="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-semibold">
-            <span style={{ color: "#16A34A" }}>
-              ━━ Preview — {isAllSeatsSelected ? "All seats" : (previewSeatId && !previewSeatUnavailable ? formatSeatPillLabel(previewSeatId) : "RSP")}
+            <span style={{ color: "#1B1A1A" }}>Room Response</span>
+            <span className="font-normal" style={{ color: "#8B7F76" }}>
+              Normalised, relative level · {isAllSeatsSelected ? "All seats" : (previewSeatId && !previewSeatUnavailable ? formatSeatPillLabel(previewSeatId) : "RSP")}
             </span>
             {previewSeatUnavailable && (
               <span style={{ color: "#B45309" }}>Preview available at the RSP only.</span>
@@ -1051,6 +1035,11 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               </span>
             )}
           </div>}
+          {showCalculatedOverlays && (
+            <div className="mb-2 text-[11px]" style={{ color: "#8B7F76" }}>
+              Calculated curves are absolute system SPL. The normalised Room Response uses a different scale, so levels are not compared between the two.
+            </div>
+          )}
           {showPreviewLegend && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-[11px]" style={{ color: "#3E4349" }}>
               {allSeatsPreviewSeries.map((series) => (
@@ -1076,7 +1065,8 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               protectedNullAnnotations={showCalculatedOverlays && !engineeringDetailCollapsed ? protectedNullAnnotations : []}
               linearHzAxis={false}
               rewStyleMode={true}
-              yDomain={[70, 140]}
+              yDomain={effectiveCurveMode === "room" && roomDisplay.yDomain ? roomDisplay.yDomain : [70, 140]}
+              yAxisLabel={effectiveCurveMode === "room" ? "Relative level (dB)" : "SPL (dB)"}
               xDomain={effectiveVisibleSeries[0]?.data?.some(p => p.frequency > 200) ? [15, 300] : [15, 200]}
               showAxialOnly={false}
               refDb={85}

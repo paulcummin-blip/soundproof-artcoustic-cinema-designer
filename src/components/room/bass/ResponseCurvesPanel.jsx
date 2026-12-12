@@ -61,7 +61,7 @@ export default function ResponseCurvesPanel({
           style={segmentStyle(mode === "room", roomAvailable)}
           onClick={() => roomAvailable && onModeChange?.("room")}
         >
-          Room
+          Room Response
         </button>
         <button
           type="button"
@@ -72,7 +72,7 @@ export default function ResponseCurvesPanel({
           style={segmentStyle(mode === "calculated", calculatedAvailable)}
           onClick={() => calculatedAvailable && onModeChange?.("calculated")}
         >
-          Calculated
+          Calculated (absolute SPL)
         </button>
       </div>
 
