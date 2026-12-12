@@ -49,6 +49,20 @@ export const OUTCOME = Object.freeze({
   INCOMPLETE: "incomplete",
 });
 
+/**
+ * Lifecycle of the published commissioned verdict. Held here, not in the store,
+ * so the pure dealer-authority bridge (commissionedAuthority) can read it
+ * without importing the presentation store.
+ */
+export const PRIMARY_LED_STATUS = Object.freeze({
+  IDLE: "idle",
+  UNAVAILABLE: "unavailable",
+  WAITING: "waiting",
+  RUNNING: "running",
+  COMPLETE: "complete",
+  ERROR: "error",
+});
+
 /** What the wider diagnostic did, disclosed with every customer-facing result. */
 export const SEARCH_SCOPE = Object.freeze({
   SHORTLIST: "refined-shortlist",

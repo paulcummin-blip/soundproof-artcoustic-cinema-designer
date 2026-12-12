@@ -4,6 +4,17 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-004 · Preference for the simpler layout when acoustic performance is materially equivalent
+
+- **Accepted:** 2026-12-12 (`adi-simpler-layout-1`; the Stage 1 placement algorithm stays v10, because no placement, candidate or ranking changed)
+- **Lessons:** ADI-L003, ADI-L005
+- **Change:** After the tiers are set, ADI compares the arrangements in the best qualification state (recommended, then Primary only, then further optimisation). Starting from the fewest locations, a more complex arrangement replaces the current preference only if it improves RSP deviation, the worst individual Primary seat or the worst Secondary seat by at least 2 dB on unrounded evidence. The summary then states the measure and the improvement behind the preference. No tier, rank, verdict, threshold or RP22 grade changes.
+- **Rationale:** An extra location must earn its place through meaningful acoustic improvement, not a marginal numerical difference or added output. There is no fixed quantity penalty, a simpler layout is never preferred over one in a better state (so Primary seating and RP22 qualification come first), and four or more locations stay recommendable when they earn their place. The 2 dB threshold is a provisional Artcoustic preference, not an RP22 requirement. It matches the difference the assessment summary already names, and sits within normal prediction uncertainty at a seat.
+- **First reference case (single room, not a universal rule):** in the 4.4 x 6 x 2.4 m, one-row test room, four closely grouped sources produced a level-normalised response within 0.1 dB of two sources. The recommended four-source arrangement improved no measure (P19 +/-2.66 vs +/-2.47 dB, Primary P20 0.91 vs 0.82 dB, Secondary P20 4.34 vs 3.58 dB). Source count gave no meaningful benefit there. It is evidence for this room only.
+- **Evidence:** `experiments/stage1-four-vs-two/rerun.mjs`, `compare.mjs`
+- **Regression:** `test/stage1-simpler-layout-preference.test.mjs`; ranking invariance in `test/adi04-acoustic-ranking-policy.test.mjs`
+- **Also recorded:** the two Primary-led architecture guards were updated for the dealer-authority implementation (the dealer recommendation hook is a named third importer, and the pure bridge's own imports are pinned), and Rooms B and C are now permanent regression tests (`test/primary-led-benchmark-rooms-bc.test.mjs`).
+
 ## M-001 · Stage 1 buildable, level-independent placement
 
 - **Accepted:** 2026-12-11 (algorithm `stage1-placement-v10-buildable-level-independent`)
@@ -20,8 +31,8 @@ To add an entry: give it the next `M-nnn` id, link it from the register lesson(s
 - **Lessons:** ADI-L004
 - **Change:** Seat priority is a descriptive Primary/Secondary classification. Secondary seats stay evaluable, Primary seats are protected individually, and the Primary-led selection is the dealer-facing recommendation for its quantity.
 - **Evidence:** the decisions recorded as PRIMARY-LED-AUTHORITY-DECOUPLING and seat-priority authority.
-- **Regression:** `test/primary-led-dealer-authority.test.mjs`, `test/primary-seating-guidance.test.mjs`
-- **Note:** two architecture-guard tests in `test/primary-led-methodology.test.mjs` currently fail because of this earlier change. This is a known issue, not an acoustic regression.
+- **Regression:** `test/primary-led-dealer-authority.test.mjs`, `test/primary-led-methodology.test.mjs`, `test/primary-led-benchmark-rooms-bc.test.mjs`, `test/primary-seating-guidance.test.mjs`
+- **Guards (updated 2026-12-12):** the status constant now lives in the pure constants module, so the dealer-authority bridge imports no store. The importer guard names the dealer recommendation hook as a deliberate importer and pins what it and the bridge may import. The Room response, preview and background assessment remain barred.
 
 ## M-003 · Broad Primary-null markers (recorded retrospectively)
 

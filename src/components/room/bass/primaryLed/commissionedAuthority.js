@@ -25,8 +25,7 @@
 // recalculates; saved evidence restoration is unchanged.
 // ---------------------------------------------------------------------------
 
-import { PRIMARY_LED_STATUS } from "./primaryLedStore";
-import { OUTCOME } from "./primaryLedConstants";
+import { OUTCOME, PRIMARY_LED_STATUS } from "./primaryLedConstants";
 import { QUALIFICATION_STATUS } from "@/components/room/bass/stage1/stage1AcousticQualification";
 import { verifiedFinalist } from "@/components/room/bass/stage1/stage1FinalistEvidence";
 

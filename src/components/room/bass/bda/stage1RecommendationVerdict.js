@@ -18,6 +18,7 @@ import {
   RECOMMENDATION_STATUS,
 } from "../stage1/stage1AcousticQualification";
 import { rankAcousticEvidence } from "./stage1AcousticRanking";
+import { resolveSimplerLayoutPreference } from "./stage1SimplerLayoutPreference";
 
 const LEGACY_REASON = "This saved discovery has no acoustic qualification evidence. Re-run the layout search.";
 
@@ -69,7 +70,9 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
  *   unable           evidence or the search is incomplete
  *
  * Qualifying arrangements are not ranked against each other: each is a
- * recommended option with its own evidence. Only when nothing qualifies is the
+ * recommended option with its own evidence. Whether an additional location earns
+ * its place over a simpler one is a separate, evidence-based statement
+ * (stage1SimplerLayoutPreference) that never alters a tier. Only when nothing qualifies is the
  * best available acoustic result identified, on one ordering
  * (stage1AcousticRanking): worse of RSP and Primary deviation, then Primary,
  * then Secondary, on unrounded evidence. Subwoofer quantity is never a ranking
@@ -100,6 +103,10 @@ export function markAcousticRanking(options) {
     else tier = top ? "best_available" : "less_suitable";
     o.recommendation = { ...rec, tier, acousticRank };
   });
+  // The practical preference for the simpler layout is stated beside the tiers,
+  // never instead of them: no tier, rank or verdict above is changed by it.
+  const simplerLayout = resolveSimplerLayoutPreference(options);
+  list.forEach((o) => { o.recommendation = { ...o.recommendation, simplerLayout }; });
   return options;
 }
 

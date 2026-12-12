@@ -40,17 +40,17 @@
     {
       "id": "ADI-L003",
       "title": "Additional subwoofer locations must provide meaningful acoustic benefit",
-      "status": "confirmed_finding",
+      "status": "accepted_correction",
       "category": "recommendation",
-      "lesson": "In the 4.4 x 6 x 2.4 m, one-row test room the recommended four-source arrangement gave no benefit over the recommended two-source one (P19 +/-2.66 vs +/-2.47 dB; Primary P20 0.91 vs 0.82 dB). A like-for-like comparison differed by 0.1 dB or less. This is one room, not a general rule.",
+      "lesson": "FIRST REFERENCE CASE (single room, not a universal rule): in the 4.4 x 6 x 2.4 m, one-row test room, four closely grouped sources produced a level-normalised response within 0.1 dB of two sources, and the recommended four-source arrangement gave no meaningful benefit over the recommended two-source one (P19 +/-2.66 vs +/-2.47 dB; Primary P20 0.91 vs 0.82 dB). Correction: an additional location is preferred only when it improves RSP deviation, the worst individual Primary seat or the worst Secondary seat by at least 2 dB (provisional Artcoustic preference, not RP22). Four or more locations remain fully recommendable when they earn their place. The 2 dB threshold is not derived from this one room and must not be read as a general acoustic law.",
       "evidence": [
         { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" },
         { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
       ],
       "engineering_review_refs": [],
-      "methodology": [],
-      "regression": [],
-      "outstanding": "OI-001: no acoustic criterion for 'meaningful benefit' is defined or implemented. It must be acoustic, never quantity- or price-based (Hard Rule 3). A regression case is required before this can be marked accepted_correction."
+      "methodology": ["M-004"],
+      "regression": ["test/stage1-simpler-layout-preference.test.mjs"],
+      "outstanding": null
     },
     {
       "id": "ADI-L004",
@@ -63,22 +63,22 @@
       ],
       "engineering_review_refs": [],
       "methodology": ["M-002"],
-      "regression": ["test/primary-led-dealer-authority.test.mjs", "test/primary-seating-guidance.test.mjs", "test/stage1-primary-null-markers.test.mjs"],
+      "regression": ["test/primary-led-dealer-authority.test.mjs", "test/primary-led-methodology.test.mjs", "test/primary-led-benchmark-rooms-bc.test.mjs", "test/primary-seating-guidance.test.mjs", "test/stage1-primary-null-markers.test.mjs"],
       "outstanding": null
     },
     {
       "id": "ADI-L005",
       "title": "Prefer simpler installations where additional complexity gives no worthwhile benefit",
-      "status": "confirmed_finding",
+      "status": "accepted_correction",
       "category": "recommendation",
-      "lesson": "Where a simpler arrangement qualifies and a more complex one adds no worthwhile acoustic benefit, the simpler installation should be preferred, stated as an engineering difference and never as a price or quantity judgement.",
+      "lesson": "Where a simpler arrangement is in the same or better qualification state and a more complex one adds no meaningful acoustic benefit, the simpler layout is preferred and the dealer is told why, as an acoustic difference and never as a price or quantity judgement. The preference never moves a tier, never prefers a layout in a worse state, and carries no fixed quantity penalty.",
       "evidence": [
         { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" }
       ],
       "engineering_review_refs": [],
-      "methodology": [],
-      "regression": [],
-      "outstanding": "OI-001 (shared with ADI-L003): the preference rule is not defined or implemented, and the benefit threshold is undecided. Not resolved."
+      "methodology": ["M-004"],
+      "regression": ["test/stage1-simpler-layout-preference.test.mjs", "test/adi04-acoustic-ranking-policy.test.mjs"],
+      "outstanding": null
     },
     {
       "id": "ADI-L006",

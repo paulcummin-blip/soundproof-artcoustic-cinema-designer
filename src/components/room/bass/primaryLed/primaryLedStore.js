@@ -8,14 +8,9 @@
 
 import { useSyncExternalStore } from "react";
 
-export const PRIMARY_LED_STATUS = Object.freeze({
-  IDLE: "idle",
-  UNAVAILABLE: "unavailable",
-  WAITING: "waiting",
-  RUNNING: "running",
-  COMPLETE: "complete",
-  ERROR: "error",
-});
+import { PRIMARY_LED_STATUS } from "./primaryLedConstants";
+
+export { PRIMARY_LED_STATUS };
 
 const EMPTY = Object.freeze({ status: PRIMARY_LED_STATUS.IDLE, identity: null, reason: null, progress: null, result: null });
 const entries = new Map();

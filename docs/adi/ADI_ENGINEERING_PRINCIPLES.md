@@ -20,9 +20,9 @@ These come from the permanent Sound Proof development instructions and are not r
 |---|---|---|
 | EP-01 | Physical feasibility is a prerequisite for acoustic recommendation. A layout that cannot be built is never ranked, recommended or drawn. Stage 1 uses the SUB3-12 footprint (600 x 255 mm) as the reference. | ADI-L001 |
 | EP-02 | Placement and SPL capability are separate decisions. Stage 1 ranks placement on acoustic utility, independent of output level. Product capability belongs to Stage 2. | ADI-L002 |
-| EP-03 | Additional subwoofer locations must provide meaningful acoustic benefit. The threshold for "meaningful" is not yet defined. | ADI-L003 (outstanding) |
+| EP-03 | Additional subwoofer locations must provide meaningful acoustic benefit: at least 2 dB on RSP deviation, the worst Primary seat or the worst Secondary seat (provisional Artcoustic preference, not RP22). Four or more locations stay recommendable when they earn their place. | ADI-L003 |
 | EP-04 | Primary seating takes precedence. Individual Primary seats are protected, not only their average. Secondary seats are assessed but never override Primary. | ADI-L004 |
-| EP-05 | Where extra complexity gives no worthwhile acoustic benefit, prefer the simpler installation, stated as an engineering difference and not a commercial judgement. The rule is not yet defined. | ADI-L005 (outstanding) |
+| EP-05 | Where extra complexity gives no worthwhile acoustic benefit, prefer the simpler installation, stated as an engineering difference and not a commercial judgement. It never overrides a better qualification state and has no fixed quantity penalty. | ADI-L005 |
 | EP-06 | Highlight broad, commercially significant cancellations. Do not mark narrow theoretical dips. | ADI-L006 |
 | EP-07 | Credibility over perfection: once a result is physically plausible, agrees broadly with REW, fits RP22 intent and can be presented to a client, treat it as resolved. | ADI-L007 |
 

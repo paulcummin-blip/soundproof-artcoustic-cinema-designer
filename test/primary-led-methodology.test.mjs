@@ -451,16 +451,48 @@ test("integration modules read the design and publish to their own store: no wri
   }
 });
 
-test("only the background runner and the Bass Design Assistant import the Primary-led modules; the Room response, preview and background assessment do not", () => {
+// Dealer-authority implementation: the validated Primary-led selection is the
+// dealer-facing recommendation for its quantity. The recommendation hook is
+// therefore a third, deliberate importer, limited to the store it reads and the
+// pure bridge that pins the finalist. The protections are unchanged: the Room
+// response, preview and background assessment never import the Primary-led
+// modules, and the hook reaches nothing else in the folder.
+const PRIMARY_LED_IMPORTERS = [
+  "src/components/room/bass/BassDesignAssistant.jsx",
+  "src/components/room/bass/bda/EvaluatedRecommendationBackgroundRunner.jsx",
+  "src/components/room/bass/bda/useEvaluatedPlacementRecommendations.js",
+];
+
+test("only the background runner, the Bass Design Assistant and the dealer recommendation hook import the Primary-led modules; the Room response, preview and background assessment do not", () => {
   const importers = walk(path.join(root, "src"))
     .filter((file) => !file.includes(`${path.sep}primaryLed${path.sep}`))
     .filter((file) => /primaryLed\//.test(fs.readFileSync(file, "utf8")))
     .map((f) => path.relative(root, f))
     .sort();
-  assert.deepEqual(importers, [
-    "src/components/room/bass/BassDesignAssistant.jsx",
-    "src/components/room/bass/bda/EvaluatedRecommendationBackgroundRunner.jsx",
+  assert.deepEqual(importers, PRIMARY_LED_IMPORTERS);
+  const roomResponseAndAssessment = /(^|\/)(BassResponse|useAutomaticBassCalculation|useAuthoritativeBassResponse|authoritativeBassResponseEngine|BassBackgroundAnalysisOwner|roomPreview\w*|useNormalizedRoomTransferLive)\b/;
+  for (const file of walk(path.join(root, "src")).filter((f) => roomResponseAndAssessment.test(f))) {
+    assert.doesNotMatch(fs.readFileSync(file, "utf8"), /primaryLed\//, `${path.relative(root, file)} must not import the Primary-led modules`);
+  }
+});
+
+test("the dealer recommendation hook reads only the Primary-led store and the pure commissioned-authority bridge", () => {
+  const hook = fs.readFileSync(path.join(root, "src/components/room/bass/bda/useEvaluatedPlacementRecommendations.js"), "utf8");
+  const specs = [...hook.matchAll(/from\s+["']([^"']*primaryLed\/[^"']+)["']/g)].map((m) => m[1]).sort();
+  assert.deepEqual(specs, ["../primaryLed/commissionedAuthority", "../primaryLed/primaryLedStore"]);
+  // The hook only reads the published verdict: it never publishes or runs one.
+  assert.doesNotMatch(hook, /publishPrimaryLed|clearPrimaryLed|commissionComparisonSet|evaluateLayoutRows|createPrimaryLedWorkerPool/);
+});
+
+test("the dealer-authority bridge is pure: it pins a finalist on a copy and imports no store, React or worker", () => {
+  const source = fs.readFileSync(path.join(primaryLedDir, "commissionedAuthority.js"), "utf8");
+  const specs = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+  assert.deepEqual(specs.sort(), [
+    "./primaryLedConstants",
+    "@/components/room/bass/stage1/stage1AcousticQualification",
+    "@/components/room/bass/stage1/stage1FinalistEvidence",
   ]);
+  assert.doesNotMatch(source, /(bucket|stage1State)\.\w+\s*=(?!=)/, "the Stage 1 state is never mutated");
 });
 
 test("the background owner runs for every designer, waits for a quiet design and evaluates only in workers", () => {

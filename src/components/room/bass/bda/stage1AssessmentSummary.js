@@ -3,9 +3,11 @@
 // One concise, room-specific engineering summary beneath the Stage 1
 // comparison. Built only from the evidence the comparison table already shows
 // (and the ranking the verdict already recorded). It adds no calculation, names
-// no winner among qualifying arrangements, and says nothing about quantity,
-// cost or value: differences are stated as acoustic facts at the whole-dB
-// precision displayed.
+// no winner among qualifying arrangements, and says nothing about cost or
+// commercial value: differences are stated as acoustic facts at the whole-dB
+// precision displayed. Where a simpler layout is preferred, or an additional
+// location is justified, the sentence names the acoustic measure and the
+// improvement behind it (stage1SimplerLayoutPreference).
 // ---------------------------------------------------------------------------
 
 import { buildComparisonModel } from "./stage1ComparisonModel";
@@ -58,9 +60,30 @@ function differenceSentences(model, states = ["qualifies"], metricIds = null, sc
     : `They are acoustically equivalent${scope} at the precision shown.`];
 }
 
+// Why a simpler layout is preferred (or why an additional location is justified),
+// in acoustic terms only: the measure that improves and by how much. The
+// preference itself is resolved once, with the tiers (stage1SimplerLayoutPreference).
+function simplerLayoutLines(cols) {
+  const pref = cols.map((c) => c.rec?.simplerLayout).find(Boolean);
+  if (!pref) return [];
+  const db = (x) => x.toFixed(1);
+  const lines = pref.earned.map((e) => `The ${arrangement(e.to)} arrangement improves ${e.metric} by ${db(e.improvementDb)} dB over the ${arrangement(e.from)} arrangement, a meaningful improvement.`);
+  if (pref.notEarned.length) {
+    const quantities = pref.notEarned.map((n) => n.quantity);
+    const largest = Math.max(...pref.notEarned.map((n) => n.improvementDb));
+    lines.push(`${sentence(theArrangements(quantities))} ${quantities.length > 1 ? "improve" : "improves"} no measure by ${pref.thresholdDb} dB or more over the ${arrangement(pref.preferredQuantity)} arrangement (largest improvement ${db(largest)} dB), so the simpler ${arrangement(pref.preferredQuantity)} layout is preferred.`);
+  }
+  return lines;
+}
+
 /** @returns {string[]} concise sentences; empty when there is nothing to assess */
 export function buildAssessmentSummary(options, seatingPositions = []) {
   const model = buildComparisonModel(options, seatingPositions);
+  const lines = buildBaseSummary(model);
+  return lines.length ? [...lines, ...simplerLayoutLines(model.columns)] : lines;
+}
+
+function buildBaseSummary(model) {
   const cols = model.columns;
   if (!cols.length) return [];
   const qualifying = cols.filter((c) => c.state === "qualifies");
