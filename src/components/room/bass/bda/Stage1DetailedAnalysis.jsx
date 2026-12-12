@@ -12,6 +12,7 @@ import Stage1CriteriaNote from "./Stage1CriteriaNote";
 import Stage1GraphLegend from "./Stage1GraphLegend";
 import Stage1RoomNotes from "./Stage1RoomNotes";
 import { screeningRows, MetricRow } from "./Stage1ScreeningRows";
+import { preferenceDetailLines } from "./stage1PreferenceExplanation";
 import { buildVerdictSummary, buildRankingText, UNABLE_TEXT } from "./stage1QualificationDisplay";
 
 const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" };
@@ -50,6 +51,22 @@ function ArrangementDetail({ option }) {
   );
 }
 
+// The decision behind the dealer-facing recommendation, with its measures and the
+// 2 dB threshold. The summary beneath the table states only the conclusion.
+function PreferenceDetail({ options }) {
+  const pref = options.map((o) => o.recommendation?.simplerLayout).find(Boolean);
+  const lines = preferenceDetailLines(pref);
+  if (!lines.length) return null;
+  return (
+    <div data-stage1-preference-detail="true">
+      <SectionLabel>Number of subwoofer locations</SectionLabel>
+      <div className="space-y-1 text-[11px] leading-snug text-[#4A230F]">
+        {lines.map((line, i) => <p key={i}>{line}</p>)}
+      </div>
+    </div>
+  );
+}
+
 export default function Stage1DetailedAnalysis({ options }) {
   const list = (options || []).filter(Boolean);
   if (!list.length) return null;
@@ -63,6 +80,7 @@ export default function Stage1DetailedAnalysis({ options }) {
         <div className="grid gap-8 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
           {list.map((option) => <ArrangementDetail key={option.evidenceKey || option.quantity} option={option} />)}
         </div>
+        <PreferenceDetail options={list} />
         <Stage1RoomNotes options={list} />
         <Stage1GraphLegend />
         <Stage1CriteriaNote />

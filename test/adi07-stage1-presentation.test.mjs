@@ -99,16 +99,17 @@ test("a near-limit failure keeps its explicit warning; an RP22 rounding differen
   assert.match(rsp.note, /Meets RP22 Level 1 \(graded ±5 dB\)/);
 });
 
-test("all arrangements qualify: all suitable, meaningful acoustic differences identified", () => {
+test("all arrangements qualify: one plain recommendation, with the worthwhile benefit explained and no figures", () => {
   const text = buildAssessmentSummary(allQualify(), []).join(" ");
-  assert.match(text, /^All 3 arrangements qualify\./);
-  assert.match(text, /Reference position response is tightest with the 4-sub arrangement \(±2 dB\) and widest with the 1-sub arrangement \(±5 dB\)/);
+  assert.equal(text, "ADI recommends 2 subwoofers. Two subwoofers give noticeably more consistent bass across the Primary seating than one subwoofer. Four subwoofers offer no significant acoustic improvement over two subwoofers.");
+  // The measure-by-measure comparison lives in the table, not in the conclusion.
+  assert.doesNotMatch(text, /tightest|widest|±\d|\bdB\b/);
 });
 
-test("some qualify: the specific limitation of the others is explained", () => {
+test("some qualify: the recommendation is stated once and the specific limitation of the others is explained", () => {
   const text = buildAssessmentSummary(someQualify(), []).join(" ");
-  assert.match(text, /^The 2-sub and 4-sub arrangements qualify across the whole listening area\./);
-  assert.match(text, /The 1-sub arrangement meets the RSP and Primary criteria; Secondary seating requires further optimisation\./);
+  assert.match(text, /^ADI recommends 2 subwoofers\. Four subwoofers offer no significant acoustic improvement in this room\./);
+  assert.match(text, /One subwoofer meets the RSP and Primary criteria; Secondary seating needs further optimisation\./);
   // The figures live in the table and the detailed analysis, not repeated in the conclusion.
   assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/);
 });
@@ -166,7 +167,7 @@ test("one conclusion: the RSP and Primary criteria are met and Secondary seating
   const options = primaryOnly();
   const text = buildAssessmentSummary(options, []).join(" ");
   assert.doesNotMatch(text, /No arrangement meets/);
-  assert.match(text, /^The 1-sub, 2-sub and 4-sub arrangements meet the RSP and Primary criteria; Secondary seating is the remaining limit\./);
+  assert.match(text, /^ADI recommends 1 subwoofer, which meets the RSP and Primary criteria\. Secondary seating needs further optimisation\./);
   // Stated once: no repeated "performs well" / "Full-area" paragraph, and no figures that the table already shows.
   assert.doesNotMatch(text, /perform|Full-area|±\d|\bHz\b|exceeds/);
   assert.doesNotMatch(text, /best|winner|fewer|more subwoofers|cost|price|value/i);
@@ -180,7 +181,7 @@ test("one conclusion: the RSP and Primary criteria are met and Secondary seating
 
 test("a single primary-recommended arrangement is acknowledged in one sentence", () => {
   const text = buildAssessmentSummary(set(option(2, qual(3.2, 3.1, 8.7, fail("P20", "secondary", 8.7, 100)), "not_recommended")), []).join(" ");
-  assert.equal(text, "The 2-sub arrangement meets the RSP and Primary criteria; Secondary seating is the remaining limit.");
+  assert.equal(text, "ADI recommends 2 subwoofers, which meet the RSP and Primary criteria. Secondary seating needs further optimisation.");
 });
 
 test("room-specific guidance appears once, inside the detailed analysis, not beside the table", () => {
@@ -221,7 +222,7 @@ test("none qualify: best available stated without implying success; one short ad
   const options = noneQualify();
   const text = buildAssessmentSummary(options, []).join(" ");
   assert.match(text, /^No arrangement meets the acoustic criteria\./);
-  assert.match(text, /best available acoustic result is the 1-sub arrangement/);
+  assert.match(text, /best available acoustic result is 1 subwoofer/);
   assert.match(text, /limited by primary seating consistency and secondary seating consistency\./);
   assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/, "figures stay in the table and the detailed analysis");
   const view = Renderer.create(React.createElement(Cards, {

@@ -42,14 +42,14 @@
       "title": "Additional subwoofer locations must provide meaningful acoustic benefit",
       "status": "accepted_correction",
       "category": "recommendation",
-      "lesson": "FIRST REFERENCE CASE (single room, not a universal rule): in the 4.4 x 6 x 2.4 m, one-row test room, four closely grouped sources produced a level-normalised response within 0.1 dB of two sources, and the recommended four-source arrangement gave no meaningful benefit over the recommended two-source one (P19 +/-2.66 vs +/-2.47 dB; Primary P20 0.91 vs 0.82 dB). Correction: an additional location is preferred only when it improves RSP deviation, the worst individual Primary seat or the worst Secondary seat by at least 2 dB (provisional Artcoustic preference, not RP22). Four or more locations remain fully recommendable when they earn their place. The 2 dB threshold is not derived from this one room and must not be read as a general acoustic law.",
+      "lesson": "FIRST REFERENCE CASE (single room, not a universal rule): in the 4.4 x 6 x 2.4 m, one-row test room, four closely grouped sources produced a level-normalised response within 0.1 dB of two sources, and the recommended four-source arrangement gave no meaningful benefit over the recommended two-source one (P19 +/-2.66 vs +/-2.47 dB; Primary P20 0.91 vs 0.82 dB). Correction (adi-simpler-layout-2): an additional location is preferred only when it improves the worst individual Primary seat or the worst Secondary seat by at least 2 dB (provisional Artcoustic preference, not RP22). An RSP-only improvement never earns a location, and a Secondary improvement never justifies a Primary deterioration of 1 dB or more. Four or more locations remain fully recommendable when they earn their place. The 2 dB threshold is not derived from this one room and must not be read as a general acoustic law.",
       "evidence": [
         { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" },
         { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
       ],
       "engineering_review_refs": [],
       "methodology": ["M-004"],
-      "regression": ["test/stage1-simpler-layout-preference.test.mjs"],
+      "regression": ["test/stage1-simpler-layout-preference.test.mjs", "test/adi07-stage1-presentation.test.mjs"],
       "outstanding": null
     },
     {
@@ -71,7 +71,7 @@
       "title": "Prefer simpler installations where additional complexity gives no worthwhile benefit",
       "status": "accepted_correction",
       "category": "recommendation",
-      "lesson": "Where a simpler arrangement is in the same or better qualification state and a more complex one adds no meaningful acoustic benefit, the simpler layout is preferred and the dealer is told why, as an acoustic difference and never as a price or quantity judgement. The preference never moves a tier, never prefers a layout in a worse state, and carries no fixed quantity penalty.",
+      "lesson": "Where a simpler arrangement is in the same or better qualification state and a more complex one adds no meaningful acoustic benefit, the simpler layout is preferred and the dealer is told why in plain, client-friendly language (for example 'ADI recommends 2 subwoofers. Four subwoofers offer no significant acoustic improvement in this room.'), as an acoustic difference and never as a price or quantity judgement. The figures and the 2 dB threshold stay in the detailed acoustic analysis and in the Engineering Review evidence. The preference never moves a tier, never prefers a layout in a worse state, never lets an RSP-only gain or a Secondary gain at the expense of Primary seating justify an additional location, and carries no fixed quantity penalty.",
       "evidence": [
         { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" }
       ],

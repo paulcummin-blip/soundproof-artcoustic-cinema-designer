@@ -1,10 +1,16 @@
 // ADI Stage 1: practical preference for the simpler layout when acoustic
-// performance is materially equivalent (methodology M-004).
+// performance is practically equivalent (methodology M-004, adi-simpler-layout-2).
 //
 // First reference case (single room, not a universal rule): four closely grouped
 // sources produced a level-normalised response within 0.1 dB of two sources, and
 // the recommended four-source arrangement gave no meaningful acoustic benefit
 // over the recommended two-source one.
+//
+// Approved conditions: an RSP-only improvement never earns an additional location;
+// a Secondary improvement never justifies a material Primary deterioration;
+// individual Primary-seat protection and the RP22 qualification hierarchy are
+// unchanged; the dealer sees a simple explanation while the figures and the 2 dB
+// threshold stay in the detailed analysis and the Engineering Review evidence.
 //
 // Run: node --import ./test/_alias-register.mjs --test test/stage1-simpler-layout-preference.test.mjs
 import test from "node:test";
@@ -15,8 +21,14 @@ import Renderer from "react-test-renderer";
 import { QUALIFICATION_CRITERIA_VERSION } from "@/components/room/bass/stage1/stage1AcousticQualification";
 import { buildRecommendationVerdict, markAcousticRanking } from "@/components/room/bass/bda/stage1RecommendationVerdict";
 import { buildAssessmentSummary } from "@/components/room/bass/bda/stage1AssessmentSummary";
-import { MEANINGFUL_IMPROVEMENT_DB, resolveSimplerLayoutPreference } from "@/components/room/bass/bda/stage1SimplerLayoutPreference";
+import { preferenceDetailLines } from "@/components/room/bass/bda/stage1PreferenceExplanation";
+import {
+  MEANINGFUL_IMPROVEMENT_DB, PRIMARY_DETERIORATION_LIMIT_DB, SIMPLER_LAYOUT_PREFERENCE_VERSION, resolveSimplerLayoutPreference,
+} from "@/components/room/bass/bda/stage1SimplerLayoutPreference";
 import Stage1AssessmentSummary from "@/components/room/bass/bda/Stage1AssessmentSummary";
+import Cards from "@/components/room/bass/bda/Stage1LayoutCards";
+import { cleanJson } from "../base44/shared/engineeringReview/reviewEvidenceContract.js";
+import { STAGE1_PLACEMENT_ALGORITHM_VERSION, STAGE1_CACHE_VERSION } from "../base44/shared/bassPlacement/stage1/stage1Constants.js";
 
 const qual = (p19, primary, secondary, failures = []) => ({
   version: QUALIFICATION_CRITERIA_VERSION, key: "k", status: failures.length ? "does_not_qualify" : "qualifies",
@@ -33,34 +45,57 @@ const option = (quantity, q, search) => ({
 const fail = (parameter, group, valueDb, hz) => [{ parameter, group, valueDb, hz }];
 const set = (...opts) => markAcousticRanking(opts);
 const text = (opts) => buildAssessmentSummary(opts, []).join(" ");
+const detail = (opts) => preferenceDetailLines(opts[0].recommendation.simplerLayout).join(" ");
 const tiers = (opts) => opts.map((o) => o.recommendation.tier);
+const reference = () => set(option(2, qual(2.47, 0.82, 3.58), "recommended"), option(4, qual(2.66, 0.91, 4.34), "recommended"));
 
-test("reference case: the four-source arrangement adds no meaningful benefit, so the simpler two-source layout is preferred", () => {
-  // Recorded evidence, 4.4 x 6 x 2.4 m, one row: 2 rear-wall sources vs 4 front and rear.
-  const opts = set(option(2, qual(2.47, 0.82, 3.58), "recommended"), option(4, qual(2.66, 0.91, 4.34), "recommended"));
+test("reference case: the dealer reads one plain sentence, and four sources are not excluded", () => {
+  const opts = reference();
   const pref = opts[0].recommendation.simplerLayout;
   assert.equal(pref.preferredQuantity, 2);
   assert.equal(pref.earned.length, 0);
-  assert.deepEqual(pref.notEarned.map((n) => n.quantity), [4]);
+  assert.deepEqual(pref.notEarned.map((n) => [n.quantity, n.reason]), [[4, "below_threshold"]]);
   // Four is NOT excluded: both stay Recommended, nothing is demoted.
   assert.deepEqual(tiers(opts), ["recommended", "recommended"]);
-  assert.match(text(opts), /The 4-sub arrangement improves no measure by 2 dB or more over the 2-sub arrangement \(largest improvement 0\.0 dB\), so the simpler 2-sub layout is preferred\./);
+  assert.equal(text(opts), "ADI recommends 2 subwoofers. Four subwoofers offer no significant acoustic improvement in this room.");
 });
 
-test("an additional location that earns its place is preferred, with the measure and the improvement stated", () => {
+test("an additional location that earns its place is explained in natural language, without figures", () => {
   const opts = set(option(2, qual(3.0, 3.0, 5.5), "recommended"), option(4, qual(2.9, 0.9, 5.4), "recommended"));
-  const pref = opts[0].recommendation.simplerLayout;
-  assert.equal(pref.preferredQuantity, 4);
-  assert.match(text(opts), /The 4-sub arrangement improves primary seating consistency by 2\.1 dB over the 2-sub arrangement, a meaningful improvement\./);
-  assert.doesNotMatch(text(opts), /simpler/);
+  assert.equal(opts[0].recommendation.simplerLayout.preferredQuantity, 4);
+  assert.equal(text(opts), "ADI recommends 4 subwoofers. Four subwoofers give noticeably more consistent bass across the Primary seating than two subwoofers.");
+  assert.doesNotMatch(text(opts), /\d\.\d|±|\bdB\b|threshold|simpler|no significant/);
+});
+
+test("the figures and the 2 dB decision threshold are kept in the detailed analysis wording", () => {
+  assert.match(detail(reference()), /at least 2 dB/);
+  assert.match(detail(reference()), /not an RP22 requirement/);
+  assert.match(detail(reference()), /The 4-sub arrangement improves no measure by 2 dB or more over the 2-sub arrangement \(largest improvement 0\.0 dB\)\./);
+  const earned = set(option(2, qual(3.0, 3.0, 5.5), "recommended"), option(4, qual(2.9, 0.9, 5.4), "recommended"));
+  assert.match(detail(earned), /The 4-sub arrangement improves primary seating consistency by 2\.1 dB over the 2-sub arrangement, a meaningful improvement\./);
 });
 
 test("the threshold is meaningful, not marginal: 1.9 dB does not earn a place, 2.0 dB does", () => {
   assert.equal(MEANINGFUL_IMPROVEMENT_DB, 2);
-  const marginal = resolveSimplerLayoutPreference(set(option(2, qual(4, 4, 4), "recommended"), option(4, qual(2.1, 4, 4), "recommended")));
+  const marginal = resolveSimplerLayoutPreference(set(option(2, qual(4, 4, 4), "recommended"), option(4, qual(4, 2.1, 4), "recommended")));
   assert.equal(marginal.preferredQuantity, 2);
-  const meaningful = resolveSimplerLayoutPreference(set(option(2, qual(4, 4, 4), "recommended"), option(4, qual(2.0, 4, 4), "recommended")));
+  const meaningful = resolveSimplerLayoutPreference(set(option(2, qual(4, 4, 4), "recommended"), option(4, qual(4, 2.0, 4), "recommended")));
   assert.equal(meaningful.preferredQuantity, 4);
+});
+
+test("an RSP-only improvement never justifies an additional location", () => {
+  const opts = set(option(2, qual(4.0, 3.0, 3.0), "recommended"), option(4, qual(1.5, 3.0, 3.0), "recommended"));
+  const pref = opts[0].recommendation.simplerLayout;
+  assert.equal(pref.preferredQuantity, 2, "2.5 dB better at the RSP alone is not enough");
+  assert.deepEqual(pref.notEarned.map((n) => [n.quantity, n.reason]), [[4, "rsp_only"]]);
+  assert.equal(text(opts), "ADI recommends 2 subwoofers. Four subwoofers offer no significant acoustic improvement in this room.");
+  assert.match(detail(opts), /improves reference position response by 2\.5 dB over the 2-sub arrangement, but an RSP-only improvement does not justify an additional location/);
+  assert.deepEqual(tiers(opts), ["recommended", "recommended"], "the RSP still counts in the qualification state; the tiers are untouched");
+});
+
+test("the RSP can still be part of a real improvement: a Primary improvement earns the place whatever the RSP does", () => {
+  const opts = set(option(2, qual(2.0, 4.5, 3.0), "recommended"), option(4, qual(2.6, 2.4, 3.0), "recommended"));
+  assert.equal(opts[0].recommendation.simplerLayout.preferredQuantity, 4);
 });
 
 test("an improvement to the worst individual Primary seat or to Secondary seating earns a place", () => {
@@ -70,6 +105,22 @@ test("an improvement to the worst individual Primary seat or to Secondary seatin
   const secondary = resolveSimplerLayoutPreference(set(option(2, qual(2, 2, 5.9), "recommended"), option(4, qual(2, 2, 3.5), "recommended")));
   assert.equal(secondary.preferredQuantity, 4);
   assert.equal(secondary.earned[0].metric, "secondary seating consistency");
+  assert.match(text(set(option(2, qual(2, 2, 5.9), "recommended"), option(4, qual(2, 2, 3.5), "recommended"))), /more consistent bass across the Secondary seating than two subwoofers/);
+});
+
+test("a Secondary improvement never justifies a material Primary deterioration", () => {
+  assert.equal(PRIMARY_DETERIORATION_LIMIT_DB, 1);
+  // Secondary is 2.5 dB better, but the worst Primary seat is 1.1 dB worse.
+  const blocked = set(option(2, qual(2.0, 2.0, 5.9), "recommended"), option(4, qual(2.0, 3.1, 3.4), "recommended"));
+  const pref = blocked[0].recommendation.simplerLayout;
+  assert.equal(pref.preferredQuantity, 2);
+  assert.deepEqual(pref.notEarned.map((n) => [n.quantity, n.reason]), [[4, "primary_deterioration"]]);
+  assert.match(text(blocked), /Four subwoofers improve the Secondary seating only at the expense of the Primary seating, so ADI does not prefer them\./);
+  assert.match(detail(blocked), /worsens the worst Primary seat by 1\.1 dB, which is not accepted/);
+  // A Primary change inside the practical band does not block a real Secondary improvement.
+  const allowed = resolveSimplerLayoutPreference(set(option(2, qual(2.0, 2.0, 5.9), "recommended"), option(4, qual(2.0, 2.9, 3.4), "recommended")));
+  assert.equal(allowed.preferredQuantity, 4);
+  assert.deepEqual(tiers(blocked), ["recommended", "recommended"], "Primary seating protection and the verdicts are unchanged");
 });
 
 test("small steps do not add up unnoticed: each arrangement is compared with the current preference", () => {
@@ -93,14 +144,28 @@ test("a simpler arrangement is never preferred over one in a better state: Prima
   );
   assert.equal(primaryFails[0].recommendation.simplerLayout, null, "a failing simpler layout is not compared at all");
   assert.deepEqual(tiers(primaryFails), ["less_suitable", "recommended"]);
+  assert.match(text(primaryFails), /^ADI recommends 2 subwoofers\. One subwoofer does not yet qualify: primary seating consistency\.$/);
 });
 
-test("when nothing qualifies, a marginally better result does not displace the simpler layout; the acoustic ranking is untouched", () => {
+test("when only Secondary seating limits, the simpler layout is recommended for the RSP and Primary seating", () => {
   const f = fail("P20", "secondary", 13, 100);
   const opts = set(option(2, qual(2.4, 2.2, 13.1, f), "not_recommended"), option(4, qual(2.3, 2.1, 12.4, f), "not_recommended"));
   assert.deepEqual(tiers(opts), ["less_suitable", "best_available"], "ADI-04 ranking is unchanged");
   assert.equal(opts[0].recommendation.simplerLayout.preferredQuantity, 2);
-  assert.match(text(opts), /so the simpler 2-sub layout is preferred\./);
+  assert.equal(text(opts), "ADI recommends 2 subwoofers, which meet the RSP and Primary criteria. Secondary seating needs further optimisation. Four subwoofers offer no significant acoustic improvement in this room.");
+});
+
+test("when nothing meets the criteria, the best available result is stated and the preference only when it agrees", () => {
+  const f = fail("P20", "primary", 7, 80);
+  const agrees = set(option(2, qual(4.0, 7.0, 4.0, f), "not_recommended"), option(4, qual(3.5, 7.2, 3.8, f), "not_recommended"));
+  assert.equal(agrees[0].recommendation.simplerLayout.preferredQuantity, 2);
+  assert.match(text(agrees), /^No arrangement meets the acoustic criteria\. The best available acoustic result is 2 subwoofers, limited by primary seating consistency\./);
+  assert.match(text(agrees), /Four subwoofers offer no significant acoustic improvement in this room\./);
+  const differs = set(option(2, qual(4.0, 8.0, 4.2, f), "not_recommended"), option(4, qual(3.9, 7.0, 4.1, f), "not_recommended"));
+  assert.equal(differs[0].recommendation.simplerLayout.preferredQuantity, 2);
+  assert.match(text(differs), /best available acoustic result is 4 subwoofers/);
+  assert.doesNotMatch(text(differs), /offer no significant/, "no conflicting line: the figures stay in the detailed analysis");
+  assert.match(detail(differs), /improves no measure by 2 dB or more/);
 });
 
 test("no preference is stated for a single or an incomplete comparison", () => {
@@ -108,23 +173,55 @@ test("no preference is stated for a single or an incomplete comparison", () => {
   const unable = { quantity: 4, ready: true, recommendation: { status: "unable", evidence: null, reasons: ["x"] } };
   assert.equal(resolveSimplerLayoutPreference(set(option(2, qual(2, 2, 2), "recommended"), unable)), null);
   assert.equal(resolveSimplerLayoutPreference([]), null);
+  assert.equal(text(set(option(2, qual(2, 2, 2), "recommended"))), "ADI recommends 2 subwoofers.");
 });
 
-test("commercial words and quantity-as-such never appear in the explanation", () => {
-  const opts = set(option(2, qual(2.47, 0.82, 3.58), "recommended"), option(4, qual(2.66, 0.91, 4.34), "recommended"));
-  assert.doesNotMatch(text(opts), /cost|price|value|invest|budget|cheap|fewer|more subwoofers|output|level/i);
+test("commercial words and quantity-as-such never appear in the explanation or the detail", () => {
+  for (const opts of [reference(), set(option(2, qual(4.0, 3.0, 3.0), "recommended"), option(4, qual(1.5, 3.0, 3.0), "recommended"))]) {
+    assert.doesNotMatch(`${text(opts)} ${detail(opts)}`, /cost|price|value|invest|budget|cheap|fewer|more subwoofers|output|level/i);
+  }
 });
 
-test("the explanation reaches the dealer: the summary component renders why the simpler layout is preferred", () => {
-  const opts = set(option(2, qual(2.47, 0.82, 3.58), "recommended"), option(4, qual(2.66, 0.91, 4.34), "recommended"));
+test("the dealer sees the plain sentence; the detailed analysis carries the figures and the threshold", () => {
+  const opts = reference();
   const tree = Renderer.create(React.createElement(Stage1AssessmentSummary, { options: opts, seatingPositions: [] }));
   const body = JSON.stringify(tree.toJSON());
-  assert.match(body, /so the simpler 2-sub layout is preferred/);
-  assert.match(body, /Both|All 2 arrangements qualify/);
+  assert.match(body, /ADI recommends 2 subwoofers\./);
+  assert.match(body, /Four subwoofers offer no significant acoustic improvement in this room\./);
+  assert.doesNotMatch(body, /dB/, "no figures in the dealer-facing summary");
+  const view = Renderer.create(React.createElement(Cards, {
+    status: "complete", options: opts, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+    seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
+  }));
+  const details = view.root.findAll((n) => n.type === "details")[0];
+  const block = details.findAll((n) => n.props?.["data-stage1-preference-detail"]);
+  assert.equal(block.length, 1, "the decision is documented once, inside the detailed analysis");
+  assert.match(JSON.stringify(details.children.map(String)) + JSON.stringify(view.toJSON()), /at least 2 dB/);
+  view.unmount();
+});
+
+test("Engineering Review keeps the decision: the preference record, its measures and its threshold survive the evidence whitelist", () => {
+  const pref = reference()[0].recommendation.simplerLayout;
+  const kept = cleanJson({ simplerLayout: pref }, { nodes: 0 }).simplerLayout;
+  assert.deepEqual(kept, pref);
+  assert.equal(kept.version, "adi-simpler-layout-2");
+  assert.equal(kept.thresholdDb, 2);
+  assert.equal(kept.notEarned[0].reason, "below_threshold");
+});
+
+test("versioning: the preference is stamped adi-simpler-layout-2; no placement, ranking or cache input changed", () => {
+  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-2");
+  assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-2");
+  // The preference is derived at presentation from stored qualification evidence and is never persisted in
+  // the Stage 1 cache, so neither the algorithm version nor the cache version may change with it.
+  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v10-buildable-level-independent");
+  assert.equal(STAGE1_CACHE_VERSION, 3);
 });
 
 test("the preference module reads acoustic evidence only: no output level, product capability or price", () => {
-  const source = fs.readFileSync("src/components/room/bass/bda/stage1SimplerLayoutPreference.js", "utf8")
-    .split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
-  assert.doesNotMatch(source, /efficiency|transferLevel|rspLevel|spl|price|cost|capab|amplifier/i);
+  for (const file of ["stage1SimplerLayoutPreference.js", "stage1PreferenceExplanation.js", "stage1AssessmentSummary.js"]) {
+    const source = fs.readFileSync(`src/components/room/bass/bda/${file}`, "utf8")
+      .split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+    assert.doesNotMatch(source, /efficiency|transferLevel|rspLevel|\bspl\b|price|cost|capab|amplifier/i, file);
+  }
 });
