@@ -64,12 +64,14 @@ export default function Stage1MethodologyOnDemand({ options, suitability }) {
   const detail = preferenceDetailLines((options || []).map((o) => o?.recommendation?.simplerLayout).find(Boolean));
   return (
     <div className="space-y-2" data-stage1-methodology="true">
-      <Section title="Limiting frequencies and room notes" testId="frequencies">
-        <div className="space-y-4">
-          <LimitingFrequencies columns={suitability.columns} measures={suitability.measures} />
-          <Stage1RoomNotes options={options} />
-        </div>
-      </Section>
+      {engineeringMode && (
+        <Section title="Limiting frequencies and room notes (Engineering)" testId="frequencies">
+          <div className="space-y-4">
+            <LimitingFrequencies columns={suitability.columns} measures={suitability.measures} />
+            <Stage1RoomNotes options={options} />
+          </div>
+        </Section>
+      )}
       <Section title="Methodology and thresholds" testId="methodology">
         <div className="space-y-4">
           <Stage1MethodologySummary />

@@ -15,6 +15,7 @@
 import React from "react";
 import Stage1SuitabilityStrip from "./Stage1SuitabilityStrip";
 import Stage1ScreeningComparison from "./Stage1ScreeningComparison";
+import Stage1AcousticObservations from "./Stage1AcousticObservations";
 import Stage1ImprovementComparison from "./Stage1ImprovementComparison";
 import Stage1MethodologyOnDemand from "./Stage1MethodologyOnDemand";
 import { buildSuitabilityModel, buildScreeningModel } from "./stage1DetailedAnalysisModel";
@@ -32,6 +33,7 @@ export default function Stage1DetailedAnalysis({ options, seatingPositions }) {
       </summary>
       <div className="mt-5 space-y-6">
         <Stage1SuitabilityStrip model={suitability} />
+        <Stage1AcousticObservations suitability={suitability} screening={screening} />
         <Stage1ScreeningComparison model={screening} />
         <Stage1ImprovementComparison options={list} />
         <Stage1MethodologyOnDemand options={list} suitability={suitability} />

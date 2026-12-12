@@ -97,7 +97,7 @@ test("the rendered analysis uses the suitability language and keeps methodology 
     seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
   }));
   const json = JSON.stringify(view.toJSON());
-  for (const text of ["Acoustic suitability", "Good performance", "Primary seat response", "Response against the target", "Consistency with the RSP", "Limiting frequencies and room notes", "Methodology and thresholds", "data-stage1-criteria"]) {
+  for (const text of ["Acoustic suitability", "Good performance", "Primary seat response", "Response against the target", "Consistency with the RSP", "Acoustic observations", "Methodology and thresholds", "data-stage1-methodology-summary"]) {
     assert.ok(json.includes(text), `${text} present`);
   }
   for (const text of ["Acoustic qualification", "Qualifies", "Unable to assess"]) assert.ok(!json.includes(text), `${text} absent`);
