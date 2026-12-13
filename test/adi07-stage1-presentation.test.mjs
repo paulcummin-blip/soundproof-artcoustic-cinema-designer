@@ -149,7 +149,7 @@ test("cards show the four labels and the table says full-area qualification is n
   const json = JSON.stringify(view.toJSON());
   assert.ok(json.includes("Good performance at primary seating"));
   assert.ok(json.includes("Acoustic suitability"));
-  assert.ok(json.includes("Secondary seating could be improved"));
+  assert.ok(/[Ss]econdary seating could be improved/.test(json));
   assert.ok(!json.includes("Acoustic qualification"), "dealer-facing wording is Acoustic suitability");
   assert.ok(!json.includes("Qualifies"), "no certificate wording");
   assert.ok(!json.includes("data-stage1-challenging-advisory"), "no challenging-room alarm when the primary area performs well");

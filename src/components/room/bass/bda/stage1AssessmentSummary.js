@@ -121,7 +121,32 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
  */
 export function conciseAssessmentLines(lines, advisoryShown = false) {
   const all = Array.isArray(lines) ? lines.filter(Boolean) : [];
-  if (!advisoryShown) return all.slice(0, 2);
-  const best = all.find((line) => line.startsWith("The best available acoustic result"));
-  return [best || all[0]].filter(Boolean);
+  if (advisoryShown) {
+    const best = all.find((line) => line.startsWith("The best available acoustic result"));
+    return [best || all[0]].filter(Boolean);
+  }
+  return naturalise(all).slice(0, 2);
+}
+
+// Dealer-facing phrasing only. The full lines (buildAssessmentSummary) are unchanged;
+// this joins sentences that belong together and drops the per-criterion tail a practical
+// observation carries, because the comparison table already names the criteria.
+const PRACTICAL_LINE = /^(?:One|Two|Three|Four|\d+) subwoofers? (?:gives?|give) /;
+const BEST_LEAD = "No arrangement yet gives good performance across the listening area.";
+
+function naturalise(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    let line = lines[i];
+    if (line === BEST_LEAD && lines[i + 1]?.startsWith("The best available acoustic result is")) {
+      line = `No arrangement yet performs well across the whole listening area; ${lines[i + 1].charAt(0).toLowerCase()}${lines[i + 1].slice(1)}`;
+      i += 1;
+    } else if (/^ADI recommends .+ primary seating\. Secondary seating could be improved\.$/.test(line)) {
+      line = line.replace(". Secondary seating could be improved.", "; secondary seating could be improved.");
+    } else if (PRACTICAL_LINE.test(line)) {
+      line = line.replace(/; [^;]+ could be improved\.$/, ".");
+    }
+    out.push(line);
+  }
+  return out;
 }

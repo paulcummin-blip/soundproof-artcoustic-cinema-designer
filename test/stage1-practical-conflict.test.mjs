@@ -84,7 +84,8 @@ test("test 13/12: the ADI advice recognises the four-sub seating consistency adv
   assert.equal(lines.length, 2);
   assert.match(lines[0], /^ADI recommends 2 subwoofers/);
   assert.match(lines[1], /Four subwoofers give materially more consistent low-frequency bass from seat to seat, but a deeper upper-bass cancellation near 1\d\d Hz affects some seats/);
-  assert.match(lines[1], /could be improved/);
+  assert.doesNotMatch(lines[1], /could be improved/, "the criteria the table already names are not repeated");
+  assert.match(lines[0], /; secondary seating could be improved\.$/);
   assert.doesNotMatch(lines.join(" "), /RP22 (requirement|criterion)|price|cost/i);
 });
 
