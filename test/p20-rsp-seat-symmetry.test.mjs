@@ -8,61 +8,10 @@
 // genuine spatial differences.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-
-// ---------------------------------------------------------------------------
-// Source loaders
-// ---------------------------------------------------------------------------
-
-async function loadSmoothing() {
-  const src = await readFile(
-    new URL("../src/components/room/bass/bassGraphSmoothing.jsx", import.meta.url),
-    "utf8",
-  );
-  const code = src.replace(/export\s+/g, "");
-  const factory = new Function(`${code}\nreturn { applyBassSmoothing };`);
-  return factory();
-}
-
-async function loadP20Assessment(applyBassSmoothing) {
-  const src = await readFile(
-    new URL("../src/components/utils/bassAuthoritativeAssessment.js", import.meta.url),
-    "utf8",
-  );
-  const code = src
-    .replace(/import\s+\{[^}]+\}\s+from\s+"@\/[^"]+"\s*;?/g, "")
-    .replace(/export\s+/g, "");
-  const factory = new Function(
-    "applyBassSmoothing",
-    "isReferenceSeatIdentity",
-    "interpolateCanonicalTarget",
-    "levelP19_lfResponse",
-    "levelP20_lfConsistency",
-    "numericRp22Level",
-    `${code}\nreturn { computeOfficialP20Assessment, computeOfficialP19Assessment };`,
-  );
-  return factory(
-    applyBassSmoothing,
-    (id) => String(id) === "rsp",
-    (curve, freq) => {
-      if (!Array.isArray(curve) || !curve.length) return null;
-      if (freq <= curve[0].frequency) return curve[0].spl;
-      if (freq >= curve.at(-1).frequency) return curve.at(-1).spl;
-      for (let i = 0; i < curve.length - 1; i++) {
-        if (freq >= curve[i].frequency && freq <= curve[i + 1].frequency) {
-          const span = curve[i + 1].frequency - curve[i].frequency;
-          if (span === 0) return curve[i].spl;
-          const ratio = (freq - curve[i].frequency) / span;
-          return curve[i].spl + (curve[i + 1].spl - curve[i].spl) * ratio;
-        }
-      }
-      return null;
-    },
-    (v) => ({ ok: true, level: "L4" }),
-    (v) => ({ ok: true, level: "L4" }),
-    (level) => (typeof level === "number" ? level : 4),
-  );
-}
+// Use the real P20 evaluator and its actual smoothing and grading imports.
+// The former source-string loader also required a retired P19 export.
+import "./_alias-register.mjs";
+const { computeOfficialP20Assessment } = await import("../src/components/utils/bassAuthoritativeAssessment.js");
 
 // ---------------------------------------------------------------------------
 // Curve helpers
@@ -170,8 +119,6 @@ function buildSeatPostEqV12Defect({ seatRaw, correction, globalTrimDb, operating
 // ---------------------------------------------------------------------------
 
 test("Test A: identical RSP/seat raw → identical post-EQ → P20 = 0 dB", async () => {
-  const { applyBassSmoothing } = await loadSmoothing();
-  const { computeOfficialP20Assessment } = await loadP20Assessment(applyBassSmoothing);
 
   const rspRaw = flatCurve(20, 200, 2, 100);
   const seatRaw = flatCurve(20, 200, 2, 100); // identical to RSP
@@ -206,8 +153,6 @@ test("Test A: identical RSP/seat raw → identical post-EQ → P20 = 0 dB", asyn
 });
 
 test("Test B: old asymmetric construction produced ~2 dB P20 floor", async () => {
-  const { applyBassSmoothing } = await loadSmoothing();
-  const { computeOfficialP20Assessment } = await loadP20Assessment(applyBassSmoothing);
 
   const rspRaw = flatCurve(20, 200, 2, 100);
   const seatRaw = flatCurve(20, 200, 2, 100); // identical to RSP
@@ -248,8 +193,6 @@ test("Test B: old asymmetric construction produced ~2 dB P20 floor", async () =>
 });
 
 test("Test B2: v12 defect — subtracting operatingLevelOffsetDb produced false P20 floor", async () => {
-  const { applyBassSmoothing } = await loadSmoothing();
-  const { computeOfficialP20Assessment } = await loadP20Assessment(applyBassSmoothing);
 
   const rspRaw = flatCurve(20, 200, 2, 100);
   const seatRaw = flatCurve(20, 200, 2, 100); // identical to RSP
@@ -293,8 +236,6 @@ test("Test B2: v12 defect — subtracting operatingLevelOffsetDb produced false 
 });
 
 test("Test C: genuine broad modal seat difference → P20 reports it", async () => {
-  const { applyBassSmoothing } = await loadSmoothing();
-  const { computeOfficialP20Assessment } = await loadP20Assessment(applyBassSmoothing);
 
   const rspRaw = flatCurve(20, 200, 2, 100);
   // Seat has a broad 4 dB peak from 40-60 Hz
@@ -326,8 +267,6 @@ test("Test C: genuine broad modal seat difference → P20 reports it", async () 
 });
 
 test("Test D: capability clamp — seat clamped to its own safety-margin-aware envelope", async () => {
-  const { applyBassSmoothing } = await loadSmoothing();
-  const { computeOfficialP20Assessment } = await loadP20Assessment(applyBassSmoothing);
 
   // RSP raw at 100 dB flat → maxSpl before EQ = 98 dB
   const rspRaw = flatCurve(20, 200, 2, 100);
@@ -374,8 +313,6 @@ test("Test D: capability clamp — seat clamped to its own safety-margin-aware e
 });
 
 test("Test E: P19 definition unchanged — target identity does not alter P20", async () => {
-  const { applyBassSmoothing } = await loadSmoothing();
-  const { computeOfficialP20Assessment } = await loadP20Assessment(applyBassSmoothing);
 
   const rspRaw = flatCurve(20, 200, 2, 100);
   const seatRaw = flatCurve(20, 200, 2, 102); // 2 dB genuine difference
