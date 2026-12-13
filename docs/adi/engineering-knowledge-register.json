@@ -297,6 +297,21 @@
       "methodology": ["M-013"],
       "regression": ["test/stage1-practical-conflict.test.mjs", "test/stage1-practical-evidence-1312.test.mjs", "test/stage1-simpler-layout-preference.test.mjs", "test/stage1-primary-response-quality.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L020",
+      "title": "ADI must optimise acoustic performance around the designer's listening priorities, not redefine those priorities to improve the assessment result",
+      "status": "accepted_correction",
+      "category": "recommendation",
+      "lesson": "ADI must optimise acoustic performance around the designer's listening priorities, not redefine those priorities to improve the assessment result. The Primary seating guidance ('Optimise your listening area') marked Primary seats whose mean predicted deviation from the RSP exceeded the provisional limit in at least half of the assessed arrangements as 'limiting' and suggested keeping only the rest as Primary. That separates a genuine acoustic improvement from a change to the assessment population: moving a seat to Secondary improves nothing at that seat, it only removes it from the criterion. The ranking also ignored geometry, so in the reported design (Row 1 seat 2 and the symmetrical Row 2 pair, seats 2 and 3) a difference of a fraction of a dB across the limit, or enumeration order, singled out one of two equivalent seats. The advice is removed: the designer's selected Primary seats are intentional requirements, ADI never recommends fewer of them, and nothing is displayed unless an acoustic improvement has been evaluated (the Stage 1 assessment evaluates no seating change, so nothing is displayed). Per-seat evidence is retained for engineering use (primarySeatDiagnostics) and now recognises geometrically mirrored seat pairs, so equivalent seats are never separated. The Primary seating helper, the manual priority controls, the Review Primary seating navigation, the no-Primary-seats prompt, Stage 1 methodology, raw acoustic evidence and RP22 assessment are unchanged.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/bda/primarySeatingGuidance.js" },
+        { "type": "doc", "ref": "test/primary-seating-guidance.test.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-014"],
+      "regression": ["test/primary-seating-guidance.test.mjs", "test/seat-priority-default-helper.test.mjs"],
+      "outstanding": null
     }
   ]
 }

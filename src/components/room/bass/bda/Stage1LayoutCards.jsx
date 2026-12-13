@@ -40,7 +40,6 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
-import PrimarySeatingAdvisory from "./PrimarySeatingAdvisory";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
@@ -503,10 +502,6 @@ export default function Stage1LayoutCards({
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
       <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
-
-      {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
-        <PrimarySeatingAdvisory options={orderedOptions} seatingPositions={seatingPositions} />
-      )}
 
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
         {discovering && [0, 1, 2].map((q) => (

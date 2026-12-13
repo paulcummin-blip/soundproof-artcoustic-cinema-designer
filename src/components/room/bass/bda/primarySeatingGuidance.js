@@ -2,26 +2,30 @@
 // ---------------------------------------------------------------------------
 // ADI seating-priority guidance (presentation only).
 //
-// Recognises one situation from evidence the Stage 1 assessment already holds:
-// more than two seats are Primary AND no assessed arrangement meets the Primary
-// seating consistency criterion. It then explains which seats / rows limit the
-// result, using the retained per-seat responses of each assessed arrangement
-// and the existing official P20 seat-to-RSP assessment.
+// The designer's Primary seats are intentional design requirements. ADI
+// optimises acoustic performance around them; it never redefines them to make
+// an assessment easier. Reclassifying a seat changes WHO is assessed, not how
+// well the room performs, so it is not an improvement and is never advised.
 //
-// It never changes a seat's priority, a criterion, a threshold, a ranking, an
-// RP22 grade or any calculation. Every seat, Secondary included, stays in every
-// assessment. Any improvement from re-prioritising is only ever established by
-// the normal calculation and optimisation after the designer chooses.
+// Dealer-facing guidance is therefore withheld unless an acoustic improvement
+// has actually been evaluated. The Stage 1 assessment never evaluates a seating
+// change, so buildPrimarySeatingGuidance returns null: nothing is displayed.
+//
+// The per-seat evidence the earlier advice was built from is kept for
+// engineering purposes in primarySeatDiagnostics, which also recognises
+// geometrically mirrored seat pairs so equivalent seats are never separated.
+//
+// Nothing here changes a seat's priority, a criterion, a threshold, a ranking,
+// an RP22 grade or any calculation.
 // ---------------------------------------------------------------------------
 
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritativeAssessment";
-import { formatSeatLabel } from "@/components/utils/seatLabel";
 
 const finite = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
-const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const words = (n) => NUMBER_WORDS[n] ?? String(n);
-const plural = (n, one, many) => (n === 1 ? one : many);
+
+/** Positional tolerance (m) for treating two seats as a mirrored pair. */
+const MIRROR_TOLERANCE_M = 0.01;
 
 const seatsWithPosition = (seatingPositions) =>
   (Array.isArray(seatingPositions) ? seatingPositions : []).filter((s) => s && finite(s.x) && finite(s.y));
@@ -70,49 +74,38 @@ function perSeatDeviations(option) {
   }
 }
 
-function labelList(seats) {
-  const labels = seats.map((s) => formatSeatLabel(s.id));
-  if (labels.length <= 1) return labels[0] || "";
-  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
-}
-
-const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
-// "Row 1, seats 2 and 3" (rows joined with "; "). Null when a seat id is not row/seat addressable.
-function describeSeats(seats) {
-  const byRow = new Map();
-  for (const s of seats) {
-    const m = String(s.id).match(/^seat-r(\d+)-c(\d+)$/);
-    if (!m) return null;
-    const row = Number(m[1]);
-    byRow.set(row, [...(byRow.get(row) || []), Number(m[2])]);
-  }
-  return [...byRow.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([row, nums]) => {
-      const sorted = nums.sort((a, b) => a - b).map(String);
-      const list = sorted.length === 1
-        ? sorted[0]
-        : `${sorted.slice(0, -1).join(", ")} and ${sorted[sorted.length - 1]}`;
-      return `Row ${row}, ${plural(sorted.length, "seat", "seats")} ${list}`;
-    })
-    .join("; ");
-}
-
-function rowsOf(seats) {
-  return [...new Set(seats.map((s) => Number(s.rowNumber) || 1))].sort((a, b) => a - b);
-}
-
 /**
- * Which Primary seats limit the result, from the retained per-seat evidence.
- * A seat is limiting when it exceeds the limit in at least half of the assessed
- * arrangements. Returns null when per-seat evidence is not available.
+ * Geometrically mirrored seat pairs: same row (same longitudinal position) and
+ * lateral positions symmetric about the centreline. The centreline is the room
+ * centre when the width is known, otherwise the midpoint of the row.
+ * @returns {Array<[object, object]>}
  */
-function analyseLimitingSeats(options, primary) {
+export function mirroredSeatPairs(seats, roomWidthM = null) {
+  const list = seatsWithPosition(seats);
+  const width = Number(roomWidthM);
+  const sameRow = (a, b) => Math.abs(Number(a.y) - Number(b.y)) <= MIRROR_TOLERANCE_M;
+  const pairs = [];
+  const used = new Set();
+  list.forEach((a, i) => {
+    if (used.has(i)) return;
+    const row = list.filter((b) => sameRow(a, b));
+    const centre = Number.isFinite(width) && width > 0
+      ? width / 2
+      : (Math.min(...row.map((b) => Number(b.x))) + Math.max(...row.map((b) => Number(b.x)))) / 2;
+    const j = list.findIndex((b, k) => k > i && !used.has(k) && sameRow(a, b)
+      && Math.abs(Number(a.x) + Number(b.x) - 2 * centre) <= MIRROR_TOLERANCE_M
+      && Math.abs(Number(a.x) - Number(b.x)) > MIRROR_TOLERANCE_M);
+    if (j >= 0) { used.add(i); used.add(j); pairs.push([a, list[j]]); }
+  });
+  return pairs;
+}
+
+// Mean deviation and exceedance count of each Primary seat across arrangements.
+function analyseSeatDeviations(options, primary) {
   const assessed = (options || []).filter(Boolean);
   const perOption = assessed.map(perSeatDeviations);
   if (!perOption.length || perOption.some((m) => !m)) return null;
-  const limit = Number(assessed[0].recommendation.evidence.limit);
+  const limit = Number(assessed[0].recommendation?.evidence?.limit);
   if (!finite(limit)) return null;
   const rows = primary.map((seat) => {
     const values = perOption.map((m) => m.get(String(seat.id))).filter(finite);
@@ -124,87 +117,47 @@ function analyseLimitingSeats(options, primary) {
     };
   });
   if (rows.some((r) => r === null)) return null;
-  const needed = Math.ceil(perOption.length / 2);
-  const limiting = rows.filter((r) => r.exceeding >= needed).sort((a, b) => b.meanDb - a.meanDb);
-  return { rows, limiting, limit };
+  return { rows, limit };
 }
 
 /**
- * @param {object[]} options          ordered Stage 1 options
- * @param {object[]} seatingPositions the design's seats (carry priority)
- * @returns {object|null} guidance, or null when it should not be offered
+ * Engineering-only evidence: each Primary seat's mean predicted deviation from
+ * the RSP across the assessed arrangements, how often it exceeds the
+ * provisional limit, and its mirrored partner (if any). It names no seat to
+ * remove and implies no benefit from re-prioritising. Null when per-seat
+ * evidence is unavailable.
  */
-export function buildPrimarySeatingGuidance(options, seatingPositions) {
+export function primarySeatDiagnostics(options, seatingPositions, roomWidthM = null) {
   const primary = primarySeatsOf(seatingPositions);
-  if (primary.length <= 2) return null;
-  if (!noArrangementMeetsPrimary(options)) return null;
-
-  const primaryRows = rowsOf(primary);
-  const summary = `You currently have ${words(primary.length)} Primary listening ${plural(primary.length, "position", "positions")} across ${words(primaryRows.length)} seating ${plural(primaryRows.length, "row", "rows")}.`;
-
-  const analysis = analyseLimitingSeats(options, primary);
-  const advice = [];
-  if (analysis && analysis.limiting.length) {
-    const limiting = analysis.limiting.map((r) => r.seat);
-    const limitingRows = rowsOf(limiting);
-    const keep = primary.filter((s) => !limiting.includes(s));
-    const where = limitingRows.length === 1 && primaryRows.length > 1
-      ? ` in Row ${limitingRows[0]}`
-      : "";
-    advice.push(`The predicted response differs most from the RSP at ${labelList(limiting)}${where}, beyond the ±${analysis.limit} dB provisional limit in most arrangements assessed.`);
-    const focus = keep.length
-      ? keep
-      : analysis.rows.slice().sort((a, b) => a.meanDb - b.meanDb).slice(0, 2).map((r) => r.seat);
-    advice.push(`A more focused Primary listening area of ${labelList(focus)} may be easier to optimise. ${labelList(primary.filter((s) => !focus.includes(s)))} would be classified as Secondary and would continue to be fully assessed.`);
-  }
-
-  // Compact inline wording. Seats are only suggested where the per-seat evidence
-  // supports it (advice is only built from that evidence).
-  const allSeats = seatsWithPosition(seatingPositions);
-  const allPrimary = allSeats.length === primary.length;
-  const inlineSummary = `${allPrimary ? `All ${words(primary.length)} seats are` : `${capitalise(words(primary.length))} of ${words(allSeats.length)} seats are`} currently Primary. Prioritising fewer seats may allow ADI to achieve better performance where it matters most.`;
-  let suggestedSeats = null;
-  if (analysis && analysis.limiting.length) {
-    const limiting = analysis.limiting.map((r) => r.seat);
-    const keep = primary.filter((s) => !limiting.includes(s));
-    const focus = keep.length
-      ? keep
-      : analysis.rows.slice().sort((a, b) => a.meanDb - b.meanDb).slice(0, 2).map((r) => r.seat);
-    suggestedSeats = describeSeats(focus);
-  }
-
+  const analysis = primary.length ? analyseSeatDeviations(options, primary) : null;
+  if (!analysis) return null;
+  const pairs = mirroredSeatPairs(primary, roomWidthM);
+  const partnerOf = new Map();
+  pairs.forEach(([a, b]) => { partnerOf.set(a.id, b.id); partnerOf.set(b.id, a.id); });
+  const byId = new Map(analysis.rows.map((r) => [r.seat.id, r]));
   return {
-    inlineSummary,
-    suggestedSeats,
-    primaryCount: primary.length,
-    primaryCountWord: words(primary.length),
-    rowCount: primaryRows.length,
-    summary,
-    advice,
-    signature: guidanceSignature(options, seatingPositions),
+    limit: analysis.limit,
+    seats: analysis.rows.map((r) => ({
+      seatId: r.seat.id,
+      meanDb: r.meanDb,
+      exceeding: r.exceeding,
+      mirroredPartnerId: partnerOf.get(r.seat.id) ?? null,
+    })),
+    mirroredPairs: pairs.map(([a, b]) => ({
+      seatIds: [a.id, b.id],
+      meanDifferenceDb: Math.abs(byId.get(a.id).meanDb - byId.get(b.id).meanDb),
+    })),
   };
 }
 
-// Identity of the engineering inputs this guidance was raised for: the seats
-// (position and priority) and the evidence key of each assessed arrangement.
-export function guidanceSignature(options, seatingPositions) {
-  const seats = seatsWithPosition(seatingPositions)
-    .map((s) => `${s.id}:${resolveSeatPriority(s)}:${Math.round(s.x * 1000)}:${Math.round(s.y * 1000)}`)
-    .sort()
-    .join("|");
-  const evidence = (options || []).filter(Boolean).map((o) => o.evidenceKey).sort().join("|");
-  return `${seats}#${evidence}`;
-}
-
-// ── Remembered decision, per project (no project data is written) ───────────
-const storageKey = (projectId) => `soundproof.primarySeatingGuidance.v1.${projectId || "none"}`;
-
-export function hasGuidanceBeenShown(projectId, signature) {
-  try { return window.localStorage.getItem(storageKey(projectId)) === signature; } catch { return false; }
-}
-
-export function rememberGuidanceShown(projectId, signature) {
-  try { window.localStorage.setItem(storageKey(projectId), signature); } catch { /* storage unavailable */ }
+/**
+ * Dealer-facing guidance. Always null: the Stage 1 assessment never evaluates a
+ * seating change, so no actionable improvement has been demonstrated, and the
+ * designer's Primary seats are never recommended away.
+ * @returns {null}
+ */
+export function buildPrimarySeatingGuidance() {
+  return null;
 }
 
 // Navigation to the existing seating-priority controls (handled by the controls panel).

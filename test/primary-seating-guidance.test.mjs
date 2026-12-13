@@ -1,112 +1,116 @@
-// ADI seating-priority guidance: raised only when more than two seats are Primary
-// AND real evidence shows no assessed arrangement meets the Primary criterion.
-// Presentation only: no seat is reclassified and no criterion is exercised.
+// ADI seating-priority guidance correction. The designer's Primary seats are
+// intentional requirements: ADI never recommends retaining fewer of them, never
+// separates a mirrored pair, and displays nothing unless an improvement has been
+// evaluated (the Stage 1 assessment evaluates none). Per-seat evidence is kept.
 import test from "node:test";
 import assert from "node:assert/strict";
-const store = new Map();
-globalThis.window = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+import fs from "node:fs";
 const {
   buildPrimarySeatingGuidance,
-  guidanceSignature,
-  hasGuidanceBeenShown,
-  rememberGuidanceShown,
+  primarySeatDiagnostics,
+  mirroredSeatPairs,
+  noArrangementMeetsPrimary,
+  REVIEW_PRIMARY_SEATING_EVENT,
+  requestReviewPrimarySeating,
 } = await import("@/components/room/bass/bda/primarySeatingGuidance");
 
 const FREQS = Array.from({ length: 101 }, (_, i) => 20 + i);
-const seat = (row, col, priority = "primary") => ({
-  id: `seat-r${row}-c${col}`, rowNumber: row, x: col, y: row * 2, priority,
-});
-const sixSeats = () => [seat(1, 1), seat(1, 2), seat(1, 3), seat(2, 1), seat(2, 2), seat(2, 3)];
+const ROOM_WIDTH = 4.5;
+const seat = (id, x, y, priority) => ({ id, rowNumber: Number(id.match(/r(\d+)/)[1]), x, y, priority });
 
-// Seats sit a constant offset (dB) from a flat RSP response.
-function curves(offsets) {
-  return {
-    frequencies: FREQS,
-    rsp: FREQS.map(() => 90),
-    seats: Object.entries(offsets).map(([seatId, off]) => ({ seatId, priority: "primary", spl: FREQS.map(() => 90 + off) })),
-  };
-}
+// The reported design: Row 1 seat 2 (centre) and the symmetrical Row 2 pair
+// (seats 2 and 3) are Primary; the remaining seats are Secondary.
+const seats = () => [
+  seat("seat-r1-c1", 1.5, 2, "secondary"), seat("seat-r1-c2", 2.25, 2, "primary"), seat("seat-r1-c3", 3.0, 2, "secondary"),
+  seat("seat-r2-c1", 0.9, 4, "secondary"), seat("seat-r2-c2", 1.7, 4, "primary"),
+  seat("seat-r2-c3", 2.8, 4, "primary"), seat("seat-r2-c4", 3.6, 4, "secondary"),
+];
 
-function option(quantity, offsets, { primaryFails = true, status = "not_recommended", ready = true } = {}) {
+function option(quantity, offsets) {
   const worst = Math.max(...Object.values(offsets));
   return {
-    quantity, ready, evidenceKey: `k${quantity}`,
-    qualificationCurves: curves(offsets),
+    quantity, ready: true, evidenceKey: `k${quantity}`,
+    qualificationCurves: {
+      frequencies: FREQS,
+      rsp: FREQS.map(() => 90),
+      seats: Object.entries(offsets).map(([seatId, off]) => ({ seatId, spl: FREQS.map(() => 90 + off) })),
+    },
     recommendation: {
-      status,
-      band: { startHz: 20, endHz: 120 },
-      evidence: status === "unable" ? null : {
-        limit: 6,
-        p19: { deviationDb: 2, hz: 60, level: 1 },
+      status: "not_recommended", band: { startHz: 20, endHz: 120 },
+      evidence: {
+        limit: 6, p19: { deviationDb: 2, hz: 60, level: 1 },
         p20: { primary: { worstDb: worst, worstHz: 70 }, secondary: null },
-        failures: primaryFails ? [{ parameter: "P20", group: "primary", valueDb: worst, hz: 70 }] : [],
+        failures: [{ parameter: "P20", group: "primary", valueDb: worst, hz: 70 }],
       },
     },
   };
 }
 
-// Row 2 outer seats are consistently the limiting seats.
+// The symmetrical rear pair differs by only 0.1 dB, straddling the 6 dB limit:
+// the previous logic called one of them "limiting" and proposed dropping it.
 const OFFSETS = {
-  "seat-r1-c1": 1.5, "seat-r1-c2": 0.5, "seat-r1-c3": 2.0,
-  "seat-r2-c1": 9.0, "seat-r2-c2": 3.0, "seat-r2-c3": 8.0,
+  "seat-r1-c1": 2, "seat-r1-c2": 1, "seat-r1-c3": 2,
+  "seat-r2-c1": 3, "seat-r2-c2": 5.95, "seat-r2-c3": 6.05, "seat-r2-c4": 3,
 };
 const failing = () => [option(1, OFFSETS), option(2, OFFSETS), option(4, OFFSETS)];
 
-test("raised when six Primary seats and no arrangement meets the Primary criterion", () => {
-  const g = buildPrimarySeatingGuidance(failing(), sixSeats());
-  assert.ok(g);
-  assert.equal(g.summary, "You currently have six Primary listening positions across two seating rows.");
-  assert.equal(g.primaryCountWord, "six");
+test("the three-Primary-seat design with a symmetrical rear pair is never advised to drop a seat", () => {
+  assert.equal(noArrangementMeetsPrimary(failing()), true, "the Primary criterion really does fail here");
+  assert.equal(buildPrimarySeatingGuidance(failing(), seats()), null);
 });
 
-test("identifies the limiting seats and row, and proposes a focused Primary area before any treatment", () => {
-  const g = buildPrimarySeatingGuidance(failing(), sixSeats());
-  const text = g.advice.join(" ");
-  assert.match(text, /Row 2 - Seat 1 and Row 2 - Seat 3 in Row 2/);
-  assert.match(text, /Row 1 - Seat 1, Row 1 - Seat 2, Row 1 - Seat 3 and Row 2 - Seat 2/);
-  assert.match(text, /would be classified as Secondary and would continue to be fully assessed/);
-  assert.doesNotMatch(text, /Dirac|Trinnov|WaveForming/);
+test("no guidance is produced for any seating or evidence, so nothing is displayed", () => {
+  assert.equal(buildPrimarySeatingGuidance([], seats()), null);
+  const all = seats().map((s) => ({ ...s, priority: "primary" }));
+  assert.equal(buildPrimarySeatingGuidance(failing(), all), null);
+  assert.equal(buildPrimarySeatingGuidance(failing(), seats().slice(0, 2)), null);
 });
 
-test("inline advisory text is compact and suggests seats only from per-seat evidence", () => {
-  const g = buildPrimarySeatingGuidance(failing(), sixSeats());
-  assert.equal(g.inlineSummary, "All six seats are currently Primary. Prioritising fewer seats may allow ADI to achieve better performance where it matters most.");
-  assert.equal(g.suggestedSeats, "Row 1, seats 1, 2 and 3; Row 2, seat 2");
-  const noCurves = failing().map((o) => ({ ...o, qualificationCurves: null }));
-  const bare = buildPrimarySeatingGuidance(noCurves, sixSeats());
-  assert.equal(bare.suggestedSeats, null);
+test("seats are never reclassified", () => {
+  const before = JSON.stringify(seats());
+  const live = seats();
+  buildPrimarySeatingGuidance(failing(), live);
+  primarySeatDiagnostics(failing(), live, ROOM_WIDTH);
+  assert.equal(JSON.stringify(live), before);
 });
 
-test("not raised when a Primary criterion is met by any arrangement", () => {
-  const options = [option(1, OFFSETS), option(2, { ...OFFSETS, "seat-r2-c1": 4, "seat-r2-c3": 4 }, { primaryFails: false })];
-  assert.equal(buildPrimarySeatingGuidance(options, sixSeats()), null);
+test("mirrored seat pairs are recognised, in the room and within a row", () => {
+  const primary = seats().filter((s) => s.priority === "primary");
+  const pairs = mirroredSeatPairs(primary, ROOM_WIDTH);
+  assert.equal(pairs.length, 1);
+  assert.deepEqual(pairs[0].map((s) => s.id).sort(), ["seat-r2-c2", "seat-r2-c3"]);
+  assert.equal(mirroredSeatPairs(primary).length, 1, "row midpoint also finds the pair when the room width is unknown");
+  assert.equal(mirroredSeatPairs([seat("seat-r1-c1", 1, 2, "primary"), seat("seat-r1-c2", 2, 2, "primary")], ROOM_WIDTH).length, 0);
 });
 
-test("not raised for two or fewer Primary seats, even when the Primary criterion fails", () => {
-  const seats = sixSeats().map((s, i) => (i < 2 ? s : { ...s, priority: "secondary" }));
-  assert.equal(buildPrimarySeatingGuidance(failing(), seats), null);
+test("per-seat engineering evidence is retained, with the mirrored pair kept together", () => {
+  const diag = primarySeatDiagnostics(failing(), seats(), ROOM_WIDTH);
+  assert.equal(diag.limit, 6);
+  assert.deepEqual(diag.seats.map((s) => s.seatId).sort(), ["seat-r1-c2", "seat-r2-c2", "seat-r2-c3"]);
+  const c2 = diag.seats.find((s) => s.seatId === "seat-r2-c2");
+  const c3 = diag.seats.find((s) => s.seatId === "seat-r2-c3");
+  assert.equal(c2.mirroredPartnerId, "seat-r2-c3");
+  assert.equal(c3.mirroredPartnerId, "seat-r2-c2");
+  assert.equal(diag.seats.find((s) => s.seatId === "seat-r1-c2").mirroredPartnerId, null);
+  assert.equal(diag.mirroredPairs.length, 1);
+  assert.ok(Math.abs(diag.mirroredPairs[0].meanDifferenceDb - 0.1) < 1e-6, "the pair differs by 0.1 dB, which is not a reason to separate it");
+  assert.equal(primarySeatDiagnostics(failing().map((o) => ({ ...o, qualificationCurves: null })), seats(), ROOM_WIDTH), null);
 });
 
-test("not raised on insufficient evidence", () => {
-  assert.equal(buildPrimarySeatingGuidance([], sixSeats()), null);
-  assert.equal(buildPrimarySeatingGuidance([...failing(), option(4, OFFSETS, { status: "unable" })], sixSeats()), null);
-  assert.equal(buildPrimarySeatingGuidance([option(1, OFFSETS, { ready: false })], sixSeats()), null);
+test("the Review Primary seating navigation used by the helper and manual controls is preserved", () => {
+  assert.equal(REVIEW_PRIMARY_SEATING_EVENT, "soundproof:review-primary-seating");
+  assert.equal(typeof requestReviewPrimarySeating, "function");
+  for (const file of [
+    "src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx",
+    "src/components/room/bass/bda/NoPrimarySeatsPrompt.jsx",
+    "src/components/room/bass/optimiserPlan/AdiSeatingAlternatives.jsx",
+  ]) assert.match(fs.readFileSync(file, "utf8"), /requestReviewPrimarySeating/, file);
+  assert.match(fs.readFileSync("src/components/roomdesigner/RoomDesignerControlsPanel.jsx", "utf8"), /REVIEW_PRIMARY_SEATING_EVENT/);
 });
 
-test("never reclassifies seats", () => {
-  const seats = sixSeats();
-  const before = JSON.stringify(seats);
-  buildPrimarySeatingGuidance(failing(), seats);
-  assert.equal(JSON.stringify(seats), before);
-});
-
-test("a decision is remembered per project and engineering inputs; changed inputs raise it again", () => {
-  const sig = guidanceSignature(failing(), sixSeats());
-  assert.equal(hasGuidanceBeenShown("p1", sig), false);
-  rememberGuidanceShown("p1", sig);
-  assert.equal(hasGuidanceBeenShown("p1", sig), true);
-  assert.equal(hasGuidanceBeenShown("p2", sig), false);
-  const changed = sixSeats().map((s, i) => (i === 5 ? { ...s, priority: "secondary" } : s));
-  assert.notEqual(guidanceSignature(failing(), changed), sig);
-  assert.equal(hasGuidanceBeenShown("p1", guidanceSignature(failing(), changed)), false);
+test("the advisory is no longer mounted in the Stage 1 layout cards", () => {
+  assert.equal(fs.existsSync("src/components/room/bass/bda/PrimarySeatingAdvisory.jsx"), false);
+  const cards = fs.readFileSync("src/components/room/bass/bda/Stage1LayoutCards.jsx", "utf8");
+  assert.doesNotMatch(cards, /PrimarySeatingAdvisory/);
+  assert.match(cards, /NoPrimarySeatsPrompt/, "the no-Primary-seats prompt is untouched");
 });

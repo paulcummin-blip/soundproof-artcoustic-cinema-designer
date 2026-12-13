@@ -4,6 +4,16 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-014 · Primary seating guidance: priorities are the designer's, not an assessment lever
+
+- **Accepted:** 2026-12-13
+- **Lessons:** ADI-L020 (principle EP-17)
+- **Root cause:** `primarySeatingGuidance.js` ranked Primary seats by mean predicted deviation from the RSP and suggested keeping only those not beyond the provisional limit in at least half of the arrangements. That reduced the assessed population rather than improving acoustic performance, and with no geometric awareness it could single out one seat of a symmetrical pair (Row 2, seats 2 and 3) on a difference of a fraction of a dB.
+- **Correction:** the dealer-facing "Optimise your listening area" advisory and its suggested-seats advice are removed. `buildPrimarySeatingGuidance` returns null because the Stage 1 assessment evaluates no seating change, so no actionable improvement is demonstrated and nothing is displayed. `primarySeatDiagnostics` keeps the per-seat evidence for engineering use and recognises mirrored seat pairs (`mirroredSeatPairs`).
+- **Evidence:** the reported design (Row 1 seat 2 and the Row 2 pair) with the pair 0.1 dB apart across the limit: the previous logic marked one seat of the pair limiting; the corrected module produces no guidance and reports the pair together.
+- **Regression:** `test/primary-seating-guidance.test.mjs`, `test/seat-priority-default-helper.test.mjs`
+- **Not changed:** the Primary seating helper, manual priority controls, the Review Primary seating navigation, the no-Primary-seats prompt, Stage 1 placement and qualification, raw acoustic evidence, thresholds, ranking, RP22 grading, Stage 2.
+
 ## M-013 · Practical placement judgement: concerns are weighed, and practical advice crosses suitability states
 
 - **Accepted:** 2026-12-13 (preference version `adi-simpler-layout-6`, practical evidence `adi-practical-2`)
