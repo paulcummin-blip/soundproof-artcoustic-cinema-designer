@@ -113,7 +113,7 @@ export default function SeatPriorityHelper({
         </p>
 
         <div className="my-3">
-          <SeatPriorityIllustration seats={seats} />
+          <SeatPriorityIllustration />
         </div>
 
         <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#3E4349]" style={FONT}>

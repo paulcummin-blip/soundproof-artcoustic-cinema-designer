@@ -111,11 +111,17 @@ test("the helper is a pop-up timed by the Seating Layout menu, not an inline pan
   assert.ok(panel.includes("seatingOpen={seatingOpen}"));
 });
 
-test("the pop-up draws the project's own seats in the existing oval symbol", () => {
+test("the pop-up draws an illustrative row of four seats in the plan-view oval symbol, independent of the real seats", () => {
   const helper = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityHelper.jsx", "utf8");
-  assert.ok(helper.includes("<SeatPriorityIllustration seats={seats}"));
+  assert.ok(helper.includes("<SeatPriorityIllustration />"));
   const art = fs.readFileSync("src/components/room/seatPriorityHelper/SeatPriorityIllustration.jsx", "utf8");
-  assert.ok(art.includes("resolveSeatPriority") && art.includes("seat.x") && art.includes("<ellipse"));
+  assert.ok(art.includes("<ellipse"));
+  assert.ok(art.includes("[false, true, true, false]"), "outer Secondary, central two Primary");
+  assert.ok(art.includes("RX_RATIO = 0.10") && art.includes("RY_RATIO = 0.125"), "plan-view oval proportions");
+  assert.ok(art.includes("#4A230F") && art.includes("PRIMARY_STROKE = 3") && art.includes("SECONDARY_STROKE = 1"));
+  assert.ok(!art.includes("resolveSeatPriority") && !art.includes("seatPriorityAuthority") && !art.includes("function SeatPriorityIllustration({"), "never reads or changes the real seats");
+  const plan = fs.readFileSync("src/components/room/rv/render/RvSeatLayer.jsx", "utf8");
+  assert.ok(plan.includes("RX_M = 0.10") && plan.includes("RY_M = 0.125"), "illustration matches the plan seat proportions");
 });
 
 test("the helper has no seat-selection UI of its own and the main action reuses the existing controls", () => {
