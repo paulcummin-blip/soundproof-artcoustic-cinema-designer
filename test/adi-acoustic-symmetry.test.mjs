@@ -119,9 +119,11 @@ test('an RSP cancelled down to the numerical floor cannot win by appearing flat'
   assert.ok(trap.r2c1.some(p=>p.spl>0));
   const result=searchPolarity(rsp,[0,0,0,0],null);
   assert.ok(Number.isFinite(result.score)&&result.score>0);
-  for(const {tuning,score} of search(rsp,corners.sources).finalists){
+  const finalists=search(rsp,corners.sources).finalists;
+  assert.ok(finalists.length);
+  for(const {tuning,score} of finalists){
     assert.ok(Number.isFinite(score));
-    assert.ok(corners.render(tuning).rsp.some(p=>p.frequency>=20&&p.frequency<=120&&p.spl>-200));
+    assert.ok(corners.render(tuning).rsp.some(p=>p.frequency>=20&&p.frequency<=120&&p.spl>0));
   }
 });
 

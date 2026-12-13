@@ -132,20 +132,29 @@ function complexToSpl(re, im) {
  * Score a summed response by peak-to-peak SPL variation in the scoring band.
  * Lower is better (flatter response).
  */
-function scorePeakToPeak(freqsHz, re, im) {
+function scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers) {
   const spls = [];
+  // EP-18. Evaluate pressure before normalisation. If the whole band
+  // vanishes relative to the source terms, even round-off just ABOVE
+  // the SPL floor can look flat. This is a floating-point cancellation
+  // check, independent of absolute calibration. A single null never
+  // rejects an otherwise resolved response. No samples are modified.
+  let resolved = false;
   for (let i = 0; i < freqsHz.length; i++) {
     const freq = freqsHz[i];
     if (freq >= SCORE_FREQ_MIN_HZ && freq <= SCORE_FREQ_MAX_HZ) {
+      if (!resolved) {
+        let scale = 0;
+        for (const source of perSourceRspTransfers) {
+          const p = source.points[i];
+          if (p) scale += Math.hypot(p.re, p.im);
+        }
+        resolved = Math.hypot(re[i], im[i]) > Math.max(PRESSURE_FLOOR, Math.sqrt(Number.EPSILON) * scale);
+      }
       spls.push(complexToSpl(re[i], im[i]));
     }
   }
-  // EP-18: an entire band at the existing numerical floor has no usable
-  // signal. Its zero range is an artefact. Preserve isolated nulls and
-  // legitimate flat responses at any resolvable level.
-  if (!spls.length || !spls.some(db => db > 20 * Math.log10(PRESSURE_FLOOR))) {
-    return Number.POSITIVE_INFINITY;
-  }
+  if (!resolved) return Number.POSITIVE_INFINITY;
   return Math.max(...spls) - Math.min(...spls);
 }
 
@@ -167,7 +176,7 @@ function scoreTuning(perSourceRspTransfers, delays, gains) {
     });
   }
   const { freqsHz, re, im } = sumTunedTransfers(perSourceRspTransfers, tuning);
-  return scorePeakToPeak(freqsHz, re, im);
+  return scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers);
 }
 
 /**
@@ -412,7 +421,7 @@ export function searchDelayOnly(perSourceRspTransfers, sources) {
     });
   }
 
-  return { finalists };
+  return { finalists: finalists.filter(f => Number.isFinite(f.score)) };
 }
 
 /**
@@ -477,7 +486,7 @@ export function searchLevelAndDelay(perSourceRspTransfers, sources) {
     });
   }
 
-  return { finalists };
+  return { finalists: finalists.filter(f => Number.isFinite(f.score)) };
 }
 
 /**
@@ -543,7 +552,7 @@ export function searchPolarity(perSourceRspTransfers, delays, gains) {
       polarity: p,
     }));
     const { freqsHz, re, im } = sumTunedTransfers(perSourceRspTransfers, tuning);
-    const score = scorePeakToPeak(freqsHz, re, im);
+    const score = scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers);
     if (score < bestScore) {
       bestScore = score;
       bestPolarities = polarities;
@@ -584,7 +593,7 @@ function coordinateDescentGainOnly(perSourceRspTransfers, sourceCount, refIndex,
       });
     }
     const { freqsHz, re, im } = sumTunedTransfers(perSourceRspTransfers, tuning);
-    return scorePeakToPeak(freqsHz, re, im);
+    return scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers);
   }
 
   let bestScore = scoreWithGains(gains);
@@ -662,7 +671,7 @@ export function searchGainOnly(perSourceRspTransfers, sources, fixedDelays, fixe
   }
 
   return {
-    finalists: [{
+    finalists: !Number.isFinite(result.score) ? [] : [{
       tuning,
       score: result.score,
       gains: result.gains,
@@ -734,7 +743,7 @@ export function searchDelayPolarityTrim(perSourceRspTransfers, sources) {
 
   // Score the combined tuning
   const { freqsHz, re, im } = sumTunedTransfers(perSourceRspTransfers, tuning);
-  const combinedScore = scorePeakToPeak(freqsHz, re, im);
+  const combinedScore = scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers);
 
   const finalists = [{
     tuning,
@@ -758,7 +767,7 @@ export function searchDelayPolarityTrim(perSourceRspTransfers, sources) {
         });
       }
       const { freqsHz: af, re: ar, im: ai } = sumTunedTransfers(perSourceRspTransfers, altTuning);
-      const altScore = scorePeakToPeak(af, ar, ai);
+      const altScore = scorePeakToPeak(af, ar, ai, perSourceRspTransfers);
       if (Number.isFinite(altScore) && altScore <= combinedScore * SECOND_FINALIST_SCORE_MARGIN) {
         finalists.push({
           tuning: altTuning,
@@ -771,7 +780,7 @@ export function searchDelayPolarityTrim(perSourceRspTransfers, sources) {
     }
   }
 
-  return { finalists };
+  return { finalists: finalists.filter(f => Number.isFinite(f.score)) };
 }
 
 /**
@@ -791,7 +800,7 @@ function coordinateDescentDelayWithPolarityGain(perSourceRspTransfers, sourceCou
       });
     }
     const { freqsHz, re, im } = sumTunedTransfers(perSourceRspTransfers, tuning);
-    return scorePeakToPeak(freqsHz, re, im);
+    return scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers);
   }
 
   let bestScore = scoreWithDelays(delays);
@@ -857,7 +866,7 @@ function searchPolarityAlt(perSourceRspTransfers, delays, gains, bestPolarities)
       polarity: p,
     }));
     const { freqsHz, re, im } = sumTunedTransfers(perSourceRspTransfers, tuning);
-    const score = scorePeakToPeak(freqsHz, re, im);
+    const score = scorePeakToPeak(freqsHz, re, im, perSourceRspTransfers);
     if (score < altScore) {
       altScore = score;
       altResult = { polarities, score };
