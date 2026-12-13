@@ -27,6 +27,7 @@ const EMPTY = Object.freeze({
   stage1Status: "waiting",
   stage1Fingerprint: null,
   stage1CandidateCount: 0,
+  stage1Progress: null,
   stage1Previews: null,
 });
 
@@ -47,6 +48,7 @@ function samePayload(a, b) {
     && a.stage1Status === b.stage1Status
     && a.stage1Fingerprint === b.stage1Fingerprint
     && a.stage1CandidateCount === b.stage1CandidateCount
+    && a.stage1Progress === b.stage1Progress
     && a.stage1Previews === b.stage1Previews;
 }
 

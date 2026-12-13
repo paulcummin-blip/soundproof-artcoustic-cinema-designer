@@ -29,7 +29,6 @@ import { useSubwooferCompatibilityActions } from "@/components/hooks/useSubwoofe
 import { INSTANCE_STATUS } from "@/components/utils/subwooferInstanceCompatibility";
 import OptimiseAndCalculate from "@/components/room/bass/optimiseWorkflow/OptimiseAndCalculate";
 import Stage1LayoutCards from "@/components/room/bass/bda/Stage1LayoutCards";
-import SubwooferModelPicker from "@/components/room/bass/bda/SubwooferModelPicker";
 import { useEvaluatedRecommendations } from "@/components/room/bass/bda/evaluatedRecommendationsStore";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { deriveRspPosition, deriveAmplifierPowerPerSubW } from "@/components/room/bass/bda/recommendationInputs";
@@ -325,8 +324,9 @@ export default function BassDesignAssistant({
       {/* ── 1. Subwoofer Layout ──
           The comparison stays expanded until a valid layout is selected, then
           folds into its compact summary. The always-mounted background runner
-          evaluates Stage 1/2 for the current room, seating, RSP and selected
-          subwoofer; this surface shows that global shortlist. Apply uses the
+          runs Stage 1 for the current room, seating and RSP alone, so this
+          section has no product selection: products are chosen in Section 2
+          once a layout exists. Apply uses the
           existing quantity-aware, fingerprint-protected authority. */}
       <ProgressiveSection
         number={1}
@@ -337,15 +337,6 @@ export default function BassDesignAssistant({
         open={sections.open[SECTION.LAYOUT]}
         onToggle={() => sections.toggle(SECTION.LAYOUT)}
       >
-        {/* Shown before the shortlist so the Stage 2 prerequisite (a subwoofer
-            model) can be satisfied without first placing subwoofers. */}
-        {!layoutChosen && (
-          <SubwooferModelPicker
-            model={compat.frontModelDisplay}
-            onChange={compat.setFrontSubModel}
-            disabled={disabled}
-          />
-        )}
         <fieldset disabled={readOnly} className="min-w-0">
         <Stage1LayoutCards
           projectId={bdaProjectId || recProjectId}

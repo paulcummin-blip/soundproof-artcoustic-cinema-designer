@@ -24,6 +24,9 @@ import { publishEvaluatedRecommendations, clearEvaluatedRecommendations } from "
 import { usePrimaryLedRecommendation } from "../primaryLed/usePrimaryLedRecommendation";
 import { clearPrimaryLed, usePrimaryLed, PRIMARY_LED_STATUS } from "../primaryLed/primaryLedStore";
 import { useEngineeringReviewCapture } from "@/components/engineeringReview/useEngineeringReviewCapture";
+import { useOptionalSharedBassResults } from "../bassResultsStore";
+import { publishBestSubLayoutLiveInputs } from "../best-layout/bestSubLayoutLiveInputs";
+import { resolveBestSubLayoutContextId } from "../best-layout/bestSubLayoutContext";
 
 export default function EvaluatedRecommendationBackgroundRunner({
   appState,
@@ -35,6 +38,22 @@ export default function EvaluatedRecommendationBackgroundRunner({
   const projectId = useActiveProjectId();
   const versionId = appState?.activeVersionId || null;
   const key = `${projectId || "free"}::${versionId || "free"}`;
+
+  // Stage 1 must search under the room's real modal physics from the moment it
+  // starts. That physics is owned by the room-level analysis owner (always
+  // mounted); the runner publishes it to the Stage 1 live-input store itself,
+  // so the search no longer waits for the Bass Performance graph (which only
+  // mounts once a layout exists) to publish it. Otherwise Stage 1 would start
+  // under default physics and restart, or fail to restore a saved result, when
+  // that graph later appeared.
+  const sharedBass = useOptionalSharedBassResults();
+  const physicsOptions = sharedBass?.authoritative?.normalizedPhysicsOptions || null;
+  const layoutContextId = resolveBestSubLayoutContextId({ projectId, roomDims });
+  useEffect(() => {
+    if (layoutContextId && physicsOptions) {
+      publishBestSubLayoutLiveInputs({ contextId: layoutContextId, physicsOptions });
+    }
+  }, [layoutContextId, physicsOptions]);
 
   const rspPosition = useMemo(() => deriveRspPosition(appState, roomDims), [appState, roomDims]);
   const amplifierPowerPerSubW = useMemo(() => deriveAmplifierPowerPerSubW(appState), [appState]);
@@ -90,11 +109,12 @@ export default function EvaluatedRecommendationBackgroundRunner({
       stage1Status: rec.stage1Status,
       stage1Fingerprint: rec.stage1Fingerprint,
       stage1CandidateCount: rec.stage1CandidateCount,
+      stage1Progress: rec.stage1Progress,
       stage1Previews: rec.stage1Previews,
     });
   }, [key, rec.status, rec.options, rec.stage2Fingerprint, rec.waitingReason,
     rec.stage1Options, rec.stage1Status, rec.stage1Fingerprint,
-    rec.stage1CandidateCount, rec.stage1Previews]);
+    rec.stage1CandidateCount, rec.stage1Progress, rec.stage1Previews]);
 
   // Clear the entry when the project/version changes or the runner unmounts,
   // so a stale set of options is never presented against a new design.
