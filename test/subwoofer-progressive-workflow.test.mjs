@@ -53,6 +53,8 @@ test('the layout summary states the quantity and the placement', () => {
   assert.equal(describeLayout([sub('front')]), '1 subwoofer · Front wall placement');
   assert.equal(describeLayout([sub('rear'), sub('rear')]), '2 subwoofers · Rear wall placement');
   assert.equal(describeLayout([sub('front'), sub('rear')]), '2 subwoofers · Front and rear placement');
+  assert.equal(describeLayout([sub('left'), sub('right')]), '2 subwoofers · Side wall placement');
+  assert.equal(describeLayout([sub('left'), sub('front')]), '2 subwoofers · Wall placement');
 });
 
 test('the selection summary states each model with its quantity', () => {

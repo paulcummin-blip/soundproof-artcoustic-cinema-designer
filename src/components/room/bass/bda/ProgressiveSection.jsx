@@ -18,6 +18,7 @@ export default function ProgressiveSection({
   state = SECTION_STATE.ACTIVE,
   summary = null,
   lockedHint = null,
+  lockedAction = null,
   open = true,
   onToggle,
   detail = null,
@@ -89,6 +90,29 @@ export default function ProgressiveSection({
           {locked
             ? (lockedHint ? <p className="mt-0.5 text-[11px] leading-snug text-[#8A7B6A]">{lockedHint}</p> : null)
             : (summary ? <p className="mt-0.5 text-[11px] leading-snug text-[#625143]">{summary}</p> : null)}
+
+          {/* The one way out of a locked section: a deliberate, stated action.
+              It never opens the section on its own. */}
+          {locked && lockedAction && (
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={(event) => {
+                event.stopPropagation();
+                lockedAction.onClick?.();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  lockedAction.onClick?.();
+                }
+              }}
+              className="mt-1 inline-flex cursor-pointer select-none items-center text-[11px] font-semibold text-[#213428] underline underline-offset-2 hover:no-underline"
+            >
+              {lockedAction.label}
+            </div>
+          )}
 
           {!locked && detail}
         </div>

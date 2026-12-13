@@ -280,6 +280,11 @@ export default function BassDesignAssistant({
     sections.focusSelection();
   }, [handleEvaluatedApplied, sections.focusSelection]);
   const performanceOpen = sections.open[SECTION.PERFORMANCE];
+  // Subwoofer Selection is gated on a layout, but a designer may deliberately
+  // configure the subwoofers first: the stated action unlocks it.
+  const selectionState = sectionStates[SECTION.SELECTION] === SECTION_STATE.LOCKED && sections.unlockedSelection
+    ? SECTION_STATE.ACTIVE
+    : sectionStates[SECTION.SELECTION];
 
   return (
     <div className="rounded-xl border border-[#DCDBD6] bg-white p-4 space-y-3" data-bda-workflow="true">
@@ -379,9 +384,13 @@ export default function BassDesignAssistant({
         number={2}
         title="Subwoofer Selection"
         sectionKey="selection"
-        state={sectionStates[SECTION.SELECTION]}
+        state={selectionState}
         summary={selectionSummary}
-        lockedHint="Choose a layout above to continue. Subwoofers placed manually in the room plan also unlock this section."
+        lockedHint="Choose a layout above to continue, or configure the subwoofers yourself."
+        lockedAction={selectionState === SECTION_STATE.LOCKED && !readOnly ? {
+          label: "Configure subwoofers manually",
+          onClick: () => sections.unlock(SECTION.SELECTION),
+        } : null}
         open={sections.open[SECTION.SELECTION]}
         onToggle={() => sections.toggle(SECTION.SELECTION)}
       >
@@ -394,6 +403,7 @@ export default function BassDesignAssistant({
             rearSubsCfg={rearSubsCfg}
             subWarnings={subWarnings}
             noWrapper
+            hideCrossover
           />
         </div>
       </ProgressiveSection>

@@ -10,12 +10,15 @@
 //  - A designer's own toggle always wins for the rest of the session, so a
 //    section is never folded away under them.
 //  - Applying a layout folds the layout section and opens Subwoofer Selection.
+//  - Subwoofer Selection can be unlocked deliberately, so a designer who wants
+//    to configure the subwoofers before choosing a layout is never blocked.
 
 import { useCallback, useMemo, useState } from "react";
 import { SECTION, SECTION_STATE } from "./progressiveWorkflow";
 
 export default function useProgressiveSections(states) {
   const [override, setOverride] = useState({});
+  const [unlocked, setUnlocked] = useState({});
 
   const derived = useMemo(() => ({
     [SECTION.LAYOUT]: states?.[SECTION.LAYOUT] !== SECTION_STATE.COMPLETE,
@@ -46,5 +49,18 @@ export default function useProgressiveSections(states) {
     [SECTION.SELECTION]: true,
   }), [set]);
 
-  return { open, toggle, set, focusSelection };
+  // Deliberate unlock of a dependent section: it opens and stops being locked.
+  const unlock = useCallback((key) => {
+    setUnlocked((previous) => ({ ...previous, [key]: true }));
+    set({ [key]: true });
+  }, [set]);
+
+  return {
+    open,
+    toggle,
+    set,
+    focusSelection,
+    unlock,
+    unlockedSelection: unlocked[SECTION.SELECTION] === true,
+  };
 }

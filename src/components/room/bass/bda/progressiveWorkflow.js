@@ -83,11 +83,16 @@ const plural = (count) => `${count} subwoofer${count === 1 ? "" : "s"}`;
 export function describeLayout(instances) {
   const enabled = enabledInstances(instances);
   if (!enabled.length) return null;
-  const rear = enabled.filter((instance) => (instance?.group || instance?.legacyGroup) === "rear").length;
-  const front = enabled.length - rear;
-  const placement = rear === 0
-    ? "Front wall placement"
-    : front === 0 ? "Rear wall placement" : "Front and rear placement";
+  const groupOf = (instance) => instance?.group || instance?.legacyGroup;
+  const rear = enabled.filter((instance) => groupOf(instance) === "rear").length;
+  const side = enabled.filter((instance) => ["left", "right"].includes(groupOf(instance))).length;
+  const front = enabled.length - rear - side;
+  let placement;
+  if (side > 0 && front === 0 && rear === 0) placement = "Side wall placement";
+  else if (side > 0) placement = "Wall placement";
+  else if (rear === 0) placement = "Front wall placement";
+  else if (front === 0) placement = "Rear wall placement";
+  else placement = "Front and rear placement";
   return `${plural(enabled.length)} · ${placement}`;
 }
 
