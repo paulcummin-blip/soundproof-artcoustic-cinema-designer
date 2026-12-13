@@ -3,12 +3,15 @@
 // analysis. The length is the value on a scale shared by the row; an optional
 // tick marks the provisional limit. It is a reading aid, not a score: the tone
 // follows the existing result and no new criterion is introduced.
+// good = very good (green), acceptable = within limits (dark), improve = outside
+// the acceptable limits (muted red).
 
 import React from "react";
 
 const TONE_COLOR = {
   good: "#3F6B52",
-  improve: "#B8863B",
+  acceptable: "#3E4349",
+  improve: "#9C4A42",
   neutral: "#A89B8A",
 };
 

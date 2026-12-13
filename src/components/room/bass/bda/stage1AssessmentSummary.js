@@ -101,3 +101,20 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
   }
   return lines;
 }
+
+/**
+ * The concluding advice as one or two concise sentences. The full set of lines
+ * stays available from buildAssessmentSummary; the per-arrangement detail is in
+ * the comparison table and the Detailed acoustic analysis, so it is not repeated.
+ * When the advanced-optimisation advisory is shown it carries the second
+ * sentence, so only the best-available conclusion precedes it.
+ * @param {string[]} lines  from buildAssessmentSummary
+ * @param {boolean} advisoryShown
+ * @returns {string[]}
+ */
+export function conciseAssessmentLines(lines, advisoryShown = false) {
+  const all = Array.isArray(lines) ? lines.filter(Boolean) : [];
+  if (!advisoryShown) return all.slice(0, 2);
+  const best = all.find((line) => line.startsWith("The best available acoustic result"));
+  return [best || all[0]].filter(Boolean);
+}

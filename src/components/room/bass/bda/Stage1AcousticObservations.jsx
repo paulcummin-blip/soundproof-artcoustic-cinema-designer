@@ -22,7 +22,7 @@ function Cell({ cell, max }) {
       </div>
       <Stage1MeterBar value={cell.wholeDb} max={max} limit={cell.limit} tone={TONE[cell.verdict]} />
       {cell.label && (
-        <div className={`mt-0.5 text-[10px] ${cell.verdict === "improve" ? "text-[#9A6A1F]" : "text-[#8A7B6A]"}`}>{cell.label}</div>
+        <div className={`mt-0.5 text-[10px] ${cell.verdict === "improve" ? "text-[#9C4A42]" : "text-[#8A7B6A]"}`}>{cell.label}</div>
       )}
     </div>
   );

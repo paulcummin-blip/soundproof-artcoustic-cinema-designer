@@ -14,6 +14,7 @@
 
 import { buildEvidenceRows, formatDeviationDb, roundDb } from "./stage1QualificationDisplay";
 import { presentationStateOf } from "./stage1PresentationState";
+import { toneForFigure } from "./stage1ToneStyle";
 
 // Response quality (how closely a seat follows the target) and consistency (how
 // alike the seats are) are separate measures. A Primary seat at the RSP is 0 dB
@@ -56,11 +57,12 @@ function stateOf(option) {
   return state === "recommended" ? "qualifies" : state;
 }
 
-// A short note beside an affected figure. Rounding and RP22 grading are kept
-// distinct: the RP22 P19 figure is graded on whole dB rounded DOWN, so a value
-// that displays above the shown limit can still meet Level 1.
+// A short note beside an affected figure. A failed figure carries no note: its
+// colour states the result. Rounding and RP22 grading are kept distinct: the RP22
+// P19 figure is graded on whole dB rounded DOWN, so a value that displays above
+// the shown limit can still meet Level 1.
 function noteFor(row, recommendation) {
-  if (row.status === "fail") return row.detail ? "Just outside the target range" : "Outside the target range";
+  if (row.status === "fail") return "";
   if (row.id === "rsp" && row.status === "pass" && row.detail) {
     const graded = Math.floor(Number(recommendation?.evidence?.p19?.deviationDb));
     return `Meets RP22 Level 1 (graded ±${graded} dB)`;
@@ -110,6 +112,8 @@ export function buildComparisonModel(options, seatingPositions = []) {
           valueText: row.valueText,
           wholeDb: values[i],
           strongest: best !== null && values[i] === best,
+          // Absolute performance (not relative rank): drives the figure colour.
+          tone: c.ready ? toneForFigure(row.status, metric.id, rawValue(c.rec, metric.id)) : null,
           note: noteFor(row, c.ready ? c.rec : null),
           title: row.detail || "",
         };

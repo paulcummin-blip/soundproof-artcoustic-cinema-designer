@@ -93,7 +93,8 @@ test("a near-limit failure keeps its explicit warning; an RP22 rounding differen
   const secondary = metric(buildComparisonModel(near, []), "secondary").cells[0];
   assert.equal(secondary.valueText, "±6 dB");
   assert.equal(secondary.status, "fail");
-  assert.equal(secondary.note, "Just outside the target range");
+  assert.equal(secondary.note, "", "no repeated outside-range wording: the colour states it");
+  assert.equal(secondary.tone, "outside");
   const rp22 = set(option(1, qual(5.7, 3, 3), "recommended"));
   const rsp = metric(buildComparisonModel(rp22, []), "rsp").cells[0];
   assert.equal(rsp.valueText, "±6 dB");
