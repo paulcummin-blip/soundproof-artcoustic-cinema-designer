@@ -190,7 +190,6 @@ export class Stage1PlacementController {
     markStage1Updating(projectId, versionId, fingerprint, ownerRequestId);
 
     const waitMs = Number.isFinite(delay) ? delay : this.startDelayMs;
-  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} timing("queued",fingerprint,waitMs); // TRACEADI
     this.pendingRequest = { projectId, versionId, fingerprint };
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -221,7 +220,6 @@ export class Stage1PlacementController {
       setMemory(projectId, versionId, { workerRequestId: requestId, workerStarted: Date.now() });
       this.worker.onmessageerror = () => this.handleError("Stage 1 worker message could not be decoded", true);
       this.worker.postMessage({ requestId, generationId: requestId, fingerprint, payload });
-  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} timing("posted",fingerprint); // TRACEADI
     } catch (error) {
       this.handleError(error?.message || String(error), true);
     }
@@ -231,14 +229,12 @@ export class Stage1PlacementController {
    * Handle worker messages. Rejects stale results (fingerprint mismatch).
    */
   handleMessage(message) {
-  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} if(message.type==="trace") timing("worker",message.at); // TRACEADI
     const active = this.activeRequest;
     if (!active || message.requestId !== active.requestId) return; // stale
     if (message.fingerprint !== active.fingerprint) return; // stale fingerprint
 
     if (message.type === "search_progress") {
       // Genuine completed-evaluation count from the search itself (already throttled).
-  if(!active.traceCount||active.tracePhase!==message.detail.phase){timing("evaluated",message.detail.evaluatedCount,message.detail.phase);active.tracePhase=message.detail.phase;} active.traceCount=message.detail.evaluatedCount; // TRACEADI
       const detail = message.detail || {};
       setMemory(active.projectId, active.versionId, {
         searchProgress: { evaluatedCount: Number(detail.evaluatedCount) || 0, phase: detail.phase || null },
@@ -274,7 +270,6 @@ export class Stage1PlacementController {
     }
 
     if (message.type === "complete") {
-  timing("completed",active.fingerprint,active.traceCount); // TRACEADI
       this.activeRequest = null;
       // Timing record for validation: worker start and completion for this run.
       console.info("[stage1-timing]", { fingerprint: String(active.fingerprint).slice(0, 12), workerRunMs: Math.round(performance.now() - active.startedAtMs) });
@@ -299,7 +294,6 @@ export class Stage1PlacementController {
    * Cancel the active worker and pending timer.
    */
   cancelActive(outcome = "cancelled") {
-  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} if(this.activeRequest||this.pendingRequest)timing("cancelled",outcome); // TRACEADI
     const request = this.activeRequest || this.pendingRequest;
     this.pendingRequest = null;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }

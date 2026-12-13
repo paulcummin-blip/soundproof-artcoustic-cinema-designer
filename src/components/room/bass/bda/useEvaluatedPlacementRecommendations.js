@@ -242,8 +242,6 @@ export function useEvaluatedPlacementRecommendations({
   // requires the model and P14 target in addition to geometry.
   const stage1Enabled = recGateActive && !explicitPlacementRunning && inputs.geometryReady && inputs.hasPrimarySeat;
   const stage2Enabled = recGateActive && !explicitPlacementRunning && inputs.canEvaluate;
-  useEffect(()=>console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" parts "+geometryFingerprint+" "+JSON.stringify([rspPosition, seatingPositions?.map(s=>[s.id,s.x,s.y,s.z,s.priority]),computeStage1Fingerprint({roomDims,rspPosition,seatingPositions,physicsOptions:DEFAULT_BEST_SUB_LAYOUT_PHYSICS}),physicsOptions?.surfaceAbsorption,physicsOptions?.roomDamping])),[geometryFingerprint]); // TRACEADI
-  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} // TRACEADI
 
   // Pass the SAME requestId to both hooks. When geometry changes, both reset
   // and stage2 waits for stage1 (stage1UpdatingForThisRequest matches because
@@ -364,7 +362,6 @@ export function useEvaluatedPlacementRecommendations({
     if (!stage1EvidenceMatches) return inputs.hasPrimarySeat ? "discovering" : "awaiting-primary";
     return stage1Options.length === 3 && stage1Options.every(option => option?.ready) ? "complete" : "incomplete";
   })();
-  useEffect(()=>timing("ready?",geometryFingerprint,inputs.geometryReady,inputs.hasPrimarySeat,recGateActive,stage1Enabled,stage1Status,stage1CandidateCount,!!inputs.selectedSubModel,!!versionId),[geometryFingerprint,inputs.geometryReady,inputs.hasPrimarySeat,recGateActive,stage1Enabled,stage1Status,stage1CandidateCount,inputs.selectedSubModel,versionId]); // TRACEADI
 
   // Live count of arrangements genuinely evaluated by the search now running for
   // the CURRENT inputs. Null whenever the search is not running for them.

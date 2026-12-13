@@ -72,7 +72,6 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   const previous = lastRead.current;
   const retryUnavailable = !!explicitReadRequest && explicitReadRequest !== previous?.request && !!previous?.failure;
   const hydrationDone = !!read && !retryUnavailable;
-  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} // TRACEADI
   // An explicit request can retry an unavailable read. A background render
   // cannot turn an unsuccessful lookup into permission to replace the cache.
   useEffect(() => {
@@ -89,7 +88,6 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
       if (cancelled) return;
       const settled = { scope: scopeKey, request: explicitReadRequest, ...result };
       lastRead.current = settled;
-  timing("hydrated",!!projectId,!!versionId,!!recScope,result.failure||(result.cache?"found":"empty")); // TRACEADI
       setCacheRead(settled);
     });
     return () => { cancelled = true; };
@@ -113,7 +111,6 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   // ── Schedule / cancel search on fingerprint change ───────────────────
   useEffect(() => {
     fingerprintRef.current = fingerprint;
-  if(recScope && isInteracting && enabled) timing("interacting"); // TRACEADI
 
     // Wait for both persisted-cache hydration and final project geometry.
     if (!hydrationDone) return;
