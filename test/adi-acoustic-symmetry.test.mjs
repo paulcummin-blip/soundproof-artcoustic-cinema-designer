@@ -127,3 +127,16 @@ test('an RSP cancelled down to the numerical floor cannot win by appearing flat'
   }
 });
 
+
+test('polarity search distinguishes usable flat output from roundoff and keeps isolated nulls',()=>{
+  const source=values=>({points:values.map((re,i)=>({frequency:30+20*i,re,im:0}))});
+  const flat=source([1,1,1,1]);
+  assert.equal(searchPolarity([flat,flat],[0,0],null).score,0);
+  for(const scale of [1,1e6]){
+    const rising=source([1,2,4,8].map(x=>x*scale));
+    const almost=source([1,2,4,8].map(x=>x*scale+1e-13*scale));
+    assert.deepEqual(searchPolarity([rising,almost],[0,0],null).polarities,[0,0]);
+  }
+  const withNull=source([1,0,2,3]);
+  assert.ok(Number.isFinite(searchPolarity([withNull,withNull],[0,0],null).score));
+});
