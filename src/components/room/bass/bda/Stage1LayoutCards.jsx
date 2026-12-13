@@ -383,7 +383,7 @@ export default function Stage1LayoutCards({
       instances: installed,
     };
     setSelectedKey(null);
-    presentation.reveal();
+    presentation.fold();
     if (typeof onApplied === "function") onApplied();
   };
 

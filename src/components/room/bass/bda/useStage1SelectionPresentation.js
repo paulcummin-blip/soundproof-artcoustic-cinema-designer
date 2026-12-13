@@ -72,8 +72,10 @@ export default function useStage1SelectionPresentation({ rootRef, summaryState, 
     setExpanded((current) => (typeof next === "boolean" ? next : !current));
   }, [markActive]);
 
-  // A layout was just applied: keep the full comparison open with its confirmation.
-  const reveal = useCallback(() => { justApplied.current = true; decided.current = true; setInstant(false); setExpanded(true); markActive(); }, [justApplied, markActive]);
+  // A layout was just applied: the comparison folds into its compact summary so
+  // the designer moves on to Subwoofer Selection. The applied confirmation and
+  // the full comparison stay one click away through "Compare layouts".
+  const fold = useCallback(() => { justApplied.current = true; decided.current = true; setInstant(false); setExpanded(false); markActive(); }, [justApplied, markActive]);
 
   const autoCollapse = useCallback(() => {
     const root = rootRef.current;
@@ -110,5 +112,5 @@ export default function useStage1SelectionPresentation({ rootRef, summaryState, 
     return () => target.removeEventListener("scroll", onScroll);
   }, [rootRef, expanded, summaryState, guard, autoCollapse]);
 
-  return { expanded, instant, toggle, reveal, markActive };
+  return { expanded, instant, toggle, fold, markActive };
 }

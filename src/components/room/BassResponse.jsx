@@ -1415,8 +1415,15 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
         </div>
       )}
 
-      {/* Crossover & Integration — the screen channels take part in the bass-managed response */}
-      <CrossoverIntegrationPanel />
+      {/* Crossover & Integration — the screen channels take part in the
+          bass-managed response. A specialist control beneath the graph, folded
+          away by default so the RP22 result and the live room response stay the
+          primary reading. */}
+      <div className="mt-3">
+        <CollapsiblePanel title="Crossover & Integration" defaultOpen={false} keepMounted>
+          <CrossoverIntegrationPanel />
+        </CollapsiblePanel>
+      </div>
       {!authoritative.combinedAuthorityEnabled && <CombinedResponsePanel
         provisional={provisionalCombined}
         combined={combinedSystem}
@@ -1474,7 +1481,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
           enabled. The switch is the single version-scoped authority
           (splConfig.autoAlignEnabled) shared by calculation, reconciliation,
           fingerprint and publication; no hidden diagnostic flag is required. */}
-      {engineeringMode && totalSubCount > 0 && <CollapsiblePanel title="Automatic Subwoofer Time Alignment" defaultOpen={true}>
+      {engineeringMode && totalSubCount > 0 && <CollapsiblePanel title="Automatic Subwoofer Time Alignment" defaultOpen={false}>
         <div className="pt-3">
           <div className="rounded-lg border border-[#DCDBD6] bg-white p-4">
             <div className="space-y-3">
