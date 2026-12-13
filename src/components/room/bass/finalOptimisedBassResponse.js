@@ -190,6 +190,12 @@ export function applyAuthorityToCanonicalResult(canonicalResult, authorityBearin
     globalLevelAlignment: candidate.globalLevelAlignment ?? null,
     alignedPostEqRsp: alignedRsp,
     alignedPostEqSeatResponses: alignedSeats,
+    // Preserve explicit non-assessment through to the graph parity check.
+    // The graph can still contain response data without a graded value.
+    p19NotAssessableReason: candidate.p19Evaluated === false && candidate.p19NotAssessable === true
+      ? candidate.p19NotAssessableReason : null,
+    p20NotAssessableReason: candidate.p20Evaluated === false && candidate.p20NotAssessable === true
+      ? candidate.p20NotAssessableReason : null,
     // Publish and persist the response after the complete shared calibration.
     // The global alignment is one system trim, so RSP and all seats move
     // together. Consumers must not graph the pre-alignment seat curves.

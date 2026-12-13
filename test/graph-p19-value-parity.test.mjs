@@ -169,3 +169,59 @@ test("P19 parity detects a graph/metric split (unaligned graph vs aligned metric
   assert.ok(Math.abs(p19FromAligned.variationDbRaw - p19FromGraph.variationDbRaw) > 1,
     `P19 should differ between aligned (${p19FromAligned.variationDbRaw}) and unaligned (${p19FromGraph.variationDbRaw})`);
 });
+import { buildCanonicalCompletedBassMetricAuthority } from "@/components/room/bass/canonicalCompletedBassMetricAuthority";
+import { evaluateCanonicalBassAuthority } from "@/components/utils/canonicalBassAuthorityEvaluation";
+
+function checkMetricReceipt(response) {
+  const fp = "cal:test|completed";
+  const identity = { selectedP14TargetDb: 115, p14TargetBasis: "minimum", p14TargetLevel: 3, selectedP14RequiredExtensionHz: 20 };
+  return buildCanonicalCompletedBassMetricAuthority({
+    finalOptimisedBassResponse: response,
+    activeRequestFingerprint: fp, returnedWorkerFingerprint: fp, completedContractFingerprint: fp,
+    calibrationFingerprint: "cal:test", candidateId: response.selectedCandidateId,
+    candidateResultIdentity: { candidateId: response.selectedCandidateId, completedResultFingerprint: fp },
+    graphMetricParityValid: true, requestedP14Identity: identity, completedResultP14Identity: identity,
+  }).diagnostics;
+}
+
+function metricFixture(maximum) {
+  const candidate = makeCandidate({
+    finalPostEq: makeCurve(() => 95), target: makeCurve(() => 100),
+    perSeatPostEq: [{ seatId: "seat-1", responseData: makeCurve(() => 92) }],
+    maximumAfterEq: makeCurve(() => maximum), p19Db: 5, p20Db: 3,
+  });
+  const initial = buildFinalOptimisedBassResponse({ optimisationResult: { selectedCandidate: candidate } });
+  return { candidate, initial };
+}
+
+test("a terminal non-assessment carries no P19/P20 values to compare against the graph", () => {
+  const { candidate, initial } = metricFixture(100);
+  const authority = evaluateCanonicalBassAuthority({ canonicalResult: initial, requestedLevel: 3 });
+  assert.equal(authority.p19Evaluated, false);
+  assert.equal(authority.p20Evaluated, false);
+  const response = applyAuthorityToCanonicalResult(initial, { ...candidate, ...authority });
+  assert.equal(response.achievedP19VariationDb, null);
+  assert.equal(response.achievedP20VariationDb, null);
+  const d = checkMetricReceipt(response);
+  assert.equal(d.canonicalMetricAuthorityValid, true, d.rejectionReason);
+  assert.equal(d.canonicalMetricPublicationValid, true, [d.p19ValueParityReason, d.p20ValueParityReason].join(" / "));
+});
+
+test("a real 0 dB claim still has to match the response for each parameter", () => {
+  const { initial } = metricFixture(122);
+  assert.equal(checkMetricReceipt(initial).canonicalMetricPublicationValid, true);
+  for (const key of ["achievedP19VariationDb", "achievedP20VariationDb"]) {
+    const d = checkMetricReceipt({ ...initial, [key]: 0 });
+    assert.equal(d.canonicalMetricPublicationValid, false);
+    assert.match(d.publicationRejectionReason, /value-mismatch/);
+  }
+});
+
+test("numeric claims and unmarked gaps cannot borrow a non-assessment exemption", () => {
+  const { initial } = metricFixture(122);
+  for (const key of ["achievedP19VariationDb", "achievedP20VariationDb"]) {
+    assert.equal(checkMetricReceipt({ ...initial, [key]: null }).canonicalMetricPublicationValid, false);
+    assert.equal(checkMetricReceipt({ ...initial, [key]: 0, p19NotAssessableReason: "not-evaluated",
+      p20NotAssessableReason: "not-evaluated" }).canonicalMetricPublicationValid, false);
+  }
+});

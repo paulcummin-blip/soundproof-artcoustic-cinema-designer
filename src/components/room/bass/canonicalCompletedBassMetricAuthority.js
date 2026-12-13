@@ -548,6 +548,11 @@ export function buildCanonicalCompletedBassMetricAuthority({
 const P19_P20_PARITY_TOLERANCE_DB = 0.01;
 
 function computeP19ValueParity(finalResponse) {
+  // Null is not a 0 dB claim. Only a documented terminal non-assessment
+  // has no value to compare. Never exempt a numeric result, including 0.
+  if (finalResponse?.achievedP19VariationDb === null && finalResponse.p19NotAssessableReason) {
+    return { valid: true, reason: null };
+  }
   const curve = Array.isArray(finalResponse?.canonicalPostEqRsp) ? finalResponse.canonicalPostEqRsp : null;
   const target = Array.isArray(finalResponse?.canonicalTargetCurve) ? finalResponse.canonicalTargetCurve : null;
   const start = isFiniteNum(finalResponse?.assessmentStartHz) ? Number(finalResponse.assessmentStartHz) : null;
@@ -569,6 +574,11 @@ function computeP19ValueParity(finalResponse) {
 }
 
 function computeP20ValueParity(finalResponse) {
+  // Null is not a 0 dB claim. Only a documented terminal non-assessment
+  // has no value to compare. Never exempt a numeric result, including 0.
+  if (finalResponse?.achievedP20VariationDb === null && finalResponse.p20NotAssessableReason) {
+    return { valid: true, reason: null };
+  }
   const rsp = Array.isArray(finalResponse?.canonicalPostEqRsp) ? finalResponse.canonicalPostEqRsp : null;
   const seats = Array.isArray(finalResponse?.canonicalPostEqSeatResponses) ? finalResponse.canonicalPostEqSeatResponses : null;
   const start = isFiniteNum(finalResponse?.assessmentStartHz) ? Number(finalResponse.assessmentStartHz) : null;
