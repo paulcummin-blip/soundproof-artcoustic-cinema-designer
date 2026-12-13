@@ -47,9 +47,17 @@ export function useProjectVersions(projectId) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const mountedRef = useRef(true);
+  // The project whose versions have been resolved at least once, and the
+  // project the latest load request belongs to. "Loading" is reported only
+  // while nothing is resolved yet; a later reload or a failed reload never
+  // erases a version already known, so the identity cannot flip back to
+  // "Loading…" or lose its active pointer.
+  const settledProjectRef = useRef(null);
+  const latestProjectRef = useRef(null);
 
   // Load all versions for a project + resolve the active one
   const loadVersions = useCallback(async (pid) => {
+    latestProjectRef.current = pid || null;
     if (!pid) {
       setVersions([]);
       setActiveVersionId(null);
@@ -57,8 +65,12 @@ export function useProjectVersions(projectId) {
       return;
     }
 
-    setLoading(true);
+    const alreadyResolved = settledProjectRef.current === pid;
+    if (!alreadyResolved) setLoading(true);
     setError(null);
+
+    // A load for a project that is no longer the current one never writes.
+    const stale = () => !mountedRef.current || latestProjectRef.current !== pid;
 
     try {
       if (isSharedProject(pid)) {
@@ -69,10 +81,11 @@ export function useProjectVersions(projectId) {
         if (!version || version.id !== project.active_version_id || version.project_id !== pid) {
           throw new Error("The shared design version could not be loaded.");
         }
-        if (mountedRef.current) {
+        if (!stale()) {
           setVersions([version]);
           setCollisions([]);
           setActiveVersionId(version.id);
+          settledProjectRef.current = pid;
         }
         return;
       }
@@ -84,19 +97,13 @@ export function useProjectVersions(projectId) {
       const projects = await base44.entities.Project.filter({ id: pid });
       const project = projects?.[0];
       if (!project) {
-        setVersions([]);
-        setActiveVersionId(null);
-        setLoading(false);
-        return;
+        throw new Error("The project could not be found.");
       }
 
       // If still no active_version_id after migration, something went wrong
       if (!project.active_version_id) {
         console.warn("[useProjectVersions] No active_version_id after migration");
-        setVersions([]);
-        setActiveVersionId(null);
-        setLoading(false);
-        return;
+        throw new Error("The project has no active design version.");
       }
 
       // Load all versions for this project
@@ -105,7 +112,7 @@ export function useProjectVersions(projectId) {
         "version_number"
       );
 
-      if (!mountedRef.current) return;
+      if (stale()) return;
 
       // ONE canonical list: a duplicated version slot collapses to the record the
       // project's own active pointer names, or to the one carrying verified
@@ -119,21 +126,27 @@ export function useProjectVersions(projectId) {
       setVersions(canonical.versions);
       setCollisions(canonical.collisions);
       setActiveVersionId(project.active_version_id);
+      settledProjectRef.current = pid;
     } catch (err) {
       console.error("[useProjectVersions] Load failed:", err);
-      if (mountedRef.current) {
-        setError(err.message || "Failed to load versions");
-        setVersions([]);
-        setActiveVersionId(null);
-      }
+      // Versions already resolved for this project stay as they were; the
+      // failure is reported through `error` rather than by emptying the list.
+      if (!stale()) setError(err.message || "Failed to load versions");
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, []);
 
   // Load on mount / projectId change
   useEffect(() => {
     mountedRef.current = true;
+    // Another project's versions are never shown for this one.
+    if (settledProjectRef.current !== projectId) {
+      settledProjectRef.current = null;
+      setVersions((previous) => (previous.length ? [] : previous));
+      setCollisions((previous) => (previous.length ? [] : previous));
+      setActiveVersionId(null);
+    }
     loadVersions(projectId);
     return () => {
       mountedRef.current = false;

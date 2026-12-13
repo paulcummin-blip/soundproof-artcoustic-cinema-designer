@@ -21,6 +21,8 @@ import ActiveVersionCard from '@/components/versions/ActiveVersionCard';
 import VersionSwitcher from '@/components/versions/VersionSwitcher';
 import { formatLibraryDate } from '@/components/library/libraryFormat';
 import { isSameVersion } from '@/components/versions/versionSwitchSafety';
+import { resolveActiveVersionIdentity, VERSION_IDENTITY } from '@/components/versions/activeVersionIdentity';
+import { useLoadedVersionRecord } from '@/components/versions/useLoadedVersionRecord';
 
 export default function RoomDesignerVersionBar({
   projectId = null,
@@ -39,18 +41,34 @@ export default function RoomDesignerVersionBar({
   const activeVersion = versionApi?.activeVersion || null;
   const activeVersionId = versionApi?.activeVersionId || null;
   const versionsLoading = versionApi?.loading === true;
+  const versionList = versionApi?.versions;
+
+  // If the project's version list does not contain the loaded design's version,
+  // read that record through the shared single-flight read (the design loader
+  // made the same read), so the name never waits on a list that cannot supply it.
+  const listLacksLoaded = !!loadedVersionId && !versionsLoading
+    && !(Array.isArray(versionList) && versionList.some((v) => isSameVersion(v?.id, loadedVersionId)));
+  const fallback = useLoadedVersionRecord({ projectId, versionId: loadedVersionId, needed: listLacksLoaded });
+
+  // One derivation for the name, the Current badge and the loading state.
   // Name the design actually loaded, even if another reader has already
   // discovered a newer active pointer while its design is still loading.
-  const displayedVersion = loadedVersionId
-    ? versionApi?.versions?.find(v => v.id === loadedVersionId) || null
-    : activeVersion;
-
+  const identity = resolveActiveVersionIdentity({
+    loadedVersionId,
+    versions: versionList,
+    activeVersionId,
+    activeVersion,
+    listLoading: versionsLoading,
+    listError: versionApi?.error || null,
+    fallbackRecord: fallback.record,
+    fallbackPending: fallback.pending,
+  });
+  const displayedVersion = identity.record;
   // "Current" means the design being edited IS the project's active version.
   // When the project's active version has moved on since this design was
-  // loaded, the version being edited is a saved version, stated as such.
-  const isCurrent = loadedVersionId
-    ? isSameVersion(loadedVersionId, activeVersionId)
-    : true;
+  // loaded, the version being edited is a saved version, stated as such. While
+  // the project's pointer is unknown neither is claimed (null).
+  const isCurrent = identity.isCurrent;
 
   // A rename can be requested across a version load (a new design option) or
   // from the Projects page. Both ask for the name field directly.
@@ -109,11 +127,13 @@ export default function RoomDesignerVersionBar({
               versionName={displayedVersion?.version_name || null}
               updatedAt={formatLibraryDate(displayedVersion?.updated_date || displayedVersion?.created_date)}
               isCurrent={isCurrent}
-              loading={versionsLoading || !activeVersionId || (!!loadedVersionId && !displayedVersion)}
+              loading={identity.state === VERSION_IDENTITY.LOADING}
+              unavailable={identity.state === VERSION_IDENTITY.UNAVAILABLE}
+              onRetry={versionApi?.loadVersions || null}
               disabled={disabled}
               autoEdit={autoEdit}
               onAutoEditHandled={() => setAutoEdit(false)}
-              onRename={(name) => versionApi?.renameVersion?.(activeVersionId, name)}
+              onRename={(name) => versionApi?.renameVersion?.(displayedVersion?.id || activeVersionId, name)}
               autosaveStatus={autosaveStatus}
               compact
             />
