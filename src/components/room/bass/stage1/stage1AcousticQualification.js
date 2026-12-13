@@ -112,6 +112,15 @@ function unable(key, reason) {
   };
 }
 
+// EP-18: report all numerical co-limiters. This only identifies tied
+// evidence. It does not infer acoustic equivalence from a shared maximum
+// or change any sample, worst value, grade or threshold comparison.
+function limitingSeats(rows, field, worstDb) {
+  const worstSeatIds = rows.filter(row => Math.abs(row[field] - worstDb) <= 1e-9)
+    .map(row => row.seatId).sort();
+  return { worstSeatIds, worstSeatId: worstSeatIds.length === 1 ? worstSeatIds[0] : null };
+}
+
 function groupSummary(results) {
   if (!results.length) return null;
   const worst = results.reduce((w, r) => (r.variationDbRaw > w.variationDbRaw ? r : w), results[0]);
@@ -119,7 +128,7 @@ function groupSummary(results) {
     count: results.length,
     worstDb: worst.variationDbRaw,
     worstHz: worst.worstFrequencyHz,
-    worstSeatId: worst.seatId,
+    ...limitingSeats(results, "variationDbRaw", worst.variationDbRaw),
     worstLevel: worst.level,
   };
 }
@@ -138,7 +147,7 @@ function groupSummary(results) {
 function qualityGroup(rows) {
   if (!rows.length) return null;
   const worst = rows.reduce((w, r) => (r.deviationDb > w.deviationDb ? r : w), rows[0]);
-  return { count: rows.length, worstDb: worst.deviationDb, worstHz: worst.hz, worstSeatId: worst.seatId };
+  return { count: rows.length, worstDb: worst.deviationDb, worstHz: worst.hz, ...limitingSeats(rows, "deviationDb", worst.deviationDb) };
 }
 
 /** Per-seat deviation from the target plus the Primary/Secondary worst seat; null when any seat cannot be evaluated. */
@@ -290,7 +299,7 @@ export function qualifyStage1Response({ rspCurve, seatCurves, seatingPositions, 
       const beyond = shown <= PROVISIONAL_P20_LIMIT_DB ? "just above" : "beyond";
       failures.push({
         parameter: "P20", group, basis: "artcoustic-provisional",
-        valueDb: summary.worstDb, hz: summary.worstHz, seatId: summary.worstSeatId,
+        valueDb: summary.worstDb, hz: summary.worstHz, seatId: summary.worstSeatId, seatIds: summary.worstSeatIds,
         text: `${lead}: a ${group} seat differs from the RSP by ±${shown} dB at ${whole(summary.worstHz)} Hz, ${beyond} the Artcoustic provisional limit of ${PROVISIONAL_P20_LIMIT_DB} dB (not an RP22 criterion).`,
       });
     }

@@ -123,8 +123,9 @@ function sumTunedTransfers(perSourceTransfers, tuning) {
 /**
  * Compute SPL from complex values.
  */
+const PRESSURE_FLOOR = 1e-10;
 function complexToSpl(re, im) {
-  return 20 * Math.log10(Math.max(Math.hypot(re, im), 1e-10));
+  return 20 * Math.log10(Math.max(Math.hypot(re, im), PRESSURE_FLOOR));
 }
 
 /**
@@ -139,7 +140,12 @@ function scorePeakToPeak(freqsHz, re, im) {
       spls.push(complexToSpl(re[i], im[i]));
     }
   }
-  if (!spls.length) return Number.POSITIVE_INFINITY;
+  // EP-18: an entire band at the existing numerical floor has no usable
+  // signal. Its zero range is an artefact. Preserve isolated nulls and
+  // legitimate flat responses at any resolvable level.
+  if (!spls.length || !spls.some(db => db > 20 * Math.log10(PRESSURE_FLOOR))) {
+    return Number.POSITIVE_INFINITY;
+  }
   return Math.max(...spls) - Math.min(...spls);
 }
 
@@ -753,7 +759,7 @@ export function searchDelayPolarityTrim(perSourceRspTransfers, sources) {
       }
       const { freqsHz: af, re: ar, im: ai } = sumTunedTransfers(perSourceRspTransfers, altTuning);
       const altScore = scorePeakToPeak(af, ar, ai);
-      if (altScore <= combinedScore * SECOND_FINALIST_SCORE_MARGIN) {
+      if (Number.isFinite(altScore) && altScore <= combinedScore * SECOND_FINALIST_SCORE_MARGIN) {
         finalists.push({
           tuning: altTuning,
           score: altScore,
