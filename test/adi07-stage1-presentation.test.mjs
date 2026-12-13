@@ -188,8 +188,9 @@ test("a single primary-recommended arrangement is acknowledged in one sentence",
   assert.equal(text, "ADI recommends 2 subwoofers, which perform well at the RSP and primary seating. Secondary seating could be improved.");
 });
 
-test("room-specific guidance appears once, inside the detailed analysis, not beside the table", () => {
+test("room-specific guidance appears once, inside the detailed analysis (Engineering Mode), not beside the table", () => {
   const options = primaryOnly();
+  setEngineeringMode(true);
   const view = Renderer.create(React.createElement(Cards, {
     status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
     seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }, { id: "b", x: 2, y: 4.5, priority: "secondary" }],
@@ -201,6 +202,7 @@ test("room-specific guidance appears once, inside the detailed analysis, not bes
   assert.equal(details.findAll((n) => n.props?.["data-stage1-room-guidance"]).length, 1, "and it is inside the detailed analysis");
   assert.equal(view.root.findAll((n) => n.props?.["data-stage1-secondary-guidance"]).length, 0, "no second guidance paragraph");
   view.unmount();
+  setEngineeringMode(false);
 });
 
 test("the idle header states no instruction; only a state that needs saying is stated", () => {
@@ -229,6 +231,7 @@ test("none qualify: best available stated without implying success; one short ad
   assert.match(text, /best available acoustic result is 1 subwoofer/);
   assert.match(text, /limited by primary seating consistency and secondary seating consistency\./);
   assert.doesNotMatch(text, /±\d|\bHz\b|exceeds/, "figures stay in the table and the detailed analysis");
+  setEngineeringMode(true);
   const view = Renderer.create(React.createElement(Cards, {
     status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
     seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
@@ -242,6 +245,7 @@ test("none qualify: best available stated without implying success; one short ad
   const details = view.root.findAll((n) => n.type === "details")[0];
   assert.equal(details.findAll((n) => n.props?.["data-stage1-room-notes"]).length, 1);
   view.unmount();
+  setEngineeringMode(false);
 });
 
 test("detailed analysis is a collapsed-by-default section that keeps every existing evidence block", () => {
@@ -255,7 +259,7 @@ test("detailed analysis is a collapsed-by-default section that keeps every exist
   assert.equal(details.filter((d) => d.props["data-stage1-detailed-analysis"]).length, 1, "one detailed analysis");
   assert.ok(details.every((d) => d.props.open === undefined), "the analysis and its on-demand sections are collapsed by default");
   const json = JSON.stringify(details[0].children.map(String)) + JSON.stringify(view.toJSON());
-  for (const marker of ["data-stage1-suitability", "data-stage1-screening-context", "data-stage1-graph-legend", "data-stage1-criteria", "Deepest RSP depression", "Primary seat-to-seat variation", "data-stage1-methodology"]) {
+  for (const marker of ["data-stage1-suitability", "data-stage1-screening-context", "Deepest RSP depression", "Primary seat-to-seat variation", "data-stage1-methodology"]) {
     assert.ok(json.includes(marker), `${marker} retained in the detailed analysis`);
   }
   // The exact qualification rows are Engineering Mode evidence inside the one shared detailed analysis.
@@ -271,6 +275,48 @@ test("detailed analysis is a collapsed-by-default section that keeps every exist
   const inDetails = engineering.root.findAll((n) => n.type === "details")[0].findAll((n) => n.props?.["data-stage1-qualification-rows"]).length;
   assert.equal(inDetails, 3, "exact qualification rows retained in Engineering Mode");
   assert.ok(JSON.stringify(engineering.toJSON()).includes("Not met:"), "exact qualification statement retained in Engineering Mode");
+  for (const marker of ["data-stage1-graph-legend", "data-stage1-criteria"]) {
+    assert.ok(JSON.stringify(engineering.toJSON()).includes(marker), `${marker} retained in Engineering Mode`);
+  }
   engineering.unmount();
   setEngineeringMode(false);
+});
+
+// ---- Final presentation checkpoint: absolute colour, no "outside the target range", concise advice ----
+import { toneForFigure, TONE_TEXT } from "@/components/room/bass/bda/stage1ToneStyle";
+import { conciseAssessmentLines } from "@/components/room/bass/bda/stage1AssessmentSummary";
+
+const cardsFor = (options) => Renderer.create(React.createElement(Cards, {
+  status: "complete", options, roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+  seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
+}));
+
+test("colour follows absolute performance, never comparative ranking", () => {
+  assert.equal(toneForFigure("pass", "rsp", 2.1), "excellent");
+  assert.equal(toneForFigure("pass", "rsp", 6.4), "acceptable");
+  assert.equal(toneForFigure("fail", "rsp", 9.9), "outside");
+  assert.equal(toneForFigure("pass", "primary", 7.0), "acceptable");
+  assert.equal(TONE_TEXT.excellent, "text-[#3F6B52]");
+  assert.equal(TONE_TEXT.acceptable, "text-[#1B1A1A]");
+  assert.equal(TONE_TEXT.outside, "text-[#9C4A42]");
+});
+
+test("no 'outside the target range' wording and no amber on the comparison surfaces", () => {
+  const view = cardsFor(noneQualify());
+  const json = JSON.stringify(view.toJSON());
+  assert.doesNotMatch(json, /outside the target range/i);
+  assert.doesNotMatch(json, /amber/i);
+  view.unmount();
+});
+
+test("design advice is one or two concise sentences; the advanced optimisation advisory stays only where justified", () => {
+  const lines = buildAssessmentSummary(noneQualify(), []);
+  assert.ok(conciseAssessmentLines(lines, false).length <= 2);
+  assert.equal(conciseAssessmentLines(lines, true).length, 1, "the advisory carries the second sentence");
+  const none = cardsFor(noneQualify());
+  assert.equal(none.root.findAll((n) => n.props?.["data-stage1-challenging-advisory"]).length, 1);
+  none.unmount();
+  const some = cardsFor(someQualify());
+  assert.equal(some.root.findAll((n) => n.props?.["data-stage1-challenging-advisory"]).length, 0, "no advisory when an arrangement qualifies");
+  some.unmount();
 });
