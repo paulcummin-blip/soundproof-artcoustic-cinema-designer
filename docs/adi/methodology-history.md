@@ -4,6 +4,16 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-010 · Automatic absorption advice
+
+- **Accepted:** 2026-12-13 (advice `adi-absorption-1`; advisory only, nothing is saved, no engine or cache version changes)
+- **Lessons:** ADI-L016 (principle EP-13)
+- **Change:** After the bass assessment completes, ADI runs a bounded, staged search for additional low-frequency absorption using the existing room-transfer simulation and the Stage 1 screening measures. Levels 0.20 to 0.50 in 0.10 steps above the current coefficient are tried: front wall, then rear wall, then (only while a broad Primary cancellation of at least 8 dB remains) side walls as a pair, ceiling and floor. A step is kept when it improves Primary response quality, broad Primary cancellation depth or Primary seating consistency by at least 2 dB without worsening any of them by 1 dB or more (the existing Stage 1 thresholds). Equivalent levels (within 0.25 dB) prefer the lower one. The advice is one sentence under the Absorption Coefficients panel; nothing is shown otherwise. It runs in a worker after a short settle and is cached for the session by the exact design identity, so it refreshes when the room, seating, subwoofers, tuning or absorption change and is never repeated for an unchanged design.
+- **Rationale:** Absorption is a practical, physically credible acoustic lever that the dealer can act on, and ADI should consider it with the other levers without a new control, stage or methodology.
+- **Evidence:** `experiments/absorption-advice/benchmark.mjs`; results in `docs/adi/absorption-advice-validation.md`. Five frozen benchmark rooms: five simulations each (baseline plus two levels on each of front and rear), 0.2 to 3.5 s in a single thread. Advice for one room only; no advice where nothing was worthwhile.
+- **Regression:** `test/adi-absorption-advice.test.mjs`
+- **Not changed:** the acoustic engine and its absorption model, scoring and ranking, qualification criteria, RP22 grading and fingerprints, the room's absorption coefficients and saved design, Stage 1 and Stage 2, the three-section Subwoofer Design workflow. The thresholds are the existing provisional Artcoustic preferences, not RP22 requirements.
+
 ## M-009 · Adaptive placement search: effort follows acoustic difficulty
 
 - **Accepted:** 2026-12-12 (algorithm `stage1-placement-v11-adaptive-search`, adaptive search `adaptive-1`; placement caches written under v10 are not restored for a new search, applied designs, saved ADI plans, published engineering and reports are unaffected)

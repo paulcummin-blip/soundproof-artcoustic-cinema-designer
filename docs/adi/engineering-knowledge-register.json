@@ -234,6 +234,22 @@
       "methodology": ["M-009"],
       "regression": ["test/stage1-adaptive-search.test.mjs", "test/stage1-search-progress.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L016",
+      "title": "Absorption is an automatic ADI lever, advised and never silently applied",
+      "status": "accepted_correction",
+      "category": "optimisation",
+      "lesson": "After the bass assessment completes, ADI automatically asks whether additional low-frequency absorption on a room surface would worthwhile improve the bass the Primary listeners hear. It reuses the existing product-independent room-transfer simulation and the Stage 1 screening measures (Primary response quality, broad Primary cancellations, Primary seating consistency), with the existing practical thresholds: a gain of 2 dB earns advice and a 1 dB Primary deterioration vetoes it. The search is bounded and staged: front wall, then rear wall, then side walls (as a pair), ceiling and floor only while a broad Primary cancellation of at least the Stage 1 broad-depression depth remains. Only grid levels 0.20 to 0.50 in 0.10 steps above the current coefficient are tried, so the advice is always for additional absorption. The result is a hypothetical, advisory sentence shown beneath the Absorption Coefficients panel; where nothing is worthwhile nothing is shown. The room's coefficients, the saved design, every fingerprint and every formal RP22 rating are unchanged, and an RSP-only gain never earns advice. Absorption advice is not an RP22 requirement and is not a claim of an RP22 improvement. Known limits: absorption changes modal damping through the existing engine's per-axis Q model and is evaluated with the preview physics (image-source reflections off), at the Stage 1 discovery resolution; it is advice about relative improvement, not a predicted treatment specification, area or product.",
+      "evidence": [
+        { "type": "experiment", "ref": "experiments/absorption-advice/benchmark.mjs" },
+        { "type": "doc", "ref": "docs/adi/absorption-advice-validation.md" },
+        { "type": "doc", "ref": "src/components/room/bass/absorption/absorptionAdvice.js" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-010"],
+      "regression": ["test/adi-absorption-advice.test.mjs"],
+      "outstanding": null
     }
   ]
 }

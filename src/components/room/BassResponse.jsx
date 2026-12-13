@@ -53,6 +53,7 @@ import ParameterFocusBar from "@/components/room/bass/storyteller/ParameterFocus
 import StorytellerExplanation from "@/components/room/bass/storyteller/StorytellerExplanation";
 import { BASS_LIFECYCLE_STATE } from "@/components/room/bass/bassCalculationLifecycle";
 import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
+import AbsorptionAdvice from "@/components/room/bass/absorption/AbsorptionAdvice";
 
 const IS_DEVELOPMENT_MODE = false;
 
@@ -1476,6 +1477,10 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
           </div>
         </div>
       </CollapsiblePanel>
+      {/* ADI absorption advice: outside the collapsible panel so it stays visible
+          whether the panel is open or closed. Advisory only; renders nothing
+          unless a worthwhile improvement was found. */}
+      <AbsorptionAdvice />
 
       {/* Automatic Subwoofer Time Alignment — visible whenever Expert View is
           enabled. The switch is the single version-scoped authority
