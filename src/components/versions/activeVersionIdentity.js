@@ -16,7 +16,7 @@
 // Display only. It reads no entity and changes no version authority.
 // ---------------------------------------------------------------------------
 
-import { isSameVersion } from "./versionSwitchSafety";
+import { isSameVersion } from "./versionSwitchSafety.js";
 
 export const VERSION_IDENTITY = Object.freeze({
   RESOLVED: "resolved",

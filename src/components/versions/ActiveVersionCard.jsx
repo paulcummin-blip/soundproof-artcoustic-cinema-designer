@@ -69,6 +69,8 @@ export default function ActiveVersionCard({
   updatedAt = null,
   isCurrent = true,
   loading = false,
+  unavailable = false,
+  onRetry = null,
   disabled = false,
   autoEdit = false,
   onAutoEditHandled = null,
@@ -81,7 +83,9 @@ export default function ActiveVersionCard({
   const inputRef = useRef(null);
 
   const name = typeof versionName === 'string' ? versionName.trim() : '';
-  const badge = versionStatusBadge(isCurrent);
+  // isCurrent === null: the project's active pointer is not known, so neither
+  // "Current" nor "Viewing saved version" is stated.
+  const badge = isCurrent === null ? null : versionStatusBadge(isCurrent);
 
   // A rename requested elsewhere (a new design option, or the Projects page)
   // opens this field directly, selected, so the designer can type a name.
@@ -106,6 +110,7 @@ export default function ActiveVersionCard({
   };
 
   const startEditing = () => {
+    if (unavailable) { onRetry?.(); return; }
     if (disabled || loading || !name) return;
     setValue(name);
     setEditing(true);
@@ -121,7 +126,7 @@ export default function ActiveVersionCard({
       style={{
         background: '#FFFFFF',
         border: `1px solid ${BRAND.border}`,
-        borderLeft: `4px solid ${isCurrent ? BRAND.green : BRAND.accent}`,
+        borderLeft: `4px solid ${isCurrent === false ? BRAND.accent : BRAND.green}`,
         boxShadow: compact ? 'none' : '0 1px 2px rgba(27, 26, 26, 0.06)',
       }}
     >
@@ -171,9 +176,9 @@ export default function ActiveVersionCard({
           <button
             type="button"
             onClick={startEditing}
-            disabled={disabled || loading}
+            disabled={loading || (!unavailable && disabled)}
             className={`${compact ? '' : 'mt-0.5'} flex items-center gap-2 text-left disabled:cursor-default`}
-            title={loading ? 'Loading version…' : 'Click to rename this version'}
+            title={loading ? 'Loading version…' : unavailable ? 'The version name could not be read. Click to try again.' : 'Click to rename this version'}
           >
             <span
               style={{
@@ -184,27 +189,29 @@ export default function ActiveVersionCard({
                 fontFamily: 'Didact Gothic, sans-serif',
               }}
             >
-              {loading ? 'Loading…' : (name || 'Untitled version')}
+              {loading ? 'Loading…' : unavailable ? 'Version unavailable' : (name || 'Untitled version')}
             </span>
-            {!loading && name && <Edit2 className={compact ? 'w-3 h-3 opacity-40' : 'w-3.5 h-3.5 opacity-40'} />}
+            {!loading && !unavailable && name && <Edit2 className={compact ? 'w-3 h-3 opacity-40' : 'w-3.5 h-3.5 opacity-40'} />}
           </button>
         )}
 
         <div className={`${compact ? 'mt-0.5' : 'mt-1.5'} flex flex-wrap items-center gap-2`}>
-          <span
-            className="rounded-full px-2 py-0.5"
-            style={{
-              background: badge.background,
-              color: badge.color,
-              border: `1px solid ${badge.border}`,
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-            }}
-          >
-            {badge.label}
-          </span>
+          {badge && (
+            <span
+              className="rounded-full px-2 py-0.5"
+              style={{
+                background: badge.background,
+                color: badge.color,
+                border: `1px solid ${badge.border}`,
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+              }}
+            >
+              {badge.label}
+            </span>
+          )}
           <SaveStatusIndicator status={autosaveStatus} />
           {!compact && updatedAt && (
             <span style={{ fontSize: 11, color: BRAND.subtext }}>
