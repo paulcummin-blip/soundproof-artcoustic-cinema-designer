@@ -39,10 +39,13 @@ function depthSide(a, b, materialDb) {
   const A = a?.depthDb ?? 0;
   const B = b?.depthDb ?? 0;
   const deltaDb = A - B;
-  const hz = (B > A ? b : a)?.hz ?? null;
-  if (deltaDb >= materialDb) return { state: "stronger", deltaDb, hz };
-  if (deltaDb <= -materialDb) return { state: "weaker", deltaDb, hz };
-  return { state: "comparable", deltaDb, hz };
+  const deeper = B > A ? b : a;
+  const hz = deeper?.hz ?? null;
+  // How broad the deeper depression is, in octaves (where it is at least half its depth).
+  const widthOct = deeper && deeper.startHz > 0 && deeper.endHz >= deeper.startHz ? Math.log2(deeper.endHz / deeper.startHz) : null;
+  if (deltaDb >= materialDb) return { state: "stronger", deltaDb, hz, widthOct };
+  if (deltaDb <= -materialDb) return { state: "weaker", deltaDb, hz, widthOct };
+  return { state: "comparable", deltaDb, hz, widthOct };
 }
 
 /** The deepest depression among a priority group's seats in one region. */
@@ -96,6 +99,73 @@ export function comparePracticalEvidence(preferred, candidate, materialDb) {
     consistency: consistencySide(preferred, candidate, materialDb),
     seats,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Weighing a practical concern against the benefits it accompanies (adi-practical-3).
+//
+// A material difference identifies a meaningful acoustic difference; it is not a veto.
+// A concern holds an improvement back only when it is DEFENSIBLY more significant than
+// every benefit it competes with. One feature is more significant than another only when
+// it is, on every dimension that matters, at least as significant, and larger:
+//   * seat priority   Primary seating, then the seating as a whole, then Secondary seating;
+//   * region          the low-frequency foundation (which placement alone determines),
+//                     then the upper bass (where phase, delay and crossover are levers);
+//   * magnitude       the larger dB difference;
+//   * bandwidth       a depression at least as broad (an octave-width comparison; a
+//                     broadband measure is not narrower than anything).
+// No multiplier, weighted score or extra threshold: it is a partial order. Where benefits
+// and concerns conflict and neither is defensibly more significant, nothing is vetoed and
+// the existing recommendation stands.
+// ---------------------------------------------------------------------------
+const SEAT_RANK = { primary: 0, shared: 1, secondary: 2 };
+const REGION_RANK = { foundation: 0, upperBass: 1 };
+
+/** The significance of one practical benefit or concern. */
+export function standing(seat, region, magnitudeDb, widthOct = null) {
+  return { seat: SEAT_RANK[seat], region: REGION_RANK[region], magnitudeDb, widthOct };
+}
+
+/** Is `a` defensibly more significant than `b`? */
+export function moreSignificant(a, b) {
+  return a.seat <= b.seat && a.region <= b.region && a.magnitudeDb > b.magnitudeDb
+    && (a.widthOct == null || b.widthOct == null || a.widthOct >= b.widthOct);
+}
+
+/**
+ * Every practical difference as a benefit or a concern with its standing, in hierarchy order.
+ * @returns {Array<{ id, side, kind: "benefit"|"concern", region, hz, deltaDb, standing }>}
+ */
+export function practicalStandings(c) {
+  if (!c) return [];
+  const rows = [
+    ["foundation", "foundation", c.foundation, "shared", "foundation"],
+    ["primarySeatFoundation", "primary.foundation", c.seats.primary.foundation, "primary", "foundation"],
+    ["upperBass", "upperBass", c.upperBass, "shared", "upperBass"],
+    ["primarySeatUpperBass", "primary.upperBass", c.seats.primary.upperBass, "primary", "upperBass"],
+    ["consistency", "consistency", c.consistency, "shared", "foundation"],
+    ["secondarySeatUpperBass", "secondary.upperBass", c.seats.secondary.upperBass, "secondary", "upperBass"],
+    ["secondarySeatFoundation", "secondary.foundation", c.seats.secondary.foundation, "secondary", "foundation"],
+  ];
+  return rows.filter(([, , side]) => side.state === "stronger" || side.state === "weaker").map(([side, id, d, seat, region]) => ({
+    side, id, kind: d.state === "stronger" ? "benefit" : "concern", region, hz: d.hz ?? null,
+    deltaDb: Math.abs(d.deltaDb), standing: standing(seat, region, Math.abs(d.deltaDb), d.widthOct ?? null),
+  }));
+}
+
+/**
+ * Does a concern hold an improvement back? Only when it is defensibly more significant than
+ * EVERY benefit (the improvement itself included). Each concern is also classed: "outweighed"
+ * when some benefit is defensibly more significant than it, otherwise "unresolved".
+ * @returns {{ veto: object|null, concerns: Array<object> }}
+ */
+export function weighConflict(concerns, benefits) {
+  const classed = concerns.map((x) => ({
+    ...x,
+    resolution: benefits.some((b) => moreSignificant(b.standing, x.standing)) ? "outweighed" : "unresolved",
+    decisive: benefits.length === 0 || benefits.every((b) => moreSignificant(x.standing, b.standing)),
+  }));
+  return { veto: classed.find((x) => x.decisive) || null, concerns: classed };
 }
 
 const REGION_LABEL = { foundation: "low-frequency foundation", upperBass: "upper-bass response" };

@@ -45,6 +45,33 @@ const concernClause = (c) => (c?.hz
     : `, although a deeper upper-bass depression near ${Math.round(c.hz)} Hz remains to be reviewed during commissioning`)
   : "");
 
+// Practical observations about an arrangement in a lower presentation state
+// (stage1PracticalAdvice): what it does better and what it still shows, stated plainly.
+const NOTE_BENEFIT = {
+  foundation: "a materially stronger low-frequency foundation across the seating",
+  "primary.foundation": "a materially stronger low-frequency foundation at the Primary seating",
+  "secondary.foundation": "a materially stronger low-frequency foundation at the Secondary seating",
+  consistency: "materially more consistent low-frequency bass from seat to seat",
+  upperBass: "a noticeably smoother upper-bass response across the seating",
+  "primary.upperBass": "a noticeably smoother upper-bass response at the Primary seating",
+  "secondary.upperBass": "a noticeably smoother upper-bass response at the Secondary seating",
+};
+
+/** @returns {{ gives: string, but: string }} the clauses of one practical note; `but` is "" when there is no concern */
+export function practicalNoteClauses(note) {
+  const gives = NOTE_BENEFIT[note?.benefit?.id] || "";
+  const c = note?.concern;
+  let but = "";
+  if (c) {
+    if (c.id === "consistency") but = "less consistent low-frequency bass from seat to seat";
+    else {
+      const what = c.region === "foundation" ? "low-frequency depression" : "upper-bass cancellation";
+      but = `a deeper ${what}${c.hz ? ` near ${Math.round(c.hz)} Hz` : ""} ${c.seatCount > 0 || c.id.startsWith("cancellation.") ? "affects some seats" : "remains across the seating"}`;
+    }
+  }
+  return { gives, but };
+}
+
 const IMPROVES = {
   primaryResponse: "the Primary seating's match to the target",
   primary: "Primary seating consistency",
@@ -105,6 +132,12 @@ export function preferenceDetailLines(pref) {
       continue;
     }
     lines.push(`The ${arrangement(e.to)} arrangement improves ${e.metric} by ${db(e.improvementDb)} dB over the ${arrangement(e.from)} arrangement, a meaningful improvement.`);
+    (e.conflicts || []).forEach((x) => {
+      const what = WEAKER_DETAIL[x.side] || `${x.side.startsWith("secondary") ? "Secondary" : "Primary"} seat depression`;
+      lines.push(x.resolution === "outweighed"
+        ? `Practical weighing: the ${what}${x.hz ? ` near ${Math.round(x.hz)} Hz` : ""} is ${db(x.deltaDb)} dB deeper, but a larger and at least as broad benefit at equal or higher seat priority outweighs it, so it does not hold the improvement back.`
+        : `Practical weighing: the ${what}${x.hz ? ` near ${Math.round(x.hz)} Hz` : ""} is ${db(x.deltaDb)} dB deeper; no practical benefit or concern is defensibly more significant than the other, so the measured improvement is retained and the concern stated.`);
+    });
   }
   for (const n of pref.notEarned) {
     const over = `over the ${arrangement(pref.preferredQuantity)} arrangement`;

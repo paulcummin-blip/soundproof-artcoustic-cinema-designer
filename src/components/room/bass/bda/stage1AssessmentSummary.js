@@ -14,7 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { buildComparisonModel } from "./stage1ComparisonModel";
-import { preferenceLines, subs, subsList } from "./stage1PreferenceExplanation";
+import { practicalNoteClauses, preferenceLines, subs, subsList } from "./stage1PreferenceExplanation";
 
 const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const list = (items) => (items.length <= 1
@@ -88,8 +88,15 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
     lines.push(`${cap(subsList(quantities))} ${plural(quantities) ? "perform" : "performs"} well at the RSP and primary seating; secondary seating could be improved.`);
   }
   if (top !== "optimise") {
+    const notes = cols.map((c) => c.rec?.practicalNotes).find(Boolean) || [];
     for (const c of optimise) {
       const why = limitation(c, model.metrics);
+      // A meaningful practical finding about this arrangement is stated with its limitation.
+      const { gives, but } = practicalNoteClauses(notes.find((n) => n.quantity === c.quantity));
+      if (gives) {
+        lines.push(`${cap(subs(c.quantity))} ${c.quantity === 1 ? "gives" : "give"} ${gives}${but ? `, but ${but}` : ""}${why ? `; ${why} could be improved` : ""}.`);
+        continue;
+      }
       lines.push(top === "qualifies"
         ? `${cap(subs(c.quantity))} could be improved${why ? ` in ${why}` : ""}.`
         : `${cap(subs(c.quantity))} could be improved at the RSP or primary seating${why ? `: ${why}` : ""}.`);

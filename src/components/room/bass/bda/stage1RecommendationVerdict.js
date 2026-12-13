@@ -19,6 +19,7 @@ import {
 } from "../stage1/stage1AcousticQualification";
 import { rankAcousticEvidence } from "./stage1AcousticRanking";
 import { resolveSimplerLayoutPreference } from "./stage1SimplerLayoutPreference";
+import { resolvePracticalNotes } from "./stage1PracticalAdvice";
 
 const LEGACY_REASON = "This saved discovery has no acoustic qualification evidence. Re-run the layout search.";
 
@@ -109,7 +110,10 @@ export function markAcousticRanking(options) {
   // The practical preference for the simpler layout is stated beside the tiers,
   // never instead of them: no tier, rank or verdict above is changed by it.
   const simplerLayout = resolveSimplerLayoutPreference(options);
-  list.forEach((o) => { o.recommendation = { ...o.recommendation, simplerLayout }; });
+  // Practical observations about arrangements in a lower state are recorded the same way:
+  // advice only, never a state, tier or preference.
+  const practicalNotes = resolvePracticalNotes(options, simplerLayout);
+  list.forEach((o) => { o.recommendation = { ...o.recommendation, simplerLayout, practicalNotes }; });
   return options;
 }
 

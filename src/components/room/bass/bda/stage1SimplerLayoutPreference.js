@@ -55,14 +55,18 @@
 // ---------------------------------------------------------------------------
 
 import { presentationStateOf } from "./stage1PresentationState";
-import { comparePracticalEvidence, practicalDigest } from "./stage1PracticalJudgement";
+import { comparePracticalEvidence, practicalDigest, practicalStandings, standing, weighConflict } from "./stage1PracticalJudgement";
 
-// adi-simpler-layout-5 reads practical placement judgement adi-practical-2 beside the
+// adi-simpler-layout-6 reads practical placement judgement adi-practical-2 beside the
 // measures below, as a non-compensatory hierarchy (stage1PracticalJudgement): the
 // shared foundation and upper bass, the low-frequency seat-to-seat consistency and
-// the seat-dependent problems of every occupied seat. An arrangement without
-// practical evidence is compared exactly as in version 3.
-export const SIMPLER_LAYOUT_PREFERENCE_VERSION = "adi-simpler-layout-5";
+// the seat-dependent problems of every occupied seat. A practical concern holds a
+// measured improvement back only when it is defensibly more significant than every
+// benefit it competes with (seat priority, region, magnitude and bandwidth); where
+// benefits and concerns conflict without a defensible preference, the measured
+// improvement stands and the concern is stated. An arrangement without practical
+// evidence is compared exactly as in version 3.
+export const SIMPLER_LAYOUT_PREFERENCE_VERSION = "adi-simpler-layout-6";
 export const MEANINGFUL_IMPROVEMENT_DB = 2;
 export const PRIMARY_DETERIORATION_LIMIT_DB = 1;
 
@@ -74,6 +78,8 @@ const EARNING_METRICS = [
   { id: "secondary", short: "secondary seating consistency" },
 ];
 const PRIMARY_METRICS = ["primaryResponse", "primary"];
+// The practical sides that may hold a measured improvement back (see judge).
+const HOLDS_BACK = new Set(["foundation", "upperBass", "primarySeatFoundation", "primarySeatUpperBass", "consistency"]);
 
 const STATE_ORDER = { recommended: 0, primary: 1, optimise: 2 };
 const finite = (v) => Number.isFinite(v);
@@ -116,27 +122,27 @@ function judge(preferred, candidate) {
   // an improvement elsewhere (non-compensatory).
   const practical = comparePracticalEvidence(preferred.practical, candidate.practical, MEANINGFUL_IMPROVEMENT_DB);
   const primaryHarmed = primaryChangeDb !== null && primaryChangeDb <= -PRIMARY_DETERIORATION_LIMIT_DB;
-  // Sides in hierarchy order. Shared problems, the seat-to-seat consistency and the Primary
-  // seats' own problems can hold an improvement back; a Secondary seat's problem is stated
-  // as a concern and never dismissed, because Secondary consistency is already an earning measure.
-  const holdingBack = practical ? [
-    ["foundation", practical.foundation],
-    ["upperBass", practical.upperBass],
-    ["primarySeatFoundation", practical.seats.primary.foundation],
-    ["primarySeatUpperBass", practical.seats.primary.upperBass],
-    ["consistency", practical.consistency],
-  ] : [];
-  const weakerEntry = holdingBack.find(([, side]) => side.state === "weaker");
-  const weaker = weakerEntry ? { side: weakerEntry[0], ...weakerEntry[1] } : null;
-  const concernEntry = practical ? [
-    ["upperBass", practical.upperBass],
-    ["upperBass", practical.seats.primary.upperBass],
-    ["upperBass", practical.seats.secondary.upperBass],
-    ["foundation", practical.seats.secondary.foundation],
-  ].find(([, side]) => side.state === "weaker" && side.hz !== null) : null;
-  const concern = concernEntry ? { region: concernEntry[0], hz: concernEntry[1].hz } : null;
-
+  const standings = practicalStandings(practical);
   const meaningful = eligible.filter((m) => m.db >= MEANINGFUL_IMPROVEMENT_DB);
+  // The benefits the candidate brings: its measured improvements and its practical strengths.
+  const benefits = [
+    ...meaningful.map((m) => ({ id: m.metricId, standing: standing(m.metricId === "secondary" ? "secondary" : "primary", "foundation", m.db) })),
+    ...standings.filter((x) => x.kind === "benefit"),
+  ];
+  // Shared problems, the seat-to-seat consistency and the Primary seats' own problems can hold an
+  // improvement back, but only when one is defensibly more significant than EVERY benefit it
+  // competes with (weighConflict); otherwise the measured improvement stands and the concern is
+  // stated. A Secondary seat's problem is stated as a concern and never dismissed, because
+  // Secondary consistency is already an earning measure.
+  const allConcerns = standings.filter((x) => x.kind === "concern");
+  const holdingConcerns = allConcerns.filter((x) => HOLDS_BACK.has(x.side));
+  const weighed = weighConflict(holdingConcerns, benefits);
+  const weaker = weighed.veto ? { side: weighed.veto.side, deltaDb: -weighed.veto.deltaDb, hz: weighed.veto.hz } : null;
+  const lead = allConcerns.find((x) => x.hz !== null);
+  const concern = lead ? { region: lead.region, hz: lead.hz } : null;
+  const conflicts = weighConflict(allConcerns, benefits).concerns
+    .map((x) => ({ side: x.side, deltaDb: x.deltaDb, hz: x.hz, resolution: x.resolution }));
+
   const win = meaningful.find((m) => !harms(m.metricId));
   if (win && weaker) {
     return {
@@ -148,7 +154,12 @@ function judge(preferred, candidate) {
     };
   }
   if (win) {
-    return { earned: { from: preferred.quantity, to: candidate.quantity, metricId: win.metricId, metric: win.short, improvementDb: win.db } };
+    return {
+      earned: {
+        from: preferred.quantity, to: candidate.quantity, metricId: win.metricId, metric: win.short, improvementDb: win.db,
+        concern, conflicts: conflicts.length ? conflicts : undefined,
+      },
+    };
   }
   const practicalGain = practical ? (
     practical.foundation.state === "stronger"
@@ -159,7 +170,9 @@ function judge(preferred, candidate) {
           ? { metricId: "consistency", metric: "the seat-to-seat consistency below 80 Hz", ...practical.consistency, concern }
           : null) : null;
   // A practical gain never stands against a practical weakness elsewhere in the hierarchy.
-  const practicalWin = practicalGain && !primaryHarmed && !weaker ? practicalGain : null;
+  // Any such weakness stops a practical-only gain: with nothing measured to set against it, the
+  // existing recommendation stands.
+  const practicalWin = practicalGain && !primaryHarmed && !holdingConcerns.length ? practicalGain : null;
   if (practicalWin) {
     return {
       earned: {
