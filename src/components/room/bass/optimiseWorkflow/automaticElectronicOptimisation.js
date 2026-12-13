@@ -132,6 +132,14 @@ export const completeAutomaticElectronicRun = (p, v, key) => settle(p, v, key, "
 /** The run did not complete (unmount before start, interruption, error): it may be claimed again. */
 export const releaseAutomaticElectronicRun = (p, v, key) => settle(p, v, key, "released");
 
+/**
+ * The run completed its analysis but its result cannot be saved because editing
+ * authority is unavailable. The completed evidence is retained and the run is
+ * never repeated by itself (a repeat would only attempt the same refused save).
+ * It is neither a failure nor a designer cancellation.
+ */
+export const holdAutomaticElectronicRunForEditing = (p, v, key) => settle(p, v, key, "awaiting_editing");
+
 /** The designer cancelled: any in-flight automatic run for this version is never repeated. */
 export function declineAutomaticElectronicRuns(projectId, versionId) {
   const m = runs.get(scopeOf(projectId, versionId));
@@ -154,9 +162,12 @@ export function resetAutomaticElectronicSession() {
 export function decideAutomaticElectronicRun({
   projectId, versionId, shared, readOnly, bassActionDisabled, hasCanonicalInstances,
   workflowBusy, recoveryBusy, v2Busy, heavyActionRunning, stage2Updating,
-  userQuiet, isDragging, electronicMissing = false,
+  userQuiet, isDragging, electronicMissing = false, editingAvailable = true,
 } = {}) {
   if (readOnly || bassActionDisabled || !hasCanonicalInstances) return { run: false, reason: "not_permitted", key: null };
+  // Without editing authority the result could not be saved: do not start a run
+  // whose save would be refused. It starts by itself once authority is held.
+  if (!editingAvailable) return { run: false, reason: "editing_unavailable", key: null };
   if (workflowBusy || recoveryBusy || v2Busy || shared?.calculationInProgress === true) return { run: false, reason: "busy", key: null };
   if (heavyActionRunning || stage2Updating) return { run: false, reason: "higher_priority_work", key: null };
   if (isDragging || !userQuiet) return { run: false, reason: "user_interacting", key: null };

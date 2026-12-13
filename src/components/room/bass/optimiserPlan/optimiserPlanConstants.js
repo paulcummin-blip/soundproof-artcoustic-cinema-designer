@@ -41,7 +41,7 @@ export function isPlanPersistenceFailure(status) {
 export function planPersistenceTitle(status) {
   switch (status) {
     case OPTIMISER_FAILURE_STATUS.PLAN_VERIFICATION_UNAVAILABLE: return "ADI result verification unavailable";
-    case OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED: return "ADI save blocked";
+    case OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED: return "ADI result awaiting save";
     case OPTIMISER_FAILURE_STATUS.PLAN_OUTCOME_UNVERIFIED: return "ADI save outcome unverified";
     default: return "ADI result not saved";
   }
