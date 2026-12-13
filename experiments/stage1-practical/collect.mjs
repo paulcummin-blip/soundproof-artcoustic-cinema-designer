@@ -29,7 +29,9 @@ for (const i of indexes) {
     roomDims: room.roomDims, rspPosition: room.rsp, seatingPositions, physicsOptions: DEFAULT_BEST_SUB_LAYOUT_PHYSICS,
   });
   const pool = { evaluate: async (candidate, options) => evaluateCandidate(candidate, ctx, options) };
-  const record = { index: i, name: room.name, roomDims: room.roomDims, seatCount: room.seats.length, seatList: room.seats, quantities: {} };
+  const existingPath = path.join(outDir, `room-${i}.json`);
+  const existing = fs.existsSync(existingPath) ? JSON.parse(fs.readFileSync(existingPath, "utf8")) : null;
+  const record = existing || { index: i, name: room.name, roomDims: room.roomDims, seatCount: room.seats.length, seatList: room.seats, quantities: {} };
   for (const quantity of quantities) {
     const t0 = performance.now();
     const result = await runStage1SearchForQuantity({
