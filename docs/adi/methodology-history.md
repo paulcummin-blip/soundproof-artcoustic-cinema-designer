@@ -4,6 +4,16 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-011 · Abfuser data in ADI's acoustic treatment advice
+
+- **Accepted:** 2026-12-13 (advisory only; no engine, cache, fingerprint or pricing change)
+- **Lessons:** ADI-L017 (principle EP-14)
+- **Change:** The concise ADI advice beneath the Absorption Coefficients panel now also (a) counts the design's included Abfusers in the absorption assessment at their net published 125 Hz absorption over the covered wall's existing coefficient (zero at the 0.30 default), (b) states that Abfusers absorb strongly only from 500 Hz and do not replace dedicated bass absorption whenever Abfusers are involved in advice, and (c) suggests the existing ADI Abfuser recommendation less the included quantity, for side-wall first reflections and the rear wall.
+- **Rationale:** Abfuser data is existing product data. Using it keeps the advice honest about what the panel can and cannot do, and avoids double-counting absorption the dealer has already entered.
+- **Evidence:** Published product data only (125 Hz 0.26, 250 Hz 0.32, 500 Hz 0.85, 1 to 4 kHz 0.95, 6 kHz 0.90).
+- **Regression:** `test/adi-abfuser-treatment-advice.test.mjs`
+- **Not changed:** acoustic calculations, the Abfuser recommendation and included-quantity authorities, the room's absorption coefficients, pricing, RP22 grading. No reverberation time or RP22 level (P21 is the designer's assumed level) is derived from treatment because the existing methodology does not.
+
 ## M-010 · Automatic absorption advice
 
 - **Accepted:** 2026-12-13 (advice `adi-absorption-1`; advisory only, nothing is saved, no engine or cache version changes)
