@@ -87,9 +87,11 @@ describe("TEST 1 — Swanwick 6 × 4 × 2.4 m", () => {
     const result = swanwick();
     assert.equal(result.selectedQuantity, 0);
     assert.equal(result.quantitySource, "none");
+    // Wording changed deliberately in 56e97d3bc (ADI recommendation became the default
+    // quantity logic): a recommendation with nothing selected differs from it.
     assert.equal(
       describeAbfuserInclusion(result).message,
-      "Not currently included in pricing."
+      "Designer selected quantity differs from the ADI recommendation."
     );
   });
 
@@ -223,8 +225,12 @@ describe("TEST 5 — recommended and selected quantities are separate", () => {
 
   it("reports inclusion states for the client report", () => {
     const base = { recommendedQuantity: 6 };
-    assert.equal(describeAbfuserInclusion({ ...base, selectedQuantity: 0 }).state, "NOT_INCLUDED");
-    assert.equal(describeAbfuserInclusion({ ...base, selectedQuantity: 6 }).message, "Included in proposal.");
+    // Current wording (56e97d3bc, b94f60883): selecting less than the recommendation
+    // is BELOW_RECOMMENDATION; NOT_INCLUDED applies when treatment is off or nothing is recommended.
+    assert.equal(describeAbfuserInclusion({ ...base, selectedQuantity: 0 }).state, "BELOW_RECOMMENDATION");
+    assert.equal(describeAbfuserInclusion({ recommendedQuantity: 0, selectedQuantity: 0 }).state, "NOT_INCLUDED");
+    assert.equal(describeAbfuserInclusion({ ...base, selectedQuantity: 6, enabled: false }).state, "NOT_INCLUDED");
+    assert.equal(describeAbfuserInclusion({ ...base, selectedQuantity: 6 }).message, "Acoustic treatment included in proposal.");
     assert.equal(describeAbfuserInclusion({ ...base, selectedQuantity: 9 }).state, "ABOVE_RECOMMENDATION");
     assert.equal(swanwick().selectedQuantity, 0);
   });

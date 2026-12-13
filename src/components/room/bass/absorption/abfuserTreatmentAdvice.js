@@ -114,15 +114,17 @@ export function buildAbfuserSuggestion({ recommendation, includedQuantity }) {
 }
 
 /**
- * One concise advice paragraph. Specialist low-frequency absorption (the bass
- * search) and Abfusers (mid/high reflection control) stay distinct statements.
+ * The advice shown beneath the Absorption Coefficients panel: the specialist
+ * low-frequency absorption advice only. Abfuser quantity and positioning stay in
+ * the acoustic treatment section in Options and the technical drawings, so no
+ * Abfuser recommendation is shown here. The Abfuser frequency limitation is an
+ * Engineering Mode note, shown only when Abfusers are involved in the design.
  */
-export function composeTreatmentAdvice({ lowFrequencyMessage = null, suggestion = null, includedQuantity = 0 }) {
+export function composeTreatmentAdvice({
+  lowFrequencyMessage = null, suggestion = null, includedQuantity = 0, engineeringMode = false,
+}) {
   const parts = [];
-  if (lowFrequencyMessage) {
-    parts.push(lowFrequencyMessage);
-    if (whole(includedQuantity) > 0 || suggestion) parts.push(ABFUSER_BASS_CLARIFICATION);
-  }
-  if (suggestion) parts.push(suggestion.message);
+  if (lowFrequencyMessage) parts.push(lowFrequencyMessage);
+  if (engineeringMode && (whole(includedQuantity) > 0 || suggestion)) parts.push(ABFUSER_BASS_CLARIFICATION);
   return parts.length ? parts.join(" ") : null;
 }

@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSharedBassResults } from "@/components/room/bass/bassResultsStore";
+import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 import { canonicalizeNormalizedRoomInputs } from "@/components/room/bass/normalizedRoomInputAdapters";
 import {
   abfuserSurfaceUplift, applyAbfuserUplift, buildAbfuserSuggestion, composeTreatmentAdvice,
@@ -99,15 +100,18 @@ export default function useAbsorptionAdvice(abfuser = null) {
     return () => { clearTimeout(timer); worker?.terminate(); };
   }, [key, payload]);
 
-  // The Abfuser suggestion is the existing ADI recommendation less what the design
-  // already includes. Advice for any other design identity is never shown.
+  // The outstanding Abfuser suggestion is never displayed here (it lives in the
+  // Options acoustic treatment section); it only tells Engineering Mode whether
+  // Abfusers are involved. Advice for any other design identity is never shown.
   const suggestion = useMemo(
     () => buildAbfuserSuggestion({ recommendation: abfuser?.recommendation, includedQuantity }),
     [abfuser?.recommendation, includedQuantity],
   );
+  const { engineeringMode } = useEngineeringMode();
   return composeTreatmentAdvice({
     lowFrequencyMessage: result.key === key ? result.message : null,
     suggestion,
     includedQuantity,
+    engineeringMode,
   });
 }

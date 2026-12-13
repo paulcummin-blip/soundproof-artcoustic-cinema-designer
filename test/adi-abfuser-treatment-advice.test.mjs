@@ -81,17 +81,20 @@ test("the suggestion is the existing ADI recommendation less what is already inc
     /Full acoustic treatment design required\.$/);
 });
 
-test("Abfusers and specialist low-frequency absorption stay distinct statements", () => {
+test("dealer advice is the low-frequency advice only; the Abfuser limitation is Engineering Mode only", () => {
   const suggestion = { message: "ADI suggests 6 Abfusers on the rear wall to control mid and high-frequency reflections." };
-  const both = composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion, includedQuantity: 0 });
-  assert.equal(both, `${LF_SENTENCE} ${ABFUSER_BASS_CLARIFICATION} ${suggestion.message}`);
-  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion: null, includedQuantity: 4 }),
-    `${LF_SENTENCE} ${ABFUSER_BASS_CLARIFICATION}`, "included Abfusers do not stand in for bass absorption");
-  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion: null, includedQuantity: 0 }), LF_SENTENCE,
+  // Dealer-facing: never an Abfuser recommendation, never the frequency explanation.
+  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion, includedQuantity: 4 }), LF_SENTENCE);
+  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: null, suggestion, includedQuantity: 0 }), null,
+    "no unsolicited Abfuser recommendation beneath the Absorption Coefficients panel");
+  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, includedQuantity: 0 }), LF_SENTENCE);
+  // Engineering Mode keeps the limitation, only where Abfusers are involved.
+  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion: null, includedQuantity: 4, engineeringMode: true }),
+    `${LF_SENTENCE} ${ABFUSER_BASS_CLARIFICATION}`);
+  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion, includedQuantity: 0, engineeringMode: true }),
+    `${LF_SENTENCE} ${ABFUSER_BASS_CLARIFICATION}`);
+  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: LF_SENTENCE, suggestion: null, includedQuantity: 0, engineeringMode: true }), LF_SENTENCE,
     "no Abfuser involvement, no extra wording");
-  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: null, suggestion, includedQuantity: 0 }), suggestion.message,
-    "the reflection suggestion never claims a bass benefit");
-  assert.equal(composeTreatmentAdvice({ lowFrequencyMessage: null, suggestion: null, includedQuantity: 6 }), null);
   assert.match(ABFUSER_BASS_CLARIFICATION, /500 Hz/);
 });
 
