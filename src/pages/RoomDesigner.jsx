@@ -296,6 +296,8 @@ function RoomDesignerWithState() {
   const [sideElevationWall, setSideElevationWall] = useState('right'); // 'left' | 'right'
   // Workspace view mode: 'split' (default) | 'plan' | 'technical'. Presentation only.
   const [viewMode, setViewMode] = useState('split');
+  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} // TRACEADI
+  React.useEffect(()=>timing("room",viewMode,stableDimensions.widthM,stableDimensions.lengthM,stableDimensions.heightM,(_seatingPositions||[]).map(s=>s.priority).join(",")),[viewMode,stableDimensions,(_seatingPositions||[]).map(s=>s.priority).join(",")]); // TRACEADI
 
   // --- bed rears required? (SBL/SBR) ---
   const layoutMajor = parseInt(String(dolbyPreset || "5.1").split(".")[0], 10) || 5;

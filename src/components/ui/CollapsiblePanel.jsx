@@ -28,6 +28,7 @@ export function CollapsiblePanel({
   const isControlled = controlledIsOpen !== undefined;
   const isOpen = isControlled ? controlledIsOpen : uncontrolledIsOpen;
   const handleToggle = () => {
+  function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} if(title==="Subwoofer Design")timing("panel",!isOpen); // TRACEADI
     if (isControlled) {
       onToggle?.();
     } else {

@@ -32,6 +32,7 @@ self.onmessage = (event) => {
   // Existing job messages have no type; control messages are not search jobs.
   if (message.type || !message.requestId) return;
   const { requestId, fingerprint, payload } = message;
+  self.postMessage({type:"trace",at:new Date().toISOString().slice(11,23)}); // TRACEADI
   const cancellationChecker = { cancelled: false };
   const controller = new AbortController();
   activeJob = { requestId, cancellationChecker, controller };
