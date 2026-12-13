@@ -271,6 +271,8 @@ export class Stage1PlacementController {
 
     if (message.type === "complete") {
       this.activeRequest = null;
+      // Timing record for validation: worker start and completion for this run.
+      console.info("[stage1-timing]", { fingerprint: String(active.fingerprint).slice(0, 12), workerRunMs: Math.round(performance.now() - active.startedAtMs) });
       publishStage1Complete(active.projectId, active.versionId, active.fingerprint, message.result?.results || null);
       // A selected-quantity result is partial: never persisted as the all-quantity study.
       if (!active.scopeQuantity) this.persist(active.projectId, active.versionId, active.fingerprint, message.result?.results);

@@ -30,7 +30,7 @@ import { extractHttpStatus } from "@/components/state/projectReadFailureMeta";
  * @param {Array} params.seatingPositions — [{ id, x, y, z?, priority? }]
  * @param {object} params.physicsOptions — modal physics options (optional)
  */
-export function useStage1PlacementOptimiser({ projectId, versionId = "free", roomDims, rspPosition, seatingPositions, physicsOptions, enabled = true, deferCachedPublication = false, requestId = null, scopeQuantity = null, recommendationQuantities = null }) {
+export function useStage1PlacementOptimiser({ projectId, versionId = "free", roomDims, rspPosition, seatingPositions, physicsOptions, enabled = true, deferCachedPublication = false, requestId = null, scopeQuantity = null, recommendationQuantities = null, startDelayMs = STAGE1_START_DELAY_MS }) {
   const state = useSyncExternalStore(
     subscribeStage1,
     () => getStage1State(projectId, versionId),
@@ -196,7 +196,7 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
       versionId,
       fingerprint,
       payload: { roomDims, rspPosition, seatingPositions, physicsOptions: physicsOptions || DEFAULT_BEST_SUB_LAYOUT_PHYSICS },
-      delay: STAGE1_START_DELAY_MS,
+      delay: startDelayMs,
       ownerRequestId: requestId,
       scopeQuantity: scope,
       recommendationQuantities: recScope,

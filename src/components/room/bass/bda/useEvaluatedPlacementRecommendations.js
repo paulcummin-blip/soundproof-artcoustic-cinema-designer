@@ -75,6 +75,12 @@ import {
   normalisePreviewsForDisplay,
 } from "./stage1ResponseRecovery";
 
+import { STAGE1_START_DELAY_MS } from "../stage1/stage1Constants";
+
+// Start delay once the room's real physics is published and the saved-result check
+// is done: just long enough for the commit's own store publications to land.
+const SETTLED_START_DELAY_MS = 50;
+
 function buildSeatPriorityMap(seatingPositions) {
   const map = new Map();
   (Array.isArray(seatingPositions) ? seatingPositions : []).forEach((seat) => {
@@ -253,6 +259,11 @@ export function useEvaluatedPlacementRecommendations({
     deferCachedPublication: explicitPlacementRunning,
     requestId: stage1Enabled ? requestId : null,
     recommendationQuantities: RECOMMENDATION_QUANTITIES,
+    // The room's real physics is published: the inputs are settled, so no extra
+    // wait is needed once the saved result has been checked. While the search would
+    // still run under default physics, the usual short settle applies. The
+    // interaction quiet period (userInteractionStore) is unchanged.
+    startDelayMs: physicsOptions === DEFAULT_BEST_SUB_LAYOUT_PHYSICS ? STAGE1_START_DELAY_MS : SETTLED_START_DELAY_MS,
   });
 
   const stage2Result = useStage2PlacementOptimiser({

@@ -71,6 +71,7 @@ import WorkspaceViewSelector from "@/components/roomdesigner/WorkspaceViewSelect
 import AimLoudspeakerControls from "@/components/roomdesigner/AimLoudspeakerControls";
 import OptionsPanel from "@/components/roomdesigner/OptionsPanel";
 import RoomDesignerControlsPanel from "@/components/roomdesigner/RoomDesignerControlsPanel";
+import PersistentBackgroundAnalysis from "@/components/roomdesigner/PersistentBackgroundAnalysis";
 import BassBackgroundAnalysisOwner from "@/components/room/bass/BassBackgroundAnalysisOwner";
 import FrontElevation from "@/components/room/FrontElevation";
 import SideElevationPanel from "@/components/room/SideElevationPanel";
@@ -2126,6 +2127,13 @@ function RoomDesignerWithState() {
       />
 
       <BassBackgroundAnalysisOwner key={`${resolvedProjectId || "free"}::${appState?.activeVersionId || "free"}`} scopeId={resolvedProjectId || "free"} versionId={appState?.activeVersionId || "free"} engineeringPublication={{ ...engineeringPublication, durable: restoredEngineeringAuthority.durable }}>
+      <PersistentBackgroundAnalysis
+        appState={appState}
+        roomDims={stableDimensions}
+        seatingPositions={seatingPositions}
+        frontSubsCfg={frontSubsCfg}
+        rearSubsCfg={rearSubsCfg}
+      />
       {showAsdr && minimumSystemMet && (
         <DesignRecommendationEngine
           key={`asdr-recommendations:${resolvedProjectId || projectIdState || "free"}`}
