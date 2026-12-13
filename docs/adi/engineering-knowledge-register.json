@@ -312,6 +312,86 @@
       "methodology": ["M-014"],
       "regression": ["test/primary-seating-guidance.test.mjs", "test/seat-priority-default-helper.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L021",
+      "title": "Acoustic symmetry governs validation, optimisation and advice",
+      "status": "principle",
+      "category": "optimisation",
+      "lesson": "EP-18. With reflection-invariant boundaries, absorption, source positions and electronics, mirrored listeners have identical predicted responses at every frequency. Check the actual unnormalised samples, preserve genuine asymmetry and assess every occupied seat. Prefer matched electronics. A departure requires a meaningful independently reproduced gain without sacrificing a counterpart, suppressing the reference or concealing lost signal. Treat equivalent seats together in advice and keep tied limitations together.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "test/adi-acoustic-symmetry.test.mjs"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/stage1/stage1AcousticQualification.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/stage2/stage2TuningSearch.js"
+        }
+      ],
+      "engineering_review_refs": [
+        {
+          "set_key": "06a57bfe0d1b33672576085de33c7216eb4afaed38d785f27ee9b87e1c38b28f"
+        },
+        {
+          "set_key": "5f3360f5174a4d38713478dc4640f388a5d895dc7593df170da76d4243da9efc"
+        },
+        {
+          "set_key": "e8c905d847fc35494f7bf2a41e51554bb585c6d382b3cd54bbb45c4529b3ae97"
+        },
+        {
+          "set_key": "1f2f84b9a3ee57a2aecf1f2f7e44b10799c2e79ddaecc27c00739ca1ab847e91"
+        },
+        {
+          "set_key": "3a00e49cb72912f5296f98688e72959a184325534f6f0c8e9f8a3eefba7a47ee"
+        },
+        {
+          "set_key": "26c2b618d2915d93a7b3c178a93ebbaa8e1d1f54e932f2272d029b3e4351f3c6"
+        },
+        {
+          "set_key": "1feb4ea3bf51eb02bc7781c43c142b6dcee6618e101172bf8ad267719d326985"
+        },
+        {
+          "set_key": "b7ed72bb4a9633b3f7387dcb65a6770cc37dab08c04d4a20458920856cbb0de8"
+        },
+        {
+          "set_key": "78d8919eadfb9313220b418e9f9c0ef539c0011a63bfd800e595c5ff85813e4f"
+        },
+        {
+          "set_key": "62c35ae0753df02159a626b632bd11e1712b164b7a8a61f74710b131349252da"
+        },
+        {
+          "set_key": "74ba55f9fa7eef8a1983a811a5f77ef2947eb610a0614f97137a88ded88fb536"
+        },
+        {
+          "set_key": "4c8139511eb20b51e61269fa10a8538c7fa307a8de71f85d0c5a9e94f5617517"
+        },
+        {
+          "set_key": "317827107942eef532a2c312f0d683ccc059f431a0262ab87426d77be421448b"
+        },
+        {
+          "set_key": "17b21df6280425df4cfab6bb286cf52737de644d68ab5f8548a14e18a9f8b716"
+        },
+        {
+          "set_key": "7db3e6273bf8a238e18024a5aa0ebc93376f824394080a2f836f073f75b2f7af"
+        },
+        {
+          "set_key": "eab1debaa75feb70669c9ad9cb24bcb47b8e88b0d605ea8ed33a56bb9020748b"
+        }
+      ],
+      "methodology": [
+        "M-015"
+      ],
+      "regression": [
+        "test/adi-acoustic-symmetry.test.mjs",
+        "test/primary-seating-guidance.test.mjs",
+        "test/p20-rsp-seat-symmetry.test.mjs"
+      ],
+      "outstanding": null
     }
   ]
 }

@@ -4,6 +4,15 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-015 · Acoustic symmetry and signal integrity
+
+- **Accepted principle** 2026-12-13 · EP-18 · ADI-L021.
+- **Evidence** The seven-listener fixture had joint Primary and Secondary limits. A single worst-seat identifier depended on order or round-off. The four-corner polarity pre-search could invert one member of each pair, cancel the centred RSP and reward its clipped or near-zero response as flat.
+- **Correction** Report sorted co-limiters within numerical precision (1e-9 dB for attribution only). Keep the unrounded extrema and individual evidence. Only a unique limiting seat gets a singular ID. Reject pre-search sums unresolved over the entire band relative to their source pressures or the existing numerical floor. Preserve isolated nulls and resolved flat signals.
+- **Validation** Check every independently calculated raw and paired-tuning sample, reverse sources and seats, compare assessments, tiers and advice, then deliberately break electronic symmetry. Check source scaling and cancellation before normalisation. Apply paired controls first in investigations and require independently verified benefit for any departure.
+- **Scope** These checks do not change formal RP22 grading, the acoustic transfer model, thresholds, saved projects or priorities. The experimental joint placement search has no release approval under this entry.
+- **Regression** `test/adi-acoustic-symmetry.test.mjs`, `test/primary-seating-guidance.test.mjs`, `test/p20-rsp-seat-symmetry.test.mjs`.
+
 ## M-014 · Primary seating guidance: priorities are the designer's, not an assessment lever
 
 - **Accepted:** 2026-12-13
