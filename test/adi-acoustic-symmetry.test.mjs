@@ -1,4 +1,6 @@
 // EP-18. Independently calculate every listener. No mirrored values are copied.
+import { deriveResponseAnchoredTarget } from "@/components/utils/houseCurveTargetAuthority";
+import { artcousticHouseCurveOffsetAt } from "@/components/utils/artcousticHouseCurve";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildRecommendationVerdict, markAcousticRanking } from "@/components/room/bass/bda/stage1RecommendationVerdict";
@@ -139,4 +141,28 @@ test('polarity search distinguishes usable flat output from roundoff and keeps i
   }
   const withNull=source([1,0,2,3]);
   assert.ok(Number.isFinite(searchPolarity([withNull,withNull],[0,0],null).score));
+});
+
+// End-to-end EP-18 evidence at unchanged input level, before changing any anchor.
+test('the paired trial improves occupied worst error even with the baseline anchor locked',()=>{
+  const baseline=layout.render(), tuned=layout.render(layout.aligned,bank);
+  const primary=seats.filter(s=>s.priority==='primary');
+  const target=c=>deriveResponseAnchoredTarget({
+    rawCurve:c.rsp.map(({frequency},i)=>({frequency,
+      spl:primary.reduce((sum,s)=>sum+c[s.id][i].spl,0)/primary.length})),
+    startHz:20,endHz:120,
+  });
+  const error=(c,id,anchor)=>Math.max(...smooth(c[id],'third')
+    .filter(p=>p.frequency>=20&&p.frequency<=120)
+    .map(p=>Math.abs(p.spl-anchor-artcousticHouseCurveOffsetAt(p.frequency))));
+  const before=target(baseline),after=target(tuned);
+  assert.ok(Math.abs(after-before+2.14)<.02);
+  const worst=c=>Math.max(...seats.map(s=>error(c,s.id,before)));
+  assert.ok(worst(tuned)<worst(baseline));
+  for(const {id} of seats){
+    assert.ok(error(tuned,id,after)<5);
+    assert.ok(error(tuned,id,after)<error(baseline,id,before));
+  }
+  // Do not conflate the occupied-seat result with a pass at the RSP.
+  assert.ok(error(tuned,'rsp',after)>6);
 });
