@@ -1,4 +1,4 @@
-import { PERSISTENCE_OUTCOME as OUTCOME, persistenceError, verificationError } from "@/components/room/bass/persistenceOutcome.js";
+import { PERSISTENCE_OUTCOME as OUTCOME, persistenceError, verificationError, editingUnavailableError } from "@/components/room/bass/persistenceOutcome.js";
 import { shouldArmDesignAutosave } from "@/components/state/autosaveIntent";
 import { useEditingControlState } from '@/components/roomdesigner/useEditingControl';
 import { beginSaveMeasurement } from '@/components/systemHealth/saveReliabilityMonitor';
@@ -1333,10 +1333,11 @@ appState, // Pass appState directly for setters
     if (!projectId || !versionId || loadState.phase !== "loaded") return;
     // SHARE-02B: shared projects with active editing control can persist
     // electronic settings through the server's authorised save operation.
-    // When editing is blocked, do not register persistence callbacks.
-    if (electronicSaveMode === "blocked") return;
+    // When editing is blocked the owner stays registered and refuses admission
+    // itself, so the caller sees "editing control unavailable" (a retained, not
+    // failed, result) rather than a missing save owner.
     return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}, measure) => {
-      if (getSaveMode(projectId) === "blocked") throw persistenceError(OUTCOME.ADMISSION_DENIED, getSaveBlockedMessage(projectId));
+      if (getSaveMode(projectId) === "blocked") throw editingUnavailableError(new Error(getSaveBlockedMessage(projectId)));
       const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
       if (!bucket) throw new Error("The save owner is not ready.");
       assertSaveBaseline(saveBaselineRef.current, projectId, versionId);

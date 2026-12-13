@@ -27,6 +27,18 @@ export function persistenceError(persistenceOutcome, message, cause) {
   return Object.assign(new Error(message, { cause }), { persistenceOutcome, response: cause?.response });
 }
 
+// Editing authority is not held (another editor, an expired or unacquired session).
+// Nothing was attempted and nothing failed: the completed work is retained and the
+// save simply cannot be admitted yet. Never a calculation failure or a save failure.
+export const EDITING_UNAVAILABLE_MESSAGE =
+  "ADI completed its analysis. The result will be saved when editing control is available.";
+
+export function editingUnavailableError(cause) {
+  return Object.assign(persistenceError(PERSISTENCE_OUTCOME.ADMISSION_DENIED, EDITING_UNAVAILABLE_MESSAGE, cause), { editingUnavailable: true });
+}
+
+export const isEditingUnavailable = (error) => error?.editingUnavailable === true;
+
 export function verificationError(message, cause) {
   return persistenceError(PERSISTENCE_OUTCOME.VERIFICATION_UNAVAILABLE, message, cause);
 }

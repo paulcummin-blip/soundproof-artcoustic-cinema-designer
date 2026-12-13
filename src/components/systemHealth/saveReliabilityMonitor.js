@@ -57,7 +57,8 @@ export function beginSaveMeasurement(projectId, versionId, source, baseline) {
     finished = true;
     observer.stop();
     try {
-      if (!projectId || !versionId || hasRateLimit(error)) return;
+      // Editing authority unavailable: no write was admitted, so this is not a save outcome.
+      if (!projectId || !versionId || hasRateLimit(error) || error?.editingUnavailable === true) return;
       const diagnosis = diagnoseSave(observer.evidence, error, completed);
       const outcome = diagnosis.outcome;
       if (completed && outcome === "cancelled" && !observer.evidence.dispatched && !observer.evidence.superseded) return;

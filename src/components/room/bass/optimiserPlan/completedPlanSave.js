@@ -1,4 +1,4 @@
-import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError } from "../persistenceOutcome.js";
+import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError, isEditingUnavailable } from "../persistenceOutcome.js";
 import { OPTIMISER_FAILURE_STATUS as STATUS } from "./optimiserPlanConstants.js";
 
 export function completedPlanFailure(error) {
@@ -9,7 +9,10 @@ export function completedPlanFailure(error) {
     [OUTCOME.OUTCOME_UNVERIFIED]: STATUS.PLAN_OUTCOME_UNVERIFIED,
     [OUTCOME.FAILED]: STATUS.PLAN_SAVE_FAILED,
   }[kind];
-  return { status, category: status, message: error?.message || "The ADI save outcome could not be verified." };
+  return {
+    status, category: status, message: error?.message || "The ADI save outcome could not be verified.",
+    ...(isEditingUnavailable(error) ? { editingUnavailable: true } : {}),
+  };
 }
 
 // Completed-plan persistence only. No search, calculation, apply or publication.
