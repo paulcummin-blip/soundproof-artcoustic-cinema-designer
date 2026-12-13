@@ -4,6 +4,18 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-012 · Stage 1 background calculation owned by the Room Designer lifecycle
+
+- **Accepted:** 2026-12-13 (checkpoint 6b1eb33ebe21d51b2e684104, "ADI – Keep Stage 1 results when switching Plan and Split by resolving screen clearance before publication"; hosted browser acceptance approved by the owner)
+- **Lessons:** ADI-L018
+- **Root cause:** Stage 1 placement and absorption assessment were driven from components tied to the visible workspace view (the controls panel), and Stage 1 could start before screen clearance and the physics publication had settled. Switching Plan and Split therefore discarded or restarted results, or stored them under a fingerprint that later changed.
+- **Correction:** the background owner moved to `PersistentBackgroundAnalysis.jsx` (with `AbsorptionAdviceBackgroundRunner.jsx`) in the Room Designer lifecycle; Stage 1 and the evaluated recommendations share one start delay tied to the physics publication state; screen clearance is resolved before publication. Stage 1 remains product-agnostic and runs from room and seating alone.
+- **Browser acceptance evidence:** hosted browser acceptance approved by the owner on 2026-12-13. Captured logs and screenshots are not held in this repository.
+- **Deferred observation:** React "maximum update depth" warnings were seen in the browser console. They caused no observable functional issue and are recorded as a deferred observation. No investigation is to start unless they produce an observable functional defect.
+- **Not changed:** placement algorithm, candidate generation, ranking, qualification criteria, thresholds, RP22 grading, Stage 2.
+- **Regression:** `test/adi-persistent-background-lifecycle.test.mjs`, `test/stage1-product-agnostic-background.test.mjs`
+- **Workstream:** Stage 1 background calculation workstream closed on this entry, subject to publication of the checkpoint by the owner.
+
 ## M-011 · Abfuser data in ADI's acoustic treatment advice
 
 - **Accepted:** 2026-12-13 (advisory only; no engine, cache, fingerprint or pricing change)

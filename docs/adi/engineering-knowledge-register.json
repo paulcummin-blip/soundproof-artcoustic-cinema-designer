@@ -265,6 +265,21 @@
       "methodology": ["M-011"],
       "regression": ["test/adi-abfuser-treatment-advice.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L018",
+      "title": "Stage 1 background results survive workspace view changes; calculation starts only once the design is stable",
+      "status": "accepted_correction",
+      "category": "lifecycle",
+      "lesson": "Stage 1 placement recommendations and the absorption assessment were owned by components that mount and unmount with the workspace view, so switching between Plan and Split could discard or restart them. They are now owned by the Room Designer lifecycle (PersistentBackgroundAnalysis and AbsorptionAdviceBackgroundRunner), independent of which panel is visible. Start of the Stage 1 calculation waits until screen clearance has been resolved and the physics publication state has settled, so that the fingerprint the result is stored under is the final one and the stored result is not invalidated when the view changes. No placement, ranking, qualification, threshold or RP22 grade changed. Browser acceptance: the dealer confirmed the hosted behaviour in the browser (approved 2026-12-13); this entry records that approval, not captured browser logs.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/roomdesigner/PersistentBackgroundAnalysis.jsx" },
+        { "type": "doc", "ref": "src/components/room/bass/absorption/AbsorptionAdviceBackgroundRunner.jsx" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-012"],
+      "regression": ["test/adi-persistent-background-lifecycle.test.mjs", "test/stage1-product-agnostic-background.test.mjs"],
+      "outstanding": null
     }
   ]
 }
