@@ -10,6 +10,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSharedBassResults } from "@/components/room/bass/bassResultsStore";
 import { canonicalizeNormalizedRoomInputs } from "@/components/room/bass/normalizedRoomInputAdapters";
+import {
+  abfuserSurfaceUplift, applyAbfuserUplift, buildAbfuserSuggestion, composeTreatmentAdvice,
+} from "./abfuserTreatmentAdvice";
 
 const SETTLE_MS = 1200;
 const CACHE_LIMIT = 24;
@@ -21,8 +24,13 @@ const remember = (key, message) => {
 
 const validSource = (s) => s && [s.x, s.y, s.z].every((v) => Number.isFinite(Number(v)));
 
-/** The design inputs the search reads, or null when the design cannot be assessed. */
-export function buildAbsorptionPayload(authoritative) {
+/**
+ * The design inputs the search reads, or null when the design cannot be assessed.
+ * `abfuser` ({ includedQuantity, recommendation }) lets the included Abfusers count
+ * at their net published low-frequency absorption, never on top of the existing room
+ * absorption; the room's own coefficients are not altered.
+ */
+export function buildAbsorptionPayload(authoritative, abfuser = null) {
   const physicsOptions = authoritative?.normalizedPhysicsOptions;
   const inputs = canonicalizeNormalizedRoomInputs({
     roomDims: authoritative?.roomDims,
@@ -32,7 +40,16 @@ export function buildAbsorptionPayload(authoritative) {
   const sources = (Array.isArray(authoritative?.sources) ? authoritative.sources : []).filter(validSource)
     .map((s) => ({ id: s.id || null, modelKey: s.modelKey || "", x: Number(s.x), y: Number(s.y), z: Number(s.z), tuning: s.tuning || null }));
   if (!physicsOptions?.surfaceAbsorption || !inputs.roomDims || !sources.length || !inputs.seatingPositions.length) return null;
-  return { ...inputs, sources, physicsOptions };
+  const surfaceAbsorption = applyAbfuserUplift(physicsOptions.surfaceAbsorption, abfuserSurfaceUplift({
+    includedQuantity: abfuser?.includedQuantity,
+    quantityByZone: abfuser?.recommendation?.quantityByZone,
+    roomDims: inputs.roomDims,
+    surfaceAbsorption: physicsOptions.surfaceAbsorption,
+  }));
+  return {
+    ...inputs, sources,
+    physicsOptions: surfaceAbsorption === physicsOptions.surfaceAbsorption ? physicsOptions : { ...physicsOptions, surfaceAbsorption },
+  };
 }
 
 export const absorptionAdviceKey = (payload) => JSON.stringify([
@@ -40,17 +57,22 @@ export const absorptionAdviceKey = (payload) => JSON.stringify([
   payload.seatingPositions.map((s) => [s.id, s.x, s.y, s.z, s.priority]),
 ]);
 
-/** @returns {string|null} the advice sentence, or null when there is none to show */
-export default function useAbsorptionAdvice() {
+/**
+ * @param {{includedQuantity:number, recommendation:object}|null} abfuser  the design's Abfuser treatment
+ * @returns {string|null} the advice paragraph, or null when there is none to show
+ */
+export default function useAbsorptionAdvice(abfuser = null) {
   const shared = useSharedBassResults();
   const authoritative = shared?.authoritative;
   const ready = shared?.hasCurrentResult === true
     && shared?.calculationInProgress !== true && shared?.placementPreviewActive !== true;
+  const includedQuantity = abfuser?.includedQuantity ?? 0;
+  const zoneKey = JSON.stringify(abfuser?.recommendation?.quantityByZone || {});
   const payload = useMemo(
-    () => (ready ? buildAbsorptionPayload(authoritative) : null),
+    () => (ready ? buildAbsorptionPayload(authoritative, abfuser) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready, authoritative?.roomDims, authoritative?.rspPosition, authoritative?.seatingPositions,
-      authoritative?.sources, authoritative?.normalizedPhysicsOptions],
+      authoritative?.sources, authoritative?.normalizedPhysicsOptions, includedQuantity, zoneKey],
   );
   const key = useMemo(() => (payload ? absorptionAdviceKey(payload) : null), [payload]);
   const [result, setResult] = useState({ key: null, message: null });
@@ -77,6 +99,15 @@ export default function useAbsorptionAdvice() {
     return () => { clearTimeout(timer); worker?.terminate(); };
   }, [key, payload]);
 
-  // Advice for any other design identity is never shown.
-  return result.key === key ? result.message : null;
+  // The Abfuser suggestion is the existing ADI recommendation less what the design
+  // already includes. Advice for any other design identity is never shown.
+  const suggestion = useMemo(
+    () => buildAbfuserSuggestion({ recommendation: abfuser?.recommendation, includedQuantity }),
+    [abfuser?.recommendation, includedQuantity],
+  );
+  return composeTreatmentAdvice({
+    lowFrequencyMessage: result.key === key ? result.message : null,
+    suggestion,
+    includedQuantity,
+  });
 }
