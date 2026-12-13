@@ -55,8 +55,13 @@
 // ---------------------------------------------------------------------------
 
 import { presentationStateOf } from "./stage1PresentationState";
+import { comparePracticalEvidence, practicalDigest } from "./stage1PracticalJudgement";
 
-export const SIMPLER_LAYOUT_PREFERENCE_VERSION = "adi-simpler-layout-3";
+// adi-simpler-layout-4 adds practical placement judgement (adi-practical-1): the
+// low-frequency foundation and a shared upper-bass cancellation are read beside
+// the measures below, as a non-compensatory hierarchy (stage1PracticalJudgement).
+// An arrangement without practical evidence is compared exactly as in version 3.
+export const SIMPLER_LAYOUT_PREFERENCE_VERSION = "adi-simpler-layout-4";
 export const MEANINGFUL_IMPROVEMENT_DB = 2;
 export const PRIMARY_DETERIORATION_LIMIT_DB = 1;
 
@@ -104,12 +109,50 @@ function judge(preferred, candidate) {
   // Primary measure.
   const harms = (metricId) => primaryChanges.some((c) => c.id !== metricId && c.db <= -PRIMARY_DETERIORATION_LIMIT_DB);
 
+  // Practical placement judgement: a different low-frequency foundation (or, below
+  // it in the hierarchy, a shared upper-bass cancellation) is read beside the
+  // measures above. It can neither be bought with a Primary deterioration nor buy
+  // an improvement elsewhere (non-compensatory).
+  const practical = comparePracticalEvidence(preferred.practical, candidate.practical, MEANINGFUL_IMPROVEMENT_DB);
+  const primaryHarmed = primaryChangeDb !== null && primaryChangeDb <= -PRIMARY_DETERIORATION_LIMIT_DB;
+  const weaker = practical?.foundation.state === "weaker" ? { side: "foundation", ...practical.foundation }
+    : practical?.upperBass.state === "weaker" ? { side: "upperBass", ...practical.upperBass } : null;
+  // An unresolved shared upper-bass cancellation is stated, never dismissed.
+  const concern = practical?.upperBass.state === "weaker" && practical.upperBass.hz !== null
+    ? { region: "upperBass", hz: practical.upperBass.hz } : null;
+
   const meaningful = eligible.filter((m) => m.db >= MEANINGFUL_IMPROVEMENT_DB);
   const win = meaningful.find((m) => !harms(m.metricId));
+  if (win && weaker) {
+    return {
+      notEarned: {
+        quantity: candidate.quantity, reason: "practical_weaker", metricId: win.metricId, metric: win.short,
+        improvementDb: win.db, rspImprovementDb: rspDb === null ? null : Math.max(0, rspDb), primaryChangeDb,
+        practicalSide: weaker.side, practicalDeficiencyDb: Math.abs(weaker.deltaDb), practicalHz: weaker.hz,
+      },
+    };
+  }
   if (win) {
     return { earned: { from: preferred.quantity, to: candidate.quantity, metricId: win.metricId, metric: win.short, improvementDb: win.db } };
   }
-  const blocked = meaningful[0] || null;
+  const practicalWin = practical && !primaryHarmed
+    ? (practical.foundation.state === "stronger"
+      ? { metricId: "foundation", metric: "the low-frequency foundation", ...practical.foundation, concern }
+      : practical.foundation.state === "comparable" && practical.upperBass.state === "stronger"
+        ? { metricId: "upperBass", metric: "the shared upper-bass response", ...practical.upperBass, concern: null }
+        : null)
+    : null;
+  if (practicalWin) {
+    return {
+      earned: {
+        from: preferred.quantity, to: candidate.quantity, metricId: practicalWin.metricId, metric: practicalWin.metric,
+        improvementDb: practicalWin.deltaDb, hz: practicalWin.hz, concern: practicalWin.concern,
+      },
+    };
+  }
+  const practicalBlocked = practical && primaryHarmed && practical.foundation.state === "stronger"
+    ? { metricId: "foundation", short: "the low-frequency foundation", db: practical.foundation.deltaDb } : null;
+  const blocked = meaningful[0] || practicalBlocked;
   let reason = "below_threshold";
   if (blocked) reason = "primary_deterioration";
   else if (rspDb !== null && rspDb >= MEANINGFUL_IMPROVEMENT_DB) reason = "rsp_only";
@@ -140,7 +183,7 @@ function judge(preferred, candidate) {
 export function resolveSimplerLayoutPreference(options) {
   const cards = (options || [])
     .filter((o) => o?.ready === true && o.recommendation?.evidence && Number.isFinite(o.quantity))
-    .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence, state: presentationStateOf(o) }))
+    .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence, state: presentationStateOf(o), practical: o.practical || null }))
     .filter((c) => c.state in STATE_ORDER);
   if (cards.length < 2) return null;
 
@@ -170,5 +213,7 @@ export function resolveSimplerLayoutPreference(options) {
     preferredQuantity: preferred.quantity,
     earned,
     notEarned,
+    // Engineering Mode evidence: what the practical judgement read for each compared arrangement.
+    practical: group.some((c) => c.practical) ? group.map((c) => practicalDigest(c.quantity, c.practical)) : null,
   };
 }

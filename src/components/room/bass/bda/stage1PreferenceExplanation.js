@@ -31,15 +31,39 @@ const BENEFIT = {
   primaryResponse: "a noticeably closer match to the target bass response at the Primary seating",
   primary: "noticeably more consistent bass across the Primary seating",
   secondary: "noticeably more consistent bass across the Secondary seating",
+  // Practical placement judgement (adi-practical-1).
+  foundation: "a materially stronger low-frequency foundation across the Primary seating",
+  upperBass: "a noticeably smoother upper-bass response across the Primary seating",
+};
+
+// An unresolved shared upper-bass cancellation is never dismissed: it is named,
+// in the crossover region where commissioning adjustments are available.
+const concernClause = (c) => (c?.hz
+  ? `, although a broad upper-bass cancellation near ${Math.round(c.hz)} Hz remains to be reviewed during commissioning`
+  : "");
+
+const IMPROVES = {
+  primaryResponse: "the Primary seating's match to the target",
+  primary: "Primary seating consistency",
+  secondary: "Secondary seating consistency",
+};
+
+const WEAKER_SIDE = {
+  foundation: "a deeper shared low-frequency deficiency",
+  upperBass: "a deeper shared upper-bass cancellation",
 };
 
 /** @returns {string[]} natural-language sentences; empty when there is no preference */
 export function preferenceLines(pref) {
   if (!pref) return [];
   const lines = pref.earned.map((e) =>
-    `${cap(subs(e.to))} give ${BENEFIT[e.metricId] || BENEFIT.primary} than ${subs(e.from)}.`);
+    `${cap(subs(e.to))} give ${BENEFIT[e.metricId] || BENEFIT.primary} than ${subs(e.from)}${concernClause(e.concern)}.`);
   const traded = pref.notEarned.filter((n) => n.reason === "primary_deterioration");
-  const plain = pref.notEarned.filter((n) => n.reason !== "primary_deterioration");
+  const practicalWeaker = pref.notEarned.filter((n) => n.reason === "practical_weaker");
+  const plain = pref.notEarned.filter((n) => n.reason !== "primary_deterioration" && n.reason !== "practical_weaker");
+  practicalWeaker.forEach((n) => {
+    lines.push(`${cap(subs(n.quantity))} improve ${IMPROVES[n.metricId] || "seating consistency"} but leave ${WEAKER_SIDE[n.practicalSide]}, so ADI does not prefer ${n.quantity === 1 ? "it" : "them"} over ${subs(pref.preferredQuantity)}; ${n.quantity === 1 ? "it remains" : "they remain"} available to review.`);
+  });
   if (plain.length) {
     const where = pref.earned.length ? ` over ${subs(pref.preferredQuantity)}` : " in this room";
     lines.push(`${cap(subsList(plain.map((n) => n.quantity)))} offer no significant acoustic improvement${where}.`);
@@ -61,6 +85,11 @@ export function preferenceDetailLines(pref) {
     `Number of locations (provisional Artcoustic preference, not an RP22 requirement): an additional location is preferred only when it improves the worst Primary seat's response against the target, the worst Primary seat's consistency with the RSP, or the worst Secondary seat's consistency by at least ${pref.thresholdDb} dB. An improvement that appears only at the RSP, where no Primary seat sits, does not justify an additional location, and no improvement justifies a Primary deterioration of ${pref.primaryDeteriorationLimitDb} dB or more.`,
   ];
   for (const e of pref.earned) {
+    if (e.metricId === "foundation" || e.metricId === "upperBass") {
+      const where = e.metricId === "foundation" ? "shared low-frequency depression" : "shared upper-bass cancellation";
+      lines.push(`The ${arrangement(e.to)} arrangement reduces the ${where}${e.hz ? ` near ${Math.round(e.hz)} Hz` : ""} across the Primary seating by ${db(e.improvementDb)} dB over the ${arrangement(e.from)} arrangement, a material practical difference (practical placement judgement).${e.concern?.hz ? ` A broad shared upper-bass cancellation near ${Math.round(e.concern.hz)} Hz remains and is not dismissed.` : ""}`);
+      continue;
+    }
     lines.push(`The ${arrangement(e.to)} arrangement improves ${e.metric} by ${db(e.improvementDb)} dB over the ${arrangement(e.from)} arrangement, a meaningful improvement.`);
   }
   for (const n of pref.notEarned) {
@@ -69,9 +98,34 @@ export function preferenceDetailLines(pref) {
       lines.push(`The ${arrangement(n.quantity)} arrangement improves reference position response by ${db(n.rspImprovementDb)} dB ${over}, but an RSP-only improvement does not justify an additional location (largest Primary or Secondary improvement ${db(n.improvementDb)} dB).`);
     } else if (n.reason === "primary_deterioration") {
       lines.push(`The ${arrangement(n.quantity)} arrangement improves ${n.metric} by ${db(n.improvementDb)} dB ${over} but worsens the worst Primary seat by ${db(Math.abs(n.primaryChangeDb))} dB, which is not accepted.`);
+    } else if (n.reason === "practical_weaker") {
+      const where = n.practicalSide === "foundation" ? "shared low-frequency depression" : "shared upper-bass cancellation";
+      lines.push(`The ${arrangement(n.quantity)} arrangement improves ${n.metric} by ${db(n.improvementDb)} dB ${over} but leaves a ${where}${n.practicalHz ? ` near ${Math.round(n.practicalHz)} Hz` : ""} ${db(n.practicalDeficiencyDb)} dB deeper. An improvement is not traded against a weaker practical foundation; the arrangement remains available to review.`);
     } else {
       lines.push(`The ${arrangement(n.quantity)} arrangement improves no measure by ${pref.thresholdDb} dB or more ${over} (largest improvement ${db(n.improvementDb)} dB).`);
     }
+  }
+  return [...lines, ...practicalEvidenceLines(pref)];
+}
+
+const placeOf = (f) => `${Math.round(f.hz)} Hz, ${db(f.depthDb)} dB`;
+
+/** Engineering Mode: what the practical placement judgement read for each compared arrangement. */
+function practicalEvidenceLines(pref) {
+  const rows = (pref.practical || []).filter((p) => p.available);
+  if (!rows.length) return [];
+  const lines = [
+    "Practical placement judgement (adi-practical-1, provisional Artcoustic diagnostics, not RP22 requirements): the Primary seating's 1/3-octave response is read for broad cancellations at least 10 dB deep and 10 Hz wide. The low-frequency foundation (below the crossover floor and the room's transition frequency) ranks above a shared upper-bass cancellation, where phase, delay and crossover are commissioning levers; correctability is not assumed. Seat-dependent problems, opposing requirements, shared peaks and narrow cancellations are recorded and never decide a preference. It changes no qualification result, tier or RP22 grade.",
+  ];
+  for (const p of rows) {
+    const parts = [
+      p.foundationShared ? `shared low-frequency depression ${placeOf(p.foundationShared)}` : "no shared low-frequency depression",
+      p.upperBassShared ? `shared upper-bass cancellation ${placeOf(p.upperBassShared)}` : "no shared upper-bass cancellation",
+    ];
+    if (p.seatDependent.length) parts.push(`seat-dependent ${p.seatDependent.map((s) => `${Math.round(s.hz)} Hz${s.opposing ? " (opposing)" : ""}`).join(", ")}`);
+    if (p.sharedPeaks.length) parts.push(`shared peak ${p.sharedPeaks.map((s) => `${Math.round(s.hz)} Hz`).join(", ")}`);
+    if (p.narrowCount) parts.push(`${p.narrowCount} narrow cancellation${p.narrowCount === 1 ? "" : "s"} of limited influence`);
+    lines.push(`${arrangement(p.quantity)}: ${parts.join("; ")} (transition ${Math.round(p.transitionHz)} Hz).`);
   }
   return lines;
 }

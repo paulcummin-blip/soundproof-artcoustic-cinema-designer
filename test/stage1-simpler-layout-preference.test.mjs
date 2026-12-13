@@ -218,14 +218,14 @@ test("Engineering Review keeps the decision: the preference record, its measures
   const pref = reference()[0].recommendation.simplerLayout;
   const kept = cleanJson({ simplerLayout: pref }, { nodes: 0 }).simplerLayout;
   assert.deepEqual(kept, pref);
-  assert.equal(kept.version, "adi-simpler-layout-3");
+  assert.equal(kept.version, "adi-simpler-layout-4");
   assert.equal(kept.thresholdDb, 2);
   assert.equal(kept.notEarned[0].reason, "below_threshold");
 });
 
-test("versioning: the preference is stamped adi-simpler-layout-3; no placement, ranking or cache input changed", () => {
-  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-3");
-  assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-3");
+test("versioning: the preference is stamped adi-simpler-layout-4; no placement, ranking or cache input changed", () => {
+  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-4");
+  assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-4");
   // The preference is derived at presentation from stored qualification evidence and is never persisted in
   // the Stage 1 cache, so neither the algorithm version nor the cache version may change with it.
   assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v11-adaptive-search");
