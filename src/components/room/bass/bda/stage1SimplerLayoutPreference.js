@@ -57,11 +57,12 @@
 import { presentationStateOf } from "./stage1PresentationState";
 import { comparePracticalEvidence, practicalDigest } from "./stage1PracticalJudgement";
 
-// adi-simpler-layout-4 adds practical placement judgement (adi-practical-1): the
-// low-frequency foundation and a shared upper-bass cancellation are read beside
-// the measures below, as a non-compensatory hierarchy (stage1PracticalJudgement).
-// An arrangement without practical evidence is compared exactly as in version 3.
-export const SIMPLER_LAYOUT_PREFERENCE_VERSION = "adi-simpler-layout-4";
+// adi-simpler-layout-5 reads practical placement judgement adi-practical-2 beside the
+// measures below, as a non-compensatory hierarchy (stage1PracticalJudgement): the
+// shared foundation and upper bass, the low-frequency seat-to-seat consistency and
+// the seat-dependent problems of every occupied seat. An arrangement without
+// practical evidence is compared exactly as in version 3.
+export const SIMPLER_LAYOUT_PREFERENCE_VERSION = "adi-simpler-layout-5";
 export const MEANINGFUL_IMPROVEMENT_DB = 2;
 export const PRIMARY_DETERIORATION_LIMIT_DB = 1;
 
@@ -115,11 +116,25 @@ function judge(preferred, candidate) {
   // an improvement elsewhere (non-compensatory).
   const practical = comparePracticalEvidence(preferred.practical, candidate.practical, MEANINGFUL_IMPROVEMENT_DB);
   const primaryHarmed = primaryChangeDb !== null && primaryChangeDb <= -PRIMARY_DETERIORATION_LIMIT_DB;
-  const weaker = practical?.foundation.state === "weaker" ? { side: "foundation", ...practical.foundation }
-    : practical?.upperBass.state === "weaker" ? { side: "upperBass", ...practical.upperBass } : null;
-  // An unresolved shared upper-bass cancellation is stated, never dismissed.
-  const concern = practical?.upperBass.state === "weaker" && practical.upperBass.hz !== null
-    ? { region: "upperBass", hz: practical.upperBass.hz } : null;
+  // Sides in hierarchy order. Shared problems, the seat-to-seat consistency and the Primary
+  // seats' own problems can hold an improvement back; a Secondary seat's problem is stated
+  // as a concern and never dismissed, because Secondary consistency is already an earning measure.
+  const holdingBack = practical ? [
+    ["foundation", practical.foundation],
+    ["upperBass", practical.upperBass],
+    ["primarySeatFoundation", practical.seats.primary.foundation],
+    ["primarySeatUpperBass", practical.seats.primary.upperBass],
+    ["consistency", practical.consistency],
+  ] : [];
+  const weakerEntry = holdingBack.find(([, side]) => side.state === "weaker");
+  const weaker = weakerEntry ? { side: weakerEntry[0], ...weakerEntry[1] } : null;
+  const concernEntry = practical ? [
+    ["upperBass", practical.upperBass],
+    ["upperBass", practical.seats.primary.upperBass],
+    ["upperBass", practical.seats.secondary.upperBass],
+    ["foundation", practical.seats.secondary.foundation],
+  ].find(([, side]) => side.state === "weaker" && side.hz !== null) : null;
+  const concern = concernEntry ? { region: concernEntry[0], hz: concernEntry[1].hz } : null;
 
   const meaningful = eligible.filter((m) => m.db >= MEANINGFUL_IMPROVEMENT_DB);
   const win = meaningful.find((m) => !harms(m.metricId));
@@ -135,13 +150,16 @@ function judge(preferred, candidate) {
   if (win) {
     return { earned: { from: preferred.quantity, to: candidate.quantity, metricId: win.metricId, metric: win.short, improvementDb: win.db } };
   }
-  const practicalWin = practical && !primaryHarmed
-    ? (practical.foundation.state === "stronger"
+  const practicalGain = practical ? (
+    practical.foundation.state === "stronger"
       ? { metricId: "foundation", metric: "the low-frequency foundation", ...practical.foundation, concern }
       : practical.foundation.state === "comparable" && practical.upperBass.state === "stronger"
-        ? { metricId: "upperBass", metric: "the shared upper-bass response", ...practical.upperBass, concern: null }
-        : null)
-    : null;
+        ? { metricId: "upperBass", metric: "the shared upper-bass response", ...practical.upperBass, concern }
+        : practical.consistency.state === "stronger"
+          ? { metricId: "consistency", metric: "the seat-to-seat consistency below 80 Hz", ...practical.consistency, concern }
+          : null) : null;
+  // A practical gain never stands against a practical weakness elsewhere in the hierarchy.
+  const practicalWin = practicalGain && !primaryHarmed && !weaker ? practicalGain : null;
   if (practicalWin) {
     return {
       earned: {
@@ -150,8 +168,8 @@ function judge(preferred, candidate) {
       },
     };
   }
-  const practicalBlocked = practical && primaryHarmed && practical.foundation.state === "stronger"
-    ? { metricId: "foundation", short: "the low-frequency foundation", db: practical.foundation.deltaDb } : null;
+  const practicalBlocked = practicalGain && primaryHarmed
+    ? { metricId: practicalGain.metricId, short: practicalGain.metric, db: practicalGain.deltaDb } : null;
   const blocked = meaningful[0] || practicalBlocked;
   let reason = "below_threshold";
   if (blocked) reason = "primary_deterioration";

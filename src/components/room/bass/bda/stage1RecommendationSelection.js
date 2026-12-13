@@ -176,7 +176,7 @@ function buildStage1Option(finalist, quantity, placementKind, fingerprint, conte
     // 20–120 Hz qualified response of THIS finalist, only when keyed to it.
     qualificationCurves: ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
       ? finalist.qualification.curves || null : null,
-    // Practical placement judgement evidence (adi-practical-1): read from the same
+    // Practical placement judgement evidence (adi-practical-2): read from the same
     // keyed qualification curves; null when they are absent (never estimated).
     practical: ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
       ? assessPracticalEvidence({ curves: finalist.qualification.curves, roomDims: context.roomDims }) : null,

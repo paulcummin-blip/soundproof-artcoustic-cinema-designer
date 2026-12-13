@@ -230,8 +230,8 @@ test("the response-quality evidence changes no verdict, failure, threshold or P1
 });
 
 test("versioning and the knowledge register record the distinction", () => {
-  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-4");
-  assert.equal(resolveSimplerLayoutPreference(room1212()).version, "adi-simpler-layout-4");
+  assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-5");
+  assert.equal(resolveSimplerLayoutPreference(room1212()).version, "adi-simpler-layout-5");
   const register = JSON.parse(fs.readFileSync("docs/adi/engineering-knowledge-register.json", "utf8"));
   const lesson = register.lessons.find((l) => l.id === "ADI-L008");
   assert.ok(lesson, "ADI-L008 is recorded");

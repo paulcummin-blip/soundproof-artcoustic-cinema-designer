@@ -49,21 +49,30 @@ function inWindow(points, centreHz, halfOctave, pick) {
   return out;
 }
 
-/** Cancellations in one curve: [{ centreHz, startHz, endHz, widthHz, depthDb }]. */
-export function detectBroadCancellations(curve) {
+/**
+ * The depth of the response below its surrounding level at every point, using the
+ * one definition of "depth" this module and the practical placement evidence share.
+ * Any depth is reported (there is no threshold here): [{ frequency, depthDb }].
+ */
+export function measureDepressionDepths(curve) {
   const points = (Array.isArray(curve) ? curve : [])
     .filter((p) => Number.isFinite(p?.frequency) && p.frequency > 0 && Number.isFinite(p?.spl))
     .slice().sort((a, b) => a.frequency - b.frequency);
   if (points.length < 3) return [];
-
   const smooth = points.map((p) => {
     const vals = inWindow(points, p.frequency, SMOOTHING_HALF_OCTAVE, (q) => q.spl);
     return { frequency: p.frequency, spl: vals.reduce((s, v) => s + v, 0) / vals.length };
   });
-  const depths = smooth.map((p) => ({
+  return smooth.map((p) => ({
     frequency: p.frequency,
     depthDb: Math.max(0, surroundingLevel(inWindow(smooth, p.frequency, REFERENCE_HALF_OCTAVE, (q) => q.spl)) - p.spl),
   }));
+}
+
+/** Cancellations in one curve: [{ centreHz, startHz, endHz, widthHz, depthDb }]. */
+export function detectBroadCancellations(curve) {
+  const depths = measureDepressionDepths(curve);
+  if (depths.length < 3) return [];
 
   const crossing = (a, b) => (a.depthDb === b.depthDb ? a.frequency
     : a.frequency + ((PRIMARY_NULL_DEEP_DB - a.depthDb) / (b.depthDb - a.depthDb)) * (b.frequency - a.frequency));
