@@ -209,6 +209,10 @@ export default function BassDesignAssistant({
   // recommended layouts. The CurrentDesignBar "Change Speakers" action scrolls
   // this block into view.
   const subSelectionRef = useRef(null);
+  // Working in Subwoofer Selection means the designer has moved on from the
+  // layout comparison, which may then fold into its compact summary.
+  const [movedOnToken, setMovedOnToken] = useState(0);
+  const handleMovedOn = useCallback(() => setMovedOnToken((t) => t + 1), []);
   const handleEvaluatedApplied = useCallback(() => {
     applySettleRef.current = createApplyRecalcSettleState(shared?.fingerprint || null);
     setApplyRecalcPulse((p) => p + 1);
@@ -352,6 +356,7 @@ export default function BassDesignAssistant({
         stage1Progress={evaluatedRecommendations.stage1Progress}
         stage1Previews={evaluatedRecommendations.stage1Previews}
         onApplied={handleEvaluatedApplied}
+        moveOnToken={movedOnToken}
       />
       </fieldset>
 
@@ -366,7 +371,7 @@ export default function BassDesignAssistant({
           optimiser pipelines read). Its own subwoofer low-pass crossover is the
           shared project crossover authority (useProjectCrossover) also used by
           the LCR and Bass Response panels. ── */}
-      <div ref={subSelectionRef}>
+      <div ref={subSelectionRef} onPointerDownCapture={handleMovedOn} onFocusCapture={handleMovedOn}>
         <div className="text-[13px] font-bold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif", marginBottom: 6 }}>
           Subwoofer Selection
         </div>

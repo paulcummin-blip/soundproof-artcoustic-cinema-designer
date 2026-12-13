@@ -47,6 +47,12 @@ import Stage1SchematicSeats from "./Stage1SchematicSeats";
 import Stage1SeatLegend from "./Stage1SeatLegend";
 import { stage1InfoTooltipText } from "./stage1InfoTooltipText";
 import { buildSeatAssessment, anySeatAssessed } from "./stage1SeatAssessment";
+import CollapsibleRegion from "./CollapsibleRegion";
+import Stage1SelectionSummary, { ToggleControl } from "./Stage1SelectionSummary";
+import useStage1SelectionPresentation from "./useStage1SelectionPresentation";
+import {
+  SELECTION_STATE, instancesSignature, buildSelectionSnapshot, resolveSelectionSummary,
+} from "./stage1SelectionPresentation";
 
 // The screening-context rows now live in the shared detailed analysis; the
 // depression formatter stays importable from here.
@@ -96,14 +102,14 @@ function arrangementMatchesStage1Option(instances, option, roomDims) {
   return coordinatesMatch(currentSources, recSources);
 }
 
-function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition }) {
+function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition, className = "h-44 w-full" }) {
   const width = Number(roomDims?.widthM) || 1;
   const length = Number(roomDims?.lengthM) || 1;
   const radius = Math.max(0.04, Math.min(width, length) * 0.04);
   const pad = radius * 1.5;
   const seatAssessment = useMemo(() => buildSeatAssessment(option), [option]);
   return (
-    <svg preserveAspectRatio="xMidYMid meet" viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${length + 2 * pad}`} className="h-44 w-full rounded border border-[#EFEDE8] bg-[#FAF9F7]"
+    <svg preserveAspectRatio="xMidYMid meet" viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${length + 2 * pad}`} className={`${className} rounded border border-[#EFEDE8] bg-[#FAF9F7]`}
       role="img" aria-label={`Schematic: ${option?.quantity || 0} subwoofers`}>
       <rect x="0" y="0" width={width} height={length} fill="none"
         stroke="#BFB9AE" strokeWidth={Math.max(0.015, radius * 0.15)} />
@@ -266,7 +272,11 @@ export default function Stage1LayoutCards({
   stage1CandidateCount,
   stage1Progress,
   stage1Previews,
+  moveOnToken = 0,
 }) {
+  const rootRef = useRef(null);
+  const justApplied = useRef(false);
+  const [kept, setKept] = useState(null);
   const [selectedKey, setSelectedKey] = useState(null);
   const [applyError, setApplyError] = useState(null);
   const pendingApply = useRef(null);
@@ -373,6 +383,7 @@ export default function Stage1LayoutCards({
       instances: installed,
     };
     setSelectedKey(null);
+    presentation.reveal();
     if (typeof onApplied === "function") onApplied();
   };
 
@@ -388,8 +399,41 @@ export default function Stage1LayoutCards({
   const hasRecommendedLocations = !discovering && !waiting && status !== "unavailable"
     && orderedOptions.some((o) => o?.recommendation?.status === "recommended");
 
+  // ── Completed selection: compact summary vs full comparison (view state only) ──
+  const signature = useMemo(() => instancesSignature(subwooferInstances), [subwooferInstances]);
+  const live = useMemo(() => {
+    const applied = orderedOptions.find((o) => o && arrangementMatchesStage1Option(subwooferInstances, o, roomDims));
+    return applied ? buildSelectionSnapshot(applied, stage1CandidateCount, signature) : null;
+  }, [orderedOptions, subwooferInstances, roomDims, stage1CandidateCount, signature]);
+  useEffect(() => {
+    setKept((prev) => (live || (prev && prev.signature !== signature ? null : prev)));
+  }, [live, signature]);
+  const summary = useMemo(() => {
+    const resolved = resolveSelectionSummary({ live, kept, signature, discovering });
+    if (!resolved) return null;
+    const count = resolved.snapshot.candidateCount ?? kept?.candidateCount ?? null;
+    return { ...resolved, snapshot: { ...resolved.snapshot, candidateCount: count } };
+  }, [live, kept, signature, discovering]);
+  const settled = !discovering && !waiting && (orderedOptions.some(Boolean) || status === "unavailable");
+  const presentation = useStage1SelectionPresentation({
+    rootRef, summaryState: summary?.state, choosing: selectedKey != null, moveOnToken, settled, justApplied,
+  });
+  const showFull = !summary || presentation.expanded;
+  const diagramOf = (snapshot) => (
+    <LayoutMiniSchematic option={snapshot.option} roomDims={roomDims} seatingPositions={seatingPositions}
+      rspPosition={rspPosition} className="h-28 w-24" />
+  );
+
   return (
-    <div className="space-y-6" data-bda-stage="choose-layout-stage1" data-stage1-status={status}>
+    <div
+      ref={rootRef}
+      onPointerDownCapture={presentation.markActive}
+      onKeyDownCapture={presentation.markActive}
+      onFocusCapture={presentation.markActive}
+      data-bda-stage="choose-layout-stage1"
+      data-stage1-status={status}
+      data-stage1-comparison-open={showFull ? "true" : "false"}
+    >
       <div>
         <h4 className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           Choose Subwoofer Layout
@@ -400,6 +444,7 @@ export default function Stage1LayoutCards({
             data-stage1-response-info="true"
           >i</span>
         </h4>
+        <CollapsibleRegion open={showFull} instant={presentation.instant}>
         {/* Only a state that needs saying is stated; a ready set speaks for itself. */}
         {(status === "unavailable" || waiting || discovering || hasRecommendedLocations) && (
           <p className="mt-1 text-[12px] text-[#625143]" data-stage1-status-message={discovering ? "calculating" : hasRecommendedLocations ? "ready" : undefined}>
@@ -420,8 +465,43 @@ export default function Stage1LayoutCards({
               : <>ADI has evaluated {stage1CandidateCount} potential subwoofer arrangements for your room.</>}
           </p>
         )}
+        </CollapsibleRegion>
       </div>
 
+      {/* Selection confirmation (full comparison open) and compact summary (folded). */}
+      {summary && (
+        <>
+          <CollapsibleRegion open={showFull} instant={presentation.instant}>
+            <div className="flex items-center justify-between gap-3 pt-4" data-stage1-selection-confirmation={summary.state}>
+              <span className={`text-[12px] font-medium ${summary.state === SELECTION_STATE.VALID ? "text-[#3F6B52]" : "text-[#8C6D2F]"}`}>
+                {summary.state === SELECTION_STATE.VALID
+                  ? `${summary.snapshot.quantity}-subwoofer layout applied`
+                  : "Reassessment required for the applied layout"}
+              </span>
+              <ToggleControl
+                onToggle={() => presentation.toggle(false)}
+                aria-expanded={true}
+                data-stage1-hide-comparison="true"
+                className="rounded-md border border-[#D9D5CE] px-3 py-1.5 text-[11px] font-medium text-[#625143] transition-colors hover:bg-[#F3F1EC]"
+              >
+                Hide comparison
+              </ToggleControl>
+            </div>
+          </CollapsibleRegion>
+          <CollapsibleRegion open={!showFull} instant={presentation.instant}>
+            <div className="pt-4">
+              <Stage1SelectionSummary
+                summary={summary}
+                diagram={diagramOf(summary.snapshot)}
+                onExpand={() => presentation.toggle(true)}
+              />
+            </div>
+          </CollapsibleRegion>
+        </>
+      )}
+
+      <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
+      <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
 
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
@@ -468,6 +548,8 @@ export default function Stage1LayoutCards({
           <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} />
         </>
       )}
+      </div>
+      </CollapsibleRegion>
     </div>
   );
 }

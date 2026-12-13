@@ -1,0 +1,68 @@
+// Completed-selection presentation: the compact summary rules are view state only.
+// Run: node src/test/_p7-run.mjs test/stage1-selection-presentation.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  SELECTION_STATE, instancesSignature, buildSelectionSnapshot,
+  resolveSelectionSummary, mayAutoCollapse, sectionScrolledBeyond,
+} from '@/components/room/bass/bda/stage1SelectionPresentation';
+
+const sub = (x, y, group = 'front', extra = {}) => ({ enabled: true, group, position: { x, y }, ...extra });
+const option = (quantity = 2) => ({ quantity, ready: true, familyLabel: 'Front wall pair', recommendation: { status: 'recommended', evidence: {} } });
+
+test('signature ignores order, model and disabled cabinets', () => {
+  const a = instancesSignature([sub(1, 0), sub(3, 0, 'front', { model: 'X' }), sub(2, 2, 'rear', { enabled: false })]);
+  const b = instancesSignature([sub(3, 0), sub(1, 0)]);
+  assert.equal(a, b);
+  assert.notEqual(a, instancesSignature([sub(1, 0), sub(3.01, 0)]));
+});
+
+test('snapshot keeps quantity, assessment wording and the real evaluated count', () => {
+  const snap = buildSelectionSnapshot(option(2), 142, 'sig');
+  assert.equal(snap.quantity, 2);
+  assert.equal(snap.assessmentLabel, 'Good performance');
+  assert.equal(snap.candidateCount, 142);
+  assert.equal(buildSelectionSnapshot(option(1), undefined, 'sig').candidateCount, null);
+  assert.equal(buildSelectionSnapshot(null, 10, 'sig'), null);
+});
+
+test('a layout in the current assessment is a valid selection', () => {
+  const live = buildSelectionSnapshot(option(), 100, 'sig');
+  const r = resolveSelectionSummary({ live, kept: null, signature: 'sig', discovering: false });
+  assert.equal(r.state, SELECTION_STATE.VALID);
+});
+
+test('invalidated assessment keeps the same layout and asks for reassessment', () => {
+  const kept = buildSelectionSnapshot(option(), 100, 'sig');
+  const stale = resolveSelectionSummary({ live: null, kept, signature: 'sig', discovering: false });
+  assert.equal(stale.state, SELECTION_STATE.REASSESS);
+  assert.equal(stale.snapshot.quantity, 2);
+  const busy = resolveSelectionSummary({ live: null, kept, signature: 'sig', discovering: true });
+  assert.equal(busy.state, SELECTION_STATE.REASSESSING);
+  const during = resolveSelectionSummary({ live: kept, kept, signature: 'sig', discovering: true });
+  assert.equal(during.state, SELECTION_STATE.REASSESSING);
+});
+
+test('a layout the designer has since changed is not presented as the selection', () => {
+  const kept = buildSelectionSnapshot(option(), 100, 'sig');
+  assert.equal(resolveSelectionSummary({ live: null, kept, signature: 'other', discovering: false }), null);
+  assert.equal(resolveSelectionSummary({ live: null, kept: null, signature: '', discovering: false }), null);
+});
+
+test('never folds while choosing, recently active, already folded or not a valid selection', () => {
+  const base = { expanded: true, summaryState: SELECTION_STATE.VALID, choosing: false, recentlyActive: false };
+  assert.equal(mayAutoCollapse(base), true);
+  assert.equal(mayAutoCollapse({ ...base, choosing: true }), false);
+  assert.equal(mayAutoCollapse({ ...base, recentlyActive: true }), false);
+  assert.equal(mayAutoCollapse({ ...base, expanded: false }), false);
+  assert.equal(mayAutoCollapse({ ...base, summaryState: SELECTION_STATE.REASSESS }), false);
+  assert.equal(mayAutoCollapse({ ...base, summaryState: undefined }), false);
+});
+
+test('scrolled beyond only once the whole section is above the viewport', () => {
+  assert.equal(sectionScrolledBeyond(-100, 0), true);
+  assert.equal(sectionScrolledBeyond(-10, 0), false);
+  assert.equal(sectionScrolledBeyond(400, 0), false);
+  assert.equal(sectionScrolledBeyond(NaN, 0), false);
+});
