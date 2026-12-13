@@ -186,6 +186,14 @@ test("commercial words and quantity-as-such never appear in the explanation or t
   }
 });
 
+// Visible text of a rendered tree, with adjacent text nodes joined as the dealer reads them.
+function renderedText(node) {
+  if (node == null) return "";
+  if (typeof node === "string") return node;
+  if (Array.isArray(node)) return node.map(renderedText).join("");
+  return renderedText(node.children);
+}
+
 test("the dealer sees the plain sentence; the detailed analysis carries the figures and the threshold", () => {
   const opts = reference();
   const tree = Renderer.create(React.createElement(Stage1AssessmentSummary, { options: opts, seatingPositions: [] }));
@@ -200,7 +208,9 @@ test("the dealer sees the plain sentence; the detailed analysis carries the figu
   const details = view.root.findAll((n) => n.type === "details")[0];
   const block = details.findAll((n) => n.props?.["data-stage1-preference-detail"]);
   assert.equal(block.length, 1, "the decision is documented once, inside the detailed analysis");
-  assert.match(JSON.stringify(details.children.map(String)) + JSON.stringify(view.toJSON()), /at least 2 dB/);
+  // The dealer-facing methodology summary states the threshold in one plain sentence. React renders the
+  // interpolated figure as its own text node, so the rendered text is joined before it is read.
+  assert.match(renderedText(view.toJSON()), /prefers the simpler layout unless an additional location improves seat response by at least 2 dB\./);
   view.unmount();
 });
 
