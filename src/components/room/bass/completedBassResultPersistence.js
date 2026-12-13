@@ -138,9 +138,9 @@ export function buildAssessmentEnvelope(contract) {
   const finalResponse = contract?.finalOptimisedBassResponse;
   if (!finalResponse) return null;
 
-  const achievedP18FrequencyHz = Number.isFinite(Number(finalResponse.achievedP18FrequencyHz))
+  const achievedP18FrequencyHz = finalResponse.achievedP18FrequencyHz != null && Number.isFinite(Number(finalResponse.achievedP18FrequencyHz))
     ? Number(finalResponse.achievedP18FrequencyHz)
-    : (Number.isFinite(Number(finalResponse.finalSeatVariationData?.p18?.extensionHz))
+    : (finalResponse.finalSeatVariationData?.p18?.extensionHz != null && Number.isFinite(Number(finalResponse.finalSeatVariationData?.p18?.extensionHz))
       ? Number(finalResponse.finalSeatVariationData.p18.extensionHz)
       : null);
 
@@ -234,6 +234,11 @@ export function validateAssessmentEnvelopeAuthority(contract) {
     return { valid: false, reason: "reference-eq-calibrated-rsp-mismatch" };
 
   if (hasNotAssessable) {
+    // A legacy null crossing could be coerced to 0 Hz and graded Level 4.
+    // Require a fresh result instead of restoring that impossible grade.
+    const p18 = contract?.productAnalysis?.parameters?.p18;
+    if (p18?.value === null && p18.level > 0 && p18.designHz === 0)
+      return { valid: false, reason: "p18-grade-without-extension" };
     // Terminal not-assessable state — skip band limit, P18 parity, and
     // per-seat grade validation. But still verify the not-assessable
     // declaration is well-formed: a non-empty reason, level 0, and null
@@ -423,9 +428,9 @@ export function compactCompletedBassContract(contract, { graphPayloadTimings = n
       perSeatP19Results: [], // P19 is RSP-only — no per-seat P19 results.
       perSeatP20Results: contract.selectedCandidate?.perSeatP20Results || [],
       p14TargetBasis: contract.selectedCandidate?.p14TargetBasis || contract.productAnalysis?.parameters?.p14?.targetBasis || "minimum",
-      achievedP18FrequencyHz: Number.isFinite(Number(contract.selectedCandidate?.achievedP18FrequencyHz))
+      achievedP18FrequencyHz: contract.selectedCandidate?.achievedP18FrequencyHz != null && Number.isFinite(Number(contract.selectedCandidate?.achievedP18FrequencyHz))
         ? Number(contract.selectedCandidate.achievedP18FrequencyHz)
-        : (Number.isFinite(Number(contract.finalOptimisedBassResponse?.achievedP18FrequencyHz))
+        : (contract.finalOptimisedBassResponse?.achievedP18FrequencyHz != null && Number.isFinite(Number(contract.finalOptimisedBassResponse?.achievedP18FrequencyHz))
           ? Number(contract.finalOptimisedBassResponse.achievedP18FrequencyHz)
           : null),
     },

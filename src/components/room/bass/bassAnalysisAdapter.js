@@ -530,14 +530,18 @@ export function adaptCurrentBassOptimisationResult({
   // P14 request is above the product envelope. A P14 miss must not erase a valid
   // 1/3-octave-smoothed -3 dB crossing (for example 30.65 Hz → 30 Hz → Min L2).
   const p18ResultAvailable = p18Assessment.level != null;
+  const p18NotEvaluated = !p18ResultAvailable && optimisationResult?.p18Evaluated === false
+    && !!optimisationResult?.p18NotEvaluatedReason;
   const p18Level = p18Assessment.level;
   contract.productAnalysis.parameters.p18 = {
     ...createBassParameterResult({
-      parameter: PARAM_P18, status: paramStatus(p18ResultAvailable), level: p18Level, value: p18Value,
+      parameter: PARAM_P18, status: paramStatus(p18ResultAvailable || p18NotEvaluated), level: p18Level, value: p18Value,
+      ...(p18NotEvaluated ? { reason: optimisationResult.p18NotEvaluatedReason } : {}),
       unit: "Hz", passedL1: p18Level != null ? p18Level >= 1 : false, isStale,
       targetBasis: selectedP18TargetBasis,
       targetBasisDetail: formatP18TargetBasisDetail(selectedP18TargetBasis),
     }),
+    ...(p18NotEvaluated ? { notAssessable: true, notAssessableReason: optimisationResult.p18NotEvaluatedReason } : {}),
     designHz: p18Assessment.designHz,
     performanceBand: p18Assessment.performanceBand,
     performanceMultiplier: p18Assessment.performanceMultiplier,

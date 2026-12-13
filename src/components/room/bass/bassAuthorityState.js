@@ -363,6 +363,11 @@ export function resolveBassAuthorityState({
         return { ...withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED),
           message: 'Select the front speakers, surrounds and at least one subwoofer to complete the engineering assessment.' };
       }
+      if (hasCurrentUnassessedResponse(completedBassAuthority)) {
+        return { ...withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED),
+          label: "Bass target not reached",
+          message: "The selected system falls short of the output target. P19 and P20 could not be assessed at that output." };
+      }
       const bassNote = bassDomainBlockNote(matchingAttempt);
       return bassNote
         ? { ...withCopy(BASS_AUTHORITY_STATE.UPDATE_REQUIRED), message: bassNote }
@@ -388,6 +393,17 @@ export function resolveBassAuthorityState({
   // A previous result is retained while the design has moved on: the values on
   // screen are a preview, not the current authority.
   return withCopy(BASS_AUTHORITY_STATE.NEEDS_CALCULATION);
+}
+
+// The selected system can finish its assessment with no gradeable response.
+// A different layout, a stale result or a missing parameter cannot assert this.
+export function hasCurrentUnassessedResponse(authority) {
+  const p = authority?.contract?.productAnalysis?.parameters;
+  return authority?.authorityStatus === BASS_AUTHORITY_STATUS.AUTHORITATIVE
+    && !!authority.currentFingerprint && authority.currentFingerprint === authority.contract?.job?.resultFingerprint
+    && p?.p14?.pass === false
+    && [p.p19, p.p20].every(metric => metric?.status === "complete" && metric.notAssessable === true
+      && metric.value === null && metric.reason === "p14-operating-point-not-achieved");
 }
 
 export default resolveBassAuthorityState;

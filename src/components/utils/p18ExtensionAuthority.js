@@ -32,6 +32,7 @@ export function normalizeP18TargetBasis(value) {
 }
 
 export function resolveP18DesignHz(rawHz) {
+  if (rawHz == null || rawHz === "" || typeof rawHz === "boolean") return null;
   const value = Number(rawHz);
   return Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 }

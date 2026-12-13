@@ -121,6 +121,8 @@ import { waitForOptimiserPlanSave, readPublishedOptimiserPlan } from "@/componen
 import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
+import { hasCurrentUnassessedResponse } from "../bassAuthorityState";
+import { BASELINE_PARITY_COPY } from "../optimiserPlan/optimiserBaselineAuthority";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 import {
   buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
@@ -1708,6 +1710,10 @@ export default function OptimiseAndCalculate({
   // ── Render ──
   const status = workflowState.status;
   const isError = status === "error";
+  const missingUnassessableBaseline = isError && workflowState.failurePhase !== "plan-save"
+    && workflowState.error === BASELINE_PARITY_COPY.MISSING_MESSAGE
+    && !isCalculating && shared?.bassLifecycleState === "complete"
+    && hasCurrentUnassessedResponse(shared?.completedBassAuthority);
   const previousDesignSaveFailed = isPreviousDesignPlan(savedJointPlan, shared?.cacheKey)
     && (workflowState.failurePhase === "plan-save" || isPlanPersistenceFailure(savedJointPlan?.failure?.status));
   const electronicKey = buildAutomaticElectronicKey(shared?.baseDesignFingerprint, shared?.targetKey);
@@ -1857,7 +1863,10 @@ export default function OptimiseAndCalculate({
           deleted or altered. */}
 
       {/* ── Error state ── */}
-      {isError && (
+      {missingUnassessableBaseline && (
+        <p className="text-[12px] text-[#625143]">Electronic optimisation needs an assessable response. Review the system or output target before retrying.</p>
+      )}
+      {isError && !missingUnassessableBaseline && (
         <div className="rounded-md border border-red-200 bg-red-50 p-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-red-700" />
