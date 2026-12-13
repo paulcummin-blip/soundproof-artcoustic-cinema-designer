@@ -242,6 +242,7 @@ export function useEvaluatedPlacementRecommendations({
   // requires the model and P14 target in addition to geometry.
   const stage1Enabled = recGateActive && !explicitPlacementRunning && inputs.geometryReady && inputs.hasPrimarySeat;
   const stage2Enabled = recGateActive && !explicitPlacementRunning && inputs.canEvaluate;
+  useEffect(()=>console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" parts "+geometryFingerprint+" "+JSON.stringify([rspPosition, seatingPositions?.map(s=>[s.id,s.x,s.y,s.z,s.priority]),computeStage1Fingerprint({roomDims,rspPosition,seatingPositions,physicsOptions:DEFAULT_BEST_SUB_LAYOUT_PHYSICS}),physicsOptions?.surfaceAbsorption,physicsOptions?.roomDamping])),[geometryFingerprint]); // TRACEADI
   function timing(...args){console.log("ADI-S1 "+new Date().toISOString().slice(11,23)+" "+args.join(" "))} // TRACEADI
 
   // Pass the SAME requestId to both hooks. When geometry changes, both reset
