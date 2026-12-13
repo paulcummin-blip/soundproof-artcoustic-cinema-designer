@@ -1,16 +1,16 @@
 // BassDesignAssistant.jsx
 //
-// Bass Design Assistant — Frozen UX Workflow
+// Bass Design Assistant — progressive Subwoofer Design workflow
 //
-// The workflow is:
-//   1. Choose Layout
-//   2. Choose Design Target
-//   3. Calculate Performance
-//   4. Understand Performance   (Sprint 2)
-//   5. Optimise Bass             (Sprint 2)
-//   6. Presentation              (Sprint 2)
+// Three sequential sections, and nothing else:
+//   1. Subwoofer Layout     — choose the arrangement (ADI Stage 1)
+//   2. Subwoofer Selection  — products, output target and configuration
+//   3. Bass Performance     — the achievable RP22 result, optimised by ADI
 //
-// Sprint 1 implements stages 1–3 only.
+// ADI optimisation is not a separate workflow, step or control: it runs inside
+// Bass Performance through the existing automatic calculation and optimisation
+// authorities, and its detail (crossover, delay, gain, phase, polarity, EQ) is
+// available on demand beneath the graph.
 //
 // This is a PRESENTATION and INFORMATION-ARCHITECTURE change only.
 // It does NOT change acoustics maths, P14/P18/P19/P20 grading, optimiser
@@ -18,14 +18,10 @@
 //
 // It consumes existing shared authority only:
 //   - useSharedBassResults()           → lifecycle, authority, seating
-//   - OptimiseAndCalculate              → single calculation action
-//   - StartingLayoutCards              → Stage 1 (Choose Layout)
-//   - CurrentLayoutBanner              → compact layout summary
-//   - ChooseDesignTarget               → Stage 2 (P14 + P18 design objectives)
-//
-// When implementation decisions conflict with the existing UI, prefer the
-// frozen workflow over the existing interface. The Subwoofer Design
-// Experience is now the product authority.
+//   - OptimiseAndCalculate              → automatic calculation and optimisation
+//   - Stage1LayoutCards                 → Stage 1 (Subwoofer Layout)
+//   - ChooseDesignTarget + SubwooferPanel → Stage 2 (products and objectives)
+//   - BassPerformanceStrip, P20SeatStrip, BassResponse → Stage 3 (RP22 + graph)
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
 import { useSharedBassResults } from "@/components/room/bass/bassResultsStore";
@@ -38,13 +34,19 @@ import { useEvaluatedRecommendations } from "@/components/room/bass/bda/evaluate
 import { useActiveProjectId } from "@/components/state/project-session";
 import { deriveRspPosition, deriveAmplifierPowerPerSubW } from "@/components/room/bass/bda/recommendationInputs";
 import ChooseDesignTarget from "@/components/room/bass/bda/ChooseDesignTarget";
-import CurrentDesignBar from "@/components/room/bass/bda/CurrentDesignBar";
+import ProgressiveSection from "@/components/room/bass/bda/ProgressiveSection";
+import BassPerformanceSummary from "@/components/room/bass/bda/BassPerformanceSummary";
+import useProgressiveSections from "@/components/room/bass/bda/useProgressiveSections";
+import {
+  SECTION, SECTION_STATE, resolveSectionStates, describeLayout, describeSelection,
+  describeOptimisation, isOptimisationApplied,
+} from "@/components/room/bass/bda/progressiveWorkflow";
+import { useOptimiserPlanView } from "@/components/room/bass/optimiserPlan/useOptimiserPlanView";
 import BassPerformanceStrip from "@/components/room/bass/bda/BassPerformanceStrip";
 import P20SeatStrip from "@/components/room/bass/bda/P20SeatStrip";
 import RestorePreviousDesignBar from "@/components/room/bass/bda/RestorePreviousDesignBar";
 import BassGraphShellSkeleton from "@/components/room/bass/bda/BassGraphShellSkeleton";
 import { useCheckpointedCommits } from "@/components/room/bass/bda/bdaCheckpointAuthority";
-import { useEffectiveBassLifecycleState } from "@/components/room/bass/bda/useEffectiveBassLifecycle";
 import { createApplyRecalcSettleState, resolveApplyRecalcSettle } from "@/components/room/bass/bda/applyRecalcSettleAuthority";
 import SubwooferPanel from "@/components/room/SubwooferPanel";
 import PrimaryLedEngineeringPanel from "@/components/room/bass/primaryLed/PrimaryLedEngineeringPanel";
@@ -110,14 +112,6 @@ export default function BassDesignAssistant({
   // override to never see restoringActive=true.
   const bdaProjectId = shared?.scopeId || null;
   const bdaVersionId = shared?.versionId || null;
-
-  // ── Global restore display override ──────────────────────────────────
-  // Subscribe to restoreStateStore so CurrentDesignBar sees RESTORING on the
-  // same synchronous tick that RestorePreviousDesignBar calls setRestoring(true)
-  // — before BassBackgroundAnalysisOwner republishes shared.bassLifecycleState.
-  const effectiveBassLifecycleState = useEffectiveBassLifecycleState(
-    bdaProjectId, bdaVersionId, bassLifecycleState,
-  );
 
   // ── Safe bass design experimentation ────────────────────────────────────
   // Wrap ALL physical Apply paths with checkpoint capture. One shared helper
@@ -205,9 +199,9 @@ export default function BassDesignAssistant({
   const [applyRecalcPulse, setApplyRecalcPulse] = useState(0);
   const [applySettleTick, setApplySettleTick] = useState(0);
 
-  // Subwoofer Selection controls are permanently visible directly beneath the
-  // recommended layouts. The CurrentDesignBar "Change Speakers" action scrolls
-  // this block into view.
+  // The Subwoofer Selection section's own anchor, and the signal that the
+  // designer has moved on from the layout comparison (which may then fold into
+  // its compact summary).
   const subSelectionRef = useRef(null);
   // Working in Subwoofer Selection means the designer has moved on from the
   // layout comparison, which may then fold into its compact summary.
@@ -250,12 +244,45 @@ export default function BassDesignAssistant({
     shared?.fingerprint,
   ]);
 
-  // Stages 2–4 are visible once a subwoofer arrangement exists. The
-  // recommendation cards remain visible alongside them at all times.
+  // A subwoofer arrangement exists: the design has a layout, so the dependent
+  // sections unlock and the live room response becomes available.
   const layoutChosen = hasSubwoofers;
 
+  // ── Progressive workflow: Layout → Selection → Performance ──
+  // Three sequential sections. ADI optimisation is not a separate step and has
+  // no separate control: it runs inside Bass Performance, through the existing
+  // automatic calculation and optimisation authorities.
+  const sectionStates = useMemo(
+    () => resolveSectionStates({ instances: subwooferInstances }),
+    [subwooferInstances],
+  );
+  const sections = useProgressiveSections(sectionStates);
+  const layoutSummary = useMemo(() => describeLayout(subwooferInstances), [subwooferInstances]);
+  const selectionSummary = useMemo(() => describeSelection(subwooferInstances), [subwooferInstances]);
+  // The saved optimisation evidence, read for the one-line statement only. It
+  // decides no acoustic value: every level comes from the published result.
+  const planView = useOptimiserPlanView({
+    projectId: bdaProjectId || recProjectId,
+    versionId: bdaVersionId || recVersionId,
+    completedBassAuthority: shared?.completedBassAuthority,
+    currentDesignFingerprint: shared?.cacheKey || null,
+    instances: subwooferInstances,
+    seatingPositions,
+  });
+  const optimisation = describeOptimisation({
+    planStatus: planView?.status || null,
+    applied: isOptimisationApplied(planView),
+    running: isCalculating,
+  });
+  // Applying a layout folds the layout section and opens Subwoofer Selection.
+  const handleLayoutApplied = useCallback(() => {
+    handleEvaluatedApplied();
+    sections.focusSelection();
+  }, [handleEvaluatedApplied, sections.focusSelection]);
+  const performanceOpen = sections.open[SECTION.PERFORMANCE];
+
   return (
-    <div className="rounded-xl border border-[#DCDBD6] bg-white p-4 space-y-4" data-bda-workflow="true">
+    <div className="rounded-xl border border-[#DCDBD6] bg-white p-4 space-y-3" data-bda-workflow="true">
       {/* ── Header ── */}
       <div>
         <h3
@@ -270,25 +297,6 @@ export default function BassDesignAssistant({
       </div>
 
       {readOnly && <p className="text-xs text-[#625143]">Read-only. Saved bass design and results are available to review.</p>}
-
-      {/* ── Zone 1: Current Design ── */}
-      {layoutChosen && (
-        <CurrentDesignBar
-          frontModel={compat.frontModelDisplay}
-          frontCount={compat.frontCount}
-          rearModel={compat.rearModelDisplay}
-          rearCount={compat.rearCount}
-          subwooferInstances={subwooferInstances}
-          roomDims={roomDims}
-          bassLifecycleState={effectiveBassLifecycleState}
-          statusText={isPlacementPreview ? "Subwoofer positions changed. Previewing room response only." : null}
-          onChangeSpeakers={readOnly ? null : () => {
-            setTimeout(() => {
-              subSelectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }, 60);
-          }}
-        />
-      )}
 
       {/* ── Safe bass design experimentation: Restore / Keep ── */}
       {layoutChosen && !readOnly && (
@@ -309,150 +317,177 @@ export default function BassDesignAssistant({
         />
       )}
 
-      {/* ── Prerequisites: model + design target ── */}
-      {/* Shown before the evaluated shortlist so the designer can satisfy the
-          Stage 2 prerequisites (subwoofer model + P14 target) without first
-          placing 1, 2 or 4 subwoofers. The model picker reuses the existing
-          compatibility action and product master options; the Design Target
-          control reuses the existing P14/P18 selectors with their established
-          Minimum L2 default. Once a layout exists, the CurrentDesignBar owns
-          model display and the picker is hidden. */}
-      {!layoutChosen && (
-        <SubwooferModelPicker
-          model={compat.frontModelDisplay}
-          onChange={compat.setFrontSubModel}
-          disabled={disabled}
+      {/* ── 1. Subwoofer Layout ──
+          The comparison stays expanded until a valid layout is selected, then
+          folds into its compact summary. The always-mounted background runner
+          evaluates Stage 1/2 for the current room, seating, RSP and selected
+          subwoofer; this surface shows that global shortlist. Apply uses the
+          existing quantity-aware, fingerprint-protected authority. */}
+      <ProgressiveSection
+        number={1}
+        title="Subwoofer Layout"
+        sectionKey="layout"
+        state={sectionStates[SECTION.LAYOUT]}
+        summary={layoutSummary || "Choose the best subwoofer positions for this room"}
+        open={sections.open[SECTION.LAYOUT]}
+        onToggle={() => sections.toggle(SECTION.LAYOUT)}
+      >
+        {/* Shown before the shortlist so the Stage 2 prerequisite (a subwoofer
+            model) can be satisfied without first placing subwoofers. */}
+        {!layoutChosen && (
+          <SubwooferModelPicker
+            model={compat.frontModelDisplay}
+            onChange={compat.setFrontSubModel}
+            disabled={disabled}
+          />
+        )}
+        <fieldset disabled={readOnly} className="min-w-0">
+        <Stage1LayoutCards
+          projectId={bdaProjectId || recProjectId}
+          versionId={bdaVersionId || recVersionId}
+          seatingPositions={seatingPositions}
+          rspPosition={rspPosition}
+          options={evaluatedRecommendations.stage1Options}
+          status={evaluatedRecommendations.stage1Status}
+          waitingReason={evaluatedRecommendations.waitingReason}
+          roomDims={roomDims}
+          subwooferInstances={subwooferInstances}
+          frontSubsCfg={frontSubsCfg}
+          rearSubsCfg={rearSubsCfg}
+          commitInstances={wrappedCommitInstances}
+          stage1Fingerprint={evaluatedRecommendations.stage1Fingerprint}
+          stage1CandidateCount={evaluatedRecommendations.stage1CandidateCount}
+          stage1Progress={evaluatedRecommendations.stage1Progress}
+          stage1Previews={evaluatedRecommendations.stage1Previews}
+          onApplied={handleLayoutApplied}
+          moveOnToken={movedOnToken}
         />
-      )}
-      <ChooseDesignTarget disabled={disabled} />
-
-      {/* ── Choose Layout (ADI Starting Layout shortlist) ── */}
-      {/* The always-mounted background runner evaluates Stage 1/2 for the
-          current room, seating, RSP and selected subwoofer. This surface shows
-          the global shortlist: up to three credible, materially distinct,
-          canonically evaluated layouts — practical front/rear placements first,
-          exceptional side-wall layouts only when they deliver a whole-Level
-          improvement over the best practical candidate. No geometric
-          fallbacks: when no current evaluation exists, a compact waiting
-          state is shown. Every P19/P20 value comes from the candidate's own
-          canonical evaluation. Apply uses the existing quantity-aware,
-          fingerprint-protected authority. */}
-      <fieldset disabled={readOnly} className="min-w-0">
-      <Stage1LayoutCards
-        projectId={bdaProjectId || recProjectId}
-        versionId={bdaVersionId || recVersionId}
-        seatingPositions={seatingPositions}
-        rspPosition={rspPosition}
-        options={evaluatedRecommendations.stage1Options}
-        status={evaluatedRecommendations.stage1Status}
-        waitingReason={evaluatedRecommendations.waitingReason}
-        roomDims={roomDims}
-        subwooferInstances={subwooferInstances}
-        frontSubsCfg={frontSubsCfg}
-        rearSubsCfg={rearSubsCfg}
-        commitInstances={wrappedCommitInstances}
-        stage1Fingerprint={evaluatedRecommendations.stage1Fingerprint}
-        stage1CandidateCount={evaluatedRecommendations.stage1CandidateCount}
-        stage1Progress={evaluatedRecommendations.stage1Progress}
-        stage1Previews={evaluatedRecommendations.stage1Previews}
-        onApplied={handleEvaluatedApplied}
-        moveOnToken={movedOnToken}
-      />
-      </fieldset>
+        </fieldset>
+      </ProgressiveSection>
 
       {/* Commissioned (Primary-led) recommendation: Engineering Mode validation
           view only. Read-only; renders nothing for dealers. */}
       <PrimaryLedEngineeringPanel recKey={recKey} />
 
-      {/* ── Subwoofer Selection — front/rear model, quantity, mounting height,
-          orientation and screen-position controls, permanently visible beneath
-          the recommended layouts. Reuses the existing SubwooferPanel (same
-          compatibility actions and canonical instances the recommendation and
-          optimiser pipelines read). Its own subwoofer low-pass crossover is the
-          shared project crossover authority (useProjectCrossover) also used by
-          the LCR and Bass Response panels. ── */}
-      <div ref={subSelectionRef} onPointerDownCapture={handleMovedOn} onFocusCapture={handleMovedOn}>
-        <div className="text-[13px] font-bold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif", marginBottom: 6 }}>
-          Subwoofer Selection
+      {/* ── 2. Subwoofer Selection ──
+          Products, output target and configuration. Reuses the existing
+          SubwooferPanel (same compatibility actions and canonical instances the
+          recommendation and optimiser pipelines read) and the existing
+          P14/P18 design targets. Locked until a layout exists — an ADI layout or
+          one established manually in the room plan. */}
+      <ProgressiveSection
+        number={2}
+        title="Subwoofer Selection"
+        sectionKey="selection"
+        state={sectionStates[SECTION.SELECTION]}
+        summary={selectionSummary}
+        lockedHint="Choose a layout above to continue. Subwoofers placed manually in the room plan also unlock this section."
+        open={sections.open[SECTION.SELECTION]}
+        onToggle={() => sections.toggle(SECTION.SELECTION)}
+      >
+        <div ref={subSelectionRef} onPointerDownCapture={handleMovedOn} onFocusCapture={handleMovedOn} className="space-y-3">
+          <ChooseDesignTarget disabled={disabled} />
+          <SubwooferPanel
+            appState={appState}
+            disabled={disabled}
+            frontSubsCfg={frontSubsCfg}
+            rearSubsCfg={rearSubsCfg}
+            subWarnings={subWarnings}
+            noWrapper
+          />
         </div>
-        <SubwooferPanel
-          appState={appState}
-          disabled={disabled}
-          frontSubsCfg={frontSubsCfg}
-          rearSubsCfg={rearSubsCfg}
-          subWarnings={subWarnings}
-          noWrapper
-        />
-      </div>
+      </ProgressiveSection>
 
-      {/* ── Zone 3: Performance ── */}
-      {/* The graph is the primary workspace. P14/P18/P19/P20 are the graph
-          header summary — not a separate panel. Click-to-highlight links the
-          pills to the graph's limiting frequency. */}
-      {layoutChosen && (
-        <div className="space-y-3">
-          <Suspense fallback={<BassGraphShellSkeleton />}>
-            <div className="rounded-lg border border-[#DCDBD6] bg-white p-3 space-y-2 relative">
-              {(isCalculating && hasResults) || isPreparingPreview ? (
-                <div className="absolute top-2 right-2 flex items-center gap-1.5 text-[10px] font-medium text-[#625143] bg-[#F4F1EC] px-2 py-1 rounded-md border border-[#E0DCD5]" style={{ zIndex: 10 }}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#213428] animate-pulse" />
-                  {isPreparingPreview ? "Preparing room-response preview…" : "Analysing updated design…"}
-                </div>
-              ) : null}
-              {previewTerminalMessage && (
-                <div className="absolute top-2 right-2 flex items-center gap-1.5 text-[10px] font-medium text-[#4A230F] bg-[#F1F0EE] px-2 py-1 rounded-md border border-[#C1B6AD]" style={{ zIndex: 10, maxWidth: 320 }}>
-                  {previewTerminalMessage}
-                </div>
-              )}
-              {/* Authoritative P14/P18/P19/P20 performance result strip.
-                  Placement preview subdues ONLY the P14/P18/P19/P20 result
-                  indicators — the Calculate Bass Parameters button and its
-                  status message stay at full opacity. */}
-              <BassPerformanceStrip placementPreviewActive={isPlacementPreview} readOnly={readOnly} />
-              {/* P20 individual seat-consistency results — directly below the
-                  strip. P20 is a seat-consistency parameter, so the headline
-                  and its constituent seat grades are one presentation. */}
-              <P20SeatStrip />
-              {/* The graph — visual authority for every RP22 result.
-                  Contains the RSP / All Seats / individual response selector. */}
-              {shared?.authoritative ? (
-                <BassResponse
-                  frontSubsCfg={frontSubsCfg}
-                  rearSubsCfg={rearSubsCfg}
-                  subWarnings={subWarnings}
-                  hideHeader={true}
-                  engineeringDetailCollapsed={true}
-                  isCalculating={isCalculating}
-                  isPreparingPreview={isPreparingPreview}
-                  previewTerminalMessage={previewTerminalMessage}
-                />
-              ) : (
-                <BassGraphShellSkeleton />
-              )}
-            </div>
-          </Suspense>
-        </div>
-      )}
+      {/* ── 3. Bass Performance ──
+          RP22 results are the primary performance information; the live
+          REW-aligned Room Response graph sits directly beneath them as
+          supporting acoustic evidence. The graph depends on valid geometry
+          alone, so it is available as soon as subwoofer locations exist —
+          independently of product selection or a completed RP22 calculation —
+          and stays live as the room, seating or subwoofer locations change.
+          Specialist controls (optimisation detail, calibration settings,
+          crossover and integration) sit beneath the graph, collapsed inside
+          their own panels. */}
+      <ProgressiveSection
+        number={3}
+        title="Bass Performance"
+        sectionKey="performance"
+        state={sectionStates[SECTION.PERFORMANCE]}
+        lockedHint="Choose a layout above to see the live room response."
+        open={performanceOpen}
+        onToggle={() => sections.toggle(SECTION.PERFORMANCE)}
+        detail={!performanceOpen && sectionStates[SECTION.PERFORMANCE] !== SECTION_STATE.LOCKED ? (
+          <BassPerformanceSummary
+            optimisation={optimisation}
+            onOpen={() => sections.set({ [SECTION.PERFORMANCE]: true })}
+          />
+        ) : null}
+      >
+        {layoutChosen && (
+          <div className="space-y-3">
+            <Suspense fallback={<BassGraphShellSkeleton />}>
+              <div className="rounded-lg border border-[#DCDBD6] bg-white p-3 space-y-2 relative">
+                {(isCalculating && hasResults) || isPreparingPreview ? (
+                  <div className="absolute top-2 right-2 flex items-center gap-1.5 text-[10px] font-medium text-[#625143] bg-[#F4F1EC] px-2 py-1 rounded-md border border-[#E0DCD5]" style={{ zIndex: 10 }}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#213428] animate-pulse" />
+                    {isPreparingPreview ? "Preparing room-response preview…" : "Analysing updated design…"}
+                  </div>
+                ) : null}
+                {previewTerminalMessage && (
+                  <div className="absolute top-2 right-2 flex items-center gap-1.5 text-[10px] font-medium text-[#4A230F] bg-[#F1F0EE] px-2 py-1 rounded-md border border-[#C1B6AD]" style={{ zIndex: 10, maxWidth: 320 }}>
+                    {previewTerminalMessage}
+                  </div>
+                )}
+                {/* Authoritative P14/P18/P19/P20 performance result strip.
+                    Placement preview subdues ONLY the result indicators. */}
+                <BassPerformanceStrip placementPreviewActive={isPlacementPreview} readOnly={readOnly} />
+                {/* P20 individual seat-consistency results — directly below the
+                    strip: the headline and its seat grades are one presentation. */}
+                <P20SeatStrip />
+                {/* The live Room Response graph — visual authority for every
+                    RP22 result. Contains the RSP / All Seats / individual
+                    response selector, and Graph Options for additional curves
+                    and engineering overlays. */}
+                {shared?.authoritative ? (
+                  <BassResponse
+                    frontSubsCfg={frontSubsCfg}
+                    rearSubsCfg={rearSubsCfg}
+                    subWarnings={subWarnings}
+                    hideHeader={true}
+                    engineeringDetailCollapsed={true}
+                    isCalculating={isCalculating}
+                    isPreparingPreview={isPreparingPreview}
+                    previewTerminalMessage={previewTerminalMessage}
+                  />
+                ) : (
+                  <BassGraphShellSkeleton />
+                )}
+              </div>
+            </Suspense>
 
-      {/* ── Zone 4: Recommended Improvement ── */}
-      {layoutChosen && (
-        <OptimiseAndCalculate
-          roomDims={roomDims || appState?.roomDims}
-          seatingPositions={seatingPositions}
-          subwooferInstances={subwooferInstances}
-          frontSubsCfg={frontSubsCfg}
-          rearSubsCfg={rearSubsCfg}
-          commitInstances={checkpointedCommitInstances}
-          commitSeating={checkpointedCommitSeating}
-          commitSeatingProvenance={appState?.setAppliedSeatingProvenance}
-          appliedSeatingProvenance={appState?.appliedSeatingProvenance}
-          hasCanonicalInstances={compat.hasCanonicalInstances}
-          appState={appState}
-          disabled={disabled}
-          readOnly={readOnly}
-          hasResults={hasResults}
-        />
-      )}
+            {/* Optimisation detail, calibration settings, crossover and
+                integration: available on demand, beneath the graph. ADI runs
+                automatically; this surface reports progress, the achievable
+                result and any recovery action. */}
+            <OptimiseAndCalculate
+              roomDims={roomDims || appState?.roomDims}
+              seatingPositions={seatingPositions}
+              subwooferInstances={subwooferInstances}
+              frontSubsCfg={frontSubsCfg}
+              rearSubsCfg={rearSubsCfg}
+              commitInstances={checkpointedCommitInstances}
+              commitSeating={checkpointedCommitSeating}
+              commitSeatingProvenance={appState?.setAppliedSeatingProvenance}
+              appliedSeatingProvenance={appState?.appliedSeatingProvenance}
+              hasCanonicalInstances={compat.hasCanonicalInstances}
+              appState={appState}
+              disabled={disabled}
+              readOnly={readOnly}
+              hasResults={hasResults}
+            />
+          </div>
+        )}
+      </ProgressiveSection>
     </div>
   );
 }
