@@ -1,4 +1,5 @@
-import { PERSISTENCE_OUTCOME as OUTCOME } from "../persistenceOutcome.js";
+import { PERSISTENCE_OUTCOME as OUTCOME, isEditingUnavailable } from "../persistenceOutcome.js";
+import { getSaveMode } from "@/components/state/sharedProjectSave.js";
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
 import { isPlanPersistenceFailure, planPersistenceTitle, OPTIMISER_FAILURE_STATUS } from "../optimiserPlan/optimiserPlanConstants.js";
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
@@ -126,7 +127,7 @@ import { BASELINE_PARITY_COPY } from "../optimiserPlan/optimiserBaselineAuthorit
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 import {
   buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
-  releaseAutomaticElectronicRun, declineAutomaticElectronicRuns, reserveVerifiedRetryTuning,
+  releaseAutomaticElectronicRun, holdAutomaticElectronicRunForEditing, declineAutomaticElectronicRuns, reserveVerifiedRetryTuning,
   getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
 import { useEngineeringMode } from "@/components/state/useEngineeringMode";
@@ -1144,7 +1145,8 @@ export default function OptimiseAndCalculate({
           publicationStatus: "not_attempted",
         }).catch(() => null);
         setWorkflowError(projectId, versionId,
-          "The completed ADI result has been retained. " + saveFailReason, "plan-save", failure.status);
+          isEditingUnavailable(saveAckError) ? saveFailReason : "The completed ADI result has been retained. " + saveFailReason,
+          "plan-save", failure.status);
         lastErrorPhaseRef.current = "plan-save";
         return;
       }
@@ -1569,6 +1571,7 @@ export default function OptimiseAndCalculate({
     heavyActionRunning: heavyAction?.status === "requested" || heavyAction?.status === "running",
     stage2Updating: stage2?.status === "updating",
     userQuiet, isDragging: dragActive, electronicMissing,
+    editingAvailable: getSaveMode(projectId) !== "blocked",
   });
   // The claim is two-phase: it is "completed" only when the workflow itself
   // reaches its complete outcome. An unmount before the start, an interruption
@@ -1585,8 +1588,12 @@ export default function OptimiseAndCalculate({
       try {
         await handleStartRef.current();
       } finally {
-        if (getOptimiseWorkflowState(projectId, versionId)?.status === "complete") {
+        const finalState = getOptimiseWorkflowState(projectId, versionId);
+        if (finalState?.status === "complete") {
           completeAutomaticElectronicRun(projectId, versionId, key);
+        } else if (finalState?.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED) {
+          // Completed, but editing authority refused the save: retained, never repeated by itself.
+          holdAutomaticElectronicRunForEditing(projectId, versionId, key);
         } else {
           releaseAutomaticElectronicRun(projectId, versionId, key);
         }
@@ -1710,6 +1717,9 @@ export default function OptimiseAndCalculate({
   // ── Render ──
   const status = workflowState.status;
   const isError = status === "error";
+  // The analysis completed; only the save awaits editing control. Calm, not a failure.
+  const awaitingSave = isError && workflowState.failurePhase === "plan-save"
+    && workflowState.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED;
   const missingUnassessableBaseline = isError && workflowState.failurePhase !== "plan-save"
     && workflowState.error === BASELINE_PARITY_COPY.MISSING_MESSAGE
     && !isCalculating && shared?.bassLifecycleState === "complete"
@@ -1752,9 +1762,13 @@ export default function OptimiseAndCalculate({
     // Expected stops (superseded by a newer design, baseline not yet current)
     // are part of the automatic programme and are never System Health failures.
     if (isError && isExpectedOptimiserStop(workflowState?.failureKind)) return;
+    // The analysis completed; only the save was refused because editing control
+    // is not held. Not a calculation failure, so not a System Health failure.
+    if (isError && workflowState?.failurePhase === "plan-save"
+        && workflowState?.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED) return;
     if (isError || isTimedOut) reportClientFailure({code:'ADI_OPTIMISATION_FAILED',operation:'adi-optimisation',
       projectId,versionId,detail:workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.')});
-  }, [isError,isTimedOut,projectId,versionId,workflowState?.error,workflowState?.failureKind]);
+  }, [isError,isTimedOut,projectId,versionId,workflowState?.error,workflowState?.failureKind,workflowState?.failurePhase]);
 
   return (
     <div className="space-y-3">
@@ -1867,21 +1881,21 @@ export default function OptimiseAndCalculate({
         <p className="text-[12px] text-[#625143]">Electronic optimisation needs an assessable response. Review the system or output target before retrying.</p>
       )}
       {isError && !missingUnassessableBaseline && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-3">
+        <div className={awaitingSave ? "rounded-md border border-[#C1B6AD] bg-[#F1F0EE] p-3" : "rounded-md border border-red-200 bg-red-50 p-3"}>
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-red-700" />
-            <span className="text-[12px] font-semibold text-red-800">
+            <AlertCircle className={awaitingSave ? "h-4 w-4 text-[#4A230F]" : "h-4 w-4 text-red-700"} />
+            <span className={awaitingSave ? "text-[12px] font-semibold text-[#4A230F]" : "text-[12px] font-semibold text-red-800"}>
               {workflowState.failurePhase === "plan-save" ? planPersistenceTitle(workflowState.failureKind) : "Optimisation incomplete"}
             </span>
           </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-red-700">
+          <p className={awaitingSave ? "mt-1 text-[10px] leading-relaxed text-[#4A230F]" : "mt-1 text-[10px] leading-relaxed text-red-700"}>
             {previousDesignSaveFailed ? "The retained plan belongs to an earlier design. Run ADI for the current design." : workflowState.error}
           </p>
           <button
             type="button"
             onClick={previousDesignSaveFailed ? runCalibrationAutoApply : handleRecoveryRetry}
             disabled={readOnly || recoveryBusy || (previousDesignSaveFailed && bassActionDisabled)}
-            className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
+            className={awaitingSave ? "mt-2 inline-flex items-center gap-1.5 text-[11px] text-[#4A230F] underline underline-offset-2 disabled:opacity-50" : "mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"}
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
             {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : RETRY_ASSESSMENT_LABEL}
