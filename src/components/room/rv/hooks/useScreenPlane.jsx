@@ -1,5 +1,4 @@
-import React, { useMemo, useEffect, useRef, useState } from "react";
-import { useExportMinScreenDepth } from "@/components/room/rv/hooks/useExportMinScreenDepth";
+import { useMemo, useEffect, useRef } from "react";
 import { useActualScreenFrontY } from "@/components/room/rv/hooks/useActualScreenFrontY";
 import { computeMinimumScreenDepthM } from "@/components/room/rv/utils/rvGeometry";
 import { resolveRspScreenFrontPlaneM } from "@/components/room/rsp/screenGeometryResolver";
@@ -24,13 +23,10 @@ export function useScreenPlane({
   const isLocked = appState?.screenPlaneLocked === true;
   const lockedY = appState?.lockedScreenFrontPlaneM;
 
-  const [calculatedMinScreenDepthM, setCalculatedMinScreenDepthM] = React.useState(
-    0.02 + 0.30 // WALL_BUFFER_M + SCREEN_BUFFER_M default
-  );
-  const lastCalcMinScreenDepthRef = useRef(null);
-
-  // LIVE EMIT: recompute minimum screen depth whenever anything relevant changes
-  useEffect(() => {
+  // Plan and Split remount this hook. Resolve clearance before publishing
+  // any plane, so a view change cannot briefly move the RSP and invalidate
+  // an unchanged Stage 1 search. Keep the existing clearance calculation.
+  const effectiveMinScreenDepthM = useMemo(() => {
     const roomWidthM = Number(appState?.roomDims?.widthM) || 4.5;
     const screenCentreX = roomWidthM / 2;
     const screenVisibleWidthM = Math.max(0.1, Number(screen?.visibleWidthInches || 100) * 0.0254);
@@ -118,52 +114,26 @@ export function useScreenPlane({
       }
     }
 
-    const calculatedValue = computeMinimumScreenDepthM({
+    return computeMinimumScreenDepthM({
       frontObjects: frontObjectsToCalculate,
       getDims: getModelDimsM,
       lcrAngles: { L: lcrAngleInfo.L, R: lcrAngleInfo.R },
       aimAtMLP: appState?.lcrAimMode === 'angled',
     });
-
-    // Guard: only update if value actually changed (prevent loops)
-    const prev = lastCalcMinScreenDepthRef.current;
-    if (typeof calculatedValue === "number" && typeof prev === "number") {
-      const nextR = Math.round(calculatedValue * 1000) / 1000;
-      const prevR = Math.round(prev * 1000) / 1000;
-      if (nextR === prevR) return;
-    }
-
-    lastCalcMinScreenDepthRef.current = calculatedValue;
-    setCalculatedMinScreenDepthM(calculatedValue);
   }, [
     placedSpeakers,
     frontSubs,
-    aimAtMLP,
+    appState?.roomDims?.widthM,
+    appState?.lcrAimMode,
+    isLocked,
+    lockedY,
     lcrAngleInfo.L,
     lcrAngleInfo.R,
     screen?.visibleWidthInches,
     screen?.floatDepthM,
     getModelDimsM,
-    mlpDotY_m,
     getCanonicalRole
   ]);
-
-  const exportMinScreenDepthM = useExportMinScreenDepth({
-    exportMode: 'default', // Not passed in, assume default
-    placedSpeakers,
-    frontSubs,
-    aimAtMLP,
-    lcrAngleInfo,
-    screenVisibleWidthInches: screen?.visibleWidthInches,
-    getModelDimsM,
-    getCanonicalRole
-  });
-
-  // Effective min depth: export uses sync value (if available), live uses state (effect-driven)
-  const effectiveMinScreenDepthM =
-    (false && Number.isFinite(exportMinScreenDepthM))
-      ? exportMinScreenDepthM
-      : calculatedMinScreenDepthM;
 
   const screenPlaneY = useActualScreenFrontY({
     effectiveMinScreenDepthM,
