@@ -4,6 +4,16 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-013 · Practical placement judgement: concerns are weighed, and practical advice crosses suitability states
+
+- **Accepted:** 2026-12-13 (preference version `adi-simpler-layout-6`, practical evidence `adi-practical-2`)
+- **Lessons:** ADI-L019
+- **Root cause:** a practical concern that was merely "material" (2 dB) automatically vetoed a measured improvement, so in Room C a 2.2 dB deeper shared depression at 46 Hz overrode a Primary-seat foundation improvement of about 9 dB. Separately, practical findings about an arrangement in a lower suitability state (test 13/12, four subwoofers) never reached the advice because the preference compares only the best state.
+- **Correction:** `stage1PracticalJudgement.js` weighs each concern against the benefits it competes with as a partial order on seat priority, region, magnitude and bandwidth (no score or weighting). A concern vetoes only when defensibly more significant than every benefit; otherwise the measured improvement stands and the concern is stated (dealer line and Engineering Mode "Practical weighing" lines). `stage1PracticalAdvice.js` records, for arrangements in a lower state, the leading practical benefit and concern against the recommended arrangement; the ADI Design Advice states them in one concise sentence. Observation only.
+- **Evidence:** `experiments/stage1-practical/report.mjs` (five frozen rooms), `advice1312.mjs` (test 13/12). Room C now keeps 2 subwoofers as the existing recommendation with the 46 Hz concern named; 13/12 advice names the four-subwoofer low-frequency consistency advantage and the upper-bass cancellation near 110 Hz. Every tier and verdict is identical with and without practical evidence.
+- **Regression:** `test/stage1-practical-conflict.test.mjs`, `test/stage1-practical-evidence-1312.test.mjs`, `test/stage1-simpler-layout-preference.test.mjs`, `test/stage1-primary-response-quality.test.mjs`
+- **Not changed:** raw response curves, evidence extraction, product independence, Primary-seat protection, the Schroeder reference, qualification criteria, thresholds, ranking, RP22 grading, Stage 2.
+
 ## M-012 · Stage 1 background calculation owned by the Room Designer lifecycle
 
 - **Accepted:** 2026-12-13 (checkpoint 6b1eb33ebe21d51b2e684104, "ADI – Keep Stage 1 results when switching Plan and Split by resolving screen clearance before publication"; hosted browser acceptance approved by the owner)

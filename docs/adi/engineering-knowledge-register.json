@@ -280,6 +280,23 @@
       "methodology": ["M-012"],
       "regression": ["test/adi-persistent-background-lifecycle.test.mjs", "test/stage1-product-agnostic-background.test.mjs"],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L019",
+      "title": "A material difference is evidence, not a veto: practical concerns are weighed against the benefits they accompany",
+      "status": "accepted_correction",
+      "category": "recommendation",
+      "lesson": "Practical placement judgement (adi-practical-2 evidence) reads the raw 1/3-octave response of every occupied seat, Primary and Secondary. In Room C a 2.2 dB deeper shared depression at 46 Hz vetoed a Primary-seat improvement of about 9 dB at the low-frequency foundation, because any weaker side stopped an earned improvement. A concern now holds an improvement back only when it is defensibly more significant than every benefit it competes with, judged on seat priority (Primary, then the seating as a whole, then Secondary), region (foundation before upper bass), magnitude and octave bandwidth: a partial order, with no score, weighting or new threshold. Where benefits and concerns conflict without a defensible preference, the existing recommendation stands and the concern is stated. The same practical evidence now reaches the ADI Design Advice for an arrangement in a lower suitability state than the recommended one (test 13/12: four subwoofers give materially more consistent low-frequency bass from seat to seat, but show a deeper upper-bass cancellation near 110 Hz at some seats), as observation only. No state, tier, preference, qualification result, threshold or RP22 grade changes; evidence extraction, raw curves, product independence and the Schroeder reference are unchanged. These are provisional Artcoustic diagnostics, not RP22 requirements.",
+      "evidence": [
+        { "type": "doc", "ref": "src/components/room/bass/bda/stage1PracticalJudgement.js" },
+        { "type": "doc", "ref": "src/components/room/bass/bda/stage1PracticalAdvice.js" },
+        { "type": "doc", "ref": "experiments/stage1-practical/report.mjs" },
+        { "type": "doc", "ref": "experiments/stage1-practical/advice1312.mjs" }
+      ],
+      "engineering_review_refs": [],
+      "methodology": ["M-013"],
+      "regression": ["test/stage1-practical-conflict.test.mjs", "test/stage1-practical-evidence-1312.test.mjs", "test/stage1-simpler-layout-preference.test.mjs", "test/stage1-primary-response-quality.test.mjs"],
+      "outstanding": null
     }
   ]
 }
