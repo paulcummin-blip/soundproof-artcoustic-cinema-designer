@@ -15,6 +15,7 @@
 // materially better for the occupied seats, the neutral evidence stays as it was.
 // ---------------------------------------------------------------------------
 
+import { assessLocalOutput } from './localOutputProtection';
 import { tuningPhaseRadians } from "@/bass/core/subwooferPhaseControl";
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 import {
@@ -26,7 +27,7 @@ import {
   symmetryGroups, buildSearchSpace, searchElectronicSettings, distanceAlignmentSeed,
 } from "./stage1ElectronicSearch";
 
-export const ELECTRONIC_OPTIMISATION_VERSION = "adi-electronic-1";
+export const ELECTRONIC_OPTIMISATION_VERSION = "adi-electronic-2";
 // An improvement smaller than this is noise, not a demonstrated gain.
 export const MATERIAL_IMPROVEMENT_DB = 0.25;
 const PRIMARY_NO_WORSE_DB = 0.05;
@@ -163,7 +164,12 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
   });
 
   const neutralMirror = mirrorDeviationDb(evaluated.transfer, seatingPositions, roomDims.widthM);
-  let chosen = null;
+  const occupied = transfer => transfer.seatCurves.map(c=>({
+    seatId:c.seatKey, responseData:c.responseData,
+    isPrimary:resolveSeatPriority(seatingPositions[c.seatIndex])===PRIMARY,
+  }));
+  const before = occupied(evaluated.transfer);
+  let chosen = null, rejectedOutput = null;
   for (const finalist of search.finalists) {
     const tuning = sourceTuning(groups, finalist.settings, sources.length);
     const transfer = toTransfer(sumCurves(perSource, listeners, tuning), listeners);
@@ -180,7 +186,12 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
       && finalist.retention.bandDb >= -ELECTRONIC_LIMITS.maxOutputSacrificeDb
       && finalist.retention.lowBandDb >= -ELECTRONIC_LIMITS.maxOutputSacrificeDb;
     if (!eligible) continue;
-    if (!chosen || compareBestAvailable(score, chosen.score) < 0) chosen = { finalist, tuning, transfer, qualification, score, mirror };
+    const localOutput = assessLocalOutput(before, occupied(transfer), neutral.anchorDb);
+    if (!localOutput.passed) {
+      if (!rejectedOutput || localOutput.worst?.lossDb > rejectedOutput.worst?.lossDb) rejectedOutput = localOutput;
+      continue;
+    }
+    if (!chosen || compareBestAvailable(score, chosen.score) < 0) chosen = { finalist, tuning, transfer, qualification, score, mirror, localOutput };
   }
 
   const gain = chosen && {
@@ -193,6 +204,7 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
   const common = {
     groups,
     evaluationCount: search.evaluations,
+    rejectedOutput,
     symmetry: { tiedGroups: groups.filter((g) => g.length > 1).length, mirroredSeatPairs: neutralMirror.pairs, neutralMirrorDb: round(neutralMirror.worstDb, 3) },
   };
   if (!material) return done({ ...common, reason: chosen ? "no_material_gain" : "no_eligible_setting", tuning: neutralTuning(sources.length) });
@@ -210,6 +222,7 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
       applied: true,
       reason: "demonstrated_gain",
       tuning: chosen.tuning,
+      localOutput: chosen.localOutput,
       score: chosen.score,
       improvementDb: { main: round(gain.main, 3), primary: round(gain.primary, 3), secondary: round(gain.secondary, 3) },
       retention: { bandDb: round(chosen.finalist.retention.bandDb, 2), lowBandDb: round(chosen.finalist.retention.lowBandDb, 2), limitDb: ELECTRONIC_LIMITS.maxOutputSacrificeDb },

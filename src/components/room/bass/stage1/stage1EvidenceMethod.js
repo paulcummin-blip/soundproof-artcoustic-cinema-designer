@@ -20,7 +20,8 @@
 // Bump this when a later methodology adds evidence the recommendation comparison reads.
 // ---------------------------------------------------------------------------
 
-export const ADI_EVIDENCE_METHOD_VERSION = "adi-electronic-1";
+// v2 preserves the neutral pressure reference at every occupied seat.
+export const ADI_EVIDENCE_METHOD_VERSION = "adi-electronic-2";
 
 /** True when the finalist's qualification evidence was produced by the current method. */
 export function finalistMethodCurrent(finalist) {
