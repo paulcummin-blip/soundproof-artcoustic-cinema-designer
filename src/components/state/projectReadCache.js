@@ -6,6 +6,7 @@
  * mounts and route transitions from multiplying entity reads.
  */
 import { base44 } from "@/api/base44Client";
+import { decodeTargetBank } from "../room/bass/targetBankStorage.js";
 import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import {
   isSharedProject,
@@ -143,11 +144,15 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
       "-updated_date", 1,
       ...(narrow ? [0, ["id", "project_id", "version_id", "current_fingerprint", "completed_by_fingerprint"]] : []),
     );
+    // Decode once in the scoped, single-flight read, before any consumer can
+    // see the bank. Keep completed authority and publications independent.
+    const row = Array.isArray(rows) ? rows[0] : null;
+    const bank = row?.target_cache?.packing ? await decodeTargetBank(row.target_cache) : row?.target_cache;
     const activeContext = getSharedReadContext();
     if (activeContext.identity !== context.identity || (shared && activeContext !== context) || !Array.isArray(rows)) {
       throw new Error("Bass evidence response could not be verified in the current account.");
     }
-    return rows[0] ?? null;
+    return row && bank !== row.target_cache ? { ...row, target_cache: bank } : row ?? null;
   };
   if (narrow) return load();
   return singleFlight(shared ? sharedAnalysisReads : analysisReads, key, load, { ...options, forgetFailure: true });

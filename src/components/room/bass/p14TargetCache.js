@@ -1,4 +1,5 @@
 import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite, persistenceError, verificationError } from "./persistenceOutcome.js";
+import { encodeTargetBank } from "./targetBankStorage.js";
 import { withBassCacheWriteLock } from './bassCacheWriteLock';
 import { canonicalSavedValue } from './durableBassWrite';
 // p14TargetCache.js — Persistent P14 background target cache.
@@ -529,13 +530,15 @@ export function flushTargetCachePersistence(projectId, versionId) {
   persistenceTimers.delete(key);
   if (!dirtyProjects.has(key)) return writeQueues.get(key) || Promise.resolve();
 
-  const snapshot = JSON.parse(JSON.stringify(ensureCache(projectId, versionId)));
-  const signature = JSON.stringify(snapshot);
+  const signature = JSON.stringify(ensureCache(projectId, versionId));
+  const snapshot = JSON.parse(signature);
   dirtyProjects.delete(key);
 
   const dbFilter = bassDbFilter(projectId, versionId);
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
     try {
+      // Never occupy the foreground publication lock during compression.
+      const storedBank = await encodeTargetBank(snapshot, signature);
 /*SPTR*/globalThis.__spTim?.("bankWait",Object.keys(snapshot.targets).length);/*ENDSPTR*/      await withBassCacheWriteLock(key, async () => {
       // A queued flush must not overwrite a replacement or a newer sweep.
       if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
@@ -559,12 +562,13 @@ export function flushTargetCachePersistence(projectId, versionId) {
         completed_cache_version: COMPLETED_BASS_CACHE_VERSION,
         instance_authority_version: INSTANCE_AUTHORITY_VERSION,
         metric_schema_version: RP22_BASS_METRIC_SCHEMA_VERSION,
-        target_cache: snapshot,
+        target_cache: storedBank,
       };
       if (!record?.account_id && project.account_id) payload.account_id = project.account_id;
       const matches = row => row?.project_id === projectId && row?.version_id === versionId
         && Object.entries(payload).every(([field, value]) => canonicalSavedValue(row[field]) === canonicalSavedValue(value));
       if (!matches(record)) {
+        if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
         let response = null;
         let writeError = null;
         try {
