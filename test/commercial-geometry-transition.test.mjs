@@ -80,3 +80,10 @@ test('a version transition never exposes old authority while the next geometry r
  await act(async()=>{root.update(element(Check,{id:'restored'}))});
  assert.equal(last.reportComplete,true);root.unmount();
 });
+test('matching rows alone cannot admit frozen facts from a different selection',()=>{
+ for(const patch of [{project_id:'other'},{version_id:'other'}]){
+   const report=snapshot('v');
+   Object.assign(report.report_project,patch);
+   assert.equal(geometry.matchesSavedGeometry('p','v',version('v'),report,room),false);
+ }
+});
