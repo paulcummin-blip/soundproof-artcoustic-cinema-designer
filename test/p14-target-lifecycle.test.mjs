@@ -113,6 +113,7 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
       },
     },
     graphPayload: {
+      referenceEq: [{ freq: 20, db: 0 }, { freq: 30, db: -1 }], correctionCurve: [],
       postEqRspCurve: [{ freq: 20, db: 0 }, { freq: 30, db: -1 }],
       productionHouseCurveTarget: [{ freq: 20, db: 0 }, { freq: 30, db: -1 }],
       postEqPerSeatCurves: [[{ freq: 20, db: 0 }]],
