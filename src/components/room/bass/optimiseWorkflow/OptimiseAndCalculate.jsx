@@ -411,7 +411,7 @@ export default function OptimiseAndCalculate({
           || latest?.targetKey !== state.targetKey
           || latest?.completedBassAuthority?.contract?.job?.resultFingerprint !== targetCacheKey
           || latest?.completedBassAuthority?.contract?.job?.currentJobFingerprint !== targetCacheKey
-          || latest?.authoritative?.integrationIdentity !== state.authoritative.integrationIdentity
+          || stable(latest?.authoritative?.integrationIdentity) !== stable(state.authoritative.integrationIdentity)
           || !recommendationSettingsMatch(latest.authoritative,{crossover:settings.effectiveCrossover||settings.crossover,tuning}))) {
           return {ok:false,diagnostics:{reason:"identity-changed-during-integration-confirmation"}};
         }
