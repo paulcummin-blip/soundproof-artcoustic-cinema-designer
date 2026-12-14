@@ -43,6 +43,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { PUBLICATION_CONTRACT_VERSION, buildFrozenReportProject } from '../../../../shared/engineeringPublicationContract.js';
 import { useCompletedBassAuthority, isAuthoritativeBassContract, settleCompletedBassPersistence } from '@/components/room/bass/completedBassResultStore';
 import { readBassReconciliationStatus } from '@/components/room/bass/bassReconciliationStatus';
+import { matchesSavedGeometry } from '@/components/engineering/savedGeometryAuthority';
 import { readProjectAnalysisCacheRecord, readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { engineeringPublicationPreflight } from '@/components/engineering/engineeringPublicationPreflight';
@@ -417,6 +418,21 @@ export function useEngineeringPublicationEffect({
           // Read the presentation payload at fire time so it reflects the most
           // recent settled handoff publication.
           const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
+          // A matching live cache alone cannot certify a saved version. Check
+          // the same canonical rows we are about to freeze at the write boundary.
+          const [storedVersion, storedRoom] = await Promise.all([
+            readProjectVersionRecord(versionId, { force: true }),
+            readProjectRecord(projectId, { force: true }),
+          ]);
+          if (cancelled) return null;
+          if (!storedRoom || !matchesSavedGeometry(projectId, versionId, storedVersion, reportSnapshot, storedRoom)) {
+            recordPublicationAttemptGuarded(projectId, versionId, {
+              status: PUBLICATION_ATTEMPT.NOT_READY, fingerprint: engineeringFingerprint,
+              message: 'Waiting for saved room and seating to match this assessment.',
+              assessmentComplete: false, gates: preflight.gates,
+            });
+            return null;
+          }
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.PUBLISHING,
             fingerprint: engineeringFingerprint,
@@ -476,6 +492,7 @@ export function useEngineeringPublicationEffect({
         // published — a request that returned without one does not, and the
         // report gate will say so instead of reporting Current.
         const body = response?.data || response || {};
+        if (response === null) return;
         const acknowledgement = body.acknowledgement || null;
         if (acknowledgement?.durably_published === true) {
           refreshEngineeringPublicationReaders(projectId, versionId);

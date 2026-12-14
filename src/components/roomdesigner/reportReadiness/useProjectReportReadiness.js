@@ -29,6 +29,7 @@ import {
 import { composeProjectReportVerdict } from './projectReportReadiness';
 import { resolveProjectReportIssues } from './projectReportIssues';
 
+import { sameOccupiedGeometry } from '@/components/engineering/savedGeometryAuthority';
 export function useProjectReportReadiness({
   projectId = null,
   versionId = null,
@@ -53,6 +54,8 @@ export function useProjectReportReadiness({
     finalReport: true,
   });
 
+  const geometryVerified = appState?.activeVersionId === versionId && appState?.isProjectHydrationReady === true
+    && sameOccupiedGeometry(appState.seatingPositions, authority.publication?.report_snapshot?.seatingPositions);
   const engineeringSummary = authority.snapshot?.engineeringSummary
     ?? authority.snapshot?.rating?.engineeringSummary
     ?? null;
@@ -96,7 +99,7 @@ export function useProjectReportReadiness({
         placedSpeakers: appState?.speakerSystem?.placedSpeakers || [],
         engineeringSummary,
         assessment: {
-          reportComplete: authority.reportComplete,
+          reportComplete: geometryVerified && authority.reportComplete,
           status: authority.publicationGate?.status,
           reason: authority.reportCompleteness?.reason,
         },
@@ -108,6 +111,7 @@ export function useProjectReportReadiness({
     [
       hydrating,
       authority.loading,
+      geometryVerified,
       authority.reportComplete,
       authority.publicationGate?.status,
       authority.reportCompleteness?.reason,

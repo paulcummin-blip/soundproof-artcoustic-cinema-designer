@@ -10,7 +10,7 @@ import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { RotateCcw, Move } from 'lucide-react';
 
-import { clampViewingOffset } from "@/components/utils/screenMetrics";
+import { resolveDefaultRsp } from "@/components/room/seating/defaultSeatingAuthority";
 import RP22GradingPill from '../ui/RP22GradingPill';
 import ViewingAnglePanel from './ViewingAnglePanel';
 
@@ -237,19 +237,15 @@ export default function SeatingLayout({
     return targetMlpY57_5(screen, screenFrontPlaneM);
   }, [rspMode, manualRspY_m, screen, screenFrontPlaneM]);
 
-  // Move seats to RSP — single-row only. Moves the complete row longitudinally
-  // so the row centre Y aligns with the current canonical green-dot RSP Y.
-  // Preserves seat count, spacing, ear height, and lateral positions.
+  // The designer, plan drag and elevation drag all store an absolute row Y.
+  // Never subtract the old RSP or quantise a precise acoustic anchor to cm.
   const handleMoveSeatsToRsp = useCallback(() => {
-    if (rowCount !== 1) return;
-    const centers = liveCenters ?? [];
-    const frontRowY = centers[0];
-    if (!Number.isFinite(frontRowY)) return;
-    const offset = Number.isFinite(seatingBlockOffset) ? seatingBlockOffset : 0;
-    const frontRowYAtZeroOffset = frontRowY - offset;
-    const newOffset = effectiveRspY - frontRowYAtZeroOffset;
-    onSeatingBlockOffsetChange?.(clampViewingOffset(Math.round(newOffset * 100) / 100));
-  }, [rowCount, liveCenters, seatingBlockOffset, effectiveRspY, onSeatingBlockOffsetChange]);
+    const y = rspMode === 'auto_from_screen'
+      ? resolveDefaultRsp({ screen, screenFrontPlaneM, roomWidthM: dimensions?.width })?.y
+      : effectiveRspY;
+    if (!Number.isFinite(y) || y <= 0) return;
+    onSeatingBlockOffsetChange?.(y);
+  }, [screen, screenFrontPlaneM, dimensions?.width, rspMode, effectiveRspY, onSeatingBlockOffsetChange]);
 
   // Update MLP basis if it becomes invalid
   useEffect(() => {
@@ -690,14 +686,13 @@ export default function SeatingLayout({
         {/* Front Row Distance from Front Wall — full width */}
         {(() => {
           const centers = liveCenters ?? (Array.isArray(rowCentersM) && rowCentersM.length > 0 ? rowCentersM : null);
-          const offset = Number.isFinite(seatingBlockOffset) ? seatingBlockOffset : 0;
           const frontRowY = centers ? centers[0] : null;
-          const frontRowYAtZeroOffset = Number.isFinite(frontRowY) ? frontRowY - offset : null;
           const displayValue = Number.isFinite(frontRowY) ? Math.round(frontRowY * 1000) / 1000 : null;
           const handleChange = (desiredFrontRowY) => {
-            if (!Number.isFinite(desiredFrontRowY) || !Number.isFinite(frontRowYAtZeroOffset)) return;
-            const newOffset = desiredFrontRowY - frontRowYAtZeroOffset;
-            onSeatingBlockOffsetChange?.(clampViewingOffset(Math.round(newOffset * 1000) / 1000));
+            const remaining = (rowCount - 1) * (Number(rowSpacingM) || 1.8);
+            if (!(Number.isFinite(desiredFrontRowY) && desiredFrontRowY > 0)
+                || desiredFrontRowY + remaining >= Number(dimensions?.length ?? dimensions?.lengthM)) return;
+            onSeatingBlockOffsetChange?.(desiredFrontRowY);
           };
           return (
             <div className="sm:col-span-2">
@@ -783,7 +778,7 @@ export default function SeatingLayout({
             Reset RSP to 57.5°
           </Button>
 
-          {rowCount === 1 && (
+          {(rowCount === 1 || (rspMode === "auto_from_screen" && effectiveRspY + (rowCount - 1) * (Number(rowSpacingM) || 1.8) < Number(dimensions?.length ?? dimensions?.lengthM))) && (
             <Button
               type="button"
               variant="outline"
@@ -793,7 +788,7 @@ export default function SeatingLayout({
               style={{ border: '1px solid #C1B6AD', backgroundColor: '#ffffff', color: '#213428', fontWeight: 600, fontSize: 12 }}
               onClick={handleMoveSeatsToRsp}>
               <Move className="w-3.5 h-3.5 mr-1" />
-              Move seats to RSP
+              {rowCount === 1 ? "Move seats to RSP" : "Align front row to RSP"}
             </Button>
           )}
         </div>

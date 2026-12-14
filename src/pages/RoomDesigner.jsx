@@ -1968,6 +1968,7 @@ function RoomDesignerWithState() {
     engineeringSummary: appDesignRating?.engineeringSummary ?? null,
     bassFingerprint: appDesignRating?.bassReadiness?.fingerprint || null,
     ready: loadState?.phase === "loaded"
+      && !["saving", "dirty", "error"].includes(autosaveStatus)
       && appState?.isProjectHydrationReady === true
       && minimumSystemMet,
     designState: engineeringPublicationDesignState,

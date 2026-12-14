@@ -27,7 +27,8 @@ import {
 } from './versionedEngineeringAuthority';
 import { subscribeDesignReviewHandoff } from '@/components/state/designReviewHandoff';
 import { retryCompletedBassAuthority, useCompletedBassAuthority } from '@/components/room/bass/completedBassResultStore';
-import { invalidateProjectAnalysisCacheRead, readProjectVersionRecord } from '@/components/state/projectReadCache';
+import { matchesSavedGeometry } from '@/components/engineering/savedGeometryAuthority';
+import { invalidateProjectAnalysisCacheRead, readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
 import { applyRestoredBassAuthority } from './restoredBassOverlay';
 import { assessEngineeringReportCompleteness } from './engineeringReportCompleteness';
 import { useSharedBassAuthorityReconciliation } from '@/components/room/bass/useSharedBassAuthorityReconciliation';
@@ -87,11 +88,11 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
       // the current publication — generation mode.
       const result = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint });
       if (cancelled) return;
-      setDurable(result);
       setResolvedFingerprint(engineeringFingerprint);
 
       const publication = result?.publication;
       if (!publication) {
+        setDurable(result);
         setDurableSnapshot(null);
         setDurableLoading(false);
         return;
@@ -102,13 +103,29 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
       // report_snapshot existed).
       let designState = null;
       try {
-        const version = engineeringFingerprint ? null : await readProjectVersionRecord(versionId);
+        const [version, room] = engineeringFingerprint ? [null, null] : await Promise.all([
+          readProjectVersionRecord(versionId), readProjectRecord(projectId),
+        ]);
+        if (cancelled) return;
+        // Historical PDFs are bound to their immutable snapshot. New work must
+        // agree with the currently selected saved design, even on a cold load.
+        if (!engineeringFingerprint && (!room || !matchesSavedGeometry(projectId, versionId, version, publication.report_snapshot, room))) {
+          setDurable({ ...result, status: 'stale', publication: null, acknowledgement: null });
+          setDurableSnapshot(null);
+          setDurableLoading(false);
+          return;
+        }
         designState = version?.design_state || null;
       } catch (error) {
-        console.warn('[engineeringAuthority] design_state read failed:', error?.message || error);
+        if (cancelled) return;
+        setDurable({ ...result, status: 'read_failed', error: 'Saved geometry could not be verified.', publication: null, acknowledgement: null });
+        setDurableSnapshot(null);
+        setDurableLoading(false);
+        return;
       }
       if (cancelled) return;
 
+      setDurable(result);
       setDurableSnapshot(
         buildDurableSnapshot({ projectId, versionId, publication, designState }),
       );

@@ -81,6 +81,7 @@ export function useSeatingRebuild({
   // an untouched default. Only that layout follows the auto RSP while the
   // screen geometry settles; saved designs and edited layouts never do.
   const pristineDefaultProjectRef = useRef(null);
+  const scopeRef = useRef(null);
   // Helper: get ear height for a 1-based row index, falling back to step pattern
   const getRowZ = (rowIndex) => {
     const h = _rowEarHeights?.[rowIndex];
@@ -103,6 +104,20 @@ export function useSeatingRebuild({
     // control generates seating normally.
     if (hasProjectId && isSharedReadOnly(hasProjectId, ecState)) return;
 
+    // ProjectDesignHydrator can have committed the actual version while the
+    // local loader is still idle. Only the loaded path preserves saved seats.
+    // Never let the startup render take the generator path in that interval.
+    if (hasProjectId && loadState?.phase !== 'loaded') {
+      if (import.meta.env?.DEV && currentSeats.length) console.info('[seating-load] preserved', loadState?.phase, currentSeats.length, seatingArrangementBasis, _rowSpacingM);
+      return;
+    }
+    const scope = JSON.stringify([hasProjectId, appState?.activeVersionId]);
+    if (scopeRef.current !== scope) {
+      if (scopeRef.current !== null) seatingLoadedEpochRef.current = seatingConfigEpoch;
+      scopeRef.current = scope;
+      pristineDefaultProjectRef.current = null;
+      prevRoomDimsRef.current = prevMlpYRef.current = prevVisibleWidthMRef.current = prevSeatingBlockOffsetRef.current = null;
+    }
     const userHasChangedSeatingSinceLoad =
       seatingConfigEpoch !== (seatingLoadedEpochRef?.current ?? 0);
 
@@ -588,6 +603,7 @@ export function useSeatingRebuild({
   }, [
     appState?.isHydrated,
     appState?.isProjectHydrationReady,
+    appState?.activeVersionId,
     ecState.status,
     ecState.projectId,
     resolvedProjectId,

@@ -39,6 +39,7 @@ import {
   fetchDurablePublication,
   invalidateDurablePublicationRead,
 } from '@/components/engineering/versionedEngineeringAuthority';
+import { matchesSavedGeometry } from '@/components/engineering/savedGeometryAuthority';
 import { currentSourceFingerprints } from '@/components/report/reportSnapshotAuthority';
 import { readSeatPriorityFingerprint } from '@/components/state/designReviewHandoff';
 import { readProjectAnalysisCacheRecord, invalidateProjectRead, invalidateProjectVersionRead, invalidateProjectAnalysisCacheRead } from '@/components/state/projectReadCache';
@@ -315,6 +316,9 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
         const nextRows = ids.map((versionId, index) => {
           const version = versionsById.get(versionId) || null;
           const durable = durableReads[index] || null;
+          if (durable?.publication && !matchesSavedGeometry(projectId, versionId, version, durable.publication.report_snapshot)) {
+            throw new Error('The selected design and its engineering geometry differ. Reopen the design and verify the assessment before creating a proposal.');
+          }
           // THE canonical saved Project Report — the only report source a
           // proposal is gated on. The legacy Visual and Technical Reports are
           // never consulted here.
