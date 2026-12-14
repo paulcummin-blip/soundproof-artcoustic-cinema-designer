@@ -35,6 +35,19 @@ export function resolveInheritedSurroundModel(role, config) {
   return master;
 }
 
+// Some saved 7-bed designs requested one pair but still carry the other.
+// Use the installed pair as the starting point for the NEXT explicit change.
+// A partial pair or a deliberately unassigned role is not a complete swap.
+export function installedBedBeforeChange(speakers, requested, canon = upper) {
+  if (requested.size !== 4 || !requested.has('SL') || !requested.has('SR')) return requested;
+  const wides = requested.has('LW');
+  const expected = wides ? ['LW','RW'] : ['SBL','SBR'];
+  const other = wides ? ['SBL','SBR'] : ['LW','RW'];
+  const active = new Set(speakers.filter(s => isValidModel(s?.model)).map(s => canon(s.role)));
+  if (expected.some(r => active.has(r)) || !other.every(r => active.has(r))) return requested;
+  return new Set(['SL','SR', ...other]);
+}
+
 const upper = (value) => String(value ?? "").trim().toUpperCase();
 
 /**

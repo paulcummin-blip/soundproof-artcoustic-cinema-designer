@@ -30,7 +30,7 @@ import { getSpeakerModelMeta, getModelsByCategoryOrdered, normaliseModelKey } fr
 import RP22LabelledLevelPill from '@/components/ui/RP22LabelledLevelPill';
 import { timeNowMs } from "@/components/utils/timeNow";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
-import { applyLayoutChangeInheritance, isValidModel } from "@/components/room/placement/surroundModelInheritance";
+import { applyLayoutChangeInheritance, installedBedBeforeChange, isValidModel } from "@/components/room/placement/surroundModelInheritance";
 import { useSurroundModelInheritance } from "@/components/room/placement/useSurroundModelInheritance";
 import { ensureAtmosOverheads, getTargetOverheadIds, resolveInheritedOverheadModel } from "@/components/room/utils/dolbyHelpers";
 import { getMlpSeat } from "@/components/utils/spl/centralSplEngine";
@@ -888,19 +888,16 @@ function SpeakerPlacementImpl(props) {
 
   // A previously saved 7-bed layout can still contain only the opposite pair.
   // Offer an explicit repair. Opening or viewing the design must not change it.
-  const installed = new Set(placedSpeakers.filter(s => isValidModel(s.model)).map(s => getCanonicalRole(s.role)));
   const requestedPair = useWides ? ['LW', 'RW'] : ['SBL', 'SBR'];
-  const oppositePair = useWides ? ['SBL', 'SBR'] : ['LW', 'RW'];
-  const pairMismatch = is7xBed && oppositePair.every(role => installed.has(role))
-    && requestedPair.every(role => !installed.has(role));
+  const pairMismatch = is7xBed && installedBedBeforeChange(placedSpeakers, allowedRoles, getCanonicalRole) !== allowedRoles;
   const canRepair = !disabled && appState.isHydrated && !!mlpPoint && isValidModel(surroundConfig.value.master);
   function applySelectedPair() {
     if (!pairMismatch || !canRepair) return;
     setSpeakers(current => {
-      const present = new Set(current.filter(s => isValidModel(s.model)).map(s => getCanonicalRole(s.role)));
-      if (!oppositePair.every(r => present.has(r)) || requestedPair.some(r => present.has(r))) return current;
+      const prevAllowed = installedBedBeforeChange(current, allowedRoles, getCanonicalRole);
+      if (prevAllowed === allowedRoles) return current;
       const result = applyLayoutChangeInheritance({
-        speakers: current, prevAllowed: new Set(['SL','SR', ...oppositePair]),
+        speakers: current, prevAllowed,
         allowed: allowedRoles, config: surroundConfig, canon: getCanonicalRole,
       });
       const placed = placeInheritedSurrounds(result.speakers, surroundConfig.value.master);

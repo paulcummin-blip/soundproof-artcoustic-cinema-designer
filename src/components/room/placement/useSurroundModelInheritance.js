@@ -10,6 +10,7 @@ import {
   SURROUND_BED_ROLES,
   applyLayoutChangeInheritance,
   findMissingRequiredRoles,
+  installedBedBeforeChange,
   isValidModel,
   resolveInheritedSurroundModel,
 } from "@/components/room/placement/surroundModelInheritance";
@@ -43,18 +44,16 @@ export function useSurroundModelInheritance({
     const effective = { ...config, value: { ...(config?.value || {}), master } };
     const modelKey = isValidModel(master) ? String(master) : null;
 
-    if (modelKey && !sameSet(prev, surroundNow)) {
+    const installedBefore = installedBedBeforeChange(speakersRef.current || [], prev, canon);
+    if (!sameSet(prev, surroundNow) || installedBefore !== prev) {
       setSpeakers((current) => {
-        const result = applyLayoutChangeInheritance({ speakers: current, prevAllowed: prev, allowed: surroundNow, config: effective, canon });
-        if (!result.changed) return current;
+        const result = applyLayoutChangeInheritance({
+          speakers: current, prevAllowed: installedBefore, allowed: surroundNow,
+          config: effective, canon,
+        });
+        if (!result.changed || !modelKey) return result.speakers;
         const placed = place(result.speakers, modelKey);
         return Array.isArray(placed) && placed.length ? placed : result.speakers;
-      });
-    } else if (!sameSet(prev, surroundNow)) {
-      // No global model: only drop roles the layout no longer requires.
-      setSpeakers((current) => {
-        const result = applyLayoutChangeInheritance({ speakers: current, prevAllowed: prev, allowed: surroundNow, config: { value: { master: null } }, canon });
-        return result.changed ? result.speakers : current;
       });
     }
 
@@ -69,7 +68,7 @@ export function useSurroundModelInheritance({
     }
 
     // Outcome validation once the committed design has settled.
-    const introducedSurround = new Set([...surroundNow].filter((r) => !prev.has(r)));
+    const introducedSurround = new Set([...surroundNow].filter((r) => !installedBefore.has(r)));
     const introducedOverheads = new Set([...overheadsNow].filter((r) => !(prevOverheads || new Set()).has(r)));
     const timer = setTimeout(() => {
       const list = speakersRef.current;
