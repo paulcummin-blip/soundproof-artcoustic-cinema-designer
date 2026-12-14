@@ -16,7 +16,7 @@ const same = (a, b) => canonicalSavedValue(a) === canonicalSavedValue(b);
  * is persistence. Anything less (a lost, failed or partial response) is verified by a
  * fresh read before it is accepted.
  */
-export async function persistBassAuthorityDurably(entity, payload, { accountId = null, recommendation = null } = {}) {
+export async function persistBassAuthorityDurably(entity, payload, { accountId = null, recommendation = null, takeRecommendation = null } = {}) {
   const query = { project_id: payload.project_id, version_id: payload.version_id };
   if (!query.project_id || !query.version_id || query.project_id === 'free' || query.version_id === 'free')
     throw persistenceError(OUTCOME.ADMISSION_DENIED, 'A saved project and version are required.');
@@ -36,6 +36,9 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
   catch (error) { throw verificationError('Existing bass evidence could not be verified.', error); }
   // Reuse the freshest durable row, not a captured null/old row from before a queued write.
   const target = before[0] || null;
+  // Seal before constructing the intended payload, including for no-op reads.
+  // A later attachment must take the independent locked verification path.
+  if (takeRecommendation) recommendation = takeRecommendation();
   const completed = Object.assign({}, payload.completed_by_fingerprint || {},
     ...before.slice().reverse().map(row => row.completed_by_fingerprint || {}));
   // An explicitly attached recommendation supersedes ONLY this exact

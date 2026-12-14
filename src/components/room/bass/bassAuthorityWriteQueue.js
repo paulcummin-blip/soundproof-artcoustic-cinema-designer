@@ -26,7 +26,10 @@ const WRITE_COALESCE_MS = 3000;
 const MAX_WRITE_DELAY_MS = 10000;
 const latestWrites = new Map();
 const pendingWrites = new Map();     // key -> latest unwritten authority
-const writeChains = new Map();       // key -> serialised in-flight write
+const writeChains = new Map();
+// A flushed write is still joinable during the lock wait and initial read.
+// Never hold the foreground action to wait for a recommendation.
+const preparingWrites = new Map();       // key -> serialised in-flight write
 
 /** The exact entity operation the write performs, named so a failure is actionable. */
 function describeWriteOperation(record) {
@@ -109,13 +112,16 @@ export function queueBassAuthorityWrite(key, signature, record, payload) {
 // ownership synchronously: later generations cannot inherit this attachment.
 // No pending match => use the normal locked snapshot and readback path.
 export function joinPendingRecommendation(key, fingerprint, recommendation) {
-  const pending = pendingWrites.get(key);
-  const payload = pending?.payload;
+  const queued = pendingWrites.get(key);
+  const pending = queued || preparingWrites.get(key);
+  if (!pending || pending.recommendation || latestWrites.get(key) !== pending.generation) return null;
+  const payload = pending.payload;
   const current = payload?.completed_by_fingerprint?.[fingerprint];
   if (!recommendation || !fingerprint || payload?.status !== "complete"
       || payload.current_fingerprint !== fingerprint || current?.job?.resultFingerprint !== fingerprint) return null;
   pending.recommendation = recommendation;
-  return flushQueuedBassAuthorityWrite(key);
+  if (queued) return flushQueuedBassAuthorityWrite(key);
+  return new Promise(resolve => pending.resolvers.push(resolve));
 }
 
 async function flushQueuedBassAuthorityWrite(key) {
@@ -124,6 +130,11 @@ async function flushQueuedBassAuthorityWrite(key) {
   pendingWrites.delete(key);
   if (pending.timer) clearTimeout(pending.timer);
   const { record, payload, signature, resolvers, generation } = pending;
+  preparingWrites.set(key, pending);
+  const seal = () => {
+    if (preparingWrites.get(key) === pending) preparingWrites.delete(key);
+    return pending.recommendation;
+  };
   const chain = (writeChains.get(key) || Promise.resolve()).then(async () => {
     const [projectId, versionId] = String(key).split("::");
     try {
@@ -134,7 +145,7 @@ async function flushQueuedBassAuthorityWrite(key) {
       const receipt = await withBassCacheWriteLock(key, async () => {
         const bank = pendingForegroundBank(projectId, versionId, payload);
         const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
-          bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id, recommendation: pending.recommendation });
+          bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id, takeRecommendation: seal });
         bank?.acknowledge();
         return verified;
       });
@@ -147,6 +158,7 @@ async function flushQueuedBassAuthorityWrite(key) {
       });
       return true;
     } catch (e) {
+      seal();
       const kind = e?.persistenceOutcome || OUTCOME.FAILED;
       const attempted = kind === OUTCOME.FAILED || kind === OUTCOME.OUTCOME_UNVERIFIED;
       const operation = kind === OUTCOME.VERIFICATION_UNAVAILABLE ? "Verify saved bass evidence"
@@ -168,6 +180,7 @@ async function flushQueuedBassAuthorityWrite(key) {
   });
   writeChains.set(key, chain.catch(() => false));
   const written = await chain;
+  seal();
   for (const resolve of resolvers.splice(0)) resolve(written);
   return written;
 }
@@ -186,6 +199,7 @@ export function flushQueuedBassAuthorityWrites() {
 export function resetBassAuthorityWriteQueue() {
   for (const pending of pendingWrites.values()) if (pending.timer) clearTimeout(pending.timer);
   pendingWrites.clear();
+  preparingWrites.clear();
   latestWrites.clear();
   writeChains.clear();
 }

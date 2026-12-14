@@ -165,6 +165,10 @@ export async function publishRecommendation(
         snapshot = (record?.completed_by_fingerprint || {})[resultFingerprint] || null;
       } catch (e) {
         readError = e;
+        if (hasRateLimit(e)) {
+          recordFailure(key, { category: PUBLICATION_FAILURE_CATEGORY.SNAPSHOT_MISSING, error: e, attempts: 0 });
+          return false;
+        }
       } finally {
         diagnostics.readMs += performance.now() - readStarted;
       }
@@ -280,7 +284,7 @@ export async function hydrateRecommendation(projectId, versionId, resultFingerpr
   if (memoryByProject.has(key)) return;
 
   try {
-    const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
+    const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
 
     if (!record) return;
 
