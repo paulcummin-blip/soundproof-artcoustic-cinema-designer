@@ -45,20 +45,19 @@ test('changed design needs calculation and retains prior evidence', () => {
   assert.equal(resolve({ ...current, completedBassAuthority:stale, durable }).code, 'update_required');
   assert.equal(stale.contract.job.resultFingerprint, 'cal:a');
 });
-test('a blocked save is named as a save failure, and stays retryable', () => {
-  for (const status of ['not_ready','failed']) {
-    const state=resolve({ ...current, publicationAttempt:{ status, fingerprint:'eng:a', message:'P9 is incomplete' } });
-    assert.equal(state.code,'save_failed');
-    assert.equal(state.label,'Bass result could not be saved');
-    // The bass panel speaks only in the bass domain: a P9 blocker is never
-    // named as a bass problem, and a refusal that recorded no verified gate is
-    // never read as Current. It stays the save failure it is, retryable.
-    assert.equal(state.message,'The bass result could not be saved, so reports and proposals cannot use it yet.');
-    assert.doesNotMatch(state.message,/\bp\d{1,2}\b/i);
-    assert.doesNotMatch(state.message,/engineering_summary|parameter_index/);
-    assert.equal(state.actionLabel,'Retry save');
-    assert.equal(state.secondaryActionLabel,'Recalculate');
-  }
+test('incomplete engineering and a real failed bass write have separate remedies', () => {
+  const publicationAttempt={status:'not_ready',fingerprint:'eng:a',message:'P9 is incomplete'};
+  const pending=resolve({...current,publicationAttempt});
+  assert.equal(pending.code,'bass_calculated');
+  assert.equal(pending.label,'Bass calculated');
+  assert.equal(pending.actionLabel,null);
+  assert.doesNotMatch(pending.message,/P9|engineering_summary|parameter_index/);
+  const failed=resolve({...current,publicationAttempt,durableWrite:{writeSucceeded:false,writeFailedFingerprint:'cal:a'}});
+  assert.equal(failed.code,'save_failed');
+  assert.equal(failed.label,'Bass result could not be saved');
+  assert.equal(failed.message,'The bass result could not be saved, so reports and proposals cannot use it yet.');
+  assert.equal(failed.actionLabel,'Retry save');
+  assert.equal(failed.secondaryActionLabel,'Recalculate');
 });
 
 test('a completed result saves itself: the band reports Saving and asks for nothing', () => {
@@ -159,7 +158,7 @@ test('complete project with acknowledged publication is Performance Current', ()
   assert.equal(state.label, 'Performance Current');
 });
 
-test('failed publication with a recorded error is a save failure with its reason', () => {
+test('an unverified publication keeps its diagnostic and only retries publication', () => {
   const failedNonBassGates = {
     status: 'failed', fingerprint: 'eng:a',
     message: 'The saved assessment is incomplete (Publishable settled design rating).',
@@ -169,12 +168,11 @@ test('failed publication with a recorded error is a save failure with its reason
     ],
   };
   const state = resolve({ ...current, publicationAttempt: failedNonBassGates });
-  assert.equal(state.code, 'save_failed');
-  assert.equal(state.label, 'Bass result could not be saved');
-  // The bass band speaks only in the bass domain: the non-bass reason is kept
-  // in the publication attempt record (diagnostics), not named here. The
-  // attempt's message is available on the record for the diagnostics surface.
-  assert.equal(state.message, 'The bass result could not be saved, so reports and proposals cannot use it yet.');
+  assert.equal(state.code, 'bass_calculated');
+  assert.equal(state.label, 'Engineering publication unverified');
+  assert.equal(state.message, 'Engineering publication could not be verified.');
+  assert.equal(state.retryPublicationOnly,true);
+  assert.equal(state.actionLabel,'Retry publication');
   assert.equal(state.attention, true);
   assert.equal(failedNonBassGates.message, 'The saved assessment is incomplete (Publishable settled design rating).', 'reason remains available on the attempt record');
 });
@@ -231,5 +229,6 @@ test('read availability and publication outcomes remain distinct from cache writ
     publicationAttempt: { status: 'failed', fingerprint: 'eng:a' },
   });
   assert.equal(failedPublication.retryPublicationOnly, true);
-  assert.match(failedPublication.message, /bass result is saved.*publication/i);
+  assert.equal(failedPublication.message, 'Engineering publication could not be verified.');
+  assert.notEqual(failedPublication.code, 'current');
 });
