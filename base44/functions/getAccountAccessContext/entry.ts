@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { upstreamFailure, createDiagnosticThrottle } from '../../shared/sharePilotDiagnostics.js';
-import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
-import { recordAuthIncident, safeAuthCorrelation, expectedAuthFailure } from '../../shared/systemHealth/authIncident.js';
+import { resolveAccountAccess, RS_VERIFICATION_UNAVAILABLE } from '../../shared/accountAccessAuthority.js';
+import { recordAuthIncident, recordAccessDenialDiagnostic, safeAuthCorrelation, expectedAuthFailure } from '../../shared/systemHealth/authIncident.js';
 
 const logThrottle = createDiagnosticThrottle();
 const readStages = new Set(['authoritative_user_read', 'account_lookup']);
@@ -16,9 +16,22 @@ export default async function(req) {
     sessionUser=await base44.auth.me();
     if(!sessionUser) return Response.json({allowed:false,reason:'UNAUTHENTICATED',correlation_id:correlationId},{status:401});
     stage='resolveAccountAccess';
-    const context=await resolveAccountAccess(base44,sessionUser,{onStage:value=>{stage=value;}});
-    return Response.json({...context,correlation_id:correlationId},{
-      status:context.allowed?200:context.reason==='ACCOUNT_SUSPENDED'?423:403,
+    const resolved=await resolveAccountAccess(base44,sessionUser,{onStage:value=>{stage=value;}});
+    // The diagnostic detail is for the protected System Health record only; it is never sent to the browser.
+    const {diagnostic:_diagnostic,...context}=resolved;
+    if(context.allowed) {
+      return Response.json({...context,correlation_id:correlationId},{status:200,headers:{'cache-control':'no-store'}});
+    }
+    // Every denial that shows a support reference first stores a diagnostic that the reference names.
+    // Recording never throws and never alters the decision.
+    const recorded=await recordAccessDenialDiagnostic(base44,{user:sessionUser,context:resolved,stage,correlationId});
+    const unavailable=context.reason===RS_VERIFICATION_UNAVAILABLE;
+    return Response.json({
+      ...context,correlation_id:correlationId,incident_reference:recorded?.reference||null,
+      ...(unavailable?{retryable:true,message:'We have identified your sign-in but could not complete your account verification. Please try again.'}:{}),
+    },{
+      // 503 = temporary and retryable; 403/423 = a confirmed refusal. Access is withheld in every case.
+      status:unavailable?503:context.reason==='ACCOUNT_SUSPENDED'?423:403,
       headers:{'cache-control':'no-store'},
     });
   } catch(error) {

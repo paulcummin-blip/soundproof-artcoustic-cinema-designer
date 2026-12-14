@@ -15,7 +15,7 @@
  */
 export async function readAlertConfig(serviceClient) {
   try {
-    const result = await serviceClient.asServiceRole.entities.SystemConfig.filter({}, { limit: 1 });
+    const result = await serviceClient.asServiceRole.entities.SystemConfig.filter({}, undefined, 1);
     const record = (Array.isArray(result) ? result : result?.items || [])[0] || null;
     const config = record?.system_health || {};
     return {

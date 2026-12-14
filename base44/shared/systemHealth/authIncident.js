@@ -32,11 +32,84 @@ export async function recordAuthIncident(base44, {user, stage, correlationId, er
       account_id:accountId,operation_id:safeAuthCorrelation(correlationId),
       stage_failed:stage,grouping_scope:userId + ':' + stage,
       runtime_environment:runtimeEnvironment,
-      diagnostic_summary:'Authenticated user: ' + userId + '. Failing stage: ' + stage + '.',
+      diagnostic_summary:'Authenticated user: ' + userId + '. Failing stage: ' + stage + '. Correlation: ' + safeAuthCorrelation(correlationId) + '.',
       error_detail:safeDiagnostic(error?.message || 'Unexpected authentication-context failure'),
       data_integrity_summary:'Account verification did not complete. Existing claim state must be checked before recovery; no membership bypass was performed.',
     });
   } catch { return null; } // Reporting must not replace the original outcome.
+}
+
+// A denial the dealer can see carries a support reference, so it must name a stored
+// diagnostic. One record per user + reason + stage per window: a repeated attempt returns
+// the same reference without further writes, so retrying never floods System Health.
+const DENIAL_WINDOW_MS = 60_000;
+const DENIAL_MAX_KEYS = 200;
+const recentDenials = new Map();
+export function resetAccessDenialDedupe() { recentDenials.clear(); }
+
+// Denials that already have their own dedicated screen and show no support reference.
+const SILENT_DENIALS = new Set(['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_NOT_ACTIVATED', 'ACCOUNT_EXPIRED']);
+export function accessDenialWarrantsDiagnostic(reason) { return Boolean(reason) && !SILENT_DENIALS.has(reason); }
+
+/**
+ * Records one protected diagnostic (a System Health occurrence, admin-read only) for an
+ * access denial. Returns { reference } or null. NEVER throws and never changes the
+ * access decision: a recording failure leaves the denial exactly as it was.
+ * Stores identifiers only: user id, account/membership ids, stage, outcome, status.
+ * No email, token or password.
+ */
+export async function recordAccessDenialDiagnostic(base44, {
+  user, context, stage, correlationId, runtimeEnvironment = 'deployed', now = Date.now,
+}) {
+  try {
+    const reason = String(context?.reason || 'UNKNOWN');
+    if (!user?.id || !accessDenialWarrantsDiagnostic(reason)) return null;
+    const key = [user.id, reason, stage].join('|');
+    const at = now();
+    const hit = recentDenials.get(key);
+    if (hit && at - hit.at < DENIAL_WINDOW_MS && hit.reference) return { reference: hit.reference, deduplicated: true };
+
+    const unavailable = reason === 'RS_APPROVAL_VERIFICATION_UNAVAILABLE';
+    const detail = context?.diagnostic || {};
+    const rs = detail.rs || null;
+    const correlation = safeAuthCorrelation(correlationId);
+    const summary = [
+      'Access ' + (unavailable ? 'verification unavailable (fail closed, retryable)' : 'denied') + '.',
+      'Authenticated user: ' + user.id + '.',
+      'Intended account: ' + (context?.account?.id || 'not resolved') + '.',
+      'Intended membership: ' + (detail.membership_id || 'not resolved') + '.',
+      'Stage: ' + (detail.stage || stage) + '.',
+      'Verification outcome: ' + (rs?.outcome || (unavailable ? 'unavailable' : 'not applicable')) + '.',
+      'Classification: ' + (rs?.classification || reason) + '.',
+      rs?.error_status ? 'Upstream status: ' + rs.error_status + '.' : null,
+      rs?.attempts ? 'Lookup attempts: ' + rs.attempts + '.' : null,
+      'Correlation: ' + correlation + '.',
+    ].filter(Boolean).join(' ');
+    const incident = await recordSystemIncident(base44, {
+      component: 'authentication', operation: 'getAccountAccessContext',
+      error_code: unavailable ? 'ACCOUNT_VERIFICATION_UNAVAILABLE' : 'ACCOUNT_ACCESS_DENIED',
+      severity: unavailable ? 'high' : 'low',
+      account_id: context?.account?.id || null,
+      operation_id: correlation,
+      stage_failed: detail.stage || stage,
+      grouping_scope: user.id + ':' + reason + ':' + stage,
+      runtime_environment: runtimeEnvironment,
+      http_status: rs?.error_status || null,
+      diagnostic_summary: summary,
+      error_detail: safeDiagnostic(rs?.error_message || reason),
+      user_blocked: true, workaround_available: unavailable,
+      cause_classification: unavailable ? 'suspected' : 'confirmed',
+      cause_summary: unavailable
+        ? 'The Richer Sounds master account could not be verified, so access was withheld. This is not an approval decision; the lookup outcome above identifies the failing read.'
+        : 'Access was refused by the account authority for the recorded reason.',
+      data_committed: false,
+      data_integrity_summary: 'Access was withheld. No account, membership or entitlement was changed by this denial.',
+    });
+    if (!incident?.reference) return null;
+    if (recentDenials.size >= DENIAL_MAX_KEYS) recentDenials.delete(recentDenials.keys().next().value);
+    recentDenials.set(key, { at, reference: incident.reference });
+    return { reference: incident.reference };
+  } catch { return null; } // Diagnostics must never alter or replace the access decision.
 }
 
 export async function recordAccountActivityIncident(base44, {user, accountId, stage, correlationId, error}) {

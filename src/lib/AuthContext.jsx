@@ -7,6 +7,7 @@ import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 
 import { retryAuthRequest, isUnexpectedAuthFailure, authFailureStatus, authCorrelationId, runAccountAccessCheck, resetAccountAccessRequests, hasRateLimit } from '@/lib/authRecovery';
 import { reportClientFailure, setExperienceContext } from '@/components/systemHealth/clientExperienceMonitor';
+import { denialMessage, isVerificationUnavailable, supportReference } from '@/lib/accessDenialCopy';
 
 const AuthContext = createContext();
 
@@ -211,8 +212,12 @@ export const AuthProvider = ({ children }) => {
           reason,
           identity: currentUser?.email || null,
           retryable: isUnexpectedAuthFailure(accessError),
-          correlationId: payload?.correlation_id || correlationId.current,
-          message: isUnexpectedAuthFailure(accessError) ? 'Sound Proof could not complete your account check. Your login is retained; please retry.' : payload?.message || 'This login is not linked to an active Sound Proof account.'
+          correlationId: supportReference(payload, correlationId.current),
+          message: isVerificationUnavailable(reason)
+            ? denialMessage(reason)
+            : isUnexpectedAuthFailure(accessError)
+              ? 'Sound Proof could not complete your account check. Your login is retained; please retry.'
+              : denialMessage(reason, payload?.message)
         });
         setIsLoadingAuth(false);
         return;
@@ -229,7 +234,8 @@ export const AuthProvider = ({ children }) => {
             : 'access_denied',
           reason,
           identity: currentUser?.email || null,
-          message: accessContext?.message || 'This login is not linked to an active Sound Proof account.'
+          correlationId: supportReference(accessContext, correlationId.current),
+          message: denialMessage(reason, accessContext?.message)
         });
         setIsLoadingAuth(false);
         return;

@@ -76,6 +76,14 @@ export async function resolveAccountAccess(base44, sessionUser, {
     return { allowed: false, reason: 'UNAUTHENTICATED' };
   }
 
+  // Remember the stage so a denial can say where resolution stopped, and share
+  // one Richer Sounds master lookup between the pre-claim and post-claim
+  // approval checks of this single resolution (one verification, not two).
+  const emitStage = onStage;
+  let currentStage = 'start';
+  onStage = (value) => { currentStage = value; emitStage(value); };
+  const rsCtx = { masterAccountId: null, verification: null };
+
   const service = base44.asServiceRole;
   onStage('authoritative_user_read');
   const authoritativeUser = await getSingle(service, 'User', { id: sessionUser.id });
@@ -177,8 +185,13 @@ export async function resolveAccountAccess(base44, sessionUser, {
     return denyAccountAccess(base44, authoritativeUser, account, 'ACCOUNT_SUSPENDED');
   }
 
-  const rsDenial = await resolveRsAccessDenial(service, account);
-  if (rsDenial) return denyAccountAccess(base44, authoritativeUser, account, rsDenial);
+  onStage('rs_approval_verification');
+  const rsDenial = await resolveRsAccessDenial(service, account, rsCtx);
+  if (rsDenial) {
+    return denyAccountAccess(base44, authoritativeUser, account, rsDenial, {
+      stage: currentStage, membership_id: invitationMembership?.id || null, rs: rsCtx.verification,
+    });
+  }
 
   // An inactive account has NOT been explicitly enabled by an administrator.
   // Login, invitation acceptance, legacy linking and Portal SSO must never
@@ -393,8 +406,14 @@ export async function resolveAccountAccess(base44, sessionUser, {
   if (currentExpiry !== null && Number.isFinite(currentExpiry) && currentExpiry <= Date.now()) {
     return denyAccountAccess(base44, authoritativeUser, currentAccount, 'ACCOUNT_EXPIRED');
   }
-  const currentRsDenial = await resolveRsAccessDenial(service, currentAccount);
-  if (currentRsDenial) return denyAccountAccess(base44, authoritativeUser, currentAccount, currentRsDenial);
+  // The master account was already verified for this resolution; only the
+  // account's own (possibly just changed) approval state is re-evaluated.
+  const currentRsDenial = await resolveRsAccessDenial(service, currentAccount, rsCtx);
+  if (currentRsDenial) {
+    return denyAccountAccess(base44, authoritativeUser, currentAccount, currentRsDenial, {
+      stage: currentStage, membership_id: membership?.id || null, rs: rsCtx.verification,
+    });
+  }
   Object.assign(account, currentAccount);
   onStage('user_access_projection');
   const userPatch = {};
@@ -520,18 +539,67 @@ export function assertCapability(context, capability) {
     throw error;
   }
 }
-async function resolveRsAccessDenial(service, account) {
-  if (account.dealer_group !== 'RICHER_SOUNDS') return null;
-  try {
-    const master = await resolveRicherSoundsMasterAccount(service);
-    if (!master) return 'RS_APPROVAL_VERIFICATION_UNAVAILABLE';
-    return rsDualApprovalDenialReason(account, master.accountId);
-  } catch {
-    return 'RS_APPROVAL_VERIFICATION_UNAVAILABLE';
+export const RS_VERIFICATION_UNAVAILABLE = 'RS_APPROVAL_VERIFICATION_UNAVAILABLE';
+const RS_LOOKUP_RETRY_DELAY_MS = 250;
+const RS_RETRYABLE_STATUSES = new Set([0, 408, 500, 502, 503, 504]);
+
+function lookupFailureStatus(error) {
+  const status = Number(error?.response?.status || error?.status || 0);
+  return Number.isFinite(status) ? status : 0;
+}
+
+/**
+ * Resolves the Custom Install - 93 master account for the approval gate.
+ * Bounded: at most ONE retry, only for a transient failure (network, timeout,
+ * 5xx). A deterministic failure (4xx) and a rate limit (429) are never retried,
+ * so recovery cannot add rate-limit pressure. Fails closed: the result is either
+ * a verified master account id or an explicit "unavailable" outcome.
+ */
+async function lookupRsMasterAccountId(service, ctx, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  if (ctx.masterAccountId) return ctx.masterAccountId;
+  let attempts = 0;
+  for (;;) {
+    attempts += 1;
+    try {
+      const master = await resolveRicherSoundsMasterAccount(service);
+      if (master?.accountId) {
+        ctx.masterAccountId = master.accountId;
+        ctx.verification = { outcome: 'verified', attempts };
+        return ctx.masterAccountId;
+      }
+      // Reachable but not found: a configuration condition, not a transient one.
+      ctx.verification = { outcome: 'unavailable', classification: 'master_account_not_resolved', attempts };
+      return null;
+    } catch (error) {
+      const status = lookupFailureStatus(error);
+      ctx.verification = {
+        outcome: 'unavailable',
+        classification: status === 429 ? 'rate_limited' : 'master_lookup_failed',
+        error_status: status || null,
+        error_message: String(error?.message || 'unknown').slice(0, 300),
+        attempts,
+      };
+      if (attempts >= 2 || status === 429 || !RS_RETRYABLE_STATUSES.has(status)) return null;
+      await sleep(RS_LOOKUP_RETRY_DELAY_MS);
+    }
   }
 }
 
-async function denyAccountAccess(base44, user, account, reason) {
+/**
+ * Richer Sounds dual-approval gate. Returns null (allowed), a CONFIRMED denial
+ * (SOUNDPROOF_NOT_APPROVED / RS_APPROVAL_AWAITING / RS_APPROVAL_SUSPENDED), or
+ * RS_APPROVAL_VERIFICATION_UNAVAILABLE when the master account could not be
+ * verified. Unavailable is never an approval decision: access stays withheld
+ * (fail closed) and nothing is activated or bound.
+ */
+export async function resolveRsAccessDenial(service, account, ctx = { masterAccountId: null, verification: null }, options = {}) {
+  if (account.dealer_group !== 'RICHER_SOUNDS') return null;
+  const masterAccountId = await lookupRsMasterAccountId(service, ctx, options);
+  if (!masterAccountId) return RS_VERIFICATION_UNAVAILABLE;
+  return rsDualApprovalDenialReason(account, masterAccountId);
+}
+
+async function denyAccountAccess(base44, user, account, reason, diagnostic = null) {
   let enforcementFailure = null;
   if (user.soundproof_access_enabled === true) {
     try {
@@ -552,5 +620,9 @@ async function denyAccountAccess(base44, user, account, reason) {
       }
     }
   }
-  return { allowed: false, reason, account, enforcement_failed: Boolean(enforcementFailure) };
+  return {
+    allowed: false, reason, account, enforcement_failed: Boolean(enforcementFailure),
+    retryable: reason === RS_VERIFICATION_UNAVAILABLE,
+    diagnostic,
+  };
 }

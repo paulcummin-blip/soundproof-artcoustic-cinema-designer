@@ -16,6 +16,9 @@ export function isTransientAuthFailure(error) {
       (error?.response?.data ?? error?.data)?.rate_limit_scope !== "account_access_reads") return false;
   const status = authFailureStatus(error);
   const reason = error?.response?.data?.reason || error?.data?.reason;
+  // Master-account verification already had its one bounded server-side retry. It is
+  // recovered by the dealer's explicit "Try again", never by automatic client retries.
+  if (reason === 'RS_APPROVAL_VERIFICATION_UNAVAILABLE') return false;
   return status === 0 || [408,429,502,503,504].includes(status)
     || (status === 409 && reason === 'ACCOUNT_OPERATION_BUSY');
 }
