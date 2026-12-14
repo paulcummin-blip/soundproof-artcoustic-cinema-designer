@@ -1,4 +1,3 @@
-import {createPortal as rcPortal} from "react-dom";
 // pages/Projects.js — Stable, JS-only version (no external UI deps)
 import React, { useMemo, useRef, useState, useEffect, useSyncExternalStore } from "react";
 import { SegmentBoundary } from "@/components/dev/SegmentBoundary";
@@ -156,16 +155,6 @@ function fieldStyle() {
 }
 
 // ---- Component ----
-function startTrial(mode){
- const frame=document.createElement("iframe");
- const home=import.meta.env.DEV?location.origin:"https://preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app";
- frame.title="Compiled acceptance";
- frame.style="position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;border:none;background:white";
- frame.src=home+"/dist/sp1401/start.html?trial="+mode+"&n="+Date.now();
- const close=e=>{if(e.source===frame.contentWindow&&e.origin===home&&e.data==="close-accepted-fixture"){frame.remove();window.removeEventListener("message",close)}};
- window.addEventListener("message",close);
- document.body.append(frame);
-}
 export default function ProjectsPage() {
   const projectActions = useProjectActions();
   const navigate = useNavigate();
@@ -1072,7 +1061,7 @@ export default function ProjectsPage() {
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{(import.meta.env.DEV || location.hostname==="preview--sound-proof-cinema-designer.base44.app") && isAdmin && rcPortal(<div id="spstart" data-rc="1797256737670" style={{position:"fixed",zIndex:2147483646,top:0,left:0,background:"white",padding:10}}><button onClick={()=>startTrial("report")}>Test compiled report</button> · <button onClick={()=>startTrial("room")}>Test compiled room</button></div>,document.body)}
+          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
               type="button"
