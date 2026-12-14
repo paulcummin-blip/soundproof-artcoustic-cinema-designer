@@ -813,6 +813,7 @@ export class Stage2PlacementController {
           phase: "confirmation",
           tuningVariant: "level-delay",
           tuning: carried,
+          provisionalElectronic: true,
           rawTransfer,
         });
         this.confirmationJobsPlanned++;
@@ -864,6 +865,7 @@ export class Stage2PlacementController {
     // and passed to the worker, which only re-sums and runs the canonical chain.
     if (phase === "confirmation" && job.tuningVariant) {
       workerMessage.tuningVariant = job.tuningVariant;
+      if (job.provisionalElectronic) workerMessage.provisionalElectronic = true;
       if (job.tuning) {
         workerMessage.tuning = job.tuning;
       }
@@ -1052,7 +1054,11 @@ export class Stage2PlacementController {
     }
 
     // ── Confirmation phase: process canonical result ─────────────────────
-    if (isSuccess) {
+    if (isSuccess && active.provisionalElectronic && outcome.result?.localOutput?.eligible !== true) {
+      // A completed comparison may be unsuitable. Only the optional variant
+      // is excluded. Its ordinary product confirmations still settle normally.
+      this.confirmationJobsDone++;
+    } else if (isSuccess) {
       this.quantityEvaluated[qty] = (this.quantityEvaluated[qty] || 0) + 1;
       const result = outcome.result;
       if (result.familyId && !isBFamily(result.familyId) && !isProhibitedFamily(result.familyId)) {

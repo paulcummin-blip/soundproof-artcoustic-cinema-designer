@@ -49,7 +49,7 @@ import { buildSeatAssessment, anySeatAssessed } from "./stage1SeatAssessment";
 import CollapsibleRegion from "./CollapsibleRegion";
 import Stage1SelectionSummary, { ToggleControl } from "./Stage1SelectionSummary";
 import useStage1SelectionPresentation from "./useStage1SelectionPresentation";
-import { carryElectronicToInstances } from "../stage1/stage1ElectronicCarryForward";
+
 import {
   SELECTION_STATE, instancesSignature, buildSelectionSnapshot, resolveSelectionSummary,
 } from "./stage1SelectionPresentation";
@@ -214,6 +214,9 @@ function Stage1Card({
           />
         </Stage1HoverEnlarge>
       </div>
+      {option.electronic?.applied && <p className="mt-3 text-xs text-[#625143]">
+        Predicted with provisional tuning. Apply sets positions only. Check tuning with the selected subwoofers.
+      </p>}
       <div className="mt-auto flex items-center gap-2 pt-6">
         {isSelected && !isApplied ? (
           <>
@@ -360,10 +363,9 @@ export default function Stage1LayoutCards({
     }
     let installed;
     try {
-      // The electronic settings Stage 1 demonstrated are applied with the layout, so the
-      // installed design matches the prediction shown and the product-specific assessment
-      // starts from them.
-      installed = carryElectronicToInstances(resolveStage1InstalledInstances(result.instances, roomDims), option.electronic, coords);
+      // Independent placement cannot certify actual product headroom.
+      // Stage 2 can assess a carried candidate without changing the installation.
+      installed = resolveStage1InstalledInstances(result.instances, roomDims);
     } catch (err) {
       recordFailure("installation_geometry_rejected", result.instances, err);
       setApplyError(err.message);

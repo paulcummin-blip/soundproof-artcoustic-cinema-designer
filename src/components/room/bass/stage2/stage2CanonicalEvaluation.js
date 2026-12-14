@@ -17,6 +17,8 @@
 // This module reuses the EXISTING production authority. It does NOT create
 // placement-specific P19/P20 maths.
 
+import { deriveResponseAnchoredTarget } from '@/components/utils/houseCurveTargetAuthority';
+import { assessLocalOutput } from '../stage1/localOutputProtection';
 import { combineTunedResponse, combinedResponseCurves, tuneComplexTransfers } from "../combinedTuningResponse";
 import { simulateAuthoritativeBassResponse } from "../authoritativeBassResponseEngine";
 import { generateCanonicalCandidatePool } from "@/components/utils/canonicalBassOptimiser";
@@ -637,6 +639,7 @@ export function evaluateStage2Confirmation(rawTransfer, {
 export function evaluateStage2ConfirmationWithTuning(rawTransfer, {
   tuning,
   tuningVariant,
+  provisionalElectronic = false,
   crossover = rawTransfer?.crossover,
   p14TargetBasis,
   p14TargetLevel,
@@ -734,11 +737,26 @@ export function evaluateStage2ConfirmationWithTuning(rawTransfer, {
 
   if (!result) return null;
 
+  let localOutput;
+  if (provisionalElectronic) {
+    // Re-sum the real cabinet transfers at equal drive, without automatic
+    // delays. Product headroom is assessed independently of this local guard.
+    const neutral = buildResponseCurves(resumWithTuning(perSourcePerSeatComplexTransfers,
+      sources.map(() => ({delayMs:0,gainDb:0,polarity:1,phaseControlDeg:0})),seatIds));
+    const anchorDb = deriveResponseAnchoredTarget({rawCurve:neutral.rspRawCurve,startHz:20,endHz:200});
+    const baseline = neutral.perSeatRawCurves.map(s=>({...s,
+      isPrimary:seatPriorityMap.get(String(s.seatId))==='primary'}));
+    const check = assessLocalOutput(baseline, perSeatRawCurvesWithPriority, anchorDb);
+    localOutput = {...check, headroomDb:result.p14HeadroomDb,
+      eligible:check.passed && result.requestedP14Pass === true &&
+        Number.isFinite(result.p14HeadroomDb) && result.p14HeadroomDb >= 0};
+  }
   // Tag the result with the tuning variant and per-source tuning
   return {
     ...result,
     tuningVariant,
     tuningSearch: searchMeta,
+    ...(localOutput ? {localOutput} : {}),
     appliedTuning: tuningToApply,
     crossover: combined?.available ? crossover : null,
     responseBasis: combined?.available ? "combined-lcr-sub" : "sub-only",

@@ -165,11 +165,11 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
 
   const neutralMirror = mirrorDeviationDb(evaluated.transfer, seatingPositions, roomDims.widthM);
   const occupied = transfer => transfer.seatCurves.map(c=>({
-    seatId:c.seatKey, responseData:c.responseData,
+    seatId:c.originalSeatId ?? c.seatKey, responseData:c.responseData,
     isPrimary:resolveSeatPriority(seatingPositions[c.seatIndex])===PRIMARY,
   }));
   const before = occupied(evaluated.transfer);
-  let chosen = null, rejectedOutput = null;
+  let chosen = null, rejectedOutput = null, rejectedScore = null;
   for (const finalist of search.finalists) {
     const tuning = sourceTuning(groups, finalist.settings, sources.length);
     const transfer = toTransfer(sumCurves(perSource, listeners, tuning), listeners);
@@ -188,7 +188,10 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
     if (!eligible) continue;
     const localOutput = assessLocalOutput(before, occupied(transfer), neutral.anchorDb);
     if (!localOutput.passed) {
-      if (!rejectedOutput || localOutput.worst?.lossDb > rejectedOutput.worst?.lossDb) rejectedOutput = localOutput;
+      if (!rejectedScore || compareBestAvailable(score, rejectedScore) < 0) {
+        rejectedOutput = localOutput;
+        rejectedScore = score;
+      }
       continue;
     }
     if (!chosen || compareBestAvailable(score, chosen.score) < 0) chosen = { finalist, tuning, transfer, qualification, score, mirror, localOutput };

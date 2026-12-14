@@ -13,7 +13,9 @@ export function stage1ElectronicTuning(finalists, finalistId, sourceCount) {
 }
 
 export function tuningFromElectronic(electronic, sourceCount) {
-  const tuning = electronic?.applied ? electronic.tuning : null;
+  // Earlier finalists have no seat-level pressure proof. Retain their saved
+  // evidence, but never offer unverified electronics to a new evaluation.
+  const tuning = electronic?.applied && electronic.localOutput?.passed === true ? electronic.tuning : null;
   if (!Array.isArray(tuning) || tuning.length !== sourceCount) return null;
   const ordered = [...tuning].sort((a, b) => a.sourceIndex - b.sourceIndex);
   if (!ordered.every((t, i) => t.sourceIndex === i && Number.isFinite(t.delayMs) && Number.isFinite(t.gainDb))) return null;
