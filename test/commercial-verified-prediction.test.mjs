@@ -69,3 +69,29 @@ test('early values require the verified current run and exact matching design',(
   for(const patch of [{authoritative:false},{currentFingerprint:'old'},{contract:null}])assert.equal(display({},{...a,...patch}),false);
   assert.equal(display({operation:'restore'}),false);
 });
+
+import buildState from '../src/components/roomdesigner/utils/buildEngineeringPublicationDesignState.js';
+import {matchesSelectionInputs} from '../base44/shared/publicationSelectionIdentity.js';
+import {automaticSearchSuperseded} from '../src/components/room/bass/optimiseWorkflow/automaticElectronicOptimisation.js';
+test('display model and saved product ID freeze identical speakers with strict positions',()=>{
+  const source=['FL','FC','FR'].map((role,i)=>({role,id:role+'-1',model:'EVOLVE 3-1',position:{x:i,y:0.051,z:1.4215}}));
+  const speakers=buildState({appState:{},placedSpeakers:source}).placedSpeakers;
+  const project={id:'p'},version={id:'v',project_id:'p',version_name:'Original Design',
+    design_state:{selected_speakers:source.map(s=>({...s,model:'evolve-3-1'}))}};
+  const matches=selected_speakers=>matchesSelectionInputs(project, version, {report_snapshot:{
+    report_project:{project_id:'p',version_id:'v',version_name:version.version_name,selected_speakers}}});
+  assert.equal(matches(source),false);
+  assert.equal(matches(speakers),true);
+  for(const patch of [{model:'evolve-4-2'},{role:'SL'},{position:{x:1,y:0.051,z:1.4215}}]) {
+    assert.equal(matches([{...speakers[0],...patch},...speakers.slice(1)]),false);
+  }
+});
+test('only an identified replacement supersedes a pending automatic search',()=>{
+  const search={projectId:'p',versionId:'v',key:'a',base:'d',target:'L2'};
+  const changed=diff=>automaticSearchSuperseded(search,{scopeId:'p',versionId:'v',baseDesignFingerprint:'d',cacheKey:'a',targetKey:'L2',...diff});
+  assert.ok(changed({cacheKey:'b',baseDesignFingerprint:'d2'}));
+  assert.ok(changed({cacheKey:'b',targetKey:'L3'}));
+  for(const diff of [{},{openPanel:'speakers'},{cacheKey:'b',baseDesignFingerprint:null},
+    {cacheKey:'b',targetKey:'L3',versionId:'other'},{cacheKey:'b',scopeId:'other',baseDesignFingerprint:'new'},
+    {cacheKey:null,targetKey:'L3'},{cacheKey:'b'}]) assert.equal(changed(diff),false);
+});
