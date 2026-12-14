@@ -95,3 +95,19 @@ test('only an identified replacement supersedes a pending automatic search',()=>
     {cacheKey:'b',targetKey:'L3',versionId:'other'},{cacheKey:'b',scopeId:'other',baseDesignFingerprint:'new'},
     {cacheKey:null,targetKey:'L3'},{cacheKey:'b'}]) assert.equal(changed(diff),false);
 });
+import {recentComparisons} from '../src/components/room/bass/adiPredictive/alternativeResultCache.js';
+test('return to a model reuses only an exact, scoped, bounded foreground choice',()=>{
+  const pool=recentComparisons();
+  const remember=k=>pool.remember(k,'L2','fp'+k,{job:{resultFingerprint:'fp'+k},fingerprints:{baseDesign:k}});
+  remember('a');remember('b');
+  assert.ok(pool.find('a','L2','fpa'));
+  assert.equal(pool.find('a','L3','fpa'),null);
+  assert.equal(pool.find('a','L2','fpb'),null);
+  assert.equal(recentComparisons().find('a','L2','fpa'),null);
+  remember('c');
+  assert.equal(pool.find('a','L2','fpa'),null);
+  assert.ok(pool.find('b','L2','fpb'));
+  const entry=pool.find('c','L2','fpc');
+  entry.job.resultFingerprint='newer';
+  assert.equal(pool.find('c','L2','fpc'),null);
+});

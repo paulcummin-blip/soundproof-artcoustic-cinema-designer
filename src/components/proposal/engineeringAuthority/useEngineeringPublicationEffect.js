@@ -544,6 +544,11 @@ export function useEngineeringPublicationEffect({
         if (response === null) return;
         globalThis.__spTim?.("stored",response?.status,body?.created,body?.recovered_writes?.length,response?.recovery?.action,body?.version?.published_fingerprint);const acknowledgement = body.acknowledgement || null;
         globalThis.__spTim?.("checkReceipt",engineeringFingerprint);const recoveredWrites=body.recovered_writes || [];
+        if (response?.recovery?.firstStatus === 409) {
+          reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
+            projectId,versionId,http_status:409,
+            detail:'Selection revision conflict. Exact stored publication confirmed by a fresh read. No repeat write.'});
+        }
         if (recoveredWrites.length) {
           reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
             projectId,versionId,http_status:recoveredWrites[0].status,
@@ -587,6 +592,11 @@ export function useEngineeringPublicationEffect({
         }
       } catch (err) {
         if (cancelled && !publicationRequestSent) return;
+        if (!cancelled && err?.response?.status === 409 && err?.response?.data?.error === 'PUBLICATION_UNVERIFIED') {
+          reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
+            projectId,versionId,http_status:409,
+            detail:'Engineering publication unverified at '+String(err.response.data.stage || 'selection')});
+        }
         // Record the phase that stopped. Failed verification before sending
         // and a lost acknowledgement do not establish a publication failure.
         recordPublicationAttemptGuarded(projectId, versionId, {
