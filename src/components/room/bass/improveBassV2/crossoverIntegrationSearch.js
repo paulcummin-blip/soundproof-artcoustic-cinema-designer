@@ -2,6 +2,7 @@
 // Screening never publishes grades. All retained recommendations are confirmed
 // by evaluateStage2ConfirmationWithTuning, the same engineering pipeline.
 import { normaliseCrossoverConfig, resolveSharedCrossoverLimits } from "../crossoverAuthority";
+import { mirrorPairs, linkTrials } from "./electronicSymmetry";
 import { combineTunedResponse } from "../combinedTuningResponse";
 import { computeOfficialP20Assessment } from "@/components/utils/bassAuthoritativeAssessment";
 import { evaluateStage2ConfirmationWithTuning } from "../stage2/stage2CanonicalEvaluation";
@@ -92,7 +93,7 @@ export function integrationSafetyIssues(baseline, candidate) {
 export function runCrossoverIntegrationSearch({
   rawTransfer, effectiveBaseline, crossover, speakerModels,
   p14TargetBasis, p14TargetLevel, p14TargetDb, p18TargetBasis,
-  maxScreenings = 1400,
+  mirrorContext, maxScreenings = 1400,
 }) {
   const started = performance.now();
   if (!rawTransfer?.integrationTransfers?.available || !effectiveBaseline?.length) {
@@ -101,6 +102,9 @@ export function runCrossoverIntegrationSearch({
   const limits = resolveSharedCrossoverLimits(speakerModels || rawTransfer.integrationTransfers.speakerModels);
   const currentCrossover = normaliseCrossoverConfig(crossover, limits);
   const currentTuning = copyTuning(effectiveBaseline);
+  const active = (mirrorContext?.instances||[]).filter(s=>s.enabled!==false);
+  const orderedIds = currentTuning.map((t,i)=>t.sourceId ?? t.id ?? active[i]?.id);
+  const linked = mirrorPairs(mirrorContext).map(ids=>ids.map(id=>orderedIds.indexOf(id))).filter(ids=>ids.every(i=>i>=0));
   const canonicalParams = { p14TargetBasis,p14TargetLevel,p14TargetDb,p18TargetBasis,tuningVariant:"delay-polarity-trim" };
   const baseline = evaluateStage2ConfirmationWithTuning(rawTransfer, {
     ...canonicalParams, crossover: currentCrossover, tuning: currentTuning,
@@ -115,7 +119,8 @@ export function runCrossoverIntegrationSearch({
   const priorityMap = new Map((rawTransfer.seatPriorityMap || []).map(([id, p]) => [String(id), p]));
   const seen = new Map();
   const all = [];
-  function screen(candidate) {
+  function screen(candidate, reference=false) {
+    if(!reference) candidate.tuning=linkTrials(candidate.tuning,linked);
     candidate.crossover = normaliseCrossoverConfig(candidate.crossover, limits);
     const key = keyOf(candidate);
     if (seen.has(key)) { diagnostics.duplicateCandidatesAvoided++; return seen.get(key); }
@@ -149,7 +154,13 @@ export function runCrossoverIntegrationSearch({
     if (candidate.crossover.linkFrequencies === false) diagnostics.independentTested++;
     return record;
   }
-  const baselineScreen = screen({crossover:currentCrossover,tuning:currentTuning});
+  const baselineScreen = screen({crossover:currentCrossover,tuning:currentTuning},true);
+  diagnostics.mirroredPairs = linked.length;
+  // Keep the true installed reference for comparison, even if historically unlinked.
+  if(linked.length && baselineScreen) {
+    all.splice(all.indexOf(baselineScreen),1);
+    seen.delete(baselineScreen.key);
+  }
   // Every legal crossover / slope pair receives several different integration
   // starts BEFORE promotion. A poor installed delay cannot eliminate a setting.
   const frequencies = [...new Set([limits.minHz,currentCrossover.frequencyHz,...Array.from({length:13},(_,i)=>80+10*i)].filter(f=>f>=limits.minHz&&f<=limits.maxHz))].sort((a,b)=>a-b);
@@ -165,6 +176,7 @@ export function runCrossoverIntegrationSearch({
         currentTuning.map(t=>({...t,delayMs:clamp(t.delayMs-2,0,20),polarity:t.polarity===180?0:180})),
         currentTuning.map((t,i)=>({...t,gainDb:clamp(t.gainDb-(i%2?1:0),-6,0),delayMs:clamp(t.delayMs+(i%2?1:0),0,20),phaseControlDeg:clamp(t.phaseControlDeg+(i%2?60:0),0,175)})),
       ];
+      if(linked.length) starts.push(linkTrials(currentTuning,linked,1));
       const group=starts.map(tuning=>screen({crossover:cross,tuning})).filter(Boolean).sort((a,b)=>a.score-b.score);
       diagnostics.jointTrials+=3;
       if(group[0])seeds.push(group[0]);
@@ -197,7 +209,7 @@ export function runCrossoverIntegrationSearch({
         const group=trial<4?"all":trial%currentTuning.length;
         const sign=trial%2?1:-1;
         const tuning=parent.tuning.map((t,i)=>{
-          if(group!=="all"&&i!==group)return {...t};
+          if(group!=="all"&&i!==group&&!linked.some(ids=>ids.includes(i)&&ids.includes(group)))return {...t};
           return {...t,
             delayMs:clamp(Math.round((t.delayMs+sign*step*(rand()<0.3?2:1))*4)/4,0,20),
             gainDb:clamp(t.gainDb+(rand()<0.5?0:sign*0.5),-6,0),

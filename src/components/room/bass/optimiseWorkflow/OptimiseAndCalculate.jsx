@@ -1,3 +1,4 @@
+import { mirrorPairs, linkedSettings } from "../improveBassV2/electronicSymmetry";
 import { PERSISTENCE_OUTCOME as OUTCOME, isEditingUnavailable } from "../persistenceOutcome.js";
 import { getSaveMode } from "@/components/state/sharedProjectSave.js";
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
@@ -1068,12 +1069,14 @@ export default function OptimiseAndCalculate({
         ...(selection.gainDiagnostics?.options||[]).map(o=>o.canonical),
       ].filter(Boolean);
       const seen=new Set(), eligible=[], rejected=[];
+      const pairs=mirrorPairs(context || {});
       for(const candidate of candidates){
         if(seen.has(candidate.candidateId))continue;
         seen.add(candidate.candidateId);
         const prepared=prepareElectronicCandidate({candidate,context,
           inputIdentity:result.inputIdentityAuthority,cacheKey:sharedRef.current?.cacheKey,currentCrossover,currentEffectiveCrossover:sharedRef.current.authoritative?.crossover});
         if(!prepared.ok){rejected.push(prepared.reason);continue;}
+        if(!linkedSettings(prepared.instances,pairs)){rejected.push("Unverified asymmetric settings for mirrored subwoofers.");continue;}
         const valid=validateCandidateForRun(candidate,{seats:seatingPositions,
           sourceIds:context.instances.filter(s=>s.enabled!==false).map(s=>s.id),
           inputIdentity:result.inputIdentityAuthority});

@@ -441,12 +441,12 @@ function buildSummary({ planView, dismissedCount, completionReceipt }) {
     const descs = applied.slice(0, 2).map(describeAppliedLever).filter(Boolean);
     parts.push(`Electronic optimisation applied${descs.length ? `: ${descs.join("; ")}` : "."}`);
   } else {
-    parts.push(completionReceipt ? "Electronic optimisation completed with no changes applied." : "Electronic optimisation completed.");
+    parts.push(completionReceipt ? "This pass made no further electronic changes. Existing settings are retained." : "Electronic optimisation completed.");
   }
   if (identified.length > 0) {
     parts.push(`${identified.length} improvement${identified.length === 1 ? "" : "s"} available for review${dismissedCount > 0 ? ` (${dismissedCount} dismissed)` : ""}.`);
-  } else if (applied.length === 0) {
-    parts.push("No improvements applied or recommended.");
+  } else if (applied.length === 0 && !completionReceipt) {
+    parts.push("No new recommendation is available.");
   }
   return parts.join(" ");
 }

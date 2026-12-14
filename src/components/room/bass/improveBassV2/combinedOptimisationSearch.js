@@ -182,6 +182,7 @@ export async function runCombinedOptimisation(ctx) {
     const started = performance.now();
     const search = await runInWorker(worker, "crossover-integration", {
       rawTransfer: currentRawTransfer, effectiveBaseline,
+      mirrorContext: {instances:subwooferInstances,roomDims,seatingPositions:ctx.integrationContext.seatingPositions,integrationContext:ctx.integrationContext},
       p14TargetBasis, p14TargetLevel, p14TargetDb, p18TargetBasis,
     }, controller.signal, { timeoutMs: 120000 });
     metrics.recordWorkerCall("crossover-integration", "joint-integration", performance.now() - started, false,
