@@ -156,7 +156,14 @@ function fieldStyle() {
 }
 
 // ---- Component ----
-function startTrial(mode){ location.assign("/dist/sp1401/start.html?trial="+mode+"&n="+Date.now()) }
+function startTrial(mode){
+ const frame=document.createElement("iframe");
+ frame.title="Compiled acceptance";
+ frame.style="position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;border:none;background:white";
+ frame.src="/dist/sp1401/start.html?trial="+mode+"&n="+Date.now();
+ frame.onload=()=>{let b=document.getElementById("spstart");b.append(" · "+(frame.contentDocument?"Loaded":"External frame"));if(!frame.contentDocument)frame.remove()};
+ document.body.append(frame);
+}
 export default function ProjectsPage() {
   const projectActions = useProjectActions();
   const navigate = useNavigate();
