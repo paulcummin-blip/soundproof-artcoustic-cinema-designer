@@ -79,9 +79,9 @@ test('recommendation retry reads fresh exact fingerprint rather than cached stal
  for(const acknowledges of [true,false]){
  let reads=0,writes=0,row={id:'cache',project_id:'p',version_id:'v',completed_by_fingerprint:{old:{job:{resultFingerprint:'old'}}}};
  const entity={update:async(id,payload)=>{writes++;row={...row,...payload};return acknowledges?copy(row):undefined;}};
- const api=new Function('base44','readProjectAnalysisCacheRecord','invalidateProjectAnalysisCacheRead','withBassCacheWriteLock','canonicalSavedValue','engineeringEntity',src+';return {publishRecommendation};')(
+ const api=new Function('base44','readProjectAnalysisCacheRecord','invalidateProjectAnalysisCacheRead','withBassCacheWriteLock','canonicalSavedValue','engineeringEntity','joinPendingRecommendation',src+';return {publishRecommendation};')(
  {entities:{ProjectAnalysisCache:entity}},
- async(p,v,options)=>{reads++; if(options?.force && reads>1)row.completed_by_fingerprint.new??={job:{resultFingerprint:'new'}};return copy(row);},()=>{},async(key,work)=>work(),JSON.stringify,()=>entity);
+ async(p,v,options)=>{reads++; if(options?.force && reads>1)row.completed_by_fingerprint.new??={job:{resultFingerprint:'new'}};return copy(row);},()=>{},async(key,work)=>work(),JSON.stringify,()=>entity,()=>null);
  const rec={id:'confirmed',generatedAt:'fixture'};
  assert.equal(await api.publishRecommendation('p','v',rec,'new'),true);
  assert.equal(writes,1);
@@ -131,18 +131,18 @@ test('explicit historical read still rejects wrong returned publication',()=>{
 });
 test('durable reader retains requested identity for report gate',async()=>{
  const src=read('src/components/engineering/versionedEngineeringAuthority.js').replace(/^import[\s\S]*?;\n/gm,'').replace(/export /g,'');
- const api=new Function('base44','invalidateProjectVersionRead','invalidateProjectAnalysisCacheRead',src+';return {fetchDurablePublication};')(
- {functions:{invoke:async(name,args)=>({data:{publication:{engineering_fingerprint:args.engineering_fingerprint||'eng:new'},version:{published_fingerprint:'eng:new'},status:'published'}})}},()=>{},()=>{});
+ const api=new Function('base44','invalidateProjectVersionRead','invalidateProjectAnalysisCacheRead','isSharedProject','getSharedReadContext',src+';return {fetchDurablePublication};')(
+ {functions:{invoke:async(name,args)=>({data:{publication:{engineering_fingerprint:args.engineering_fingerprint||'eng:new'},version:{published_fingerprint:'eng:new'},status:'published'}})}},()=>{},()=>{},()=>false,()=>({identity:'owner'}));
  const result=await api.fetchDurablePublication('p','v',{engineeringFingerprint:'eng:old'});
  assert.equal(result.requestedEngineeringFingerprint,'eng:old');
  const current=await api.fetchDurablePublication('p','v');assert.equal(current.requestedEngineeringFingerprint,null);
 });
 test('scoped bass flush completes before publication without flushing other versions',async()=>{
  const src=read('src/components/room/bass/bassAuthorityWriteQueue.js').replace(/^import[^\n]*\n/gm,'').replace(/export /g,'');
- const updates=[],api=new Function('base44','invalidateProjectAnalysisCacheRead','publishBassReconciliationStatus','readProjectRecord','persistBassAuthorityDurably','withBassCacheWriteLock',src+';return {queueBassAuthorityWrite,flushBassAuthorityWrite,flushQueuedBassAuthorityWrites};')(
+ const updates=[],api=new Function('base44','invalidateProjectAnalysisCacheRead','publishBassReconciliationStatus','readProjectRecord','persistBassAuthorityDurably','withBassCacheWriteLock','getOptimiseWorkflowState','pendingForegroundBank','engineeringEntity',src+';return {queueBassAuthorityWrite,flushBassAuthorityWrite,flushQueuedBassAuthorityWrites};')(
  {entities:{ProjectAnalysisCache:{}}},()=>{},()=>{},async()=>({id:'p',account_id:'owner'}),
  async(entity,payload)=>{const id=payload.current_fingerprint==='new'?'row':'other';updates.push({id,...payload});return {row:{id},disposition:'verified-readback',fingerprint:payload.current_fingerprint};},
- async(key,work)=>work());
+ async(key,work)=>work(),()=>({status:"idle"}),()=>null,()=>({}));
  const pending=api.queueBassAuthorityWrite('p::v','new',{id:'row',current_fingerprint:'old'},{current_fingerprint:'new',status:'complete',completed_by_fingerprint:{new:{}}});
  const other=api.queueBassAuthorityWrite('p::other','other',{id:'other'},{current_fingerprint:'other',status:'complete',completed_by_fingerprint:{other:{}}});
  assert.equal(await api.flushBassAuthorityWrite('p','v'),true);assert.equal(await pending,true);

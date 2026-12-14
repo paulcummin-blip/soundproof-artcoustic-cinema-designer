@@ -17,7 +17,7 @@ const srcDir = new URL('../src/', import.meta.url).pathname;
 function tryResolve(basePath) {
   const candidates = [basePath, basePath + '.js', basePath + '.jsx', basePath + '.json', basePath + '/index.js', basePath + '/index.jsx'];
   for (const c of candidates) {
-    try { if (fs.existsSync(c)) return c; } catch (e) {}
+    try { if (fs.existsSync(c) && fs.statSync(c).isFile()) return c; } catch (e) {}
   }
   return null;
 }

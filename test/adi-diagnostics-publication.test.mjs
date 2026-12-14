@@ -28,7 +28,7 @@ await build({
       b.onResolve({ filter: /^@\// }, args => { const base=path.resolve("src",args.path.slice(2)); return {path:[base,base+".js",base+".jsx",base+"/index.js"].find(existsSync)||base}; });
       b.onLoad({ filter: /.*/, namespace: "mock" }, args => ({ contents: args.path === "api"
         ? "export const base44={entities:{ProjectAnalysisCache:{update:(...args)=>globalThis.__adiTest.update(...args)}}};"
-        : "export const readProjectAnalysisCacheRecord=(...args)=>globalThis.__adiTest.read(...args); export const invalidateProjectAnalysisCacheRead=()=>{};" }));
+        : "export const readProjectAnalysisCacheRecord=(...args)=>globalThis.__adiTest.read(...args); export const invalidateProjectAnalysisCacheRead=()=>{}; export const readProjectRecord=async id=>({id}); export const invalidateProjectRead=()=>{};" }));
     },
   }],
 });
