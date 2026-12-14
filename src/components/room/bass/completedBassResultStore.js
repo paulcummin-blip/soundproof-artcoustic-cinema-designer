@@ -22,7 +22,7 @@ import { diagnoseAuthoritative } from "./publicationTraceStore";
 import { bassCacheKey, bassDbFilter, parseBassCacheKey } from "./bassCacheKey";
 import { assertNotAuthoritativeReadOnly } from "@/components/state/authoritativeReadOnlyMode";
 import { hydrateRecommendation } from "@/components/recommendationEngine/recommendationPersistence";
-import { queueBassAuthorityWrite, resetBassAuthorityWriteQueue, flushBassAuthorityWrite } from "./bassAuthorityWriteQueue";
+import { hasOutstandingBassWrite, queueBassAuthorityWrite, resetBassAuthorityWriteQueue, flushBassAuthorityWrite } from "./bassAuthorityWriteQueue";
 import { readProjectAnalysisCacheRecord } from "@/components/state/projectReadCache";
 import { findSavedContractForFingerprint, parseTargetCacheBank } from "./bassIdentityReconciliation";
 import { publishBassReconciliationStatus, readBassReconciliationStatus } from "./bassReconciliationStatus";
@@ -433,11 +433,14 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
   syncSignatures.set(key, signature);
   const dbFilter = bassDbFilter(projectId, versionId);
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
+    // An earlier selection may already have sealed its write. Reading A
+    // while B is being stored is not durable proof of the return to A.
+    const competing = hasOutstandingBassWrite(key);
     let record;
     try {
       record = await readProjectAnalysisCacheRecord(projectId, versionId);
     } catch (error) {
-      syncSignatures.delete(key);
+      if (syncSignatures.get(key) === signature) syncSignatures.delete(key);
       publishBassReconciliationStatus(projectId, versionId, {
         readStatus: "unavailable", readError: error?.message || String(error),
       });
@@ -450,7 +453,7 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
       readStatus: record ? "verified" : "missing", readError: null,
       savedFingerprint: saved?.authoritative ? saved.currentFingerprint : null,
     });
-    if (saved?.authoritative && saved.currentFingerprint === currentFingerprint
+    if (!competing && !hasOutstandingBassWrite(key) && saved?.authoritative && saved.currentFingerprint === currentFingerprint
         && canonicalSavedValue(saved.contract) === canonicalSavedValue(compactContract)) {
       return memoryByProject.get(key) || setMemory(projectId, versionId, saved);
     }
@@ -476,9 +479,11 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
       // Await the durable outcome; promotion itself has already notified readers.
       publishBassReconciliationStatus(projectId, versionId, { writeAttempted: true });
       const persistedSuccessfully = await queueBassAuthorityWrite(key, signature, record, payload);
-      if (!persistedSuccessfully) syncSignatures.delete(key);
+      if (syncSignatures.get(key) !== signature) return memoryByProject.get(key) || null;
+      if (!persistedSuccessfully) { syncSignatures.delete(key); return memoryByProject.get(key) || null; }
       const resolved = resolvePersistedBassAuthority(key, persisted);
-      if (resolved?.authoritative) {
+      const live = memoryByProject.get(key);
+      if (resolved?.authoritative && (!live || live.currentFingerprint === currentFingerprint)) {
         return setMemory(projectId, versionId, resolved);
       }
       return memoryByProject.get(key) || resolved;
@@ -617,6 +622,7 @@ export function syncPersistentBassAuthority(projectId, versionId, currentFingerp
     // does not already hold this authority.
     queueBassAuthorityWrite(key, signature, record, payload).then(saved => { if (!saved) syncSignatures.delete(key); });
     const resolved = resolvePersistedBassAuthority(key, persisted);
+    if (syncSignatures.get(key) !== signature) return memoryByProject.get(key) || null;
     if (!completed && resolved && !resolved.authoritative) {
       return memoryByProject.get(key) || resolved;
     }
@@ -647,6 +653,8 @@ export async function hydrateCompletedBassAuthority(projectId, versionId, { forc
       readStatus: record ? "verified" : "missing", readError: null,
       savedFingerprint: next?.authoritative ? next.currentFingerprint : null,
     });
+    const live = memoryByProject.get(key);
+    if (live?.authoritative && live !== current && live.currentFingerprint !== next?.currentFingerprint) return live;
     if (current?.authoritative && current?.contract && !next?.authoritative) {
       return current;
     }

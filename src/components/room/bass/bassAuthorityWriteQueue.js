@@ -27,6 +27,10 @@ const MAX_WRITE_DELAY_MS = 10000;
 const latestWrites = new Map();
 const pendingWrites = new Map();     // key -> latest unwritten authority
 const writeChains = new Map();
+const unsettled = new Set();
+export function hasOutstandingBassWrite(key) {
+  return pendingWrites.has(key) || unsettled.has(key);
+}
 // A flushed write is still joinable during the lock wait and initial read.
 // Never hold the foreground action to wait for a recommendation.
 const preparingWrites = new Map();       // key -> serialised in-flight write
@@ -178,8 +182,11 @@ async function flushQueuedBassAuthorityWrite(key) {
       return false;
     }
   });
-  writeChains.set(key, chain.catch(() => false));
-  const written = await chain;
+  const tail = chain.catch(() => false);
+  writeChains.set(key, tail);
+  unsettled.add(key);
+  const written = await tail;
+  if (writeChains.get(key) === tail) unsettled.delete(key);
   seal();
   for (const resolve of resolvers.splice(0)) resolve(written);
   return written;
@@ -202,6 +209,7 @@ export function resetBassAuthorityWriteQueue() {
   preparingWrites.clear();
   latestWrites.clear();
   writeChains.clear();
+  unsettled.clear();
 }
 
 // A pending write must not be lost when the page closes mid-burst.
