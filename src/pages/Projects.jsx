@@ -155,36 +155,6 @@ function fieldStyle() {
 }
 
 // ---- Component ----
-async function compareTransfer(event) {
-  const status=event.currentTarget;
-  status.disabled=true;
-  const p={"roomDims":{"widthM":6,"lengthM":8,"heightM":3},"seatingPositions":[{"id":"seat-r1-c1","x":1.8,"y":4.13533734649373,"z":1.2},{"id":"seat-r1-c2","x":2.4,"y":4.13533734649373,"z":1.2},{"id":"seat-r1-c3","x":3,"y":4.13533734649373,"z":1.2},{"id":"seat-r1-c4","x":3.5999999999999996,"y":4.13533734649373,"z":1.2},{"id":"seat-r1-c5","x":4.2,"y":4.13533734649373,"z":1.2},{"id":"seat-r2-c1","x":1.8,"y":5.93533734649373,"z":1.6},{"id":"seat-r2-c2","x":2.4,"y":5.93533734649373,"z":1.6},{"id":"seat-r2-c3","x":3,"y":5.93533734649373,"z":1.6},{"id":"seat-r2-c4","x":3.5999999999999996,"y":5.93533734649373,"z":1.6},{"id":"seat-r2-c5","x":4.2,"y":5.93533734649373,"z":1.6}],"rspPosition":{"id":"rsp","x":3,"y":5.03533734649373,"z":1.2},"sources":[{"id":"sub-front-1","x":0.5033603799060027,"y":0.14500000000000002,"z":0.85,"modelKey":"sub4-12","subwooferAmplifierPowerW":1000,"tuning":{"delayMs":3,"phaseControlDeg":60,"gainDb":0,"polarity":0}},{"id":"sub-front-2","x":5.4966396200939975,"y":0.14500000000000002,"z":0.85,"modelKey":"sub4-12","subwooferAmplifierPowerW":1000,"tuning":{"delayMs":3,"phaseControlDeg":60,"gainDb":0,"polarity":0}},{"id":"sub-rear-1","x":0.8999999999999999,"y":7.8549999999999995,"z":0.9,"modelKey":"sub4-12","subwooferAmplifierPowerW":1000,"tuning":{"delayMs":3.75,"phaseControlDeg":135,"gainDb":-0.5,"polarity":0}},{"id":"sub-rear-2","x":5.1,"y":7.8549999999999995,"z":0.9,"modelKey":"sub4-12","subwooferAmplifierPowerW":1000,"tuning":{"delayMs":3.75,"phaseControlDeg":135,"gainDb":-0.5,"polarity":0}}],"integration":{"enabled":true,"speakerSources":[{"id":"FL","modelKey":"evolve-8-4","x":1.0490981614003472,"y":0.051000000000000004,"z":1.559625},{"id":"FC","modelKey":"evolve-8-4","x":3,"y":0.051000000000000004,"z":1.559625},{"id":"FR","modelKey":"evolve-8-4","x":4.950901838599653,"y":0.051000000000000004,"z":1.559625}]},"capturePerSourcePerSeat":true,"qStrategyOverride":"ab_corrected"};
-  p.physics={"surfaceAbsorption":{"front":0.3,"back":0.3,"left":0.3,"right":0.3,"ceiling":0.3,"floor":0.3},"qStrategy":"ab_corrected","enableRewCoreReflections":false,"roomDamping":20,"axialQ":4,"modalSourceReferenceMode":"existing","modalGainScalar":1,"modalDistanceBlend":0.55,"modalStorageMode":"none","propagationPhaseScale":0,"disableReflectionPhaseJitter":false,"disableReflectionCoherenceWeight":false,"mute68HzAxialMode":false,"debugDisableModalContribution":false,"rewParityFieldMode":"full_field","overrideConstantAxialQ":false,"overrideAbsorptionAxialQ":false,"debugMode200Multiplier":1,"reflectionGainScale":1,"modalCoherenceMode":"coherent","highOrderAxialScale":1,"rewModalBandwidthScale":0.55};
-  const mixed=p.sources.map((s,i)=>i<2?{...s,z:.3,modelKey:'sub3-12'}:s);
-  const moved=mixed.map((s,i)=>i===2?{...s,z:s.z+.00001}:s);
-  const values=[];let iteration=0,worker,start=performance.now();
-  try {
-    for (const [version,sources,keep] of [['before',mixed,false],['after',p.sources,true],['after',mixed,true],['after',moved,false],['after',moved,false]]) {
-      if(!worker) worker=new Worker('/dist/sp1514/'+version+'.js',{type:'module'});
-      const result = await new Promise((ok,fail)=>{
-        worker.onmessage=e=>e.data.type==='complete'?ok(e.data.result):fail(new Error(e.data.error));
-        worker.onerror=e=>fail(new Error(e.message||'worker not loaded'));
-        p.physics={...p.physics,rewSourceCurveMode:'product',disableModalPropagationPhase:false,disableLateField:true,runtimeVectorCapture:false};
-        worker.postMessage({generation:++iteration,payload:{...p,sources}});
-      });
-      const end=performance.now();
-      const data=new TextEncoder().encode(JSON.stringify(result));
-      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).map(i=>i.toString(16).padStart(2,'0')).join('');
-      values.push([iteration,Math.round(end-start),result.perSourcePerSeatComplexTransfers.length,result.integrationTransfers?.available,hash]);
-      console.info('[SP path test] '+JSON.stringify(values.at(-1)));
-      if(!keep){worker.terminate();worker=null}
-      status.innerText='Source comparison '+iteration+'/5';
-      start=performance.now();
-    }
-    status.innerText=values.map(a=>a[1]).join(' / ')+' ms · '+(values[0][4]===values[2][4] && values[2][4]!==values[3][4] && values[3][4]===values[4][4]?'Identical and invalidated':'Mismatch');
-  } catch(e){status.innerText='Stopped · '+e.message}
-  finally {worker?.terminate();status.disabled=false}
-}
 export default function ProjectsPage() {
   const projectActions = useProjectActions();
   const navigate = useNavigate();
@@ -1091,7 +1061,7 @@ export default function ProjectsPage() {
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{import.meta.env.DEV && isAdmin && <button onClick={compareTransfer}>Check isolated source timing</button>}
+          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
               type="button"
