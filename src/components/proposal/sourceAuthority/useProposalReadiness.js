@@ -316,7 +316,7 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
         const nextRows = ids.map((versionId, index) => {
           const version = versionsById.get(versionId) || null;
           const durable = durableReads[index] || null;
-          if (durable?.publication && !matchesSavedGeometry(projectId, versionId, version, durable.publication.report_snapshot, projectRecords?.[0])) {
+          if (durable?.publication && (!projectRecords?.[0] || !matchesSavedGeometry(projectId, versionId, version, durable.publication.report_snapshot, projectRecords[0]))) {
             throw new Error('The selected design and its engineering geometry differ. Reopen the design and verify the assessment before creating a proposal.');
           }
           // THE canonical saved Project Report — the only report source a

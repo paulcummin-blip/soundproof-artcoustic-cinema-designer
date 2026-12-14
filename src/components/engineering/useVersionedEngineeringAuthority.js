@@ -12,7 +12,7 @@
  * Read-only: mounts no engine, recalculates nothing, publishes nothing.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   classifyAuthorityState,
   composeAuthoritySnapshot,
@@ -42,45 +42,38 @@ import {
 import { usePublicationAttempt } from './publicationAcknowledgementStore';
 
 export function useVersionedEngineeringAuthority(projectId, versionId, { finalReport = false, engineeringFingerprint = null } = {}) {
-  const [localSnapshot, setLocalSnapshot] = useState(
-    () => (projectId && versionId ? readLocalHandoff(projectId, versionId) : null),
-  );
-  const [durable, setDurable] = useState(null);
-  const [durableSnapshot, setDurableSnapshot] = useState(null);
-  const [durableLoading, setDurableLoading] = useState(false);
-  const [resolvedFingerprint, setResolvedFingerprint] = useState(undefined);
+  // A changed scope must be invisible on its FIRST render, before effects run.
+  // Use a fresh token even for A -> B -> A and retries of the same version.
   const [readAttempt, setReadAttempt] = useState(0);
+  const scope = useMemo(() => ({ projectId, versionId, engineeringFingerprint, readAttempt }),
+    [projectId, versionId, engineeringFingerprint, readAttempt]);
+  const [settled, setSettled] = useState(null);
+  const [handoff, setHandoff] = useState(null);
+  const resolved = settled?.scope === scope;
+  const durable = resolved ? settled.durable : null;
+  const durableSnapshot = resolved ? settled.snapshot : null;
+  const durableLoading = !!projectId && !!versionId && !resolved;
+  const localSnapshot = handoff?.scope === scope ? handoff.snapshot : null;
 
   useEffect(() => subscribeDurablePublication(projectId, versionId, () => {
-    setDurable(null); setDurableSnapshot(null); setReadAttempt(value => value + 1);
+    setReadAttempt(value => value + 1);
   }), [projectId, versionId]);
 
-  // ── Browser handoff (fast path) — unchanged live/session transport ──────
   useEffect(() => {
-    if (!projectId || !versionId) {
-      setLocalSnapshot(null);
-      return undefined;
-    }
+    if (!projectId || !versionId) return;
+    const setLocalSnapshot = snapshot => setHandoff({scope, snapshot});
     setLocalSnapshot(readLocalHandoff(projectId, versionId));
     return subscribeDesignReviewHandoff(projectId, versionId, (snapshot, fromStorage) => {
-      setLocalSnapshot(
-        snapshot || (fromStorage ? readLocalHandoff(projectId, versionId, { preferStored: true }) : null),
-      );
+      setLocalSnapshot(snapshot || (fromStorage ? readLocalHandoff(projectId, versionId, { preferStored: true }) : null));
     });
-  }, [projectId, versionId]);
+  }, [projectId, versionId, scope]);
 
-  // ── Durable DB publication (authority) ─────────────────────────────────
   useEffect(() => {
     let cancelled = false;
-    if (!projectId || !versionId) {
-      setResolvedFingerprint(undefined);
-      setDurable(null);
-      setDurableSnapshot(null);
-      setDurableLoading(false);
-      return undefined;
-    }
-
-    setDurableLoading(true);
+    if (!projectId || !versionId) return;
+    const settle = (durable, snapshot = null) => {
+      if (!cancelled) setSettled({scope, durable, snapshot});
+    };
     (async () => {
       // The SAVED report's own engineering fingerprint, when the caller has one:
       // a saved report reads the exact immutable publication it recorded, never
@@ -88,19 +81,11 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
       // the current publication — generation mode.
       const result = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint });
       if (cancelled) return;
-      setResolvedFingerprint(engineeringFingerprint);
+
 
       const publication = result?.publication;
-      if (!publication) {
-        setDurable(result);
-        setDurableSnapshot(null);
-        setDurableLoading(false);
-        return;
-      }
+      if (!publication) return settle(result);
 
-      // design_state supplies the version's own seat/speaker/subwoofer data when
-      // the publication has no report payload yet (publications written before
-      // report_snapshot existed).
       let designState = null;
       try {
         const [version, room] = engineeringFingerprint ? [null, null] : await Promise.all([
@@ -110,18 +95,12 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
         // Historical PDFs are bound to their immutable snapshot. New work must
         // agree with the currently selected saved design, even on a cold load.
         if (!engineeringFingerprint && (!room || !matchesSavedGeometry(projectId, versionId, version, publication.report_snapshot, room))) {
-          setDurable({ ...result, status: 'stale', publication: null, acknowledgement: null });
-          setDurableSnapshot(null);
-          setDurableLoading(false);
-          return;
+          return settle({ ...result, status: 'stale', publication: null, acknowledgement: null });
         }
         designState = version?.design_state || null;
       } catch (error) {
         if (cancelled) return;
-        setDurable({ ...result, status: 'read_failed', error: 'Saved geometry could not be verified.', publication: null, acknowledgement: null });
-        setDurableSnapshot(null);
-        setDurableLoading(false);
-        return;
+        return settle({ ...result, status: 'read_failed', error: 'Saved geometry could not be verified.', publication: null, acknowledgement: null });
       }
       if (cancelled) return;
 
@@ -133,15 +112,11 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
           grades:['p6','p20'].map(k=>Object.values(summary?.parameterAuthority?.[k]?.seats||{}).map(s=>[s.level,s.value??s.variationDbRaw])),
           bass:String(publication?.provenance?.bass_fingerprint).slice(0,23) }));
       }
-      setDurable(result);
-      setDurableSnapshot(
-        buildDurableSnapshot({ projectId, versionId, publication, designState }),
-      );
-      setDurableLoading(false);
-    })();
+      settle(result, buildDurableSnapshot({ projectId, versionId, publication, designState }));
+    })().catch(() => settle({status:'read_failed', error:'Saved engineering could not be verified.', publication:null, acknowledgement:null}));
 
     return () => { cancelled = true; };
-  }, [projectId, versionId, readAttempt, engineeringFingerprint]);
+  }, [projectId, versionId, scope, engineeringFingerprint]);
 
   // The saved bass authority is restored here — on every page that reads the
   // engineering authority, not only where the Room Designer (and its Bass
@@ -265,7 +240,7 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
   // A report must not render a partial saved summary while the bass contract is
   // still hydrating independently of the Room Designer/Bass UI.
   const loading = !readFailed && (
-    (finalReport && (durableLoading || resolvedFingerprint !== engineeringFingerprint))
+    (finalReport && durableLoading)
     || (!localHasSummary && (durableLoading || durable === null))
     || bassHydrationPending
   );
@@ -275,8 +250,6 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
     invalidateDurablePublicationRead(projectId, versionId, engineeringFingerprint);
     invalidateProjectAnalysisCacheRead(projectId, versionId);
     retryCompletedBassAuthority(projectId, versionId);
-    setDurable(null);
-    setDurableSnapshot(null);
     setReadAttempt((value) => value + 1);
   }, [projectId, versionId, engineeringFingerprint]);
 

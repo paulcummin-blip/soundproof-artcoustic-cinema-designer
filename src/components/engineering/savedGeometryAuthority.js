@@ -24,6 +24,8 @@ export function sameOccupiedGeometry(left, right) {
 export function matchesSavedGeometry(projectId, versionId, version, snapshot, project = null) {
   if (!projectId || !versionId || version?.id !== versionId || version.project_id !== projectId) return false;
   const ds = version.design_state, report = snapshot?.report_project;
+  if ((report?.project_id != null && report.project_id !== projectId)
+      || (report?.version_id != null && report.version_id !== versionId)) return false;
   if (!ds || !sameOccupiedGeometry(ds.seating_positions,snapshot?.seatingPositions)) return false;
   if (!report || !sameOccupiedGeometry(ds.seating_positions,report.seating_positions)) return false;
   if (project) {
