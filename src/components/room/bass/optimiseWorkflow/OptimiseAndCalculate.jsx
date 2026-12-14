@@ -5,6 +5,7 @@ import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
 import { isPlanPersistenceFailure, planPersistenceTitle, OPTIMISER_FAILURE_STATUS } from "../optimiserPlan/optimiserPlanConstants.js";
 import {reportClientFailure} from "@/components/systemHealth/clientExperienceMonitor";
 import { adiIntegrationNeedsReview } from "../bassAssessmentBasis";
+import { confirmInstalledIntegration } from "./confirmInstalledIntegration";
 import { evaluateCurrentIntegration } from "./evaluateCurrentIntegration";
 // OptimiseAndCalculate.jsx
 // Unified Optimise & Calculate workflow component.
@@ -400,8 +401,20 @@ export default function OptimiseAndCalculate({
         }
         const settingsMatch=recommendationSettingsMatch(state.authoritative,{crossover:settings.effectiveCrossover||settings.crossover,tuning});
         const actualResult = verifyIntegration
-          ? evaluateCurrentIntegration(state.authoritative, receipt.confirmationCorrectability)
+          ? await evaluateCurrentIntegration(state.authoritative, receipt.confirmationCorrectability,
+              (raw, params) => confirmInstalledIntegration(raw, params, targetCacheKey))
           : extractAuthorityForComparison(state.completedBassAuthority);
+        // The UI can change during confirmation. Recheck the version, exact
+        // calculation, integration identity and live settings before accepting.
+        const latest = sharedRef.current;
+        if (verifyIntegration && (!guard() || latest?.cacheKey !== targetCacheKey
+          || latest?.targetKey !== state.targetKey
+          || latest?.completedBassAuthority?.contract?.job?.resultFingerprint !== targetCacheKey
+          || latest?.completedBassAuthority?.contract?.job?.currentJobFingerprint !== targetCacheKey
+          || latest?.authoritative?.integrationIdentity !== state.authoritative.integrationIdentity
+          || !recommendationSettingsMatch(latest.authoritative,{crossover:settings.effectiveCrossover||settings.crossover,tuning}))) {
+          return {ok:false,diagnostics:{reason:"identity-changed-during-integration-confirmation"}};
+        }
         const resultMatch=comparisonResultsMatch(actualResult,expected);
         if(!settingsMatch||!resultMatch){
           writeDiag({settingsMatch,resultMatch,targetCacheKey,

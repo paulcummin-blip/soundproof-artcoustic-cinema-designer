@@ -16,7 +16,7 @@ const same = (a, b) => canonicalSavedValue(a) === canonicalSavedValue(b);
  * is persistence. Anything less (a lost, failed or partial response) is verified by a
  * fresh read before it is accepted.
  */
-export async function persistBassAuthorityDurably(entity, payload, { accountId = null } = {}) {
+export async function persistBassAuthorityDurably(entity, payload, { accountId = null, recommendation = null } = {}) {
   const query = { project_id: payload.project_id, version_id: payload.version_id };
   if (!query.project_id || !query.version_id || query.project_id === 'free' || query.version_id === 'free')
     throw persistenceError(OUTCOME.ADMISSION_DENIED, 'A saved project and version are required.');
@@ -38,10 +38,15 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
   const target = before[0] || null;
   const completed = Object.assign({}, payload.completed_by_fingerprint || {},
     ...before.slice().reverse().map(row => row.completed_by_fingerprint || {}));
+  // An explicitly attached recommendation supersedes ONLY this exact
+  // snapshot's previous recommendation. All other writes retain it as usual.
+  if (recommendation && desired && completed[fp]?.recommendation) {
+    completed[fp] = { ...completed[fp], recommendation: undefined };
+  }
   const bounded = buildPersistedBassAuthority({
     version: payload.completed_cache_version, instanceAuthorityVersion: payload.instance_authority_version,
     metricSchemaVersion: payload.metric_schema_version, currentFingerprint: fp, completedByFingerprint: completed,
-  }, fp, desired || null);
+  }, fp, recommendation && desired ? { ...desired, recommendation } : desired || null);
   const write = { ...payload, completed_by_fingerprint: bounded.completedByFingerprint };
   if (!target?.account_id && accountId) write.account_id = accountId;
   const matches = row => row?.project_id === query.project_id && row?.version_id === query.version_id

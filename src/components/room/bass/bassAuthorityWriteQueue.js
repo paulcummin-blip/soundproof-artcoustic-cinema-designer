@@ -3,6 +3,7 @@ import { invalidateProjectAnalysisCacheRead, readProjectRecord } from "@/compone
 import { publishBassReconciliationStatus } from "./bassReconciliationStatus";
 import { persistBassAuthorityDurably } from "./durableBassWrite";
 import { PERSISTENCE_OUTCOME as OUTCOME, verificationError } from "./persistenceOutcome.js";
+import { getOptimiseWorkflowState } from "./optimiseWorkflow/optimiseWorkflowStore";
 import { pendingForegroundBank } from "./p14TargetCache";
 import { withBassCacheWriteLock } from "./bassCacheWriteLock";
 
@@ -94,10 +95,27 @@ export function queueBassAuthorityWrite(key, signature, record, payload) {
   } else {
     pending.timer = setTimeout(
       () => { flushQueuedBassAuthorityWrite(key); },
-      Math.min(WRITE_COALESCE_MS, MAX_WRITE_DELAY_MS - waited),
+      // Only the post-commit solve is still awaiting independent verification.
+      // Give the exact run a chance to attach its final recommendation. Plan
+      // completion, publication and page close all flush immediately.
+      getOptimiseWorkflowState(projectId, versionId).status === "recalculating"
+        ? MAX_WRITE_DELAY_MS - waited : Math.min(WRITE_COALESCE_MS, MAX_WRITE_DELAY_MS - waited),
     );
   }
   return settled;
+}
+
+// The recommendation writer calls this only after saving the plan. Take
+// ownership synchronously: later generations cannot inherit this attachment.
+// No pending match => use the normal locked snapshot and readback path.
+export function joinPendingRecommendation(key, fingerprint, recommendation) {
+  const pending = pendingWrites.get(key);
+  const payload = pending?.payload;
+  const current = payload?.completed_by_fingerprint?.[fingerprint];
+  if (!recommendation || !fingerprint || payload?.status !== "complete"
+      || payload.current_fingerprint !== fingerprint || current?.job?.resultFingerprint !== fingerprint) return null;
+  pending.recommendation = recommendation;
+  return flushQueuedBassAuthorityWrite(key);
 }
 
 async function flushQueuedBassAuthorityWrite(key) {
@@ -116,7 +134,7 @@ async function flushQueuedBassAuthorityWrite(key) {
       const receipt = await withBassCacheWriteLock(key, async () => {
         const bank = pendingForegroundBank(projectId, versionId, payload);
         const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
-          bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id });
+          bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id, recommendation: pending.recommendation });
         bank?.acknowledge();
         return verified;
       });

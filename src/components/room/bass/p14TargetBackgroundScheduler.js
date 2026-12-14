@@ -28,6 +28,8 @@ import { requeueInterruptedTargetOnSoftPause } from "./p14TargetSoftPauseRequeue
 import { pushP14BgTimingRecordFromTimings } from "./p14BgTimingsBuffer";
 import { orderBackgroundTargets } from "./p14TargetPriorityOrder";
 import { safeConsole } from "@/components/utils/safeConsole";
+import { getOptimiseWorkflowState, subscribeOptimiseWorkflow } from "./optimiseWorkflow/optimiseWorkflowStore";
+import { getTargetBankIdentity } from "./p14TargetCache";
 import { subscribe as subscribeUserInteraction, isUserInteracting, getIdleResumeDeadline } from "@/components/state/userInteractionStore";
 import { beginP14AnalysisJob, pauseP14AnalysisJob, publishP14AnalysisProgress } from "./p14AnalysisProgressStore";
 
@@ -255,7 +257,7 @@ export class P14TargetBackgroundScheduler {
       // Persist the completed family as one coherent batch. Per-target results
       // stayed memory-first during the sweep; the terminal flush writes the
       // complete snapshot without seven or eight redundant database updates.
-      flushTargetCachePersistence(this.projectId, this.versionId);
+      this.flushSettledFamily();
       return;
     }
 
@@ -796,7 +798,32 @@ export class P14TargetBackgroundScheduler {
     if (this.worker) { this.worker.terminate(); this.worker = null; }
   }
 
+  // Keep already prepared alternatives usable while the electronic plan is
+  // deciding whether this bank will be replaced. Never write the superseded
+  // bank in front of the foreground save. Unmount still explicitly flushes.
+  flushSettledFamily() {
+    const { projectId, versionId, currentBaseDesignFingerprint: base } = this;
+    if (!projectId || !base || this.releaseFamilyWait) return;
+    const busy = () => ["calculating", "optimising", "applying", "recalculating", "publishing"]
+      .includes(getOptimiseWorkflowState(projectId, versionId).status);
+    const flush = () => {
+      if (getTargetBankIdentity(projectId, versionId)?.baseDesignFingerprint === base)
+        flushTargetCachePersistence(projectId, versionId);
+    };
+    if (!busy()) return flush();
+    this.releaseFamilyWait = subscribeOptimiseWorkflow(() => {
+      if (busy()) return;
+      this.releaseFamilyWait();
+      this.releaseFamilyWait = null;
+      flush();
+    });
+  }
+
   cancel({ superseded = false } = {}) {
+    if (superseded && this.releaseFamilyWait) {
+      this.releaseFamilyWait();
+      this.releaseFamilyWait = null;
+    }
     if (this.cancelled) return;
     const projectId = this.projectId;
     this.cancelled = true;
@@ -817,7 +844,7 @@ export class P14TargetBackgroundScheduler {
     // snapshot when a sweep is interrupted by foreground/user work.
     // A changed design will replace the single bank. Keep the old one dirty
     // in memory for restore/navigation, without writing over the new result.
-    if (projectId && !superseded) flushTargetCachePersistence(projectId, this.versionId);
+    if (projectId && !superseded) this.flushSettledFamily();
   }
 
   isRunning() { return this.running; }

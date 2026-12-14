@@ -16,6 +16,7 @@
 
 import { base44 } from '@/api/base44Client';
 import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
+import { joinPendingRecommendation } from '@/components/room/bass/bassAuthorityWriteQueue';
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { canonicalSavedValue } from '@/components/room/bass/durableBassWrite';
 import { readProjectAnalysisCacheRecord, invalidateProjectAnalysisCacheRead } from '@/components/state/projectReadCache';
@@ -133,6 +134,24 @@ export async function publishRecommendation(
       ? Math.floor(Number(writeAttempts))
       : DEFAULT_WRITE_ATTEMPTS;
 
+    const joined = joinPendingRecommendation(key, resultFingerprint, recommendation);
+    if (joined) {
+      const start = performance.now();
+      const saved = await joined;
+      diagnostics.writeMs += performance.now() - start;
+      diagnostics.joinedAuthority = true;
+      if (saved) {
+        failureByProject.delete(key);
+        memoryByProject.set(key, { recommendation, resultFingerprint, publishedAt: new Date().toISOString() });
+        notify();
+        return true;
+      }
+      // Do not retry an ambiguous foreground write here. The foreground
+      // owner reconciles it. The saved plan remains available for recovery.
+      recordFailure(key, { category: PUBLICATION_FAILURE_CATEGORY.WRITE_REFUSED,
+        error: new Error("The combined bass and recommendation save was not confirmed."), attempts: 1 });
+      return false;
+    }
     // ── 1. WAIT for the result's own snapshot. No write is attempted here. ──
     for (let wait = 0; wait < SNAPSHOT_WAIT_ITERATIONS; wait += 1) {
       let record = null;
