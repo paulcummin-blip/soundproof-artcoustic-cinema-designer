@@ -84,7 +84,7 @@ export function queueBassAuthorityWrite(key, signature, record, payload) {
   pending.signature = signature;
   pending.generation = (latestWrites.get(key) || 0) + 1;
   latestWrites.set(key, pending.generation);
-/*SPTR*/globalThis.__spTim?.("queuedWrite",pending.generation);/*ENDSPTR*/  const settled = new Promise((resolve) => pending.resolvers.push(resolve));
+  const settled = new Promise((resolve) => pending.resolvers.push(resolve));
   const now = Date.now();
   if (!pending.firstQueuedAt) pending.firstQueuedAt = now;
   if (pending.timer) clearTimeout(pending.timer);
@@ -110,17 +110,17 @@ async function flushQueuedBassAuthorityWrite(key) {
     const [projectId, versionId] = String(key).split("::");
     try {
       let project;
-/*SPTR*/globalThis.__spTim?.("flushWrite",generation);/*ENDSPTR*/      try { project = await readProjectRecord(projectId); }
+      try { project = await readProjectRecord(projectId); }
       catch (error) { throw verificationError("The owning project could not be verified.", error); }
       if (!project) throw verificationError("The owning project could not be verified.");
-/*SPTR*/globalThis.__spTim?.("writeLock",generation);/*ENDSPTR*/      const receipt = await withBassCacheWriteLock(key, async () => {
+      const receipt = await withBassCacheWriteLock(key, async () => {
         const bank = pendingForegroundBank(projectId, versionId, payload);
-/*SPTR*/globalThis.__spTim?.("jointWrite",!!bank);/*ENDSPTR*/        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
+        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
           bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id });
         bank?.acknowledge();
         return verified;
       });
-/*SPTR*/globalThis.__spTim?.("writeReceipt",generation,receipt.disposition);/*ENDSPTR*/      invalidateProjectAnalysisCacheRead(projectId, versionId);
+      invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeAttempted: receipt.disposition !== "verified-existing",
         writeSucceeded: true, writeError: null, writeFailedFingerprint: null, persistenceOutcome: null,

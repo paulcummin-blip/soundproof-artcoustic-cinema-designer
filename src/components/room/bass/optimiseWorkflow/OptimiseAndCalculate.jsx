@@ -304,7 +304,7 @@ export default function OptimiseAndCalculate({
     // waits for the bass owner to advance past the key captured before ITS
     // commit. (Mirrors handlePhysicalRecalculate's fingerprint-advancement wait.)
     const preCommitKeyRef={current:sharedRef.current?.cacheKey||null};
-/*SPTR*/globalThis.__spTim?.("transaction");/*ENDSPTR*/    return withElectronicPersistence(projectId,versionId,async io=>{/*SPTR*/globalThis.__spTim?.("admitted");/*ENDSPTR*/
+    return withElectronicPersistence(projectId,versionId,async io=>{
       if(!settingsEqual(await io.readback(),before))throw new Error("The saved starting settings changed. Run ADI again.");
       const guard=()=>{
         const live=liveElectronicRef.current;
@@ -749,7 +749,7 @@ export default function OptimiseAndCalculate({
       // as ONE run. No second id is minted.
       traceStage = "engine";
       trace.designFingerprint = sharedRef.current?.cacheKey || null;
-/*SPTR*/globalThis.__spTim?.("adi-start");/*ENDSPTR*/      const result = await runOptimisation({
+      const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
@@ -764,7 +764,7 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-/*SPTR*/globalThis.__spTim?.("adi-end",result.status,Object.entries(result.runtimeMetrics||{}).filter(([k,v])=>typeof v==="number").slice(0,24),result.runtimeMetrics?.stageSpans,result.runtimeMetrics?.repeatedConfirmations?.repeatedCalls,result.runtimeMetrics?.counts);/*ENDSPTR*/      measuredRuntime = result.runtimeMetrics || measuredRuntime;
+      measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
@@ -1221,7 +1221,7 @@ export default function OptimiseAndCalculate({
         }
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const live = sharedRef.current;
-/*SPTR*/globalThis.__spTim?.("claim",postApplyDesignFingerprint===postApplyResultFingerprint, live?.completedBassAuthority?.contract?.job?.resultFingerprint===postApplyResultFingerprint,live?.targetKey===startingTarget);/*ENDSPTR*/        if (live?.cacheKey === postApplyDesignFingerprint && live?.completedBassAuthority?.contract?.job?.resultFingerprint === postApplyResultFingerprint) {
+        if (live?.cacheKey === postApplyDesignFingerprint && live?.completedBassAuthority?.contract?.job?.resultFingerprint === postApplyResultFingerprint) {
           completeAppliedAutomaticRun(projectId, versionId, startingBase, live.baseDesignFingerprint, startingTarget, {
             receipt: verifiedReceipt, runId: activeRun.runId, currentFingerprint: live.cacheKey,
             resultFingerprint: postApplyResultFingerprint, currentTarget: live.targetKey,
@@ -1784,11 +1784,7 @@ export default function OptimiseAndCalculate({
 
   return (
     <div className="space-y-3">
-      {/*SPTR*/import.meta.env.DEV && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517" && !readOnly && !adiWorkflowRunning && subwooferInstances?.length===4 && subwooferInstances.every((s,i)=>s.model?.toLowerCase()===(i<2?"sub3-12":"sub2-12")) && <button type="button" onClick={()=>{
-  commitInstances(subwooferInstances.map(({phaseControlDeg,tuningSource,appliedV2Provenance,...s})=>({...s,delayMs:0,gainDb:0,polarity:1})));
-  appState.updateGlobalSpl({crossover:{"frequencyHz":100,"speakerHpSlopeDbPerOct":24,"subwooferLpSlopeDbPerOct":24,"linkFrequencies":true,"subwooferFrequencyHz":100},bassAdiReceipt:null});
-}}>Internal fixture neutral DSP</button>}
-      {/*ENDSPTR*/adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt, shared?.authoritative?.integrationIdentity) && !adiWorkflowRunning && (
+      {adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt, shared?.authoritative?.integrationIdentity) && !adiWorkflowRunning && (
         <p className="rounded-lg border border-[#E5E5E5] bg-[#F8F8F8] p-3 text-[12px] text-[#3E4349]" role="status">
           Speaker or crossover settings have changed since ADI checked their integration.
           Run ADI again to review the integration. Your subwoofer assessment remains available.
