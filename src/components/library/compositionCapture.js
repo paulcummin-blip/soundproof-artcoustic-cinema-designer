@@ -1,3 +1,4 @@
+import { beginReportRetry } from './reportRetry.js';
 import { startReportAssembly } from './reportAssembly.js';
 import { appendReportPage } from './appendReportPage.js';
 /**
@@ -384,7 +385,7 @@ export function captureCompositionToPdf(input) {
   return withCaptureDeadline((signal, notePage) => captureComposition(input, signal, notePage), 120000, reportGrace(input.bodyClass));
 }
 
-async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal, notePage) {
+async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal, notePage) {
   if (!nodeHtml || !pageSelector) {
     throw new Error('The print composition could not be captured.');
   }
@@ -518,6 +519,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
     if (bodyClass === 'client-report-printing' && pages.length >= 3 && typeof Worker !== 'undefined') {
       assembly = startReportAssembly(paper, signal);
     }
+    const retry = beginReportRetry(retrySnapshot, pages, signal);
     telemetry?.beginCapture();
     const { rasters: pageRasters, diagnostics: resilience } = await collectPageRasters({
       pages,
@@ -527,6 +529,14 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
         onProgress({ stage: 'capture', message: `Capturing report page ${index + 1} of ${pages.length}…` });
         const pageStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         const scale = scaleOf(page);
+        const signature = retry ? [scale, page.offsetWidth, page.offsetHeight, page.outerHTML].join('|') : null;
+        const previous = retry?.get(index, signature);
+        if (previous) {
+          assembly?.push(index, previous);
+          notePage(pages.length);
+          telemetry?.recordPage(index + 1, 0);
+          return previous;
+        }
         const { canvas, dataUrl } = await rasterisePage(page, {
           pageNumber: index + 1,
           pageSelector,
@@ -541,6 +551,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
         const pageEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         telemetry?.recordPage(index + 1, pageEnd - pageStart);
         notePage(pages.length);
+        retry?.put(index, signature, raster);
         assembly?.push(index, raster);
         return raster;
       },
@@ -607,6 +618,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
     const blob = assembled || pdf.output('blob');
     telemetry?.endAssembly();
     const artifact = await assertPdfArtifact(blob);
+    retry?.complete();
 
     return {
       blob,
