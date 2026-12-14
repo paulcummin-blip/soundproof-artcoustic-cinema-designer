@@ -1,3 +1,4 @@
+import {createPortal as rcPortal} from "react-dom";
 // pages/Projects.js — Stable, JS-only version (no external UI deps)
 import React, { useMemo, useRef, useState, useEffect, useSyncExternalStore } from "react";
 import { SegmentBoundary } from "@/components/dev/SegmentBoundary";
@@ -1068,7 +1069,7 @@ export default function ProjectsPage() {
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{import.meta.env.DEV && isAdmin && <div><button onClick={()=>startTrial("report")}>Test compiled report</button> · <button onClick={()=>startTrial("room")}>Test compiled room</button></div>}
+          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{import.meta.env.DEV && isAdmin && rcPortal(<div style={{position:"fixed",zIndex:2147483646,top:0,left:0,background:"white",padding:10}}><button onClick={()=>startTrial("report")}>Test compiled report</button> · <button onClick={()=>startTrial("room")}>Test compiled room</button></div>,document.body)}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
               type="button"
