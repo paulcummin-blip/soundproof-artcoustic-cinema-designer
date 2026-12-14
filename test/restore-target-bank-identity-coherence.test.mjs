@@ -1,3 +1,4 @@
+import { P18_SELECTED_TARGET_SCHEMA_VERSION } from "@/components/room/bass/p18SelectedTargetExplanation";
 // test/restore-target-bank-identity-coherence.test.mjs
 //
 // Focused tests proving the restore / target-bank identity coherence fixes:
@@ -121,7 +122,7 @@ function makeContract({ fingerprint = "fp-cal-1", targetKey = "minimum-L2", base
     productAnalysis: {
       parameters: {
         p14: { status: "complete", pass: true, achievedCapabilityDb: db, requestedTargetDb: db, headroomOrShortfallDb: 0 },
-        p18: { status: "complete", value: P18_HZ, p18SelectedTargetSchemaVersion: 1 },
+        p18: { status: "complete", value: P18_HZ, p18SelectedTargetSchemaVersion: P18_SELECTED_TARGET_SCHEMA_VERSION },
         p19: { status: "complete", value: 2.5, level: 4 },
         p20: { status: "complete", value: 2.5, level: 4 },
       },
