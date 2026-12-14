@@ -186,7 +186,7 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
       && finalist.retention.bandDb >= -ELECTRONIC_LIMITS.maxOutputSacrificeDb
       && finalist.retention.lowBandDb >= -ELECTRONIC_LIMITS.maxOutputSacrificeDb;
     if (!eligible) continue;
-    const localOutput = assessLocalOutput(before, occupied(transfer), neutral.anchorDb);
+    const localOutput = assessLocalOutput(before, occupied(transfer), neutral.anchorDb, seatingPositions.length);
     if (!localOutput.passed) {
       if (!rejectedScore || compareBestAvailable(score, rejectedScore) < 0) {
         rejectedOutput = localOutput;

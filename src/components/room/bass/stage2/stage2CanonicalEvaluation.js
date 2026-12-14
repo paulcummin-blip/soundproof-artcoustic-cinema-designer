@@ -746,7 +746,7 @@ export function evaluateStage2ConfirmationWithTuning(rawTransfer, {
     const anchorDb = deriveResponseAnchoredTarget({rawCurve:neutral.rspRawCurve,startHz:20,endHz:200});
     const baseline = neutral.perSeatRawCurves.map(s=>({...s,
       isPrimary:seatPriorityMap.get(String(s.seatId))==='primary'}));
-    const check = assessLocalOutput(baseline, perSeatRawCurvesWithPriority, anchorDb);
+    const check = assessLocalOutput(baseline, perSeatRawCurvesWithPriority, anchorDb, rawTransfer.seatingPositions?.length ?? 0);
     localOutput = {...check, headroomDb:result.p14HeadroomDb,
       eligible:check.passed && result.requestedP14Pass === true &&
         Number.isFinite(result.p14HeadroomDb) && result.p14HeadroomDb >= 0};

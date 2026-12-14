@@ -11,8 +11,8 @@ const db = p => 10 * Math.log10(Math.max(p,1e-30));
 const invalid = () => ({passed:false, reason:'unverified_local_pressure'});
 const {bandStartHz,bandEndHz,maxOutputSacrificeDb:limitDb} = ELECTRONIC_LIMITS;
 
-export function assessLocalOutput(before, after, anchorDb) {
-  if (!Number.isFinite(anchorDb) || !before?.length || before.length !== after?.length) return invalid();
+export function assessLocalOutput(before, after, anchorDb, seatCount = before?.length) {
+  if (!Number.isFinite(anchorDb) || !before?.length || before.length !== seatCount || before.length !== after?.length) return invalid();
   const compare = new Map(after.map(s=>[s.seatId,s.responseData]));
   if (compare.size !== before.length) return invalid();
   let primary=null, secondary=null, worst=null;
