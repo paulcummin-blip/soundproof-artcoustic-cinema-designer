@@ -465,6 +465,18 @@ export function useEngineeringPublicationEffect({
             fingerprint: engineeringFingerprint,
             publisherRegistered: true,
           });
+          if(globalThis.__spTim && ["6b1eb2c6945f6dcddaaa5d2b","6b1eb20818cbbb7c56dc6835","6b1eb109ee22fee2ab5b8d32","6b1eb095d32d96656fad9ea2"].includes(projectId)){
+            const d=storedVersion.design_state, r=reportSnapshot?.report_project;
+            const pt=x=>[x?.x,x?.y,x?.z];const diff=[];
+            const chk=(k,x,y)=>{if(JSON.stringify(x)!==JSON.stringify(y))diff.push([k,x,y]);};
+            for(const k of ['screen_size','screen_front_plane_m','dolby_config','acoustic_treatment_enabled','selected_abfuser_qty']) if(d[k]!=null)chk(k,d[k],r[k]);
+            chk("version",storedVersion.version_name,r.version_name);
+            for(const k of ['room_width','room_length','room_height'])chk(k,storedRoom[k],r[k]);
+            if(d.spl_config?.crossover)chk("crossover",d.spl_config.crossover,r.spl_config?.crossover);
+            for(const [k,project] of Object.entries({selected_speakers:s=>[s.id,s.role,s.model,pt(s.position)],seating_positions:s=>[s.id,...pt(s),s.rowNumber??1,s.priority||"secondary"],subwooferInstances:s=>[s.id,s.model,s.enabled!==false,pt(s.position),s.bottomHeightM??0,s.rotationDeg??0,s.orientation??"vertical",s.delayMs??0,s.gainDb??0,s.polarity??1,s.phaseControlDeg??0]})){
+             const a=d[k]||[],b=r[k]||[];chk(k,a.length,b.length);if(Array.isArray(a))a.forEach((s,i)=>{if(b[i])chk(k+i,project(s),project(b[i]))})
+            }
+            globalThis.__spTim("inputs",diff.slice(0,3));}
           publicationRequestSent = true;
           globalThis.__spTim?.("publish",engineeringFingerprint);const request = {
             expected_version_revision: storedVersion.updated_date,

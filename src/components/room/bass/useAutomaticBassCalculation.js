@@ -39,6 +39,7 @@ export function useAutomaticBassCalculation(p) {
  new PerformanceObserver(list=>list.getEntries().forEach(r=>{if(r.duration>=180)tim("long",Math.round(r.duration))})).observe({type:"longtask"});
  new PerformanceObserver(list=>list.getEntries().forEach(r=>{const op=r.name.match(/(publishEngineering|readPublishedEngineering|ProjectAnalysisCache|ProjectVersion)\b/);if(op)tim("net",op[1],Math.round(r.duration),Math.round(r.responseEnd-r.responseStart),r.encodedBodySize,r.decodedBodySize)})).observe({type:"resource"});
  }catch{}
+ document.addEventListener('click',e=>{const b=e.target.closest("button"); if(b?.title?.includes("dBC"))tim("targetClick",b.title);},true);
  tim("timing-ready");
 }
 /*ENDSPTR*/  const userQuiet = useUserQuiet();
@@ -135,6 +136,7 @@ export function useAutomaticSweepArming(p) {
  new PerformanceObserver(list=>list.getEntries().forEach(r=>{if(r.duration>=180)tim("long",Math.round(r.duration))})).observe({type:"longtask"});
  new PerformanceObserver(list=>list.getEntries().forEach(r=>{const op=r.name.match(/(publishEngineering|readPublishedEngineering|ProjectAnalysisCache|ProjectVersion)\b/);if(op)tim("net",op[1],Math.round(r.duration),Math.round(r.responseEnd-r.responseStart),r.encodedBodySize,r.decodedBodySize)})).observe({type:"resource"});
  }catch{}
+ document.addEventListener('click',e=>{const b=e.target.closest("button"); if(b?.title?.includes("dBC"))tim("targetClick",b.title);},true);
  tim("timing-ready");
 }
 /*ENDSPTR*/  const userQuiet = useUserQuiet();
