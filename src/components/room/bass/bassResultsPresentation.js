@@ -143,7 +143,11 @@ export function formatOfficialBassResults(completedBassAuthority, lifecycle = nu
     && publicationVerified === true && effectiveLifecycleState === BASS_LIFECYCLE_STATE.PREPARING
     && !!contract?.job?.resultFingerprint
     && completedBassAuthority.currentFingerprint === contract.job.resultFingerprint;
-  const isCalculating = !savingPrediction && isBassLifecycleCalculating(effectiveLifecycleState);
+  const reviewingInstalled = completedBassAuthority?.showInstalled === true
+    && publicationVerified === true && effectiveLifecycleState === BASS_LIFECYCLE_STATE.SEARCHING
+    && !!contract?.job?.resultFingerprint
+    && completedBassAuthority.currentFingerprint === contract.job.resultFingerprint;
+  const isCalculating = !reviewingInstalled && !savingPrediction && isBassLifecycleCalculating(effectiveLifecycleState);
   const timerStart = lifecycle?.startedAtMs ?? lifecycle?.queuedAtMs;
   const elapsedSeconds = secondsSince(timerStart, nowMs);
 
@@ -390,6 +394,8 @@ export function formatOfficialBassResults(completedBassAuthority, lifecycle = nu
   let statusText = "Waiting for complete design";
   if (effectiveLifecycleState === BASS_LIFECYCLE_STATE.RESTORING) {
     statusText = BASS_LIFECYCLE_COPY[BASS_LIFECYCLE_STATE.RESTORING];
+  } else if (reviewingInstalled) {
+    statusText = "ADI is checking bass performance.";
   } else if (savingPrediction) {
     statusText = "Calculated — saving so reports and proposals can use it.";
   } else if (isCalculatingWithPublished) {
@@ -416,7 +422,7 @@ export function formatOfficialBassResults(completedBassAuthority, lifecycle = nu
     pills,
     statusText,
     isReady: isAuthoritative,
-    isUpdating: savingPrediction || isUpdating || isCalculating,
+    isUpdating: reviewingInstalled || savingPrediction || isUpdating || isCalculating,
     isNotVerified,
     isStale,
     isLimited,

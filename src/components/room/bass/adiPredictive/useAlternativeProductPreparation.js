@@ -13,10 +13,11 @@
 // It never selects a product, moves a subwoofer or publishes anything itself.
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { setTargetCacheEntry, setLimitedTargetCacheEntry } from "../p14TargetCache";
+import { getSharedReadContext } from "../../../state/sharedProjectStore.js";
+import { isReadyTargetEntry, setTargetCacheEntry, setLimitedTargetCacheEntry } from "../p14TargetCache";
 import { bassContractMatchesRequestedP14 } from "../completedBassResultStore";
 import { getAlternativeProductScheduler } from "./alternativeProductScheduler";
-import { getAlternativeResult, subscribeAlternativeResults, alternativeCacheRevision } from "./alternativeResultCache";
+import { recentComparisons, getAlternativeResult, subscribeAlternativeResults, alternativeCacheRevision } from "./alternativeResultCache";
 
 export function useAlternativeProductPreparation(p) {
   const {
@@ -29,13 +30,25 @@ export function useAlternativeProductPreparation(p) {
   // Re-render when the predictive job starts or ends.
   useSyncExternalStore(scheduler.subscribeStatus, scheduler.getStatusRevision, scheduler.getStatusRevision);
 
+  // The active target bank changes with the product. Preserve an exact
+  // A -> B -> A comparison during this authorised visit only.
+  const context = getSharedReadContext();
+  const recent = useMemo(() => recentComparisons(), [context, scopeId, versionId, isProjectHydrationReady, targetCacheHydrated]);
+  useEffect(() => {
+    if (isProjectHydrationReady && targetCacheHydrated && !manualAnalysisRequest && scopeId !== "free"
+        && cachedContract && isReadyTargetEntry(cachedContract) && bassContractMatchesRequestedP14(cachedContract, requested)) {
+      recent.remember(baseDesignFingerprint, targetKey, cacheKey, cachedContract);
+    }
+  }, [recent, scopeId, cachedContract, cacheKey, targetKey, baseDesignFingerprint, isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, requested]);
   const preparedAlternative = useMemo(() => {
     if (cachedContract || !baseDesignFingerprint || !targetKey || !cacheKey || scopeId === "free") return null;
-    const entry = getAlternativeResult(scopeId, versionId, baseDesignFingerprint, targetKey);
+    const prior = recent.find(baseDesignFingerprint, targetKey, cacheKey);
+    const entry = prior && isReadyTargetEntry(prior) ? {contract: prior, limited:false}
+      : getAlternativeResult(scopeId, versionId, baseDesignFingerprint, targetKey);
     if (!entry?.contract || entry.contract.job?.resultFingerprint !== cacheKey) return null;
     if (!bassContractMatchesRequestedP14(entry.contract, requested)) return null;
     return entry;
-  }, [cachedContract, baseDesignFingerprint, targetKey, cacheKey, scopeId, versionId, requested, revision]);
+  }, [cachedContract, baseDesignFingerprint, targetKey, cacheKey, scopeId, versionId, requested, revision, recent]);
 
   // Reuse a prepared result for exactly this design.
   useEffect(() => {

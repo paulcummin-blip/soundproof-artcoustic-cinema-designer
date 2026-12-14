@@ -2509,6 +2509,12 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     && bankIdentityCoherence.coherent && effectiveContractFp === cacheKey
     && canDisplayVerifiedTuning(completedBassAuthority, cacheKey, appState?.splConfig?.bassAdiReceipt,
       scopeId, versionId, getLatestOptimiserRun(scopeId, versionId)?.runId);
+  // Optimisation must not blank the already calculated, installed-system
+  // result. This is the existing design, never an unconfirmed candidate.
+  const showInstalled = workflowStatus === "optimising" && !calculationInProgress
+    && !placementPreviewActive && !restoringActive && bankIdentityCoherence.coherent
+    && effectiveContractFp === cacheKey && completedContractMatches && hasCurrentResult
+    && completedBassAuthority.currentFingerprint === cacheKey;
   const effectiveBassAuthority = (visibleCachedContract
     && isAuthoritativeBassContract(visibleCachedContract)
     && (!completedBassAuthority?.contract
@@ -2528,7 +2534,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     : {
         ...completedBassAuthority,
         ...captureOverlay,
-        verifiedPrediction,
+        verifiedPrediction, showInstalled,
         captureEligible,
         captureEligibilityDebug,
       };

@@ -104,3 +104,22 @@ export function clearAlternativeResults(projectId = null, versionId = null) {
 export const alternativeCacheSize = () => entries.size;
 export const alternativeCacheRevision = () => revision;
 export function subscribeAlternativeResults(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+
+// Keep only the last two foreground choices in the mounted editor. References
+// only, no copies, speculation, network or storage. The normal admission and
+// target publication checks still run on a hit.
+export function recentComparisons() {
+  let recent = [];
+  return {
+    remember(base, target, key, contract) {
+      if (!base || !target || !key || contract?.job?.resultFingerprint !== key
+          || contract?.fingerprints?.baseDesign !== base) return;
+      recent = [{base,target,key,contract},...recent.filter(item=>item.base!==base)].slice(0,2);
+    },
+    find(base,target,key) {
+      const entry=recent.find(item=>item.base===base && item.target===target && item.key===key);
+      return entry?.contract?.job?.resultFingerprint===key && entry?.contract?.fingerprints?.baseDesign===base
+        ? entry?.contract || null : null;
+    },
+  };
+}
