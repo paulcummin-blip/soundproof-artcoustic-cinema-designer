@@ -121,3 +121,17 @@ export function decideAutoPublication({ saved, projectId, versionId, explicit, c
   }
   return { publish: false, reason: R.UNCHANGED_REOPEN, prior };
 }
+// Only the bass status display consumes this. Report and publication gates
+// keep the original identities. Re-check the receipt against this render's
+// durable read, even if an old session acknowledgement is still visible.
+export function bassDisplayEngineeringFingerprint(publication, attempt, projectId, versionId) {
+  const live = publication?.fingerprint;
+  const proof = publication?.reopen;
+  if (!live || !proof?.prior || !projectId || !versionId || !publication?.preflight?.ready ||
+      proof.publicationKey !== [projectId, versionId, live].join('::') ||
+      attempt?.status !== 'acknowledged' || attempt.fingerprint !== proof.prior ||
+      !publication.bassFingerprint || publication.bassFingerprint !== proof.currentIdentity?.bassFingerprint) return live;
+  const decision = decideAutoPublication({ saved: publication.durable, projectId, versionId, current: proof.currentIdentity });
+  return decision.reason === AUTO_PUBLICATION_REASON.UNCHANGED_REOPEN && decision.prior?.engineering_fingerprint === proof.prior
+    ? proof.prior : live;
+}

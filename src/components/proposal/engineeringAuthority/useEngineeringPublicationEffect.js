@@ -77,7 +77,7 @@ import {
   readPublicationAttempt,
   usePublicationAttempt,
 } from '@/components/engineering/publicationAcknowledgementStore';
-import { decideAutoPublication } from '@/components/engineering/autoPublicationDecision';
+import { decideAutoPublication, AUTO_PUBLICATION_REASON } from '@/components/engineering/autoPublicationDecision';
 import {
   computeEngineeringInputsFingerprint,
   computeReportFactsFingerprint,
@@ -186,6 +186,7 @@ export function useEngineeringPublicationEffect({
   const [retrySequence, setRetrySequence] = useState(0);
   const attempt = usePublicationAttempt(projectId, versionId);
   const lastPublishedFingerprintRef = useRef(null);
+  const verifiedReopen = useRef(null);
   const debounceTimerRef = useRef(null);
 
   // Compute the full engineering fingerprint from the design state + versions.
@@ -230,6 +231,7 @@ export function useEngineeringPublicationEffect({
   const summaryKey = JSON.stringify(engineeringSummary);
   const publicationKey = `${projectId}::${versionId}::${engineeringFingerprint}`;
   useEffect(() => {
+    verifiedReopen.current = null;
     // Clear any pending debounce on input change
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -350,6 +352,11 @@ export function useEngineeringPublicationEffect({
             throw new Error('The saved engineering authority could not be verified against the current version. Retry publication after verification.');
           }
           if (import.meta.env?.DEV) console.info("[engineering-reuse]", decision.reason, decision.prior?.engineering_fingerprint, engineeringFingerprint);
+          // Bind the live fingerprint to the saved one only after the full
+          // hydrated comparison. Never persist this display-only association.
+          if (decision.reason === AUTO_PUBLICATION_REASON.UNCHANGED_REOPEN) {
+            verifiedReopen.current = { publicationKey, currentIdentity, prior: decision.prior.engineering_fingerprint };
+          }
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: decision.prior?.engineering_fingerprint || engineeringFingerprint,
@@ -636,5 +643,8 @@ export function useEngineeringPublicationEffect({
     return registerEngineeringPublishTrigger(projectId, versionId, publish);
   }, [projectId, versionId, publish]);
 
-  return { preflight, attempt, fingerprint: engineeringFingerprint, bassFingerprint, publish };
+  const reopen = preflight.ready && verifiedReopen.current?.publicationKey === publicationKey
+    && verifiedReopen.current.currentIdentity.inputsFingerprint === inputsFingerprint
+    ? verifiedReopen.current : null;
+  return { preflight, attempt, fingerprint: engineeringFingerprint, bassFingerprint, publish, reopen };
 }
