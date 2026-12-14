@@ -57,7 +57,7 @@ test('delayed local loader preserves the saved front row. Only an explicit middl
 test('a version transition never exposes old authority while the next geometry read is pending or mismatched',async()=>{
  let finish,root,last; const seen=[];
  const shifted=seats.map(s=>({...s,y:s.y-.9}));
- const noop=()=>null;
+ const noop=()=>undefined;
  const {useVersionedEngineeringAuthority:useAuthority}=moduleAt('engineering/useVersionedEngineeringAuthority.js',{
    ...geometry,subscribeDurablePublication:noop,readLocalHandoff:noop,subscribeDesignReviewHandoff:noop,
    fetchDurablePublication:async(p,id)=>({status:'current',publication:{report_snapshot:snapshot(id,id==='bad'?shifted:seats)}}),
