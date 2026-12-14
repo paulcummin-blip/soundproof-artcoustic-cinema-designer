@@ -133,6 +133,45 @@ function formatPolarity(polarity) {
   return (n < 0 || n === 180) ? "Inverted" : "Normal";
 }
 
+
+// The page belongs exclusively to the version frozen into this report.
+// A missing field must never inherit a different live project's settings.
+const numberOrNull = value => value == null || typeof value === "boolean" ||
+  String(value).trim() === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+const setting = (value, unit, signed = false) => {
+  const n = numberOrNull(value);
+  return n === null ? "—" : (signed && n > 0 ? "+" : "") + n + unit;
+};
+function savedCrossover(crossover) {
+  if (!crossover) return null;
+  const slope = n => numberOrNull(n) > 0 ? ", " + n + " dB/oct" : "";
+  const lowPass = crossover.linkFrequencies === true ? crossover.frequencyHz : crossover.subwooferFrequencyHz;
+  return [
+    numberOrNull(crossover.frequencyHz) > 0 && "Speaker high-pass " + crossover.frequencyHz + " Hz" + slope(crossover.speakerHpSlopeDbPerOct),
+    numberOrNull(lowPass) > 0 && "Subwoofer low-pass " + lowPass + " Hz" + slope(crossover.subwooferLpSlopeDbPerOct)
+  ].filter(Boolean).join(". ");
+}
+function savedLocation(instance, dims) {
+  const x = numberOrNull(instance.position?.x), y = numberOrNull(instance.position?.y);
+  if (x == null || y == null || !dims.widthM || !dims.lengthM) return "—";
+  return resolveLocationLabel(instance, dims) + " · " + Math.round(1000*x) + " / " + Math.round(1000*y);
+}
+
+export function TechnicalDesignSettings({ publication, projectId, versionId }) {
+  const project = publication?.report_snapshot?.report_project;
+  if (!projectId || !versionId || project?.project_id !== projectId || project.version_id !== versionId ||
+      !Array.isArray(project.subwooferInstances) || !project.subwooferInstances.some(s=>s && s.enabled !== false)) return null;
+  return (
+    <section className="report-page-block" data-report-block="saved-dsp"
+      style={{ breakInside:"avoid", pageBreakInside:"avoid", marginTop:"4mm", background:"#fff" }}>
+      <TechnicalInstalledCalibration showInPrint designOnly
+        subwooferInstances={project.subwooferInstances}
+        roomDims={{widthM:project.room_width, lengthM:project.room_length}}
+        crossover={project.spl_config?.crossover} />
+    </section>
+  );
+}
+
 /**
  * TechnicalInstalledCalibration
  *
@@ -140,29 +179,29 @@ function formatPolarity(polarity) {
  * @param {object} roomDims - { widthM, lengthM, heightM }
  * @param {boolean} showInPrint - if true, renders print-friendly layout
  */
-export default function TechnicalInstalledCalibration({ subwooferInstances, roomDims, crossover = null, showInPrint = false }) {
+export default function TechnicalInstalledCalibration({ subwooferInstances, roomDims, crossover = null, showInPrint = false, designOnly = false }) {
   const rows = useMemo(() => {
     if (!Array.isArray(subwooferInstances)) return [];
     return subwooferInstances
-      .filter((inst) => inst.enabled !== false)
+      .filter((inst) => inst && inst.enabled !== false)
       .map((inst, i) => ({
         id: inst.id || `sub-${i}`,
-        product: resolveClientProductName(inst),
-        location: resolveLocationLabel(inst, roomDims),
-        delay: formatDelay(inst.delayMs),
-        gain: formatGain(inst.gainDb),
-        phase: formatPhase(inst),
-        polarity: formatPolarity(inst.polarity),
+        product: (designOnly ? (i + 1) + " · " : "") + resolveClientProductName(inst),
+        location: designOnly ? savedLocation(inst, roomDims) : resolveLocationLabel(inst, roomDims),
+        delay: designOnly ? setting(inst.delayMs, " ms") : formatDelay(inst.delayMs),
+        gain: designOnly ? setting(inst.gainDb, " dB", true) : formatGain(inst.gainDb),
+        phase: designOnly ? setting(inst.phaseControlDeg ?? inst.phaseAdjust, "°") : formatPhase(inst),
+        polarity: designOnly && ![-1,0,1,180].includes(numberOrNull(inst.polarity)) ? "—" : formatPolarity(inst.polarity),
         tuningSource: inst.tuningSource || "manual",
       }));
-  }, [subwooferInstances, roomDims]);
+  }, [subwooferInstances, roomDims, designOnly]);
 
   if (rows.length === 0) return null;
 
   const hasAnyTuning = rows.some((r) =>
     r.delay !== "0.0 ms" || r.gain !== "0 dB" || r.phase !== "0°" || r.polarity === "Inverted"
   );
-  const crossoverLine = formatCrossoverLine(crossover);
+  const crossoverLine = designOnly ? savedCrossover(crossover) : formatCrossoverLine(crossover);
 
   return (
     <div style={{
@@ -179,7 +218,7 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
         marginBottom: showInPrint ? "2mm" : "12px",
         letterSpacing: "0.04em",
       }}>
-        Installed Subwoofer Calibration
+        {designOnly ? "Saved subwoofer DSP settings" : "Installed Subwoofer Calibration"}
       </div>
       <div style={{
         fontSize: showInPrint ? "7pt" : "11px",
@@ -187,8 +226,10 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
         fontFamily: FONT_BODY,
         marginBottom: showInPrint ? "2mm" : "10px",
       }}>
-        Current effective calibration applied to each enabled subwoofer.
-        {hasAnyTuning ? "" : " No calibration adjustments are currently applied."}
+        {designOnly
+          ? "Modelled design settings for each active cabinet. Commissioning measurements are separate. Positions give cabinet centres from the left and front walls in mm. A dash indicates an unrecorded value."
+          : <>Current effective calibration applied to each enabled subwoofer.
+            {hasAnyTuning ? "" : " No calibration adjustments are currently applied."}</>}
       </div>
       <table style={{
         width: "100%",
@@ -324,7 +365,7 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
           fontFamily: FONT_BODY,
           marginTop: showInPrint ? "2mm" : "10px",
         }}>
-          <span style={{ color: COLORS.muted }}>Crossover: </span>{crossoverLine}
+          <span style={{ color: COLORS.muted }}>Crossover · </span>{crossoverLine}
         </div>
       )}
     </div>

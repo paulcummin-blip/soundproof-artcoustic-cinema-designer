@@ -58,6 +58,7 @@ import useFrozenReportBass from '@/components/report/useFrozenReportBass';
 import frozenPublicationProject from '@/components/report/frozenPublicationProject';
 import TechnicalReportDrawings from '@/components/report/technical/TechnicalReportDrawings';
 import IsometricReportPage from '@/components/report/isometric/IsometricReportPage';
+import { TechnicalDesignSettings } from '@/components/report/technical/TechnicalInstalledCalibration';
 import BassCalculationsPage from '@/components/report/bassCalculations/BassCalculationsPage';
 import {
     subscribeIsometricReportReady,
@@ -1396,6 +1397,8 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
                         currentFingerprint={completedBassAuthority?.currentFingerprint || null}
                     />
 
+                    <TechnicalDesignSettings publication={reportAuthority.publication} projectId={explicitProjectId} versionId={reportVersionId} />
+
                     {/* ── Bass response graphs — the final technical evidence pages,
                         placed after the RP22 parameter flow so they never interrupt
                         it. Rendered only when the saved bass authority is CURRENT
@@ -1530,6 +1533,8 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
                             authoritative={completedBassAuthority?.authoritative === true}
                             currentFingerprint={completedBassAuthority?.currentFingerprint || null}
                         />
+
+                        <TechnicalDesignSettings publication={reportAuthority.publication} projectId={explicitProjectId} versionId={reportVersionId} />
 
                         {/* ── Bass response graph pages — the final technical evidence
                             pages, immediately before the closing About Sound Proof
