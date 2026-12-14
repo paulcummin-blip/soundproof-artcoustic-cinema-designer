@@ -34,7 +34,7 @@ const arrangements = [
   { id: "RP22_C:0.33_0|0.67_0|0.33_1|0.67_1", familyId: "RP22_C", sources: [src(0.33, 0), src(0.67, 0), src(0.33, 1), src(0.67, 1)] },
 ];
 const evaluate = (candidate, options) => evaluateCandidate(candidate, ctx, options);
-const refined = arrangements.map((a) => evaluate(a, { pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE, returnResponseEvidence: true }));
+const refined = arrangements.map((a) => evaluate(a, { pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE, returnResponseEvidence: true, electronic: true }));
 
 // What a saved discovery holds for a finalist: no runtime transfer.
 const saved = (f) => { const { transfer, ...rest } = f; return JSON.parse(JSON.stringify(rest)); };

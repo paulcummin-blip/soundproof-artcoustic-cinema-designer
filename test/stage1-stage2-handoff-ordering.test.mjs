@@ -403,19 +403,25 @@ test("11. The Stage 2 fingerprint from stale A finalists is never equal to the c
     "scoped Stage 1 fingerprints embed geometry — A ≠ B");
 });
 test("a Stage 1 wait timeout only fails its own still-waiting Stage 2 request", async () => {
-  const { markStage2Waiting, markStage2Updating, getStage2State, expireStage1PrerequisiteWait } =
+  const { markStage2Waiting, markStage2Updating, getStage2State, watchStage1Prerequisite } =
     await import("../src/components/room/bass/stage2/stage2PlacementStore.js");
   const projectId = "stage2-timeout-test";
   const versionId = "version";
   markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "background");
   markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "optimise");
-  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "background"), false);
+  const expire = ownerRequestId => watchStage1Prerequisite(projectId, versionId, {
+    ownerRequestId, expectedFingerprint: "expected", inactivityMs: 0,
+    readStage1: () => ({ status:"idle" }),
+  })();
+  expire("background");
   assert.equal(getStage2State(projectId, versionId).ownerRequestId, "optimise");
   assert.equal(getStage2State(projectId, versionId).status, "updating");
   markStage2Updating(projectId, versionId, "matching-stage2", { ownerRequestId: "optimise" });
-  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "optimise"), false);
+  expire("optimise");
+  assert.equal(getStage2State(projectId, versionId).status, "updating");
+  assert.equal(getStage2State(projectId, versionId).fingerprint, "matching-stage2");
   markStage2Waiting(projectId, versionId, null, "waiting_for_stage1", "retry");
-  assert.equal(expireStage1PrerequisiteWait(projectId, versionId, "retry"), true);
+  expire("retry");
   assert.equal(getStage2State(projectId, versionId).status, "error");
   assert.match(getStage2State(projectId, versionId).errorMessage, /Stage 1 placement prerequisite missing/);
 });
