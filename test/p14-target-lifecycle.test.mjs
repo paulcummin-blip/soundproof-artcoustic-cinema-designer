@@ -63,11 +63,12 @@ const TARGET_DB_MAP = {
   'recommended-L1': 114, 'recommended-L2': 117, 'recommended-L3': 120, 'recommended-L4': 123,
 };
 
+import { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
 function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'minimum-L2' } = {}) {
   const basis = targetKey.split('-')[0];
   const level = parseInt(targetKey.split('-')[1].slice(1));
   const db = TARGET_DB_MAP[targetKey] || 112;
-  return {
+  const contract = {
     version: BASS_ANALYSIS_CONTRACT_VERSION,
     instanceAuthorityVersion: 4,
     metricSchemaVersion: RP22_BASS_METRIC_SCHEMA_VERSION,
@@ -82,7 +83,7 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
     selectedP14TargetDb: db,
     selectedP14TargetBasis: basis,
     selectedP14Level: level,
-    provenance: { realSeatCount: 1 },
+    provenance: { realSeatCount: 1, primarySeatIds: ["seat-1"] },
     metricPublication: {
       canonicalMetricPublicationValid: true,
       publicationRejectionReason: null,
@@ -118,6 +119,8 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
       eqFilterBank: [{ freq: 25, gain: -2, q: 1 }],
     },
   };
+  contract.bassResult = buildCanonicalBassResult(contract);
+  return contract;
 }
 
 function makeLimitedContract({ fingerprint = 'fp-cal-limited', targetKey = 'minimum-L1' } = {}) {

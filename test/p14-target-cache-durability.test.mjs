@@ -50,8 +50,9 @@ const P18_HZ = 30;
 const ASSESS_START_HZ = 30;
 const ASSESS_END_HZ = 120;
 
+import { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
 function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'minimum-L3' } = {}) {
-  return {
+  const contract = {
     version: BASS_ANALYSIS_CONTRACT_VERSION,
     instanceAuthorityVersion: 4,
     metricSchemaVersion: RP22_BASS_METRIC_SCHEMA_VERSION,
@@ -59,9 +60,10 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
     selectedCandidate: {
       candidateId: 'cand-' + targetKey,
       achievedP18FrequencyHz: P18_HZ,
+      perSeatP20Results: [{ seatId: "seat-1", variationDbRaw: 2.5, level: 4 }],
       perSeatP19Results: [{ seatId: 'seat-1', variationDbRaw: 2.5, level: 4 }],
     },
-    provenance: { realSeatCount: 1 },
+    provenance: { realSeatCount: 1, primarySeatIds: ["seat-1"] },
     metricPublication: {
       canonicalMetricPublicationValid: true,
       publicationRejectionReason: null,
@@ -85,6 +87,7 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
     productAnalysis: {
       parameters: {
         p18: { status: 'complete', value: P18_HZ, p18SelectedTargetSchemaVersion: 1 },
+        p20: { status: "complete", value: 2.5, level: 4 },
         p19: {
           status: 'complete',
           value: 2.5,
@@ -99,6 +102,8 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
       eqFilterBank: [{ freq: 25, gain: -2, q: 1 }],
     },
   };
+  contract.bassResult = buildCanonicalBassResult(contract);
+  return contract;
 }
 
 function makeLimitedContract({ targetKey = 'minimum-L1' } = {}) {
