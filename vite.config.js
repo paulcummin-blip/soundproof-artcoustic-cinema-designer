@@ -8,6 +8,9 @@ import path from 'node:path'
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   define: { __SOUND_PROOF_BUILD_ID__: JSON.stringify(command === "build" ? randomUUID() : null) },
+  // Worker entry points use type: "module". jsPDF's optional imports
+  // require an ES output for split chunks in the release build.
+  worker: { format: "es" },
   plugins: [
     publicSharedEntries(),
     base44({
