@@ -285,7 +285,7 @@ export function useEngineeringPublicationEffect({
       try {
         // A verified existing publication short-circuits every save-oriented
         // read. The regular reader and this check use the same authorised call.
-        const saved = await fetchDurablePublication(projectId, versionId, {
+        /*SPTR*/globalThis.__spTim?.("readEng",engineeringFingerprint);/*ENDSPTR*/const saved = await fetchDurablePublication(projectId, versionId, {
           force: retrySequence > 0, joinPending: true,
         });
         if (cancelled) return;
@@ -376,7 +376,7 @@ export function useEngineeringPublicationEffect({
         // is 2s. Settle the existing version-scoped write first, then verify its
         // read-back identity. Never send a premature/conflicting publication.
         if (bassFingerprint) {
-          const written = await settleCompletedBassPersistence(projectId, versionId);
+          /*SPTR*/globalThis.__spTim?.("settle",engineeringFingerprint);/*ENDSPTR*/const written = await settleCompletedBassPersistence(projectId, versionId);
           if (cancelled) {
             // The effect was superseded during the bass settle. Record a
             // terminal CANCELLED so the attempt is never stranded in QUEUED.
@@ -395,7 +395,7 @@ export function useEngineeringPublicationEffect({
         const publishAfterCache = async () => {
           if (cancelled) return null;
           if (bassFingerprint) {
-            const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+            /*SPTR*/globalThis.__spTim?.("readcache",engineeringFingerprint);/*ENDSPTR*/const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
             if (cancelled) {
               recordPublicationAttemptGuarded(projectId, versionId, {
                 status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
@@ -435,7 +435,7 @@ export function useEngineeringPublicationEffect({
           const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
           // A matching live cache alone cannot certify a saved version. Check
           // the same canonical rows we are about to freeze at the write boundary.
-          const [storedVersion, storedRoom] = await Promise.all([
+          /*SPTR*/globalThis.__spTim?.("geometry",engineeringFingerprint);/*ENDSPTR*/const [storedVersion, storedRoom] = await Promise.all([
             readProjectVersionRecord(versionId, { force: true }),
             readProjectRecord(projectId, { force: true }),
           ]);
@@ -454,7 +454,7 @@ export function useEngineeringPublicationEffect({
             publisherRegistered: true,
           });
           publicationRequestSent = true;
-          return base44.functions.invoke('publishEngineering', {
+          /*SPTR*/globalThis.__spTim?.("pub",engineeringFingerprint);/*ENDSPTR*/return base44.functions.invoke('publishEngineering', {
             project_id: projectId,
             version_id: versionId,
             engineering_summary: engineeringSummary,
@@ -489,7 +489,7 @@ export function useEngineeringPublicationEffect({
         };
         // The P14 target-bank writer and the completed-result writer share
         // this lock. Hold it through readback and publication admission.
-        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);
+        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);/*SPTR*/globalThis.__spTim?.("ack",engineeringFingerprint);/*ENDSPTR*/
         // The effect may have been superseded while the backend call was in
         // flight. Do NOT process the response — a newer effect run owns the
         // current attempt state. The guarded recorder would block a stale
@@ -553,7 +553,7 @@ export function useEngineeringPublicationEffect({
           assessmentComplete: preflight.assessmentComplete,
           gates: preflight.gates,
         });
-        console.error('[publishEngineering] attempt stopped:', err?.message || err);
+/*SPTR*/globalThis.__spTim?.("pubError",err?.response?.status,err?.response?.data?.message?.slice(0,150));/*ENDSPTR*/        console.error('[publishEngineering] attempt stopped:', err?.message || err);
       }
     }, retrySequence ? 0 : PUBLISH_DEBOUNCE_MS);
 

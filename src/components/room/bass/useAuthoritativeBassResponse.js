@@ -504,7 +504,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
         if (geometryFingerprint && message.result) {
           setCachedRoomPhysics(geometryFingerprint, integration.enabled ? { ...message.result, integrationSignature } : message.result);
         }
-        completed = true;
+/*SPTR*/globalThis.__spTim?.("room-end",generation);/*ENDSPTR*/        completed = true;
         worker.onmessage = worker.onerror = null;
         idleSimulationWorker.current = worker;
         finish({ status: "complete", result: message.result, error: null });
@@ -517,11 +517,11 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       finish({ status: "error", result: null, error: event?.message || "Authoritative bass worker failed" });
       worker.terminate();
     };
-    worker.postMessage({ generation, payload: simulationRequest });
+/*SPTR*/globalThis.__spTim?.("room-start",generation,!!retained,sources.map(s=>[s.modelKey,s.z,s.tuning]),geometryFingerprint);/*ENDSPTR*/    worker.postMessage({ generation, payload: simulationRequest });
 
     return () => {
       cancelled = true;
-      if (!completed) worker.terminate();
+/*SPTR*/globalThis.__spTim?.("room-clean",generation,completed);/*ENDSPTR*/      if (!completed) worker.terminate();
 
       // ── INSTRUMENTATION: Worker TERMINATED with reason ─────────────────
       if (isDev) {
