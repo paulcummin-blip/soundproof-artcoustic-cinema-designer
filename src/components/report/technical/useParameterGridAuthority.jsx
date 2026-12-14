@@ -144,7 +144,7 @@ export function useParameterGridAuthority({
         || parameterSummaries[`p${id}`]?.level
         || result?.level
         || "—",
-      valueText: firstStatedPrimitive([result?.formatted, result?.value, scopedFallback], "—"),
+      valueText: id === 19 ? scopedFallback : firstStatedPrimitive([result?.formatted, result?.value, scopedFallback], "—"),
       detail: result?.detail || null,
       targetBasis: result?.targetBasis || null,
     };

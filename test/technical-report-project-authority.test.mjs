@@ -44,12 +44,12 @@ function testNoParallelGlobalAuthority() {
       pass: !src.includes('useOptionalSharedBassResults'),
     },
     {
-      name: 'resolvedBassAuthority uses prop only (no projectBassAuthority fallback)',
-      pass: src.includes('bassAuthority || null') && !src.includes('projectBassAuthority'),
+      name: 'grid reads the supplied engineering summary only',
+      pass: src.includes('readReportParameter(engineeringSummary, Number(param?.id)).value') && !src.includes('projectBassAuthority'),
     },
     {
       name: 'resolvedBassError uses prop only (no cross-project fallback)',
-      pass: src.includes('bassErrorMessage || null') && !src.includes('projectBassAuthority?.errorMessage') && !src.includes('sharedBassResults?.detailedError'),
+      pass: !src.includes('bassErrorMessage') && !src.includes('projectBassAuthority?.errorMessage') && !src.includes('sharedBassResults?.detailedError'),
     },
   ];
 
@@ -80,8 +80,8 @@ function testExplicitProjectIdIsSoleAuthority() {
       pass: /const explicitProjectId\s*=\s*\n\s*routeProjectId\s*\|\|\s*\n\s*searchParams\.get\("projectId"\)\s*\|\|\s*\n\s*searchParams\.get\("id"\)\s*\|\|\s*\n\s*null;/.test(src),
     },
     {
-      name: 'useCompletedBassAuthority uses explicitProjectId',
-      pass: src.includes('useCompletedBassAuthority(explicitProjectId || "free")'),
+      name: 'frozen report bass is project, version and publication scoped',
+      pass: src.includes('useFrozenReportBass(explicitProjectId, reportVersionId, reportAuthority.publication)'),
     },
     {
       name: 'reportProjectError state exists',
@@ -157,7 +157,7 @@ function testNavigationEntryPointsPassProjectId() {
   const assertions = [
     {
       name: 'DesignReviewActions passes projectId in RP22Report navigation',
-      pass: designReviewActions.includes('/RP22Report?projectId=${projectId}&autoPrint=1'),
+      pass: /navigate\(buildReportPairingUrl\(\{\s*route: REPORT_ROUTE\.TECHNICAL,\s*projectId,\s*versionId,[^}]+autoPrint: '1'/.test(designReviewActions),
     },
     {
       name: 'DesignReviewActions guards against null projectId',

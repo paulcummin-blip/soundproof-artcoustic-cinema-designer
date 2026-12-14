@@ -119,6 +119,9 @@ test('Browser and server completeness files are byte-identical', () => {
 test('Save boundary uses frozen publication facts and checks durable bass pointer', () => {
   const code = fs.readFileSync('src/components/report/useReportSnapshot.js', 'utf8');
   assert.match(code, /project: publication.report_snapshot.report_project/);
-  assert.match(code, /bass\?\.currentFingerprint !== pointers\[0\]/);
+  assert.match(code, /publicationBassFp !== bass\?\.currentFingerprint/);
+  assert.match(code, /detectConflictingBassRecords\(caches, publicationBassFp\)/);
+  assert.match(code, /bassConflict\.noCurrent\s*\|\| bassConflict\.conflict/);
+  assert.match(code, /!matchesSavedGeometry\(projectId, versionId, version, durableRead.publication\?\.report_snapshot, room\)/);
   assert.doesNotMatch(code, /definedOnly\(reportSource\?\.app\)/);
 });

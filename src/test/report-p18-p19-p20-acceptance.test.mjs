@@ -11,6 +11,7 @@
 // no calculation, no grading, no scoring and no report layout.
 // ---------------------------------------------------------------------------
 import { test } from 'vitest';
+import { buildSeatScopeConclusion } from '../components/report/technical/seatScopeConclusionAuthority.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -388,9 +389,11 @@ test('P20 REMAINS SEAT-SCOPED — per-seat rows, and no P19 or RSP wording', () 
   const client = read('src/components/report/client/ClientBassResponse.jsx');
   assert.ok(client.includes('singleLevel={seat.p20Level}'), 'the seat halo carries the P20 level only');
 
-  // The Technical summary states P20 seat results without any P19 wording.
-  const technical = read('src/components/report/technical/TechnicalPerformanceSummary.jsx');
-  assert.ok(!/P19/.test(technical), 'the Technical summary uses no P19 language');
-  assert.ok(!/bass (response|consistency)/i.test(technical),
-    'the Technical summary makes no bass-consistency claim');
+  // The shared conclusion must not turn a good RSP into a claim of consistent seating.
+  const scope = buildSeatScopeConclusion(BASELINE);
+  assert.equal(scope.p19Level, 'L4');
+  assert.equal(scope.p20Level, 'L1');
+  assert.match(scope.statement, /reference seating position is strong/);
+  assert.match(scope.statement, /seat-to-seat bass consistency remains .*limitation/);
+  assert.doesNotMatch(scope.statement, /consistency is maintained/);
 });

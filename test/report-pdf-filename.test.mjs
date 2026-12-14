@@ -2,7 +2,7 @@
  * Acceptance tests for exported document filenames.
  *
  * Covers: the mandated concise filename format for every exported document
- * ("Sound Proof <Document Type> - <Project Name> - <Version>"), the identity
+ * ("Sound Proof <Document Type> - <Project Name> - <Client Name> - <Project Reference> - <Version>"), the identity
  * fields a filename deliberately leaves out, sanitising of illegal filesystem
  * characters, the .pdf extension on download names, and the rule that an
  * exported filename never names the platform the app is built on.
@@ -56,13 +56,13 @@ const assertFilenameClean = (filename) => {
 // ── 1: the format, for every document type ───────────────────────────────────
 
 describe('the exported document filename', () => {
-  it('states the document type, the project name and the version — and nothing else', () => {
+  it('states the document type, the project name and the version — with the saved identity', () => {
     const filename = buildVisualReportTitle('Lords Hall', { number: 1, name: 'Original Design' }, {
       dealerName: 'Ribble AV',
       clientName: 'Noble Projects',
       projectReference: 'LH-001',
     });
-    assert.equal(filename, 'Sound Proof Visual - Lords Hall - Original Design');
+    assert.equal(filename, 'Sound Proof Visual - Lords Hall - Noble Projects - LH-001 - Original Design');
     for (const token of [...MANDATORY, 'Visual', 'Lords Hall', 'Original Design']) {
       assert.ok(filename.includes(token), `"${filename}" is missing "${token}"`);
     }
@@ -73,11 +73,11 @@ describe('the exported document filename', () => {
     const version = { number: 1, name: 'Original Design' };
     assert.equal(
       buildProjectReportTitle('Barton Solutions', version, { dealerName: 'Sound Proof', clientName: 'Cheyne Walk', projectReference: 'AC-2026-014' }),
-      'Sound Proof Project Report - Barton Solutions - Original Design',
+      'Sound Proof Project Report - Barton Solutions - Cheyne Walk - AC-2026-014 - Original Design',
     );
     assert.equal(
       buildTechnicalReportTitle('Barton Solutions', version, { dealerName: 'Sound Proof' }),
-      'Sound Proof Technical - Barton Solutions - Original Design',
+      'Sound Proof Technical Report - Barton Solutions - Original Design',
     );
     assert.equal(
       buildVisualReportTitle('Barton Solutions', version, {}),
@@ -98,14 +98,14 @@ describe('the exported document filename', () => {
 // ── 2: the identity a filename leaves out ────────────────────────────────────
 
 describe('the identity a filename leaves out', () => {
-  it('never states the dealer, the client name or the project reference', () => {
+  it('excludes dealer and retains the client and reference', () => {
     const filename = buildReportFilename('Project Report', 'Barton Solutions', null, {
       dealerName: 'Genesis AV',
       clientName: 'Cheyne Walk',
       projectReference: 'AC-2026-014',
     });
-    assert.equal(filename, 'Sound Proof Project Report - Barton Solutions');
-    for (const excluded of ['Genesis AV', 'Cheyne Walk', 'AC-2026-014']) {
+    assert.equal(filename, 'Sound Proof Project Report - Barton Solutions - Cheyne Walk - AC-2026-014');
+    for (const excluded of ['Genesis AV']) {
       assert.equal(filename.includes(excluded), false, `"${filename}" must not name ${excluded}`);
     }
     assertFilenameClean(filename);
@@ -116,7 +116,7 @@ describe('the identity a filename leaves out', () => {
       dealerName: 'Sound Proof',
       projectReference: 'AC-2026-014',
     });
-    assert.equal(filename, 'Sound Proof Speaker Design - Barton Solutions - Original Design');
+    assert.equal(filename, 'Sound Proof Speaker Design - Barton Solutions - AC-2026-014 - Original Design');
     assert.equal((filename.match(/Sound Proof/g) || []).length, 1, 'the brand is stated once');
     assert.equal((filename.match(/Speaker Design/g) || []).length, 1, 'the document type is stated once');
     assert.equal(/artcoustic/i.test(filename), false, 'the product name is never written');
@@ -142,7 +142,7 @@ describe('no exported filename names the platform', () => {
     // The identifier is a project NAME here, so it is passed through as the
     // name — the point is that no path invents a filename from an id alone.
     assert.ok(filename.includes('Technical'));
-    assert.equal(filename, 'Sound Proof Technical - f2b1c9de-6f2a-4a1e-9d55-1a2b3c4d5e6f');
+    assert.equal(filename, 'Sound Proof Technical Report - f2b1c9de-6f2a-4a1e-9d55-1a2b3c4d5e6f');
   });
 
   it('is never only "SoundProof"', () => {
@@ -169,7 +169,7 @@ describe('the always-present segments', () => {
     const named = buildVisualReportTitle('Lords Hall', { number: 2, name: 'Twin SUB2-12' }, {
       projectReference: 'LH-001',
     });
-    assert.equal(named, 'Sound Proof Visual - Lords Hall - Twin SUB2-12');
+    assert.equal(named, 'Sound Proof Visual - Lords Hall - LH-001 - Twin SUB2-12');
     const baseline = buildVisualReportTitle('Lords Hall', { number: 1, name: 'Current Design' });
     assert.equal(baseline, 'Sound Proof Visual - Lords Hall - Current Design');
     assert.ok(named.endsWith('Twin SUB2-12'), 'the version is the last segment');
@@ -211,14 +211,14 @@ describe('special characters in a name', () => {
       dealerName: ' / ',
       projectReference: '   ',
     });
-    assert.equal(filename, 'Sound Proof Technical - Clarke');
+    assert.equal(filename, 'Sound Proof Technical Report - Clarke');
   });
 
   it('keeps a hyphen inside a name readable', () => {
     assert.equal(sanitiseFilenameSegment('Ribble AV - North'), 'Ribble AV - North');
     assert.equal(
       buildVisualReportTitle('Lords Hall – Main', null, { projectReference: 'LH-001' }),
-      'Sound Proof Visual - Lords Hall - Main',
+      'Sound Proof Visual - Lords Hall - Main - LH-001',
     );
   });
 });

@@ -113,13 +113,13 @@ const report = (id, type, engineeringFingerprint = DEFAULT_ENG) => ({
   },
 });
 const db = (rows) => ({ ReportSnapshot: { filter: async (q) => ({ items: rows.filter((r) => r.version_id === q.version_id) }) } });
-const rows = ['4', '1'].flatMap((id) => ['technical', 'visual'].map((type) => report(id, type)));
+const rows = ['4', '1'].flatMap((id) => ['project'].map((type) => report(id, type)));
 // No published pointer on either version: nothing states the design moved on.
 const entries = await readProposalReportEvidence(db(rows), 'project', ['4', '1'].map((id) => version(id)));
 const evidence = buildSelectedVersionEvidence(entries);
 const table = buildComparisonTable(evidence);
 
-test('A/B: both P13 columns copy their own Technical Report, limiting group included', () => {
+test('A/B: both P13 columns copy their own Project Report, limiting group included', () => {
   assert.deepEqual(table.rows.find((r) => r.key === 'p13').values, ['L4 · 108 dBC (OH)', 'L2 · 100 dBC (FW)']);
 });
 
@@ -146,15 +146,15 @@ test('D: Products Selected are read from the report evidence, unchanged', () => 
 });
 
 test('E: missing, stale, legacy payload and missing P13 reject with named errors', async () => {
-  await assert.rejects(readProposalReportEvidence(db([]), 'project', [version('4')]), /Level 4 version: missing Technical/);
+  await assert.rejects(readProposalReportEvidence(db([]), 'project', [version('4')]), /Level 4 version: missing Project/);
   const stale = structuredClone(rows); stale[0].status = 'stale';
-  await assert.rejects(readProposalReportEvidence(db(stale), 'project', [version('4')]), /Level 4 version: stale Technical/);
+  await assert.rejects(readProposalReportEvidence(db(stale), 'project', [version('4')]), /Level 4 version: stale Project/);
   // A report that EXISTS and is current, written before the proposal evidence
   // capture, is a legacy snapshot. It is never reported as a missing report.
   const legacy = structuredClone(rows); legacy[0].payload = {};
   await assert.rejects(
     readProposalReportEvidence(db(legacy), 'project', [version('4')]),
-    /Level 4 version: Technical Report is current, but it needs a one-time evidence refresh/,
+    /Level 4 version: Project Report is current, but it needs a one-time evidence refresh/,
   );
   // P13 is removed from the EVIDENCE only. The report's own frozen source still
   // states it, so this proves the reader's P13 comes from the evidence.
@@ -170,7 +170,7 @@ test('E: missing, stale, legacy payload and missing P13 reject with named errors
   // refusal is still specific to P13 — only the wording it uses has moved.
   await assert.rejects(
     readProposalReportEvidence(db(missing), 'project', [version('4')]),
-    /Level 4 version: incomplete Technical Report evidence — parameter_index\.P13 is missing/,
+    /Level 4 version: incomplete Project Report evidence — parameter_index\.P13 is missing/,
   );
 });
 
@@ -178,15 +178,15 @@ test('a legacy snapshot is never described as a missing report', async () => {
   const legacy = structuredClone(rows); legacy[0].payload = {};
   const error = await readProposalReportEvidence(db(legacy), 'project', [version('4')]).catch((e) => e);
   assert.match(error.message, /Level 4 version/);
-  assert.match(error.message, /Technical Report is current/);
-  assert.doesNotMatch(error.message, /missing (Technical|Visual) Report/);
+  assert.match(error.message, /Project Report is current/);
+  assert.doesNotMatch(error.message, /missing (Project|Visual) Report/);
 });
 
 test('no older report may replace the latest missing evidence', async () => {
-  const latest = report('4', 'technical'); latest.payload = {};
+  const latest = report('4', 'project'); latest.payload = {};
   await assert.rejects(
     readProposalReportEvidence(db([latest, ...rows]), 'project', [version('4')]),
-    /Technical Report is current, but it needs a one-time evidence refresh/,
+    /Project Report is current, but it needs a one-time evidence refresh/,
   );
 });
 
@@ -195,19 +195,19 @@ test('a version record touched without a design change keeps the report Current'
   // generated from, so the report is usable for a proposal later: opening the
   // project, exporting a PDF or storing a library asset cannot make it Stale.
   const versions = [version('4', 'eng:v1:same-design')];
-  const generated = ['4', '1'].flatMap((id) => ['technical', 'visual'].map((type) => report(id, type, 'eng:v1:same-design')));
+  const generated = ['4', '1'].flatMap((id) => ['project'].map((type) => report(id, type, 'eng:v1:same-design')));
   const entries = await readProposalReportEvidence(db(generated), 'project', versions);
   assert.equal(entries.length, 1);
   assert.equal(entries[0].snapshot.identity.versionId, '4');
-  assert.equal(entries[0].snapshot.identity.technicalReportId, '4-technical');
+  assert.equal(entries[0].snapshot.identity.projectReportId, '4-project');
 });
 
 test('a design change after generation makes the report Stale', async () => {
   const versions = [version('4', 'eng:v1:new-design')];
-  const generated = ['4', '1'].flatMap((id) => ['technical', 'visual'].map((type) => report(id, type, 'eng:v1:old-design')));
+  const generated = ['4', '1'].flatMap((id) => ['project'].map((type) => report(id, type, 'eng:v1:old-design')));
   await assert.rejects(
     readProposalReportEvidence(db(generated), 'project', versions),
-    /Level 4 version: stale Technical Report\. The design changed after it was generated/,
+    /Level 4 version: stale Project Report\. The design changed after it was generated/,
   );
 });
 
@@ -215,7 +215,7 @@ test('an unreadable version fingerprint never manufactures staleness', async () 
   // No publication pointer on the version: nothing states the design moved on, so
   // the report stays usable rather than being called Stale on no evidence.
   const versions = [version('4', null)];
-  const generated = ['4', '1'].flatMap((id) => ['technical', 'visual'].map((type) => report(id, type, 'eng:v1:old-design')));
+  const generated = ['4', '1'].flatMap((id) => ['project'].map((type) => report(id, type, 'eng:v1:old-design')));
   const entries = await readProposalReportEvidence(db(generated), 'project', versions);
   assert.equal(entries.length, 1);
 });
