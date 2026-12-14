@@ -1021,6 +1021,7 @@ export class Stage2PlacementController {
             isRepresentative: true,
             rawTransfer,
           });
+          this.confirmationJobsPlanned++;
           this.totalJobsPlanned++;
           this.confirmationJobsExpectedByQty[4] = (this.confirmationJobsExpectedByQty[4] || 0) + 1;
         } else if (wasBJob) {
@@ -1034,6 +1035,7 @@ export class Stage2PlacementController {
             isB: true,
             rawTransfer,
           });
+          this.confirmationJobsPlanned++;
           this.totalJobsPlanned++;
           this.confirmationJobsExpectedByQty[4] = (this.confirmationJobsExpectedByQty[4] || 0) + 1;
         } else {
@@ -1098,6 +1100,8 @@ export class Stage2PlacementController {
       }
       this.confirmationJobsDone++;
     } else {
+      // Failed jobs also settle a progress slot, without becoming candidates.
+      this.confirmationJobsDone++;
       // Confirmation error — track failed family/representative
       const failedFamilyId = active.finalist?.familyId;
       if (failedFamilyId && !isBFamily(failedFamilyId) && !isProhibitedFamily(failedFamilyId)) {
@@ -1274,6 +1278,7 @@ export class Stage2PlacementController {
               isRepresentative: true,
               rawTransfer,
             });
+            this.confirmationJobsPlanned++;
             this.totalJobsPlanned++;
             this.confirmationJobsExpectedByQty[4] = (this.confirmationJobsExpectedByQty[4] || 0) + 1;
             queuedAny = true;

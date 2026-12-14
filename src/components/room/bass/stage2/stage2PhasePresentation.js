@@ -44,6 +44,8 @@ export function presentCombinedPhase({
     if (confirmMatch) {
       const done = parseInt(confirmMatch[1], 10);
       const total = parseInt(confirmMatch[2], 10);
+      // No next job while the current batch finishes or awaits further finalists.
+      if (done >= total) return "Optimising subwoofer positions…";
       return `Optimising subwoofer positions · ${done + 1} of ${total}`;
     }
     // Placement phase: still computing raw transfers

@@ -96,3 +96,57 @@ test('a prepared capability sweep is local to its exact cabinet and amplifier sn
   assert.notEqual(prepareSystemSourceCapability(subs,100)(40),earlier);
 });
 
+
+import { presentCombinedPhase } from '@/components/room/bass/stage2/stage2PhasePresentation';
+import { simulateAuthoritativeBassResponse } from '@/components/room/bass/authoritativeBassResponseEngine';
+import { BASS_NORMALIZED_PHYSICS_DEFAULTS } from '@/components/room/bass/bassPhysicsDefaults';
+
+test('extra confirmation jobs are included in the denominator and finish without a phantom next job', () => {
+  for (const flag of ['isRepresentative','isB']) {
+    const c=new Stage2PlacementController();
+    c.params={roomDims:{widthM:4.5,lengthM:6.34}};
+    c.publishProgress=()=>{};
+    c.dispatchNext=()=>{};
+    c.activeJobs.set(0,{[flag]:true,phase:'placement',quantity:4,requestId:'job',startedAt:0});
+    c.settleJob(0,{type:'complete',requestId:'job',result:{finalistId:'extra',sources:[]}});
+    assert.equal(c.queue.length,1);
+    assert.equal(c.confirmationJobsPlanned,1);
+  }
+  const label=phase=>presentCombinedPhase({hasSelectedP14:true,stage2State:{status:'updating',phase}});
+  assert.match(label('confirmation_15_of_16'),/16 of 16/);
+  assert.doesNotMatch(label('confirmation_16_of_16'),/17 of/);
+  assert.doesNotMatch(label('confirmation_16_of_13'),/17 of/);
+});
+
+test('mixed four-source complex pressure and seat sums match the accepted production reference',()=>{
+  // Numerical samples taken from eac282f87. No mirrored seats or rounded dB comparisons.
+  const seatingPositions=Array.from({length:6},(_,i)=>({
+    id:'seat'+i, x:1.65+.6*(i%3), y:2.97788518576028+(i<3?0:1.1),
+    z:i<3?1.2:1.45, priority:i<3?'primary':'secondary',
+  }));
+  const sources=[0,1,2,3].map(i=>({
+    id:'sub'+i, x:i%2?2.97:1.53, y:i>1?6.2025:.14500000000000002, z:i>1?.25:.85,
+    modelKey:i>1?'SUB2-12':'SUB4-12',
+    tuning:{gainDb:0,delayMs:i>1?0:.6777799589633506,polarity:0,phaseControlDeg:i>1?135:0},
+  }));
+  const result=simulateAuthoritativeBassResponse({
+    roomDims:{widthM:4.5,lengthM:6.34,heightM:2.4},rspPosition:{...seatingPositions[1],id:'rsp'},
+    seatingPositions,sources,physics:{...BASS_NORMALIZED_PHYSICS_DEFAULTS,rewSourceCurveMode:'product'},
+    qStrategyOverride:'ab_corrected',capturePerSourcePerSeat:true,
+  });
+  const reference=[
+    [-3081433.9225028576,725696.730206951,130.00948797998893],
+    [-2621275.031973771,812448.7776215861,128.76861632664355],
+    [-1884941.4037237726,838701.7863654746,126.29044963093446],
+    [-834068.5723203565,345655.5074326495,119.11236527611031],
+    [1185964.0634176077,4890647.484444718,134.0354848643897],
+    [459678.877203873,2655979.730808693,128.6126747971245],
+    [62078.810399198235,2186421.448710375,126.79817726230367],
+  ];
+  reference.forEach(([re,im,spl],i)=>{
+    const r=result.seatResponses[i===0?'rsp':'seat'+(i-1)],n=i*21+12;
+    assert.equal(r.freqsHz.length,360);
+    assert(Math.abs(r._sumRe[n]-re)<1e-6 && Math.abs(r._sumIm[n]-im)<1e-6);
+    assert(Math.abs(r.splDb[n]-spl)<1e-10);
+  });
+});
