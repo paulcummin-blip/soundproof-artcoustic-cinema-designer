@@ -106,8 +106,7 @@ test('the filename includes project, saved client and reference, and version', (
     'Sound Proof Speaker Design - Genesis AV - Noble Projects - AC-2026-014 - Original Design',
   );
 
-  // The client name and the project reference are never written into the name:
-  // the project and the version identify the file.
+  // Absent client and reference fields leave no empty segments.
   assert.equal(
     buildSpeakerDesignFilename({ projectName: 'Genesis AV', versionName: 'Original Design' }),
     'Sound Proof Speaker Design - Genesis AV - Original Design',
@@ -115,7 +114,7 @@ test('the filename includes project, saved client and reference, and version', (
 
   // It is the SAME shared authority the Project Report names itself with.
   assert.match(PDF_MODULE, /buildReportFilename\(/);
-  assert.match(read('src/components/report/reportPdfTitle.js'), /PROJECT_REPORT: "Project Report"/);
+  assert.match(read('src/components/report/reportPdfTitle.js'), /PROJECT_REPORT: "Technical Report"/);
 });
 
 /* ── 3 — the content ──────────────────────────────────────────────────────── */
