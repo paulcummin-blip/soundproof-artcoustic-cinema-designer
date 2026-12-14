@@ -17,6 +17,16 @@
 // result, the assessment refreshes by itself.
 // ---------------------------------------------------------------------------
 
+// Both lists come from the canonical installed source adapter. Require
+// exactly the same source ids, independent of their render order.
+export function isProductSubstitution(before, after) {
+  if (!before || !after || before === after) return false;
+  const a = JSON.parse(before), b = JSON.parse(after);
+  return a.length === b.length && a.length > 0
+    && a.every(([id, model], i) => id && model && id === b[i][0] && b[i][1])
+    && a.some(([, model], i) => model !== b[i][1]);
+}
+
 /**
  * @param {object} i
  * @returns {{ run: boolean, reason: string }}
@@ -27,11 +37,16 @@ export function decideAutomaticBassCalculation(i = {}) {
   if (i.cachedContract) return { run: false, reason: "target_cached" };
   if (i.completedContractMatches) return { run: false, reason: "current_result_exists" };
   if (i.alreadyAttempted) return { run: false, reason: "already_attempted_for_design" };
-  if (i.isDragging || !i.userQuiet) return { run: false, reason: "user_interacting" };
-  if (i.heavyActionRunning || i.stage2Updating) return { run: false, reason: "higher_priority_work" };
+  const selectedProduct = i.productChanged === true && i.targetCacheHydrated === true;
+  if (i.isDragging || i.pointerBusy || (!selectedProduct && !i.userQuiet)) return { run: false, reason: "user_interacting" };
+  // Only the proactive recommendation owner may yield. Explicit searches,
+  // transfers in progress and unclassified owners retain their existing gate.
+  const yieldPlacement = selectedProduct && String(i.stage2Owner || "").startsWith("bda-rec:");
+  if (i.heavyActionRunning || (i.stage2Updating && !yieldPlacement)) return { run: false, reason: "higher_priority_work" };
   // The saved prepared results are still being read: a current saved result
   // must be found before anything is recalculated.
   if (i.targetCacheHydrated === false) return { run: false, reason: "restoration_pending" };
+  if (selectedProduct) return { run: true, reason: "selected_product" };
   // A design that has never been calculated needs its first result.
   if (!i.hasPublishedContract) return { run: true, reason: "first_calculation" };
   if (i.designChangedThisSession) return { run: true, reason: "design_changed" };

@@ -887,9 +887,26 @@ export class Stage2PlacementController {
     this.publishProgress();
   }
 
+  // Keep valid work and watchdogs alive. As current jobs settle, admit
+  // only one new speculative job alongside a foreground assessment.
+  reserveForegroundSlot(projectId, versionId) {
+    const slot = { projectId, versionId };
+    this.foregroundSlot = slot;
+    return () => {
+      if (this.foregroundSlot !== slot) return;
+      this.foregroundSlot = null;
+      if (this.currentFingerprint && !this.startTimer && this.queue.length
+          && this.projectId === projectId && this.versionId === versionId) this.dispatchNext();
+    };
+  }
+
   dispatchNext() {
+    const slot = this.foregroundSlot;
+    const background = slot && slot.projectId === this.projectId && slot.versionId === this.versionId
+      && String(this.ownerRequestId || "").startsWith("bda-rec:");
+    const limit = background ? Math.max(1, STAGE2_MAX_CONCURRENT_JOBS - 1) : STAGE2_MAX_CONCURRENT_JOBS;
     // Start workers if needed (up to max concurrent)
-    while (this.workers.length < STAGE2_MAX_CONCURRENT_JOBS && this.queue.length > 0) {
+    while (this.workers.length < limit && this.queue.length > 0) {
       const workerIndex = this.workers.length;
       if (!this.startWorker(workerIndex)) return;
     }
@@ -897,13 +914,14 @@ export class Stage2PlacementController {
     // Recreate workers terminated by the watchdog (set to null). The worker
     // pool size is preserved, but null slots must be refilled before dispatch.
     for (let i = 0; i < this.workers.length; i++) {
-      if (!this.workers[i] && this.queue.length > 0) {
+      if (i < limit && !this.workers[i] && this.queue.length > 0) {
         if (!this.startWorker(i)) return;
       }
     }
 
     // Dispatch to idle workers
     for (let i = 0; i < this.workers.length; i++) {
+      if (this.activeJobs.size >= limit) break;
       if (this.workers[i] && !this.activeJobs.has(i) && this.queue.length > 0) {
         const job = this.queue.shift();
         this.dispatchToWorker(i, job);

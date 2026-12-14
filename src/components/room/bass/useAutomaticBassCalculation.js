@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler";
 import { decideAutomaticBassCalculation, decideSweepArming } from "./automaticBassInitiation.js";
 import { markSessionBaseDesign } from "./optimiseWorkflow/automaticElectronicOptimisation.js";
+import { useIsDragActive } from "@/components/state/userInteractionStore.js";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
 import { resolveAssessmentStalled } from "./automaticAssessmentStatus.js";
 
@@ -27,8 +28,9 @@ export function useAutomaticBassCalculation(p) {
     manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
-    targetCacheHydrated, restoredOutdated,
+    targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
+  const pointerBusy = useIsDragActive();
 /*SPTR*/if(import.meta.env.DEV && scopeId==="6b1eb2c6945f6dcddaaa5d2b" && !window.__spTim){
  window.__spTim=(...args)=>console.info('SPTIM '+Date.now()+' '+JSON.stringify(args));
  const tim=window.__spTim;
@@ -54,7 +56,7 @@ export function useAutomaticBassCalculation(p) {
   }, [canCalculate, cacheKey]);
 
   useEffect(() => {
-/*SPTR*/if(globalThis.__spTim){const m=JSON.stringify([targetKey,baseDesignFingerprint?.slice(0,26),!!isProjectHydrationReady,!!canCalculate,!!manualAnalysisRequest,!!calculationInProgress,!!cachedContract,!!completedContractMatches,!!isDragging,userQuiet,!!heavyActionRunning,!!stage2Updating,!!targetCacheHydrated,!!designChangedThisSession,!!equivalentInFlight,targetFamilyProgress.resolved]);if(globalThis.__spTim.prev!==m){globalThis.__spTim.prev=m;globalThis.__spTim("gate",JSON.parse(m))}}/*ENDSPTR*/    if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
+/*SPTR*/if(globalThis.__spTim){const m=JSON.stringify([targetKey,baseDesignFingerprint?.slice(0,26),!!isProjectHydrationReady,!!canCalculate,!!manualAnalysisRequest,!!calculationInProgress,!!cachedContract,!!completedContractMatches,!!isDragging,userQuiet,!!heavyActionRunning,!!stage2Updating,!!targetCacheHydrated,!!designChangedThisSession,!!equivalentInFlight,targetFamilyProgress.resolved,stage2Owner?.slice(0,8),productEdit?.current===cacheKey,!!selectionBlocked]);if(globalThis.__spTim.prev!==m){globalThis.__spTim.prev=m;globalThis.__spTim("gate",JSON.parse(m))}}/*ENDSPTR*/    if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
     if (manualAnalysisRequest || calculationInProgress) return;
     if (cachedContract) return; // Already cached — publish effect handles it
     // A current Published Engineering Contract is already the foreground
@@ -78,20 +80,25 @@ export function useAutomaticBassCalculation(p) {
       && publishedBaseDesign === baseDesignFingerprint;
     const armedRun = targetSweepArmed
       && (scheduler.hasActiveBatchWork() || hasPartialCache || hasPublishedDifferentTarget);
+    const productChanged = !!cacheKey && productEdit?.current === cacheKey;
+    if (productChanged && (selectionBlocked || pointerBusy || isDragging || heavyActionRunning
+        || !targetCacheHydrated)) return;
     const decision = decideAutomaticBassCalculation({
+      productChanged, pointerBusy, stage2Owner,
       canCalculate, manualAnalysisRequest, calculationInProgress, cachedContract,
       completedContractMatches, alreadyAttempted: false, isDragging, userQuiet,
       heavyActionRunning, stage2Updating, hasPublishedContract, designChangedThisSession,
       targetCacheHydrated, restoredOutdated,
     });
-    if (!armedRun && !decision.run) return;
+    if ((!armedRun || productChanged) && !decision.run) return;
 /*SPTR*/globalThis.__spTim?.("auto",decision.reason,armedRun);/*ENDSPTR*/    const result = onCalculate();
     if (result?.action === "queued") autoCalculatedKeyRef.current = autoKey;
   }, [targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest,
     calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract,
     publishedBaseDesign, baseDesignFingerprint, targetFamilyProgress.resolved,
     targetFamilyProgress.total, onCalculate, isDragging, userQuiet, heavyActionRunning,
-    stage2Updating, designChangedThisSession, equivalentInFlight, targetCacheHydrated, restoredOutdated]);
+    stage2Updating, designChangedThisSession, equivalentInFlight, targetCacheHydrated, restoredOutdated,
+    cacheKey, productEdit, stage2Owner, selectionBlocked, pointerBusy]);
 
   // ADI Stage E: the automatic path has genuinely stopped short (its one
   // attempt for this design + objective ended without a current result). An

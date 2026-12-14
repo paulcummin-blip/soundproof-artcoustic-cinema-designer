@@ -24,6 +24,7 @@ import { hasCurrentBassResult } from "./bda/hasCurrentBassResult";
 import { useIsRestoring, setRestoring } from "./bda/restoreStateStore";
 import { beginP14AnalysisJob, publishP14AnalysisProgress, getP14AnalysisProgress } from "./p14AnalysisProgressStore";
 import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler";
+import { isProductSubstitution } from "./automaticBassInitiation.js";
 import { useAutomaticBassCalculation, useAutomaticSweepArming } from "./useAutomaticBassCalculation.js";
 import { cancelP14SweepOnDesignChange } from "./p14SweepCancelAuthority";
 import { useAlternativeProductPreparation } from "./adiPredictive/useAlternativeProductPreparation";
@@ -58,7 +59,7 @@ import { getStage1State, subscribeStage1 } from "./stage1/stage1PlacementStore";
 import { getBassHeavyAction, cancelBassHeavyAction, useBassHeavyAction } from "./bassHeavyActionStore";
 import { createManualBassTimingTrace } from "./manualBassTimingDiagnostics";
 import { consumeCalculateAllTargetsRequest, useCalculateAllTargetsRequest } from "./calculateAllTargetsStore";
-import { getStage2State, subscribeStage2 } from "./stage2/stage2PlacementStore";
+import { getStage2State, subscribeStage2, stage2PlacementController } from "./stage2/stage2PlacementStore";
 import { capturePublicationTrace, clearPublicationTrace, diagnoseStructuralCompleteness, diagnoseAuthoritative } from "./publicationTraceStore";
 import { hasCanonicalSeatMetricAuthority, validateAssessmentEnvelopeAuthority } from "./completedBassResultPersistence";
 import { validateCanonicalBassResult } from "./canonicalBassResult";
@@ -645,6 +646,14 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
 
   const lastSettledBassInput = useRef(null);
   const changedBassInput = useRef(null);
+  // Only a product substitution in the same editable design can pre-empt
+  // speculative placement. A restore, added source or move is not a model edit.
+  const productEdit = useRef(null);
+  const installedProducts = JSON.stringify(sources.map(s => [s.id, s.modelKey]).sort());
+  useEffect(() => {
+    if (!manualRequestMatchesCurrent) return;
+    return stage2PlacementController.reserveForegroundSlot(scopeId, versionId);
+  }, [scopeId, versionId, manualRequestMatchesCurrent]);
 
   // Observe identity only. This path deliberately has no worker start and no
   // debounce: a design change can cancel/invalidate work, but never schedules
@@ -694,7 +703,12 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       && previousInput.hydrationBaseline === hydrationBaseline
       && previousInput.projectId === scopeId && previousInput.versionId === versionId;
     if (identityDecisionEligible && bassAuthorityHydrationSettled && baseDesignFingerprint && cacheKey) {
-      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey, editable, hydrationBaseline, targetKey };
+      const priorProducts = previousInput?.installedProducts;
+      if (!sameEditableDesign || productEdit.current !== cacheKey) productEdit.current = null;
+      if (sameEditableDesign && previousInput.baseDesignFingerprint !== baseDesignFingerprint
+          && isProductSubstitution(priorProducts, installedProducts)) productEdit.current = cacheKey;
+      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey,
+        editable, hydrationBaseline, targetKey, installedProducts };
       if (sameEditableDesign && previousInput.targetKey !== targetKey && previousInput.baseDesignFingerprint === baseDesignFingerprint) {
         changedBassInput.current = lastSettledBassInput.current;
       } else if (!sameEditableDesign || (changedBassInput.current && changedBassInput.current.cacheKey !== cacheKey)) {
@@ -778,7 +792,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     manualRequestMatchesCurrent,
     OPTIMISER_VERSION_SIGNATURE,
     isProjectHydrationReady,
-    identityInputsReady,
+    identityInputsReady, installedProducts,
     editingControl.status,
     editingControl.session,
   ]);
@@ -2155,7 +2169,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     manualAnalysisRequest, calculationInProgress, cachedContract: cachedContract || preparedAlternative?.contract || null, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
-    targetCacheHydrated, restoredOutdated,
+    targetCacheHydrated, restoredOutdated, productEdit, stage2Owner: stage2State?.ownerRequestId,
+    selectionBlocked: !!restoreLock || placementPreviewActive || !identityInputsReady,
   });
 
   // #1: While the project record is still hydrating, do not present a
