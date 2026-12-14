@@ -1,3 +1,5 @@
+import { isStrictMasterAdmin } from '@/lib/accountAccess';
+import { proposalOwnerAccount } from './proposalOwnerAccount';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { readProjectRecord } from '@/components/state/projectReadCache';
@@ -624,7 +626,11 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         parent_proposal_id: parentProposalId,
         ...(isSharedProject(selectedProjectId)
           ? { shared: true, ...documentEditingFields(selectedProjectId) }
-          : { account_id: accountId }),
+          : { account_id: proposalOwnerAccount({
+              user, master: isStrictMasterAdmin(user), active: accountId,
+              project: selectedProject, projectId: selectedProjectId,
+              versionIds: selectedVersionIds, versions: canonicalVersions,
+            }) }),
         narrative_goal: 'luxury_cinema',
         client_brief: clientBrief,
         // The designer's own answers to ADI's clarification questions. They are
