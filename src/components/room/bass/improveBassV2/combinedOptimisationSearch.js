@@ -133,13 +133,16 @@ export async function confirmCombinedCandidate(ctx, rawTransfer, tuning, candida
     p14TargetBasis, p14TargetLevel, p14TargetDb, p18TargetBasis } = ctx;
 
   const confirmStarted = performance.now();
-  const response = await runInWorker(worker, "confirmation", {
+  const job = {
     rawTransfer, tuning, tuningVariant: "delay-polarity-trim",
     p14TargetBasis, p14TargetLevel, p14TargetDb, p18TargetBasis,
-  }, controller.signal);
+  };
+  const response = ctx.confirmationPool
+    ? await ctx.confirmationPool.runConfirmation(job, controller.signal)
+    : await runInWorker(worker, "confirmation", job, controller.signal);
   ctx.metrics?.recordWorkerCall("confirmation", "combined:" + (candidateInfo?.candidateOrigin || "candidate"),
     performance.now() - confirmStarted, false,
-    { startedAt: confirmStarted, endedAt: performance.now(), tuning, transferKey: "combined" });
+    { startedAt: confirmStarted, endedAt: performance.now(), tuning, transferKey: ctx.transferKey || "combined" });
   if (isStale()) return null;
   if (!response) return null;
 

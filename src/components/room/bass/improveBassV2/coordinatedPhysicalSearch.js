@@ -381,6 +381,19 @@ export async function runCoordinatedPhysicalSearch(ctx) {
   // retune uses the candidate's own instances, and the confirmation binds
   // tuning and validation to the candidate's own source IDs.
   const coordinatedCandidates = [];
+  // Only overlap the next independent retune with the current confirmation.
+  // Each phase→delay→gain chain still runs in order on the original worker.
+  // Reuse the existing pool, consume in shortlist order and never skip a check.
+  const retune = async combo => {
+    const subInstances = combo.designContext?.instances || subwooferInstances;
+    const retuneCtx = { worker, controller, isStale, metrics, subwooferInstances: subInstances, roomDims };
+    try {
+      return { tuning: await retuneFullCalibration(retuneCtx, combo.rawTransfer, combo.candidateBaseline) };
+    } catch (error) {
+      return { error };
+    }
+  };
+  let ahead = null;
   for (let si = 0; si < shortlist.length; si++) {
     if (isCancelled?.() || isStale?.()) {
       diagnostics.status = isStale?.() ? "stale" : "cancelled";
@@ -389,12 +402,9 @@ export async function runCoordinatedPhysicalSearch(ctx) {
     }
     onProgress?.("coordinating", `Coordinated search: confirming ${si + 1}/${shortlist.length}`, si, shortlist.length);
     const combo = shortlist[si];
-    const candidateInstances = combo.designContext?.instances || subwooferInstances;
-    const retuneCtx = { worker, controller, isStale, metrics, subwooferInstances: candidateInstances, roomDims };
-    let tuning = null;
-    try {
-      tuning = await retuneFullCalibration(retuneCtx, combo.rawTransfer, combo.candidateBaseline);
-    } catch (err) {
+    const { tuning, error: err } = await (ahead || retune(combo));
+    ahead = null;
+    if (err) {
       diagnostics.rejected.push({ stage: "retune", placementId: combo.placementId, quantity: combo.placementQuantity, offsetMm: combo.offsetMm, error: err?.message || "retune failed" });
       continue;
     }
@@ -418,13 +428,21 @@ export async function runCoordinatedPhysicalSearch(ctx) {
       ? validationContextForCandidate({ designContext: combo.designContext }, validationContext)
       : validationContext;
     const confirmCtx = {
-      worker, controller, isStale, bindConfirmation,
+      worker, confirmationPool: ctx.confirmationPool,
+      // Different seats and placement are different transfers, even when
+      // their best tuning matches. This ID is diagnostic only.
+      transferKey: JSON.stringify(["coordinated", combo.placementQuantity, combo.placementId, combo.offsetMm]),
+      controller, isStale, bindConfirmation,
       validationContext: candidateValidationContext, metrics,
       p14TargetBasis, p14TargetLevel, p14TargetDb, p18TargetBasis,
     };
     let check = null;
     try {
-      check = await confirmCombinedCandidate(confirmCtx, combo.rawTransfer, tuning, candidateInfo, "calibration");
+      const confirm = confirmCombinedCandidate(confirmCtx, combo.rawTransfer, tuning, candidateInfo, "calibration");
+      if (ctx.confirmationPool && si + 1 < shortlist.length && !controller.signal.aborted && !isCancelled?.() && !isStale?.()) {
+        ahead = retune(shortlist[si + 1]);
+      }
+      check = await confirm;
     } catch (err) {
       diagnostics.rejected.push({ stage: "confirm", placementId: combo.placementId, quantity: combo.placementQuantity, offsetMm: combo.offsetMm, error: err?.message || "confirmation failed" });
       continue;

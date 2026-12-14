@@ -2174,7 +2174,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
           }
         }
         const coordinatedCtx = {
-          worker, controller, isCancelled: () => isCancelled(), isStale, metrics,
+          worker, confirmationPool, controller, isCancelled: () => isCancelled(), isStale, metrics,
           bindConfirmation, validationContext,
           p14TargetBasis, p14TargetLevel, p14TargetDb, p18TargetBasis, correctabilityAssessment,
           roomDims, subwooferInstances, seatingPositions, rspPosition,
