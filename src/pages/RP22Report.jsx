@@ -556,6 +556,13 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
             setReportProjectError("Project could not be resolved for Technical Report.");
             return;
         }
+        if (!reportAuthority.geometryVerified || !savedReport.resolved) {
+            if (savedReport.resolved && !reportAuthority.loading && reportAuthority.publication) {
+                setAutoPrintDone(true);
+                setExportStatus("Print blocked. Verify the saved room and seating first.");
+            }
+            return;
+        }
         if (!filenameIdentity.ready || reportHydrating || reportReadyProjectId !== explicitProjectId) {
             logAutoPrintBlock(reportHydrating ? 'reportHydrating = true' : 'reportReadyProjectId mismatch', 391);
             return;
@@ -578,7 +585,7 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
         setPlanDimsImageDataUrl(null);
         setPlanSpeakerDimsImageDataUrl(null);
         setIsPrinting(true);
-    }, [autoPrintRequested, reportHydrating, explicitProjectId, reportReadyProjectId, isPrinting, authorityReportPending, bassReportPending, bassRestoreFailed, reportDataIncomplete, filenameIdentity.ready]);
+    }, [autoPrintRequested, reportHydrating, explicitProjectId, reportReadyProjectId, isPrinting, authorityReportPending, bassReportPending, bassRestoreFailed, reportDataIncomplete, filenameIdentity.ready, reportAuthority.geometryVerified, reportAuthority.loading, reportAuthority.publication, savedReport.resolved]);
 
     // Mark printReady when all captures are done
     useEffect(() => {
@@ -619,7 +626,7 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
                 printLockRef.current = false;
                 return;
             }
-            if (!projectIdMatch || bassScopeId !== explicitProjectId || bassReportPending || bassRestoreFailed || reportDataIncomplete) {
+            if (!reportAuthority.geometryVerified || !savedReport.resolved || !projectIdMatch || bassScopeId !== explicitProjectId || bassReportPending || bassRestoreFailed || reportDataIncomplete) {
                 logAutoPrintBlock('print trigger: bass authority project mismatch or restore incomplete', 441);
                 setExportStatus("Print cancelled — bass authority project mismatch.");
                 closeTechnicalReportPrintWindow(printWindowRef.current);
@@ -658,7 +665,7 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
             }, 2000);
         }, 250);
         return () => clearTimeout(t);
-    }, [isPrinting, printReady, hasPrintedOnce, explicitProjectId, reportReadyProjectId, reportHydrating, projectIdMatch, bassScopeId, bassReportPending, bassRestoreFailed, reportDataIncomplete]);
+    }, [isPrinting, printReady, hasPrintedOnce, explicitProjectId, reportReadyProjectId, reportHydrating, projectIdMatch, bassScopeId, bassReportPending, bassRestoreFailed, reportDataIncomplete, reportAuthority.geometryVerified, savedReport.resolved]);
 
     useEffect(() => { setExportDebug(d => ({ ...d, isPrinting, printReady })); }, [isPrinting, printReady]);
 
@@ -1271,7 +1278,7 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
                         // page itself names the version it documents.
                         screenMeta={technicalFirstPageMeta}
                         printWindowRef={printWindowRef}
-                        onPrintFallback={printTechnicalReport}
+                        onPrintFallback={reportAuthority.geometryVerified && savedReport.resolved ? printTechnicalReport : undefined}
                         resolveScreenMetricsSnapshot={resolveScreenMetricsSnapshot}
                         setScreenMetricsForPrint={setScreenMetricsForPrint}
                         setScreenMetricsStatus={setScreenMetricsStatus}
@@ -1282,8 +1289,8 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
                         setPlanDimsImageDataUrl={setPlanDimsImageDataUrl}
                         setPlanSpeakerDimsImageDataUrl={setPlanSpeakerDimsImageDataUrl}
                         setIsPrinting={setIsPrinting}
-                        exportDisabled={!filenameIdentity.ready || reportHydrating || (explicitProjectId && reportReadyProjectId !== explicitProjectId) || authorityReportPending || bassReportPending || bassRestoreFailed || reportDataIncomplete || recommendationsPending || !designAssessmentComplete || !isometricReportImageReady}
-                        exportDisabledMessage={reportDataIncomplete ? reportDataIncompleteReason : (!designAssessmentComplete ? "Complete assessment to export PDF" : (authorityReportPending ? "Engineering summary loading" : (recommendationsPending ? "Recommendations evaluating" : "Report loading")))}
+                        exportDisabled={!reportAuthority.geometryVerified || !savedReport.resolved || !filenameIdentity.ready || reportHydrating || (explicitProjectId && reportReadyProjectId !== explicitProjectId) || authorityReportPending || bassReportPending || bassRestoreFailed || reportDataIncomplete || recommendationsPending || !designAssessmentComplete || !isometricReportImageReady}
+                        exportDisabledMessage={!reportAuthority.geometryVerified ? "Verify the saved room and seating before printing" : reportDataIncomplete ? reportDataIncompleteReason : (!designAssessmentComplete ? "Complete assessment to export PDF" : (authorityReportPending ? "Engineering summary loading" : (recommendationsPending ? "Recommendations evaluating" : "Report loading")))}
                         lcrAngleInfo={(() => {
                             // Compute LCR angles exactly as Plan View does:
                             // lcrAimMode === 'angled' → compute yaw from speaker position to MLP

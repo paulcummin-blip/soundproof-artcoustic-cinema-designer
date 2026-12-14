@@ -472,6 +472,13 @@ export function useClientReportPdfExport({
     if (printingRef.current) return;
     const last = lastExportRef.current;
     if (!last) return retryExportRef.current?.({ storeOnly: storeOnlyRef.current });
+    if (!activePageCount || !issuedDocument?.issueFingerprint ||
+        last.reportIdentity?.projectId !== issuedDocument.projectId ||
+        last.reportIdentity?.versionId !== issuedDocument.versionId ||
+        last.reportIdentity?.issueFingerprint !== issuedDocument.issueFingerprint) {
+      setError('Reopen the matching saved report before retrying storage.');
+      return;
+    }
     printingRef.current = true;
     setExporting(true);
     operationIdRef.current = last.reportIdentity?.uploadOperationId || operationIdRef.current;
@@ -528,7 +535,7 @@ export function useClientReportPdfExport({
     }
     exportTimingsRef.current?.report();
     cleanup();
-  }, [cleanup, reportOperation, updateProgress]);
+  }, [cleanup, reportOperation, updateProgress, activePageCount, issuedDocument]);
 
   return { exporting, error, progressStore: progressStoreRef.current, handleExport, publication, retryMissing, PUBLICATION_DOCUMENT };
 }

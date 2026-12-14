@@ -71,8 +71,8 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
   useEffect(() => {
     let cancelled = false;
     if (!projectId || !versionId) return;
-    const settle = (durable, snapshot = null) => {
-      if (!cancelled) setSettled({scope, durable, snapshot});
+    const settle = (durable, snapshot = null, geometryVerified = false) => {
+      if (!cancelled) setSettled({scope, durable, snapshot, geometryVerified});
     };
     (async () => {
       // The SAVED report's own engineering fingerprint, when the caller has one:
@@ -86,21 +86,24 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
       const publication = result?.publication;
       if (!publication) return settle(result);
 
-      let designState = null;
+      let designState = null, verified = false;
       try {
-        const [version, room] = engineeringFingerprint ? [null, null] : await Promise.all([
+        const [version, room] = await Promise.all([
           readProjectVersionRecord(versionId), readProjectRecord(projectId),
         ]);
         if (cancelled) return;
         // Historical PDFs are bound to their immutable snapshot. New work must
         // agree with the currently selected saved design, even on a cold load.
-        if (!engineeringFingerprint && (!room || !matchesSavedGeometry(projectId, versionId, version, publication.report_snapshot, room))) {
+        verified = !!room && matchesSavedGeometry(projectId, versionId, version, publication.report_snapshot, room)
+          && (!engineeringFingerprint || publication.engineering_fingerprint === engineeringFingerprint);
+        if (!engineeringFingerprint && !verified) {
           return settle({ ...result, status: 'stale', publication: null, acknowledgement: null });
         }
-        designState = version?.design_state || null;
+        // Never fill the historical view from a different live version.
+        if (!engineeringFingerprint) designState = version?.design_state || null;
       } catch (error) {
         if (cancelled) return;
-        return settle({ ...result, status: 'read_failed', error: 'Saved geometry could not be verified.', publication: null, acknowledgement: null });
+        if (!engineeringFingerprint) return settle({ ...result, status: 'read_failed', error: 'Saved geometry could not be verified.', publication: null, acknowledgement: null });
       }
       if (cancelled) return;
 
@@ -112,7 +115,7 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
           grades:['p6','p20'].map(k=>Object.values(summary?.parameterAuthority?.[k]?.seats||{}).map(s=>[s.level,s.value??s.variationDbRaw])),
           bass:String(publication?.provenance?.bass_fingerprint).slice(0,23) }));
       }
-      settle(result, buildDurableSnapshot({ projectId, versionId, publication, designState }));
+      settle(result, buildDurableSnapshot({ projectId, versionId, publication, designState }), verified);
     })().catch(() => settle({status:'read_failed', error:'Saved engineering could not be verified.', publication:null, acknowledgement:null}));
 
     return () => { cancelled = true; };
@@ -268,6 +271,7 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
     bassAuthorityRejectionReason: reportCompleteness.bassAuthorityRejectionReason || null,
     reportCompleteness: gatedCompleteness,
     reportComplete: gatedCompleteness.complete,
+    geometryVerified: resolved && settled.geometryVerified === true,
     // The one durability verdict every report and proposal surface reads.
     publicationGate,
     publicationStatus: publicationGate.status,

@@ -739,6 +739,8 @@ export function useClientReportAuthority(projectId, requestedVersionId = null, {
     // Read only, so a saved report can record the exact publication it came from.
     authoritySnapshot: publishedEngineering,
     reportComplete: engineeringAuthority.reportComplete,
+    geometryVerified: engineeringAuthority.geometryVerified && (!requestedVersionId || versionId === requestedVersionId)
+      && hydratedProjectId === projectId && hydratedRequestVersionId === (requestedVersionId || null),
     reportCompleteness: engineeringAuthority.reportCompleteness,
     bassRestoreFailed: engineeringAuthority.bassRestoreFailed,
     readFailed: engineeringAuthority.readFailed,

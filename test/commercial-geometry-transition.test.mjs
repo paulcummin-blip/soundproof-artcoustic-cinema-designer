@@ -87,3 +87,37 @@ test('matching rows alone cannot admit frozen facts from a different selection',
    assert.equal(geometry.matchesSavedGeometry('p','v',version('v'),report,room),false);
  }
 });
+
+test('a pinned report is viewable but cannot enable a fresh issue against displaced seats, an unreadable room or a delayed selection',async()=>{
+ let finish,root,last;const noop=()=>undefined;
+ const {useVersionedEngineeringAuthority:useAuthority}=moduleAt('engineering/useVersionedEngineeringAuthority.js',{
+   ...geometry,subscribeDurablePublication:noop,readLocalHandoff:noop,subscribeDesignReviewHandoff:noop,
+   fetchDurablePublication:async(p,id)=>({status:'current',publication:{engineering_fingerprint:'same',report_snapshot:snapshot(id)}}),
+   readProjectRecord:async()=>room,readProjectVersionRecord:id=>id==='missing'?Promise.reject(Error('unavailable')):new Promise(r=>{finish=r}),
+   useCompletedBassAuthority:()=>({hydrationSettled:true}),useSharedBassAuthorityReconciliation:noop,useBassReconciliationStatus:noop,
+   buildDurableSnapshot:({publication})=>publication,composeAuthoritySnapshot:({durableSnapshot})=>durableSnapshot,
+   extractEngineeringSummary:s=>s,resolvePublishedBassFreshness:()=>({matches:true}),applyRestoredBassAuthority:s=>s,
+   classifyAuthorityState:noop,isAuthorityAvailable:noop,assessEngineeringReportCompleteness:s=>({complete:!!s}),
+   auditFinalReportAuthority:()=>({allowed:true}),usePublicationAttempt:noop,
+   auditDurablePublication:({durable,authorityComplete})=>({allowed:!!durable?.publication&&authorityComplete})
+ });
+ function Check({id}){last=useAuthority('p',id,{finalReport:true,engineeringFingerprint:'same'});return null}
+ await act(async()=>{root=create(element(Check,{id:'good'}))});
+ assert.equal(last.geometryVerified,false);
+ await act(async()=>{finish(version('good'))});
+ assert.equal(last.geometryVerified,true);
+ await act(async()=>{root.update(element(Check,{id:'moved'}))});
+ assert.equal(last.geometryVerified,false);
+ await act(async()=>{finish(version('moved',seats.map(s=>({...s,y:s.y-.9}))))});
+ assert.ok(last.publication);
+ assert.equal(last.geometryVerified,false);
+ await act(async()=>{root.update(element(Check,{id:'missing'}))});
+ assert.ok(last.publication);assert.equal(last.geometryVerified,false);
+ root.unmount();
+ const client=readFileSync('src/pages/RP22ClientReport.jsx','utf8');
+ assert.match(client,/enabled: authority.geometryVerified && reportReady && !staleSavedReport/);
+ assert.match(client,/activePageCount: authority.geometryVerified && readinessBase/);
+ assert.match(client,/const exportIntegrity = authority.geometryVerified/);
+ const technical=readFileSync('src/pages/RP22Report.jsx','utf8');
+ assert.match(technical,/exportDisabled=\{!reportAuthority.geometryVerified/);
+});

@@ -623,7 +623,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // an existing saved report, so without this flag the forced regeneration
   // would be gated off and the designer's new explanations would never reach
   // the writer.
-  const autoIntentEnabled = updateRequested || !savedReport.saved || reportIntent.regenerateIntent;
+  const autoIntentEnabled = authority.geometryVerified && (updateRequested || !savedReport.saved || reportIntent.regenerateIntent);
   // The pre-generation context review for the auto-generation flow. Before the
   // first Design Intent is generated, ADI asks the designer about design
   // decisions whose reasons the engineering evidence does not establish.
@@ -734,7 +734,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // incomplete report can never export. It never fabricates missing results and
   // never substitutes old evidence — it only reports what is present.
   const reportShowDesignRating = authority.authoritySnapshot?.showAsdr !== false;
-  const exportIntegrity = useMemo(() => validateReportExportIntegrity({
+  const pageIntegrity = useMemo(() => validateReportExportIntegrity({
     publication: authority.publication,
     engineeringSummary,
     completedBassAuthority,
@@ -743,6 +743,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
     isometricReportImageReady,
     pageCount: orderedPages.length,
   }), [authority.publication, engineeringSummary, completedBassAuthority, p19Graph, reportShowDesignRating, isometricReportImageReady, orderedPages.length]);
+
+  const geometryMessage = "The saved room and seats could not be matched to this assessment. Check the design before issuing a new PDF.";
+  const exportIntegrity = authority.geometryVerified ? pageIntegrity : { ready:false, issues:[geometryMessage] };
 
   // The Technical plan drawings (room plan, dimensioned room plan, speaker
   // position plan) are captured by the embedded Technical Report once its pages
@@ -799,7 +802,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
 
   const filenameIdentity = useReportFilenameIdentity(projectDetails);
   const { exporting, progressStore, error: exportError, handleExport: rawHandleExport, publication, retryMissing } = useClientReportPdfExport({
-    activePageCount: readinessBase.state === REPORT_STATE.READY && filenameIdentity.ready ? orderedPages.length : 0,
+    activePageCount: authority.geometryVerified && readinessBase.state === REPORT_STATE.READY && filenameIdentity.ready ? orderedPages.length : 0,
     // The project name is read from the authoritative Project record, like every
     // other identity segment: the filename never depends on the report's frozen
     // presentation object, which does not carry the project's identity fields.
@@ -820,6 +823,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
       versionId: authority.versionId || null,
       accountId: projectDetails?.account_id || null,
       documentType: PROJECT_REPORT_DOCUMENT_TYPE,
+      issueFingerprint: authority.publication?.engineering_fingerprint || null,
       title: PROJECT_REPORT_TITLE,
       resolveSource: () => ({
         versionId: authority.versionId || null,
@@ -842,13 +846,15 @@ function GenerateClientReport({ reportIntent, onStored }) {
   }, [publication.status, onStored]);
 
   // A failed export resolves the report to the canonical Failed state.
-  const authorityReadFailed = authority.readFailed || authority.bassRestoreFailed || !!savedReport.error;
+  const issueGeometryBlocked = !authority.geometryVerified && !authority.hydrating && !hydrating && savedReport.resolved &&
+    !!authority.publication && (reportIntent.exportPdf || reportIntent.autoStore || reportIntent.regenerateIntent || updateRequested);
+  const authorityReadFailed = issueGeometryBlocked || authority.readFailed || authority.bassRestoreFailed || !!savedReport.error;
   const readiness = authorityReadFailed
     ? {
         state: REPORT_STATE.FAILED,
         missing: [],
         nextAction: "Retry the saved engineering read, or return to the project.",
-        reason: savedReport.error || authority.readError || "Saved engineering results could not be read.",
+        reason: issueGeometryBlocked ? geometryMessage : savedReport.error || authority.readError || "Saved engineering results could not be read.",
         canExport: false,
       }
     : exportError
@@ -1023,7 +1029,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // Project Documents update: a current report also brings this version's Speaker
   // Design up to date when it is missing or made for another design fingerprint.
   useAutoStoreSpeakerDesign({
-    enabled: reportReady && !staleSavedReport && !!reportSnapshot.saved?.id && filenameIdentity.ready,
+    enabled: authority.geometryVerified && reportReady && !staleSavedReport && !!reportSnapshot.saved?.id && filenameIdentity.ready,
     projectId,
     versionId: authority.versionId || null,
     engineeringFingerprint: snapshotFingerprints.engineeringFingerprint || null,
