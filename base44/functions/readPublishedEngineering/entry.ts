@@ -1,3 +1,4 @@
+import { resolvesSelection } from '../../shared/publicationSelectionIdentity.js';
 import { restorePublicationBassGraphEvidence } from '../../shared/bassEvidencePublication.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -116,6 +117,7 @@ export default async function(req) {
           id: version.id,
           version_name: version.version_name || null,
           published_fingerprint: version.published_fingerprint || null,
+          revision: version.updated_date ?? null,
           published_at: version.published_at || null,
         },
         acknowledgement: acknowledgementFor(notPublished),
@@ -129,7 +131,7 @@ export default async function(req) {
     }
     const publication = findPublication(cacheRecord, fingerprint);
 
-    if (!publication) {
+    if (!publication || (!explicitFingerprint && !resolvesSelection(project,version,cacheRecord,publication))) {
       // Fingerprint is set on the version but no matching publication exists
       // in the cache — the publication is stale or the cache was cleared.
       return Response.json({
@@ -139,6 +141,7 @@ export default async function(req) {
           id: version.id,
           version_name: version.version_name || null,
           published_fingerprint: version.published_fingerprint || null,
+          revision: version.updated_date ?? null,
           published_at: version.published_at || null,
         },
         acknowledgement: acknowledgementFor(notPublished),
@@ -157,6 +160,10 @@ export default async function(req) {
       bassAuthorityAvailable: Object.keys(cacheRecord?.completed_by_fingerprint || {}).length > 0,
     });
 
+    if (!explicitFingerprint && !audit.durablyPublished) {
+      return Response.json({publication:null, status:'stale', acknowledgement:acknowledgementFor(audit),
+        version:{id:version.id,revision:version.updated_date,published_fingerprint:version.published_fingerprint}});
+    }
     return Response.json({
       publication: cleanPublicationForResponse(restorePublicationBassGraphEvidence(publication, cacheRecord)),
       status: 'published',
@@ -164,6 +171,7 @@ export default async function(req) {
         id: version.id,
         version_name: version.version_name || null,
         published_fingerprint: version.published_fingerprint || null,
+          revision: version.updated_date ?? null,
         published_at: version.published_at || null,
         published_engine_version: version.published_engine_version || null,
         published_rp22_version: version.published_rp22_version || null,
