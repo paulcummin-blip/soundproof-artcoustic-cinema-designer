@@ -79,7 +79,15 @@ function setup() {
       return copy(db[kind]);
     };
     return {
-      filter:async()=>[copy(db[kind])],
+      filter:async(query,sort,limit,skip,fields)=>{
+        if(skip!==undefined) {
+          assert.equal(skip,0);
+          assert.deepEqual(fields,['id','updated_date','current_fingerprint']);
+          if(db.fault==='last-read')throw serviceError();
+          return [Object.fromEntries(fields.map(k=>[k,db[kind][k]]))];
+        }
+        return [copy(db[kind])];
+      },
       get:async()=>{db.reads.push(kind);if(db.fault===kind+'-read')throw serviceError();return copy(db[kind]);},
       update:async(id,patch)=>{assert.equal(id,db[kind].id);return write(patch);},
       updateMany:async(query,op)=>{
@@ -265,3 +273,10 @@ for(const fault of ['cache-before','version-before','http-reply','permanent','re
     }
   });
 }
+
+test('a failed final projection never blames the original write or moves the pointer again', async()=>{
+  const f=setup();f.db.fault='last-read';
+  const r=await f.run();assert.equal(r.status,500);assert.equal(r.data.stage,'selected_evidence_read');
+  const check=await f.lookup();assert.equal(check.acknowledgement.durably_published,true);
+  assert.deepEqual(f.db.writes,['cache','version']);
+});

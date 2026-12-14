@@ -102,8 +102,13 @@ export async function selectVerifiedPublication({entities, project, version, cac
     },versionPatch,selected,'selection',recoveries);
   // Recheck after the pointer CAS. A background target update can legitimately
   // move the cache revision. In that case verify the actual entry again.
-  const [latest]=await entities.ProjectAnalysisCache.filter(
-    {project_id:projectId,version_id:versionId},'-updated_date',1,['id','updated_date','current_fingerprint']);
+  let latest;
+  try {
+    [latest]=await entities.ProjectAnalysisCache.filter(
+      {project_id:projectId,version_id:versionId},'-updated_date',1,0,['id','updated_date','current_fingerprint']);
+  } catch (cause) {
+    throw Object.assign(new Error('Unable to confirm selected evidence.'),{publicationStage:'selected_evidence_read',cause});
+  }
   if (latest?.id!==cache.id) throw conflict('cache_selection');
   if (latest.updated_date!==storedCache.updated_date || latest.current_fingerprint!==storedCache.current_fingerprint) {
     storedCache=await entities.ProjectAnalysisCache.get(cache.id);
