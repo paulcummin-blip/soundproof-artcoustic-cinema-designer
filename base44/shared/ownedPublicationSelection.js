@@ -100,6 +100,15 @@ export async function selectVerifiedPublication({entities, project, version, cac
       ...(controlled ? {controlled_save:true} : {}),
       ...(version.account_id ? {account_id:version.account_id} : {}),
     },versionPatch,selected,'selection',recoveries);
+  // Recheck after the pointer CAS. A background target update can legitimately
+  // move the cache revision. In that case verify the actual entry again.
+  const [latest]=await entities.ProjectAnalysisCache.filter(
+    {project_id:projectId,version_id:versionId},'-updated_date',1,['id','updated_date','current_fingerprint']);
+  if (latest?.id!==cache.id) throw conflict('cache_selection');
+  if (latest.updated_date!==storedCache.updated_date || latest.current_fingerprint!==storedCache.current_fingerprint) {
+    storedCache=await entities.ProjectAnalysisCache.get(cache.id);
+    if (!hasEvidence(storedCache)) throw conflict('changed_evidence');
+  }
   if (!selected(storedVersion) || (selected(version) && version.updated_date!==storedVersion.updated_date) ||
       !resolvesSelection(project,storedVersion,storedCache,findPublication(storedCache,key))) throw conflict('selection_unverified');
   return {storedCache,storedVersion,recoveries};

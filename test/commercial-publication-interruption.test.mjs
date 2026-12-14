@@ -5,8 +5,9 @@ import { buildFrozenReportProject, buildAtomicParameterIndex } from '../base44/s
 
 // Run the branch handler with in-memory entity and identity adapters only.
 // Contract, retention, compatibility, evidence and acknowledgement are real.
+async function handler(name){
 const {outputFiles} = await build({
-  entryPoints: ['base44/functions/publishEngineering/entry.ts'], bundle: true, write: false,
+  entryPoints: ['base44/functions/'+name+'/entry.ts'], bundle: true, write: false,
   platform:'node', format:'esm', logLevel:'silent', plugins:[{
     name:'local-adapters',
     setup(b) {
@@ -18,7 +19,11 @@ const {outputFiles} = await build({
     }
   }]
 });
-const {default:publish} = await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+const {default:operation} = await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+return operation;
+}
+const publish=await handler('publishEngineering'),read=await handler('readPublishedEngineering');
+import { deliverPublication } from '../src/components/engineering/deliverPublication.js';
 const copy = x => JSON.parse(JSON.stringify(x));
 function state() {
   return { name:'Contract fixture', versionName:'Original Design', roomDims:{widthM:3.88,lengthM:4.64,heightM:2.8},
@@ -59,6 +64,10 @@ function setup() {
       if(db.fault===kind+'-before')throw serviceError();
       Object.assign(db[kind],copy(patch),{updated_date:kind+db.writes.length});
       if(db.fault===kind+'-after')throw serviceError();
+      if(kind==='version' && db.fault==='cache-replaced') {
+        delete db.cache.engineering_publications[key];
+        db.cache.updated_date='new-cache';
+      }
       const recorded=db.cache.engineering_publications[key];
       if(kind==='cache'&&recorded){
         if(db.fault==='lost-key')delete db.cache.engineering_publications[key];
@@ -86,7 +95,12 @@ function setup() {
     const response=await publish({adapter:{auth:{me:async()=>({id:'actor'})},asServiceRole:{entities}},json:async()=>copy(body)});
     return {status:response.status,data:await response.json()};
   };
-  return {db,key,body,run};
+  const lookup=async(explicit=false)=>{
+    const response=await read({adapter:{auth:{me:async()=>({id:'actor'})},asServiceRole:{entities}},
+      json:async()=>({project_id:'project',version_id:'version',...(explicit?{engineering_fingerprint:key}:{})})});
+    return {readState:'success',...await response.json()};
+  };
+  return {db,key,body,run,lookup};
 }
 test('ordinary write is acknowledged only after evidence and version agree',async()=>{
   const {db,key,run}=setup();const r=await run();
@@ -172,3 +186,82 @@ test('a refreshed evidence row cannot bypass the exact version revision',async()
   const r=await run();assert.equal(r.status,409);assert.equal(db.version.published_fingerprint,'prior');
   assert.deepEqual(db.writes,['cache']);
 });
+
+test('a stale incoming revision is refused before any staging',async()=>{
+  const f=setup();f.body.expected_version_revision='older';
+  assert.equal((await f.run()).status,409);assert.deepEqual(f.db.writes,[]);
+});
+test('same-key repair and controlled owner cannot move past a refused cache write',async()=>{
+  for(const same of [true,false]){
+    const f=setup();f.db.version.controlled_save=!same;
+    if(same) f.db.version.published_fingerprint=f.key;
+    f.db.fault='cache-before';
+    assert.equal((await f.run()).status,500);
+    assert.deepEqual(f.db.writes,['cache']);assert.equal((await f.lookup()).publication,null);
+  }
+});
+test('a change in the gap between records cannot be acknowledged',async()=>{
+  const f=setup(); f.db.fault='cache-replaced';const r=await f.run();
+  assert.equal(r.status,409);assert.equal(r.data.acknowledgement.durably_published,false);
+  assert.equal((await f.lookup()).publication,null);
+});
+for (const delta of ['phase','seat','bass','wrong-project','missing','incomplete','timestamp']) {
+  test('withhold live evidence for reporting and status on '+delta,async()=>{
+    const {db,key,run,lookup}=setup();
+    assert.equal((await run()).status,200);
+    assert.equal((await lookup()).acknowledgement.durably_published,true);
+    const entry=db.cache.engineering_publications[key];
+    if(delta==='phase') db.version.design_state.subwooferInstances[0].phaseControlDeg=120;
+    if(delta==='seat') db.version.design_state.seating_positions[0].x+=0.9;
+    if(delta==='bass') db.cache.current_fingerprint='superseded';
+    if(delta==='wrong-project') entry.report_snapshot.report_project.project_id='someone-else';
+    if(delta==='missing') delete db.cache.engineering_publications[key];
+    if(delta==='incomplete') delete entry.engineering_summary.parameterAuthority.p14;
+    if(delta==='timestamp') db.version.published_at='other';
+    const result=await lookup();assert.equal(result.publication,null);
+    assert.equal(result.acknowledgement.durably_published,false);
+    if(delta==='phase') assert.equal((await lookup(true)).publication.engineering_fingerprint,key);
+  });
+}
+test('no version or cache rewrite on a repeated exact request',async()=>{
+  const f=setup();await f.run();const result=await f.run();
+  assert.equal(result.status,200);assert.deepEqual(f.db.writes,['cache','version']);
+});
+for(const fault of ['cache-before','version-before','http-reply','permanent','read-failed','cancelled','newer','rate-limit','shared','different-result']) {
+  test('delivery recovery budget and reconciliation: '+fault,async()=>{
+    const f=setup();let requests=0,reads=0,active=true;
+    f.body.expected_version_revision=f.db.version.updated_date;
+    const attempt=deliverPublication({
+      request:f.body,standalone:fault!=='shared',canContinue:()=>active,
+      readCurrent:async()=>{
+        reads++;
+        if(fault==='read-failed')return {readState:'failed'};
+        if(fault==='cancelled')active=false;
+        if(fault==='newer')f.db.version.updated_date='changed';
+        const result=await f.lookup();
+        if(fault==='different-result')result.publication.engineering_summary.seatPriorityFingerprint='other';
+        return result;
+      },
+      invoke:async(request)=>{
+        assert.equal(request,f.body);
+        requests++;
+        f.db.fault=requests===1 || fault==='permanent' ? (['version-before','cache-before'].includes(fault)?fault:'cache-before') : null;
+        if(['http-reply','different-result'].includes(fault))f.db.fault=null;
+        const r=await f.run();
+        if(r.status>=400 || fault==='http-reply'||fault==='different-result')throw Object.assign(new Error('interruption'),{
+          response:{status:fault==='rate-limit'?429:500,data:r.data}});
+        return r;
+      }
+    });
+    if(['cache-before','version-before','http-reply'].includes(fault)){
+      const r=await attempt;assert.equal(r.data.acknowledgement.durably_published,true);
+      assert.equal(r.recovery.firstStatus,500);assert.equal(reads,1);
+      assert.equal(requests,fault==='http-reply'?1:2);assert.equal(f.db.version.published_fingerprint,f.key);
+      assert.equal(f.db.writes.filter(x=>x==='cache').length,fault==='cache-before'?2:1);
+      assert.deepEqual(f.db.version.design_state.subwooferInstances,f.body.report_snapshot.report_project.subwooferInstances);
+    } else {
+      await assert.rejects(attempt);assert.equal(requests,fault==='permanent'?2:1);
+      assert.equal(reads,['shared','rate-limit'].includes(fault)?0:1);
+    }
+  });
+}
