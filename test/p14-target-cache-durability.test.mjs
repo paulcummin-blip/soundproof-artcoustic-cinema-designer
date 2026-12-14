@@ -500,3 +500,25 @@ test('superseded pre-apply bank does not write in front of the verified result',
   await flushTargetCachePersistence(PROJECT_ID,VERSION_ID);
   assert.ok(globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID).target_cache);
 });
+
+test('a recommendation arriving during the authority read joins once and cannot change a dispatched payload',async t=>{
+  const {base44}=await import('@/api/base44Client');
+  const entity=base44.entities.ProjectAnalysisCache;
+  const key=bassCacheKey(PROJECT_ID,VERSION_ID);
+  let joining,creates=0;
+  t.mock.method(entity,'filter',async()=>{
+    assert.equal(joinPendingRecommendation(key,'wrong',{run:'other'}),null);
+    joining=joinPendingRecommendation(key,'fp',{run:'joined'});
+    assert.ok(joining);
+    return [];
+  });
+  t.mock.method(entity,'create',async data=>{
+    creates++;
+    assert.equal(joinPendingRecommendation(key,'fp',{run:'late'}),null);
+    return {id:'row',...data};
+  });
+  const pending=queueBassAuthorityWrite(key,'in-read',null,seed());
+  assert.equal(await flushBassAuthorityWrite(PROJECT_ID,VERSION_ID),true);
+  assert.equal(await pending,true);assert.equal(await joining,true);
+  assert.equal(creates,1);
+});
