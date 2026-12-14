@@ -83,12 +83,11 @@ export function deriveNoChangeReceipt(plan, ids = {}) {
   };
 }
 
-// A completed search can have no overall plan yet independently verify a
-// gain, delay or phase change. This is strictly for the terminal evidence
-// display. It grants no permission to apply, save or publish.
-export function terminalElectronicChanges(plan, receipt, ids) {
-  if (plan?.recordKind !== "run_evidence" || !plan.terminalOutcome ||
-      !isVerifiedCompletion(plan, ids) || !plan.completion.electronicChangesApplied ||
+// A separate electronic change can be verified with or without a plan.
+// Show the exact settings from the independent receipt. Display only,
+// with no permission to apply, save or publish.
+export function verifiedElectronicChanges(plan, receipt, ids) {
+  if (!ids?.currentDesignFingerprint || !isVerifiedCompletion(plan, ids) || !plan.completion.electronicChangesApplied ||
       !plan.decisionApplied || plan.resultFingerprint !== ids.currentDesignFingerprint) return null;
   const d = plan.electronicApplyDecision;
   const run = plan.run.runId;

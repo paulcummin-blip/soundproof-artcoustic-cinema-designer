@@ -4,7 +4,7 @@ import {base44} from '@/api/base44Client';
 import {reserveBassPublication, withBassCacheWriteLock} from '@/components/room/bass/bassCacheWriteLock';
 import {readProjectAnalysisCacheRecord} from '@/components/state/projectReadCache';
 import {publishRecommendation} from '@/components/recommendationEngine/recommendationPersistence';
-import {stampCompletion, terminalElectronicChanges} from '@/components/room/bass/optimiserPlan/adiCompletion';
+import {stampCompletion, verifiedElectronicChanges} from '@/components/room/bass/optimiserPlan/adiCompletion';
 
 const tick = () => new Promise(r=>setImmediate(r));
 test('waiting bank and separate recommendation yield until the last publication exits, without blocking another version',async()=>{
@@ -63,8 +63,13 @@ test('a saved terminal gain receipt is shown only for the exact verified result'
   const plan=stampCompletion({projectId:'p',versionId:'v',recordKind:'run_evidence',terminalOutcome:'evaluation_incomplete',decisionApplied:true,
     run:{runId:'r'},designFingerprint:'fp',resultFingerprint:'fp',electronicApplyDecision:{verified:true,candidateId:'gain',runId:'r',receipt}},
     {outcome:'no_useful_improvement',electronicChangesApplied:true});
-  assert.deepEqual(terminalElectronicChanges(plan,receipt,ids),{gain:receipt.changes});
+  assert.deepEqual(verifiedElectronicChanges(plan,receipt,ids),{gain:receipt.changes});
+  const phase={...receipt,candidateId:'phase',changes:[3,4].map(n=>({label:'Sub '+n+' · Phase',from:'0°',to:'120°'}))};
+  const withPlan={...plan,recordKind:null,terminalOutcome:null,completion:{...plan.completion,outcome:'actionable_plan'},
+    electronicApplyDecision:{...plan.electronicApplyDecision,receipt:phase,candidateId:'phase'}};
+  assert.deepEqual(verifiedElectronicChanges(withPlan,phase,ids),{phase:phase.changes});
+  assert.equal(verifiedElectronicChanges(withPlan,receipt,ids),null);
   for(const invalid of [{status:'verifying'},{candidateId:'other'},{resultFingerprint:'old'},{runId:'old'},{operation:'restore'},{changes:[]},{projectId:'other'},{versionId:'other'}])
-    assert.equal(terminalElectronicChanges(plan,{...receipt,...invalid},ids),null);
-  assert.equal(terminalElectronicChanges(plan,receipt,{...ids,currentDesignFingerprint:'changed'}),null);
+    assert.equal(verifiedElectronicChanges(plan,{...receipt,...invalid},ids),null);
+  assert.equal(verifiedElectronicChanges(plan,receipt,{...ids,currentDesignFingerprint:'changed'}),null);
 });

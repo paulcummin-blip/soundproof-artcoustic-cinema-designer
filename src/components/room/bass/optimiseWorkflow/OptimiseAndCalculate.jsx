@@ -121,7 +121,7 @@ import {
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import { OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { waitForOptimiserPlanSave, readPublishedOptimiserPlan } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
-import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult, terminalElectronicChanges } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
+import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult, verifiedElectronicChanges } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
 import { hasCurrentUnassessedResponse } from "../bassAuthorityState";
@@ -1846,7 +1846,7 @@ export default function OptimiseAndCalculate({
         <AdiOptimiserResults
           previousAssessment={previousResultOnly(retainedResult, isError, isTimedOut)}
           planView={planView}
-          terminalChanges={terminalElectronicChanges(savedJointPlan, appState?.splConfig?.bassAdiReceipt, {
+          terminalChanges={verifiedElectronicChanges(savedJointPlan, appState?.splConfig?.bassAdiReceipt, {
             projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
           })}
           completionReceipt={deriveNoChangeReceipt(savedJointPlan, {

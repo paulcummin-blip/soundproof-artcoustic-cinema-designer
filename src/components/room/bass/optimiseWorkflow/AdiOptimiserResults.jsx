@@ -383,7 +383,7 @@ function describeAppliedLever(lever) {
   return null;
 }
 
-function buildSummary({ planView, dismissedCount, completionReceipt }) {
+function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows }) {
   // ── Derive the main summary from the current verified Apply/Undo state ──
   // The six categories remain visible as historical analysis, but their
   // original outcomes are not mistaken for currently outstanding
@@ -437,7 +437,13 @@ function buildSummary({ planView, dismissedCount, completionReceipt }) {
   }
 
   const parts = [];
-  if (applied.length > 0) {
+  if (appliedRows) {
+    parts.push("Electronic optimisation applied and verified.");
+    for (const { key, leverKey } of CATEGORIES) {
+      const idx = leverKey && appliedRows[key] ? identified.findIndex(l => l.key === leverKey) : -1;
+      if (idx >= 0) identified.splice(idx, 1);
+    }
+  } else if (applied.length > 0) {
     const descs = applied.slice(0, 2).map(describeAppliedLever).filter(Boolean);
     parts.push(`Electronic optimisation applied${descs.length ? `: ${descs.join("; ")}` : "."}`);
   } else {
@@ -445,7 +451,7 @@ function buildSummary({ planView, dismissedCount, completionReceipt }) {
   }
   if (identified.length > 0) {
     parts.push(`${identified.length} improvement${identified.length === 1 ? "" : "s"} available for review${dismissedCount > 0 ? ` (${dismissedCount} dismissed)` : ""}.`);
-  } else if (applied.length === 0 && !completionReceipt) {
+  } else if (!appliedRows && applied.length === 0 && !completionReceipt) {
     parts.push("No new recommendation is available.");
   }
   return parts.join(" ");
@@ -459,7 +465,7 @@ function CategoryRow({
   onApply, onUndo, onDismiss, onRestore, applyBusy, readOnly,
 }) {
   const dismissedFlag = useRecommendationDismissed(projectId, versionId, cat.leverKey, fingerprint);
-  const dismissed = cat.leverKey ? dismissedFlag : false;
+  const dismissed = !status.savedChanges && cat.leverKey ? dismissedFlag : false;
   const tone = TONE[status.tone] || TONE.analysed;
   const isApplied = status.key === "applied";
   const isIdentified = status.key === "identified";
@@ -472,7 +478,7 @@ function CategoryRow({
 
   // The recommended adjustment block (changes + predicted effect).
   const changes = Array.isArray(lever?.changes) ? lever.changes : [];
-  const effect = lever?.effect || null;
+  const effect = status.savedChanges ? null : lever?.effect || null;
   const baseline = planView?.baseline || null;
 
   // Verified effect lines: the ACTUAL post-recalc P19/P20 levels from the
@@ -698,11 +704,9 @@ export default function AdiOptimiserResults({
     },
     () => 0,
   );
-  const appliedRows = terminalChanges && !previousAssessment && !planView?.undoneVerified
+  const appliedRows = terminalChanges && !previousAssessment && !planView?.runSpent && !planView?.appliedVerified && !planView?.undoneVerified
     && !planView?.appliedPending && !planView?.appliedIncomplete ? terminalChanges : null;
-  const summary = appliedRows
-    ? "Electronic optimisation applied and verified."
-    : buildSummary({ planView, dismissedCount, completionReceipt });
+  const summary = buildSummary({ planView, dismissedCount, completionReceipt, appliedRows });
 
   // ── Verified-apply header ──
   // After a verified application, show "ADI optimisation complete" with the
@@ -855,7 +859,9 @@ export default function AdiOptimiserResults({
             : null;
           const status = appliedRows?.[cat.key] && !isRunning
             ? { key: "applied", label: "Applied and verified", tone: "applied", savedChanges: appliedRows[cat.key] }
-            : resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning });
+            : cat.key === "crossover" && appliedRows && !isRunning
+              ? { key: "analysed", label: "Settings unchanged", tone: "analysed" }
+              : resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning });
           const prevGroup = idx > 0 ? cats[idx - 1].group : null;
           const showGroupHeader = cat.group !== prevGroup;
           return (
