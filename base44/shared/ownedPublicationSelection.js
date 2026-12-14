@@ -31,7 +31,7 @@ async function commit(entity, scope, patch, matches, stage) {
   } catch (error) {
     writeError = error;
   }
-  if (count === 0) throw conflict(stage+'_revision');
+  if (count !== undefined && count !== 1) throw conflict(stage+'_revision');
   let row;
   try {
     row = await entity.get(scope.id);
@@ -51,6 +51,10 @@ export async function selectOwnedPublication({entities, project, version, cache,
   const sameScope = row => row?.project_id===projectId && (!row.account_id || row.account_id===project.account_id);
   if (!sameScope(version) || version.controlled_save===true || !sameScope(cache) ||
       cache.version_id!==versionId || !version.updated_date || !versionId || !projectId) throw conflict('scope');
+  // Keep an incomplete publication out of the history as well as off the version.
+  if (!auditEngineeringPublication(publication,{expectedFingerprint:key,project,
+    bassAuthorityAvailable:Object.keys(cache.completed_by_fingerprint || {}).length>0}).durablyPublished)
+    throw conflict('incoming_evidence');
   const prior=version.published_fingerprint;
   const protectPrior=!!findPublication(cache,prior);
   const hasEvidence = row => {
@@ -58,7 +62,10 @@ export async function selectOwnedPublication({entities, project, version, cache,
         (protectPrior && !findPublication(row,prior)) ||
         (row.current_fingerprint && row.current_fingerprint!==publication.provenance?.bass_fingerprint)) return false;
     const stored = findPublication(row,key);
-    return stored?.published_at===publication.published_at &&
+    return !!stored && stored.published_at===publication.published_at &&
+      stored.engine_version===publication.engine_version && stored.rp22_version===publication.rp22_version &&
+      stored.algorithm_version===publication.algorithm_version &&
+      JSON.stringify(stored.engineering_summary)===JSON.stringify(publication.engineering_summary) &&
       stored?.provenance?.bass_fingerprint===publication.provenance?.bass_fingerprint &&
       verifyCompatibilityReadback(publication,stored) &&
       auditEngineeringPublication(stored,{expectedFingerprint:key, project,
@@ -79,4 +86,3 @@ export async function selectOwnedPublication({entities, project, version, cache,
     Object.entries(versionPatch).every(([field,value])=>row[field]===value), 'selection');
   return {storedCache,storedVersion};
 }
-

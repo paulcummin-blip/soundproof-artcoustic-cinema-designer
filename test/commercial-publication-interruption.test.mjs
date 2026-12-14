@@ -62,6 +62,7 @@ function setup() {
       const recorded=db.cache.engineering_publications[key];
       if(kind==='cache'&&recorded){
         if(db.fault==='lost-key')delete db.cache.engineering_publications[key];
+        if(db.fault==='wrong-summary')recorded.engineering_summary.designRating.rating.level='L1';
         if(db.fault==='wrong-snapshot')recorded.report_snapshot.priceData={error:true};
         if(db.fault==='version-race')Object.assign(db.version,{updated_date:'v-other',published_fingerprint:'other'});
         if(db.fault==='bass-race')db.cache.current_fingerprint='other';
@@ -107,7 +108,7 @@ for (const fault of ['cache-after','version-after']) test('verify a lost reply e
   assert.deepEqual(db.writes,['cache','version']);assert.deepEqual(db.reads,['cache','version']);
   assert.equal(db.version.published_fingerprint,key);
 });
-for(const fault of ['lost-key','wrong-snapshot','bass-race','cache-read','cache-race-before']) test('refuse unverified selection: '+fault,async()=>{
+for(const fault of ['lost-key','wrong-summary','wrong-snapshot','bass-race','cache-read','cache-race-before']) test('refuse unverified selection: '+fault,async()=>{
   const {db,run}=setup();db.fault=fault;
   const {status,data}=await run();
   assert.equal(status,fault==='cache-read'?500:409);
@@ -150,3 +151,23 @@ test('do not move another account’s pointer',async()=>{
   assert.equal(r.status,409);assert.deepEqual(db.writes,[]);
 });
 
+test('the cold acknowledgement stays withheld on an unreadable version',async()=>{
+  const {db,key,run}=setup();db.fault='version-read';const {status,data}=await run();
+  assert.equal(status,500);assert.equal(data.stage,'selection_read');assert.equal(data.acknowledgement.durably_published,false);
+  assert.equal(db.version.published_fingerprint,key);assert.ok(db.cache.engineering_publications[key]);
+  assert.deepEqual(db.writes,['cache','version']);
+});
+test('the initial publication can select its first key',async()=>{
+  const {db,key,run}=setup();delete db.version.published_fingerprint;db.cache.engineering_publications={};
+  const r=await run();assert.equal(r.status,200);assert.equal(db.version.published_fingerprint,key);
+  assert.deepEqual(db.writes,['cache','version']);
+});
+test('unverified report presentation is never selected',async()=>{
+  const {db,body,run}=setup();delete body.engineering_summary.designRating;
+  const r=await run();assert.ok([409,422].includes(r.status));assert.deepEqual(db.writes,[]);
+});
+test('a refreshed evidence row cannot bypass the exact version revision',async()=>{
+  const {db,run}=setup();db.fault='version-race-before';
+  const r=await run();assert.equal(r.status,409);assert.equal(db.version.published_fingerprint,'prior');
+  assert.deepEqual(db.writes,['cache']);
+});
