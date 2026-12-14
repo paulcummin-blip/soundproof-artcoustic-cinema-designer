@@ -32,7 +32,7 @@ import { timeNowMs } from "@/components/utils/timeNow";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 import { applyLayoutChangeInheritance, isValidModel } from "@/components/room/placement/surroundModelInheritance";
 import { useSurroundModelInheritance } from "@/components/room/placement/useSurroundModelInheritance";
-import { getTargetOverheadIds, resolveInheritedOverheadModel } from "@/components/room/utils/dolbyHelpers";
+import { ensureAtmosOverheads, getTargetOverheadIds, resolveInheritedOverheadModel } from "@/components/room/utils/dolbyHelpers";
 import { getMlpSeat } from "@/components/utils/spl/centralSplEngine";
 import SurroundSplStrip from '@/components/speakers/SurroundSplStrip';
 import LCRPanel from './LCRPanel';
@@ -880,6 +880,9 @@ function SpeakerPlacementImpl(props) {
     place: placeInheritedSurrounds,
     canon: getCanonicalRole,
     overheadTargets: getTargetOverheadIds(String(effectivePreset || "").split(" ")[0].split("_")[0]),
+    placeOverheads: current => ensureAtmosOverheads({
+      placedSpeakers: current, dolbyPreset: effectivePreset, roomDimensions: dimsSafe, ...overheadInheritParams,
+    }),
     overheadModelFor: (role) => resolveInheritedOverheadModel(role, overheadInheritParams) || null,
   });
 

@@ -20,7 +20,7 @@ const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 export function useSurroundModelInheritance({
   allowedRoles, layout, enabled, intentRef, setSpeakers, speakers,
   config, fallbackModel, place, canon,
-  overheadTargets = [], overheadModelFor = () => null,
+  overheadTargets = [], placeOverheads, overheadModelFor = () => null,
 }) {
   const prevRef = useRef(null);
   const prevOverheadsRef = useRef(null);
@@ -55,6 +55,16 @@ export function useSurroundModelInheritance({
       setSpeakers((current) => {
         const result = applyLayoutChangeInheritance({ speakers: current, prevAllowed: prev, allowed: surroundNow, config: { value: { master: null } }, canon });
         return result.changed ? result.speakers : current;
+      });
+    }
+
+    // The project-load guard suppresses the page's default seeding pass.
+    // Only a deliberate change of the top layer should replace its roles.
+    if (placeOverheads && prevOverheads && !sameSet(prevOverheads, overheadsNow)) {
+      setSpeakers(current => {
+        const retained = new Map(current.filter(s => prevOverheads.has(s.role) && s.positionSource === 'user')
+          .map(s => [s.role, s]));
+        return placeOverheads(current).map(s => retained.get(s.role) ?? s);
       });
     }
 
