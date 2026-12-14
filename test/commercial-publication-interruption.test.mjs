@@ -54,7 +54,9 @@ function setup() {
   const db={
     version:{id:'version',project_id:'project',version_name:'Original Design',account_id:'owner',updated_date:'v0',design_state:{seating_positions:copy(body.report_snapshot.seatingPositions),subwooferInstances:copy(body.report_snapshot.report_project.subwooferInstances)},published_fingerprint:'prior'},
     cache:{id:'cache',project_id:'project',version_id:'version',account_id:'owner',updated_date:'c0',current_fingerprint:'bass:fixture',
-      engineering_publications:{prior:{engineering_fingerprint:'prior',published_at:'2026-01-01'}},completed_by_fingerprint:{}},
+      engineering_publications:{prior:{engineering_fingerprint:'prior',published_at:'2026-01-01'}},completed_by_fingerprint:{
+        'bass:fixture':{job:{resultFingerprint:'bass:fixture'},graphPayload:{postEqRspCurve:[{frequency:50,spl:95}],correctionCurve:[]}},
+      }},
     writes:[],reads:[],fault:null
   };
   const serviceError=()=>Object.assign(new Error('Injected failure'),{status:500});
@@ -279,4 +281,29 @@ test('a failed final projection never blames the original write or moves the poi
   const r=await f.run();assert.equal(r.status,500);assert.equal(r.data.stage,'selected_evidence_read');
   const check=await f.lookup();assert.equal(check.acknowledgement.durably_published,true);
   assert.deepEqual(f.db.writes,['cache','version']);
+});
+
+test('a complete summary alone cannot select engineering without a matching graph',async()=>{
+  const f=setup();
+  f.db.cache.completed_by_fingerprint={'other':{job:{resultFingerprint:'other'}}};
+  const r=await f.run();assert.equal(r.status,409);assert.equal(r.data.stage,'bass_evidence');
+  assert.deepEqual(f.db.writes,[]);assert.equal(f.db.version.published_fingerprint,'prior');
+});
+test('a retained graph survives contract eviction, but a malformed or mismatched one cannot be current',async()=>{
+  const f=setup();assert.equal((await f.run()).status,200);
+  const evidence=f.db.cache.engineering_publications[f.key].bass_evidence;
+  f.db.cache.completed_by_fingerprint={};
+  assert.equal((await f.lookup()).acknowledgement.durably_published,true);
+  evidence.authorityContract.job.resultFingerprint='foreign';
+  assert.equal((await f.lookup()).publication,null);
+  evidence.authorityContract.job.resultFingerprint='bass:fixture';
+  evidence.graphPayload.postEqRspCurve=[];
+  assert.equal((await f.lookup()).publication,null);
+});
+test('a legacy entry needs its own matching contract when no graph was frozen',async()=>{
+  const f=setup();await f.run();
+  delete f.db.cache.engineering_publications[f.key].bass_evidence;
+  assert.equal((await f.lookup()).acknowledgement.durably_published,true);
+  f.db.cache.completed_by_fingerprint['bass:fixture'].job.resultFingerprint='other';
+  assert.equal((await f.lookup()).publication,null);
 });

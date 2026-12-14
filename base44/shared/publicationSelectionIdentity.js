@@ -1,5 +1,6 @@
 // Live engineering must represent the selected saved version. Historical reports
 // request their frozen key explicitly and do not follow today's selection.
+import { hasRetainedBassEvidence, resolveBassEvidenceForPublication } from './bassEvidencePublication.js';
 import { auditPublicationContract } from './engineeringPublicationContract.js';
 
 const array = value => {
@@ -37,6 +38,21 @@ export function matchesSelectionInputs(project, version, publication) {
     (!d.spl_config?.crossover || same(d.spl_config.crossover,r.spl_config?.crossover));
 }
 
+// Completed contracts can be evicted after the verified graph has been
+// frozen. Legacy publications may instead rely on the same completed result.
+// A summary or the presence of some other completed contract is insufficient.
+export function hasSelectedBassEvidence(cache,publication) {
+  const bass=publication?.provenance?.bass_fingerprint;
+  if (!bass || (cache?.current_fingerprint && cache.current_fingerprint!==bass)) return false;
+  const retained=publication.bass_evidence;
+  if (retained) {
+    const job=retained.authorityContract?.job;
+    return hasRetainedBassEvidence(publication) && retained.jobResultFingerprint===bass &&
+      (!job || job.resultFingerprint===bass);
+  }
+  return resolveBassEvidenceForPublication(cache,bass)?.jobResultFingerprint===bass;
+}
+
 export function resolvesSelection(project,version,cache,publication) {
   const bass=publication?.provenance?.bass_fingerprint;
   if (!publication || !version.published_at || publication.published_at!==version.published_at ||
@@ -46,8 +62,7 @@ export function resolvesSelection(project,version,cache,publication) {
       (cache.current_fingerprint && cache.current_fingerprint!==bass)) return false;
   if (publication.publication_contract_version>=2) {
     if (!matchesSelectionInputs(project,version,publication) || !auditPublicationContract(publication).allowed) return false;
-    const retained=publication.bass_evidence;
-    if (retained && (retained.fingerprint!==bass || retained.jobResultFingerprint!==bass)) return false;
+    if (!hasSelectedBassEvidence(cache,publication)) return false;
   }
   return true;
 }

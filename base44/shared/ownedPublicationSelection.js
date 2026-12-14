@@ -1,6 +1,6 @@
 // Selection runs after owner authorisation or the existing shared admission.
 // Controlled saves retain their exact revision, account and editing fence.
-import { matchesSelectionInputs, resolvesSelection } from './publicationSelectionIdentity.js';
+import { hasSelectedBassEvidence, matchesSelectionInputs, resolvesSelection } from './publicationSelectionIdentity.js';
 import { findPublication, retainPublications, PUBLICATION_RETENTION_RECENT } from './publishedEngineeringRead.js';
 import { verifyCompatibilityReadback } from './engineeringPublicationCompatibility.js';
 import { auditEngineeringPublication } from './publicationGateAuthority.js';
@@ -60,6 +60,7 @@ export async function selectVerifiedPublication({entities, project, version, cac
   const sameScope = row => row?.project_id===projectId && (!row.account_id || row.account_id===project.account_id);
   if (!sameScope(version) || !sameScope(cache) ||
       cache.version_id!==versionId || !version.updated_date || !versionId || !projectId) throw conflict('scope');
+  if (!hasSelectedBassEvidence(cache,publication)) throw conflict('bass_evidence');
   if (!matchesSelectionInputs(project,version,publication)) throw conflict('saved_inputs');
   // Keep an incomplete publication out of the history as well as off the version.
   if (!auditEngineeringPublication(publication,{expectedFingerprint:key,project,
@@ -72,7 +73,7 @@ export async function selectVerifiedPublication({entities, project, version, cac
         (protectPrior && !findPublication(row,prior)) ||
         (row.current_fingerprint && row.current_fingerprint!==publication.provenance?.bass_fingerprint)) return false;
     const stored = findPublication(row,key);
-    return !!stored && stored.published_at===publication.published_at &&
+    return !!stored && hasSelectedBassEvidence(row,stored) && stored.published_at===publication.published_at &&
       stored.engine_version===publication.engine_version && stored.rp22_version===publication.rp22_version &&
       stored.algorithm_version===publication.algorithm_version &&
       JSON.stringify(stored.engineering_summary)===JSON.stringify(publication.engineering_summary) &&
