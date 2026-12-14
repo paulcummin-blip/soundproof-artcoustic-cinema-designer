@@ -150,6 +150,7 @@ export default function RoomDesignerControlsPanel({
   abfuserRecommendation,
 }) {
   const [speakersOpen, setSpeakersOpen] = useState(false);
+  const [bassOpen, setBassOpen] = useState(false);
   const [seatingOpen, setSeatingOpen] = useState(false);
 
   // ADI seating-priority guidance: "Review Primary seating" opens the existing
@@ -429,7 +430,8 @@ export default function RoomDesignerControlsPanel({
         <CollapsiblePanel
           title="Subwoofer Design"
           icon={<Waves className="w-5 h-5" />}
-          defaultOpen={false}
+          isOpen={bassOpen}
+          onToggle={() => setBassOpen(open => !open)}
           keepMounted>
           {isFrozen('bass') &&
             <div className="mb-3 text-xs px-3 py-2 rounded border border-amber-300 bg-amber-50 text-amber-800">
@@ -438,6 +440,7 @@ export default function RoomDesignerControlsPanel({
           }
           <Suspense fallback={<div>Loading...</div>}>
             <BassDesignAssistant
+              panelOpen={bassOpen}
               appState={appState}
               frontSubsCfg={frontSubsCfg}
               rearSubsCfg={rearSubsCfg}

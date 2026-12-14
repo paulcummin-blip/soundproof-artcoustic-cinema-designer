@@ -87,6 +87,7 @@ export function useSubwooferSync({ appState }) {
             Math.abs((s.z ?? 0) - (c.z ?? 0)) < 0.001 &&
             Math.abs((s.gainDb ?? 0) - (c.gainDb ?? 0)) < 0.001 &&
             Math.abs((s.delay ?? 0) - (c.delay ?? 0)) < 0.001 &&
+            Number(s.phaseControlDeg ?? s.phaseAdjust ?? 0) === Number(c.phaseControlDeg ?? c.phaseAdjust ?? 0) &&
             (s.polarity ?? 1) === (c.polarity ?? 1)
           );
         });
@@ -122,6 +123,8 @@ export function useSubwooferSync({ appState }) {
               console.log(`  FAIL: [${s.id}] gainDb differs (adapted=${s.gainDb}, current=${c.gainDb}, delta=${((s.gainDb ?? 0) - (c.gainDb ?? 0)).toFixed(6)})`);
             if (Math.abs((s.delay ?? 0) - (c.delay ?? 0)) >= 0.001)
               console.log(`  FAIL: [${s.id}] delay differs (adapted=${s.delay}, current=${c.delay}, delta=${((s.delay ?? 0) - (c.delay ?? 0)).toFixed(6)})`);
+            if (Number(s.phaseControlDeg ?? s.phaseAdjust ?? 0) !== Number(c.phaseControlDeg ?? c.phaseAdjust ?? 0))
+              console.log(`  FAIL: [${s.id}] phase differs`);
             if ((s.polarity ?? 1) !== (c.polarity ?? 1))
               console.log(`  FAIL: [${s.id}] polarity differs (adapted=${s.polarity}, current=${c.polarity})`);
             // orientation is NOT in same() but affects z — log for root-cause trace
@@ -147,6 +150,7 @@ export function useSubwooferSync({ appState }) {
                 Math.abs((s.z ?? 0) - (c.z ?? 0)) >= 0.001 ||
                 Math.abs((s.gainDb ?? 0) - (c.gainDb ?? 0)) >= 0.001 ||
                 Math.abs((s.delay ?? 0) - (c.delay ?? 0)) >= 0.001 ||
+                Number(s.phaseControlDeg ?? s.phaseAdjust ?? 0) !== Number(c.phaseControlDeg ?? c.phaseAdjust ?? 0) ||
                 (s.polarity ?? 1) !== (c.polarity ?? 1)
               );
             });

@@ -55,6 +55,7 @@ const BassResponse = React.lazy(() =>
 );
 
 export default function BassDesignAssistant({
+  panelOpen = true,
   appState,
   frontSubsCfg,
   rearSubsCfg,
@@ -449,7 +450,7 @@ export default function BassDesignAssistant({
                     RP22 result. Contains the RSP / All Seats / individual
                     response selector, and Graph Options for additional curves
                     and engineering overlays. */}
-                {shared?.authoritative ? (
+                {panelOpen && performanceOpen && (shared?.authoritative ? (
                   <BassResponse
                     frontSubsCfg={frontSubsCfg}
                     rearSubsCfg={rearSubsCfg}
@@ -462,7 +463,7 @@ export default function BassDesignAssistant({
                   />
                 ) : (
                   <BassGraphShellSkeleton />
-                )}
+                ))}
               </div>
             </Suspense>
 
