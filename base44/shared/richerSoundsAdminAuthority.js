@@ -276,16 +276,18 @@ function tradingNumberForAccount(links, isMaster) {
  * gathered. Bounds the total to maxRecords to protect memory and rate limits.
  */
 async function fetchAll(service, entityName, query, sort, maxRecords = 2000) {
+  // Positional form filter(query, sort, limit, skip): it returns a plain array
+  // and is understood by EVERY deployed SDK version. The earlier object form
+  // filter(query, {sort, limit}) is only understood by newer SDKs; under the
+  // older SDK still bundled by the access functions it sends a malformed sort
+  // and fails with HTTP 400, which surfaced as RS_APPROVAL_VERIFICATION_UNAVAILABLE.
+  const PAGE_SIZE = 500;
   const records = [];
-  let cursor = undefined;
   for (let page = 0; page < 20; page += 1) {
-    const options = { sort, limit: 500 };
-    if (cursor) options.cursor = cursor;
-    const result = await service.entities[entityName].filter(query, options);
+    const result = await service.entities[entityName].filter(query, sort, PAGE_SIZE, page * PAGE_SIZE);
     const items = Array.isArray(result?.items) ? result.items : (Array.isArray(result) ? result : []);
     records.push(...items);
-    if (!result?.has_more || records.length >= maxRecords) break;
-    cursor = result.next_cursor;
+    if (items.length < PAGE_SIZE || records.length >= maxRecords) break;
   }
   return records;
 }

@@ -136,14 +136,14 @@ function firstRow(r) { return (Array.isArray(r) ? r : r?.items || [])[0] || null
 async function findExistingGroup(serviceClient, groupKey) {
   const openResult = await serviceClient.asServiceRole.entities.SystemHealthIncident.filter(
     { notification_group_key: groupKey, incident_status: { $in: ['open', 'investigating'] } },
-    { sort: '-last_detected_at', limit: 1 },
+    '-last_detected_at', 1,
   );
   const openGroup = firstRow(openResult);
   if (openGroup) return { group: openGroup, isRecurrence: false };
 
   const resolvedResult = await serviceClient.asServiceRole.entities.SystemHealthIncident.filter(
     { notification_group_key: groupKey, incident_status: 'resolved' },
-    { sort: '-last_detected_at', limit: 1 },
+    '-last_detected_at', 1,
   );
   const resolvedGroup = firstRow(resolvedResult);
   if (resolvedGroup) return { group: resolvedGroup, isRecurrence: true };
@@ -301,7 +301,7 @@ async function recordIncidentOccurrence(serviceClient, details) {
       // the oldest is canonical; dismiss the new one and switch to canonical.
       const dupes = await serviceClient.asServiceRole.entities.SystemHealthIncident.filter(
         { notification_group_key: groupKey, incident_status: { $in: ['open', 'investigating'] } },
-        { sort: 'first_detected_at', limit: 10 },
+        'first_detected_at', 10,
       );
       const dupeList = Array.isArray(dupes) ? dupes : (dupes?.items || []);
       if (dupeList.length > 1) {
@@ -542,7 +542,7 @@ export async function recordIncidentRecovery(serviceClient, {
     const key = computeNotificationGroupKey({ failure_mechanism: mechanism, runtime_environment: env, account_id: account_id || 'internal' });
     const open = await serviceClient.asServiceRole.entities.SystemHealthIncident.filter(
       { notification_group_key: key, incident_status: { $in: ['open', 'investigating'] } },
-      { sort: '-last_detected_at', limit: 1 },
+      '-last_detected_at', 1,
     );
     const group = firstRow(open);
     if (!group) return { recorded: false, reason: 'no_open_incident' };
