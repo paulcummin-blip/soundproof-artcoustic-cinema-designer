@@ -49,6 +49,8 @@ test('mounted access provider keeps routine checks silent and failed checks bloc
     createAxiosClient: () => ({ get: async () => ({}) }),
     reportClientFailure: () => {},
     setExperienceContext: () => {},
+    beginAccessJourney: () => null, journeyRequestFields: () => ({}), journeyStage: () => {},
+    journeyActivationConsumed: () => {}, journeyServerHandled: () => {}, journeyFailed: () => {}, noteLoginRedirect: () => {},
   };
   const { AuthProvider, useAuth } = new Function(...Object.keys(deps),
     code + '\nreturn { AuthProvider, useAuth };')(...Object.values(deps));
