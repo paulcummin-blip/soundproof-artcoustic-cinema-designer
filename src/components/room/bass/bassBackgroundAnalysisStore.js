@@ -441,7 +441,7 @@ export class BassBackgroundAnalysisController {
         dispatchedAtMs: this.now(),
       };
       recordDiagStage(request.diagnosticToken, "worker-posted", { workerRequestId: workerRequest.requestId, collectDiagnostics: workerRequest.collectDiagnostics, origin: workerRequest.origin });
-      worker.postMessage(workerRequest);
+/*SPTR*/globalThis.__spTim?.("product-start",requestId);/*ENDSPTR*/      worker.postMessage(workerRequest);
       this.stage("Worker request posted", { jobId: requestId });
       this.armHeartbeatTimer(requestId);
       this.terminalTimer = this.setTimer(() => this.handleWorkerError(`Bass analysis watchdog expired at: ${this.state.progressStage || "unknown stage"}`, requestId, request.fingerprint), BASS_TERMINAL_WATCHDOG_MS);
@@ -478,7 +478,7 @@ export class BassBackgroundAnalysisController {
       return true;
     }
     if (message.type === "error") return this.handleWorkerError(message.error || "Unknown worker calculation error", message.requestId, message.fingerprint);
-    if (message.type !== "complete") return false;
+    if (message.type !== "complete") return false;/*SPTR*/globalThis.__spTim?.("product-end",message.requestId);/*ENDSPTR*/
     if (active.fingerprint !== this.state.currentCalibrationFingerprint) return this.handleIdentityMismatch(active, message, "currentCalibrationFingerprint");
     const pool = message[BASS_OPTIMISER_POOL_PROPERTY];
     // Terminal failure: the optimiser returned an explicit non-complete generation
@@ -536,7 +536,7 @@ export class BassBackgroundAnalysisController {
     // These stages run in one message callback. Keep every diagnostic, but
     // notify subscribers once with the coherent result, after the cache write.
     const event = stage => ({ stage, atMs: this.now(), jobId: active.requestId });
-    const terminalStages = [event("Main thread received result"), event("Fingerprint validated")];
+/*SPTR*/globalThis.__spTim?.("validated");/*ENDSPTR*/    const terminalStages = [event("Main thread received result"), event("Fingerprint validated")];
     this.cache.set(this._versionedCacheKey(active.fingerprint), result);
     terminalStages.push(event("Cache written"));
     this.terminateWorker();
@@ -550,7 +550,7 @@ export class BassBackgroundAnalysisController {
       lastHeartbeatAtMs: this.now(), lastHeartbeatAgeMs: 0, stalled: false,
       lifecycleTrace: [...this.state.lifecycleTrace, ...terminalStages, event("Job marked complete")],
     });
-    recordDiagStage(active.diagnosticToken, "background-result-published", { workerRequestId: active.requestId, resultFingerprint: active.fingerprint });
+/*SPTR*/globalThis.__spTim?.("notifyEnd");/*ENDSPTR*/    recordDiagStage(active.diagnosticToken, "background-result-published", { workerRequestId: active.requestId, resultFingerprint: active.fingerprint });
     return true;
   }
 

@@ -289,7 +289,7 @@ export function useEngineeringPublicationEffect({
       try {
         // A verified existing publication short-circuits every save-oriented
         // read. The regular reader and this check use the same authorised call.
-        const saved = await fetchDurablePublication(projectId, versionId, {
+        globalThis.__spTim?.("fetch",engineeringFingerprint);const saved = await fetchDurablePublication(projectId, versionId, {
           force: retrySequence > 0, joinPending: true,
         });
         if (cancelled) return;
@@ -380,7 +380,7 @@ export function useEngineeringPublicationEffect({
         // is 2s. Settle the existing version-scoped write first, then verify its
         // read-back identity. Never send a premature/conflicting publication.
         if (bassFingerprint) {
-          const written = await settleCompletedBassPersistence(projectId, versionId);
+          globalThis.__spTim?.("settle",engineeringFingerprint);const written = await settleCompletedBassPersistence(projectId, versionId);
           if (cancelled) {
             // The effect was superseded during the bass settle. Record a
             // terminal CANCELLED so the attempt is never stranded in QUEUED.
@@ -406,7 +406,7 @@ export function useEngineeringPublicationEffect({
           ]);
           let geometry;
           if (bassFingerprint) {
-            const [record, parallelGeometry] = await Promise.all([
+            globalThis.__spTim?.('preflight');const [record, parallelGeometry] = await Promise.all([
               readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true }),
               !sharedProject && !isSharedProject(projectId) ? readGeometry() : null,
             ]);
@@ -466,7 +466,7 @@ export function useEngineeringPublicationEffect({
             publisherRegistered: true,
           });
           publicationRequestSent = true;
-          const request = {
+          globalThis.__spTim?.("publish",engineeringFingerprint);const request = {
             expected_version_revision: storedVersion.updated_date,
             project_id: projectId,
             version_id: versionId,
@@ -503,7 +503,7 @@ export function useEngineeringPublicationEffect({
             ownerContext = getSharedReadContext();
           }
           return deliverPublication({
-            request, invoke: payload => base44.functions.invoke('publishEngineering', payload),
+            request, invoke: payload => {globalThis.__spTim?.('post',new TextEncoder().encode(JSON.stringify(payload)).length);return base44.functions.invoke('publishEngineering', payload)},
             canContinue: () => !cancelled,
             standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
             readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),
@@ -528,10 +528,10 @@ export function useEngineeringPublicationEffect({
         // read back by fingerprint. Only an acknowledged write counts as
         // published — a request that returned without one does not, and the
         // report gate will say so instead of reporting Current.
-        const body = response?.data || response || {};
+        globalThis.__spTim?.("response",engineeringFingerprint);const body = response?.data || response || {};
         if (response === null) return;
-        const acknowledgement = body.acknowledgement || null;
-        const recoveredWrites=body.recovered_writes || [];
+        globalThis.__spTim?.("stored",response?.status,body?.created,body?.recovered_writes?.length,response?.recovery?.action,body?.version?.published_fingerprint);const acknowledgement = body.acknowledgement || null;
+        globalThis.__spTim?.("checkReceipt",engineeringFingerprint);const recoveredWrites=body.recovered_writes || [];
         if (recoveredWrites.length) {
           reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
             projectId,versionId,http_status:recoveredWrites[0].status,
@@ -545,7 +545,7 @@ export function useEngineeringPublicationEffect({
             body.editing_settled!==false) {
           const readback = ownerContext && !response?.recovery && !recoveredWrites.length &&
             ownerPublicationReadback(body, { projectId, versionId, engineeringFingerprint, bassFingerprint, inputsFingerprint });
-          refreshEngineeringPublicationReaders(projectId, versionId, readback ? {context: ownerContext, result: readback} : null);
+          globalThis.__spTim?.("reused",!!readback, body?.spElapsed);refreshEngineeringPublicationReaders(projectId, versionId, readback ? {context: ownerContext, result: readback} : null);
           explicitRequestRef.current = false;
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
@@ -589,7 +589,7 @@ export function useEngineeringPublicationEffect({
           assessmentComplete: preflight.assessmentComplete,
           gates: preflight.gates,
         });
-        console.error('[publishEngineering] attempt stopped:', err?.message || err);
+        globalThis.__spTim?.('stopped',err?.response?.status,err?.response?.data?.stage,err?.response?.data?.error); console.error('[publishEngineering] attempt stopped:', err?.message || err);
       } finally {
         releasePublication();
       }
