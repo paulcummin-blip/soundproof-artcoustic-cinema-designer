@@ -14,7 +14,16 @@ const repaired = fixtures.map(row => {
  evidence.seating={...evidence.seating,...buildReportSeating({...pubs[row.version_id],screenPlaneM:version.screenPlaneM})};
  return {...row,payload:{reportEvidence:evidence}};
 });
-const entities=rows=>({ReportSnapshot:{filter:async query=>rows.filter(r=>r.version_id===query.version_id)}});
+// The unified reader asks for a Project Report. Preserve captured legacy
+// rows verbatim and migrate only the isolated evidence copy served by the mock.
+const entities=rows=>({ReportSnapshot:{filter:async query=>{
+ assert.equal(query.report_type,'project');
+ return rows.filter(r=>r.version_id===query.version_id && r.report_type==='technical').map(row=>{
+  const copy=structuredClone(row);
+  copy.report_type=copy.payload.reportEvidence.report_type=copy.payload.reportEvidence.identity.report_type='project';
+  return copy;
+ });
+}}});
 for(const row of fixtures) test(row.version_id+' '+row.report_type+' missing row is Incomplete with exact reason',()=>{
  const result=validateReportEvidence(row.payload.reportEvidence,row.report_type);
  assert.equal(result.reason,'seating.per_seat[0].row is missing');
