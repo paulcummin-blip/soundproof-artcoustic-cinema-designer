@@ -26,6 +26,7 @@ function captureIntegrationTransfers(payload, result) {
   }
 }
 
+const transferCache = new Map();
 self.onmessage = (event) => {
   const { generation, payload } = event.data || {};
   if (!Number.isFinite(generation)) {
@@ -34,7 +35,7 @@ self.onmessage = (event) => {
   }
 
   try {
-    const result = simulateAuthoritativeBassResponse(payload || {});
+    const result = simulateAuthoritativeBassResponse({ ...payload, transferCache });
     const integrationTransfers = captureIntegrationTransfers(payload, result);
     self.postMessage({
       type: "complete",

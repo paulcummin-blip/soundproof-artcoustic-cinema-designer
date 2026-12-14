@@ -101,6 +101,9 @@ export function captureCombinedIntegrationTransfers({
     physics,
     qStrategyOverride,
     capturePerSourcePerSeat: true,
+    // Only the LCR per-seat response is used here. The separate flat RSP
+    // evidence is still captured for every subwoofer in the main pass.
+    skipFlatRsp: true,
     sources: speakers.map((speaker) => ({
       id: speaker.id,
       modelKey: speaker.modelKey,

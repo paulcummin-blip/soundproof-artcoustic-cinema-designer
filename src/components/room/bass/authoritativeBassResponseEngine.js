@@ -57,7 +57,7 @@ const FLAT_SOURCE_CURVE = REW_SOURCE_CURVES.flat_rew_reference;
 const REFERENCE_SOURCE_DB = 94;
 const REFERENCE_SOURCE_AMPLITUDE = Math.pow(10, REFERENCE_SOURCE_DB / 20);
 
-export function simulateAuthoritativeBassResponse({ roomDims, seatingPositions, rspPosition, sources, physics, qStrategyOverride, capturePerSourcePerSeat }) {
+export function simulateAuthoritativeBassResponse({ roomDims, seatingPositions, rspPosition, sources, physics, qStrategyOverride, capturePerSourcePerSeat, transferCache, skipFlatRsp = false }) {
   recordRoomSimulationInvocation();
   if (!sources.length || !roomDims?.widthM || !roomDims?.lengthM || !roomDims?.heightM) {
     return { seatResponses: {}, metrics: null, audit: null, runtimeVectorCapture: { rows: [] }, perSourceRspComplexTransfers: [], perSourcePerSeatComplexTransfers: [] };
@@ -138,7 +138,7 @@ export function simulateAuthoritativeBassResponse({ roomDims, seatingPositions, 
   // response and the orange Product + room maximum.
   const flatTransferPhysics = buildNormalizedPhysicsOptions({ ...physics, qStrategy: qStrategyOverride });
   const perSourceRspComplexTransfers = [];
-  if (rspPosition && Number.isFinite(rspPosition.x) && Number.isFinite(rspPosition.y)) {
+  if (!skipFlatRsp && rspPosition && Number.isFinite(rspPosition.x) && Number.isFinite(rspPosition.y)) {
     const rspListenerZ = Number.isFinite(Number(rspPosition.z)) ? Number(rspPosition.z) : 1.2;
     sources.forEach((sub, sourceIndex) => {
       if (!Number.isFinite(sub?.x) || !Number.isFinite(sub?.y) || !Number.isFinite(sub?.z)) return;
@@ -239,6 +239,11 @@ export function simulateAuthoritativeBassResponse({ roomDims, seatingPositions, 
     }
   } else {
     // ── FALLBACK: per-source solver path (existing) ────────────────────────
+  // Only the owner worker supplies a cache. Keep raw complex pressure, never
+  // a combined response, a score or the result of an optimisation. The actual
+  // derated source curve is part of each key, including amplifier changes.
+  const canReuse = transferCache && !physics.runtimeVectorCapture;
+  const sourceKeys = [];
   listeners.forEach((seat) => {
     const seatId = seat.id || `${seat.x}-${seat.y}`;
     let freqsHz = null;
@@ -283,7 +288,16 @@ export function simulateAuthoritativeBassResponse({ roomDims, seatingPositions, 
         }
       }
       const useParityFieldSolver = false;
-      const result = useParityFieldSolver
+      // First RSP source supplies additional diagnostic series, so recompute it.
+      // Retain exact coordinates (including ear height), with no quantisation.
+      let pathKey;
+      if (canReuse && !(seatId === debugSeatId && sub === debugSub) &&
+          [seat.x, seat.y, seatZ, sub.x, sub.y, sub.z].every(Number.isFinite)) {
+        sourceKeys[sourceIndex] ??= JSON.stringify([roomDims, physics, qStrategyOverride, sub, sourceCurve]);
+        pathKey = JSON.stringify([sourceKeys[sourceIndex], seat.x, seat.y, seatZ]);
+      }
+      const reused = pathKey && transferCache.get(pathKey);
+      const result = reused || (useParityFieldSolver
         ? simulateBassResponseRewParityField(roomDims, { x: seat.x, y: seat.y, z: seatZ }, sub, sourceCurve, {
             surfaceAbsorption: physics.surfaceAbsorption, freqMinHz: 20, freqMaxHz: 200, axialQ: physics.axialQ,
           })
@@ -326,7 +340,12 @@ export function simulateAuthoritativeBassResponse({ roomDims, seatingPositions, 
             rewModalBandwidthScale: physics.rewModalBandwidthScale,
             runtimeVectorCapture: physics.runtimeVectorCapture,
             precomputedModes,
-          });
+          }));
+      if (pathKey && !reused && result.freqsHz?.length && result.freqsHz.length === result.complexPressure?.length) {
+        // Bound memory even for repeated speaker changes. No debug series retained.
+        if (transferCache.size >= 96) transferCache.delete(transferCache.keys().next().value);
+        transferCache.set(pathKey, { freqsHz: result.freqsHz, complexPressure: result.complexPressure });
+      }
       if (stepDebug === null && seatId === debugSeatId && sub === debugSub && result.stepDebug?.length > 0) {
         stepDebug = result.stepDebug;
         wholeCurveDebugRows = result.wholeCurveDebugRows;
