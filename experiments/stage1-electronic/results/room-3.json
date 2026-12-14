@@ -1,0 +1,263 @@
+{
+ "index": 3,
+ "name": "B · Two rows",
+ "seatCount": 6,
+ "quantities": {
+  "1": {
+   "neutral": {
+    "timeMs": 23299,
+    "recommendationStatus": "not_recommended",
+    "refined": 23,
+    "qualificationSummary": {
+     "evaluated": 21,
+     "qualified": 0,
+     "notQualified": 21,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_REAR_MID:0.5_1",
+     "sources": [
+      [
+       0.5,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 4.165600343979065,
+     "p19Level": 2,
+     "primary": 8.167483259189538,
+     "secondary": 9.799468908619673,
+     "electronic": null
+    },
+    "bytes": 179845
+   },
+   "optimised": {
+    "timeMs": 21668,
+    "recommendationStatus": "not_recommended",
+    "refined": 23,
+    "qualificationSummary": {
+     "evaluated": 21,
+     "qualified": 0,
+     "notQualified": 21,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_REAR_MID:0.5_1",
+     "sources": [
+      [
+       0.5,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 4.165600343979065,
+     "p19Level": 2,
+     "primary": 8.167483259189538,
+     "secondary": 9.799468908619673,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 181128
+   }
+  },
+  "2": {
+   "neutral": {
+    "timeMs": 38278,
+    "recommendationStatus": "not_recommended",
+    "refined": 18,
+    "qualificationSummary": {
+     "evaluated": 18,
+     "qualified": 0,
+     "notQualified": 18,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "REAR_QUARTER_PAIR:0.3_1|0.7_1",
+     "sources": [
+      [
+       0.3,
+       1
+      ],
+      [
+       0.7,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 3.679202329359768,
+     "p19Level": 3,
+     "primary": 8.171807917975158,
+     "secondary": 9.7425619489089,
+     "electronic": null
+    },
+    "bytes": 75836
+   },
+   "optimised": {
+    "timeMs": 28780,
+    "recommendationStatus": "not_recommended",
+    "refined": 18,
+    "qualificationSummary": {
+     "evaluated": 18,
+     "qualified": 0,
+     "notQualified": 18,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "REAR_QUARTER_PAIR:0.3_1|0.7_1",
+     "sources": [
+      [
+       0.3,
+       1
+      ],
+      [
+       0.7,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 3.679202329359768,
+     "p19Level": 3,
+     "primary": 8.171807917975158,
+     "secondary": 9.7425619489089,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 76278
+   }
+  },
+  "4": {
+   "neutral": {
+    "timeMs": 42893,
+    "recommendationStatus": "not_recommended",
+    "refined": 20,
+    "qualificationSummary": {
+     "evaluated": 16,
+     "qualified": 0,
+     "notQualified": 16,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_C:0.32_0|0.68_0|0.32_1|0.68_1",
+     "sources": [
+      [
+       0.32,
+       0
+      ],
+      [
+       0.68,
+       0
+      ],
+      [
+       0.32,
+       1
+      ],
+      [
+       0.68,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 2.4705919444307796,
+     "p19Level": 4,
+     "primary": 2.2179898494063224,
+     "secondary": 11.506988735471396,
+     "electronic": null
+    },
+    "bytes": 111662
+   },
+   "optimised": {
+    "timeMs": 43316,
+    "recommendationStatus": "not_recommended",
+    "refined": 20,
+    "qualificationSummary": {
+     "evaluated": 16,
+     "qualified": 0,
+     "notQualified": 16,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_C:0.32_0|0.68_0|0.32_1|0.68_1",
+     "sources": [
+      [
+       0.32,
+       0
+      ],
+      [
+       0.68,
+       0
+      ],
+      [
+       0.32,
+       1
+      ],
+      [
+       0.68,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 2.4705919444307796,
+     "p19Level": 4,
+     "primary": 2.2179898494063224,
+     "secondary": 11.506988735471396,
+     "electronic": {
+      "applied": false,
+      "reason": "no_eligible_setting",
+      "tuning": [
+       {
+        "sourceIndex": 0,
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 1,
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 2,
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 3,
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       }
+      ],
+      "symmetry": {
+       "tiedGroups": 2,
+       "mirroredSeatPairs": 2,
+       "neutralMirrorDb": 0
+      },
+      "neutral": null,
+      "searchMs": 52
+     }
+    },
+    "bytes": 150144
+   }
+  }
+ }
+}

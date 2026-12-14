@@ -3,9 +3,72 @@
  "name": "test 14/12",
  "seatCount": 7,
  "quantities": {
+  "1": {
+   "neutral": {
+    "timeMs": 13147,
+    "recommendationStatus": "not_recommended",
+    "refined": 23,
+    "qualificationSummary": {
+     "evaluated": 21,
+     "qualified": 0,
+     "notQualified": 21,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_REAR_MID:0.5_1",
+     "sources": [
+      [
+       0.5,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 10.274971753705401,
+     "p19Level": 0,
+     "primary": 16.818910134238976,
+     "secondary": 17.119765474022472,
+     "electronic": null
+    },
+    "bytes": 122851
+   },
+   "optimised": {
+    "timeMs": 12485,
+    "recommendationStatus": "not_recommended",
+    "refined": 23,
+    "qualificationSummary": {
+     "evaluated": 21,
+     "qualified": 0,
+     "notQualified": 21,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_REAR_MID:0.5_1",
+     "sources": [
+      [
+       0.5,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 10.274971753705401,
+     "p19Level": 0,
+     "primary": 16.818910134238976,
+     "secondary": 17.119765474022472,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 203036
+   }
+  },
   "2": {
    "neutral": {
-    "timeMs": 18676,
+    "timeMs": 25629,
     "recommendationStatus": "not_recommended",
     "refined": 26,
     "qualificationSummary": {
@@ -37,7 +100,7 @@
     "bytes": 44910
    },
    "optimised": {
-    "timeMs": 17597,
+    "timeMs": 22516,
     "recommendationStatus": "not_recommended",
     "refined": 23,
     "qualificationSummary": {
@@ -48,29 +111,153 @@
      "criteriaVersion": "adi03-provisional-1"
     },
     "recommended": {
-     "id": "TWO_ASYMMETRIC_BOUNDARY_CUSTOM:0.35_0|0.8_1",
+     "id": "TWO_SYMMETRIC_BOUNDARY_CUSTOM:0.3_0|0.7_1",
      "sources": [
       [
-       0.35,
+       0.3,
        0
       ],
       [
-       0.8,
+       0.7,
        1
       ]
      ],
      "status": "does_not_qualify",
-     "p19": 2.0900062700512763,
-     "p19Level": 4,
-     "primary": 7.503048646572267,
-     "secondary": 11.47434409473334,
+     "p19": 3.025930202462675,
+     "p19Level": 3,
+     "primary": 10.591302294438293,
+     "secondary": 11.585859638854686,
      "electronic": {
       "applied": true,
       "reason": "demonstrated_gain",
       "tuning": [
        {
         "sourceIndex": 0,
-        "delayMs": 19,
+        "delayMs": 0,
+        "gainDb": -4.5,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 1,
+        "delayMs": 12.5,
+        "gainDb": 0,
+        "polarity": -1,
+        "phaseControlDeg": 0
+       }
+      ],
+      "improvementDb": {
+       "main": 5.821,
+       "primary": 5.821,
+       "secondary": 3.505
+      },
+      "retention": {
+       "bandDb": -0.79,
+       "lowBandDb": 1.45,
+       "limitDb": 3
+      },
+      "symmetry": {
+       "tiedGroups": 0,
+       "mirroredSeatPairs": 3,
+       "neutralMirrorDb": 19.913,
+       "optimisedMirrorDb": 15.195
+      },
+      "neutral": {
+       "status": "does_not_qualify",
+       "p19": 1.8051463651823383,
+       "primary": 16.411891513800654,
+       "secondary": 15.091018092040343
+      },
+      "searchMs": 112
+     }
+    },
+    "bytes": 222713
+   }
+  },
+  "4": {
+   "neutral": {
+    "timeMs": 24618,
+    "recommendationStatus": "not_recommended",
+    "refined": 18,
+    "qualificationSummary": {
+     "evaluated": 14,
+     "qualified": 0,
+     "notQualified": 14,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_E:0_0|1_0|0_1|1_1",
+     "sources": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 5.070941463321631,
+     "p19Level": 1,
+     "primary": 11.255297106286392,
+     "secondary": 16.160420234974893,
+     "electronic": null
+    },
+    "bytes": 86033
+   },
+   "optimised": {
+    "timeMs": 25150,
+    "recommendationStatus": "not_recommended",
+    "refined": 18,
+    "qualificationSummary": {
+     "evaluated": 14,
+     "qualified": 0,
+     "notQualified": 14,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_E:0_0|1_0|0_1|1_1",
+     "sources": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 2.3025793697532464,
+     "p19Level": 4,
+     "primary": 6.085085137528864,
+     "secondary": 9.100847188185426,
+     "electronic": {
+      "applied": true,
+      "reason": "demonstrated_gain",
+      "tuning": [
+       {
+        "sourceIndex": 0,
+        "delayMs": 0,
         "gainDb": 0,
         "polarity": 1,
         "phaseControlDeg": 0
@@ -78,37 +265,51 @@
        {
         "sourceIndex": 1,
         "delayMs": 0,
-        "gainDb": -2.5,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 2,
+        "delayMs": 18.25,
+        "gainDb": -1.5,
+        "polarity": -1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 3,
+        "delayMs": 18.25,
+        "gainDb": -1.5,
         "polarity": -1,
         "phaseControlDeg": 0
        }
       ],
       "improvementDb": {
-       "main": 8.18,
-       "primary": 8.18,
-       "secondary": 2.591
+       "main": 5.17,
+       "primary": 5.17,
+       "secondary": 7.06
       },
       "retention": {
-       "bandDb": -2.39,
-       "lowBandDb": 0.37,
+       "bandDb": -1.84,
+       "lowBandDb": 0.17,
        "limitDb": 3
       },
       "symmetry": {
-       "tiedGroups": 0,
+       "tiedGroups": 2,
        "mirroredSeatPairs": 3,
-       "neutralMirrorDb": 34.34,
-       "optimisedMirrorDb": 24.086
+       "neutralMirrorDb": 0,
+       "optimisedMirrorDb": 0
       },
       "neutral": {
        "status": "does_not_qualify",
-       "p19": 2.0783554772092145,
-       "primary": 15.682563949100157,
-       "secondary": 14.065729019366941
+       "p19": 5.070941463321631,
+       "primary": 11.255297106286392,
+       "secondary": 16.160420234974893
       },
-      "searchMs": 70
+      "searchMs": 60
      }
     },
-    "bytes": 244357
+    "bytes": 213333
    }
   }
  }

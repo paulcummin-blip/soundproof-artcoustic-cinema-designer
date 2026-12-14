@@ -1,0 +1,178 @@
+{
+ "index": 4,
+ "name": "C · Three rows",
+ "seatCount": 9,
+ "quantities": {
+  "1": {
+   "neutral": {
+    "timeMs": 62552,
+    "recommendationStatus": "not_recommended",
+    "refined": 26,
+    "qualificationSummary": {
+     "evaluated": 22,
+     "qualified": 0,
+     "notQualified": 22,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_BOUNDARY_CUSTOM:0.625_1",
+     "sources": [
+      [
+       0.625,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 12.827089005618632,
+     "p19Level": 0,
+     "primary": 15.162285086457686,
+     "secondary": 13.873230890371559,
+     "electronic": null
+    },
+    "bytes": 101398
+   },
+   "optimised": {
+    "timeMs": 43011,
+    "recommendationStatus": "not_recommended",
+    "refined": 26,
+    "qualificationSummary": {
+     "evaluated": 22,
+     "qualified": 0,
+     "notQualified": 22,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_BOUNDARY_CUSTOM:0.625_1",
+     "sources": [
+      [
+       0.625,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 12.827089005618632,
+     "p19Level": 0,
+     "primary": 15.162285086457686,
+     "secondary": 13.873230890371559,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 150431
+   }
+  },
+  "2": {
+   "neutral": {
+    "timeMs": 65131,
+    "recommendationStatus": "not_recommended",
+    "refined": 23,
+    "qualificationSummary": {
+     "evaluated": 17,
+     "qualified": 0,
+     "notQualified": 17,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_F:0.45_0|0.45_1",
+     "sources": [
+      [
+       0.45,
+       0
+      ],
+      [
+       0.45,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 3.7615230266424646,
+     "p19Level": 3,
+     "primary": 6.763345662718265,
+     "secondary": 15.478538164820833,
+     "electronic": null
+    },
+    "bytes": 150536
+   },
+   "optimised": {
+    "timeMs": 68987,
+    "recommendationStatus": "not_recommended",
+    "refined": 26,
+    "qualificationSummary": {
+     "evaluated": 20,
+     "qualified": 0,
+     "notQualified": 20,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "TWO_ASYMMETRIC_BOUNDARY_CUSTOM:0.425_0|0.5_1",
+     "sources": [
+      [
+       0.425,
+       0
+      ],
+      [
+       0.5,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 3.649180366410036,
+     "p19Level": 3,
+     "primary": 4.563429698056055,
+     "secondary": 7.166447519224235,
+     "electronic": {
+      "applied": true,
+      "reason": "demonstrated_gain",
+      "tuning": [
+       {
+        "sourceIndex": 0,
+        "delayMs": 0,
+        "gainDb": -1.5,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 1,
+        "delayMs": 7.65,
+        "gainDb": 0,
+        "polarity": -1,
+        "phaseControlDeg": 0
+       }
+      ],
+      "improvementDb": {
+       "main": 5.625,
+       "primary": 5.625,
+       "secondary": 8.43
+      },
+      "retention": {
+       "bandDb": -1.34,
+       "lowBandDb": -2.47,
+       "limitDb": 3
+      },
+      "symmetry": {
+       "tiedGroups": 0,
+       "mirroredSeatPairs": 3,
+       "neutralMirrorDb": 13.331,
+       "optimisedMirrorDb": 11.479
+      },
+      "neutral": {
+       "status": "does_not_qualify",
+       "p19": 3.466441886365544,
+       "primary": 10.188068510212105,
+       "secondary": 15.596250048534984
+      },
+      "searchMs": 71
+     }
+    },
+    "bytes": 352698
+   }
+  }
+ }
+}

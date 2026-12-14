@@ -103,6 +103,8 @@ export function buildSearchSpace({ perSource, groups, listeners }) {
 }
 
 const WEIGHT = { rsp: 1, primary: 1, secondary: 0.5 };
+// Cost units are dB of deviation. These are tie-breakers toward simple, credible settings.
+const SIMPLICITY = Object.freeze({ perMs: 0.03, perDb: 0.05, perDeg: 0.004, polarity: 0.1 });
 
 /** Makes the evaluator: group settings in, comparable metrics out. */
 export function makeEvaluator(space) {
@@ -182,7 +184,11 @@ export function makeScorer(space, neutralSettings) {
     for (const loss of [r.bandDb, r.lowBandDb]) if (loss < -limit) penalty += 5 + 10 * (-limit - loss);
     const excess = m.primaryWorst - (reference.primaryWorst + ELECTRONIC_LIMITS.primaryToleranceDb);
     if (excess > 0) penalty += 2 * excess;
-    return { settings, cost: m.cost, score: m.cost + penalty, retention: r, primaryWorst: m.primaryWorst };
+    // A small preference for the simplest setting that achieves the response: large delays,
+    // large level offsets and phase rotation are only worth their cost when they earn it.
+    const effort = settings.reduce((a, p) => a + SIMPLICITY.perMs * p.delayMs + SIMPLICITY.perDb * Math.abs(p.gainDb)
+      + SIMPLICITY.perDeg * p.phaseControlDeg + (p.polarity < 0 ? SIMPLICITY.polarity : 0), 0);
+    return { settings, cost: m.cost, score: m.cost + penalty + effort, retention: r, primaryWorst: m.primaryWorst };
   };
   return { score, reference };
 }

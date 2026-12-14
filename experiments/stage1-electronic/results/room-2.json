@@ -1,0 +1,279 @@
+{
+ "index": 2,
+ "name": "A · Primary only",
+ "seatCount": 3,
+ "quantities": {
+  "1": {
+   "neutral": {
+    "timeMs": 7043,
+    "recommendationStatus": "not_recommended",
+    "refined": 24,
+    "qualificationSummary": {
+     "evaluated": 20,
+     "qualified": 0,
+     "notQualified": 20,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_FRONT_QUARTER:0.325_0",
+     "sources": [
+      [
+       0.325,
+       0
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 6.541539507905867,
+     "p19Level": 0,
+     "primary": 6.197398000641584,
+     "secondary": null,
+     "electronic": null
+    },
+    "bytes": 88101
+   },
+   "optimised": {
+    "timeMs": 6121,
+    "recommendationStatus": "not_recommended",
+    "refined": 24,
+    "qualificationSummary": {
+     "evaluated": 20,
+     "qualified": 0,
+     "notQualified": 20,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_FRONT_QUARTER:0.325_0",
+     "sources": [
+      [
+       0.325,
+       0
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 6.541539507905867,
+     "p19Level": 0,
+     "primary": 6.197398000641584,
+     "secondary": null,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 89486
+   }
+  },
+  "2": {
+   "neutral": {
+    "timeMs": 9952,
+    "recommendationStatus": "recommended",
+    "refined": 15,
+    "qualificationSummary": {
+     "evaluated": 15,
+     "qualified": 7,
+     "notQualified": 8,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "C_FRONT_PAIR:0.27_0|0.73_0",
+     "sources": [
+      [
+       0.27,
+       0
+      ],
+      [
+       0.73,
+       0
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 5.618331446398827,
+     "p19Level": 1,
+     "primary": 1.219045211438754,
+     "secondary": null,
+     "electronic": null
+    },
+    "bytes": 47436
+   },
+   "optimised": {
+    "timeMs": 9906,
+    "recommendationStatus": "recommended",
+    "refined": 15,
+    "qualificationSummary": {
+     "evaluated": 15,
+     "qualified": 7,
+     "notQualified": 8,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "C_FRONT_PAIR:0.23_0|0.77_0",
+     "sources": [
+      [
+       0.23,
+       0
+      ],
+      [
+       0.77,
+       0
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 5.540015998413807,
+     "p19Level": 1,
+     "primary": 1.2826208968564003,
+     "secondary": null,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 47671
+   }
+  },
+  "4": {
+   "neutral": {
+    "timeMs": 14217,
+    "recommendationStatus": "recommended",
+    "refined": 16,
+    "qualificationSummary": {
+     "evaluated": 14,
+     "qualified": 3,
+     "notQualified": 11,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_C:0.29_0|0.71_0|0.29_1|0.71_1",
+     "sources": [
+      [
+       0.29,
+       0
+      ],
+      [
+       0.71,
+       0
+      ],
+      [
+       0.29,
+       1
+      ],
+      [
+       0.71,
+       1
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 5.8239589502134805,
+     "p19Level": 1,
+     "primary": 1.9842106356647236,
+     "secondary": null,
+     "electronic": null
+    },
+    "bytes": 113407
+   },
+   "optimised": {
+    "timeMs": 15192,
+    "recommendationStatus": "recommended",
+    "refined": 16,
+    "qualificationSummary": {
+     "evaluated": 14,
+     "qualified": 13,
+     "notQualified": 1,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_C:0.27_0|0.73_0|0.27_1|0.73_1",
+     "sources": [
+      [
+       0.27,
+       0
+      ],
+      [
+       0.73,
+       0
+      ],
+      [
+       0.27,
+       1
+      ],
+      [
+       0.73,
+       1
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 3.2280218065489805,
+     "p19Level": 3,
+     "primary": 0.9070451476947596,
+     "secondary": null,
+     "electronic": {
+      "applied": true,
+      "reason": "demonstrated_gain",
+      "tuning": [
+       {
+        "sourceIndex": 0,
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 1,
+        "delayMs": 0,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 2,
+        "delayMs": 4.9,
+        "gainDb": -1.5,
+        "polarity": -1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 3,
+        "delayMs": 4.9,
+        "gainDb": -1.5,
+        "polarity": -1,
+        "phaseControlDeg": 0
+       }
+      ],
+      "improvementDb": {
+       "main": 3.043,
+       "primary": 1.132,
+       "secondary": 0
+      },
+      "retention": {
+       "bandDb": -2.98,
+       "lowBandDb": -2.86,
+       "limitDb": 3
+      },
+      "symmetry": {
+       "tiedGroups": 2,
+       "mirroredSeatPairs": 1,
+       "neutralMirrorDb": 0,
+       "optimisedMirrorDb": 0
+      },
+      "neutral": {
+       "status": "does_not_qualify",
+       "p19": 6.2708400213560225,
+       "primary": 2.038882376939071,
+       "secondary": null
+      },
+      "searchMs": 74
+     }
+    },
+    "bytes": 177448
+   }
+  }
+ }
+}

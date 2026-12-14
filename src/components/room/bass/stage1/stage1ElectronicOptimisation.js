@@ -35,6 +35,13 @@ const MIRROR_NO_WORSE_DB = 0.05;
 
 const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
 
+// Retained neutral curves are kept to 0.01 dB: a display record, not engineering input.
+const compactEvidence = (e) => !e ? null : {
+  ...e,
+  rspCurve: e.rspCurve.map((p) => ({ frequency: p.frequency, spl: round(p.spl, 2) })),
+  seatCurves: e.seatCurves.map((c) => ({ ...c, responseData: c.responseData.map((p) => ({ frequency: p.frequency, spl: round(p.spl, 2) })) })),
+};
+
 function sumCurves(perSource, listeners, tuning) {
   const out = {};
   listeners.forEach((l) => {
@@ -209,8 +216,10 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
       symmetry: { ...common.symmetry, optimisedMirrorDb: round(chosen.mirror.worstDb, 3) },
       // The neutral prediction, kept for Graph Options and Engineering Mode.
       neutral: {
-        qualification: neutral,
-        responseEvidence: evaluated.responseEvidence,
+        // The neutral curves live in responseEvidence; the band curves of the
+        // qualification are not repeated.
+        qualification: { ...neutral, curves: null },
+        responseEvidence: compactEvidence(evaluated.responseEvidence),
         screening: evaluated.screening,
         score: neutralScore,
       },

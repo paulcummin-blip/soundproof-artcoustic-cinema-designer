@@ -1,0 +1,279 @@
+{
+ "index": 1,
+ "name": "Dixon Cinema Room",
+ "seatCount": 5,
+ "quantities": {
+  "1": {
+   "neutral": {
+    "timeMs": 18173,
+    "recommendationStatus": "not_recommended",
+    "refined": 25,
+    "qualificationSummary": {
+     "evaluated": 21,
+     "qualified": 0,
+     "notQualified": 21,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_BOUNDARY_CUSTOM:0.425_1",
+     "sources": [
+      [
+       0.425,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 4.5299868943131685,
+     "p19Level": 2,
+     "primary": 3.8574657034966577,
+     "secondary": 11.087914292125632,
+     "electronic": null
+    },
+    "bytes": 156353
+   },
+   "optimised": {
+    "timeMs": 16513,
+    "recommendationStatus": "not_recommended",
+    "refined": 25,
+    "qualificationSummary": {
+     "evaluated": 21,
+     "qualified": 0,
+     "notQualified": 21,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "ONE_BOUNDARY_CUSTOM:0.425_1",
+     "sources": [
+      [
+       0.425,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 4.5299868943131685,
+     "p19Level": 2,
+     "primary": 3.8574657034966577,
+     "secondary": 11.087914292125632,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 157430
+   }
+  },
+  "2": {
+   "neutral": {
+    "timeMs": 24942,
+    "recommendationStatus": "recommended",
+    "refined": 15,
+    "qualificationSummary": {
+     "evaluated": 15,
+     "qualified": 8,
+     "notQualified": 7,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "C_FRONT_PAIR:0.25_0|0.75_0",
+     "sources": [
+      [
+       0.25,
+       0
+      ],
+      [
+       0.75,
+       0
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 4.0272154312363,
+     "p19Level": 2,
+     "primary": 4.187264506134568,
+     "secondary": 0.6029367873775442,
+     "electronic": null
+    },
+    "bytes": 95233
+   },
+   "optimised": {
+    "timeMs": 21066,
+    "recommendationStatus": "recommended",
+    "refined": 15,
+    "qualificationSummary": {
+     "evaluated": 15,
+     "qualified": 8,
+     "notQualified": 7,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "C_FRONT_PAIR:0.26_0|0.74_0",
+     "sources": [
+      [
+       0.26,
+       0
+      ],
+      [
+       0.74,
+       0
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 4.102396043438745,
+     "p19Level": 2,
+     "primary": 4.099085892654784,
+     "secondary": 1.1303291282022343,
+     "electronic": {
+      "applied": false,
+      "reason": "single_electronic_group",
+      "neutral": null,
+      "searchMs": 0
+     }
+    },
+    "bytes": 96125
+   }
+  },
+  "4": {
+   "neutral": {
+    "timeMs": 27796,
+    "recommendationStatus": "recommended",
+    "refined": 17,
+    "qualificationSummary": {
+     "evaluated": 16,
+     "qualified": 2,
+     "notQualified": 14,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "FOUR_SINGLE_WALL_ROW:0.15_0|0.85_0|0.35_0|0.65_0",
+     "sources": [
+      [
+       0.15,
+       0
+      ],
+      [
+       0.85,
+       0
+      ],
+      [
+       0.35,
+       0
+      ],
+      [
+       0.65,
+       0
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 4.027881092135772,
+     "p19Level": 2,
+     "primary": 0.7950420087804559,
+     "secondary": 0.5325337231979717,
+     "electronic": null
+    },
+    "bytes": 129435
+   },
+   "optimised": {
+    "timeMs": 31380,
+    "recommendationStatus": "recommended",
+    "refined": 20,
+    "qualificationSummary": {
+     "evaluated": 19,
+     "qualified": 8,
+     "notQualified": 11,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "RP22_C:0.17_0|0.83_0|0.17_1|0.83_1",
+     "sources": [
+      [
+       0.17,
+       0
+      ],
+      [
+       0.83,
+       0
+      ],
+      [
+       0.17,
+       1
+      ],
+      [
+       0.83,
+       1
+      ]
+     ],
+     "status": "qualifies",
+     "p19": 1.834324536531085,
+     "p19Level": 4,
+     "primary": 2.1142504338173183,
+     "secondary": 5.564226940626085,
+     "electronic": {
+      "applied": true,
+      "reason": "demonstrated_gain",
+      "tuning": [
+       {
+        "sourceIndex": 0,
+        "delayMs": 3.6,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 1,
+        "delayMs": 3.6,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 2,
+        "delayMs": 0,
+        "gainDb": -2,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 3,
+        "delayMs": 0,
+        "gainDb": -2,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       }
+      ],
+      "improvementDb": {
+       "main": 1.736,
+       "primary": 1.736,
+       "secondary": 6.864
+      },
+      "retention": {
+       "bandDb": -2.92,
+       "lowBandDb": -2.05,
+       "limitDb": 3
+      },
+      "symmetry": {
+       "tiedGroups": 2,
+       "mirroredSeatPairs": 2,
+       "neutralMirrorDb": 0,
+       "optimisedMirrorDb": 0
+      },
+      "neutral": {
+       "status": "does_not_qualify",
+       "p19": 2.8664801662899606,
+       "primary": 3.8502873751796045,
+       "secondary": 12.428195626790583
+      },
+      "searchMs": 50
+     }
+    },
+    "bytes": 306765
+   }
+  }
+ }
+}
