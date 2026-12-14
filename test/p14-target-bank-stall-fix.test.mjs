@@ -27,6 +27,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
+import { P18_SELECTED_TARGET_SCHEMA_VERSION } from "@/components/room/bass/p18SelectedTargetExplanation";
 import { P14TargetBackgroundScheduler } from "@/components/room/bass/p14TargetBackgroundScheduler";
 import { cancelP14SweepOnDesignChange, shouldCancelP14Sweep } from "@/components/room/bass/p14SweepCancelAuthority";
 import {
@@ -124,7 +125,7 @@ function makeAuthoritativeContract({ targetKey = "minimum-L2", fingerprint = "fp
     },
     productAnalysis: {
       parameters: {
-        p18: { status: "complete", value: 30, p18SelectedTargetSchemaVersion: 1 },
+        p18: { status: "complete", value: 30, p18SelectedTargetSchemaVersion: P18_SELECTED_TARGET_SCHEMA_VERSION },
         p19: { status: "complete", value: 2.5, level: 4 },
         p20: { status: "complete", value: 2.0, level: 4 },
       },
