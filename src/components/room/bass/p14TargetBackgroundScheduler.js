@@ -46,6 +46,7 @@ const BACKGROUND_WORKER_WATCHDOG_MS = 60000;
 export class P14TargetBackgroundScheduler {
   constructor() {
     this.worker = null;
+    this.requestSequence = 0;
     this.queue = [];
     this.currentBaseDesignFingerprint = null;
     this.currentTarget = null;
@@ -144,7 +145,8 @@ export class P14TargetBackgroundScheduler {
     *  Remaining targets are ordered by the RP22 level priority for the selected
     *  (foreground) target, same basis first (see p14TargetPriorityOrder.js). */
   schedule({ projectId, versionId, baseDesignFingerprint, foregroundTargetKey, allTargets, designContext }) {
-    if (this.currentBaseDesignFingerprint !== baseDesignFingerprint || this.projectId !== projectId) {
+    if (this.currentBaseDesignFingerprint !== baseDesignFingerprint || this.projectId !== projectId
+        || this.versionId !== (versionId || "free")) {
       this.cancel();
       this.currentBaseDesignFingerprint = baseDesignFingerprint;
     }
@@ -216,6 +218,7 @@ export class P14TargetBackgroundScheduler {
     }
 
     if (this.queue.length === 0) {
+      this.terminateWorker();
       this.running = false;
       this.currentTarget = null;
       // Report partial family if some targets exhausted retry. Do not
@@ -318,11 +321,21 @@ export class P14TargetBackgroundScheduler {
     const targetBaseDesignFingerprint = this.currentBaseDesignFingerprint;
 
     try {
-      this.worker = createWorker();
-      this.worker.onmessage = (event) => this.handleWorkerMessage(event.data, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint);
-      this.worker.onerror = () => this.handleWorkerError(target, targetBaseDesignFingerprint, fingerprint, calibrationFingerprint);
-      this.worker.postMessage({
-        requestId: `p14-bg-${Date.now()}`,
+      // A successful target can leave one warm worker for the next target
+      // of the same batch. Each job still gets a fresh payload and identity.
+      const worker = this.worker ??= createWorker();
+      const requestId = `p14-bg-${Date.now()}-${++this.requestSequence}`;
+      worker.onmessage = (event) => {
+        if (this.worker !== worker || event.data?.requestId !== requestId
+            || this.currentTarget !== target || this.currentBaseDesignFingerprint !== targetBaseDesignFingerprint) return;
+        this.handleWorkerMessage(event.data, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint);
+      };
+      worker.onerror = () => {
+        if (this.worker === worker && this.currentTarget === target)
+          this.handleWorkerError(target, targetBaseDesignFingerprint, fingerprint, calibrationFingerprint);
+      };
+      worker.postMessage({
+        requestId,
         fingerprint,
         identity,
         ...BASS_OPTIMISER_VERSIONS,
@@ -361,7 +374,7 @@ export class P14TargetBackgroundScheduler {
 
   handleWorkerMessage(message, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint) {
     if (this.cancelled) { this.clearWorkerWatchdog(); this.terminateWorker(); return; }
-    // Only a TERMINAL message ends the worker's life. A progress/non-terminal
+    // Only a TERMINAL message ends the job. A progress/non-terminal
     // message must NOT disarm the watchdog: doing so left a worker that then
     // went silent permanently "in flight" (running=true, no timer), so the
     // sweep froze and the owner never recovered it. Re-arm the watchdog on
@@ -628,12 +641,18 @@ export class P14TargetBackgroundScheduler {
 
   /**
    * Apply a scheduler decision for a completed (or failed) target.
-   * Terminates the worker, updates retry/sweep state, and advances to the
+   * Updates the worker, retry and sweep state, then advances to the
    * next target via the idle-delay scheduler. This replaces the old
    * unconditional yieldAndRunNext() that silently lost failed targets.
    */
   applyTargetDecision(decision, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint, compactContract, workerResult, failureReason) {
-    this.terminateWorker();
+    if (decision.action === "advance" && this.worker && this.queue.length && !this.cancelled
+        && targetBaseDesignFingerprint === this.currentBaseDesignFingerprint) {
+      this.worker.onmessage = null;
+      this.worker.onerror = null;
+    } else {
+      this.terminateWorker();
+    }
 
     switch (decision.action) {
       case 'advance': {
