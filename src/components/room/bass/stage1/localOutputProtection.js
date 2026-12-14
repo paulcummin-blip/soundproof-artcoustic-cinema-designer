@@ -21,10 +21,12 @@ export function assessLocalOutput(before, after, anchorDb) {
     if (!seat.seatId || !compare.delete(seat.seatId) || !a?.length || a.length !== b?.length) return invalid();
     let left=0,right=0,n=0,local=null;
     const neutral=new Float64Array(a.length), tuned=new Float64Array(a.length);
+    const target=new Float64Array(a.length);
     for(let k=0;k<a.length;k++){
       const f=a[k]?.frequency;
       if (!Number.isFinite(f) || f<=0 || f!==b[k]?.frequency || (k && f<=a[k-1].frequency)
           || !Number.isFinite(a[k].spl) || !Number.isFinite(b[k].spl)) return invalid();
+      target[k]=power(anchorDb+artcousticHouseCurveOffsetAt(f));
       neutral[k]=power(a[k].spl);
       tuned[k]=power(b[k].spl);
     }
@@ -33,11 +35,17 @@ export function assessLocalOutput(before, after, anchorDb) {
       if (hz<bandStartHz || hz>bandEndHz) continue;
       while(left<a.length && a[left].frequency<hz/side) left++;
       while(right<a.length && a[right].frequency<=hz*side) right++;
-      let p=0,q=0;
-      for(let k=left;k<right;k++){p+=neutral[k];q+=tuned[k]}
+      // Cap each bin before integrating. A narrow peak must not mask a
+      // neighbouring hole, nor make an appropriate peak cut look wasteful.
+      let p=0,q=0,baseline=0,candidate=0;
+      for(let k=left;k<right;k++){
+        p+=neutral[k];q+=tuned[k];
+        baseline+=Math.min(neutral[k],target[k]);
+        candidate+=Math.min(tuned[k],target[k]);
+      }
       const beforeDb=db(p/(right-left)), afterDb=db(q/(right-left));
       const targetDb=anchorDb+artcousticHouseCurveOffsetAt(hz);
-      const lossDb=Math.max(0,Math.min(beforeDb,targetDb)-afterDb);
+      const lossDb=Math.max(0,db(baseline)-db(candidate));
       if(!Number.isFinite(lossDb))return invalid();
       if (!local || lossDb>local.lossDb) local={seatId:seat.seatId,priority:seat.isPrimary?'primary':'secondary',
         hz,fromHz:a[left].frequency,toHz:a[right-1].frequency,beforeDb,afterDb,targetDb,lossDb};
