@@ -24,3 +24,11 @@ export function hasCurrentBassResult(completedBassAuthority, cacheKey) {
     && !!cacheKey
     && completedBassAuthority?.contract?.job?.resultFingerprint === cacheKey;
 }
+
+export function canDisplayVerifiedTuning(authority, key, receipt, projectId, versionId, runId) {
+  return !!runId && !!projectId && !!versionId && receipt?.runId === runId
+    && receipt.projectId === projectId && receipt.versionId === versionId
+    && receipt.status === "verified" && receipt.operation !== "restore"
+    && receipt.resultFingerprint === key && authority?.currentFingerprint === key
+    && hasCurrentBassResult(authority, key);
+}

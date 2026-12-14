@@ -139,7 +139,11 @@ export function formatOfficialBassResults(completedBassAuthority, lifecycle = nu
   // No fallback to raw controller status — bassLifecycleState is always
   // provided by BassBackgroundAnalysisOwner.
   const effectiveLifecycleState = bassLifecycleState || BASS_LIFECYCLE_STATE.IDLE;
-  const isCalculating = isBassLifecycleCalculating(effectiveLifecycleState);
+  const savingPrediction = completedBassAuthority?.verifiedPrediction === true
+    && publicationVerified === true && effectiveLifecycleState === BASS_LIFECYCLE_STATE.PREPARING
+    && !!contract?.job?.resultFingerprint
+    && completedBassAuthority.currentFingerprint === contract.job.resultFingerprint;
+  const isCalculating = !savingPrediction && isBassLifecycleCalculating(effectiveLifecycleState);
   const timerStart = lifecycle?.startedAtMs ?? lifecycle?.queuedAtMs;
   const elapsedSeconds = secondsSince(timerStart, nowMs);
 
@@ -386,6 +390,8 @@ export function formatOfficialBassResults(completedBassAuthority, lifecycle = nu
   let statusText = "Waiting for complete design";
   if (effectiveLifecycleState === BASS_LIFECYCLE_STATE.RESTORING) {
     statusText = BASS_LIFECYCLE_COPY[BASS_LIFECYCLE_STATE.RESTORING];
+  } else if (savingPrediction) {
+    statusText = "Calculated — saving so reports and proposals can use it.";
   } else if (isCalculatingWithPublished) {
     statusText = "Analysing updated design…";
   } else if (isCalculating) {
@@ -410,7 +416,7 @@ export function formatOfficialBassResults(completedBassAuthority, lifecycle = nu
     pills,
     statusText,
     isReady: isAuthoritative,
-    isUpdating: isUpdating || isCalculating,
+    isUpdating: savingPrediction || isUpdating || isCalculating,
     isNotVerified,
     isStale,
     isLimited,

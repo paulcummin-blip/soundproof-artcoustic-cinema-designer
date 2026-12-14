@@ -12,6 +12,8 @@ import { buildBassResultCacheKey } from "./bassResultAuthority";
 import { BASS_OPTIMISER_VERSIONS, bassOptimiserVersionSignature } from "./bassOptimiserWorkerProtocol";
 import { BASS_AUTHORITY_STATUS, markBassAuthorityBlocked, markBassAuthorityFailed, markBassAuthorityStale, markBassAuthorityUpdating, publishCompletedBassContract, publishCachedCompactBassContract, publishCachedLimitedBassContract, syncPersistentBassAuthority, useCompletedBassAuthority, hasAuthoritativeResult, isAuthoritativeBassContract, isStructurallyCompleteBassContract, getCompletedBassContract, bassContractMatchesRequestedP14 } from "./completedBassResultStore";
 import { resolveBassLifecycleState, BASS_LIFECYCLE_STATE, BASS_LIFECYCLE_COPY, BASS_COLD_RELOAD_RECOVERY_COPY } from "./bassCalculationLifecycle";
+import { getLatestOptimiserRun } from "./optimiserPlan/optimiserRunAuthority.js";
+import { canDisplayVerifiedTuning } from "./bda/hasCurrentBassResult.js";
 import { useOptimiseWorkflowState } from "./optimiseWorkflow/optimiseWorkflowStore";
 import { createDiagToken, recordDiagStage } from "./bassDiagTokenTrace";
 import { computeBaseDesignFingerprint, buildP14TargetKey, buildP14TargetCombinations } from "./p14TargetDefinitions";
@@ -2499,6 +2501,14 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
         currentFingerprint: visibleCachedContract.job?.resultFingerprint || null,
       }
     : {};
+  // The verified electronics have their own acknowledged save before the
+  // final plan finishes. Only expose their matching values, never change
+  // the workflow, publication state or report authority.
+  const verifiedPrediction = workflowStatus === "recalculating"
+    && !calculationInProgress && !placementPreviewActive && !restoringActive
+    && bankIdentityCoherence.coherent && effectiveContractFp === cacheKey
+    && canDisplayVerifiedTuning(completedBassAuthority, cacheKey, appState?.splConfig?.bassAdiReceipt,
+      scopeId, versionId, getLatestOptimiserRun(scopeId, versionId)?.runId);
   const effectiveBassAuthority = (visibleCachedContract
     && isAuthoritativeBassContract(visibleCachedContract)
     && (!completedBassAuthority?.contract
@@ -2518,6 +2528,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     : {
         ...completedBassAuthority,
         ...captureOverlay,
+        verifiedPrediction,
         captureEligible,
         captureEligibilityDebug,
       };
