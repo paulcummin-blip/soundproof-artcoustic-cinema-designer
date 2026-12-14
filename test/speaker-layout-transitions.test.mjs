@@ -6,6 +6,10 @@ import { useAnalysisSpeakers } from '@/components/hooks/useAnalysisSpeakers';
 import { serializeProject } from '@/components/utils/serializeProject';
 
 let app, assessment;
+vi.mock('@/components/ui/input',()=>({Input:'input'}));
+vi.mock('@/components/ui/button',()=>({Button:'button'}));
+vi.mock('@/components/ui/label',()=>({Label:'label'}));
+vi.mock('@/components/ui/RP22LabelledLevelPill',()=>({default:()=>null}));
 vi.mock('@/components/AppStateProvider', () => ({useAppState: () => app}));
 vi.mock('@/components/systemHealth/speakerRoleDiagnostics', () => ({recordMissingSpeakerRoles: vi.fn()}));
 vi.mock('@/components/room/LCRPanel', () => ({default: () => null}));
