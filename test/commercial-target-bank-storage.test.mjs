@@ -14,7 +14,7 @@ const original={...layout,targets};
 test("every sample, seat, result and objective is identical after a stored eight-target round trip",async()=>{
   const compact=await encodeTargetBank(original);
   assert.ok(compact.packing);
-  assert.ok(compact.chunks.length > 1 && compact.chunks.every(c=>c.length<=32768));
+  assert.ok(compact.chunks.length > 1 && compact.chunks.every(c=>c.length<=2048));
   const restored=await decodeTargetBank(JSON.parse(JSON.stringify(compact)));
   assert.deepEqual(restored,original);
   assert.ok(JSON.stringify(compact).length < JSON.stringify(original).length);

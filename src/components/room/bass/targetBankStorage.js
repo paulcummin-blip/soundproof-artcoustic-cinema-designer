@@ -2,11 +2,15 @@
 // evidence and report snapshots retain their original representation.
 // Older clients see a cache miss, never a partial engineering contract.
 const packing = "rp22-json-gzip-v1";
+// Bound each private entity string independently. Multiples of three
+// keep the encoded pieces independently decodable with no rounding.
+const chunkChars = 2048;
+const blockBytes = chunkChars / 4 * 3;
 const limit = 64 * 1024 * 1024;
 function base64(bytes) {
   const parts = [];
-  for (let i = 0; i < bytes.length; i += 24576) {
-    parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
+  for (let i = 0; i < bytes.length; i += blockBytes) {
+    parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + blockBytes))));
   }
   return parts;
 }
@@ -32,8 +36,8 @@ export async function decodeTargetBank(stored) {
   if (!stored?.packing) return stored;
   if (stored.packing !== packing || !Number.isSafeInteger(stored.length) || stored.length <= 0
       || stored.length > limit || !Array.isArray(stored.chunks) || !stored.chunks.length
-      || stored.chunks.length > Math.ceil(stored.length / 32768)
-      || stored.chunks.some(part => typeof part !== "string" || !part.length || part.length > 32768)
+      || stored.chunks.length > Math.ceil(stored.length / chunkChars)
+      || stored.chunks.some(part => typeof part !== "string" || !part.length || part.length > chunkChars)
       || stored.chunks.reduce((n, part) => n + part.length, 0) > stored.length
       || stored.count < 2 || stored.count > 8 || !stored.baseDesignFingerprint) return null;
   try {
