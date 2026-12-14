@@ -422,7 +422,10 @@ export default function ProjectsPage() {
                   ? new Date(p.created_date).getTime()
                   : Date.now(),
                 lifecycleStatus: p.lifecycle_status || "Draft",
-                lastAgeReviewedAt: p.last_age_reviewed_at || null,
+                // Read from the stored Project record, never the version-merged copy:
+                // mergeProjectAndVersion does not carry this field, so reading `p`
+                // always yielded null and re-triggered the age review on every load.
+                lastAgeReviewedAt: rawP.last_age_reviewed_at || null,
                 documentWorkflow: rawP.document_workflow || 'legacy',
                 spl_config: (() => { return safeJson(p.spl_config) || {}; })(),
                 p12_mode: (() => { const c = safeJson(p.spl_config) || {}; return c.p12_mode || null; })(),
