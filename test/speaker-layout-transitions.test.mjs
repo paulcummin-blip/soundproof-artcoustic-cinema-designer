@@ -108,3 +108,16 @@ test('an explicit height change adds only required overheads while switching bed
     expect(roles(stored.filter(s=>['SBL','SBR','LW','RW'].includes(s.role)))).toEqual(preset.startsWith('7')?['LW','RW']:[]);
   }
 });
+test('an inconsistent saved 7-bed can also change directly to 5 or 9',()=>{
+  mount({mode:'wides'});
+  layout('5.1.2');check([]);
+  act(()=>tree.unmount());mount({mode:'wides'});
+  layout('9.1.2');check(['LW','RW','SBL','SBR']);
+});
+test('an explicit change keeps a retained manually placed overhead',()=>{
+  const speakers=structuredClone(initial);
+  const user=speakers.find(s=>s.role==='TML');
+  user.positionSource='user';user.position.z=2.62;user.position.x+=.15;
+  mount({speakers});layout('7.1.6');
+  expect(save().selected_speakers.find(s=>s.role==='TML').position).toEqual(user.position);
+});
