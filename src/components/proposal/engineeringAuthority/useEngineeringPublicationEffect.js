@@ -1,3 +1,5 @@
+import { deliverPublication } from '@/components/engineering/deliverPublication';
+import { reportClientFailure } from '@/components/systemHealth/clientExperienceMonitor';
 import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite } from "@/components/room/bass/persistenceOutcome";
 /**
  * useEngineeringPublicationEffect.js
@@ -455,7 +457,8 @@ export function useEngineeringPublicationEffect({
             publisherRegistered: true,
           });
           publicationRequestSent = true;
-          return base44.functions.invoke('publishEngineering', {
+          const request = {
+            expected_version_revision: storedVersion.updated_date,
             project_id: projectId,
             version_id: versionId,
             engineering_summary: engineeringSummary,
@@ -486,6 +489,12 @@ export function useEngineeringPublicationEffect({
               engineering_inputs_fingerprint: inputsFingerprint,
               report_facts_fingerprint: computeReportFactsFingerprint(designState, reportSnapshot?.priceData),
             },
+          };
+          return deliverPublication({
+            request, invoke: payload => base44.functions.invoke('publishEngineering', payload),
+            canContinue: () => !cancelled,
+            standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
+            readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),
           });
         };
         // The P14 target-bank writer and the completed-result writer share
@@ -510,7 +519,18 @@ export function useEngineeringPublicationEffect({
         const body = response?.data || response || {};
         if (response === null) return;
         const acknowledgement = body.acknowledgement || null;
-        if (acknowledgement?.durably_published === true) {
+        const recoveredWrites=body.recovered_writes || [];
+        if (recoveredWrites.length) {
+          reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
+            projectId,versionId,http_status:recoveredWrites[0].status,
+            detail:'Engineering mutation response failed. Verified by stored readback at '+recoveredWrites.map(r=>r.stage).join(', ')});
+        }
+        if (acknowledgement?.durably_published === true && acknowledgement.complete === true &&
+            acknowledgement.fingerprint_matches === true && body.version?.id===versionId &&
+            body.version.published_fingerprint===engineeringFingerprint &&
+            body.publication?.engineering_fingerprint===engineeringFingerprint &&
+            body.publication.published_at && body.publication.published_at===body.version.published_at &&
+            body.editing_settled!==false) {
           refreshEngineeringPublicationReaders(projectId, versionId);
           explicitRequestRef.current = false;
           lastPublishedFingerprintRef.current = publicationKey;
@@ -518,7 +538,8 @@ export function useEngineeringPublicationEffect({
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: engineeringFingerprint,
             publishedAt: body?.version?.published_at || null,
-            httpStatus: response?.status || 200,
+            httpStatus: response?.status || null,
+            recovery: response.recovery || (recoveredWrites.length ? {action:'verified_write',stages:recoveredWrites} : null),
             gates: preflight.gates,
             assessmentComplete: preflight.assessmentComplete,
             publisherRegistered: true,
