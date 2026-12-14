@@ -3,6 +3,7 @@ import { invalidateProjectAnalysisCacheRead, readProjectRecord } from "@/compone
 import { publishBassReconciliationStatus } from "./bassReconciliationStatus";
 import { persistBassAuthorityDurably } from "./durableBassWrite";
 import { PERSISTENCE_OUTCOME as OUTCOME, verificationError } from "./persistenceOutcome.js";
+import { pendingForegroundBank } from "./p14TargetCache";
 import { withBassCacheWriteLock } from "./bassCacheWriteLock";
 
 /**
@@ -112,7 +113,13 @@ async function flushQueuedBassAuthorityWrite(key) {
       try { project = await readProjectRecord(projectId); }
       catch (error) { throw verificationError("The owning project could not be verified.", error); }
       if (!project) throw verificationError("The owning project could not be verified.");
-      const receipt = await withBassCacheWriteLock(key, () => persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId), payload, { accountId: project.account_id }));
+      const receipt = await withBassCacheWriteLock(key, async () => {
+        const bank = pendingForegroundBank(projectId, versionId, payload);
+        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
+          bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id });
+        bank?.acknowledge();
+        return verified;
+      });
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeAttempted: receipt.disposition !== "verified-existing",

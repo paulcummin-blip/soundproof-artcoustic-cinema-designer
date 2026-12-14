@@ -110,6 +110,24 @@ export function reserveVerifiedRetryTuning(projectId, versionId, startBase, veri
   while (records.size > MAX_KEYS) records.delete(records.keys().next().value);
 }
 
+// The canonical solve after applying DSP creates a new base key. Only after
+// both the verified settings and their exact plan have been acknowledged may
+// the in-flight automatic search also cover that resulting key. Scheduling
+// only — this never supplies engineering authority or prevents manual re-test.
+export function completeAppliedAutomaticRun(projectId, versionId, startBase, verifiedBase, target,
+  { receipt, runId, currentFingerprint, resultFingerprint, currentTarget }) {
+  const records = runs.get(scopeOf(projectId, versionId));
+  const started = records?.get(buildAutomaticElectronicKey(startBase, target));
+  const key = buildAutomaticElectronicKey(verifiedBase, target);
+  if (!key || !runId || !currentFingerprint || target !== currentTarget || started?.state !== "in_flight"
+      || verifiedBase === startBase || receipt?.status !== "verified" || receipt.runId !== runId
+      || receipt.resultFingerprint !== currentFingerprint || resultFingerprint !== currentFingerprint) return;
+  const existing = getAutomaticElectronicRunRecord(projectId, versionId, key);
+  if (existing && existing.state !== "released") return;
+  records.set(key, { state: "completed", attempts: started.attempts });
+  while (records.size > MAX_KEYS) records.delete(records.keys().next().value);
+}
+
 function settle(projectId, versionId, key, state) {
   const m = runs.get(scopeOf(projectId, versionId));
   const rec = m?.get(key);

@@ -51,6 +51,6 @@ export function cancelP14SweepOnDesignChange(scheduler, currentBaseDesignFingerp
   })) {
     return false;
   }
-  scheduler.cancel();
+  scheduler.cancel({ superseded: true });
   return true;
 }

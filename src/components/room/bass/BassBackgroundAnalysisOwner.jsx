@@ -1714,7 +1714,9 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     // contain only 7 targets. Gated on canPersistCurrent so only a fully
     // verified current foreground contract enters the family.
     if (published && baseDesignFingerprint && targetKey && canPersistCurrent) {
-      setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, completedContract, { immediate: true });
+      // The same version's verified foreground write also stores this seed.
+      // The sweep, navigation and retry paths still flush any unwritten bank.
+      setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, completedContract, { deferPersistence: true });
     }
     // Record contract-published ONLY when publishCompletedBassContract returned
     // true — not when authority is merely marked updating.

@@ -37,7 +37,9 @@ const createWorker = () => new Worker(
 );
 
 const BACKGROUND_IDLE_DELAY_MS = 1500;
-const BACKGROUND_IDLE_TIMEOUT_MS = 3000;
+// Genuine interaction already has its own quiet window and runNext rechecks it.
+// Bound the additional idle-callback delay after that window, also in a busy tab.
+const BACKGROUND_IDLE_TIMEOUT_MS = 250;
 // FIX 9: Worker watchdog — terminates a background worker that never settles.
 // Generous: bass calculations typically take 5-20s; 60s catches genuine hangs
 // without killing legitimate long calculations.
@@ -147,7 +149,7 @@ export class P14TargetBackgroundScheduler {
   schedule({ projectId, versionId, baseDesignFingerprint, foregroundTargetKey, allTargets, designContext }) {
     if (this.currentBaseDesignFingerprint !== baseDesignFingerprint || this.projectId !== projectId
         || this.versionId !== (versionId || "free")) {
-      this.cancel();
+      this.cancel({ superseded: this.projectId === projectId && this.versionId === (versionId || "free") });
       this.currentBaseDesignFingerprint = baseDesignFingerprint;
     }
     // FIX 7: Always reset retry/failure state on a fresh schedule() call so
@@ -794,7 +796,8 @@ export class P14TargetBackgroundScheduler {
     if (this.worker) { this.worker.terminate(); this.worker = null; }
   }
 
-  cancel() {
+  cancel({ superseded = false } = {}) {
+    if (this.cancelled) return;
     const projectId = this.projectId;
     this.cancelled = true;
     this.cancelScheduledStart();
@@ -812,7 +815,9 @@ export class P14TargetBackgroundScheduler {
     pauseP14AnalysisJob(projectId, this.versionId, { baseDesignFingerprint: this.currentBaseDesignFingerprint });
     // Completed background targets remain memory-first, then flush as one
     // snapshot when a sweep is interrupted by foreground/user work.
-    if (projectId) flushTargetCachePersistence(projectId, this.versionId);
+    // A changed design will replace the single bank. Keep the old one dirty
+    // in memory for restore/navigation, without writing over the new result.
+    if (projectId && !superseded) flushTargetCachePersistence(projectId, this.versionId);
   }
 
   isRunning() { return this.running; }

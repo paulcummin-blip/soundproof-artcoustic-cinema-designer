@@ -493,6 +493,34 @@ function scheduleSync(projectId, versionId, { deferPersistence = false, immediat
   }, TARGET_CACHE_WRITE_DEBOUNCE_MS));
 }
 
+// Called inside the existing version lock. Only fold a single matching seed
+// into the authority write. A different design, restore, or partially prepared
+// family stays on its own persistence path. Never populate authority from a bank.
+export function pendingForegroundBank(projectId, versionId, payload) {
+  const key = projectKey(projectId, versionId);
+  if (!dirtyProjects.has(key) || restoreLocks.has(key) || payload.status !== "complete") return null;
+  const bank = cacheByProject.get(key);
+  const fp = payload.current_fingerprint;
+  const contract = payload.completed_by_fingerprint?.[fp];
+  if (!bank || !fp || !bank.baseDesignFingerprint || bank.metricSchemaVersion !== payload.metric_schema_version
+      || bank.baseDesignFingerprint !== contract?.fingerprints?.baseDesign || Object.keys(bank.targets).length !== 1) return null;
+  const [seed] = Object.values(bank.targets);
+  if (seed?.job?.resultFingerprint !== fp || seed.fingerprints?.baseDesign !== bank.baseDesignFingerprint) return null;
+  const signature = JSON.stringify(bank);
+  return {
+    snapshot: JSON.parse(signature),
+    acknowledge() {
+      // The durable writer has compared every field, including this snapshot.
+      // New entries may have arrived while its request was in flight.
+      persistedSignatures.set(key, signature);
+      if (JSON.stringify(cacheByProject.get(key)) === signature) {
+        dirtyProjects.delete(key);
+        persistenceFailures.delete(key);
+      }
+    },
+  };
+}
+
 export function flushTargetCachePersistence(projectId, versionId) {
   const key = projectKey(projectId, versionId);
   if (key === "free::free") return Promise.resolve();
@@ -509,6 +537,8 @@ export function flushTargetCachePersistence(projectId, versionId) {
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
     try {
       await withBassCacheWriteLock(key, async () => {
+      // A queued flush must not overwrite a replacement or a newer sweep.
+      if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
       const entity = engineeringEntity("ProjectAnalysisCache", projectId, versionId);
       const fields = ['id', 'project_id', 'version_id', 'account_id', 'target_cache', 'completed_cache_version', 'instance_authority_version', 'metric_schema_version'];
       const read = async () => {
@@ -543,6 +573,9 @@ export function flushTargetCachePersistence(projectId, versionId) {
             writeError = persistenceError(OUTCOME.FAILED, response?.message || 'Target cache save refused.');
           }
         } catch (error) { writeError = error; }
+        // An exact acknowledgement is already the stored row. Ambiguous,
+        // partial and rejected responses must still be reconciled by a read.
+        if (!writeError && response?.id && (!record?.id || response.id === record.id) && matches(response)) return;
         const id = record?.id || response?.id;
         const kind = writeError ? classifyPersistenceWrite(writeError) : null;
         if (kind === OUTCOME.ADMISSION_DENIED) throw persistenceError(kind, 'P14 cache save was blocked.', writeError);
@@ -556,6 +589,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
         }
       }
       });
+      if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
       persistedSignatures.set(key, signature);
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       // Write succeeded — clear any previous failure record for this project.

@@ -25,7 +25,8 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
   if (payload.status === 'complete' && (!desired || desired.job?.resultFingerprint !== fp || !isAuthoritativeBassContract(desired)))
     throw persistenceError(OUTCOME.ADMISSION_DENIED, 'The completed bass contract does not match its authority fingerprint.');
   const read = async () => {
-    const rows = await entity.filter(query, '-updated_date', 100, 0, fields);
+    const columns = payload.target_cache ? [...fields, 'target_cache'] : fields;
+    const rows = await entity.filter(query, '-updated_date', 100, 0, columns);
     if (!Array.isArray(rows)) throw new Error('Bass persistence read returned an invalid response.');
     if (rows.length === 100) throw new Error('Bass persistence found too many cache records to reconcile safely.');
     return rows;

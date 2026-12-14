@@ -127,7 +127,7 @@ import { hasCurrentUnassessedResponse } from "../bassAuthorityState";
 import { BASELINE_PARITY_COPY } from "../optimiserPlan/optimiserBaselineAuthority";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 import {
-  buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun,
+  buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun, completeAppliedAutomaticRun,
   releaseAutomaticElectronicRun, holdAutomaticElectronicRunForEditing, declineAutomaticElectronicRuns, reserveVerifiedRetryTuning,
   getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
@@ -1220,6 +1220,13 @@ export default function OptimiseAndCalculate({
           return;
         }
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
+        const live = sharedRef.current;
+        if (live?.cacheKey === postApplyDesignFingerprint && live?.completedBassAuthority?.contract?.job?.resultFingerprint === postApplyResultFingerprint) {
+          completeAppliedAutomaticRun(projectId, versionId, startingBase, live.baseDesignFingerprint, startingTarget, {
+            receipt: verifiedReceipt, runId: activeRun.runId, currentFingerprint: live.cacheKey,
+            resultFingerprint: postApplyResultFingerprint, currentTarget: live.targetKey,
+          });
+        }
         const keys = new Set(receipt.changes.map(r => r.label.split(" · ").pop()));
         setComplete(projectId,versionId,{phase:keys.has("Phase"),delay:keys.has("Delay"),
           gain:keys.has("Gain"),polarity:keys.has("Polarity"),calibration:null},recommendations,false);
