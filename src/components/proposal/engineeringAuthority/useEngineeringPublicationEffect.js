@@ -47,7 +47,7 @@ import { useCompletedBassAuthority, isAuthoritativeBassContract, settleCompleted
 import { readBassReconciliationStatus } from '@/components/room/bass/bassReconciliationStatus';
 import { matchesSavedGeometry } from '@/components/engineering/savedGeometryAuthority';
 import { readProjectAnalysisCacheRecord, readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
-import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { getSharedReadContext, isSharedProject } from '@/components/state/sharedProjectStore';
 import { engineeringPublicationPreflight } from '@/components/engineering/engineeringPublicationPreflight';
 import { base44 } from '@/api/base44Client';
 import { ENGINEERING_AUTHORITY_VERSION } from '@/components/proposal/engineeringAuthority';
@@ -64,7 +64,7 @@ import {
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
 import { withBassCacheWriteLock, reserveBassPublication } from '@/components/room/bass/bassCacheWriteLock';
 import { bassCacheKey } from '@/components/room/bass/bassCacheKey';
-import { canRequestSharedPublication, currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
+import { canRequestSharedPublication, currentEngineeringPublication, ownerPublicationReadback } from '@/components/engineering/currentEngineeringPublication';
 import { fetchDurablePublication, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
@@ -278,6 +278,7 @@ export function useEngineeringPublicationEffect({
     let started = false;
     let bassVerified = false;
     const releasePublication = reserveBassPublication(bassCacheKey(projectId, versionId));
+    let ownerContext = null;
     let publicationRequestSent = false;
     let failureKind = OUTCOME.VERIFICATION_UNAVAILABLE;
     let cancelled = false;
@@ -490,6 +491,9 @@ export function useEngineeringPublicationEffect({
               report_facts_fingerprint: computeReportFactsFingerprint(designState, reportSnapshot?.priceData),
             },
           };
+          if (!sharedProject && storedVersion.controlled_save !== true && !request.editing_session) {
+            ownerContext = getSharedReadContext();
+          }
           return deliverPublication({
             request, invoke: payload => base44.functions.invoke('publishEngineering', payload),
             canContinue: () => !cancelled,
@@ -531,7 +535,9 @@ export function useEngineeringPublicationEffect({
             body.publication?.engineering_fingerprint===engineeringFingerprint &&
             body.publication.published_at && body.publication.published_at===body.version.published_at &&
             body.editing_settled!==false) {
-          refreshEngineeringPublicationReaders(projectId, versionId);
+          const readback = ownerContext && !response?.recovery && !recoveredWrites.length &&
+            ownerPublicationReadback(body, { projectId, versionId, engineeringFingerprint, bassFingerprint, inputsFingerprint });
+          refreshEngineeringPublicationReaders(projectId, versionId, readback ? {context: ownerContext, result: readback} : null);
           explicitRequestRef.current = false;
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {

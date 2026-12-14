@@ -172,8 +172,14 @@ export function subscribeDurablePublication(projectId, versionId, listener) {
   return () => { set.delete(listener); if (!set.size) publicationReaders.delete(key); };
 }
 /** Only called after server acknowledgement of the stored version publication. */
-export function refreshEngineeringPublicationReaders(projectId, versionId) {
+export function refreshEngineeringPublicationReaders(projectId, versionId, handoff = null) {
   invalidateDurablePublicationRead(projectId, versionId);
+  // Only the publisher can supply a response audited against stored evidence.
+  // Geometry still reloads. Historical, forced and controlled reads stay separate.
+  if (handoff && handoff.context === getSharedReadContext() &&
+      handoff.context === publicationReadContext && !isSharedProject(projectId)) {
+    durablePublicationReads.set(publicationReadKey(projectId, versionId), Promise.resolve(handoff.result));
+  }
   invalidateProjectVersionRead(versionId);
   invalidateProjectAnalysisCacheRead(projectId, versionId);
   notifyDurablePublicationReaders(projectId, versionId);
