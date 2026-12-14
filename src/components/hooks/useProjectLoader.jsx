@@ -1354,8 +1354,12 @@ appState, // Pass appState directly for setters
       while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
       if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
       // SHARE-02B: for server-routed saves, the server fences internally.
+      // This admission row is already a fresh, identity-checked read. Reuse
+      // it once here only. The evaluated-design flush, pre-write merge,
+      // conditional guard and readback below must all see fresh state.
+      let admissionRow;
       if (getSaveMode(projectId) !== "server") {
-        try { await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId); }
+        try { admissionRow = await assertDesignUnchanged(saveBaselineRef.current, projectId, versionId); }
         catch (error) {
           if (!saveCompletedPlan || error?.code === DESIGN_CONFLICT) throw error;
           throw verificationError("The saved design could not be verified.", error);
@@ -1368,7 +1372,7 @@ appState, // Pass appState directly for setters
       let alreadySaved = false;
       if (saveCompletedPlan) {
         let savedVersion;
-        try { savedVersion = await planSaveDeadline("plan-read-before-design-save", () => readProjectVersionRecord(versionId, {force:true})); }
+        try { savedVersion = admissionRow ?? await planSaveDeadline("plan-read-before-design-save", () => readProjectVersionRecord(versionId, {force:true})); }
         catch (error) { throw verificationError("The saved version could not be verified before saving ADI results.", error); }
         if (savedVersion?.id !== versionId || savedVersion.project_id !== projectId ||
             getOptimiserPlanAuthority(projectId, versionId)?.run?.runId !== saveCompletedPlan.run.runId) {

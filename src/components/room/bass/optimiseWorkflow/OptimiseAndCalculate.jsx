@@ -132,6 +132,7 @@ import {
   getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
 import { useEngineeringMode } from "@/components/state/useEngineeringMode";
+import { assessmentFailureStatus, previousResultOnly } from "./assessmentFailureStatus.js";
 import { electronicRecoveryNeeded, isExpectedOptimiserStop, EXPECTED_OPTIMISER_STOP, RETRY_ASSESSMENT_LABEL } from "../automaticAssessmentStatus.js";
 import AdiAssessmentRetryLink from "./AdiAssessmentRetryLink.jsx";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
@@ -812,7 +813,7 @@ export default function OptimiseAndCalculate({
         }).catch(() => null);
         // A design that moved on during the run is an expected supersession, not a failure.
         setWorkflowError(projectId, versionId, reason, null,
-          result.status === "stale" ? EXPECTED_OPTIMISER_STOP.SUPERSEDED : null);
+          result.status === "stale" ? EXPECTED_OPTIMISER_STOP.SUPERSEDED : result.code === "CURRENT_PLACEMENT_REJECTED" ? result.code : null);
         return;
       }
       if (result.status === "blocked") {
@@ -1267,9 +1268,9 @@ export default function OptimiseAndCalculate({
         } else if (phase === "applying") {
           userMessage = "The optimisation completed, but the calibration could not be applied. The saved decision remains unapplied.";
         } else if (phase === "recalculating") {
-          userMessage = "The optimisation completed, but the recalculated bass result could not be published. Retry the update.";
+          userMessage = "The plan is saved. Recalculation or verification did not finish. Retry the update.";
         } else if (phase === "publishing") {
-          userMessage = "The optimisation completed, but the updated bass result could not be published. Retry the update.";
+          userMessage = "The plan is saved. Retry publication of the updated bass result.";
         } else {
           userMessage = "The optimisation completed, but a post-engine step could not complete. The saved plan is intact.";
         }
@@ -1734,6 +1735,7 @@ export default function OptimiseAndCalculate({
   const deliberatelyCancelled = electronicRecord?.state === "declined";
   const isCancelledState = status === "cancelled" || deliberatelyCancelled;
   const isComplete = status === "complete";
+  const failureDisplay = assessmentFailureStatus(workflowState, isTimedOut);
   // ADI workflow is actively running (or wrapping up) when the workflow store
   // is in an active phase. This is the ONLY signal that decides whether the
   // single "Run ADI Bass Optimiser" button is replaced by the progress checklist
@@ -1769,9 +1771,9 @@ export default function OptimiseAndCalculate({
     // is not held. Not a calculation failure, so not a System Health failure.
     if (isError && workflowState?.failurePhase === "plan-save"
         && workflowState?.failureKind === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED) return;
-    if (isError || isTimedOut) reportClientFailure({code:'ADI_OPTIMISATION_FAILED',operation:'adi-optimisation',
+    if (isError || isTimedOut) reportClientFailure({code:'ADI_OPTIMISATION_FAILED',operation:failureDisplay.operation,
       projectId,versionId,detail:workflowState?.error || (isTimedOut ? 'ADI timed out.' : 'ADI optimisation failed.')});
-  }, [isError,isTimedOut,projectId,versionId,workflowState?.error,workflowState?.failureKind,workflowState?.failurePhase]);
+  }, [failureDisplay.operation,isError,isTimedOut,projectId,versionId,workflowState?.error,workflowState?.failureKind,workflowState?.failurePhase]);
 
   return (
     <div className="space-y-3">
@@ -1822,6 +1824,7 @@ export default function OptimiseAndCalculate({
 
       {!adiWorkflowRunning && !isCancelledState && showResultsPanel && (retainedResult || (!isError && !isTimedOut)) && (
         <AdiOptimiserResults
+          previousAssessment={previousResultOnly(retainedResult, isError, isTimedOut)}
           planView={planView}
           completionReceipt={deriveNoChangeReceipt(savedJointPlan, {
             projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
@@ -1888,7 +1891,7 @@ export default function OptimiseAndCalculate({
           <div className="flex items-center gap-2">
             <AlertCircle className={awaitingSave ? "h-4 w-4 text-[#4A230F]" : "h-4 w-4 text-red-700"} />
             <span className={awaitingSave ? "text-[12px] font-semibold text-[#4A230F]" : "text-[12px] font-semibold text-red-800"}>
-              {workflowState.failurePhase === "plan-save" ? planPersistenceTitle(workflowState.failureKind) : "Optimisation incomplete"}
+              {workflowState.failurePhase === "plan-save" ? planPersistenceTitle(workflowState.failureKind) : failureDisplay.title}
             </span>
           </div>
           <p className={awaitingSave ? "mt-1 text-[10px] leading-relaxed text-[#4A230F]" : "mt-1 text-[10px] leading-relaxed text-red-700"}>

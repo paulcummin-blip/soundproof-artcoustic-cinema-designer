@@ -653,6 +653,7 @@ function CategoryRow({
 
 export default function AdiOptimiserResults({
   planView,
+  previousAssessment = false,
   completionReceipt,
   projectId,
   versionId,
@@ -771,7 +772,7 @@ export default function AdiOptimiserResults({
       {/* Verified-apply header */}
       {appliedVerified && (
         <div className="rounded-md border border-[#213428] bg-[#213428] px-3 py-2.5" data-adi-applied-verified="true">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80">Applied and verified</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80">{previousAssessment ? "Previously applied and verified" : "Applied and verified"}</div>
           {verifiedImprovementLines.length > 0 && (
             <div className="mt-1 space-y-1">
               {verifiedImprovementLines.map((line, i) => (
@@ -830,8 +831,8 @@ export default function AdiOptimiserResults({
 
       {/* Result summary */}
       <div className="rounded-md border border-[#CFDCCF] bg-[#F4F7F4] px-3 py-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#213428]">ADI summary</div>
-        <div className="mt-0.5 text-[12px] leading-relaxed text-[#1B1A1A]">{summary}</div>
+        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#213428]">{previousAssessment ? "Previous saved assessment" : "ADI summary"}</div>
+        <div className="mt-0.5 text-[12px] leading-relaxed text-[#1B1A1A]">{previousAssessment ? "The latest assessment did not finish. These results belong to the previous saved run." : summary}</div>
       </div>
 
       {/* The six categories, grouped: electronic adjustments then physical design adjustments */}
