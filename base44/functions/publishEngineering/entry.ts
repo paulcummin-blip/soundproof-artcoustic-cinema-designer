@@ -1,3 +1,4 @@
+import { retainForSelection, selectOwnedPublication } from '../../shared/ownedPublicationSelection.js';
 import { PUBLICATION_CONTRACT_VERSION, buildAtomicParameterIndex, auditPublicationContract } from '../../shared/engineeringPublicationContract.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -41,32 +42,11 @@ import { admitSharedPublication, settleSharedPublication, parseEditingFlag } fro
  * point at the fingerprint (this is the only mutable part — the pointer, not the
  * publication itself).
  *
- * ATOMICITY (Phase 1A.5):
- *   True database transactions are unavailable on the Base44 platform. To
- *   eliminate orphaned publications (publication exists but no pointer
- *   references it), the write order is POINTER-FIRST:
- *
- *     Step 1: Write the ProjectVersion publication pointer.
- *     Step 2: Write the publication to the cache map.
- *
- *   Failure modes:
- *     - Step 1 fails → nothing was written. Clean state. The next publish
- *       call retries from scratch.
- *     - Step 2 fails → the pointer references a publication that does not
- *       yet exist in the cache map. readPublishedEngineering returns
- *       status='stale' (safe, recoverable). The next publish call with the
- *       same fingerprint will create the publication and the pointer is
- *       already correct.
- *
- *   This is the safe failure mode: a "stale pointer" is always recoverable
- *   on the next publish, whereas an "orphaned publication" is permanently
- *   unreachable. Pointer-first makes the orphan case impossible.
- *
- *   Additionally, a reconciliation step runs before each publish: if the
- *   current version pointer references a publication that does not exist
- *   in the cache (a stale pointer from a previous failed Step 2), the new
- *   publish naturally overwrites it. No explicit cleanup is needed — the
- *   pointer is always replaced.
+ * Selection of a new key on an uncontrolled version uses revision-checked
+ * evidence first. A failed selection may leave a bounded unselected entry.
+ * Retrying the same fingerprint reuses that entry. Only a verified pointer
+ * and matching publication together acknowledge the design as Current.
+ * Shared and controlled versions retain their existing pointer-first protocol.
  *
  * Input:
  *   { project_id, version_id, engineering_summary, engineering_fingerprint,
@@ -298,13 +278,9 @@ export default async function(req) {
       publication = existing;
     }
 
-    // ── ATOMICITY: Pointer-first write order ──────────────────────────
-    //
-    // Step 1: Write the ProjectVersion publication pointer FIRST.
-    // If this fails, nothing was written — clean state, safe retry.
-    // If it succeeds but Step 2 fails, the pointer references a
-    // non-existent publication → readPublishedEngineering returns 'stale'
-    // (recoverable on next publish). No orphan is possible.
+    const selectAfterEvidence = !sharedAccess && version.controlled_save !== true &&
+      version.published_fingerprint !== fingerprint;
+    let stagedPatch = {};
     const versionPatch = {
       published_fingerprint: fingerprint,
       published_at: publication.published_at,
@@ -331,21 +307,11 @@ export default async function(req) {
         }
       }
       updatedVersion = await service.entities.ProjectVersion.get(version.id);
-    } else {
+    } else if (!selectAfterEvidence) {
       updatedVersion = await service.entities.ProjectVersion.update(version.id, versionPatch);
     }
 
-    // Step 2: Write the publication to the cache map (only if new).
-    // If this fails, the pointer already references this fingerprint —
-    // readPublishedEngineering returns 'stale' until the next publish
-    // creates the publication. The next publish with the same fingerprint
-    // will find no existing publication (Step 2 never completed) and
-    // create it, at which point the pointer is already correct.
-    if (created === false && !existing) {
-      // We entered the else branch above but `created` was initialized to
-      // false — this means we're about to create a new publication.
-      created = true;
-    }
+    created = !existing;
 
     // ── BOUNDED RETENTION ──────────────────────────────────────────────
     // This map is rewritten, read back and returned on every publish. Left
@@ -365,7 +331,9 @@ export default async function(req) {
       // publishes heals on the next publish instead of staying too large to write.
       // A compatibility write replaces ONLY the existing entry's provenance and
       // report_snapshot (same fingerprint key); every immutable field is kept.
-      const { publications: retained, pruned } = retainPublications(cacheRecord, fingerprint);
+      const { publications: retained, pruned } = selectAfterEvidence
+        ? retainForSelection(cacheRecord.engineering_publications, fingerprint, version.published_fingerprint)
+        : retainPublications(cacheRecord, fingerprint);
       const completed = retainCompletedResults(cacheRecord, {
         keepFingerprint: cacheRecord.current_fingerprint,
         protectedFingerprints: protectedBassFingerprints,
@@ -380,17 +348,13 @@ export default async function(req) {
         updatePayload.completed_by_fingerprint = completed.completed;
         completedPruned = completed.pruned;
       }
-      if (Object.keys(updatePayload).length) {
-        cacheRecord = await service.entities.ProjectAnalysisCache.update(
-          cacheRecord.id, updatePayload,
-        );
-      }
+      stagedPatch = updatePayload;
       retentionPruned = pruned;
     } else {
       const { publications } = upsertPublication(cacheRecord, fingerprint, publication);
-      const { publications: retained, pruned } = retainPublications(
-        { engineering_publications: publications }, fingerprint,
-      );
+      const { publications: retained, pruned } = selectAfterEvidence
+        ? retainForSelection(publications, fingerprint, version.published_fingerprint)
+        : retainPublications({ engineering_publications: publications }, fingerprint);
       const updatePayload = {
         engineering_publications: retained,
       };
@@ -410,10 +374,18 @@ export default async function(req) {
       if (!cacheRecord.account_id && projectAccountId) {
         updatePayload.account_id = projectAccountId;
       }
-      cacheRecord = await service.entities.ProjectAnalysisCache.update(
-        cacheRecord.id, updatePayload,
-      );
+      stagedPatch = updatePayload;
       retentionPruned = pruned;
+    }
+    if (selectAfterEvidence) {
+      const selected = await selectOwnedPublication({
+        entities:service.entities, project, version, cache:cacheRecord, patch:stagedPatch,
+        publication, versionPatch,
+      });
+      updatedVersion = selected.storedVersion;
+      cacheRecord = selected.storedCache;
+    } else if (Object.keys(stagedPatch).length) {
+      cacheRecord = await service.entities.ProjectAnalysisCache.update(cacheRecord.id, stagedPatch);
     }
     if (retentionPruned.length) {
       console.warn(
@@ -549,8 +521,17 @@ export default async function(req) {
       },
     });
   } catch (error) {
+    // Never log client payloads, tokens or engineering data.
+    const stage = error?.publicationStage || 'publication';
+    console.error('[publishEngineering] failed', { stage, status:Number(error?.cause?.status ?? error?.status) || null });
+    if (error?.publicationConflict) {
+      return Response.json({
+        error: 'PUBLICATION_UNVERIFIED', stage,
+        acknowledgement: {status:'not_published', durably_published:false, complete:false, fingerprint_matches:false, missing:[]},
+      }, { status:409 });
+    }
     return Response.json({
-      error: 'PUBLISH_ENGINEERING_FAILED',
+      error: 'PUBLISH_ENGINEERING_FAILED', stage,
       message: error?.message || 'Unable to publish engineering result.',
       acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
     }, { status: 500 });
