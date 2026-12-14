@@ -31,7 +31,13 @@ export function useAutomaticBassCalculation(p) {
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
   const pointerBusy = useIsDragActive();
-  const userQuiet = useUserQuiet();
+/*SPTR*/if(import.meta.env.DEV && scopeId==="6b1eb2c6945f6dcddaaa5d2b" && !window.__spTim){
+ window.__spTim=(...args)=>console.info('SPTIM '+Date.now()+' '+JSON.stringify(args));
+ const tim=window.__spTim;let prev="";new MutationObserver(ms=>{for (const m of ms) for(const n of m.type==='characterData'?[m.target]:m.addedNodes){const s=n.textContent||"";if(s.length<3000){const t=s.match(/Calculated and saved\.|Performance (?:is )?current|^Saved$|^Saving…$|Saving bass performance|[Ss]ave outcome unverified|Checking saved performance/i);if(t&&prev!==t[0]){prev=t[0];tim("status",prev);requestAnimationFrame(()=>requestAnimationFrame(()=>tim("paintStatus",t[0])))}}}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+
+ tim("timing-ready");
+}
+/*ENDSPTR*/  const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);
   const sessionBaselineRef = useRef(null);
   const [designChangedThisSession, setDesignChangedThisSession] = useState(false);
@@ -117,7 +123,13 @@ export function useAutomaticSweepArming(p) {
     manualAnalysisRequest, calculationInProgress, targetSweepArmed, setTargetSweepArmed,
     isDragging, designChangedThisSession,
   } = p;
-  const userQuiet = useUserQuiet();
+/*SPTR*/if(import.meta.env.DEV && scopeId==="6b1eb2c6945f6dcddaaa5d2b" && !window.__spTim){
+ window.__spTim=(...args)=>console.info('SPTIM '+Date.now()+' '+JSON.stringify(args));
+ const tim=window.__spTim;let prev="";new MutationObserver(ms=>{for (const m of ms) for(const n of m.type==='characterData'?[m.target]:m.addedNodes){const s=n.textContent||"";if(s.length<3000){const t=s.match(/Calculated and saved\.|Performance (?:is )?current|^Saved$|^Saving…$|Saving bass performance|[Ss]ave outcome unverified|Checking saved performance/i);if(t&&prev!==t[0]){prev=t[0];tim("status",prev);requestAnimationFrame(()=>requestAnimationFrame(()=>tim("paintStatus",t[0])))}}}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+
+ tim("timing-ready");
+}
+/*ENDSPTR*/  const userQuiet = useUserQuiet();
 
   useEffect(() => {
     if (calculationInProgress || (hasPublishedCurrentDesign && designChangedThisSession)) {

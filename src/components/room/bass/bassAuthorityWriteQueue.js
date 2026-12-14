@@ -88,11 +88,11 @@ export function queueBassAuthorityWrite(key, signature, record, payload) {
   pending.signature = signature;
   pending.generation = (latestWrites.get(key) || 0) + 1;
   latestWrites.set(key, pending.generation);
-  const settled = new Promise((resolve) => pending.resolvers.push(resolve));
+/*SPTR*/globalThis.__spTim?.("queuedWrite",pending.generation);/*ENDSPTR*/  const settled = new Promise((resolve) => pending.resolvers.push(resolve));
   const now = Date.now();
   if (!pending.firstQueuedAt) pending.firstQueuedAt = now;
   if (pending.timer) clearTimeout(pending.timer);
-  const waited = now - pending.firstQueuedAt;
+/*SPTR*/globalThis.__spTim?.("phase",getOptimiseWorkflowState(projectId, versionId).status);/*ENDSPTR*/  const waited = now - pending.firstQueuedAt;
   if (waited >= MAX_WRITE_DELAY_MS) {
     flushQueuedBassAuthorityWrite(key);
   } else {
@@ -119,7 +119,7 @@ export function joinPendingRecommendation(key, fingerprint, recommendation) {
   const current = payload?.completed_by_fingerprint?.[fingerprint];
   if (!recommendation || !fingerprint || payload?.status !== "complete"
       || payload.current_fingerprint !== fingerprint || current?.job?.resultFingerprint !== fingerprint) return null;
-  pending.recommendation = recommendation;
+/*SPTR*/globalThis.__spTim?.("joinedRecommendation");/*ENDSPTR*/  pending.recommendation = recommendation;
   if (queued) return flushQueuedBassAuthorityWrite(key);
   return new Promise(resolve => pending.resolvers.push(resolve));
 }
@@ -139,17 +139,17 @@ async function flushQueuedBassAuthorityWrite(key) {
     const [projectId, versionId] = String(key).split("::");
     try {
       let project;
-      try { project = await readProjectRecord(projectId); }
+/*SPTR*/globalThis.__spTim?.("flushWrite",generation);/*ENDSPTR*/      try { project = await readProjectRecord(projectId); }
       catch (error) { throw verificationError("The owning project could not be verified.", error); }
       if (!project) throw verificationError("The owning project could not be verified.");
-      const receipt = await withBassCacheWriteLock(key, async () => {
+/*SPTR*/globalThis.__spTim?.("writeLock",generation);/*ENDSPTR*/      const receipt = await withBassCacheWriteLock(key, async () => {
         const bank = pendingForegroundBank(projectId, versionId, payload);
-        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
+/*SPTR*/globalThis.__spTim?.("jointWrite",!!bank);/*ENDSPTR*/        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
           bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id, takeRecommendation: seal });
         bank?.acknowledge();
         return verified;
       });
-      invalidateProjectAnalysisCacheRead(projectId, versionId);
+/*SPTR*/globalThis.__spTim?.("writeReceipt",generation,receipt.disposition);/*ENDSPTR*/      invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeAttempted: receipt.disposition !== "verified-existing",
         writeSucceeded: true, writeError: null, writeFailedFingerprint: null, persistenceOutcome: null,
