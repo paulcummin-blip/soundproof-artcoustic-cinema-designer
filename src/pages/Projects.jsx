@@ -155,6 +155,13 @@ function fieldStyle() {
 }
 
 // ---- Component ----
+function startTrial(mode){
+ const frame=document.createElement("iframe");
+ frame.title="Compiled acceptance";
+ frame.style="position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;border:none;background:white";
+ frame.src="/dist/sp1401/start.html?trial="+mode+"&n="+Date.now();
+ document.body.append(frame);
+}
 export default function ProjectsPage() {
   const projectActions = useProjectActions();
   const navigate = useNavigate();
@@ -1061,7 +1068,7 @@ export default function ProjectsPage() {
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>
+          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{import.meta.env.DEV && isAdmin && <div><button onClick={()=>startTrial("report")}>Test compiled report</button> · <button onClick={()=>startTrial("room")}>Test compiled room</button></div>}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
               type="button"
