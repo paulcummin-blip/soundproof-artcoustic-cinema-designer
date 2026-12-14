@@ -71,7 +71,7 @@ export async function loadCacheRecord(service, projectId, versionId, fields = un
   const rows = await service.entities.ProjectAnalysisCache.filter(
     { project_id: projectId, version_id: versionId },
     '-updated_date',
-    1, 0, fields,
+    1, ...(fields ? [0, fields] : []),
   );
   return Array.isArray(rows) ? rows[0] : null;
 }
