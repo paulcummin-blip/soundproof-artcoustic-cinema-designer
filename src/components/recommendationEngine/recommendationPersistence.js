@@ -174,7 +174,7 @@ export async function publishRecommendation(
           attemptsByProject.set(key, attempt + 1);
           const writeStarted = performance.now();
           try {
-/*SPTR*/globalThis.__spTim?.("separateRecommendation");/*ENDSPTR*/            await withBassCacheWriteLock(key, async () => {/*SPTR*/globalThis.__spTim?.("recLock");/*ENDSPTR*/
+            await withBassCacheWriteLock(key, async () => {
               diagnostics.reads++;
               const fresh = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
               const current = fresh?.completed_by_fingerprint?.[resultFingerprint];
@@ -199,7 +199,7 @@ export async function publishRecommendation(
                 throw writeError || new Error('Recommendation save could not be verified by durable readback.');
               }
             });
-/*SPTR*/globalThis.__spTim?.("recDone");/*ENDSPTR*/            invalidateProjectAnalysisCacheRead(projectId, versionId);
+            invalidateProjectAnalysisCacheRead(projectId, versionId);
             failureByProject.delete(key);
             memoryByProject.set(key, { recommendation, resultFingerprint, publishedAt: new Date().toISOString() });
             notify();
