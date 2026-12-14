@@ -152,15 +152,20 @@ export default async function(req) {
     }
 
     // Read only until the strict producer contract passes. No defaults/backfill.
-    let cacheRecord = await loadCacheRecord(service, projectId, versionId);
+    // After authorisation these reads are independent. The speculative target
+    // bank is neither publication evidence nor part of the conditional patch.
+    let [cacheRecord, reportCalculationFingerprints] = await Promise.all([
+      loadCacheRecord(service, projectId, versionId, [
+        'id', 'project_id', 'version_id', 'account_id', 'updated_date', 'status',
+        'current_fingerprint', 'engineering_publications', 'completed_by_fingerprint',
+      ]),
+      loadReportCalculationFingerprints(service, projectId, versionId),
+    ]);
 
     // The completed bass results a SAVED report still reads must survive the
     // bounded retention below, so they are read here and protected explicitly:
     // the fingerprint each saved report states, and the bass contract every stored
     // publication in this row is backed by.
-    const reportCalculationFingerprints = await loadReportCalculationFingerprints(
-      service, projectId, versionId,
-    );
     const protectedBassFingerprints = [
       ...reportCalculationFingerprints,
       ...collectPublicationBassFingerprints(cacheRecord),
@@ -455,7 +460,7 @@ export default async function(req) {
     }
 
     return Response.json({
-      publication: cleanPublicationForResponse(publication),
+      publication: cleanPublicationForResponse(findPublication(cacheRecord, fingerprint)),
       created,
       compatibility_write: compatibilityWrite,
       recovered_writes: selected.recoveries,

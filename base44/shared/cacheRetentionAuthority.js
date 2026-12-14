@@ -119,7 +119,7 @@ export async function loadReportCalculationFingerprints(service, projectId, vers
     const rows = await service.entities.ReportSnapshot.filter(
       { project_id: projectId, version_id: versionId },
       '-generated_at',
-      50,
+      50, 0, ['source_fingerprints'],
     );
     const list = Array.isArray(rows) ? rows : (rows?.items || []);
     return [...new Set(list

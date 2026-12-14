@@ -318,3 +318,31 @@ test("only the exact verified automatic result covers the post-apply key", () =>
   assert.ok(claimAutomaticElectronicRun("p", "other", after));
   resetAutomaticElectronicSession();
 });
+
+test("a manual verified apply covers only its resulting tuning, scope and objective", () => {
+  resetAutomaticElectronicSession();
+  const before = buildAutomaticElectronicKey("old","L2"), after = buildAutomaticElectronicKey("new","L2");
+  const receipt = {runId:"r", resultFingerprint:"fp", status:"verified"};
+  const cover = (patch={}) => completeAppliedAutomaticRun("p","v","old","new","L2",{
+    manual:true, receipt, runId:"r", currentFingerprint:"fp", resultFingerprint:"fp", currentTarget:"L2", ...patch,
+  });
+  for (const patch of [{runId:"stale"}, {currentTarget:"L3"}, {currentFingerprint:"old"},
+    {receipt:{...receipt,status:"verifying"}}, {resultFingerprint:"other"}, {receipt:null}]) {
+    cover(patch);
+    assert.equal(getAutomaticElectronicRunRecord("p","v",after), null);
+  }
+  cover();
+  assert.equal(getAutomaticElectronicRunRecord("p","v",before),null);
+  assert.equal(claimAutomaticElectronicRun("p","v",after),false);
+  assert.ok(claimAutomaticElectronicRun("p","v",buildAutomaticElectronicKey("new","L3")));
+  assert.ok(claimAutomaticElectronicRun("p","v",buildAutomaticElectronicKey("moved","L2")));
+  assert.ok(claimAutomaticElectronicRun("p","other",after));
+  resetAutomaticElectronicSession();
+  assert.ok(claimAutomaticElectronicRun("p","v",after));
+  cover();
+  assert.equal(getAutomaticElectronicRunRecord("p","v",after).state,"in_flight");
+  declineAutomaticElectronicRuns("p","v");
+  cover();
+  assert.equal(getAutomaticElectronicRunRecord("p","v",after).state,"declined");
+  resetAutomaticElectronicSession();
+});

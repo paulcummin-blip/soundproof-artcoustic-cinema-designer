@@ -560,7 +560,7 @@ export default function OptimiseAndCalculate({
       : null;
 
   // ── Main orchestration: triggered by the OPTIMISE & CALCULATE button ──
-  const handleStart = useCallback(async () => {
+  const handleStart = useCallback(async ({ manual = false } = {}) => {
     if (runningRef.current) return;
     if (bassActionDisabled || !hasCanonicalInstances) return;
 
@@ -1236,7 +1236,7 @@ export default function OptimiseAndCalculate({
         const live = sharedRef.current;
         if (live?.cacheKey === postApplyDesignFingerprint && live?.completedBassAuthority?.contract?.job?.resultFingerprint === postApplyResultFingerprint) {
           completeAppliedAutomaticRun(projectId, versionId, startingBase, live.baseDesignFingerprint, startingTarget, {
-            receipt: verifiedReceipt, runId: activeRun.runId, currentFingerprint: live.cacheKey,
+            manual, receipt: verifiedReceipt, runId: activeRun.runId, currentFingerprint: live.cacheKey,
             resultFingerprint: postApplyResultFingerprint, currentTarget: live.targetKey,
           });
         }
@@ -1651,7 +1651,7 @@ export default function OptimiseAndCalculate({
     }
     if (bassActionDisabled || !hasCanonicalInstances) return;
     handleResetRef.current();
-    setTimeout(() => handleStartRef.current(), 50);
+    setTimeout(() => handleStartRef.current({ manual: true }), 50);
   }, [projectId, versionId, handleRecoveryRetry, recoveryBusy, workflowState.failurePhase,
     bassActionDisabled, hasCanonicalInstances, readOnly]);
 
@@ -1665,7 +1665,7 @@ export default function OptimiseAndCalculate({
     if (recoveryBusy || readOnly) return;
     if (bassActionDisabled || !hasCanonicalInstances) return;
     handleResetRef.current();
-    setTimeout(() => handleStartRef.current(), 50);
+    setTimeout(() => handleStartRef.current({ manual: true }), 50);
   }, [recoveryBusy, readOnly, bassActionDisabled, hasCanonicalInstances]);
 
   useEffect(() => {

@@ -67,11 +67,11 @@ export async function loadOwnedProjectVersion(service, projectId, versionId, acc
  * Load the ProjectAnalysisCache record for a project+version.
  * Returns the record or null if not found.
  */
-export async function loadCacheRecord(service, projectId, versionId) {
+export async function loadCacheRecord(service, projectId, versionId, fields = undefined) {
   const rows = await service.entities.ProjectAnalysisCache.filter(
     { project_id: projectId, version_id: versionId },
     '-updated_date',
-    1,
+    1, 0, fields,
   );
   return Array.isArray(rows) ? rows[0] : null;
 }
