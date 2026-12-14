@@ -396,7 +396,7 @@ export class P14TargetBackgroundScheduler {
       this.handleTargetFailure(target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint, null, 'worker-error');
       return;
     }
-/*SPTR*/globalThis.__spTim?.("bgResult");/*ENDSPTR*/    if (message.type !== "complete") return; // ignore progress
+/*SPTR*/if (message.type==="complete")globalThis.__spTim?.("bgResult");/*ENDSPTR*/    if (message.type !== "complete") return; // ignore progress
 
     const compatibility = validateOptimiserVersions(message, BASS_OPTIMISER_VERSIONS);
     if (!compatibility.valid) {
