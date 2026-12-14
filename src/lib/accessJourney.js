@@ -163,9 +163,10 @@ export function journeyLanded() {
     }
     if (attempt.terminal && !attempt.timedOut) return;
     attempt.terminal = true;
-    const result = await send('arrived', { ...common(), landing_path: location.pathname, duration_ms: elapsed() });
+    // Failures that could not be sent earlier go first, so this entry marks them recovered.
+    await flushPending();
+    await send('arrived', { ...common(), landing_path: location.pathname, duration_ms: elapsed() });
     // Entry is complete whatever the report's outcome: monitoring never decides whether the user is in.
     write({ entered: true, redirects: 0 });
-    if (result?.recorded) void flushPending();
   }, SETTLE_MS);
 }

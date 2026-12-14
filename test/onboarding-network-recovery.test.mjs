@@ -40,9 +40,11 @@ function fixture(){
 }
 const incidents=[];
 const incidentPolicy=load('base44/shared/systemHealth/clientIncidentPolicy.js',{},['safeDiagnostic']);
-const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAccountActivityIncident','recordAuthIncident','recordAccessDenialDiagnostic','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
+const journeyPolicy=load('base44/shared/systemHealth/accessJourneyPolicy.js',{},['isExpectedRejection']);
+const journeyRecords=[];
+const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,...journeyPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAccountActivityIncident','recordAuthIncident','recordAccessDenialDiagnostic','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
 function endpoint(f,name='getAccountAccessContext'){
- return load('base44/functions/'+name+'/entry.ts',{...access,...incident,...upstream,createClientFromRequest:()=>f.base44},['handler']).handler;
+ return load('base44/functions/'+name+'/entry.ts',{...access,...incident,...upstream,createClientFromRequest:()=>f.base44,waitUntil:p=>{Promise.resolve(p).catch(()=>{});},recordServerJourneyOutcome:async x=>{journeyRecords.push(x);return null;}},['handler']).handler;
 }
 const request=()=>new Request('https://soundproofcinemadesigner.com/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({correlation_id:'test-correlation-12345'})});
 test('published custom and Base44 domains stay same-origin despite stale cross-domain server setting',()=>{
@@ -146,18 +148,22 @@ test('identity-store outage still records the unexpected failure with user and c
 
 test('mounted AuthProvider retains login and Retry recovers after bounded session failures',async()=>{
  const React=await import('react');const {create,act}=await import('react-test-renderer');
- const alerts=[];let attempts=0,fail=true,snapshot;
+ const alerts=[],journey=[];let attempts=0,fail=true,snapshot;
  const fake={auth:{me:async()=>{attempts++;if(fail)throw Object.assign(Error('Network Error'),{code:'ERR_NETWORK'});return{id:'synthetic-react-user',role:'user',is_verified:true};}},
  functions:{invoke:async name=>({data:name==='getAccountAccessContext'?{allowed:true,user:{id:'synthetic-react-user',account_id:'synthetic-react-account'}}:{status:'active'}})}};
  globalThis.window={location:{search:'',pathname:'/',hash:'',href:'https://soundproofcinemadesigner.com/'}};
  const source=read('src/lib/AuthContext.jsx').replace(/^import[\s\S]*?;\n/gm,'').replace(/\bexport /g,'');
  const code=transformSync(source,{loader:'jsx',format:'esm'}).code;
- const names={React:React.default,createContext:React.createContext,useState:React.useState,useContext:React.useContext,useEffect:React.useEffect,useRef:React.useRef,base44:fake,portalLaunchRejectionMessage:()=>'',buildPlatformAdminAccessContext:()=>({allowed:true}),appParams:{serverUrl:'https://soundproofcinemadesigner.com',appId:'synthetic',token:'synthetic'},clearAppParamAuthFallback:()=>{},createAxiosClient:()=>({get:async()=>({})}),...recovery,hasRateLimit:rateLimits.hasRateLimit,authFailureStatus:e=>Number(e?.status||0),authCorrelationId:()=> 'synthetic-mounted-correlation',reportClientFailure:x=>alerts.push(x),setExperienceContext:()=>{}};
+ const names={React:React.default,createContext:React.createContext,useState:React.useState,useContext:React.useContext,useEffect:React.useEffect,useRef:React.useRef,base44:fake,portalLaunchRejectionMessage:()=>'',buildPlatformAdminAccessContext:()=>({allowed:true}),appParams:{serverUrl:'https://soundproofcinemadesigner.com',appId:'synthetic',token:'synthetic'},clearAppParamAuthFallback:()=>{},createAxiosClient:()=>({get:async()=>({})}),...recovery,hasRateLimit:rateLimits.hasRateLimit,authFailureStatus:e=>Number(e?.status||0),authCorrelationId:()=> 'synthetic-mounted-correlation',reportClientFailure:x=>alerts.push(x),setExperienceContext:()=>{},
+ beginAccessJourney:x=>journey.push(['begin',x]),journeyRequestFields:()=>({}),journeyStage:()=>{},journeyActivationConsumed:()=>{},journeyServerHandled:()=>journey.push(['handled']),journeyFailed:x=>journey.push(['failed',x]),noteLoginRedirect:()=>{}};
  const {AuthProvider,useAuth}=new Function(...Object.keys(names),code+';return {AuthProvider,useAuth};')(...Object.values(names));
  function Probe(){snapshot=useAuth();return null;}
  let renderer;
  await act(async()=>{renderer=create(React.createElement(AuthProvider,null,React.createElement(Probe)));await new Promise(r=>setTimeout(r,1500));});
  assert.equal(attempts,3);assert.equal(snapshot.isAuthenticated,false);assert.equal(snapshot.authError.retryable,true);assert.equal(alerts.length,1);
+ // The same attempt reference starts the journey, and the session-check failure is reported once, at its stage.
+ assert.deepEqual(journey[0],['begin',{attemptRef:'synthetic-mounted-correlation',hasToken:true}]);
+ assert.deepEqual(journey.filter(j=>j[0]==='failed').map(j=>[j[1].classification,j[1].stage]),[['AUTH_PROVIDER_FAILURE','authenticated_session']]);
  fail=false;
  await act(async()=>{const a=snapshot.checkAppState(),b=snapshot.checkAppState();assert.equal(a,b);await a;});
  assert.equal(attempts,4);assert.equal(snapshot.isAuthenticated,true);assert.equal(snapshot.authError,null);
@@ -172,7 +178,7 @@ test('verified account read throttling returns the bound without incident-entity
    onStage('account_lookup');
    throw Object.assign(new Error('private details'), {status:429,code:'ERR_BAD_REQUEST',originalError:{response:{status:429,headers:{'retry-after':'5'}}}});
  };
- const invoke=load('base44/functions/getAccountAccessContext/entry.ts',{...incident,...upstream,resolveAccountAccess,createClientFromRequest:()=>f.base44},['handler']).handler;
+ const invoke=load('base44/functions/getAccountAccessContext/entry.ts',{...incident,...upstream,resolveAccountAccess,createClientFromRequest:()=>f.base44,waitUntil:p=>{Promise.resolve(p).catch(()=>{});},recordServerJourneyOutcome:async x=>{journeyRecords.push(x);return null;}},['handler']).handler;
  const response=await invoke(request());
  assert.equal(response.status,503);
  assert.equal(response.headers.get('Retry-After'),'5');

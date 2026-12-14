@@ -502,3 +502,33 @@ test('a sign-in with no Sound Proof entry is identified; a repeat for the same u
   const summary = await journeyLib.summariseJourneys(w.client, { now });
   assert.equal(summary.totals.authenticated_not_observed, 2); assert.equal(summary.totals.platform_authentications, 4);
 });
+
+// ---- Incomplete journeys are detected by the real System Health watchdog ----------------------------
+
+test('the System Health watchdog detects a Base44 sign-in that never reached Sound Proof', async () => {
+  reset();
+  const watchdog = (await import('../base44/functions/runSystemHealthWatchdog/entry.ts')).default;
+  const w = createHealthClient(['AccessJourney', 'MonitoredOperation', 'User']);
+  w.entities.User.rows.set('u-admin', { id: 'u-admin', role: 'admin', is_verified: true });
+  w.entities.User.rows.set('u-user', { id: 'u-user', role: 'user', is_verified: true });
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  await journeyLib.recordPlatformAuthEvent(w.client, { userId: 'ustuckaaaaaaaaaaaaaaaaaa', authMethod: 'app_sso', occurredAt: ago(10) });
+  await journeyLib.recordPlatformAuthEvent(w.client, { userId: 'uokbbbbbbbbbbbbbbbbbbbbb', authMethod: 'app_sso', occurredAt: ago(10) });
+  await w.entities.AccessJourney.create({ attempt_ref: 'attempt-0040-seen', source: 'client_journey', user_id: 'uokbbbbbbbbbbbbbbbbbbbbb', started_at: ago(9), status: 'succeeded' });
+  const call = async (userId) => {
+    w.client.auth.me = async () => w.entities.User.rows.get(userId);
+    globalThis.__healthClient = w.client;
+    const res = await watchdog(new Request('https://x.invalid', { method: 'POST', body: '{}' }));
+    return { status: res.status, body: await res.json() };
+  };
+  assert.equal((await call('u-user')).status, 403, 'the watchdog stays administrator-only');
+  const { status, body } = await call('u-admin');
+  assert.equal(status, 200);
+  assert.deepEqual({ matched: body.sign_ins.matched, unobserved: body.sign_ins.unobserved }, { matched: 1, unobserved: 1 });
+  assert.equal([...w.entities.AccessJourney.rows.values()].find((r) => r.user_id === 'ustuckaaaaaaaaaaaaaaaaaa').status, 'unobserved');
+  // A second pass concludes nothing further and writes nothing: settled events are not revisited.
+  const writes = () => w.calls.filter((c) => /^AccessJourney\.(create|update|updateMany)$/.test(c)).length;
+  const before = writes();
+  const again = await call('u-admin');
+  assert.equal(writes(), before); assert.equal(again.body.sign_ins.checked, 0);
+});
