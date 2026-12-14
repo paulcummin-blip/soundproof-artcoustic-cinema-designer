@@ -304,7 +304,7 @@ export default function OptimiseAndCalculate({
     // waits for the bass owner to advance past the key captured before ITS
     // commit. (Mirrors handlePhysicalRecalculate's fingerprint-advancement wait.)
     const preCommitKeyRef={current:sharedRef.current?.cacheKey||null};
-    return withElectronicPersistence(projectId,versionId,async io=>{
+/*SPTR*/globalThis.__spTim?.("transaction");/*ENDSPTR*/    return withElectronicPersistence(projectId,versionId,async io=>{/*SPTR*/globalThis.__spTim?.("admitted");/*ENDSPTR*/
       if(!settingsEqual(await io.readback(),before))throw new Error("The saved starting settings changed. Run ADI again.");
       const guard=()=>{
         const live=liveElectronicRef.current;
@@ -749,7 +749,7 @@ export default function OptimiseAndCalculate({
       // as ONE run. No second id is minted.
       traceStage = "engine";
       trace.designFingerprint = sharedRef.current?.cacheKey || null;
-      const result = await runOptimisation({
+/*SPTR*/globalThis.__spTim?.("adi-start");/*ENDSPTR*/      const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
@@ -764,7 +764,7 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-      measuredRuntime = result.runtimeMetrics || measuredRuntime;
+/*SPTR*/globalThis.__spTim?.("adi-end",result.status,Object.entries(result.runtimeMetrics||{}).filter(([k,v])=>typeof v==="number").slice(0,24),JSON.stringify(result.runtimeMetrics?.stageSpans)?.slice(0,800));/*ENDSPTR*/      measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
