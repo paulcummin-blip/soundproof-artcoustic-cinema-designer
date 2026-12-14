@@ -123,3 +123,8 @@ export function recentComparisons() {
     },
   };
 }
+
+export function selectedPreparedProduct(entry, project, version, key, selected, editable) {
+  return !!entry && !!key && !!editable && entry.key === key && entry.project === project
+    && entry.version === version && selected === key;
+}

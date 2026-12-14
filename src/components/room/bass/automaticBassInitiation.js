@@ -69,3 +69,9 @@ export function decideSweepArming(i = {}) {
   if (i.isDragging || !i.userQuiet) return false;
   return true;
 }
+// Only a settled, different product selection or target ends a visit.
+// A failed attempt on unchanged inputs still requires explicit recovery.
+export function retainedForegroundAttempt(attempt, target, base, hydrated, productChanged) {
+  if (!attempt || !hydrated || !target || !base || attempt === `${target}|${base}`) return attempt;
+  return productChanged || !attempt.startsWith(`${target}|`) ? null : attempt;
+}

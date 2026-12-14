@@ -111,3 +111,23 @@ test('return to a model reuses only an exact, scoped, bounded foreground choice'
   entry.job.resultFingerprint='newer';
   assert.equal(pool.find('c','L2','fpc'),null);
 });
+
+import {selectedPreparedProduct} from '../src/components/room/bass/adiPredictive/alternativeResultCache.js';
+import {retainedForegroundAttempt} from '../src/components/room/bass/automaticBassInitiation.js';
+test('persist only an explicitly selected prepared product in this editable version',()=>{
+  const valid=[{project:'p',version:'v',key:'a'},'p','v','a','a',true];
+  assert.ok(selectedPreparedProduct(...valid));
+  [null,'other','other','b','b',false].forEach((x,i)=>{
+    const args=[...valid];args[i]=x;
+    assert.equal(selectedPreparedProduct(...args),false);
+  });
+});
+test('B interrupted by cached A can dispatch on return, never loop on B',()=>{
+  const b='L2|b';
+  const retain=(target,base,ready,changed)=>retainedForegroundAttempt(b,target,base,ready,changed);
+  assert.equal(retain('L2','a',true,true),null);
+  assert.equal(retain('L3','b',true,false),null);
+  for (const args of [['L2','b',true,true],['L2',null,true,true],['L2','a',false,true],['L2','a',true,false]]) {
+    assert.equal(retain(...args),b);
+  }
+});

@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler";
-import { decideAutomaticBassCalculation, decideSweepArming } from "./automaticBassInitiation.js";
+import { decideAutomaticBassCalculation, decideSweepArming, retainedForegroundAttempt } from "./automaticBassInitiation.js";
 import { markSessionBaseDesign } from "./optimiseWorkflow/automaticElectronicOptimisation.js";
 import { useIsDragActive } from "@/components/state/userInteractionStore.js";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
@@ -48,6 +48,7 @@ export function useAutomaticBassCalculation(p) {
   const [designChangedThisSession, setDesignChangedThisSession] = useState(false);
 
   useEffect(() => {
+    autoCalculatedKeyRef.current = null;
     sessionBaselineRef.current = null;
     setDesignChangedThisSession(false);
   }, [scopeId, versionId]);
@@ -62,6 +63,12 @@ export function useAutomaticBassCalculation(p) {
 
   useEffect(() => {
     if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
+    // A cached selection can supersede a running calculation without
+    // ever queuing a replacement. Release its attempt before the cache exit.
+    autoCalculatedKeyRef.current = retainedForegroundAttempt(
+      autoCalculatedKeyRef.current, targetKey, baseDesignFingerprint, targetCacheHydrated,
+      productEdit?.current === cacheKey && !!cacheKey
+    );
     if (manualAnalysisRequest || calculationInProgress) return;
     if (cachedContract) return; // Already cached — publish effect handles it
     // A current Published Engineering Contract is already the foreground

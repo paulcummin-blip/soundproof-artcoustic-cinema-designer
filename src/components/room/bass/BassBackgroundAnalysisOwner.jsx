@@ -26,6 +26,7 @@ import { hasCurrentBassResult } from "./bda/hasCurrentBassResult";
 import { useIsRestoring, setRestoring } from "./bda/restoreStateStore";
 import { beginP14AnalysisJob, publishP14AnalysisProgress, getP14AnalysisProgress } from "./p14AnalysisProgressStore";
 import { getP14TargetBackgroundScheduler } from "./p14TargetBackgroundScheduler";
+import { selectedPreparedProduct } from "./adiPredictive/alternativeResultCache.js";
 import { isProductSubstitution } from "./automaticBassInitiation.js";
 import { useAutomaticBassCalculation, useAutomaticSweepArming } from "./useAutomaticBassCalculation.js";
 import { cancelP14SweepOnDesignChange } from "./p14SweepCancelAuthority";
@@ -1348,9 +1349,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // Never write on initial hydration or on a fresh worker completion.
       const changed = changedBassInput.current;
       const promoted = preparedProductSelection.current;
-      const persistPrepared = promoted?.key === cacheKey && promoted.project === scopeId
-        && promoted.version === versionId && productEdit.current === cacheKey
-        && getSaveMode(scopeId, editingControl) !== "blocked";
+      const persistPrepared = selectedPreparedProduct(promoted, scopeId, versionId, cacheKey,
+        productEdit.current, getSaveMode(scopeId, editingControl) !== "blocked");
       const persist = manualRequestMatchesCurrent || persistPrepared || (changed?.projectId === scopeId
         && changed?.versionId === versionId && changed?.cacheKey === cacheKey);
       const cachePublished = publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested, { persist });
