@@ -45,10 +45,11 @@ function mount(props={}) { act(()=>{tree=create(React.createElement(Fixture,prop
 const toggle=(primary,value)=>act(()=>tree.root.findAllByType('toggle').find(n=>primary?n.props.id==='seven-bed-switch':!n.props.id).props.onCheckedChange(value));
 const layout=v=>act(()=>tree.root.findAllByType('choice')[0].props.onValueChange(v));
 const roles=list=>list.filter(x=>x.model).map(x=>x.role).sort();
-const save=()=>JSON.parse(JSON.stringify(serializeProject({placedSpeakers:app.speakerSystem.placedSpeakers,sevenBedLayoutType:app.sevenBedLayoutType,dolbyConfig:app.dolbyLayout})));
+const save=()=>JSON.parse(JSON.stringify(serializeProject({placedSpeakers:app.speakerSystem.placedSpeakers,sevenBedLayoutType:app.sevenBedLayoutType,dolbyLayout:app.dolbyLayout})));
 function check(pair){
   const expected=['FL','FC','FR','SL','SR','TML','TMR',...pair].sort();
   const saved=save();
+  expect(saved.dolby_config).toBe(app.dolbyLayout);
   expect(roles(saved.selected_speakers)).toEqual(expected);
   expect(roles(assessment)).toEqual(expected);
   for(const s of assessment.filter(s=>pair.includes(s.role))){

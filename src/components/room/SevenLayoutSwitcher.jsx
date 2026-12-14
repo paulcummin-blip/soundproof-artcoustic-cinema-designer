@@ -13,17 +13,18 @@ const isSevenBedLayout = (layout) => {
   );
 };
 
-export default function SevenLayoutSwitcher() {
+export default function SevenLayoutSwitcher({ layout, onLayoutChange, disabled = false }) {
   const { dolbyLayout, sevenBedLayoutType, setSevenBedLayoutType } = useAppState();
 
   if (!isSevenBedLayout(dolbyLayout)) {
     return null;
   }
 
-  const isWidesMode = sevenBedLayoutType === 'wides';
+  const isWidesMode = (layout ?? sevenBedLayoutType) === 'wides';
 
   const handleToggle = (checked) => {
-    setSevenBedLayoutType(checked ? 'wides' : 'rears');
+    if (disabled) return;
+    (onLayoutChange ?? setSevenBedLayoutType)(checked ? 'wides' : 'rears');
   };
 
   return (
@@ -35,6 +36,7 @@ export default function SevenLayoutSwitcher() {
         <Switch
           id="seven-bed-switch"
           checked={isWidesMode}
+          disabled={disabled}
           onCheckedChange={handleToggle}
           className="data-[state=checked]:bg-[#213428] data-[state=unchecked]:bg-[#C1B6AD]"
         />

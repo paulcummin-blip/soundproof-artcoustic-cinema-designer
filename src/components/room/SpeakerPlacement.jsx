@@ -1002,45 +1002,44 @@ function SpeakerPlacementImpl(props) {
     }
 
     // ---- existing logic: compute the next speakers array ----
-    const preserveUserPositions = (placedSpeakers || []).filter(s => {
-      const canon = getCanonicalRole(s.role);
-      return SURROUND_BED_ROLES.has(canon) && s.positionSource === 'user';
-    });
-
-    // Use the UI-selected surround model (NOT globalSurroundModel) to drive placement
-    const uiModelRaw = String(surroundConfig?.value?.master || "off").trim();
-    const uiModelLower = uiModelRaw.toLowerCase();
-    const modelKeyForPlacement = (uiModelLower === "off" || uiModelLower === "none") ? null : uiModelRaw;
-
-    const resetOut = (Array.isArray(placedSpeakers) && placedSpeakers.length > 0)
-      ? resetSurroundPositions(
-          effectivePreset,
-          mlpPoint,
-          dimsSafe,
-          placedSpeakers,
-          modelKeyForPlacement
-        )
-      : (placedSpeakers || []);
-
-    const nextSpeakers = resetOut.map(speaker => {
-      const userVersion = preserveUserPositions.find(u =>
-        getCanonicalRole(u.role) === getCanonicalRole(speaker.role)
-      );
-      return userVersion || speaker;
-    });
-
-    if (globalThis.__B44_LOGS) {
-      console.log('[SP] speakerApply effect OUTPUT:', nextSpeakers.map(s => ({
-        role: s.role,
-        model: s.model,
-        hasPos: !!s.position
-      })));
-    }
-
-    // Only set when meaningfully changed - use functional update to prevent loops
+    // Inheritance may already have replaced the bed in this same React batch.
+    // Position the latest list, never the pre-switch render's speakers.
     setSpeakers((current) => {
-      if (!Array.isArray(nextSpeakers)) return current;
-      if (__b44SameSpeakers(current, nextSpeakers)) return current;
+      const preserveUserPositions = (current || []).filter(s => {
+        const canon = getCanonicalRole(s.role);
+        return SURROUND_BED_ROLES.has(canon) && s.positionSource === 'user';
+      });
+
+      // Use the UI-selected surround model (NOT globalSurroundModel) to drive placement
+      const uiModelRaw = String(surroundConfig?.value?.master || "off").trim();
+      const uiModelLower = uiModelRaw.toLowerCase();
+      const modelKeyForPlacement = (uiModelLower === "off" || uiModelLower === "none") ? null : uiModelRaw;
+
+      const resetOut = (Array.isArray(current) && current.length > 0)
+        ? resetSurroundPositions(
+            effectivePreset,
+            mlpPoint,
+            dimsSafe,
+            current,
+            modelKeyForPlacement
+          )
+        : (current || []);
+
+      const nextSpeakers = resetOut.map(speaker => {
+        const userVersion = preserveUserPositions.find(u =>
+          getCanonicalRole(u.role) === getCanonicalRole(speaker.role)
+        );
+        return userVersion || speaker;
+      });
+
+      if (globalThis.__B44_LOGS) {
+        console.log('[SP] speakerApply effect OUTPUT:', nextSpeakers.map(s => ({
+          role: s.role,
+          model: s.model,
+          hasPos: !!s.position
+        })));
+      }
+
       return nextSpeakers;
     });
 
