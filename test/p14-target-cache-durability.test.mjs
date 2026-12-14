@@ -514,6 +514,7 @@ test('a recommendation arriving during the authority read joins once and cannot 
   });
   t.mock.method(entity,'create',async data=>{
     creates++;
+    assert.equal(data.completed_by_fingerprint.fp.recommendation.run,'joined');
     assert.equal(joinPendingRecommendation(key,'fp',{run:'late'}),null);
     return {id:'row',...data};
   });
