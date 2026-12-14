@@ -138,9 +138,20 @@ export function computeSourceTransfers({ roomDims, rspPosition, seatingPositions
   const engineOptions = buildTransferEngineOptions(physicsOptions, pointsPerOctave);
   const precomputedModes = Array.isArray(preparedModes) ? preparedModes : prepareModeBank(roomDims, engineOptions);
   const byListener = {};
+  // Exact pressure reuse is local to one source, room, physics and resolution.
+  // Preserve every listener key for scoring, even when the RSP is an occupied seat.
+  const positions = [];
   buildListeners(rspPosition, seatingPositions).forEach((listener) => {
+    const { x, y, z } = listener;
+    const prior = positions.find(p => p.x === x && p.y === y && p.z === z);
+    if (prior) {
+      byListener[listener.__listenerKey] = prior.transfer;
+      return;
+    }
     const result = simulateSourceForListener(roomDims, listener, source, engineOptions, precomputedModes);
-    byListener[listener.__listenerKey] = { freqsHz: result.freqsHz, complexPressure: result.complexPressure };
+    const transfer = { freqsHz: result.freqsHz, complexPressure: result.complexPressure };
+    positions.push({ x, y, z, transfer });
+    byListener[listener.__listenerKey] = transfer;
   });
   return byListener;
 }
