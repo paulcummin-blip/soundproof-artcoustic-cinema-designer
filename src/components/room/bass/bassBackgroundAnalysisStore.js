@@ -441,7 +441,7 @@ export class BassBackgroundAnalysisController {
         dispatchedAtMs: this.now(),
       };
       recordDiagStage(request.diagnosticToken, "worker-posted", { workerRequestId: workerRequest.requestId, collectDiagnostics: workerRequest.collectDiagnostics, origin: workerRequest.origin });
-      worker.postMessage(workerRequest);
+      /*SP10*/globalThis.__sp10?.("product",requestId);/*END10*/worker.postMessage(workerRequest);
       this.stage("Worker request posted", { jobId: requestId });
       this.armHeartbeatTimer(requestId);
       this.terminalTimer = this.setTimer(() => this.handleWorkerError(`Bass analysis watchdog expired at: ${this.state.progressStage || "unknown stage"}`, requestId, request.fingerprint), BASS_TERMINAL_WATCHDOG_MS);
@@ -478,7 +478,7 @@ export class BassBackgroundAnalysisController {
       return true;
     }
     if (message.type === "error") return this.handleWorkerError(message.error || "Unknown worker calculation error", message.requestId, message.fingerprint);
-    if (message.type !== "complete") return false;
+    if (message.type !== "complete") return false;/*SP10*/globalThis.__sp10?.("product-end",message.requestId);/*END10*/
     if (active.fingerprint !== this.state.currentCalibrationFingerprint) return this.handleIdentityMismatch(active, message, "currentCalibrationFingerprint");
     const pool = message[BASS_OPTIMISER_POOL_PROPERTY];
     // Terminal failure: the optimiser returned an explicit non-complete generation

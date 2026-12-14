@@ -1757,7 +1757,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       if (!canCalculate || getSaveMode(scopeId) === "blocked") return { action: "blocked" };
       setTargetSweepArmed(true);
       clearPublicationTrace();
-      setColdReloadRecovered(false);
+      /*SP10*/globalThis.__sp10?.("admit",cacheKey.slice(0,23));/*END10*/setColdReloadRecovered(false);
       const diagnosticToken = collectDiagnostics ? createDiagToken("manual-authoritative") : null;
       if (diagnosticToken) recordDiagStage(diagnosticToken, "token-created", { origin: "manual-authoritative", collectDiagnostics: true });
 

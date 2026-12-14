@@ -214,7 +214,7 @@ export class Stage1PlacementController {
 
   start({ projectId, versionId, fingerprint, payload, scopeQuantity = null }) {
     const requestId = `stage1-${++this.requestSequence}`;
-    if (import.meta.env?.DEV) console.info("[stage1-dispatch]", Date.now(), requestId, fingerprint);
+    /*SP10*/globalThis.__sp10?.("s1",requestId);/*END10*/if (import.meta.env?.DEV) console.info("[stage1-dispatch]", Date.now(), requestId, fingerprint);
     this.activeRequest = { requestId, fingerprint, projectId, versionId, scopeQuantity, startedAtMs: performance.now() };
 
     try {
@@ -288,7 +288,7 @@ export class Stage1PlacementController {
     if (message.type === "complete") {
       this.activeRequest = null;
       // Timing record for validation: worker start and completion for this run.
-      console.info("[stage1-timing]", JSON.stringify({ fingerprint: String(active.fingerprint).slice(0, 25), workerRunMs: Math.round(performance.now() - active.startedAtMs) }));
+      /*SP10*/globalThis.__sp10?.("s1done",active.requestId);/*END10*/console.info("[stage1-timing]", JSON.stringify({ fingerprint: String(active.fingerprint).slice(0, 25), workerRunMs: Math.round(performance.now() - active.startedAtMs) }));
       publishStage1Complete(active.projectId, active.versionId, active.fingerprint, message.result?.results || null);
       // A selected-quantity result is partial: never persisted as the all-quantity study.
       if (!active.scopeQuantity) this.persist(active.projectId, active.versionId, active.fingerprint, message.result?.results);

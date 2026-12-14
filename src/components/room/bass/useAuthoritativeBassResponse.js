@@ -438,7 +438,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     // here instead of widening the published fingerprint.
     const cachedCoversIntegration = !integration.enabled
       || cachedRoomPhysics?.integrationSignature === integrationSignature;
-    if (cachedRoomPhysics && cachedCoversIntegration) {
+    if (cachedRoomPhysics && cachedCoversIntegration) {/*SP10*/globalThis.__sp10?.("reuse",generation);/*END10*/
       finish({ status: "complete", result: cachedRoomPhysics, error: null });
       return () => { cancelled = true; };
     }
@@ -506,7 +506,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
         }
         completed = true;
         worker.onmessage = worker.onerror = null;
-        idleSimulationWorker.current = worker;
+        /*SP10*/globalThis.__sp10?.("raw-end",generation,message.tm);/*END10*/idleSimulationWorker.current = worker;
         finish({ status: "complete", result: message.result, error: null });
       } else {
         finish({ status: "error", result: null, error: message.error || "Authoritative bass simulation failed" });
@@ -517,11 +517,11 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       finish({ status: "error", result: null, error: event?.message || "Authoritative bass worker failed" });
       worker.terminate();
     };
-    worker.postMessage({ generation, payload: simulationRequest });
+    /*SP10*/globalThis.__sp10?.("raw",generation,!!retained,hasManualRequest,simulationRequest.sources.length);/*END10*/worker.postMessage({ generation, payload: simulationRequest });
 
     return () => {
       cancelled = true;
-      if (!completed) worker.terminate();
+      /*SP10*/if(!completed)globalThis.__sp10?.("kill",generation);/*END10*/if (!completed) worker.terminate();
 
       // ── INSTRUMENTATION: Worker TERMINATED with reason ─────────────────
       if (isDev) {

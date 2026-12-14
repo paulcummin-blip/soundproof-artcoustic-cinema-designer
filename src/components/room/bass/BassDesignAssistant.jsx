@@ -224,7 +224,7 @@ export default function BassDesignAssistant({
       && !!shared?.canCalculate
       && !shared?.calculationInProgress;
     const { state: next, action } = resolveApplyRecalcSettle(settleState, liveFp, gateReady);
-    applySettleRef.current = next;
+    /*SP10*/globalThis.__sp10?.("layout",action,liveFp?.slice(0,23),gateReady);/*END10*/applySettleRef.current = next;
     if (action === "fire") {
       shared.onCalculate();
     } else if (action === "observe") {

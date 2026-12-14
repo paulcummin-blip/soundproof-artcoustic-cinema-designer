@@ -263,7 +263,7 @@ export class P14TargetBackgroundScheduler {
 
     this.running = true;
     const target = this.queue.shift();
-    this.currentTarget = target;
+    /*SP10*/globalThis.__sp10?.("bg",target.key);/*END10*/this.currentTarget = target;
     const allKeys = (this.allTargets || []).map((item) => item.key);
     const progress = getTargetCacheProgress(this.projectId, this.versionId, this.currentBaseDesignFingerprint, allKeys);
     beginP14AnalysisJob(this.projectId, this.versionId, {
@@ -742,7 +742,7 @@ export class P14TargetBackgroundScheduler {
       }
     }
 
-    this.currentTarget = null;
+    /*SP10*/globalThis.__sp10?.("bg-end");/*END10*/this.currentTarget = null;
     this.running = false;
     this.scheduleNext();
   }

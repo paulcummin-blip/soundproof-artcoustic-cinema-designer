@@ -779,7 +779,7 @@ export default function OptimiseAndCalculate({
         key: trace.designFingerprint, base: startingBase, target: startingTarget, superseded: false };
       automaticSearch.current = search;
       const superseded = () => !!search && (search.superseded || automaticSearchSuperseded(search, sharedRef.current));
-      const result = await runOptimisation({
+      /*SP10*/globalThis.__sp10?.("adi",manual);/*END10*/const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
@@ -795,7 +795,7 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-      measuredRuntime = result.runtimeMetrics || measuredRuntime;
+      /*SP10*/globalThis.__sp10?.("adi-end",result.status);/*END10*/measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;

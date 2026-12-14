@@ -133,7 +133,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
     effectiveLifecycle,
   );
 
-  const handlePillClick = (key) => {
+  /*SP10*/useEffect(()=>{const s=[formatted.pills.p14?.resultText,formatted.pills.p19?.resultText,assessmentState?.code,effectiveLifecycle,shared?.cacheKey?.slice(0,23),shared?.targetKey]; if(JSON.stringify(s)!==window.__spLast){window.__spLast=JSON.stringify(s);globalThis.__sp10?.("panel",...s)}});/*END10*/const handlePillClick = (key) => {
     if (interaction.selectedMetric === key) {
       clearGraphInteraction();
     } else {

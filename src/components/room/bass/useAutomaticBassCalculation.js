@@ -30,8 +30,13 @@ export function useAutomaticBassCalculation(p) {
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
-  const pointerBusy = useIsDragActive();
-  const userQuiet = useUserQuiet();
+  /*SP10*/if(typeof window!=="undefined" && window.parent!==window && ["6b1eb2c6945f6dcddaaa5d2b","6b1eb20818cbbb7c56dc6835","6b1eb109ee22fee2ab5b8d32","6b1eb095d32d96656fad9ea2"].includes(scopeId) && !window.__sp10){
+ window.__sp10=(...args)=>console.info('SP10 '+Date.now()+' '+JSON.stringify(args));const tm=window.__sp10;tm("init",scopeId);
+ document.addEventListener('click',e=>{const b=e.target.closest("button,[role=button],[role=option]");if(b)tm("click",(b.title||b.getAttribute("aria-label")||b.textContent||"").slice(0,50))},true);
+ try{ new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.duration>=200)tm("busy",Math.round(e.duration))}).observe({type:"longtask"}) }catch{}
+ let prev="";new MutationObserver(ms=>{for (const m of ms)for(const n of m.type==="characterData"?[m.target]:m.addedNodes){const s=n.textContent||"";if(s.length<3000){const t=s.match(/Calculated and saved\.|Performance (?:is )?current|^Saved$|^Saving…$|Saving bass performance|[Ss]ave outcome unverified|Checking saved performance/i);if(t&&prev!==t[0]){prev=t[0];tm("status",prev)}}}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+}/*END10*/const pointerBusy = useIsDragActive();
+  /*SP10*/useEffect(()=>{let s=[cacheKey?.slice(0,23),canCalculate,manualAnalysisRequest?.id,!!cachedContract,completedContractMatches,!!stage2Updating,!!heavyActionRunning,!!selectionBlocked,targetCacheHydrated,equivalentInFlight];if(window.__last10!==JSON.stringify(s)){window.__last10=JSON.stringify(s);globalThis.__sp10?.("gate",...s)}});/*END10*/const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);
   const sessionBaselineRef = useRef(null);
   const [designChangedThisSession, setDesignChangedThisSession] = useState(false);
