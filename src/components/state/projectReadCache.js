@@ -131,21 +131,26 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
     sharedAnalysisReads.clear();
     sharedAnalysisContext = context;
   }
-  return singleFlight(shared ? sharedAnalysisReads : analysisReads, key, async () => {
+  // Force-only verification has no use for the full RP22 bank or the
+  // engineering publication archive. Never serve a partial row to hydration.
+  const narrow = options?.force === true && options.authorityOnly === true && !shared;
+  const load = async () => {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
     publishCounters();
     const rows = await engineeringEntity("ProjectAnalysisCache", project, version).filter(
       { project_id: project, version_id: version },
-      "-updated_date",
-      1,
+      "-updated_date", 1,
+      ...(narrow ? [0, ["id", "project_id", "version_id", "current_fingerprint", "completed_by_fingerprint"]] : []),
     );
     const activeContext = getSharedReadContext();
     if (activeContext.identity !== context.identity || (shared && activeContext !== context) || !Array.isArray(rows)) {
       throw new Error("Bass evidence response could not be verified in the current account.");
     }
     return rows[0] ?? null;
-  }, { ...options, forgetFailure: true });
+  };
+  if (narrow) return load();
+  return singleFlight(shared ? sharedAnalysisReads : analysisReads, key, load, { ...options, forgetFailure: true });
 }
 
 export function invalidateProjectRead(projectId, versionId) {

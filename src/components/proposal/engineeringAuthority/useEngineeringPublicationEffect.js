@@ -60,7 +60,7 @@ import {
   computeEngineeringFingerprint,
 } from '@/components/proposal/engineeringAuthority/engineeringFingerprint';
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
-import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
+import { withBassCacheWriteLock, reserveBassPublication } from '@/components/room/bass/bassCacheWriteLock';
 import { bassCacheKey } from '@/components/room/bass/bassCacheKey';
 import { canRequestSharedPublication, currentEngineeringPublication } from '@/components/engineering/currentEngineeringPublication';
 import { fetchDurablePublication, refreshEngineeringPublicationReaders } from '@/components/engineering/versionedEngineeringAuthority';
@@ -275,6 +275,7 @@ export function useEngineeringPublicationEffect({
     });
     let started = false;
     let bassVerified = false;
+    const releasePublication = reserveBassPublication(bassCacheKey(projectId, versionId));
     let publicationRequestSent = false;
     let failureKind = OUTCOME.VERIFICATION_UNAVAILABLE;
     let cancelled = false;
@@ -395,7 +396,7 @@ export function useEngineeringPublicationEffect({
         const publishAfterCache = async () => {
           if (cancelled) return null;
           if (bassFingerprint) {
-            const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+            const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
             if (cancelled) {
               recordPublicationAttemptGuarded(projectId, versionId, {
                 status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
@@ -554,11 +555,14 @@ export function useEngineeringPublicationEffect({
           gates: preflight.gates,
         });
         console.error('[publishEngineering] attempt stopped:', err?.message || err);
+      } finally {
+        releasePublication();
       }
     }, retrySequence ? 0 : PUBLISH_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      if (!publicationRequestSent) releasePublication();
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;

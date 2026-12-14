@@ -16,6 +16,7 @@
 
 import { base44 } from '@/api/base44Client';
 import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
+import { hasRateLimit } from '@/lib/rateLimitCoordination.js';
 import { joinPendingRecommendation } from '@/components/room/bass/bassAuthorityWriteQueue';
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { canonicalSavedValue } from '@/components/room/bass/durableBassWrite';
@@ -54,8 +55,8 @@ const SNAPSHOT_WAIT_MS = 250;
 //
 // This is deliberately small. A write refused by the app's write-traffic limit
 // is only made worse by repeating it: every further attempt adds the traffic
-// that caused the refusal. A refused write is therefore tried twice and then
-// REPORTED, so the run can end and state what happened.
+// that caused the refusal. A confirmed rate limit stops after reconciliation.
+// Other transient failures retain their original bounded retry.
 const DEFAULT_WRITE_ATTEMPTS = 2;
 const WRITE_RETRY_BACKOFF_MS = 750;
 
@@ -160,7 +161,7 @@ export async function publishRecommendation(
       const readStarted = performance.now();
       diagnostics.reads++;
       try {
-        record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+        record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
         snapshot = (record?.completed_by_fingerprint || {})[resultFingerprint] || null;
       } catch (e) {
         readError = e;
@@ -173,10 +174,11 @@ export async function publishRecommendation(
         for (let attempt = 0; attempt < boundedWrites; attempt += 1) {
           attemptsByProject.set(key, attempt + 1);
           const writeStarted = performance.now();
+          let limited = false;
           try {
             await withBassCacheWriteLock(key, async () => {
               diagnostics.reads++;
-              const fresh = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+              const fresh = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
               const current = fresh?.completed_by_fingerprint?.[resultFingerprint];
               if (!fresh?.id || !current) throw new Error('The completed bass snapshot disappeared before recommendation save.');
               const expected = { ...fresh.completed_by_fingerprint, [resultFingerprint]: { ...current, recommendation } };
@@ -186,19 +188,19 @@ export async function publishRecommendation(
               try {
                 diagnostics.writes++;
                 acknowledged = await engineeringEntity('ProjectAnalysisCache', projectId, versionId).update(fresh.id, { completed_by_fingerprint: expected });
-              } catch (e) { writeError = e; }
+              } catch (e) { writeError = e; limited = hasRateLimit(e); }
               // STEP-4: the write returned the stored record carrying exactly the intended
               // content, so the outcome is established; no second read. A failed, lost or
               // different response is verified by the readback below.
               if (!writeError && acknowledged?.id === fresh.id
                 && canonicalSavedValue(acknowledged.completed_by_fingerprint) === canonicalSavedValue(expected)) return;
               diagnostics.reads++;
-              const verified = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+              const verified = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
               if (verified?.id !== fresh.id || verified.project_id !== projectId || verified.version_id !== versionId
                 || canonicalSavedValue(verified.completed_by_fingerprint) !== canonicalSavedValue(expected)) {
                 throw writeError || new Error('Recommendation save could not be verified by durable readback.');
               }
-            });
+            }, { background: true });
             invalidateProjectAnalysisCacheRead(projectId, versionId);
             failureByProject.delete(key);
             memoryByProject.set(key, { recommendation, resultFingerprint, publishedAt: new Date().toISOString() });
@@ -210,6 +212,7 @@ export async function publishRecommendation(
               error: e,
               attempts: attempt + 1,
             });
+            if (limited || hasRateLimit(e)) break;
           } finally {
             diagnostics.writeMs += performance.now() - writeStarted;
           }
@@ -277,7 +280,7 @@ export async function hydrateRecommendation(projectId, versionId, resultFingerpr
   if (memoryByProject.has(key)) return;
 
   try {
-    const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+    const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
 
     if (!record) return;
 

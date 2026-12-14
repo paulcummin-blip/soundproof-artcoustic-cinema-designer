@@ -588,7 +588,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
           throw persistenceError(kind || OUTCOME.FAILED, 'The P14 cache save has no matching durable readback.', writeError);
         }
       }
-      });
+      }, { background: true });
       if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
       persistedSignatures.set(key, signature);
       invalidateProjectAnalysisCacheRead(projectId, versionId);
