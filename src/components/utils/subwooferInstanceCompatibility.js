@@ -10,6 +10,7 @@
 // CFG migration (to prevent autosave on the initial migration change).
 
 import {
+  WALL_BUFFER_M,
   generateStableId,
   getCabinetWidthM,
   getCabinetDepthM,
@@ -30,8 +31,6 @@ export const INSTANCE_STATUS = {
   VALID: "valid",
   ERROR: "error",
 };
-
-const WALL_BUFFER_M = 0.01;
 
 // ---------------------------------------------------------------------------
 // Default position helpers
@@ -64,8 +63,8 @@ function cabinetFootprint(model, orientation, rotationDeg) {
   );
 }
 
-function clampCentre(value, span, halfExtent, clearance = WALL_BUFFER_M) {
-  const min = halfExtent + clearance;
+function clampCentre(value, span, halfExtent) {
+  const min = halfExtent + WALL_BUFFER_M;
   const max = span - min;
   return min <= max ? Math.max(min, Math.min(max, value)) : span / 2;
 }
@@ -88,7 +87,7 @@ function presetPosition(inst, cfg, group, widthM, lengthM, qty, index) {
  * Update model for instances in a legacy group.
  * The model field changes on every instance in the group (enabled + disabled).
  * ENABLED instances also have their cabinet centre clamped inside the room
- * so a larger cabinet does not intersect a wall after a model swap. Wall
+ * with the same clearance required by Stage 2 and the optimiser. Wall
  * rotation is preserved, along with IDs, calibration and bottomHeightM.
  */
 export function applyModelChange(instances, group, newModel, roomDims, orientation) {
@@ -106,8 +105,8 @@ export function applyModelChange(instances, group, newModel, roomDims, orientati
       model,
       position: {
         ...inst.position,
-        x: clampCentre(inst.position?.x, W, halfX, 0),
-        y: clampCentre(inst.position?.y, L, halfY, 0),
+        x: clampCentre(inst.position?.x, W, halfX),
+        y: clampCentre(inst.position?.y, L, halfY),
       },
     };
   });
