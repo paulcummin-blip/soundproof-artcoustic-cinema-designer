@@ -289,7 +289,7 @@ export function useEngineeringPublicationEffect({
       try {
         // A verified existing publication short-circuits every save-oriented
         // read. The regular reader and this check use the same authorised call.
-        globalThis.__spTim?.("fetch",engineeringFingerprint);const saved = await fetchDurablePublication(projectId, versionId, {
+        const saved = await fetchDurablePublication(projectId, versionId, {
           force: retrySequence > 0, joinPending: true,
         });
         if (cancelled) return;
@@ -380,7 +380,7 @@ export function useEngineeringPublicationEffect({
         // is 2s. Settle the existing version-scoped write first, then verify its
         // read-back identity. Never send a premature/conflicting publication.
         if (bassFingerprint) {
-          globalThis.__spTim?.("settle",engineeringFingerprint);const written = await settleCompletedBassPersistence(projectId, versionId);
+          const written = await settleCompletedBassPersistence(projectId, versionId);
           if (cancelled) {
             // The effect was superseded during the bass settle. Record a
             // terminal CANCELLED so the attempt is never stranded in QUEUED.
@@ -406,7 +406,7 @@ export function useEngineeringPublicationEffect({
           ]);
           let geometry;
           if (bassFingerprint) {
-            globalThis.__spTim?.('preflight');const [record, parallelGeometry] = await Promise.all([
+            const [record, parallelGeometry] = await Promise.all([
               readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true }),
               !sharedProject && !isSharedProject(projectId) ? readGeometry() : null,
             ]);
@@ -465,20 +465,8 @@ export function useEngineeringPublicationEffect({
             fingerprint: engineeringFingerprint,
             publisherRegistered: true,
           });
-          if(globalThis.__spTim && ["6b1eb2c6945f6dcddaaa5d2b","6b1eb20818cbbb7c56dc6835","6b1eb109ee22fee2ab5b8d32","6b1eb095d32d96656fad9ea2"].includes(projectId)){
-            const d=storedVersion.design_state, r=reportSnapshot?.report_project;
-            const pt=x=>[x?.x,x?.y,x?.z];const diff=[];
-            const chk=(k,x,y)=>{if(JSON.stringify(x)!==JSON.stringify(y))diff.push([k,x,y]);};
-            for(const k of ['screen_size','screen_front_plane_m','dolby_config','acoustic_treatment_enabled','selected_abfuser_qty']) if(d[k]!=null)chk(k,d[k],r[k]);
-            chk("version",storedVersion.version_name,r.version_name);
-            for(const k of ['room_width','room_length','room_height'])chk(k,storedRoom[k],r[k]);
-            if(d.spl_config?.crossover)chk("crossover",d.spl_config.crossover,r.spl_config?.crossover);
-            for(const [k,project] of Object.entries({selected_speakers:s=>[s.id,s.role,s.model,pt(s.position)],seating_positions:s=>[s.id,...pt(s),s.rowNumber??1,s.priority||"secondary"],subwooferInstances:s=>[s.id,s.model,s.enabled!==false,pt(s.position),s.bottomHeightM??0,s.rotationDeg??0,s.orientation??"vertical",s.delayMs??0,s.gainDb??0,s.polarity??1,s.phaseControlDeg??0]})){
-             const a=d[k]||[],b=r[k]||[];chk(k,a.length,b.length);if(Array.isArray(a))a.forEach((s,i)=>{if(b[i])chk(k+i,project(s),project(b[i]))})
-            }
-            globalThis.__spTim("inputs",diff.slice(0,3));}
           publicationRequestSent = true;
-          globalThis.__spTim?.("publish",engineeringFingerprint);const request = {
+          const request = {
             expected_version_revision: storedVersion.updated_date,
             project_id: projectId,
             version_id: versionId,
@@ -515,7 +503,7 @@ export function useEngineeringPublicationEffect({
             ownerContext = getSharedReadContext();
           }
           return deliverPublication({
-            request, invoke: payload => {globalThis.__spTim?.('post',new TextEncoder().encode(JSON.stringify(payload)).length);return base44.functions.invoke('publishEngineering', payload)},
+            request, invoke: payload => base44.functions.invoke('publishEngineering', payload),
             canContinue: () => !cancelled,
             standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
             readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),
@@ -540,10 +528,10 @@ export function useEngineeringPublicationEffect({
         // read back by fingerprint. Only an acknowledged write counts as
         // published — a request that returned without one does not, and the
         // report gate will say so instead of reporting Current.
-        globalThis.__spTim?.("response",engineeringFingerprint);const body = response?.data || response || {};
+        const body = response?.data || response || {};
         if (response === null) return;
-        globalThis.__spTim?.("stored",response?.status,body?.created,body?.recovered_writes?.length,response?.recovery?.action,body?.version?.published_fingerprint);const acknowledgement = body.acknowledgement || null;
-        globalThis.__spTim?.("checkReceipt",engineeringFingerprint);const recoveredWrites=body.recovered_writes || [];
+        const acknowledgement = body.acknowledgement || null;
+        const recoveredWrites=body.recovered_writes || [];
         if (response?.recovery?.firstStatus === 409) {
           reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
             projectId,versionId,http_status:409,
@@ -562,7 +550,7 @@ export function useEngineeringPublicationEffect({
             body.editing_settled!==false) {
           const readback = ownerContext && !response?.recovery && !recoveredWrites.length &&
             ownerPublicationReadback(body, { projectId, versionId, engineeringFingerprint, bassFingerprint, inputsFingerprint });
-          globalThis.__spTim?.("reused",!!readback, body?.spElapsed);refreshEngineeringPublicationReaders(projectId, versionId, readback ? {context: ownerContext, result: readback} : null);
+          refreshEngineeringPublicationReaders(projectId, versionId, readback ? {context: ownerContext, result: readback} : null);
           explicitRequestRef.current = false;
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
@@ -611,7 +599,7 @@ export function useEngineeringPublicationEffect({
           assessmentComplete: preflight.assessmentComplete,
           gates: preflight.gates,
         });
-        globalThis.__spTim?.('stopped',err?.response?.status,err?.response?.data?.stage,err?.response?.data?.error); console.error('[publishEngineering] attempt stopped:', err?.message || err);
+        console.error('[publishEngineering] attempt stopped:', err?.message || err);
       } finally {
         releasePublication();
       }

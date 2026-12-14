@@ -318,7 +318,7 @@ export default function OptimiseAndCalculate({
     // waits for the bass owner to advance past the key captured before ITS
     // commit. (Mirrors handlePhysicalRecalculate's fingerprint-advancement wait.)
     const preCommitKeyRef={current:sharedRef.current?.cacheKey||null};
-/*SPTR*/globalThis.__spTim?.("transaction");/*ENDSPTR*/    return withElectronicPersistence(projectId,versionId,async io=>{/*SPTR*/globalThis.__spTim?.("admitted");/*ENDSPTR*/
+    return withElectronicPersistence(projectId,versionId,async io=>{
       if(!settingsEqual(await io.readback(),before))throw new Error("The saved starting settings changed. Run ADI again.");
       const guard=()=>{
         const live=liveElectronicRef.current;
@@ -573,7 +573,7 @@ export default function OptimiseAndCalculate({
       : null;
 
   // ── Main orchestration: triggered by the OPTIMISE & CALCULATE button ──
-  const handleStart = useCallback(async ({ manual = false } = {}) => { globalThis.__spTim?.("origin",manual); if(manual)window.__spSetup=null;
+  const handleStart = useCallback(async ({ manual = false } = {}) => {
     if (runningRef.current) return;
     if (bassActionDisabled || !hasCanonicalInstances) return;
 
@@ -779,7 +779,7 @@ export default function OptimiseAndCalculate({
         key: trace.designFingerprint, base: startingBase, target: startingTarget, superseded: false };
       automaticSearch.current = search;
       const superseded = () => !!search && (search.superseded || automaticSearchSuperseded(search, sharedRef.current));
-/*SPTR*/globalThis.__spTim?.("adi-start");/*ENDSPTR*/      const result = await runOptimisation({
+      const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
@@ -795,7 +795,7 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-globalThis.__spTim?.("adi-end",result.status);      measuredRuntime = result.runtimeMetrics || measuredRuntime;
+      measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
@@ -1261,7 +1261,7 @@ globalThis.__spTim?.("adi-end",result.status);      measuredRuntime = result.run
         }
         recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
         const live = sharedRef.current;
-/*SPTR*/globalThis.__spTim?.("claim",postApplyDesignFingerprint===postApplyResultFingerprint, live?.completedBassAuthority?.contract?.job?.resultFingerprint===postApplyResultFingerprint,live?.targetKey===startingTarget);/*ENDSPTR*/        if (live?.cacheKey === postApplyDesignFingerprint && live?.completedBassAuthority?.contract?.job?.resultFingerprint === postApplyResultFingerprint) {
+        if (live?.cacheKey === postApplyDesignFingerprint && live?.completedBassAuthority?.contract?.job?.resultFingerprint === postApplyResultFingerprint) {
           completeAppliedAutomaticRun(projectId, versionId, startingBase, live.baseDesignFingerprint, startingTarget, {
             manual, receipt: verifiedReceipt, runId: activeRun.runId, currentFingerprint: live.cacheKey,
             resultFingerprint: postApplyResultFingerprint, currentTarget: live.targetKey,
@@ -1653,7 +1653,7 @@ globalThis.__spTim?.("adi-end",result.status);      measuredRuntime = result.run
     }, 50);
   }, [projectId, versionId]);
   useEffect(() => {
-    if (window.__spSetup!==projectId && autoElectronicDecision.run) startElectronicRun(autoElectronicDecision.key);
+    if (autoElectronicDecision.run) startElectronicRun(autoElectronicDecision.key);
   }, [autoElectronicDecision.run, autoElectronicDecision.key, startElectronicRun]);
   useEffect(() => () => {
     clearTimeout(autoElectronicTimerRef.current);
@@ -1825,11 +1825,6 @@ globalThis.__spTim?.("adi-end",result.status);      measuredRuntime = result.run
 
   return (
     <div className="space-y-3">
-      {/*SPTR*/window.parent!==window && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517" && !readOnly && !adiWorkflowRunning && subwooferInstances?.length===4 && subwooferInstances.every((s,i)=>s.model?.toLowerCase()===(i<2?"sub3-12":"sub2-12")) && <button type="button" onClick={()=>{
-  window.__spSetup=projectId;globalThis.__spTim?.("action");commitInstances(subwooferInstances.map(({phaseControlDeg,tuningSource,appliedV2Provenance,...s})=>({...s,delayMs:0,gainDb:0,polarity:1})));
-  appState.updateGlobalSpl({crossover:{"frequencyHz":90,"speakerHpSlopeDbPerOct":24,"subwooferLpSlopeDbPerOct":24,"linkFrequencies":true,"subwooferFrequencyHz":90},bassAdiReceipt:null});
-}}>Internal fixture · reset for publication check</button>}
-      {window.__spSetup===projectId && !adiWorkflowRunning && !readOnly && <button type="button" disabled={bassActionDisabled} onClick={runCalibrationAutoApply}>Internal fixture · manual ADI</button>}
       {adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt, shared?.authoritative?.integrationIdentity) && !adiWorkflowRunning && (
         <p className="rounded-lg border border-[#E5E5E5] bg-[#F8F8F8] p-3 text-[12px] text-[#3E4349]" role="status">
           Speaker or crossover settings have changed since ADI checked their integration.

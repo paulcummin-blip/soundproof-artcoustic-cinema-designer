@@ -52,7 +52,7 @@ async function commit(entity, scope, patch, matches, stage, recoveries) {
   throw conflict(stage+'_unverified');
 }
 
-export async function selectVerifiedPublication({entities, project, version, cache, patch, publication, versionPatch,tick=()=>{}}) {
+export async function selectVerifiedPublication({entities, project, version, cache, patch, publication, versionPatch}) {
   const recoveries = [];
   const controlled = version.controlled_save === true;
   const key = publication.engineering_fingerprint;
@@ -92,7 +92,7 @@ export async function selectVerifiedPublication({entities, project, version, cac
   } else if (!hasEvidence(cache)) {
     throw conflict('existing_evidence');
   }
-  tick();const selected = row => sameScope(row) && row.id===versionId && (row.controlled_save===true)===controlled &&
+  const selected = row => sameScope(row) && row.id===versionId && (row.controlled_save===true)===controlled &&
     Object.entries(versionPatch).every(([field,value])=>row[field]===value);
   // No timestamp churn or second version mutation after a lost acknowledgement.
   const storedVersion = selected(version) ? await entities.ProjectVersion.get(versionId) :
@@ -103,7 +103,7 @@ export async function selectVerifiedPublication({entities, project, version, cac
     },versionPatch,selected,'selection',recoveries);
   // Recheck after the pointer CAS. A background target update can legitimately
   // move the cache revision. In that case verify the actual entry again.
-  tick();let latest;
+  let latest;
   try {
     [latest]=await entities.ProjectAnalysisCache.filter(
       {project_id:projectId,version_id:versionId},'-updated_date',1,0,['id','updated_date','current_fingerprint']);

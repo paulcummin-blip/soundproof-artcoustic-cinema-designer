@@ -57,7 +57,7 @@ import { admitSharedPublication, settleSharedPublication, parseEditingFlag } fro
  */
 export default async function(req) {
   try {
-    const zero=Date.now(), spElapsed:number[]=[];const tick=()=>spElapsed.push(Date.now()-zero);const base44 = createClientFromRequest(req);
+    const base44 = createClientFromRequest(req);
     const sessionUser = await base44.auth.me();
     if (!sessionUser) {
       return Response.json({ error: 'UNAUTHENTICATED' }, { status: 401 });
@@ -77,7 +77,7 @@ export default async function(req) {
       return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 });
     }
 
-    tick();const projectId = String(body?.project_id || '').trim();
+    const projectId = String(body?.project_id || '').trim();
     const versionId = String(body?.version_id || '').trim();
     const fingerprint = String(body?.engineering_fingerprint || '').trim();
     const engineeringSummary = body?.engineering_summary;
@@ -154,7 +154,7 @@ export default async function(req) {
     // Read only until the strict producer contract passes. No defaults/backfill.
     // After authorisation these reads are independent. The speculative target
     // bank is neither publication evidence nor part of the conditional patch.
-    tick();let [cacheRecord, reportCalculationFingerprints] = await Promise.all([
+    let [cacheRecord, reportCalculationFingerprints] = await Promise.all([
       loadCacheRecord(service, projectId, versionId, [
         'id', 'project_id', 'version_id', 'account_id', 'updated_date', 'status',
         'current_fingerprint', 'engineering_publications', 'completed_by_fingerprint',
@@ -166,7 +166,7 @@ export default async function(req) {
     // bounded retention below, so they are read here and protected explicitly:
     // the fingerprint each saved report states, and the bass contract every stored
     // publication in this row is backed by.
-    tick();const protectedBassFingerprints = [
+    const protectedBassFingerprints = [
       ...reportCalculationFingerprints,
       ...collectPublicationBassFingerprints(cacheRecord),
     ];
@@ -358,11 +358,11 @@ export default async function(req) {
     }
     // All callers share this ordering, including a same-key repair. Shared
     // operations were fenced above and settle only after both reads below.
-    tick();const selected = await selectVerifiedPublication({
+    const selected = await selectVerifiedPublication({
       entities:service.entities, project, version, cache:cacheRecord, patch:stagedPatch,
-      publication, versionPatch,tick,
+      publication, versionPatch,
     });
-    tick();let updatedVersion = selected.storedVersion;
+    let updatedVersion = selected.storedVersion;
     cacheRecord = selected.storedCache;
     if (retentionPruned.length) {
       console.warn(
@@ -460,7 +460,7 @@ export default async function(req) {
     }
 
     return Response.json({
-      ...(["6b1eb2c6945f6dcddaaa5d2b", "6b1eb20818cbbb7c56dc6835", "6b1eb109ee22fee2ab5b8d32", "6b1eb095d32d96656fad9ea2"].includes(projectId)?{spElapsed}:{}),publication: cleanPublicationForResponse(findPublication(cacheRecord, fingerprint)),
+      publication: cleanPublicationForResponse(findPublication(cacheRecord, fingerprint)),
       created,
       compatibility_write: compatibilityWrite,
       recovered_writes: selected.recoveries,
