@@ -486,7 +486,9 @@ function CategoryRow({
       : [];
 
   let adjustmentLines = [];
-  if ((isIdentified || isApplied || isUndone || isHistorical) && lever) {
+  if (status.savedChanges) {
+    adjustmentLines = status.savedChanges.map(({ label, from, to }) => label + "  " + from + " → " + to);
+  } else if ((isIdentified || isApplied || isUndone || isHistorical) && lever) {
     if (cat.key === "crossover") {
       const rows = (Array.isArray(lever.tuning) ? lever.tuning : [])
         .map(formatCombinedRow).filter(Boolean);
@@ -655,6 +657,7 @@ export default function AdiOptimiserResults({
   planView,
   previousAssessment = false,
   completionReceipt,
+  terminalChanges,
   projectId,
   versionId,
   currentDesignFingerprint,
@@ -695,7 +698,11 @@ export default function AdiOptimiserResults({
     },
     () => 0,
   );
-  const summary = buildSummary({ planView, dismissedCount, completionReceipt });
+  const appliedRows = terminalChanges && !previousAssessment && !planView?.undoneVerified
+    && !planView?.appliedPending && !planView?.appliedIncomplete ? terminalChanges : null;
+  const summary = appliedRows
+    ? "Electronic optimisation applied and verified."
+    : buildSummary({ planView, dismissedCount, completionReceipt });
 
   // ── Verified-apply header ──
   // After a verified application, show "ADI optimisation complete" with the
@@ -846,7 +853,9 @@ export default function AdiOptimiserResults({
             ? (planView?.calibrationEvidence?.levers?.[cat.calibKey]
               || (cat.calibKey === "combined" ? planView?.calibrationEvidence?.combined : null))
             : null;
-          const status = resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning });
+          const status = appliedRows?.[cat.key] && !isRunning
+            ? { key: "applied", label: "Applied and verified", tone: "applied", savedChanges: appliedRows[cat.key] }
+            : resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning });
           const prevGroup = idx > 0 ? cats[idx - 1].group : null;
           const showGroupHeader = cat.group !== prevGroup;
           return (

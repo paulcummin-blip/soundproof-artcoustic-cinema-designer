@@ -82,3 +82,33 @@ export function deriveNoChangeReceipt(plan, ids = {}) {
     changes: [],
   };
 }
+
+// A completed search can have no overall plan yet independently verify a
+// gain, delay or phase change. This is strictly for the terminal evidence
+// display. It grants no permission to apply, save or publish.
+export function terminalElectronicChanges(plan, receipt, ids) {
+  if (plan?.recordKind !== "run_evidence" || !plan.terminalOutcome ||
+      !isVerifiedCompletion(plan, ids) || !plan.completion.electronicChangesApplied ||
+      !plan.decisionApplied || plan.resultFingerprint !== ids.currentDesignFingerprint) return null;
+  const d = plan.electronicApplyDecision;
+  const run = plan.run.runId;
+  if (d?.verified !== true || d.runId !== run || d.receipt?.runId !== run ||
+      d.receipt.status !== "verified" || receipt?.status !== "verified" ||
+      receipt.operation === "restore" || receipt.projectId !== ids.projectId || receipt.versionId !== ids.versionId ||
+      receipt.runId !== run || receipt.resultFingerprint !== plan.resultFingerprint ||
+      !receipt.candidateId || receipt.candidateId !== d.candidateId ||
+      !Array.isArray(receipt.changes) || !receipt.changes.length ||
+      receipt.changes.length !== d.receipt.changes?.length) return null;
+  const rows = {};
+  for (const [i, change] of receipt.changes.entries()) {
+    const saved = d.receipt.changes[i];
+    if (!change?.label || change.label !== saved?.label || change.to !== saved.to ||
+        change.from !== saved.from || change.from === change.to) return null;
+    const match = /^Sub [0-9]+ · (Gain|Delay|Phase|Polarity)$/.exec(change.label);
+    const key = match ? (match[1] === "Polarity" ? "phase" : match[1].toLowerCase())
+      : /^(Speaker high-pass|Subwoofer low-pass|Crossover frequencies)/.test(change.label) ? "crossover" : null;
+    if (!key) return null;
+    (rows[key] ||= []).push(change);
+  }
+  return rows;
+}
