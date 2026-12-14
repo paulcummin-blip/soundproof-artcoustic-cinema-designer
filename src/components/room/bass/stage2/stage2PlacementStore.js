@@ -29,6 +29,7 @@ import {
   getCachedRawTransfersForFingerprint,
 } from "./stage2RawTransferCache.js";
 import { searchDelayOnly, searchLevelAndDelay } from "./stage2TuningSearch.js";
+import { stage1ElectronicTuning } from "../stage1/stage1ElectronicCarryForward";
 import { bassCacheKey } from "../bassCacheKey";
 
 const listeners = new Set();
@@ -794,6 +795,24 @@ export class Stage2PlacementController {
           phase: "confirmation",
           tuningVariant: "level-delay",
           tuning: finalist.tuning,
+          rawTransfer,
+        });
+        this.confirmationJobsPlanned++;
+        this.totalJobsPlanned++;
+      }
+
+      // ADI: the electronic settings Stage 1 demonstrated for this arrangement are the
+      // starting point of the product-specific assessment, not something to rediscover.
+      // They are confirmed through the same canonical chain as every other candidate, so
+      // the product's own limits decide whether they stand.
+      const carried = stage1ElectronicTuning(this.quantityFinalists[qty], finalistId, sources?.length);
+      if (carried) {
+        jobs.push({
+          finalist: { id: finalistId, familyId, sources },
+          quantity: qty,
+          phase: "confirmation",
+          tuningVariant: "level-delay",
+          tuning: carried,
           rawTransfer,
         });
         this.confirmationJobsPlanned++;
