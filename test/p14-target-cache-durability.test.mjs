@@ -467,3 +467,36 @@ test('a stale, different-version or incomplete authority cannot consume the bank
   assert.ok(isTargetCacheDirty(PROJECT_ID, VERSION_ID));
   assert.equal(select({}),null);
 });
+
+import { joinPendingRecommendation } from "@/components/room/bass/bassAuthorityWriteQueue";
+import { startWorkflow, setRecalculating, setComplete } from "@/components/room/bass/optimiseWorkflow/optimiseWorkflowStore";
+import { getP14TargetBackgroundScheduler } from "@/components/room/bass/p14TargetBackgroundScheduler";
+
+test('only the matching pending authority can acknowledge a new recommendation and seed together',async()=>{
+  const data=seed(), key=bassCacheKey(PROJECT_ID,VERSION_ID);
+  setRecalculating(PROJECT_ID,VERSION_ID);
+  const written=queueBassAuthorityWrite(key,'join',null,data);
+  assert.equal(joinPendingRecommendation(key,'different',{}),null);
+  const joined=joinPendingRecommendation(key,'fp',{run:'verified'});
+  assert.equal(joinPendingRecommendation(key,'fp',{run:'late'}),null);
+  assert.equal(await joined,true);
+  assert.equal(await written,true);
+  const row=globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID);
+  assert.equal(row.completed_by_fingerprint.fp.recommendation.run,'verified');
+  assert.ok(row.target_cache.targets['minimum-L3']);
+  setComplete(PROJECT_ID,VERSION_ID,{},null,false);
+});
+test('superseded pre-apply bank does not write in front of the verified result', async()=>{
+  seed();
+  const s=getP14TargetBackgroundScheduler();
+  Object.assign(s,{projectId:PROJECT_ID,versionId:VERSION_ID,currentBaseDesignFingerprint:BASE_DESIGN_FP,cancelled:false});
+  startWorkflow(PROJECT_ID,VERSION_ID);
+  s.flushSettledFamily();
+  assert.ok(isTargetCacheDirty(PROJECT_ID,VERSION_ID));
+  s.cancel({superseded:true});
+  setComplete(PROJECT_ID,VERSION_ID,{},null,false);
+  assert.ok(isTargetCacheDirty(PROJECT_ID,VERSION_ID));
+  assert.equal(globalThis.__P14_CACHE_MOCK_DB__.size,0);
+  await flushTargetCachePersistence(PROJECT_ID,VERSION_ID);
+  assert.ok(globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID).target_cache);
+});
