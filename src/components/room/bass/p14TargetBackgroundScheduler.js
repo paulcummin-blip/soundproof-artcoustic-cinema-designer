@@ -334,7 +334,7 @@ export class P14TargetBackgroundScheduler {
         if (this.worker === worker && this.currentTarget === target)
           this.handleWorkerError(target, targetBaseDesignFingerprint, fingerprint, calibrationFingerprint);
       };
-/*SPTR*/globalThis.__spTim?.("bgStart",target.key);/*ENDSPTR*/      worker.postMessage({
+      worker.postMessage({
         requestId,
         fingerprint,
         identity,
@@ -396,7 +396,7 @@ export class P14TargetBackgroundScheduler {
       this.handleTargetFailure(target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint, null, 'worker-error');
       return;
     }
-/*SPTR*/if (message.type==="complete")globalThis.__spTim?.("bgResult");/*ENDSPTR*/    if (message.type !== "complete") return; // ignore progress
+    if (message.type !== "complete") return; // ignore progress
 
     const compatibility = validateOptimiserVersions(message, BASS_OPTIMISER_VERSIONS);
     if (!compatibility.valid) {
@@ -645,7 +645,7 @@ export class P14TargetBackgroundScheduler {
    * next target via the idle-delay scheduler. This replaces the old
    * unconditional yieldAndRunNext() that silently lost failed targets.
    */
-  applyTargetDecision(decision, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint, compactContract, workerResult, failureReason) {/*SPTR*/globalThis.__spTim?.("bgDecision",target.key);/*ENDSPTR*/
+  applyTargetDecision(decision, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint, compactContract, workerResult, failureReason) {
     if (decision.action === "advance" && this.worker && this.queue.length && !this.cancelled
         && targetBaseDesignFingerprint === this.currentBaseDesignFingerprint) {
       this.worker.onmessage = null;

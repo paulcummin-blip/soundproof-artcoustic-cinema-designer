@@ -508,8 +508,8 @@ export function flushTargetCachePersistence(projectId, versionId) {
   const dbFilter = bassDbFilter(projectId, versionId);
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
     try {
-/*SPTR*/globalThis.__spTim?.("bankWait",Object.keys(snapshot.targets).length);/*ENDSPTR*/      await withBassCacheWriteLock(key, async () => {
-/*SPTR*/globalThis.__spTim?.("bankLock",Object.keys(snapshot.targets).length);/*ENDSPTR*/      const entity = engineeringEntity("ProjectAnalysisCache", projectId, versionId);
+      await withBassCacheWriteLock(key, async () => {
+      const entity = engineeringEntity("ProjectAnalysisCache", projectId, versionId);
       const fields = ['id', 'project_id', 'version_id', 'account_id', 'target_cache', 'completed_cache_version', 'instance_authority_version', 'metric_schema_version'];
       const read = async () => {
         const rows = await entity.filter(dbFilter, '-updated_date', 100, 0, fields);
@@ -519,7 +519,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
       let record, project;
       try {
         record = (await read())[0] || null;
-/*SPTR*/globalThis.__spTim?.("bankRead",Object.keys(snapshot.targets).length);/*ENDSPTR*/        project = await readProjectRecord(projectId);
+        project = await readProjectRecord(projectId);
         if (!project) throw new Error('The owning project could not be verified.');
       } catch (error) {
         throw verificationError('The saved P14 cache could not be checked. Retry verification.', error);
@@ -538,12 +538,12 @@ export function flushTargetCachePersistence(projectId, versionId) {
         let response = null;
         let writeError = null;
         try {
-/*SPTR*/globalThis.__spTim?.("bankWrite",Object.keys(snapshot.targets).length);/*ENDSPTR*/          response = record?.id ? await entity.update(record.id, payload) : await entity.create(payload);
+          response = record?.id ? await entity.update(record.id, payload) : await entity.create(payload);
           if (response?.error || response?.success === false) {
             writeError = persistenceError(OUTCOME.FAILED, response?.message || 'Target cache save refused.');
           }
         } catch (error) { writeError = error; }
-/*SPTR*/globalThis.__spTim?.("bankCheck",Object.keys(snapshot.targets).length,!!response?.id,matches(response),writeError?.status);/*ENDSPTR*/        const id = record?.id || response?.id;
+        const id = record?.id || response?.id;
         const kind = writeError ? classifyPersistenceWrite(writeError) : null;
         if (kind === OUTCOME.ADMISSION_DENIED) throw persistenceError(kind, 'P14 cache save was blocked.', writeError);
         let rows;
@@ -556,7 +556,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
         }
       }
       });
-/*SPTR*/globalThis.__spTim?.("bankDone",Object.keys(snapshot.targets).length);/*ENDSPTR*/      persistedSignatures.set(key, signature);
+      persistedSignatures.set(key, signature);
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       // Write succeeded — clear any previous failure record for this project.
       persistenceFailures.delete(key);
@@ -566,7 +566,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
       // result remains in memory and available for immediate use — it is NOT
       // falsely treated as durably saved.
       dirtyProjects.add(key);
-/*SPTR*/globalThis.__spTim?.("bankFail",Object.keys(snapshot.targets).length);/*ENDSPTR*/      persistenceFailures.set(key, {
+      persistenceFailures.set(key, {
         error: e?.message || String(e),
         outcome: e?.persistenceOutcome || OUTCOME.OUTCOME_UNVERIFIED,
         timestamp: Date.now(),
