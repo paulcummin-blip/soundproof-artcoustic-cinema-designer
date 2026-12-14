@@ -106,7 +106,7 @@ function invokeOptional(target,name,data,{timeoutMs=OPTIONAL_REQUEST_TIMEOUT_MS,
   });
  });
 }
-const excluded=/^(getAccountAccessContext|recordAccountAccess|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|manageSystemHealthIncident|generateProposal)$/;
+const excluded=/^(getAccountAccessContext|recordAccountAccess|recordAccessJourney|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|manageSystemHealthIncident|generateProposal)$/;
 export function instrumentClientExperience(client){
  const wrap=(fn,owner,operation)=>function(...args){
   const scope=getExperienceContext();

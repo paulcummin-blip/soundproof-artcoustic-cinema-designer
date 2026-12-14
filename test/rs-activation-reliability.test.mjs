@@ -308,7 +308,7 @@ test('displayed support reference is a stored, retrievable diagnostic with the r
   assert.ok(!/token|password/i.test(occ.diagnostic_summary));
 });
 
-test('a confirmed denial also stores a diagnostic (low severity, no alert email)', async () => {
+test('a confirmed denial also stores a diagnostic (medium severity, commercial access failure, no alert email)', async () => {
   resetAccessDenialDedupe();
   const w = world({ rsStatus: 'suspended' });
   const { status, body } = await callEntry(w, 'u-rs1', 'corr-trace-0002');
@@ -316,7 +316,7 @@ test('a confirmed denial also stores a diagnostic (low severity, no alert email)
   assert.equal(body.reason, 'RS_APPROVAL_SUSPENDED');
   assert.equal(body.retryable, false);
   const group = incidents(w.entities).find((i) => i.incident_reference === body.incident_reference);
-  assert.equal(group.severity, 'low');
+  assert.equal(group.severity, 'medium');
   assert.equal(w.emails.length, 0);
 });
 

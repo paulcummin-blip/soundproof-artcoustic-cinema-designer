@@ -1,5 +1,6 @@
 import { recordSystemIncident } from './incidentRecorder.js';
 import { safeDiagnostic } from './clientIncidentPolicy.js';
+import { isExpectedRejection } from './accessJourneyPolicy.js';
 
 export function safeAuthCorrelation(value) {
   return /^[a-zA-Z0-9-]{8,100}$/.test(String(value || '')) ? String(value) : crypto.randomUUID();
@@ -47,9 +48,10 @@ const DENIAL_MAX_KEYS = 200;
 const recentDenials = new Map();
 export function resetAccessDenialDedupe() { recentDenials.clear(); }
 
-// Denials that already have their own dedicated screen and show no support reference.
-const SILENT_DENIALS = new Set(['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_NOT_ACTIVATED', 'ACCOUNT_EXPIRED']);
-export function accessDenialWarrantsDiagnostic(reason) { return Boolean(reason) && !SILENT_DENIALS.has(reason); }
+// Expected security and lifecycle rejections (suspended, expired, not activated, disabled, unverified,
+// deactivated membership) are not engineering defects and raise no incident. They remain visible as
+// journey records, retrievable by the attempt reference the dealer is shown.
+export function accessDenialWarrantsDiagnostic(reason) { return Boolean(reason) && !isExpectedRejection(reason); }
 
 /**
  * Records one protected diagnostic (a System Health occurrence, admin-read only) for an
@@ -88,7 +90,9 @@ export async function recordAccessDenialDiagnostic(base44, {
     const incident = await recordSystemIncident(base44, {
       component: 'authentication', operation: 'getAccountAccessContext',
       error_code: unavailable ? 'ACCOUNT_VERIFICATION_UNAVAILABLE' : 'ACCOUNT_ACCESS_DENIED',
-      severity: unavailable ? 'high' : 'low',
+      // A confirmed refusal of a legitimate authenticated user is a commercial access failure (medium, no
+      // alert email); an unavailable verification is a system fault (high).
+      severity: unavailable ? 'high' : 'medium',
       account_id: context?.account?.id || null,
       operation_id: correlation,
       stage_failed: detail.stage || stage,

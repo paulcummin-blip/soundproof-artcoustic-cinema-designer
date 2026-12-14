@@ -1,0 +1,42 @@
+{
+  "name": "Access Journey Sign-in Observed",
+  "description": "When Base44 reports a successful sign-in, records the user id, method and time so System Health can tell a sign-in that never reached Sound Proof from one that did. Stores no email, token or credential. Changes no access, membership or account data.",
+  "trigger": {
+    "config": {
+      "trigger_type": "app_user_auth",
+      "events": [
+        "login",
+        "signup"
+      ]
+    },
+    "condition": null
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "access_journey_sign_in_observed",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "record_sign_in": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "recordPlatformAuthEvent",
+            "args": {
+              "user_id": "${ .trigger.user_id }",
+              "auth_method": "${ .trigger.auth_method }",
+              "occurred_at": "${ .trigger.occurred_at }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Record sign-in",
+            "description": "User id, method and time only"
+          }
+        }
+      }
+    ]
+  }
+}

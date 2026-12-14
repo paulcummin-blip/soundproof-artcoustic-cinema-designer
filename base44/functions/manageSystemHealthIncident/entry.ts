@@ -2,6 +2,7 @@ import { readSaveSummary } from '../../shared/systemHealth/saveReliability.js';
 import { occurrenceFilter, queryOccurrences } from '../../shared/systemHealth/occurrenceQuery.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
+import { summariseJourneys } from '../../shared/systemHealth/accessJourney.js';
 
 /**
  * Admin-only incident management for the Sound Proof System Health area.
@@ -40,6 +41,12 @@ export default async function(req) {
         if (error instanceof RangeError) return Response.json({ error: error.message }, { status: 422 });
         throw error;
       }
+    }
+
+    if (action === 'access_journey_summary') {
+      const days = body.days ?? 7;
+      if (![1, 7, 30].includes(days)) return Response.json({ error: 'Invalid reporting window' }, { status: 400 });
+      return Response.json(await summariseJourneys(base44, { days }));
     }
 
     if (action === 'list_occurrences') {

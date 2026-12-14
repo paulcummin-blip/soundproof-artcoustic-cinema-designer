@@ -1,4 +1,5 @@
 import ExperienceContext from "@/components/systemHealth/ExperienceContext";
+import AccessJourneyArrival from "@/components/systemHealth/AccessJourneyArrival";
 import './App.css'
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -134,6 +135,8 @@ const AuthenticatedApp = () => {
   }
 
   return (
+    <>
+    <AccessJourneyArrival />
     <LayoutWrapper currentPageName={mainPageKey}>
       <Routes>
         <Route path="/" element={<AccessHome />} />
@@ -193,6 +196,7 @@ const AuthenticatedApp = () => {
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </LayoutWrapper>
+    </>
   );
 };
 

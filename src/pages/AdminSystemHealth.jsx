@@ -1,4 +1,5 @@
 import SaveReliabilitySection from '@/components/admin/system-health/SaveReliabilitySection';
+import AccessJourneySection from '@/components/admin/system-health/AccessJourneySection';
 import OccurrenceHistory from '@/components/admin/system-health/OccurrenceHistory';
 import { frontendBuildId } from '@/components/systemHealth/clientExperienceMonitor';
 import React, { useEffect, useMemo, useState } from "react";
@@ -156,6 +157,7 @@ export default function AdminSystemHealth() {
         ]}
       />
 
+      <AccessJourneySection />
       <SaveReliabilitySection />
       <OccurrenceHistory />
       <IncidentsSection />

@@ -8,6 +8,10 @@ import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 import { retryAuthRequest, isUnexpectedAuthFailure, authFailureStatus, authCorrelationId, runAccountAccessCheck, resetAccountAccessRequests, hasRateLimit } from '@/lib/authRecovery';
 import { reportClientFailure, setExperienceContext } from '@/components/systemHealth/clientExperienceMonitor';
 import { denialMessage, isVerificationUnavailable, supportReference } from '@/lib/accessDenialCopy';
+import {
+  beginAccessJourney, journeyRequestFields, journeyStage, journeyActivationConsumed,
+  journeyServerHandled, journeyFailed, noteLoginRedirect,
+} from '@/lib/accessJourney';
 
 const AuthContext = createContext();
 
@@ -58,6 +62,8 @@ export const AuthProvider = ({ children }) => {
   };
   const runAppState = async () => {
     correlationId.current = authCorrelationId();
+    // The attempt reference is the correlation id: one reference for every stage of this start.
+    beginAccessJourney({ attemptRef: correlationId.current, hasToken: Boolean(appParams.token) });
     checkStage.current = 'public_settings';
     try {
       setIsLoadingPublicSettings(true);
@@ -88,6 +94,11 @@ export const AuthProvider = ({ children }) => {
         setIsLoadingPublicSettings(false);
       } catch (appError) {
         reportAuthFailure(appError);
+        if (isUnexpectedAuthFailure(appError)) {
+          journeyFailed({ classification: 'AUTH_PROVIDER_FAILURE', stage: 'public_settings', reason: 'REQUEST_FAILED', httpStatus: authFailureStatus(appError) });
+        } else {
+          journeyServerHandled();
+        }
         
         // Handle app-level errors
         if (appError.status === 403 && appError.data?.extra_data?.reason) {
@@ -138,6 +149,7 @@ export const AuthProvider = ({ children }) => {
       checkStage.current = 'authenticated_session';
       const currentUser = await retryAuthRequest(() => base44.auth.me());
       setExperienceContext({userId: currentUser.id, accountId: currentUser.account_id || null});
+      journeyStage('session_established');
 
       // A platform administrator opens Sound Proof directly. Admin authority is
       // the authenticated Base44 session role alone (the same authority the
@@ -148,6 +160,7 @@ export const AuthProvider = ({ children }) => {
       // unread for an admin session.
       if (currentUser?.role === 'admin') {
         takePortalLaunchPass();
+        journeyStage('access_context_resolved');
         setUser({
           ...currentUser,
           access_context: buildPlatformAdminAccessContext(currentUser),
@@ -170,9 +183,15 @@ export const AuthProvider = ({ children }) => {
             launch_pass: launchPass,
             target: 'SOUND_PROOF',
           });
+          journeyActivationConsumed();
         } catch (launchError) {
           const payload = launchError?.response?.data || launchError?.data || {};
           const reason = payload?.reason || 'PORTAL_LAUNCH_REJECTED';
+          // A stated refusal needs an administrator; a transport or server failure is a system fault.
+          journeyFailed({
+            classification: 'PORTAL_ACTIVATION_FAILURE', stage: 'portal_launch', httpStatus: authFailureStatus(launchError),
+            reason: payload?.reason || (isUnexpectedAuthFailure(launchError) ? 'PORTAL_LAUNCH_UNAVAILABLE' : 'PORTAL_LAUNCH_REJECTED'),
+          });
           setUser(currentUser);
           setIsAuthenticated(false);
           setAuthError({
@@ -196,12 +215,16 @@ export const AuthProvider = ({ children }) => {
         checkStage.current = 'getAccountAccessContext';
         const response = await retryAuthRequest(() => runAccountAccessCheck(() => base44.functions.invoke('getAccountAccessContext', {
           correlation_id: correlationId.current,
+          ...journeyRequestFields(),
         })));
         accessContext = response?.data || null;
       } catch (accessError) {
         reportAuthFailure(accessError);
         const payload = accessError?.response?.data || accessError?.data || {};
         const reason = payload?.reason || payload?.error || 'ACCESS_CONTEXT_FAILED';
+        // The server records every response it produced; only an unreachable server is reported from here.
+        if (payload?.reason || payload?.correlation_id) journeyServerHandled();
+        else journeyFailed({ classification: 'ACCOUNT_RESOLUTION_FAILURE', stage: 'access_check', reason: 'ACCESS_CHECK_UNREACHABLE', httpStatus: authFailureStatus(accessError) });
         setUser(currentUser);
         setIsAuthenticated(false);
         setAuthError({
@@ -225,6 +248,7 @@ export const AuthProvider = ({ children }) => {
 
       if (!accessContext?.allowed) {
         const reason = accessContext?.reason || 'ACCOUNT_ACCESS_DENIED';
+        journeyServerHandled();
         setUser(currentUser);
         setIsAuthenticated(false);
         setAuthError({
@@ -241,6 +265,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
 
+      journeyStage('access_context_resolved');
       const effectiveUser = {
         ...currentUser,
         ...(accessContext.user || {}),
@@ -262,6 +287,7 @@ export const AuthProvider = ({ children }) => {
           const res = await retryAuthRequest(() => base44.functions.invoke('recordAccountAccess', {correlation_id: correlationId.current}));
           const accessStatus = res?.data?.status;
           if (accessStatus === 'suspended') {
+            journeyFailed({ classification: 'ACCESS_RESTRICTED', stage: 'access_check', reason: 'ACCOUNT_SUSPENDED' });
             setUser(effectiveUser);
             setAuthError({
               type: 'account_suspended',
@@ -272,6 +298,7 @@ export const AuthProvider = ({ children }) => {
             return;
           }
           if (accessStatus === 'not_activated') {
+            journeyFailed({ classification: 'ACCESS_RESTRICTED', stage: 'access_check', reason: 'ACCOUNT_NOT_ACTIVATED' });
             setUser(effectiveUser);
             setAuthError({
               type: 'account_not_activated',
@@ -282,6 +309,7 @@ export const AuthProvider = ({ children }) => {
             return;
           }
           if (accessStatus === 'expired') {
+            journeyFailed({ classification: 'ACCESS_RESTRICTED', stage: 'access_check', reason: 'ACCOUNT_EXPIRED' });
             setUser(effectiveUser);
             setAuthError({
               type: 'account_expired',
@@ -321,6 +349,11 @@ export const AuthProvider = ({ children }) => {
       reportAuthFailure(error);
       setIsLoadingAuth(false);
       setIsAuthenticated(false);
+
+      // A rejected session is an expected outcome the user resolves by signing in again; anything else is a
+      // failure of the authenticated-session check itself.
+      if (error.status === 401 || error.status === 403) journeyServerHandled();
+      else journeyFailed({ classification: 'AUTH_PROVIDER_FAILURE', stage: 'authenticated_session', reason: 'SESSION_CHECK_FAILED', httpStatus: authFailureStatus(error) });
 
       if (error.status === 401 || error.status === 403) {
         setAuthError({
@@ -423,6 +456,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const navigateToLogin = () => {
+    // Counted so a later entry can show how many hosted sign-in attempts preceded it.
+    noteLoginRedirect();
     // Use the SDK's redirectToLogin method
     base44.auth.redirectToLogin(window.location.href);
   };

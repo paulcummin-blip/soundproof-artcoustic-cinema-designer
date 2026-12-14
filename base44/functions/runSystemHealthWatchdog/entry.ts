@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { STALL_THRESHOLDS, stallSeverity, operationInitialStage } from '../../shared/systemHealth/operationMonitor.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
 import { isDocumentIssued } from '../../shared/systemHealth/collaborationFailurePolicy.js';
+import { reconcilePlatformAuthEvents } from '../../shared/systemHealth/accessJourney.js';
 
 /**
  * runSystemHealthWatchdog
@@ -113,7 +114,10 @@ export default async function(req) {
       }
     }
 
-    return Response.json({ success: true, ...results });
+    // Base44 sign-ins that never produced a Sound Proof entry. Bounded reads, fail-open.
+    const signIns = await reconcilePlatformAuthEvents(base44);
+
+    return Response.json({ success: true, ...results, sign_ins: signIns });
   } catch (error) {
     // Fail-open: a watchdog crash must not block anything.
     return Response.json({ success: false, error: error?.message, ...results }, { status: 500 });

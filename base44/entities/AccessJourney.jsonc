@@ -1,0 +1,208 @@
+{
+  "name": "AccessJourney",
+  "type": "object",
+  "description": "One record per observable Sound Proof access attempt (sign-in to usable landing page), keyed by a single login-attempt reference. Written only by trusted backend functions: getAccountAccessContext (server-observed denials), recordAccessJourney (the signed-in browser reporting its own arrival or failure) and recordPlatformAuthEvent (the Base44 sign-in event, used to find authenticated attempts that never reached Sound Proof). Never stores passwords, tokens, credentials, submitted-but-unverified email addresses or request payloads; identity is the verified session user id only. Admin-read only. A failure is never deleted: a later successful entry marks it recovered and keeps the original evidence.",
+  "properties": {
+    "attempt_ref": {
+      "type": "string",
+      "description": "The single login-attempt reference. Equals the correlation id the browser sends to getAccountAccessContext, and the support reference shown to the dealer when no incident exists. Platform sign-in events use auth-<user_id>-<timestamp>."
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "client_journey",
+        "platform_auth"
+      ],
+      "description": "client_journey = the Sound Proof startup observed by the server or reported by the signed-in browser. platform_auth = the Base44 successful sign-in event."
+    },
+    "runtime_environment": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "production"
+      ]
+    },
+    "entry_type": {
+      "type": "string",
+      "enum": [
+        "login",
+        "session_resume"
+      ],
+      "nullable": true,
+      "description": "login = the browser returned from the hosted sign-in page. session_resume = a new tab or window opened with an existing session."
+    },
+    "user_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Verified session user id."
+    },
+    "user_name": {
+      "type": "string",
+      "nullable": true,
+      "description": "Display name from the verified session. Administrator-visible only."
+    },
+    "identity_verified": {
+      "type": "boolean",
+      "default": true,
+      "description": "False when the session user was not verified. Unverified identities are never used for account attribution."
+    },
+    "account_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "auth_method": {
+      "type": "string",
+      "nullable": true,
+      "description": "Platform sign-in method (platform_auth rows only)."
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "rejected",
+        "failed",
+        "authenticated",
+        "matched",
+        "unobserved"
+      ],
+      "enumColors": [
+        "green",
+        "gray",
+        "red",
+        "blue",
+        "gray",
+        "yellow"
+      ],
+      "description": "succeeded = the landing page became usable. rejected = an expected security or lifecycle rejection. failed = a genuine access or startup failure. authenticated / matched / unobserved = platform sign-in events awaiting, matched to, or lacking a Sound Proof entry."
+    },
+    "failure_kind": {
+      "type": "string",
+      "enum": [
+        "expected_rejection",
+        "commercial_access_failure",
+        "system_fault"
+      ],
+      "nullable": true
+    },
+    "classification": {
+      "type": "string",
+      "nullable": true,
+      "description": "Fixed vocabulary from accessJourneyPolicy."
+    },
+    "failed_stage": {
+      "type": "string",
+      "nullable": true
+    },
+    "reason": {
+      "type": "string",
+      "nullable": true,
+      "description": "Machine reason code only (never a message containing user input)."
+    },
+    "http_status": {
+      "type": "number",
+      "nullable": true
+    },
+    "activation_attempted": {
+      "type": "boolean",
+      "default": false,
+      "description": "The attempt arrived with a Partner Portal launch pass (first-admin activation path)."
+    },
+    "prior_login_redirects": {
+      "type": "number",
+      "default": 0,
+      "description": "Hosted sign-in redirects made by this browser tab since its last successful entry. Two or more is consistent with a retried sign-in at the provider; the cause (credentials, SSO, abandonment) is not observable by Sound Proof."
+    },
+    "stages": {
+      "type": "array",
+      "description": "Observed stages: { stage, outcome, ms }. Bounded and from a fixed vocabulary.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "incident_reference": {
+      "type": "string",
+      "nullable": true
+    },
+    "attempt_number": {
+      "type": "number",
+      "default": 1,
+      "description": "How many unrecovered failures this user had, including this one."
+    },
+    "recovered": {
+      "type": "boolean",
+      "default": false
+    },
+    "recovered_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "recovered_by_attempt_ref": {
+      "type": "string",
+      "nullable": true
+    },
+    "recovered_prior_failures": {
+      "type": "number",
+      "default": 0,
+      "description": "On a successful row: how many earlier failures this entry recovered."
+    },
+    "arrived_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "duration_ms": {
+      "type": "number",
+      "nullable": true
+    },
+    "landing_path": {
+      "type": "string",
+      "nullable": true
+    },
+    "late_arrival_ms": {
+      "type": "number",
+      "nullable": true,
+      "description": "Set when an attempt reported as failed later reached the landing page."
+    },
+    "frontend_build_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "backend_release_id": {
+      "type": "string",
+      "nullable": true
+    }
+  },
+  "required": [
+    "attempt_ref",
+    "source",
+    "started_at",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__ACCESS_JOURNEY_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__ACCESS_JOURNEY_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__ACCESS_JOURNEY_SERVICE_ONLY__"
+      }
+    }
+  }
+}
