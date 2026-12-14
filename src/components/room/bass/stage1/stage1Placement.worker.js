@@ -32,6 +32,7 @@ self.onmessage = (event) => {
   // Existing job messages have no type; control messages are not search jobs.
   if (message.type || !message.requestId) return;
   const { requestId, fingerprint, payload } = message;
+  if (import.meta.env?.DEV) console.info('[stage1-execution]', Date.now(), requestId);
   const cancellationChecker = { cancelled: false };
   const controller = new AbortController();
   activeJob = { requestId, cancellationChecker, controller };

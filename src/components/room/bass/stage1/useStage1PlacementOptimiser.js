@@ -86,6 +86,7 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
       return { failure: status === 401 || status === 403 ? "denied" : "unavailable" };
     }).then((result) => {
       if (cancelled) return;
+      if (import.meta.env?.DEV) console.info('[stage1-hydrated]', Date.now(), result?.failure || 'ready');
       const settled = { scope: scopeKey, request: explicitReadRequest, ...result };
       lastRead.current = settled;
       setCacheRead(settled);

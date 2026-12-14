@@ -132,6 +132,16 @@ import RP22CompliancePanel from "@/components/rp22/RP22CompliancePanel";
 function RoomDesignerWithState() {
   // All hook calls must be unconditional and at the top level
   const appState = useAppState();
+  React.useEffect(() => {
+    if (!import.meta.env?.DEV || !globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) return;
+    const observer = new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) if (entry.duration >= 200) {
+        console.info('[designer-task]', Math.round(performance.timeOrigin + entry.startTime), Math.round(entry.duration));
+      }
+    });
+    observer.observe({ type: 'longtask' });
+    return () => observer.disconnect();
+  }, []);
   const sessionActiveProjectId = useActiveProjectId();
   const { projectId: initialProjectIdFromUrl } = useUrlQuery();
 

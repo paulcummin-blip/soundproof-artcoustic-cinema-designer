@@ -190,6 +190,7 @@ export class Stage1PlacementController {
     markStage1Updating(projectId, versionId, fingerprint, ownerRequestId);
 
     const waitMs = Number.isFinite(delay) ? delay : this.startDelayMs;
+    if (import.meta.env?.DEV) console.info('[stage1-schedule]', Date.now(), waitMs, fingerprint);
     this.pendingRequest = { projectId, versionId, fingerprint };
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -203,6 +204,7 @@ export class Stage1PlacementController {
 
   start({ projectId, versionId, fingerprint, payload, scopeQuantity = null }) {
     const requestId = `stage1-${++this.requestSequence}`;
+    if (import.meta.env?.DEV) console.info("[stage1-dispatch]", Date.now(), requestId, fingerprint);
     this.activeRequest = { requestId, fingerprint, projectId, versionId, scopeQuantity, startedAtMs: performance.now() };
 
     try {
@@ -234,6 +236,10 @@ export class Stage1PlacementController {
     if (message.fingerprint !== active.fingerprint) return; // stale fingerprint
 
     if (message.type === "search_progress") {
+      if (import.meta.env?.DEV && (!active.progressAt || performance.now()-active.progressAt > 10000)) {
+        active.progressAt = performance.now();
+        console.info('[stage1-progress]', Date.now(), active.requestId, message.detail?.evaluatedCount, message.detail?.phase);
+      }
       // Genuine completed-evaluation count from the search itself (already throttled).
       const detail = message.detail || {};
       setMemory(active.projectId, active.versionId, {
@@ -272,7 +278,7 @@ export class Stage1PlacementController {
     if (message.type === "complete") {
       this.activeRequest = null;
       // Timing record for validation: worker start and completion for this run.
-      console.info("[stage1-timing]", { fingerprint: String(active.fingerprint).slice(0, 12), workerRunMs: Math.round(performance.now() - active.startedAtMs) });
+      console.info("[stage1-timing]", JSON.stringify({ fingerprint: String(active.fingerprint).slice(0, 25), workerRunMs: Math.round(performance.now() - active.startedAtMs) }));
       publishStage1Complete(active.projectId, active.versionId, active.fingerprint, message.result?.results || null);
       // A selected-quantity result is partial: never persisted as the all-quantity study.
       if (!active.scopeQuantity) this.persist(active.projectId, active.versionId, active.fingerprint, message.result?.results);
