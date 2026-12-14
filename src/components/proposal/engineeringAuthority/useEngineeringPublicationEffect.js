@@ -398,8 +398,19 @@ export function useEngineeringPublicationEffect({
         }
         const publishAfterCache = async () => {
           if (cancelled) return null;
+          // All three are independent preflight reads under the same lock.
+          // Shared projects still check the live editing fence first.
+          const readGeometry = () => Promise.all([
+            readProjectVersionRecord(versionId, { force: true }),
+            readProjectRecord(projectId, { force: true }),
+          ]);
+          let geometry;
           if (bassFingerprint) {
-            const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
+            const [record, parallelGeometry] = await Promise.all([
+              readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true }),
+              !sharedProject && !isSharedProject(projectId) ? readGeometry() : null,
+            ]);
+            geometry = parallelGeometry;
             if (cancelled) {
               recordPublicationAttemptGuarded(projectId, versionId, {
                 status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
@@ -439,10 +450,7 @@ export function useEngineeringPublicationEffect({
           const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
           // A matching live cache alone cannot certify a saved version. Check
           // the same canonical rows we are about to freeze at the write boundary.
-          const [storedVersion, storedRoom] = await Promise.all([
-            readProjectVersionRecord(versionId, { force: true }),
-            readProjectRecord(projectId, { force: true }),
-          ]);
+          const [storedVersion, storedRoom] = geometry && !isSharedProject(projectId) ? geometry : await readGeometry();
           if (cancelled) return null;
           if (!storedRoom || !matchesSavedGeometry(projectId, versionId, storedVersion, reportSnapshot, storedRoom)) {
             recordPublicationAttemptGuarded(projectId, versionId, {

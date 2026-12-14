@@ -31,7 +31,7 @@ export function ownerPublicationReadback(body, scope) {
   const { projectId, versionId, bassFingerprint, inputsFingerprint } = scope;
   const { publication, version, acknowledgement, cache } = body || {};
   const proof = publication?.bass_evidence;
-  if (!bassFingerprint || !inputsFingerprint || body?.editing_settled !== true ||
+  if (!bassFingerprint || !inputsFingerprint || body?.editing_settled !== null ||
       !version?.revision || !version.published_at || version.published_at !== publication?.published_at ||
       cache?.project_id !== projectId || cache?.version_id !== versionId ||
       cache?.current_fingerprint !== bassFingerprint ||
