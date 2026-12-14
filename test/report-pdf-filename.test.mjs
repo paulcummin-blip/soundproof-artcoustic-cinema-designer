@@ -73,7 +73,7 @@ describe('the exported document filename', () => {
     const version = { number: 1, name: 'Original Design' };
     assert.equal(
       buildProjectReportTitle('Barton Solutions', version, { dealerName: 'Sound Proof', clientName: 'Cheyne Walk', projectReference: 'AC-2026-014' }),
-      'Sound Proof Project Report - Barton Solutions - Cheyne Walk - AC-2026-014 - Original Design',
+      'Sound Proof Technical Report - Barton Solutions - Cheyne Walk - AC-2026-014 - Original Design',
     );
     assert.equal(
       buildTechnicalReportTitle('Barton Solutions', version, { dealerName: 'Sound Proof' }),

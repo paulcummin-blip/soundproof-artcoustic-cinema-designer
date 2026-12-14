@@ -112,7 +112,7 @@ const report = (id, type, engineeringFingerprint = DEFAULT_ENG) => ({
     reportEvidence: reportEvidence(id, type, engineeringFingerprint),
   },
 });
-const db = (rows) => ({ ReportSnapshot: { filter: async (q) => ({ items: rows.filter((r) => r.version_id === q.version_id) }) } });
+const db = (rows) => ({ ProjectAnalysisCache: { filter: async () => [] }, ReportSnapshot: { filter: async (q) => ({ items: rows.filter((r) => r.version_id === q.version_id) }) } });
 const rows = ['4', '1'].flatMap((id) => ['project'].map((type) => report(id, type)));
 // No published pointer on either version: nothing states the design moved on.
 const entries = await readProposalReportEvidence(db(rows), 'project', ['4', '1'].map((id) => version(id)));
@@ -170,7 +170,7 @@ test('E: missing, stale, legacy payload and missing P13 reject with named errors
   // refusal is still specific to P13 — only the wording it uses has moved.
   await assert.rejects(
     readProposalReportEvidence(db(missing), 'project', [version('4')]),
-    /Level 4 version: incomplete Project Report evidence — parameter_index\.P13 is missing/,
+    /Level 4 version: missing Project Report parameter P13 in its evidence/,
   );
 });
 

@@ -22,6 +22,8 @@ await build({
   ].join('\n'),resolveDir:root,loader:'jsx'},
   define:{'import.meta.env':JSON.stringify({DEV:false,PROD:true,MODE:'production'})},bundle:true,platform:'node',format:'cjs',outfile:out,alias:{'@':root+'/src'},logLevel:'error',
   plugins:[{name:'acoustic-builder-prop-probe',setup(b){
+    b.onResolve({filter:/\/api\/base44Client(\.js)?$/},()=>({path:'isolated',namespace:'no-network'}));
+    b.onLoad({filter:/.*/,namespace:'no-network'},()=>({contents:"export const base44={};"}));
     b.onResolve({filter:/\/room\/RoomVisualisation$/},()=>({path:'builder',namespace:'probe'}));
     b.onLoad({filter:/.*/,namespace:'probe'},()=>({
       contents:"import React from 'react'; export default p=>React.createElement('span',{'data-builder-rsp-mode':p.rspMode,'data-builder-rsp-y':p.manualRspY_m,'data-builder-rsp-x':p.manualRspX_m});",
