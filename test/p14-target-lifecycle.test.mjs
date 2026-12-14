@@ -94,7 +94,7 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
       assessmentStartHz: ASSESS_START_HZ,
       assessmentEndHz: ASSESS_END_HZ,
       officialP19WorstFrequencyHz: 35,
-      p19TargetIdentity: 'practical-calibration-target',
+      p19TargetIdentity: 'house-curve-target',
     },
     job: {
       status: 'complete',
