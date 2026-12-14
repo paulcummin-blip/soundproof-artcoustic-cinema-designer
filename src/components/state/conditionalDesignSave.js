@@ -69,13 +69,18 @@ export async function assertDesignUnchanged(baseline, projectId, versionId, clie
   }
   return row;
 }
-async function conditionalWrite(baseline, kind, patch, assertScope, client) {
+async function conditionalWrite(baseline, kind, patch, assertScope, client, strictVersion = false) {
   assertSaveBaseline(baseline, baseline?.project?.id, baseline?.version?.id);
   const entity = client.entities[kind === "version" ? "ProjectVersion" : "Project"];
   patch = wireCopy(patch);
   const original = baseline[kind];
   const keys = Object.keys(patch);
-  const row = await latest(entity, original.id);
+  // A version-only flush can perform its required baseline comparison on
+  // the same fresh read that supplies the conditional revision. No shared
+  // write intervenes. Keep the stricter preflight even for identical patches.
+  const row = strictVersion
+    ? await assertDesignUnchanged(baseline, baseline.project.id, original.id, client)
+    : await latest(entity, original.id);
   assertScope();
   verifyIdentity(row, baseline, kind);
   // Protected record: refuse before any write is dispatched.
@@ -134,6 +139,11 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client) {
     throw Object.assign(new Error("The save was not accepted: no records were updated and the saved design is unchanged. Your edits remain open."), { code: SAVE_NOT_ACCEPTED });
   }
   throw new Error("The record changed while saving. Your edits remain open; retry the save.");
+}
+export async function saveVersionOnlyConditionally(baseline, designState, assertScope = () => {}, client = base44) {
+  const row = await conditionalWrite(baseline, "version", { design_state: designState }, assertScope, client, true);
+  baseline.sharedCommitPending = false;
+  return row;
 }
 export async function saveDesignConditionally(baseline, designState, assertScope = () => {}, client = base44) {
   const row = await conditionalWrite(baseline, "version", { design_state: designState }, assertScope, client);

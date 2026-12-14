@@ -7,7 +7,7 @@ const fingerprintSource = await fs.readFile(new URL("../src/components/proposal/
 const stringifySource = fingerprintSource.slice(fingerprintSource.indexOf("export function stableStringify"), fingerprintSource.indexOf("function fnv1a32Seeded")).replace("export ", "");
 source = source.replace("'./saveReliabilityEvidence.js'", JSON.stringify(new URL('../src/components/state/saveReliabilityEvidence.js', import.meta.url).href));
 source = source.replace(/import \{ base44 \}[^\n]+\n/, "const base44 = {};\n").replace(/import \{ stableStringify \}[^\n]+\n/, stringifySource);
-const {createSaveBaseline, saveDesignConditionally, saveSharedConditionally, assertDesignUnchanged, DESIGN_CONFLICT} =
+const {createSaveBaseline, saveVersionOnlyConditionally, saveDesignConditionally, saveSharedConditionally, assertDesignUnchanged, DESIGN_CONFLICT} =
   await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 const copy = v => JSON.parse(JSON.stringify(v));
 function fixture() {
@@ -140,4 +140,30 @@ test("actual save acknowledgements distinguish confirmation, recovery, conflicts
     assert.equal(saveOutcome(tracker.evidence, failure, !failure), expected);
     if (expected === "recovered") assert.equal(tracker.evidence.reconciled, 1);
   }
+});
+test("version-only flush retains the preflight and revision fence in one fresh read",async()=>{
+ const f=fixture(),b=f.baseline(),e=f.client.entities.ProjectVersion;
+ const read=e.filter;let reads=0;e.filter=async(...args)=>{reads++;return read(...args)};
+ await saveVersionOnlyConditionally(b,{seats:4,screen:55,optimiser_plan:{status:"complete"}},()=>{},f.client);
+ assert.equal(reads,1);assert.equal(f.calls,1);
+ assert.equal(b.version.design_state.optimiser_plan.status,"complete");
+ f.race(row=>{row.design_state={seats:9};row.updated_date="changed"});
+ await assert.rejects(saveVersionOnlyConditionally(b,{seats:5},()=>{},f.client),e=>e.code===DESIGN_CONFLICT);
+ assert.equal(f.rows.ProjectVersion.design_state.seats,9);
+});
+test("version-only saves still refuse protected, stale, superseded and unreadable versions",async()=>{
+ for(const caseName of ["protected","stale","scope","read","identity"]){
+  const f=fixture(),b=f.baseline(),r=f.rows.ProjectVersion;
+  if(caseName==="protected")r.controlled_save=true;
+  if(caseName==="stale")r.design_state={seats:5};
+  if(caseName==="read")f.client.entities.ProjectVersion.filter=async()=>{throw Error("offline")};
+  if(caseName==="identity")r.project_id="other";
+  await assert.rejects(saveVersionOnlyConditionally(b,{seats:5},()=>{if(caseName==="scope")throw Error("superseded")},f.client));
+  assert.equal(f.calls,0,caseName);
+ }
+});
+test("version-only lost acknowledgement still performs reconciliation",async()=>{
+ const f=fixture(),b=f.baseline();f.loseReply();
+ await saveVersionOnlyConditionally(b,{seats:6},()=>{},f.client);
+ assert.equal(f.calls,1);assert.equal(b.version.design_state.seats,6);
 });

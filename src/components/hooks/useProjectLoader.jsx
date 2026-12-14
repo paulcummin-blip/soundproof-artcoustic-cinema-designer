@@ -7,7 +7,7 @@ import { observeSaveEvidence } from '@/components/state/saveReliabilityEvidence'
 import { useState, useCallback, useEffect, useRef } from "react";
 import { registerElectronicPersistence } from "@/components/room/bass/optimiseWorkflow/electronicPersistence.js";
 import { Project } from "@/entities/Project";
-import { DESIGN_CONFLICT, PROTECTED_SAVE_MESSAGE, isProtectedBaseline, createSaveBaseline, sameHydratedDesign, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
+import { DESIGN_CONFLICT, PROTECTED_SAVE_MESSAGE, isProtectedBaseline, createSaveBaseline, sameHydratedDesign, assertSaveBaseline, assertDesignUnchanged, saveDesignConditionally, saveVersionOnlyConditionally, saveSharedConditionally } from "@/components/state/conditionalDesignSave";
 import { base44 } from "@/api/base44Client";
 import { readProjectRecord, readProjectVersionRecord, invalidateProjectRead } from "@/components/state/projectReadCache";
 import { isSharedProject } from "@/components/state/sharedProjectStore";
@@ -1041,7 +1041,11 @@ appState, // Pass appState directly for setters
             acknowledgeOptimiserPlanSave(effectiveProjectId, savedVersionId, designState.optimiser_plan);
           }
         } else {
-          await assertDesignUnchanged(baseline, effectiveProjectId, savedVersionId);
+          // Only coalesce the adjacent reads of an owned, version-only flush.
+          // A Project edit still needs a preflight before the shared write, then
+          // a separate fresh comparison before the version write.
+          const versionOnly = !!savedVersionId && sharedSig === r.lastSavedSharedSig;
+          if (!versionOnly) await assertDesignUnchanged(baseline, effectiveProjectId, savedVersionId);
           if (sharedSig !== r.lastSavedSharedSig) {
             await saveSharedConditionally(baseline, sharedData, guardScope);
           }
@@ -1052,7 +1056,8 @@ appState, // Pass appState directly for setters
           if (savedVersionId) {
             const terminalTrace = designState.optimiser_plan?.terminalTrace;
             try {
-              await saveDesignConditionally(baseline, designState, guardScope);
+              if (versionOnly) await saveVersionOnlyConditionally(baseline, designState, guardScope);
+              else await saveDesignConditionally(baseline, designState, guardScope);
             } catch (error) {
               if (terminalTrace) console.info("[Bass ADI plan save failure]", JSON.stringify({
                 runId: terminalTrace.runId, projectId: effectiveProjectId, versionId: savedVersionId,
