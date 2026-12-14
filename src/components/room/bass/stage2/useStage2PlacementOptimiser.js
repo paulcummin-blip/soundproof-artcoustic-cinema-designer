@@ -36,7 +36,7 @@ import { MODELS, normaliseModelKey } from "@/components/models/speakers/registry
 import { DEFAULT_SUB_AMPLIFIER_POWER_PER_SUB_W } from "@/components/utils/subwooferCapability";
 import { STAGE2_START_DELAY_MS } from "./stage2Constants";
 import { resolveQuantityOrder } from "./stage2QuantityOrder";
-import { useIsDragActive } from "@/components/state/userInteractionStore";
+import { usePlacementDragActive } from "@/components/state/userInteractionStore";
 import { normaliseRecommendationScope } from "../stage1/stage1RecommendationScope";
 
 function computeTransitionHz(roomDims) {
@@ -108,7 +108,7 @@ export function useStage2PlacementOptimiser({
   // FIX 5: Consume the shared interaction authority. When any drag type is
   // active (subwoofer, seat, RSP/MLP, speaker), cancel speculative Stage 2
   // work immediately. Resume only when manipulation genuinely ends.
-  const isInteracting = useIsDragActive();
+  const isInteracting = usePlacementDragActive();
 
   const stage1State = useSyncExternalStore(
     subscribeStage1,

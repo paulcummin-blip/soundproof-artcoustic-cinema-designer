@@ -308,6 +308,12 @@ export function useEngineeringPublicationEffect({
           && current.provenance.engineering_inputs_fingerprint === currentIdentity.inputsFingerprint
           && current.provenance.report_facts_fingerprint === currentIdentity.reportFactsFingerprint
           && (current.provenance.bass_fingerprint || null) === (currentIdentity.bassFingerprint || null);
+        if (import.meta.env?.DEV) console.info("[engineering-check]", JSON.stringify({
+          id:versionId, live:engineeringFingerprint, prior:saved?.version?.published_fingerprint, stampsMatch,
+          hydrated:currentIdentity.hydrated, bass:String(bassFingerprint).slice(0,23),
+          rows:designState?.seatingPositions?.map(s=>[s.x,s.y,s.z,s.priority]),
+          rsp:designState?.rspPosition, room:designState?.roomDims
+        }));
         if (current && !isLegacyP17Publication(current) && stampsMatch && !explicitRequestRef.current) {
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
@@ -342,6 +348,7 @@ export function useEngineeringPublicationEffect({
           if (decision.reason === 'prior-unverified-ambiguous-lookup') {
             throw new Error('The saved engineering authority could not be verified against the current version. Retry publication after verification.');
           }
+          if (import.meta.env?.DEV) console.info("[engineering-reuse]", decision.reason, decision.prior?.engineering_fingerprint, engineeringFingerprint);
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: decision.prior?.engineering_fingerprint || engineeringFingerprint,

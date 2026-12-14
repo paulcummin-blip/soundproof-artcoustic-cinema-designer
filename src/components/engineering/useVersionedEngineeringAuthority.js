@@ -125,6 +125,14 @@ export function useVersionedEngineeringAuthority(projectId, versionId, { finalRe
       }
       if (cancelled) return;
 
+      if (import.meta.env?.DEV && !engineeringFingerprint) {
+        const summary = publication.engineering_summary;
+        console.info("[engineering-verified]", JSON.stringify({ versionId, key:publication.engineering_fingerprint,
+          rating:[summary?.primary?.rating?.displayPercentage,summary?.secondary?.rating?.displayPercentage],
+          rows:publication.report_snapshot.seatingPositions.map(s=>[s.x,s.y,s.z,s.priority]),
+          grades:['p6','p20'].map(k=>Object.values(summary?.parameterAuthority?.[k]?.seats||{}).map(s=>[s.level,s.value??s.variationDbRaw])),
+          bass:String(publication?.provenance?.bass_fingerprint).slice(0,23) }));
+      }
       setDurable(result);
       setDurableSnapshot(
         buildDurableSnapshot({ projectId, versionId, publication, designState }),

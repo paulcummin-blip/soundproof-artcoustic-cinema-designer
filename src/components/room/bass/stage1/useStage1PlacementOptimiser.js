@@ -15,7 +15,7 @@ import {
 import { hydrateStage1PlacementCache, isStage1CacheValid, restoreRecommendationBuckets, selectStage1Candidate } from "./stage1PlacementPersistence";
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "../best-layout/bestSubLayoutPhysicsSnapshot";
 import { STAGE1_START_DELAY_MS } from "./stage1Constants";
-import { useIsDragActive } from "@/components/state/userInteractionStore";
+import { usePlacementDragActive } from "@/components/state/userInteractionStore";
 import { normaliseRecommendationScope } from "./stage1RecommendationScope";
 import { markBassHeavyActionError } from "../bassHeavyActionStore";
 import { extractHttpStatus } from "@/components/state/projectReadFailureMeta";
@@ -39,7 +39,7 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   // FIX 5: Consume the shared interaction authority. When any drag type is
   // active (subwoofer, seat, RSP/MLP, speaker), cancel speculative Stage 1
   // work immediately. Resume only when manipulation genuinely ends.
-  const isInteracting = useIsDragActive();
+  const isInteracting = usePlacementDragActive();
 
   const fingerprintRef = useRef(null);
   const explicitRequestRef = useRef({ requestId: null, fingerprint: null });

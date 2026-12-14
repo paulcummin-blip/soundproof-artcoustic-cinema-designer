@@ -28,6 +28,7 @@ const IDLE_QUIET_MS = 3000;
 
 let lastInteractionAt = 0;
 let pointerDown = false;      // primary pointer button held — brackets ALL drag types
+let dragMoved = false;
 let bassDragActive = false;   // explicit b44-bass-drag-start/end events
 let mlpGrabbed = false;       // RSP/MLP GRABBED free-move lifecycle (survives button release)
 let idleQuietMs = IDLE_QUIET_MS;
@@ -82,6 +83,14 @@ export function useIsDragActive() {
   return useSyncExternalStore(subscribe, isDragActive, isDragActive);
 }
 
+// Placement work is keyed to the acoustic inputs. A click on a control
+// must not throw away an in-flight search for the same room and seats.
+// Keep the broader pointer/quiet-period authority for idle-only work.
+export function placementDragActive() { return (pointerDown && dragMoved) || bassDragActive || mlpGrabbed; }
+export function usePlacementDragActive() {
+  return useSyncExternalStore(subscribe, placementDragActive, placementDragActive);
+}
+
 // ── Test-only helpers ──────────────────────────────────────────────────────
 export function setIdleQuietMsForTest(ms) { idleQuietMs = ms; }
 export function resetUserInteractionForTest() {
@@ -93,7 +102,7 @@ export function resetUserInteractionForTest() {
 }
 
 // ── Install window listeners (browser only) ───────────────────────────────
-// Hover / pointermove / mousemove are deliberately NOT registered.
+// Observe movement only during a primary press. Never track hover.
 // pointerdown with the primary button brackets ALL drag types (seat, RSP,
 // speaker, subwoofer, bass) — not just bass drags. pointerup/pointercancel
 // clear the bracket. This catches drags that don't dispatch the custom
@@ -105,9 +114,16 @@ export function resetUserInteractionForTest() {
 // stopPropagation() in a component cannot prevent the interaction signal.
 if (typeof window !== "undefined") {
   const isDev = typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV === true;
+  const movement = e => {
+    if (!pointerDown || dragMoved || !(e.buttons & 1) || (!e.movementX && !e.movementY)) return;
+    dragMoved = true;
+    notify();
+  };
   window.addEventListener("pointerdown", (e) => {
     if (e.button === 0 || e.button === undefined) {
       pointerDown = true;
+      dragMoved = false;
+      window.addEventListener("pointermove", movement, { passive:true, capture:true });
       if (isDev) console.log("[interaction]", "START — pointerdown (capture)", e.button);
     }
     markInteraction();
@@ -117,6 +133,8 @@ if (typeof window !== "undefined") {
   const dragEndEvents = ["pointerup", "pointercancel"];
   dragEndEvents.forEach((evt) => {
     window.addEventListener(evt, () => {
+      window.removeEventListener("pointermove", movement, true);
+      dragMoved = false;
       const wasDown = pointerDown;
       pointerDown = false;
       if (wasDown && isDev) console.log("[interaction]", "END —", evt, "(capture)");
