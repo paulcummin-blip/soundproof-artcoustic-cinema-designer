@@ -651,6 +651,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   // Only a product substitution in the same editable design can pre-empt
   // speculative placement. A restore, added source or move is not a model edit.
   const productEdit = useRef(null);
+  const settledSelection = useRef(null);
   const installedProducts = JSON.stringify(sources.map(s => [s.id, s.modelKey]).sort());
   useEffect(() => {
     if (!manualRequestMatchesCurrent) return;
@@ -705,12 +706,20 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       && previousInput.hydrationBaseline === hydrationBaseline
       && previousInput.projectId === scopeId && previousInput.versionId === versionId;
     if (identityDecisionEligible && bassAuthorityHydrationSettled && baseDesignFingerprint && cacheKey) {
-      const priorProducts = previousInput?.installedProducts;
-      if (!sameEditableDesign || productEdit.current !== cacheKey) productEdit.current = null;
-      if (sameEditableDesign && previousInput.baseDesignFingerprint !== baseDesignFingerprint
-          && isProductSubstitution(priorProducts, installedProducts)) productEdit.current = cacheKey;
-      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey,
-        editable, hydrationBaseline, targetKey, installedProducts };
+      // Cabinet sizing can invalidate the geometry for one render. Never
+      // consume the substitution against the pre-reflow fingerprint.
+      if (!sameEditableDesign) {
+        productEdit.current = null;
+        settledSelection.current = null;
+      }
+      if (canCalculate) {
+        const prior = settledSelection.current;
+        if (productEdit.current !== cacheKey) productEdit.current = null;
+        if (prior && prior.baseDesignFingerprint !== baseDesignFingerprint
+            && isProductSubstitution(prior.installedProducts, installedProducts)) productEdit.current = cacheKey;
+        settledSelection.current = { installedProducts, baseDesignFingerprint };
+      }
+      lastSettledBassInput.current = { projectId: scopeId, versionId, baseDesignFingerprint, cacheKey, editable, hydrationBaseline, targetKey };
       if (sameEditableDesign && previousInput.targetKey !== targetKey && previousInput.baseDesignFingerprint === baseDesignFingerprint) {
         changedBassInput.current = lastSettledBassInput.current;
       } else if (!sameEditableDesign || (changedBassInput.current && changedBassInput.current.cacheKey !== cacheKey)) {
@@ -794,7 +803,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     manualRequestMatchesCurrent,
     OPTIMISER_VERSION_SIGNATURE,
     isProjectHydrationReady,
-    identityInputsReady, installedProducts,
+    identityInputsReady, installedProducts, canCalculate,
     editingControl.status,
     editingControl.session,
   ]);
