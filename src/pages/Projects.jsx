@@ -156,12 +156,18 @@ function fieldStyle() {
 }
 
 // ---- Component ----
-function startTrial(mode){
- const frame=document.createElement("iframe");
- frame.title="Compiled acceptance";
- frame.style="position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;border:none;background:white";
- frame.src="/dist/sp1401/start.html?trial="+mode+"&n="+Date.now();
- document.body.append(frame);
+async function startTrial(mode){
+ const btn=document.getElementById("spstart");
+ try {
+ const base='/dist/sp1401/';
+ const html=await fetch(base+'start.html').then(r=>r.text());
+ const files=['test.js','features.js','assets/index-BBLoMHKN.js','assets/index-BGoxtwFV.css'];
+ const types=await Promise.all(files.map(async file=>{const r=await fetch(base+file);return r.status+':'+r.headers.get('Content-Type')?.split(';')[0]}));
+ if(!types.every(s=>s.startsWith('200:')&&!s.includes('html'))||!html.includes('index-BBLoMHKN')){btn.innerText=types.join(' ')+' html '+html.length;return}
+ history.replaceState(null,'','/Projects?trial='+mode);
+ const doc='<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="'+base+files[3]+'"></head><body><div id="root"></div><script src="'+base+files[0]+'?v='+Date.now()+'"></script><script src="'+base+files[1]+'?v='+Date.now()+'"></script><script type="module" src="'+base+files[2]+'"></script></body></html>';
+ document.open();document.write(doc);document.close()
+ }catch(e){btn.innerText=e.message}
 }
 export default function ProjectsPage() {
   const projectActions = useProjectActions();
@@ -1069,7 +1075,7 @@ export default function ProjectsPage() {
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{import.meta.env.DEV && isAdmin && rcPortal(<div style={{position:"fixed",zIndex:2147483646,top:0,left:0,background:"white",padding:10}}><button onClick={()=>startTrial("report")}>Test compiled report</button> · <button onClick={()=>startTrial("room")}>Test compiled room</button></div>,document.body)}
+          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{import.meta.env.DEV && isAdmin && rcPortal(<div id="spstart" style={{position:"fixed",zIndex:2147483646,top:0,left:0,background:"white",padding:10}}><button onClick={()=>startTrial("report")}>Test compiled report</button> · <button onClick={()=>startTrial("room")}>Test compiled room</button></div>,document.body)}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
               type="button"
