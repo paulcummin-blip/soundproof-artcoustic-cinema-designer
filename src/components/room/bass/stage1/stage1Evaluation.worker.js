@@ -61,6 +61,7 @@ self.onmessage = (event) => {
         pointsPerOctave: Number.isFinite(message.pointsPerOctave) ? message.pointsPerOctave : undefined,
         returnResponseEvidence: message.returnResponseEvidence === true,
         sourceTransfers: message.sourceTransfers,
+        electronic: message.electronic === true,
       };
       const hasOptions = options.pointsPerOctave !== undefined || options.returnResponseEvidence || options.sourceTransfers;
       const result = evaluateCandidate(message.candidate, context, hasOptions ? options : undefined);

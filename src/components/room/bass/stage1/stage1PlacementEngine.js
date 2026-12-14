@@ -28,6 +28,7 @@ import { stage1CandidateFeasibility } from "./stage1PhysicalFeasibility";
 import { verifiedFinalist, finalistKey } from "./stage1FinalistEvidence";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { compareScreeningResults } from "./stage1Screening";
+import { compareRefinedEvidence } from "./stage1ElectronicOptimisation";
 import { FAMILY_IDS } from "./stage1FamilyRegistry";
 import { isThreeSubFamily, threeSubFamilyBestParam } from "./stage1ThreeSubFamilies.js";
 import { validateAProhibition } from "./stage1GeometryValidator";
@@ -186,7 +187,7 @@ function makeEvaluationRunFn(pool, store) {
  * the same response. Rejects on worker error so the bounded runner records an
  * isolated failure (never aborts siblings).
  */
-function makeRefinementRunFn(pool, store) {
+function makeRefinementRunFn(pool, store, electronic = false) {
   return async function runFn(candidate) {
     const t0 = now();
     // Preserve the 8 PPO discovery screening as diagnostics before the refined
@@ -196,6 +197,9 @@ function makeRefinementRunFn(pool, store) {
       pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE,
       returnResponseEvidence: true,
       sourceTransfers: store.forCandidate(candidate, STAGE1_REFINEMENT_POINTS_PER_OCTAVE),
+      // ADI: the refined evaluation is the demonstrated electronically optimised
+      // prediction (stage1ElectronicOptimisation); the neutral one is kept beside it.
+      electronic,
     });
     if (result) result.discoveryScreening = discoveryScreening;
     return { result, workerMs: now() - t0 };
@@ -246,8 +250,12 @@ export async function runStage1SearchForQuantity({
   // Optional live progress reporter (stage1SearchProgress). Observes completed
   // evaluations only; it never influences candidates, ranking or results.
   progress = null,
+  // Demonstrated electronic optimisation of the refined arrangements. The switch exists
+  // so tests and measurements can run the neutral search alone for comparison.
+  electronic = true,
 }) {
   const started = performance.now();
+  const compareRefined = electronic ? compareRefinedEvidence : compareScreeningResults;
   const W = Number(roomDims.widthM);
   const L = Number(roomDims.lengthM);
 
@@ -431,7 +439,7 @@ export async function runStage1SearchForQuantity({
     const refinementRun = await runBoundedConfirmations({
       jobs: refinementPool,
       maxConcurrency: stage1Concurrency,
-      runFn: makeRefinementRunFn(pool, store),
+      runFn: makeRefinementRunFn(pool, store, electronic),
       isAborted,
     });
     if (isAborted()) return null;
@@ -447,7 +455,7 @@ export async function runStage1SearchForQuantity({
   let adaptiveEvaluatedCount = 0;
   if (adaptive && !isAborted()) {
     const baselinePractical = refinementResults.filter(f => isFrontRearArrangement(f) &&
-      verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareScreeningResults);
+      verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareRefined);
     const baselineQualified = selectQualifiedCandidate(baselinePractical, f => finalistKey(f, quantity, fingerprint));
     const need = assessAdaptiveNeed({ practical: baselinePractical, qualified: baselineQualified });
     adaptiveSearch = {
@@ -516,7 +524,7 @@ export async function runStage1SearchForQuantity({
         const adaptiveRefinement = await runBoundedConfirmations({
           jobs: toRefine,
           maxConcurrency: stage1Concurrency,
-          runFn: makeRefinementRunFn(pool, store),
+          runFn: makeRefinementRunFn(pool, store, electronic),
           isAborted,
         });
         if (isAborted()) return null;
@@ -548,7 +556,7 @@ export async function runStage1SearchForQuantity({
     if (refined) return refined;
     return candidate;
   });
-  refinedSet.sort(compareScreeningResults);
+  refinedSet.sort(compareRefined);
 
   // ── Select finalists with diversity (from the refined set) ─────────
   const finalists = selectFinalists(refinedSet, quantity);
@@ -614,6 +622,9 @@ export async function runStage1SearchForQuantity({
     responseEvidence: f.responseEvidence || null,
     // ADI-03 provisional acoustic qualification (compact, keyed to the evidence).
     qualification: f.qualification || null,
+    // ADI electronic optimisation: the demonstrated settings and the neutral evidence
+    // the principal evidence above was optimised from. Null without a refinement pass.
+    electronic: f.electronic || null,
     searchTier: f.searchTier,
     symmetryState: f.symmetryState,
     seedDisplacement: f.seedDisplacement,
@@ -622,7 +633,7 @@ export async function runStage1SearchForQuantity({
   // Keep the downstream optimisation shortlist intact. The recommendation
   // separately records the best practical candidate from completed refinements.
   const practical = refinementResults.filter(f => isFrontRearArrangement(f) &&
-    verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareScreeningResults);
+    verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareRefined);
   // ADI-03: the first practical candidate that QUALIFIES is recommended; a
   // failing top-ranked candidate continues to the next. When none qualifies the
   // best-ranked practical candidate is still pinned so its plan and curve stay

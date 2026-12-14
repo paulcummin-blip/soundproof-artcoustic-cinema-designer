@@ -126,6 +126,7 @@ export function createStage1EvaluationPool({
           pointsPerOctave: Number.isFinite(options.pointsPerOctave) ? options.pointsPerOctave : undefined,
           returnResponseEvidence: options.returnResponseEvidence === true,
           sourceTransfers: options.sourceTransfers || undefined,
+          electronic: options.electronic === true,
         });
       }
       catch (error) { fail(slot, `Stage 1 evaluation dispatch failed: ${error?.message || error}`); }

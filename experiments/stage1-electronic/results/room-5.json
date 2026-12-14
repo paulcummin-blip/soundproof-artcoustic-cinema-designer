@@ -1,0 +1,115 @@
+{
+ "index": 5,
+ "name": "test 14/12",
+ "seatCount": 7,
+ "quantities": {
+  "2": {
+   "neutral": {
+    "timeMs": 18676,
+    "recommendationStatus": "not_recommended",
+    "refined": 26,
+    "qualificationSummary": {
+     "evaluated": 26,
+     "qualified": 0,
+     "notQualified": 26,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "TWO_ASYMMETRIC_BOUNDARY_CUSTOM:0.2_0|0.1_1",
+     "sources": [
+      [
+       0.2,
+       0
+      ],
+      [
+       0.1,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 4.940905184976856,
+     "p19Level": 2,
+     "primary": 14.448036961783629,
+     "secondary": 17.40297214877917,
+     "electronic": null
+    },
+    "bytes": 44910
+   },
+   "optimised": {
+    "timeMs": 17597,
+    "recommendationStatus": "not_recommended",
+    "refined": 23,
+    "qualificationSummary": {
+     "evaluated": 23,
+     "qualified": 0,
+     "notQualified": 23,
+     "unable": 0,
+     "criteriaVersion": "adi03-provisional-1"
+    },
+    "recommended": {
+     "id": "TWO_ASYMMETRIC_BOUNDARY_CUSTOM:0.35_0|0.8_1",
+     "sources": [
+      [
+       0.35,
+       0
+      ],
+      [
+       0.8,
+       1
+      ]
+     ],
+     "status": "does_not_qualify",
+     "p19": 2.0900062700512763,
+     "p19Level": 4,
+     "primary": 7.503048646572267,
+     "secondary": 11.47434409473334,
+     "electronic": {
+      "applied": true,
+      "reason": "demonstrated_gain",
+      "tuning": [
+       {
+        "sourceIndex": 0,
+        "delayMs": 19,
+        "gainDb": 0,
+        "polarity": 1,
+        "phaseControlDeg": 0
+       },
+       {
+        "sourceIndex": 1,
+        "delayMs": 0,
+        "gainDb": -2.5,
+        "polarity": -1,
+        "phaseControlDeg": 0
+       }
+      ],
+      "improvementDb": {
+       "main": 8.18,
+       "primary": 8.18,
+       "secondary": 2.591
+      },
+      "retention": {
+       "bandDb": -2.39,
+       "lowBandDb": 0.37,
+       "limitDb": 3
+      },
+      "symmetry": {
+       "tiedGroups": 0,
+       "mirroredSeatPairs": 3,
+       "neutralMirrorDb": 34.34,
+       "optimisedMirrorDb": 24.086
+      },
+      "neutral": {
+       "status": "does_not_qualify",
+       "p19": 2.0783554772092145,
+       "primary": 15.682563949100157,
+       "secondary": 14.065729019366941
+      },
+      "searchMs": 70
+     }
+    },
+    "bytes": 244357
+   }
+  }
+ }
+}

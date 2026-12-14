@@ -28,6 +28,7 @@ import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { finalistKey } from "./stage1FinalistEvidence";
 import { screenCandidate } from "./stage1Screening";
 import { qualifyStage1Response } from "./stage1AcousticQualification";
+import { optimiseStage1Electronics } from "./stage1ElectronicOptimisation";
 
 /**
  * Build the engine options for Stage 1 screening (wider mode range than the
@@ -73,7 +74,7 @@ function filterToDisplayBand(curve) {
  * already used for null-detection shoulders during screening).
  * @private
  */
-function buildResponseEvidence(transfer) {
+export function buildResponseEvidence(transfer) {
   const rspCurve = filterToDisplayBand(transfer.rspCurve);
   const seatCurves = (transfer.seatCurves || []).map((sc) => ({
     seatKey: sc.seatKey,
@@ -150,8 +151,17 @@ export function evaluateCandidate(candidate, context, options = {}) {
     : STAGE1_POINTS_PER_OCTAVE;
   const sources = candidateToSources(candidate, roomDims);
   // Source transfers calculated once for the run (see stage1SourceTransferKey). A
-  // source with none supplied is calculated here, exactly as before.
-  const supplied = options.sourceTransfers || null;
+  // source with none supplied is calculated here, exactly as before. Electronic
+  // optimisation re-sums these same transfers, so it needs every one of them.
+  const wantsElectronics = options.electronic === true && options.returnResponseEvidence === true;
+  let supplied = options.sourceTransfers || null;
+  if (wantsElectronics) {
+    supplied = { ...(supplied || {}) };
+    candidate.sources.forEach((s) => {
+      const key = stage1SourceTransferKey(s, pointsPerOctave);
+      if (!supplied[key]) supplied[key] = computeStage1SourceTransfer(s, context, pointsPerOctave);
+    });
+  }
   const sourceTransferLookup = supplied
     ? (listenerKey, sourceIndex) =>
         supplied[stage1SourceTransferKey(candidate.sources[sourceIndex], pointsPerOctave)]?.[listenerKey] ?? null
@@ -181,6 +191,15 @@ export function evaluateCandidate(candidate, context, options = {}) {
       seatingPositions,
       key,
     });
+    if (wantsElectronics) {
+      return optimiseStage1Electronics({
+        evaluated: result,
+        perSource: candidate.sources.map((s) => supplied[stage1SourceTransferKey(s, pointsPerOctave)]),
+        context: { roomDims, rspPosition, seatingPositions },
+        pointsPerOctave,
+        buildEvidence: buildResponseEvidence,
+      });
+    }
   }
   return result;
 }
