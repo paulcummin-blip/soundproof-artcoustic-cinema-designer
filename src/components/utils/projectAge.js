@@ -34,20 +34,27 @@ export function formatAge(ageDays) {
 }
 
 /**
- * Whether a 200-day age review dialog is due.
+ * Age (in days) at which the next "Is this project still live?" review is due.
  *
- * Rules:
- *   - age < 200 → never due
- *   - age >= 200, no prior review → due
- *   - age >= 200, prior review exists → due only if 100+ days since that review
- *
- * This produces the cadence: 200 → review, 300 → review, 400 → review, etc.
+ * The schedule follows the project's own age: 200, 300, 400, 500 ... days.
+ * Keep Live stamps last_age_reviewed_at on the project record, so the milestone
+ * already acknowledged is derived from the project's age AT THAT MOMENT:
+ *   acknowledged = floor(ageAtReview / 100) * 100, next = acknowledged + 100 (never below 200).
+ * Reviewing late (e.g. at 340 days) acknowledges the 300 milestone, so the next review is at 400.
+ * No extra field is stored; the stamp lives on the project, so it is the same on every device.
  */
-export function isAgeReviewDue(ageDays, lastAgeReviewedAt) {
+export function nextAgeReviewMilestone(createdDate, lastAgeReviewedAt) {
+  if (!lastAgeReviewedAt) return 200;
+  const ageAtReview = getAgeDays(createdDate, new Date(lastAgeReviewedAt).getTime());
+  if (ageAtReview == null) return 200;
+  return Math.max(200, Math.floor(ageAtReview / 100) * 100 + 100);
+}
+
+/**
+ * Whether the age review dialog is due for a project of `ageDays`:
+ * once the project reaches its next milestone (see nextAgeReviewMilestone).
+ */
+export function isAgeReviewDue(ageDays, lastAgeReviewedAt, createdDate) {
   if (ageDays == null || ageDays < 200) return false;
-  if (!lastAgeReviewedAt) return true;
-  const lastReview = new Date(lastAgeReviewedAt);
-  if (!Number.isFinite(lastReview.getTime())) return true;
-  const daysSinceReview = Math.floor((Date.now() - lastReview.getTime()) / MS_PER_DAY);
-  return daysSinceReview >= 100;
+  return ageDays >= nextAgeReviewMilestone(createdDate, lastAgeReviewedAt);
 }

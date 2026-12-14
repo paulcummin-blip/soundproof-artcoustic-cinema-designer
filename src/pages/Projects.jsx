@@ -655,7 +655,7 @@ export default function ProjectsPage() {
     const due = projects.find((p) => {
       if (p.lifecycleStatus === "Archived") return false;
       const ageDays = getAgeDays(p.createdAt);
-      return isAgeReviewDue(ageDays, p.lastAgeReviewedAt);
+      return isAgeReviewDue(ageDays, p.lastAgeReviewedAt, p.createdAt);
     });
     if (due) {
       setAgeReviewProject(due);
