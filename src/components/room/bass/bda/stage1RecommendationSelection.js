@@ -173,6 +173,9 @@ function buildStage1Option(finalist, quantity, placementKind, fingerprint, conte
     fingerprint, evidenceKey: key, ready,
     screening: ready ? formatScreeningMetrics(finalist.screening) : null,
     responseEvidence: ready ? finalist.responseEvidence : null,
+    // ADI: the demonstrated electronic settings behind that (optimised) evidence, and the
+    // neutral evidence they were optimised from. Null when Stage 1 kept the neutral response.
+    electronic: ready ? finalist.electronic || null : null,
     // 20–120 Hz qualified response of THIS finalist, only when keyed to it.
     qualificationCurves: ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
       ? finalist.qualification.curves || null : null,

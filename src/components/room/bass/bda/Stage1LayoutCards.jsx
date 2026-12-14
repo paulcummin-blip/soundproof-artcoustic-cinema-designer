@@ -49,6 +49,7 @@ import { buildSeatAssessment, anySeatAssessed } from "./stage1SeatAssessment";
 import CollapsibleRegion from "./CollapsibleRegion";
 import Stage1SelectionSummary, { ToggleControl } from "./Stage1SelectionSummary";
 import useStage1SelectionPresentation from "./useStage1SelectionPresentation";
+import { carryElectronicToInstances } from "../stage1/stage1ElectronicCarryForward";
 import {
   SELECTION_STATE, instancesSignature, buildSelectionSnapshot, resolveSelectionSummary,
 } from "./stage1SelectionPresentation";
@@ -359,7 +360,10 @@ export default function Stage1LayoutCards({
     }
     let installed;
     try {
-      installed = resolveStage1InstalledInstances(result.instances, roomDims);
+      // The electronic settings Stage 1 demonstrated are applied with the layout, so the
+      // installed design matches the prediction shown and the product-specific assessment
+      // starts from them.
+      installed = carryElectronicToInstances(resolveStage1InstalledInstances(result.instances, roomDims), option.electronic, coords);
     } catch (err) {
       recordFailure("installation_geometry_rejected", result.instances, err);
       setApplyError(err.message);

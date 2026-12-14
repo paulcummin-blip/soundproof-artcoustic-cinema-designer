@@ -7,6 +7,9 @@
 //
 //   adi-m005-1  Each seat's own response against the target (Primary response
 //               quality) is recorded alongside its consistency with the RSP.
+//   adi-electronic-1  The principal evidence is the demonstrated, electronically
+//               optimised prediction (delay, gain, polarity, phase); the neutral
+//               evidence and the settings are kept beside it (stage1ElectronicOptimisation).
 //
 // A saved recommendation whose evidence was produced by an earlier method is still
 // valid engineering evidence for its own design: it is never discarded, and the
@@ -17,7 +20,7 @@
 // Bump this when a later methodology adds evidence the recommendation comparison reads.
 // ---------------------------------------------------------------------------
 
-export const ADI_EVIDENCE_METHOD_VERSION = "adi-m005-1";
+export const ADI_EVIDENCE_METHOD_VERSION = "adi-electronic-1";
 
 /** True when the finalist's qualification evidence was produced by the current method. */
 export function finalistMethodCurrent(finalist) {

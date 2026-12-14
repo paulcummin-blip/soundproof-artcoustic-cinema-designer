@@ -25,14 +25,14 @@ export async function refineMissingResponse(bucket, option, context, signal, poo
   const pool = poolFactory({ size: 1, context, signal });
   try {
     const result = await pool.evaluate(candidate, {
-      pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE, returnResponseEvidence: true,
+      pointsPerOctave: STAGE1_REFINEMENT_POINTS_PER_OCTAVE, returnResponseEvidence: true, electronic: true,
     });
     if (!verifiedFinalist(result, option.quantity, option.fingerprint, context.seatingPositions) ||
         !finalistMethodCurrent(result) ||
         result.responseEvidence.key !== option.evidenceKey) {
       throw new Error("The worker returned incomplete or mismatched response evidence.");
     }
-    return { screening: result.screening, responseEvidence: result.responseEvidence, qualification: result.qualification || null };
+    return { screening: result.screening, responseEvidence: result.responseEvidence, qualification: result.qualification || null, electronic: result.electronic || null };
   } finally {
     pool.terminateAll();
   }
