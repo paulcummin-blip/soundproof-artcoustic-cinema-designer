@@ -313,8 +313,8 @@ export async function runCoordinatedPhysicalSearch(ctx) {
       continue;
     }
     metrics?.addStage?.("coordinated-transfer-batch", (typeof performance !== "undefined" ? performance.now() : Date.now()) - batchT0);
-    if (isStale?.()) {
-      diagnostics.status = "stale";
+    if (isStale?.() || isCancelled?.() || controller.signal.aborted) {
+      diagnostics.status = isStale?.() ? "stale" : "cancelled";
       diagnostics.elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
       return { coordinatedCandidates: [], diagnostics };
     }
@@ -408,8 +408,8 @@ export async function runCoordinatedPhysicalSearch(ctx) {
       diagnostics.rejected.push({ stage: "retune", placementId: combo.placementId, quantity: combo.placementQuantity, offsetMm: combo.offsetMm, error: err?.message || "retune failed" });
       continue;
     }
-    if (isStale?.()) {
-      diagnostics.status = "stale";
+    if (isStale?.() || isCancelled?.() || controller.signal.aborted) {
+      diagnostics.status = isStale?.() ? "stale" : "cancelled";
       diagnostics.elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
       return { coordinatedCandidates, diagnostics };
     }
@@ -447,8 +447,8 @@ export async function runCoordinatedPhysicalSearch(ctx) {
       diagnostics.rejected.push({ stage: "confirm", placementId: combo.placementId, quantity: combo.placementQuantity, offsetMm: combo.offsetMm, error: err?.message || "confirmation failed" });
       continue;
     }
-    if (isStale?.()) {
-      diagnostics.status = "stale";
+    if (isStale?.() || isCancelled?.() || controller.signal.aborted) {
+      diagnostics.status = isStale?.() ? "stale" : "cancelled";
       diagnostics.elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
       return { coordinatedCandidates, diagnostics };
     }
