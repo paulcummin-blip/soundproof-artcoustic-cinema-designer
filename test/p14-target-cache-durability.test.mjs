@@ -152,6 +152,7 @@ const EIGHT_TARGETS = [
 ];
 
 const BASE_DESIGN_FP = 'base-design-fp-1';
+const VERSION_ID = "test-design-v1";
 const PROJECT_ID = 'test-proj-durability';
 
 function resetMockDb() {
@@ -164,7 +165,7 @@ function waitForMs(ms) {
 }
 
 async function waitForWriteToSettle(projectId) {
-  await flushTargetCachePersistence(projectId);
+  await flushTargetCachePersistence(projectId, VERSION_ID);
   await waitForMs(10);
 }
 
@@ -180,7 +181,7 @@ beforeEach(() => {
 test("Single target durability: completed target is persisted immediately (no 2s debounce)", async () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L3' });
 
-  const inserted = setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
+  const inserted = setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
   assert.equal(inserted, true, "setTargetCacheEntry must return true for a valid contract");
 
   await waitForMs(100);
@@ -202,13 +203,13 @@ test("Single target durability: completed target is persisted immediately (no 2s
 
 test("Single target durability: reopen (hydrate) restores the completed target", async () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
   await waitForWriteToSettle(PROJECT_ID);
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
 
-  const restored = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3');
+  const restored = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3');
   assert.ok(restored, "Hydrated target must be available after reopen");
   assert.equal(restored.selectedCandidateId, 'cand-minimum-L3', "Restored contract must match the saved target");
 });
@@ -221,26 +222,26 @@ test("Partial sweep: 5/8 targets saved, reopen restores 5/8 (only 3 missing need
   const firstFive = EIGHT_TARGETS.slice(0, 5);
   for (const target of firstFive) {
     const contract = makeAuthoritativeContract({ targetKey: target.key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
     await waitForMs(50);
   }
   await waitForWriteToSettle(PROJECT_ID);
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
 
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
   assert.equal(progress.resolved, 5, "Reopen must show 5 of 8 resolved");
   assert.equal(progress.ready, 5, "5 authoritative targets must be ready");
 
   for (const target of firstFive) {
-    const restored = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key);
+    const restored = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key);
     assert.ok(restored, `Target ${target.key} must be restored from DB (no recalculation)`);
   }
 
   const lastThree = EIGHT_TARGETS.slice(5);
   for (const target of lastThree) {
-    const missing = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key);
+    const missing = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key);
     assert.equal(missing, null, `Target ${target.key} must NOT be restored (needs calculation)`);
   }
 });
@@ -252,21 +253,21 @@ test("Partial sweep: 5/8 targets saved, reopen restores 5/8 (only 3 missing need
 test("Complete sweep: 8/8 targets saved, reopen restores 8/8 with no recalculation", async () => {
   for (const target of EIGHT_TARGETS) {
     const contract = makeAuthoritativeContract({ targetKey: target.key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
     await waitForMs(50);
   }
-  await flushTargetCachePersistence(PROJECT_ID);
+  await flushTargetCachePersistence(PROJECT_ID, VERSION_ID);
   await waitForMs(10);
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
 
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
   assert.equal(progress.resolved, 8, "Reopen must show 8 of 8 resolved");
   assert.equal(progress.ready, 8, "All 8 authoritative targets must be ready");
 
   for (const target of EIGHT_TARGETS) {
-    const restored = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key);
+    const restored = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key);
     assert.ok(restored, `Target ${target.key} must be restored from DB (no recalculation)`);
   }
 });
@@ -277,7 +278,7 @@ test("Complete sweep: 8/8 targets saved, reopen restores 8/8 with no recalculati
 
 test("Immediate close boundary: target is durable immediately after completion (no 2s wait)", async () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
 
   await waitForMs(50);
 
@@ -286,8 +287,8 @@ test("Immediate close boundary: target is durable immediately after completion (
   assert.ok(dbRecord.target_cache, "target_cache must be persisted");
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
-  const restored = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3');
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
+  const restored = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3');
   assert.ok(restored, "Target must survive an immediate close (no 2s wait required)");
 });
 
@@ -299,16 +300,16 @@ test("Write failure: result retained in memory, dirty marker set, diagnostic emi
   globalThis.__P14_CACHE_MOCK_FAIL__ = true;
 
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { immediate: true });
 
   await waitForMs(100);
 
-  const inMemory = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3');
+  const inMemory = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3');
   assert.ok(inMemory, "Completed result must remain in memory after write failure");
 
-  assert.ok(isTargetCacheDirty(PROJECT_ID), "Dirty marker must be retained for retry after write failure");
+  assert.ok(isTargetCacheDirty(PROJECT_ID, VERSION_ID), "Dirty marker must be retained for retry after write failure");
 
-  const failure = getPersistenceFailure(PROJECT_ID);
+  const failure = getPersistenceFailure(PROJECT_ID, VERSION_ID);
   assert.ok(failure, "Persistence failure must be recorded for diagnostics");
   assert.ok(failure.error, "Failure record must have an error message");
   assert.ok(failure.timestamp > 0, "Failure record must have a timestamp");
@@ -317,12 +318,12 @@ test("Write failure: result retained in memory, dirty marker set, diagnostic emi
   assert.equal(dbRecord, undefined, "DB must NOT have the record after write failure");
 
   globalThis.__P14_CACHE_MOCK_FAIL__ = false;
-  await flushTargetCachePersistence(PROJECT_ID);
+  await flushTargetCachePersistence(PROJECT_ID, VERSION_ID);
   await waitForMs(100);
 
   const dbRecordAfterRetry = globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID);
   assert.ok(dbRecordAfterRetry, "DB must have the record after retry succeeds");
-  assert.equal(getPersistenceFailure(PROJECT_ID), null, "Persistence failure must be cleared after successful retry");
+  assert.equal(getPersistenceFailure(PROJECT_ID, VERSION_ID), null, "Persistence failure must be cleared after successful retry");
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -332,22 +333,22 @@ test("Write failure: result retained in memory, dirty marker set, diagnostic emi
 test("Fingerprint change: stale saved bundle is NOT used as current authority", async () => {
   for (const target of EIGHT_TARGETS) {
     const contract = makeAuthoritativeContract({ targetKey: target.key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
     await waitForMs(30);
   }
   await waitForWriteToSettle(PROJECT_ID);
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
 
-  const progressSame = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
+  const progressSame = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
   assert.equal(progressSame.resolved, 8, "Same fingerprint: 8/8 must be available");
 
   const NEW_FP = 'base-design-fp-2-changed';
-  const progressChanged = getTargetCacheProgress(PROJECT_ID, NEW_FP, EIGHT_TARGETS.map(t => t.key));
+  const progressChanged = getTargetCacheProgress(PROJECT_ID, VERSION_ID, NEW_FP, EIGHT_TARGETS.map(t => t.key));
   assert.equal(progressChanged.resolved, 0, "Different fingerprint: 0/8 must be available (stale not used)");
 
-  const staleEntry = getTargetCacheEntry(PROJECT_ID, NEW_FP, 'minimum-L3');
+  const staleEntry = getTargetCacheEntry(PROJECT_ID, VERSION_ID, NEW_FP, 'minimum-L3');
   assert.equal(staleEntry, null, "Stale target must NOT be returned for a different fingerprint");
 });
 
@@ -358,20 +359,20 @@ test("Fingerprint change: stale saved bundle is NOT used as current authority", 
 test("Irrelevant UI change: saved 8/8 remains current (no recalculation)", async () => {
   for (const target of EIGHT_TARGETS) {
     const contract = makeAuthoritativeContract({ targetKey: target.key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key, contract, { immediate: true });
     await waitForMs(30);
   }
   await waitForWriteToSettle(PROJECT_ID);
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
 
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, EIGHT_TARGETS.map(t => t.key));
   assert.equal(progress.resolved, 8, "Irrelevant UI change: 8/8 must remain current");
   assert.equal(progress.ready, 8, "All 8 must be ready (no recalculation)");
 
   for (const target of EIGHT_TARGETS) {
-    const entry = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, target.key);
+    const entry = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, target.key);
     assert.ok(entry, `Switching to ${target.key} must be immediate (cached)`);
   }
 });
@@ -383,16 +384,16 @@ test("Irrelevant UI change: saved 8/8 remains current (no recalculation)", async
 test("Debounce preserved: non-terminal mutations (deferPersistence) do NOT write immediately", async () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L3' });
 
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { deferPersistence: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3', contract, { deferPersistence: true });
 
   await waitForMs(100);
   let dbRecord = globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID);
   assert.equal(dbRecord, undefined, "deferPersistence: no write should occur");
 
-  const inMemory = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L3');
+  const inMemory = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3');
   assert.ok(inMemory, "Result must be in memory even with deferred persistence");
 
-  await flushTargetCachePersistence(PROJECT_ID);
+  await flushTargetCachePersistence(PROJECT_ID, VERSION_ID);
   await waitForMs(100);
   dbRecord = globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID);
   assert.ok(dbRecord, "Explicit flush must write the deferred result");
@@ -405,7 +406,7 @@ test("Debounce preserved: non-terminal mutations (deferPersistence) do NOT write
 test("LIMITED contract durability: completed LIMITED target is persisted immediately", async () => {
   const limited = makeLimitedContract({ targetKey: 'minimum-L1' });
 
-  const inserted = setLimitedTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L1', limited, { immediate: true });
+  const inserted = setLimitedTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L1', limited, { immediate: true });
   assert.equal(inserted, true, "setLimitedTargetCacheEntry must return true for a valid LIMITED contract");
 
   await waitForMs(100);
@@ -414,9 +415,9 @@ test("LIMITED contract durability: completed LIMITED target is persisted immedia
   assert.ok(dbRecord, "LIMITED target must be persisted immediately");
 
   _resetTargetCacheForTest();
-  await hydrateTargetCache(PROJECT_ID);
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
 
-  const restored = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP, 'minimum-L1');
+  const restored = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L1');
   assert.ok(restored, "LIMITED target must be restored after reopen");
   assert.ok(restored.__p14Limited, "Restored LIMITED target must carry the __p14Limited marker");
 });

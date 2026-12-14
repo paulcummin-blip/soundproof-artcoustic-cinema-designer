@@ -39,6 +39,7 @@ import {
   _resetCompletedBassStoreForTest,
 } from "@/components/room/bass/completedBassResultStore";
 
+const VERSION_ID = "test-design-v1";
 const PROJECT_ID = "test-project-lifecycle";
 const BASE_DESIGN_FP_1 = "base-design-fp-1";
 const BASE_DESIGN_FP_2 = "base-design-fp-2";
@@ -182,10 +183,10 @@ beforeEach(() => {
 
 test("A: First target — setTargetCacheEntry stores the foreground result", () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
-  const inserted = setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', contract, { immediate: true });
+  const inserted = setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', contract, { immediate: true });
   assert.equal(inserted, true, "Foreground target must be stored in cache");
 
-  const retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.ok(retrieved, "Foreground target must be retrievable from cache");
   assert.equal(retrieved.job.resultFingerprint, 'fp-min-L2');
 });
@@ -198,16 +199,16 @@ test("B: Prepared switching — cached target returns immediately without recalc
   // Store L2 and L3
   const l2Contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
   const l3Contract = makeAuthoritativeContract({ targetKey: 'minimum-L3', fingerprint: 'fp-min-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
 
   // Switch to L3 — should return immediately
-  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3');
+  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3');
   assert.ok(l3Retrieved, "L3 must be immediately available");
   assert.equal(l3Retrieved.job.resultFingerprint, 'fp-min-L3', "L3 fingerprint must match");
 
   // Switch to L2 — should return immediately
-  const l2Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const l2Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.ok(l2Retrieved, "L2 must be immediately available");
   assert.equal(l2Retrieved.job.resultFingerprint, 'fp-min-L2', "L2 fingerprint must match");
 });
@@ -219,15 +220,15 @@ test("B: Prepared switching — cached target returns immediately without recalc
 test("C: Return to original — original result retained exactly after switching away and back", () => {
   const l2Contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
   const l3Contract = makeAuthoritativeContract({ targetKey: 'minimum-L3', fingerprint: 'fp-min-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
 
   // Switch to L3
-  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3');
+  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3');
   assert.ok(l3Retrieved, "L3 available");
 
   // Switch back to L2 — must be the EXACT same contract
-  const l2Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const l2Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.ok(l2Retrieved, "L2 still available after switching away and back");
   assert.equal(l2Retrieved.job.resultFingerprint, 'fp-min-L2', "L2 fingerprint unchanged");
   assert.equal(l2Retrieved.selectedCandidateId, 'cand-minimum-L2', "L2 candidate ID unchanged");
@@ -243,17 +244,17 @@ test("D: Eight prepared — all eight targets selectable instantly", () => {
   // Store all 8 targets
   for (const key of ALL_TARGET_KEYS) {
     const contract = makeAuthoritativeContract({ targetKey: key, fingerprint: 'fp-' + key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
   }
 
   // Verify progress shows 8/8
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
   assert.equal(progress.ready, 8, "All 8 targets must be ready");
   assert.equal(progress.total, 8, "Total must be 8");
 
   // Rapidly switch through all 8 — each must return immediately
   for (const key of ALL_TARGET_KEYS) {
-    const retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key);
+    const retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key);
     assert.ok(retrieved, `Target ${key} must be instantly available`);
     assert.equal(retrieved.job.resultFingerprint, 'fp-' + key, `Target ${key} fingerprint must match`);
   }
@@ -267,10 +268,10 @@ test("E: Partial reopen — 5/8 cached shows correct prepared count", () => {
   const cached = ALL_TARGET_KEYS.slice(0, 5);
   for (const key of cached) {
     const contract = makeAuthoritativeContract({ targetKey: key, fingerprint: 'fp-' + key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
   }
 
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
   assert.equal(progress.ready, 5, "5 targets must be ready");
   assert.equal(progress.total, 8, "Total must be 8");
   assert.equal(progress.resolved, 5, "5 targets resolved");
@@ -278,7 +279,7 @@ test("E: Partial reopen — 5/8 cached shows correct prepared count", () => {
   // The 3 missing targets must NOT be in the cache
   const missing = ALL_TARGET_KEYS.slice(5);
   for (const key of missing) {
-    const retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key);
+    const retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key);
     assert.equal(retrieved, null, `Missing target ${key} must not be in cache`);
   }
 });
@@ -290,16 +291,16 @@ test("E: Partial reopen — 5/8 cached shows correct prepared count", () => {
 test("F: Full reopen — 8/8 cached, all targets instantly available", () => {
   for (const key of ALL_TARGET_KEYS) {
     const contract = makeAuthoritativeContract({ targetKey: key, fingerprint: 'fp-' + key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
   }
 
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
   assert.equal(progress.ready, 8, "All 8 must be ready");
   assert.equal(progress.resolved, 8, "All 8 resolved");
 
   // Every target must be instantly available — no recalculation needed
   for (const key of ALL_TARGET_KEYS) {
-    const retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key);
+    const retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key);
     assert.ok(retrieved, `Target ${key} must be instantly available on reopen`);
   }
 });
@@ -311,10 +312,10 @@ test("F: Full reopen — 8/8 cached, all targets instantly available", () => {
 test("G: Background completion — storing L3 does not change L2 authority", () => {
   // L2 is the selected/active target
   const l2Contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
 
   // Publish L2 as the live authority
-  const published = publishCachedCompactBassContract(PROJECT_ID, l2Contract, 'fp-min-L2', {
+  const published = publishCachedCompactBassContract(PROJECT_ID, VERSION_ID, l2Contract, 'fp-min-L2', {
     p14TargetBasis: 'minimum',
     requestedLevel: 2,
     selectedP14TargetDb: 112,
@@ -323,10 +324,10 @@ test("G: Background completion — storing L3 does not change L2 authority", () 
 
   // Background completes L3 — store in cache only
   const l3Contract = makeAuthoritativeContract({ targetKey: 'minimum-L3', fingerprint: 'fp-min-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
 
   // The live authority must still be L2
-  const authority = getCompletedBassAuthority(PROJECT_ID);
+  const authority = getCompletedBassAuthority(PROJECT_ID, VERSION_ID);
   assert.equal(authority.currentFingerprint, 'fp-min-L2', "Live authority must still be L2");
   assert.equal(authority.authoritative, true, "Live authority must still be authoritative");
   assert.equal(authority.contract?.selectedCandidateId, 'cand-minimum-L2', "Live contract must be L2");
@@ -339,10 +340,10 @@ test("G: Background completion — storing L3 does not change L2 authority", () 
 test("H: Missing target — cache returns null for uncached target", () => {
   // Store L2 only
   const l2Contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
 
   // L3 is missing — cache returns null
-  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3');
+  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3');
   assert.equal(l3Retrieved, null, "Missing target must return null from cache");
 });
 
@@ -353,21 +354,21 @@ test("H: Missing target — cache returns null for uncached target", () => {
 test("I: Design change — new base design fingerprint invalidates old cache", () => {
   // Store L2 under design 1
   const l2Contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2-d1' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
 
   // Verify L2 is cached under design 1
-  const l2Design1 = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const l2Design1 = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.ok(l2Design1, "L2 cached under design 1");
 
   // Design changes — clear old cache and set new design
-  clearTargetCacheForDesign(PROJECT_ID, BASE_DESIGN_FP_2);
+  clearTargetCacheForDesign(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_2);
 
   // L2 under design 1 must NOT be available under design 2
-  const l2Design2 = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_2, 'minimum-L2');
+  const l2Design2 = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_2, 'minimum-L2');
   assert.equal(l2Design2, null, "L2 from design 1 must not be available under design 2");
 
   // L2 under design 1 is also gone (cache was cleared)
-  const l2Design1After = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const l2Design1After = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.equal(l2Design1After, null, "L2 from design 1 must be cleared after design change");
 });
 
@@ -379,15 +380,15 @@ test("J: P14 target change — sibling caches retained (same base design)", () =
   // Store L2 and L3 under the same base design
   const l2Contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
   const l3Contract = makeAuthoritativeContract({ targetKey: 'minimum-L3', fingerprint: 'fp-min-L3' });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
-  setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', l2Contract, { immediate: true });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3', l3Contract, { immediate: true });
 
   // Switch from L2 to L3 — L2 must still be in the cache
-  const l2Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const l2Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.ok(l2Retrieved, "L2 must still be cached after switching to L3");
 
   // Switch back to L2 — L3 must still be in the cache
-  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L3');
+  const l3Retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L3');
   assert.ok(l3Retrieved, "L3 must still be cached after switching back to L2");
 
   // Both must have the correct fingerprints
@@ -440,11 +441,11 @@ test("L: Schema change — old metric schema version rejected by isAuthoritative
   // setTargetCacheEntry calls isAuthoritativeBassContract which checks
   // contract.metricSchemaVersion === RP22_BASS_METRIC_SCHEMA_VERSION.
   // An old schema version is rejected — the contract is NOT stored.
-  const inserted = setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2', contract, { immediate: true });
+  const inserted = setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2', contract, { immediate: true });
   assert.equal(inserted, false, "Contract with old metric schema version must be rejected");
 
   // The contract must NOT be in the cache
-  const retrieved = getTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L2');
+  const retrieved = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.equal(retrieved, null, "Old-schema contract must not be retrievable from cache");
 });
 
@@ -508,14 +509,14 @@ test("Prepared count — only verified authoritative targets counted as ready", 
   // Store 3 authoritative targets
   for (const key of ['minimum-L1', 'minimum-L2', 'minimum-L3']) {
     const contract = makeAuthoritativeContract({ targetKey: key, fingerprint: 'fp-' + key });
-    setTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
+    setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, key, contract, { immediate: true });
   }
 
   // Store 1 LIMITED target
   const limited = makeLimitedContract({ targetKey: 'minimum-L4', fingerprint: 'fp-min-L4' });
-  setLimitedTargetCacheEntry(PROJECT_ID, BASE_DESIGN_FP_1, 'minimum-L4', limited, { immediate: true });
+  setLimitedTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L4', limited, { immediate: true });
 
-  const progress = getTargetCacheProgress(PROJECT_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
+  const progress = getTargetCacheProgress(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, ALL_TARGET_KEYS);
   assert.equal(progress.ready, 3, "Only 3 authoritative targets ready");
   assert.equal(progress.limitedTargetKeys.length, 1, "1 LIMITED target");
   assert.equal(progress.resolved, 4, "4 targets resolved (3 authoritative + 1 limited)");
@@ -528,7 +529,7 @@ test("Prepared count — only verified authoritative targets counted as ready", 
 
 test("Publish cached contract — rejects mismatched fingerprint", () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
-  const published = publishCachedCompactBassContract(PROJECT_ID, contract, 'WRONG-FINGERPRINT', {
+  const published = publishCachedCompactBassContract(PROJECT_ID, VERSION_ID, contract, 'WRONG-FINGERPRINT', {
     p14TargetBasis: 'minimum',
     requestedLevel: 2,
     selectedP14TargetDb: 112,
@@ -538,7 +539,7 @@ test("Publish cached contract — rejects mismatched fingerprint", () => {
 
 test("Publish cached contract — rejects mismatched P14 identity", () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
-  const published = publishCachedCompactBassContract(PROJECT_ID, contract, 'fp-min-L2', {
+  const published = publishCachedCompactBassContract(PROJECT_ID, VERSION_ID, contract, 'fp-min-L2', {
     p14TargetBasis: 'recommended',  // Wrong basis
     requestedLevel: 2,
     selectedP14TargetDb: 117,
@@ -548,14 +549,14 @@ test("Publish cached contract — rejects mismatched P14 identity", () => {
 
 test("Publish cached contract — accepts matching fingerprint + P14 identity", () => {
   const contract = makeAuthoritativeContract({ targetKey: 'minimum-L2', fingerprint: 'fp-min-L2' });
-  const published = publishCachedCompactBassContract(PROJECT_ID, contract, 'fp-min-L2', {
+  const published = publishCachedCompactBassContract(PROJECT_ID, VERSION_ID, contract, 'fp-min-L2', {
     p14TargetBasis: 'minimum',
     requestedLevel: 2,
     selectedP14TargetDb: 112,
   });
   assert.equal(published, true, "Must accept contract with matching fingerprint + P14 identity");
 
-  const authority = getCompletedBassAuthority(PROJECT_ID);
+  const authority = getCompletedBassAuthority(PROJECT_ID, VERSION_ID);
   assert.equal(authority.currentFingerprint, 'fp-min-L2', "Authority fingerprint must match");
   assert.equal(authority.authoritative, true, "Must be authoritative");
 });
