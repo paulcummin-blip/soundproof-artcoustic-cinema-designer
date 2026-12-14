@@ -84,6 +84,11 @@ function setup() {
       filter:async(query,sort,limit,skip,fields)=>{
         if(skip!==undefined) {
           assert.equal(skip,0);
+          if(fields?.includes('engineering_publications')){
+            assert.deepEqual(fields,['id','project_id','version_id','account_id','updated_date','status',
+              'current_fingerprint','engineering_publications','completed_by_fingerprint']);
+            return [copy(Object.fromEntries(fields.map(k=>[k,db[kind][k]])))];
+          }
           assert.deepEqual(fields,['id','updated_date','current_fingerprint']);
           if(db.fault==='last-read')throw serviceError();
           return [Object.fromEntries(fields.map(k=>[k,db[kind][k]]))];

@@ -55,9 +55,10 @@ test('diagnostics distinguish missing/incomplete/stale/published',()=>{for(const
 test('only acknowledged publication invalidates old missing cache, version-scoped',async()=>{
   let available=false,calls=0,versionInvalidations=0,bassInvalidations=0;
   const source=fs.readFileSync(new URL('../src/components/engineering/versionedEngineeringAuthority.js',import.meta.url),'utf8').replace(/^import[\s\S]*?;\n/gm,'').replace(/export /g,'');
-  const api=new Function('base44','invalidateProjectVersionRead','invalidateProjectAnalysisCacheRead',source+';return {fetchDurablePublication,refreshEngineeringPublicationReaders,subscribeDurablePublication};')(
+  const context={identity:'owner'};
+  const api=new Function('base44','invalidateProjectVersionRead','invalidateProjectAnalysisCacheRead','getSharedReadContext','isSharedProject',source+';return {fetchDurablePublication,refreshEngineeringPublicationReaders,subscribeDurablePublication};')(
     {functions:{invoke:async()=>{calls++;return {data:available?{status:'published',publication:{engineering_fingerprint:'eng:new'},version:{published_fingerprint:'eng:new'}}:{status:'not_calculated'}};}}},
-    ()=>versionInvalidations++,()=>bassInvalidations++);
+    ()=>versionInvalidations++,()=>bassInvalidations++,()=>context,()=>false);
   assert.equal((await api.fetchDurablePublication('p','v')).publication,null);available=true;
   assert.equal((await api.fetchDurablePublication('p','v')).publication,null);
   let notifications=0;api.subscribeDurablePublication('p','v',()=>notifications++);
