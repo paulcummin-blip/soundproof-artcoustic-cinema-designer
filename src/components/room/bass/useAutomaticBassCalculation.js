@@ -31,7 +31,13 @@ export function useAutomaticBassCalculation(p) {
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
   const pointerBusy = useIsDragActive();
-  const userQuiet = useUserQuiet();
+/*SPTR*/if(import.meta.env.DEV && scopeId==="6b1eb2c6945f6dcddaaa5d2b" && !window.__spTim){
+ window.__spTim=(...args)=>console.info('SPTIM '+Date.now()+' '+JSON.stringify(args));
+ const tim=window.__spTim;
+ for(const type of ['pointerdown','keydown','change'])addEventListener(type,e=>{tim(type, e.target?.tagName, type==='change'?String(e.target?.value).slice(0,35):e.target?.innerText?.slice(0,25));requestAnimationFrame(()=>requestAnimationFrame(()=>tim("paint",Math.round(performance.now()-e.timeStamp))))},true)
+ new PerformanceObserver(list=>{for(const a of list.getEntries())if(a.duration>135)tim("long",Math.round(a.duration),Math.round(performance.now()-a.startTime),a.scripts?.slice().sort((a,b)=>b.duration-a.duration).slice(0,2).map(x=>[x.invoker,x.sourceFunctionName,x.sourceURL?.split('/').pop()?.split('?')[0],Math.round(x.duration)]))}).observe({type:PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")?"long-animation-frame":"longtask"});
+}
+/*ENDSPTR*/  const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);
   const sessionBaselineRef = useRef(null);
   const [designChangedThisSession, setDesignChangedThisSession] = useState(false);
@@ -50,7 +56,7 @@ export function useAutomaticBassCalculation(p) {
   }, [canCalculate, cacheKey]);
 
   useEffect(() => {
-    if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
+/*SPTR*/if(globalThis.__spTim){const m=JSON.stringify([targetKey,baseDesignFingerprint?.slice(0,26),!!isProjectHydrationReady,!!canCalculate,!!manualAnalysisRequest,!!calculationInProgress,!!cachedContract,!!completedContractMatches,!!isDragging,userQuiet,!!heavyActionRunning,!!stage2Updating,!!targetCacheHydrated,!!designChangedThisSession,!!equivalentInFlight,targetFamilyProgress.resolved]);if(globalThis.__spTim.prev!==m){globalThis.__spTim.prev=m;globalThis.__spTim("gate",JSON.parse(m));if(cachedContract&&completedContractMatches){const fp=baseDesignFingerprint?.slice(0,24);requestAnimationFrame(()=>requestAnimationFrame(()=>globalThis.__spTim?.("resultPaint",fp,targetKey))) }}}/*ENDSPTR*/    if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
     if (manualAnalysisRequest || calculationInProgress) return;
     if (cachedContract) return; // Already cached — publish effect handles it
     // A current Published Engineering Contract is already the foreground
@@ -85,7 +91,7 @@ export function useAutomaticBassCalculation(p) {
       targetCacheHydrated, restoredOutdated,
     });
     if ((!armedRun || productChanged) && !decision.run) return;
-    const result = onCalculate();
+/*SPTR*/globalThis.__spTim?.("auto",decision.reason,armedRun);/*ENDSPTR*/    const result = onCalculate();
     if (result?.action === "queued") autoCalculatedKeyRef.current = autoKey;
   }, [targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest,
     calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract,
