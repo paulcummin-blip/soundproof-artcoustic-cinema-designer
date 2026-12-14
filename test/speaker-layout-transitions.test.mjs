@@ -72,3 +72,27 @@ test('5 to 7 to 9, return to 5 with overheads preserved',()=>{
   layout('9.1.2');check(['SBL','SBR','LW','RW']);layout('5.1.2');check([]);
 });
 
+test('opening is passive, explicit repair saves the chosen pair, readback agrees',()=>{
+  mount({mode:'wides'});
+  expect(roles(save().selected_speakers)).toEqual(roles(initial));
+  const repair=tree.root.findByProps({role:'alert'}).findByType('button');
+  act(()=>repair.props.onClick());
+  check(['LW','RW']);
+  const stored=save();
+  console.log('7-bed fixture',JSON.stringify(stored.selected_speakers.filter(s=>['LW','RW'].includes(s.role)).map(s=>s.position)));
+  expect(tree.root.findAllByProps({role:'alert'})).toHaveLength(0);
+  act(()=>tree.unmount());mount({mode:stored.seven_bed_layout_type,speakers:stored.selected_speakers});
+  check(['LW','RW']);
+  const existing=save().selected_speakers;
+  for (const s of initial.filter(s=>!s.role.startsWith('SB'))) expect(existing.find(x=>x.role===s.role).position).toEqual(s.position);
+});
+test('disabled layout cannot repair or switch',()=>{
+  mount({mode:'wides', disabled:true});
+  expect(tree.root.findByProps({role:'alert'}).findAllByType('button')).toHaveLength(0);
+  expect(tree.root.findByProps({id:'seven-bed-switch'}).props.disabled).toBe(true);
+  toggle(true,false); expect(app.sevenBedLayoutType).toBe('wides');
+});
+test('with wides selected, nine adds the rear pair and seven removes only the rears',()=>{
+  mount();toggle(true,true);layout('9.1.2');check(['LW','RW','SBL','SBR']);
+  layout('7.1.2');check(['LW','RW']);layout('5.1.2');check([]);
+});
