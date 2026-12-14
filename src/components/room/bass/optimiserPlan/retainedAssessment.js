@@ -10,7 +10,11 @@ export function retainedAssessment(plan, { projectId, versionId, shared, receipt
   const runId = plan?.run?.runId;
   if (superseded || !runId || !currentDesignFingerprint || !shared?.baseDesignFingerprint ||
       plan.planVersion !== OPTIMISER_PLAN_VERSION || plan.engineRevision !== V2_ENGINE_REVISION ||
-      plan.engineVersion !== "stage2-canonical-v2" || plan.baseDesignFingerprint !== shared.baseDesignFingerprint ||
+      plan.run.evidenceContractVersion !== OPTIMISER_PLAN_VERSION ||
+      (plan.engineVersion !== "stage2-canonical-v2" && !(plan.engineVersion == null &&
+        plan.recordKind === "run_evidence" && plan.terminalOutcome === "no_useful_improvement" &&
+        plan.completion?.outcome === plan.terminalOutcome && plan.run.outcome === plan.terminalOutcome)) ||
+      plan.baseDesignFingerprint !== shared.baseDesignFingerprint ||
       plan.resultFingerprint !== currentDesignFingerprint || !plan.run.terminal || plan.run.failure ||
       plan.terminalTrace?.runId !== runId || plan.terminalTrace?.engineStatus !== "complete" ||
       plan.terminalTrace?.baselineValid !== true) return null;
