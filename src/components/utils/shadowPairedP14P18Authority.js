@@ -21,7 +21,10 @@ function sortedPoints(points, valueKey) {
 }
 
 function interpolateInRange(points, frequency, valueKey) {
-  const sorted = sortedPoints(points, valueKey);
+  return interpolateSorted(sortedPoints(points, valueKey), frequency, valueKey);
+}
+
+function interpolateSorted(sorted, frequency, valueKey) {
   if (!sorted.length || frequency < sorted[0].frequency || frequency > sorted[sorted.length - 1].frequency) return null;
   if (frequency === sorted[0].frequency) return sorted[0][valueKey];
   if (frequency === sorted[sorted.length - 1].frequency) return sorted[sorted.length - 1][valueKey];
@@ -158,16 +161,23 @@ export function assessShadowPairedP14P18({ activeSubs = [], perSourceComplexTran
     capabilityCurve: capability.curve,
   }));
 
+  // Match the original finite-point filtering separately for each axis.
+  // Keep the source order and all per-frequency complex arithmetic intact.
+  const paths = prepared.map(({ transfer, capability }) => ({
+    real: transfer.points,
+    imaginary: sortedPoints(transfer.points, "im"),
+    spl: sortedPoints(capability.curve, "spl"),
+  }));
   const rawDeliveredCurve = [];
   for (const frequency of frequencies) {
     let re = 0;
     let im = 0;
     let energeticPower = 0;
     let complete = true;
-    for (const { transfer, capability } of prepared) {
-      const transferRe = interpolateInRange(transfer.points, frequency, "re");
-      const transferIm = interpolateInRange(transfer.points, frequency, "im");
-      const capabilityDb = interpolateInRange(capability.curve, frequency, "spl");
+    for (const { real, imaginary, spl } of paths) {
+      const transferRe = interpolateSorted(real, frequency, "re");
+      const transferIm = interpolateSorted(imaginary, frequency, "im");
+      const capabilityDb = interpolateSorted(spl, frequency, "spl");
       if (![transferRe, transferIm, capabilityDb].every(finite)) { complete = false; break; }
       // The engine constructs complexPressure with 10^(curveDb/20), where curveDb
       // is SPL amplitude relative to 20 µPa. The flat source is 94 dB, therefore

@@ -2170,7 +2170,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner: stage2State?.ownerRequestId,
-    selectionBlocked: !!restoreLock || placementPreviewActive || !identityInputsReady,
+    selectionBlocked: !!restoreLock || !identityInputsReady,
   });
 
   // #1: While the project record is still hydrating, do not present a

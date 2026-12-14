@@ -17,7 +17,7 @@ import { findAggregatePeakBoostViolations, setCorrectabilityGate, clearCorrectab
 import { normaliseHouseCurveToP14Total, integrateRawResponseLevelDbC } from "@/components/utils/p14HouseCurveNormalisation";
 import { assessP14Capability, P14_EQ_ASSESSMENT_RANGE_HZ, P14_SAFETY_MARGIN_DB } from "@/components/utils/p14CapabilityAuthority";
 import { artcousticHouseCurveOffsetAt } from "@/components/utils/artcousticHouseCurve";
-import { getCurrentSystemSourceOutput, getSystemSourceCapability, getSourceDomainBoostAllowance } from "@/components/utils/subwooferCapability";
+import { getCurrentSystemSourceOutput, prepareSystemSourceCapability, getSourceDomainBoostAllowance } from "@/components/utils/subwooferCapability";
 import { salvagePartialBank, buildSalvageEqResult } from "@/components/utils/designEqPartialBankSalvage";
 import { calculatePairedP14P18ProductionAuthority } from "@/components/utils/pairedP14P18ProductionAuthority";
 import { buildPairedP14P18CandidateSummary } from "@/components/utils/pairedP14P18CandidateSummary";
@@ -65,9 +65,10 @@ function clampPositiveOperatingOffset(requestedOffsetDb, activeSubs, baseRequest
   if (!Number.isFinite(baseRequestedSystemOutputDb)) return 0;
   const bandFrequencies = [20, 25, 31.5, 40, 50, 63, 80, 100, 120]
     .filter((frequency) => frequency >= requiredExtensionHz && frequency <= 120);
+  const capabilityAt = prepareSystemSourceCapability(activeSubs);
   let maximumSafePositiveOffsetDb = Infinity;
   for (const frequency of bandFrequencies) {
-    const rawCapabilityDb = getSystemSourceCapability(activeSubs, frequency);
+    const rawCapabilityDb = capabilityAt(frequency);
     if (!Number.isFinite(rawCapabilityDb)) continue;
     // Apply the canonical 3 dB reserve ONCE: the operating level must not
     // rise into the protected reserve. safeCapability = raw − reserve.
@@ -251,9 +252,10 @@ export function buildProductOperatingEnvelope({
     : 0;
   const operatingHeadroomDb = Math.max(0, operatingMarginDb);
   const p14ShortfallDb = Math.max(0, -operatingMarginDb);
+  const capabilityAt = prepareSystemSourceCapability(activeSubs);
   const capabilities = frequencyGrid.map((frequency) => ({
     frequency: Number(frequency),
-    capabilityDb: getSystemSourceCapability(activeSubs, Number(frequency)),
+    capabilityDb: capabilityAt(Number(frequency)),
   })).filter((point) => Number.isFinite(point.frequency) && Number.isFinite(point.capabilityDb));
   const referencePoints = capabilities.filter((point) => point.frequency >= 30 && point.frequency <= 120);
   const referenceCapabilityDb = referencePoints.length

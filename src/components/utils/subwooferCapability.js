@@ -51,11 +51,18 @@ export function getPerSubwooferAmplifierAuthority(activeSubs, configuredPowerPer
   };
 }
 
-export function interpolateCapabilityCurve(curve, frequency) {
-  const points = Array.isArray(curve) ? curve
+function prepareCurve(curve) {
+  return Array.isArray(curve) ? curve
     .map((point) => ({ frequency: Number(point?.frequency ?? point?.hz ?? point?.[0]), spl: Number(point?.spl ?? point?.db ?? point?.[1]) }))
     .filter((point) => isFiniteNumber(point.frequency) && isFiniteNumber(point.spl))
     .sort((a, b) => a.frequency - b.frequency) : [];
+}
+
+export function interpolateCapabilityCurve(curve, frequency) {
+  return interpolatePreparedCurve(prepareCurve(curve), frequency);
+}
+
+function interpolatePreparedCurve(points, frequency) {
   if (!points.length || !isFiniteNumber(frequency)) return null;
   if (frequency <= points[0].frequency) return points[0].spl;
   if (frequency >= points[points.length - 1].frequency) return points[points.length - 1].spl;
@@ -92,8 +99,19 @@ export function getUsableLfHz(activeSubs) {
 }
 
 export function getSystemSourceCapability(activeSubs, frequency, amplifierPowerPerSubW = null) {
+  return prepareSystemSourceCapability(activeSubs, amplifierPowerPerSubW)(frequency);
+}
+
+// One immutable sweep only. A new model or amplifier selection constructs
+// a new evaluator. No cabinet data is cached across design decisions.
+export function prepareSystemSourceCapability(activeSubs, amplifierPowerPerSubW = null) {
   const amplifier = getPerSubwooferAmplifierAuthority(activeSubs, amplifierPowerPerSubW);
-  const levels = (activeSubs || []).map((sub) => interpolateCapabilityCurve(getSubwooferCurve(getModelKey(sub)), frequency));
+  const curves = (activeSubs || []).map(sub => prepareCurve(getSubwooferCurve(getModelKey(sub))));
+  return frequency => sumSourceCapability(curves, amplifier, frequency);
+}
+
+function sumSourceCapability(curves, amplifier, frequency) {
+  const levels = curves.map(curve => interpolatePreparedCurve(curve, frequency));
   if (!levels.length || levels.some((level) => !isFiniteNumber(level))) return null;
   // Product capability is a power-summed source-domain ceiling. Coherent
   // pressure summation belongs to the position-aware room transfer, where

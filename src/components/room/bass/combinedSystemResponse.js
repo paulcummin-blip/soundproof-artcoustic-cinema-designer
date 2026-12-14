@@ -154,15 +154,18 @@ export function buildCombinedSystemResponse({
       sourceId: source.sourceId,
       points: source.points.map((point, i) => ({ frequency: frequencies[i], ...complexMultiply(point, bank.lowPass[i]) })),
     })),
-    ...(speakerTransfersBySeat?.[primarySeatId] || []).map(source => ({
-      sourceId: source.sourceId,
-      points: source.points.map((point, i) => {
-        const shape = rollOffBank.get(normaliseModelKey(source.modelKey))?.[i] || { re: 1, im: 0 };
-        const value = complexMultiply(complexMultiply(point, bank.highPass[i]), shape);
-        const scale = speakerTrim * (source.channelWeight ?? 1);
-        return { frequency: frequencies[i], re: value.re * scale, im: value.im * scale };
-      }),
-    })),
+    ...(speakerTransfersBySeat?.[primarySeatId] || []).map(source => {
+      const rollOff = rollOffBank.get(normaliseModelKey(source.modelKey));
+      const scale = speakerTrim * (source.channelWeight ?? 1);
+      return {
+        sourceId: source.sourceId,
+        points: source.points.map((point, i) => {
+          const shape = rollOff?.[i] || { re: 1, im: 0 };
+          const value = complexMultiply(complexMultiply(point, bank.highPass[i]), shape);
+          return { frequency: frequencies[i], re: value.re * scale, im: value.im * scale };
+        }),
+      };
+    }),
   ];
   const combinedBySeat = {};
   const subOnlyBySeat = {};

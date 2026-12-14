@@ -164,10 +164,49 @@ function rewModalBandwidthQ(freqHz, absorptionQ, bandwidthScale) {
 // are untouched. Uses Allen & Berkley (1979) Appendix A Eq. A2 dimensional Green's function
 // form (k_r² − k² real part, k·k_r/Q imaginary part, 1/V room-volume normalisation) instead of
 // the legacy 1−β² normalised resonant transfer function. Matches Case 065 / Case 071 variant B.
-function abCorrectedModalTransferLocal(frequencyHz, modes, source, seat, dims, modalSourceAmplitude1m, delayMs, polarity, phaseControlDeg = 0, captureContributions = false, applyModeMultiplicity = false, roomIsSealed = false) {
+// The same source, listener and mode bank are used for every frequency in
+// one simulation. Prepare only the frequency-invariant terms. Keep the gain,
+// complex rotation and summation in their original order, including diagnostics.
+function prepareAbPath(modes, source, seat, dims, options) {
   const { widthM, lengthM, heightM } = dims;
+  const requestedGlobalQScale = Number(options?.abGlobalQScale);
+  const abGlobalQScale = Number.isFinite(requestedGlobalQScale)
+    ? Math.max(0.25, Math.min(4, requestedGlobalQScale))
+    : 1;
+  const requestedMidbandQScale = Number(options?.abMidbandQScale);
+  const abMidbandQScale = Number.isFinite(requestedMidbandQScale)
+    ? Math.max(0.25, Math.min(4, requestedMidbandQScale))
+    : 1;
+  const scaled = modes.map((mode) => {
+    const inMidBand = mode.freq >= 70 && mode.freq <= 120;
+    const qScale = abGlobalQScale * (inMidBand ? abMidbandQScale : 1);
+    if (qScale === 1) return mode;
+    return { ...mode, qValue: mode.qValue * qScale };
+  });
+  const abModes = options.roomIsSealed !== false
+    ? [{ nx: 0, ny: 0, nz: 0, freq: 0, type: "zero", qValue: 1 }, ...scaled]
+    : scaled;
+  const terms = new Float64Array(abModes.length * 7);
+  for (let i = 0, j = 0; i < abModes.length; i++, j += 7) {
+    const mode = abModes[i];
+    const src = modeShapeValueLocal(mode, source.x, source.y, source.z, dims);
+    const rec = modeShapeValueLocal(mode, seat.x, seat.y, seat.z, dims);
+    const activeAxes = (mode.nx > 0 ? 1 : 0) + (mode.ny > 0 ? 1 : 0) + (mode.nz > 0 ? 1 : 0);
+    terms[j] = src * rec;
+    terms[j + 1] = (2 * Math.PI * mode.freq) / SPEED_OF_SOUND_MPS;
+    terms[j + 2] = Math.max(mode.qValue, 1e-6);
+    terms[j + 3] = options.abApplyModeMultiplicity !== false ? Math.pow(2, activeAxes) : 1;
+    terms[j + 4] = Number.isFinite(Number(mode.abSpectralWeight))
+      ? Math.max(0, Math.min(1, Number(mode.abSpectralWeight))) : 1;
+    terms[j + 5] = src;
+    terms[j + 6] = rec;
+  }
+  return { abModes, terms, roomVolumeM3: widthM * lengthM * heightM };
+}
+
+function abCorrectedModalTransferLocal(frequencyHz, path, modalSourceAmplitude1m, delayMs, polarity, phaseControlDeg = 0, captureContributions = false) {
+  const { abModes, terms, roomVolumeM3 } = path;
   const contributions = [];
-  const roomVolumeM3 = widthM * lengthM * heightM;
   const k = (2 * Math.PI * frequencyHz) / SPEED_OF_SOUND_MPS;
   const tuningPhase = tuningPhaseRadians(frequencyHz, { delayMs, polarity, phaseControlDeg });
   const tuningCos = Math.cos(tuningPhase);
@@ -176,36 +215,14 @@ function abCorrectedModalTransferLocal(frequencyHz, modes, source, seat, dims, m
   let modalSumRe = 0;
   let modalSumIm = 0;
 
-  // A sealed rectangular room includes the spatially uniform (0,0,0) term
-  // in the modal Green's function. It provides the low-frequency pressure
-  // rise below the first ordinary room mode. It is excluded for unsealed
-  // rooms and from the legacy modal path.
-  const abModes = roomIsSealed
-    ? [{ nx: 0, ny: 0, nz: 0, freq: 0, type: "zero", qValue: 1 }, ...modes]
-    : modes;
-
-  abModes.forEach((mode) => {
-    const sourceCoupling = modeShapeValueLocal(mode, source.x, source.y, source.z, { widthM, lengthM, heightM });
-    const receiverCoupling = modeShapeValueLocal(mode, seat.x, seat.y, seat.z, { widthM, lengthM, heightM });
-    const combinedCoupling = sourceCoupling * receiverCoupling;
-
-    const kr = (2 * Math.PI * mode.freq) / SPEED_OF_SOUND_MPS;
+  for (let i = 0, j = 0; i < abModes.length; i++, j += 7) {
+    const combinedCoupling = terms[j];
+    const kr = terms[j + 1];
     const realDen = kr * kr - k * k;
-    const imagDen = (k * kr) / Math.max(mode.qValue, 1e-6);
+    const imagDen = (k * kr) / terms[j + 2];
     const denomSq = realDen * realDen + imagDen * imagDen;
-
-    // Allen–Berkley Eq. A2 sums signed mode indices. This engine stores
-    // only the non-negative cosine modes, so the equivalent signed-mode
-    // multiplicity is 2 for each non-zero axis: axial ×2, tangential ×4,
-    // oblique ×8. Kept behind an explicit B7 option until reference validation
-    // proves the corrected basis across more than one room.
-    const activeAxes = (mode.nx > 0 ? 1 : 0) + (mode.ny > 0 ? 1 : 0) + (mode.nz > 0 ? 1 : 0);
-    const modeMultiplicity = applyModeMultiplicity ? Math.pow(2, activeAxes) : 1;
-    // The corrected production bank supplies a raised-cosine convergence
-    // weight above the evaluated band; legacy banks remain unity-weighted.
-    const spectralWeight = Number.isFinite(Number(mode.abSpectralWeight))
-      ? Math.max(0, Math.min(1, Number(mode.abSpectralWeight)))
-      : 1;
+    const modeMultiplicity = terms[j + 3];
+    const spectralWeight = terms[j + 4];
     const gain = modalSourceAmplitude1m * combinedCoupling * modeMultiplicity * spectralWeight * (1 / roomVolumeM3);
     const contribRe = gain * (realDen / denomSq);
     const contribIm = gain * (-imagDen / denomSq);
@@ -214,8 +231,12 @@ function abCorrectedModalTransferLocal(frequencyHz, modes, source, seat, dims, m
     const tunedIm = (contribRe * tuningSin) + (contribIm * tuningCos);
     modalSumRe += tunedRe;
     modalSumIm += tunedIm;
-    if (captureContributions) contributions.push({ nx: mode.nx, ny: mode.ny, nz: mode.nz, type: mode.type, f0: mode.freq, q: mode.qValue, sourceCoupling, receiverCoupling, combinedCoupling, modeMultiplicity, gain, reBeforeScale: contribRe, imBeforeScale: contribIm, tunedRe, tunedIm });
-  });
+    if (captureContributions) {
+      const mode = abModes[i];
+      const sourceCoupling = terms[j + 5], receiverCoupling = terms[j + 6];
+      contributions.push({ nx: mode.nx, ny: mode.ny, nz: mode.nz, type: mode.type, f0: mode.freq, q: mode.qValue, sourceCoupling, receiverCoupling, combinedCoupling, modeMultiplicity, gain, reBeforeScale: contribRe, imBeforeScale: contribIm, tunedRe, tunedIm });
+    }
+  }
 
   return { modalSumRe, modalSumIm, contributions };
 }
@@ -1044,6 +1065,10 @@ export function simulateBassResponseRewCore(roomDims, seatPos, sub, subProductCu
         options,
       });
 
+  const abPath = enableModes && options?.qStrategy === 'ab_corrected'
+    ? prepareAbPath(modes, source, seat, { widthM, lengthM, heightM }, options)
+    : null;
+
   const stepDebugRows = [];
   const wholeCurveDebugCandidates = new Map();
   const modalContributorDebugCandidates = new Map();
@@ -1312,25 +1337,9 @@ export function simulateBassResponseRewCore(roomDims, seatPos, sub, subProductCu
         // B7 removes the fixed Case 089 70–120 Hz Q boost from the corrected
         // production field. abMidbandQScale is retained only for reproducible historical
         // diagnostics; the physical default is 1.0.
-        const requestedGlobalQScale = Number(options?.abGlobalQScale);
-        const abGlobalQScale = Number.isFinite(requestedGlobalQScale)
-          ? Math.max(0.25, Math.min(4, requestedGlobalQScale))
-          : 1;
-        const requestedMidbandQScale = Number(options?.abMidbandQScale);
-        const abMidbandQScale = Number.isFinite(requestedMidbandQScale)
-          ? Math.max(0.25, Math.min(4, requestedMidbandQScale))
-          : 1;
-        const abModes = modes.map((mode) => {
-          const inMidBand = mode.freq >= 70 && mode.freq <= 120;
-          const qScale = abGlobalQScale * (inMidBand ? abMidbandQScale : 1);
-          if (qScale === 1) return mode;
-          return { ...mode, qValue: mode.qValue * qScale };
-        });
         const abResult = abCorrectedModalTransferLocal(
-          frequencyHz, abModes, source, seat, { widthM, lengthM, heightM },
-          abSourceUnit, source.tuning.delayMs, source.tuning.polarity, source.tuning.phaseControlDeg, captureThisFrequency,
-          options?.abApplyModeMultiplicity !== false,
-          options?.roomIsSealed !== false
+          frequencyHz, abPath, abSourceUnit, source.tuning.delayMs, source.tuning.polarity,
+          source.tuning.phaseControlDeg, captureThisFrequency
         );
         // __CANDIDATE_AB_SQRT_V_RECONCILIATION__ (Case 082 Variant B, 2026-07-07)
         // Experimental only — gated strictly behind qStrategy === 'ab_corrected'. Production
