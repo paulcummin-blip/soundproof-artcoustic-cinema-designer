@@ -33,4 +33,3 @@ test('Both sections use the same verified authority and export checks it before 
  assert.ok(capture.indexOf('verifyTechnicalAppendix(findReportPrintNode')>0);
  assert.ok(capture.indexOf('verifyTechnicalAppendix(findReportPrintNode')<capture.indexOf('snapshotIssuedComposition(issuedDocument.documentType)'));
 });
-
