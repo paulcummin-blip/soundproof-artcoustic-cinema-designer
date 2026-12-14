@@ -105,6 +105,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   const stage2State = useSyncExternalStore(subscribeStage2, () => getStage2State(scopeId, versionId), () => getStage2State(scopeId, versionId));
   const heavyActionRunning = heavyAction?.status === "requested" || heavyAction?.status === "running";
   const stage2Updating = stage2State?.status === "updating";
+/*SPTR*/  useEffect(()=>{ globalThis.__spTim?.("placement",stage1Updating,stage2State?.phase,stage2State?.status,stage2State?.ownerRequestId?.slice(0,8)) },[stage1Updating,stage2State?.phase,stage2State?.status]);
+/*ENDSPTR*/
   const controllerRef = useRef(null);
   const scopeRef = useRef(null);
   const [manualAnalysisRequest, setManualAnalysisRequest] = useState(null);
