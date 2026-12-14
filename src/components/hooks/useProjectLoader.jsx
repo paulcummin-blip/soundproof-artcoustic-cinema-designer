@@ -1356,8 +1356,8 @@ appState, // Pass appState directly for setters
         return hydratedEngineeringProjection(buildDesignState(data), buildSharedUpdate(data));
       };
       const waitStart = Date.now();
-/*SPTR*/globalThis.__spTim?.("ownerWait",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/      while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
-/*SPTR*/globalThis.__spTim?.("ownerFree",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/      if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
+      while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
+      if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
       // SHARE-02B: for server-routed saves, the server fences internally.
       // This admission row is already a fresh, identity-checked read. Reuse
       // it once here only. The evaluated-design flush, pre-write merge,
@@ -1473,7 +1473,7 @@ appState, // Pass appState directly for setters
           }
         }
       }
-/*SPTR*/globalThis.__spTim?.("admissionOK",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/      if (saveCompletedPlan && !alreadySaved) {
+      if (saveCompletedPlan && !alreadySaved) {
         autosaveUserArmedRef.current = true;
         bucket.lastSavedSig = "";
         bucket.lastError = null;
@@ -1485,13 +1485,13 @@ appState, // Pass appState directly for setters
         else await autosaveAttemptRef.current?.run();
       }
       if (!current()) throw new Error("The project changed before the ADI save.");
-/*SPTR*/globalThis.__spTim?.("ownerLock",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/      if (bucket.inFlight) throw new Error("Another design save is still in progress.");
+      if (bucket.inFlight) throw new Error("Another design save is still in progress.");
       bucket.inFlight = true;
       if (bucket.debounceId) clearTimeout(bucket.debounceId);
       measure.attachBaseline(saveBaselineRef.current);
       const read = async () => {
-/*SPTR*/globalThis.__spTim?.("versionRead",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/        const row=await readProjectVersionRecord(versionId,{force:true});
-/*SPTR*/globalThis.__spTim?.("versionGot",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/        if (!row || (row.project_id && row.project_id!==projectId)) throw new Error("The saved design version does not match.");
+        const row=await readProjectVersionRecord(versionId,{force:true});
+        if (!row || (row.project_id && row.project_id!==projectId)) throw new Error("The saved design version does not match.");
         return row;
       };
       const readback = async () => {
@@ -1502,7 +1502,7 @@ appState, // Pass appState directly for setters
         const row=await read();
         // A single entity update contains ALL electronic settings and the receipt.
         // Merge only those fields; preserve physical and unrelated design data.
-/*SPTR*/globalThis.__spTim?.("versionWrite",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/        const ds=row.design_state;
+        const ds=row.design_state;
         const next={...ds,subwooferInstances:settings.instances,
           spl_config:{...ds.spl_config,crossover:settings.crossover,bassAdiReceipt:receipt}};
         if (getSaveMode(projectId) === "server") {
@@ -1542,7 +1542,7 @@ appState, // Pass appState directly for setters
           }
           bucket.persistedPlan = plan;
         };
-/*SPTR*/globalThis.__spTim?.("work",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/        const result=await work({readback,persist,current,readVersion:read,writePlan});
+        const result=await work({readback,persist,current,readVersion:read,writePlan});
         if(current() && !bucket.dirty) setAutosaveStatus("saved");
         return result;
       } catch(error) {
@@ -1554,7 +1554,7 @@ appState, // Pass appState directly for setters
         }
         throw error;
       } finally {
-/*SPTR*/globalThis.__spTim?.("released",!!saveCompletedPlan,bucket.dirty);/*ENDSPTR*/        bucket.inFlight=false;
+        bucket.inFlight=false;
         // Reconcile the normal save queue with the latest React state. Do not
         // clear newer edits or stamp a signature for a different project.
         if(current() && (!saveCompletedPlan || bucket.dirty)){
