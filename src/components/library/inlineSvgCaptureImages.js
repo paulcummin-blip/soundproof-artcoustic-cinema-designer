@@ -17,13 +17,14 @@ export async function captureImageBlob(blob) {
 
 export async function inlineSvgCaptureImages(scope, signal, { includeHtmlImages = false } = {}) {
   const cache = new Map();
-  for (const image of scope.querySelectorAll(includeHtmlImages ? 'svg image, img' : 'svg image')) {
+  const images = Array.from(scope.querySelectorAll(includeHtmlImages ? 'svg image, img' : 'svg image'));
+  async function inline(image) {
     signal?.throwIfAborted();
     const isHtmlImage = image.tagName?.toLowerCase() === 'img';
     const href = isHtmlImage
       ? image.currentSrc || image.getAttribute('src')
       : image.getAttribute('href') || image.getAttribute('xlink:href');
-    if (!href || href.startsWith('data:')) continue;
+    if (!href || href.startsWith('data:')) return;
     if (!cache.has(href)) {
       cache.set(href, (async () => {
         const response = await fetch(new URL(href, scope.baseURI).href, { signal });
@@ -55,5 +56,13 @@ export async function inlineSvgCaptureImages(scope, signal, { includeHtmlImages 
       failure.cause = error;
       throw failure;
     }
+  }
+  // Bound concurrency, retain one byte read per URL, and finish each batch
+  // before the frame can be disposed on failure.
+  const batch = includeHtmlImages ? 4 : 1;
+  for (let i = 0; i < images.length; i += batch) {
+    const results = await Promise.allSettled(images.slice(i, i + batch).map(inline));
+    const failure = results.find(r => r.status === 'rejected');
+    if (failure) throw failure.reason;
   }
 }

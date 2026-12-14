@@ -1,3 +1,5 @@
+import { startReportAssembly } from './reportAssembly.js';
+import { appendReportPage } from './appendReportPage.js';
 /**
  * compositionCapture.js
  * ---------------------
@@ -395,6 +397,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
 
   // Installed for the duration of this capture only, and always restored.
   let gradientGuard = null;
+  let assembly = null;
   const cleanup = () => {
     gradientGuard?.restore();
     gradientGuard = null;
@@ -512,6 +515,9 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
       ...pagePixelSize(element),
       preferredScale: RENDER_SCALE,
     });
+    if (bodyClass === 'client-report-printing' && pages.length >= 3 && typeof Worker !== 'undefined') {
+      assembly = startReportAssembly(paper, signal);
+    }
     telemetry?.beginCapture();
     const { rasters: pageRasters, diagnostics: resilience } = await collectPageRasters({
       pages,
@@ -535,6 +541,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
         const pageEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         telemetry?.recordPage(index + 1, pageEnd - pageStart);
         notePage(pages.length);
+        assembly?.push(index, raster);
         return raster;
       },
       rasterAll: (unresolvedIndices) => rasteriseCompositionPages(pageContainer, pages, {
@@ -554,8 +561,10 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
     }
     onProgress({ stage: 'assemble', message: `Assembling PDF (${pageRasters.length} pages)…` });
     telemetry?.beginAssembly();
-    let pageCount = 0;
-    for (let index = 0; index < pageRasters.length; index += 1) {
+    const assembled = await assembly?.finish(pageRasters);
+    signal.throwIfAborted();
+    let pageCount = assembled ? pageRasters.length : 0;
+    for (let index = 0; !assembled && index < pageRasters.length; index += 1) {
       // Let input and paint run between PNG compression batches.
       if (index && index % 3 === 0 && globalThis.scheduler?.yield) {
         await globalThis.scheduler.yield();
@@ -564,25 +573,8 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
       const raster = pageRasters[index];
       if (!raster) continue;
 
-      let renderWidthMm = paper.widthMm;
-      let renderHeightMm = (raster.height / raster.width) * paper.widthMm;
-      if (renderHeightMm > paper.heightMm) {
-        renderHeightMm = paper.heightMm;
-        renderWidthMm = (raster.width / raster.height) * paper.heightMm;
-      }
-
-      if (pageCount > 0) pdf.addPage();
       try {
-        pdf.addImage(
-          raster.dataUrl,
-          'PNG',
-          paper.marginMm + (paper.widthMm - renderWidthMm) / 2,
-          paper.marginMm,
-          renderWidthMm,
-          renderHeightMm,
-          undefined,
-          'FAST',
-        );
+        appendReportPage(pdf, raster, paper, pageCount);
       } catch (error) {
         throw pageCaptureFailure(error, {
           pageNumber: index + 1,
@@ -612,7 +604,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
     // value exists, its byte length is greater than zero, and it is a PDF. A
     // preview, a thumbnail, a canvas dimension, a page screenshot and a page
     // count are NOT part of this check and never block storage.
-    const blob = pdf.output('blob');
+    const blob = assembled || pdf.output('blob');
     telemetry?.endAssembly();
     const artifact = await assertPdfArtifact(blob);
 
@@ -626,6 +618,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
       artifactBytes: artifact.byteLength,
       // What the capture had to sanitise, so a storage failure can name it.
       captureDiagnostics: {
+        assemblyMethod: assembled ? 'worker' : 'local',
         degenerateGradients,
         rendering,
         previewStatus: resilience?.previewStatus || null,
@@ -646,6 +639,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
       },
     };
   } finally {
+    assembly?.cancel();
     signal.removeEventListener('abort', cleanup);
     if (gradientGuard) {
       try {

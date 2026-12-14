@@ -17,7 +17,7 @@ self.onmessage=({data:{product,level}})=>{
   }
   const t=performance.now(),hit=cache.has(level);
   if(!hit){
-    const v=confirm(raw,{tuning,tuningVariant:'level-delay',p14TargetBasis:'minimum',p14TargetLevel:'L'+level,p14TargetDb:106+3*level,p18TargetBasis:'minimum'});
+    const v=confirm(raw,{tuning,tuningVariant:'level-delay',p14TargetBasis:'minimum',p14TargetLevel:level,p14TargetDb:106+3*level,p18TargetBasis:'minimum'});
     if(!v)throw Error('No result');
     cache.set(level,[v.p14AchievedDb,v.achievedP18Hz,v.achievedP19VariationDb,v.achievedP20VariationDb].map(x=>x?.toFixed(4)));
   }

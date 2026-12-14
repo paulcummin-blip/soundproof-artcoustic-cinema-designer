@@ -14,7 +14,7 @@ export default function RcTrial(){
     const telemetry=createCaptureTelemetry();
     const nodeHtml=Array.from({length:39},(_,i)=>'<article class="rc-sheet" style="box-sizing:border-box;width:185mm;height:270mm;padding:12mm;color:#23362c"><h2>Sound Proof • Internal fixture '+(i+1)+'</h2><svg viewBox="0 0 600 300" width="580" height="300"><rect x="12" y="20" width="560" height="250" stroke="#354941" fill="none"/>'+Array.from({length:10},(_,j)=>'<circle cx="'+(90+j%5*100)+'" cy="'+(105+Math.floor(j/5)*66)+'" fill="#294438" r="18"/>').join('')+'</svg>'+Array.from({length:12},(_,j)=>'<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #eee"><b>Parameter '+(j+1)+'</b><span>Design value '+(i+j)+'</span></div>').join('')+'</article>').join('');
     const r=await captureCompositionToPdf({nodeHtml,pageSelector:'.rc-sheet',bodyClass:'client-report-printing',telemetry,onProgress:e=>{if(e.stage!=='capture'||e.message.includes('page 20 '))add('PDF '+e.message)}});
-    const q=telemetry.summary();add('PDF '+JSON.stringify([r.pageCount,r.blob.size,q.capture_total_ms,q.assembly_ms,q.total_ms]));
+    const q=telemetry.summary();add('PDF '+JSON.stringify([r.captureDiagnostics.assemblyMethod,r.pageCount,r.blob.size,q.capture_total_ms,q.assembly_ms,q.total_ms]));
    }else{
     const worker=new Worker(new URL('./rcTrial.worker.js',import.meta.url),{type:'module',name:mode});
     ref.current.worker=worker;
