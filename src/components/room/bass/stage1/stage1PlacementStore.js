@@ -9,7 +9,15 @@ import { bassCacheKey } from "../bassCacheKey";
 const listeners = new Set();
 const memoryByProject = new Map();
 
-function notify() { listeners.forEach((l) => l()); }
+// Worker bookkeeping can arrive in bursts. Update counters immediately for
+// the watchdog, but batch diagnostics-only UI notifications. A genuine search
+// count, phase or terminal state always flushes the latest snapshot immediately.
+let diagnosticsTimer = null;
+function notify() {
+  if (diagnosticsTimer !== null) clearTimeout(diagnosticsTimer);
+  diagnosticsTimer = null;
+  listeners.forEach((l) => l());
+}
 
 function emptyState(projectId, versionId) {
   return {
@@ -35,12 +43,14 @@ function getMemory(projectId, versionId) {
   return memoryByProject.get(key);
 }
 
-function setMemory(projectId, versionId, patch) {
+function setMemory(projectId, versionId, patch, diagnosticsOnly = false) {
   const key = bassCacheKey(projectId, versionId);
   const prev = memoryByProject.get(key) || emptyState(projectId, versionId);
   const next = { ...prev, ...patch };
   memoryByProject.set(key, next);
-  notify();
+  if (diagnosticsOnly) {
+    diagnosticsTimer ??= setTimeout(notify, 250);
+  } else notify();
   return next;
 }
 
@@ -260,7 +270,7 @@ export class Stage1PlacementController {
           ...(detail.event === "job_complete" ? { lastCompletedJobAtMs: detail.atMs } : {}),
           events: [...(previous.events || []), detail].slice(-24),
         },
-      });
+      }, true);
       return;
     }
 

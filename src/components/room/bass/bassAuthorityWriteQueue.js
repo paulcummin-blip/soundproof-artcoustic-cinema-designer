@@ -83,7 +83,7 @@ export function queueBassAuthorityWrite(key, signature, record, payload) {
   pending.signature = signature;
   pending.generation = (latestWrites.get(key) || 0) + 1;
   latestWrites.set(key, pending.generation);
-  const settled = new Promise((resolve) => pending.resolvers.push(resolve));
+/*SPTR*/globalThis.__spTim?.("queuedWrite",pending.generation);/*ENDSPTR*/  const settled = new Promise((resolve) => pending.resolvers.push(resolve));
   const now = Date.now();
   if (!pending.firstQueuedAt) pending.firstQueuedAt = now;
   if (pending.timer) clearTimeout(pending.timer);
@@ -109,11 +109,11 @@ async function flushQueuedBassAuthorityWrite(key) {
     const [projectId, versionId] = String(key).split("::");
     try {
       let project;
-      try { project = await readProjectRecord(projectId); }
+/*SPTR*/globalThis.__spTim?.("flushWrite",generation);/*ENDSPTR*/      try { project = await readProjectRecord(projectId); }
       catch (error) { throw verificationError("The owning project could not be verified.", error); }
       if (!project) throw verificationError("The owning project could not be verified.");
-      const receipt = await withBassCacheWriteLock(key, () => persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId), payload, { accountId: project.account_id }));
-      invalidateProjectAnalysisCacheRead(projectId, versionId);
+/*SPTR*/globalThis.__spTim?.("writeLock",generation);/*ENDSPTR*/      const receipt = await withBassCacheWriteLock(key, () => persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId), payload, { accountId: project.account_id }));
+/*SPTR*/globalThis.__spTim?.("writeReceipt",generation,receipt.disposition);/*ENDSPTR*/      invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeAttempted: receipt.disposition !== "verified-existing",
         writeSucceeded: true, writeError: null, writeFailedFingerprint: null, persistenceOutcome: null,
