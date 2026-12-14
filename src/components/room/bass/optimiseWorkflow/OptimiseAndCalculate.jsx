@@ -128,7 +128,7 @@ import { hasCurrentUnassessedResponse } from "../bassAuthorityState";
 import { BASELINE_PARITY_COPY } from "../optimiserPlan/optimiserBaselineAuthority";
 import { canReuseCurrentBaselineForOptimiser } from "./retestPreflightAuthority.js";
 import {
-  buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun, completeAppliedAutomaticRun,
+  automaticSearchSuperseded, buildAutomaticElectronicKey, decideAutomaticElectronicRun, claimAutomaticElectronicRun, completeAutomaticElectronicRun, completeAppliedAutomaticRun,
   releaseAutomaticElectronicRun, holdAutomaticElectronicRunForEditing, declineAutomaticElectronicRuns, reserveVerifiedRetryTuning,
   getAutomaticElectronicRunRecord, AUTOMATIC_ELECTRONIC_MAX_ATTEMPTS,
 } from "./automaticElectronicOptimisation.js";
@@ -274,6 +274,19 @@ export default function OptimiseAndCalculate({
   // updated on every render so the async loop always reads the latest.
   const sharedRef = useRef(shared);
   sharedRef.current = shared;
+  const automaticSearch = useRef(null);
+  useEffect(() => {
+    const search = automaticSearch.current;
+    if (!search || search.superseded || phaseRef.current !== "optimising" ||
+        getLatestOptimiserRun(projectId, versionId)?.runId !== search.runId ||
+        !automaticSearchSuperseded(search, shared)) return;
+    search.superseded = true;
+    // Stop this engine only. Never cancel the new foreground calculation
+    // or record a deliberate user cancellation.
+    if (getImproveBassV2State(projectId, versionId)?.status === "running") {
+      requestCancel(projectId, versionId);
+    }
+  }, [projectId, versionId, shared?.cacheKey, shared?.baseDesignFingerprint, shared?.targetKey]);
   const subInstancesRef = useRef(subwooferInstances);
   subInstancesRef.current = subwooferInstances;
 
@@ -762,10 +775,15 @@ export default function OptimiseAndCalculate({
       // as ONE run. No second id is minted.
       traceStage = "engine";
       trace.designFingerprint = sharedRef.current?.cacheKey || null;
+      const search = manual ? null : { projectId, versionId, runId: activeRun.runId,
+        key: trace.designFingerprint, base: startingBase, target: startingTarget, superseded: false };
+      automaticSearch.current = search;
+      const superseded = () => !!search && (search.superseded || automaticSearchSuperseded(search, sharedRef.current));
 /*SPTR*/globalThis.__spTim?.("adi-start");/*ENDSPTR*/      const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
+        superseded,
         shared: sharedRef.current,
         subwooferInstances: subInstancesRef.current,
         roomDims,
@@ -781,6 +799,15 @@ globalThis.__spTim?.("adi-end",result.status);      measuredRuntime = result.run
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
+      if (superseded() && phaseRef.current !== "cancelled") {
+        trace.superseded = true;
+        trace.terminalOutcome = "evaluation_incomplete";
+        trace.engineStatus = "stale";
+        recordRunTiming(projectId, versionId, RUN_TIMING.USER_TERMINAL);
+        resetWorkflow(projectId, versionId);
+        resetImproveBassV2(projectId, versionId);
+        return;
+      }
       const engineSelection = result.selection;
       const hierarchy = engineSelection?.hierarchyGateDiagnostics;
       trace.baselineValid = engineSelection?.baselineValidation?.valid ?? result.baselineParity?.valid
@@ -1323,6 +1350,7 @@ globalThis.__spTim?.("adi-end",result.status);      measuredRuntime = result.run
         lastErrorPhaseRef.current = null;
       }
     } finally {
+      if (automaticSearch.current?.runId === activeRun.runId) automaticSearch.current = null;
       console.info("[Bass ADI terminal trace]", JSON.stringify(trace));
       runningRef.current = false;
       phaseRef.current = "idle";

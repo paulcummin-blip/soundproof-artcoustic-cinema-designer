@@ -11,6 +11,8 @@
  * being dropped at the point the design is pinned.
  */
 
+import { canonicalProductId } from "../../utils/modelKeyNormaliser.js";
+
 export default function buildEngineeringPublicationDesignState({
   appState,
   projectName,
@@ -63,7 +65,11 @@ export default function buildEngineeringPublicationDesignState({
     useMidGlobal: appState.useMidGlobal,
     useRearGlobal: appState.useRearGlobal,
     // Freeze report facts at the assessment producer, never at report read time.
-    placedSpeakers,
+    // Match the product identity written by serializeProject, keeping
+    // role, placement and every other instance property intact.
+    placedSpeakers: Array.isArray(placedSpeakers) ? placedSpeakers.map(speaker =>
+      speaker?.model ? { ...speaker, model: canonicalProductId(speaker.model) } : speaker
+    ) : placedSpeakers,
     frontSubsCfg: appState.frontSubsCfg,
     rearSubsCfg: appState.rearSubsCfg,
     // Subwoofers

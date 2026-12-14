@@ -159,6 +159,7 @@ export async function runOptimisation(opts) {
     });
 
     const getCurrentFingerprint = () => {
+      if (opts.superseded?.()) return "superseded";
       try {
         return computeV2DesignFingerprint({
           subwooferInstances, roomDims, seatingPositions, rspPosition, selectedSubModel, integrationContext,
@@ -287,6 +288,7 @@ export async function runOptimisation(opts) {
       setBestSoFar(projectId, versionId, bestSoFar);
     },
     getCurrentFingerprint: () => {
+      if (opts.superseded?.()) return "superseded";
       try {
         return computeV2DesignFingerprint({
           subwooferInstances, roomDims, seatingPositions, rspPosition, selectedSubModel, integrationContext,
@@ -300,6 +302,10 @@ export async function runOptimisation(opts) {
 
   try {
     const result = await runImproveBassV2(projectId, versionId, params, callbacks);
+    if (opts.superseded?.()) {
+      setStale(projectId, versionId, "Design changed during optimisation");
+      return { status: "stale", runtimeMetrics: runtimeMetrics || result.runtimeMetrics };
+    }
     result.runtimeMetrics = runtimeMetrics || result.runtimeMetrics;
     result.inputIdentityAuthority = startFingerprint;
     result.electronicContext = electronicContext(params);

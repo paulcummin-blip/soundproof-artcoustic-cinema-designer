@@ -212,3 +212,12 @@ export function decideAutomaticElectronicRun({
   if (electronicMissing === true) return { run: true, reason: "restored_design_incomplete", key };
   return { run: false, reason: "restored_design", key: null };
 }
+
+// A complete replacement identity supersedes a speculative search. Partial
+// renders, panel activity and the subsequent application of DSP do not.
+export function automaticSearchSuperseded(search, live) {
+  if (!search?.key || !live?.cacheKey || live.scopeId !== search.projectId ||
+      live.versionId !== search.versionId || !live.baseDesignFingerprint || !live.targetKey) return false;
+  return search.key !== live.cacheKey && (search.base !== live.baseDesignFingerprint ||
+    search.target !== live.targetKey);
+}
