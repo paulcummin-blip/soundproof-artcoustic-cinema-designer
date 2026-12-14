@@ -43,6 +43,15 @@ export default function useSharedBassAuthorityState() {
     // than an indefinitely active save.
     preflightReady: publication?.preflight?.ready,
   });
+
+  if(shared?.scopeId==='6b1eb2c6945f6dcddaaa5d2b') {
+    const d=publication?.durable;
+    const info=JSON.stringify([authorityState.code,shared?.completedBassAuthority?.currentFingerprint?.slice(0,25),
+      publication?.bassFingerprint?.slice(0,25),publication?.fingerprint,d?.version?.published_fingerprint,d?.publication?.engineering_fingerprint,
+      d?.publication?.provenance?.bass_fingerprint?.slice(0,25),d?.acknowledgement?.durably_published,d?.readState,publication?.preflight?.ready,
+      publicationAttempt?.status,publicationAttempt?.fingerprint,publicationAttempt?.message?.slice(0,100),durableWrite?.writePending,durableWrite?.readStatus]);
+    if(globalThis.__timedAuthority!==info){console.info('[SP restore] '+info);globalThis.__timedAuthority=info}
+  }
   return {
     shared,
     publicationAttempt,

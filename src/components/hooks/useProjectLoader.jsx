@@ -1355,9 +1355,9 @@ appState, // Pass appState directly for setters
         const data = electronicSaveLiveRef.current.buildSharedProjectPayload();
         return hydratedEngineeringProjection(buildDesignState(data), buildSharedUpdate(data));
       };
-      console.info("[SP timed] "+Math.round(performance.now())+" queue begin");const waitStart = Date.now();
+      const waitStart = Date.now();
       while (bucket.inFlight && Date.now()-waitStart < 30000) await new Promise(resolve=>setTimeout(resolve,50));
-      console.info("[SP timed] "+Math.round(performance.now())+" queue drained");if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
+      if (bucket.inFlight || !current()) throw new Error("The project is busy or changed before saving.");
       // SHARE-02B: for server-routed saves, the server fences internally.
       // This admission row is already a fresh, identity-checked read. Reuse
       // it once here only. The evaluated-design flush, pre-write merge,
@@ -1374,7 +1374,7 @@ appState, // Pass appState directly for setters
       // read-only opening gate never observed an input event (or HMR re-armed
       // that gate). Save its evaluated design through all normal guards first;
       // never attach a current plan to an older stored design.
-      console.info("[SP timed] "+Math.round(performance.now())+" checked");let alreadySaved = false;
+      let alreadySaved = false;
       if (saveCompletedPlan) {
         let savedVersion;
         try { savedVersion = admissionRow ?? await planSaveDeadline("plan-read-before-design-save", () => readProjectVersionRecord(versionId, {force:true})); }
@@ -1488,9 +1488,9 @@ appState, // Pass appState directly for setters
       if (bucket.inFlight) throw new Error("Another design save is still in progress.");
       bucket.inFlight = true;
       if (bucket.debounceId) clearTimeout(bucket.debounceId);
-      console.info("[SP timed] "+Math.round(performance.now())+" flush done");measure.attachBaseline(saveBaselineRef.current);
+      measure.attachBaseline(saveBaselineRef.current);
       const read = async () => {
-        const row=await readProjectVersionRecord(versionId,{force:true});console.info("[SP timed] "+Math.round(performance.now())+" read complete");
+        const row=await readProjectVersionRecord(versionId,{force:true});
         if (!row || (row.project_id && row.project_id!==projectId)) throw new Error("The saved design version does not match.");
         return row;
       };
@@ -1542,7 +1542,7 @@ appState, // Pass appState directly for setters
           }
           bucket.persistedPlan = plan;
         };
-        console.info("[SP timed] "+Math.round(performance.now())+" transaction start");const result=await work({readback,persist,current,readVersion:read,writePlan});console.info("[SP timed] "+Math.round(performance.now())+" transaction done");
+        const result=await work({readback,persist,current,readVersion:read,writePlan});
         if(current() && !bucket.dirty) setAutosaveStatus("saved");
         return result;
       } catch(error) {

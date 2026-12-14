@@ -299,7 +299,7 @@ export async function runOptimisation(opts) {
   };
 
   try {
-    console.info("[SP timed] "+Math.round(performance.now())+" optimise start");const result = await runImproveBassV2(projectId, versionId, params, callbacks);console.info("[SP timed] "+Math.round(performance.now())+" optimise end");
+    const result = await runImproveBassV2(projectId, versionId, params, callbacks);
     result.runtimeMetrics = runtimeMetrics || result.runtimeMetrics;
     result.inputIdentityAuthority = startFingerprint;
     result.electronicContext = electronicContext(params);

@@ -164,17 +164,17 @@ export async function executeElectronicTransaction({before,after,receipt,persist
     // STEP-4: persist resolves only after its conditional version write was acknowledged
     // as committed, so the stored settings are the ones just written; there is no
     // confirming read. A failed or uncertain persist is read back in the catch below.
-    console.info("[SP timed] "+Math.round(performance.now())+" write begin");await persist(after,{...receipt,status:"verifying"});
+    await persist(after,{...receipt,status:"verifying"});
     ensure();
-    console.info("[SP timed] "+Math.round(performance.now())+" write ack");commit(after,{...receipt,status:"verifying"});
+    commit(after,{...receipt,status:"verifying"});
     ensure();
-    console.info("[SP timed] "+Math.round(performance.now())+" verify start");verified=await verify(after);
+    verified=await verify(after);
     ensure();
     if(!verified?.ok)throw new Error("Canonical recalculation did not reproduce the confirmed candidate.");
     const finalReceipt={...receipt,status:"verified",verifiedAt:new Date().toISOString(),resultFingerprint:verified.fingerprint,integrationIdentity:verified.integrationIdentity || null,afterLevels:verified.levels};
-    console.info("[SP timed] "+Math.round(performance.now())+" verified final start");await persist(after,finalReceipt);
+    await persist(after,finalReceipt);
     ensure();
-    console.info("[SP timed] "+Math.round(performance.now())+" verified final ack");commit(after,finalReceipt);
+    commit(after,finalReceipt);
     return finalReceipt;
   } catch(error) {
     if(wrote){

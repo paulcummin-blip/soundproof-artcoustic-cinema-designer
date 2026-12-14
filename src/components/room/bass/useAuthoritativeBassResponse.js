@@ -491,7 +491,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
         // Store the room-physics result in the geometry-keyed cache so that
         // a subsequent P14-only change reuses it without re-running the
         // modal engine. Room physics is geometry-dependent only.
-        if (geometryFingerprint && message.result) {console.info("[SP timed] "+Math.round(performance.now())+" simulation done");
+        if (geometryFingerprint && message.result) {
           setCachedRoomPhysics(geometryFingerprint, integration.enabled ? { ...message.result, integrationSignature } : message.result);
         }
         finish({ status: "complete", result: message.result, error: null });
@@ -504,7 +504,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       finish({ status: "error", result: null, error: event?.message || "Authoritative bass worker failed" });
       worker.terminate();
     };
-    console.info("[SP timed] "+Math.round(performance.now())+" simulation start");worker.postMessage({ generation, payload: simulationRequest });
+    worker.postMessage({ generation, payload: simulationRequest });
 
     return () => {
       cancelled = true;

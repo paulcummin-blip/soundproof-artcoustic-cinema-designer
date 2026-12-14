@@ -446,7 +446,7 @@ export function useEngineeringPublicationEffect({
             fingerprint: engineeringFingerprint,
             publisherRegistered: true,
           });
-          publicationRequestSent = true;console.info("[SP timed] "+Math.round(performance.now())+" publish start");
+          publicationRequestSent = true;
           return base44.functions.invoke('publishEngineering', {
             project_id: projectId,
             version_id: versionId,
@@ -482,7 +482,7 @@ export function useEngineeringPublicationEffect({
         };
         // The P14 target-bank writer and the completed-result writer share
         // this lock. Hold it through readback and publication admission.
-        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);console.info("[SP timed] "+Math.round(performance.now())+" publish response");
+        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);
         // The effect may have been superseded while the backend call was in
         // flight. Do NOT process the response — a newer effect run owns the
         // current attempt state. The guarded recorder would block a stale
