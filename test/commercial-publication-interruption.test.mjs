@@ -100,3 +100,53 @@ test('a cache rejection cannot advance the selected version',async()=>{
   assert.deepEqual(db.writes,['cache']);assert.equal(r.data.acknowledgement.durably_published,false);
 });
 
+for (const fault of ['cache-after','version-after']) test('verify a lost reply exactly once: '+fault,async()=>{
+  const {db,key,run}=setup();db.fault=fault;
+  const {status,data}=await run();
+  assert.equal(status,200);assert.equal(data.acknowledgement.durably_published,true);
+  assert.deepEqual(db.writes,['cache','version']);assert.deepEqual(db.reads,['cache','version']);
+  assert.equal(db.version.published_fingerprint,key);
+});
+for(const fault of ['lost-key','wrong-snapshot','bass-race','cache-read','cache-race-before']) test('refuse unverified selection: '+fault,async()=>{
+  const {db,run}=setup();db.fault=fault;
+  const {status,data}=await run();
+  assert.equal(status,fault==='cache-read'?500:409);
+  assert.equal(data.acknowledgement.durably_published,false);
+  assert.ok(!db.writes.includes('version'));assert.equal(db.version.published_fingerprint,'prior');
+  if(fault==='cache-race-before')assert.equal(db.writes.length,0);
+});
+test('a newer saved design wins while evidence is being written',async()=>{
+  const {db,run}=setup();db.fault='version-race';
+  const {status,data}=await run();assert.equal(status,409);
+  assert.equal(data.stage,'selection_revision');assert.equal(db.version.published_fingerprint,'other');
+  assert.deepEqual(db.writes,['cache']);
+});
+test('interrupted selection retains the oldest selected result and resumes without rewriting evidence',async()=>{
+  const {db,key,run}=setup();
+  for(const n of [2,3,4])db.cache.engineering_publications['extra'+n]={published_at:'2026-0'+n+'-02'};
+  db.fault='version-before';
+  const {status,data}=await run();assert.equal(status,500);assert.equal(data.stage,'selection_write');
+  assert.equal(db.version.published_fingerprint,'prior');assert.ok(db.cache.engineering_publications.prior);
+  assert.equal(Object.keys(db.cache.engineering_publications).length,4);
+  const staged=copy(db.cache.engineering_publications[key]);
+  db.fault=null;
+  const retry=await run();assert.equal(retry.status,200,JSON.stringify(retry.data.missing));
+  assert.equal(retry.data.acknowledgement.durably_published,true);assert.equal(retry.data.created,false);
+  assert.equal(db.version.published_fingerprint,key);
+  assert.deepEqual(db.cache.engineering_publications[key],staged);
+  assert.deepEqual(db.writes,['cache','version','version']);
+});
+test('legacy interrupted pointer recovers on the existing same-key path',async()=>{
+  const {db,key,run}=setup();db.version.published_fingerprint=key;
+  const r=await run();assert.equal(r.status,200);assert.equal(r.data.acknowledgement.durably_published,true);
+  assert.ok(db.cache.engineering_publications[key]);
+});
+test('incomplete candidate is refused without touching either record',async()=>{
+  const {db,body,run}=setup();delete body.engineering_summary.parameterAuthority.p14;
+  assert.equal((await run()).status,422);assert.deepEqual(db.writes,[]);
+});
+test('do not move another account’s pointer',async()=>{
+  const {db,run}=setup();db.cache.account_id='different';const r=await run();
+  assert.equal(r.status,409);assert.deepEqual(db.writes,[]);
+});
+
