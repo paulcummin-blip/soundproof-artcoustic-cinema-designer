@@ -210,7 +210,7 @@ test('TEST 9 — the P19 page plots the post-EQ RSP response and the target', ()
 
   // The page title and its paragraph.
   assert.ok(section.includes('title="P19 BASS RESPONSE AT THE RSP"'), 'the P19 page heading');
-  assert.ok(section.includes('explanation={P19_RSP_EXPLANATION}'),
+  assert.ok(section.includes('explanation={p19Curve.available ? P19_RSP_EXPLANATION : null}'),
     'the page renders the P19 paragraph');
 });
 

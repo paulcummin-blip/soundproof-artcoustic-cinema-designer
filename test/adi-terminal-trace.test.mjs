@@ -40,7 +40,7 @@ test("version save reports rejection and acknowledges only after the awaited wri
     const start = source.indexOf(`const terminalTrace = ${state}.optimiser_plan?.terminalTrace`);
     assert.ok(start >= 0);
     const path = source.slice(start, start + 850);
-    assert.match(path, /await base44\.entities\.ProjectVersion\.update/);
+    assert.match(path, /await saveDesignConditionally\(baseline, designState(?:MS)?, guardScope\)/);
     assert.match(path, /catch \(error\)[\s\S]*planSave: "failed"[\s\S]*throw error;[\s\S]*acknowledgeOptimiserPlanSave/);
   }
 });

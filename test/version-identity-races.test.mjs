@@ -1,3 +1,6 @@
+import {resolveActiveVersionIdentity} from '../src/components/versions/activeVersionIdentity.js';
+import {buildReadFailureContext} from '../src/components/state/projectReadFailureMeta.js';
+import {joinDesignAutosave} from '../src/components/room/bass/optimiserPlan/completedPlanSave.js';
 import fs from 'node:fs';import vm from 'node:vm';import test from 'node:test';import assert from 'node:assert/strict';
 import {mergeProjectAndVersion,buildDesignState,buildSharedUpdate} from '../src/lib/versionAuthority.js';
 import {createRequire} from 'node:module';
@@ -12,7 +15,8 @@ function extract(name){let found;function walk(x){if(!x||typeof x!=='object')ret
 const clone=x=>JSON.parse(JSON.stringify(x)); const noop=()=>{};const ref=current=>({current});
 function base(){let canonical={projectId:fixture.project.id,design:'loaded',status:'loaded',error:null,identity:{activeVersionId:fixture.a.id,saveBaseline:{project:clone(fixture.project),version:clone(fixture.a)}}};
  const app={activeVersionId:fixture.a.id,format:fixture.a.design_state.dolby_config,seats:clone(fixture.a.design_state.seating_positions),speakers:clone(fixture.a.design_state.selected_speakers),setProjectHydrationReady:noop,setSubwooferInstanceMigrationState:noop};app.setActiveVersionId=v=>app.activeVersionId=v;
- const c={console,Promise,JSON,Date,Number,String,Array,Map,Set,Error,setTimeout:()=>0,clearTimeout:noop,
+ const c={isSharedProject:()=>false,isProtectedBaseline:()=>false,getSaveMode:()=>"direct",beginSaveMeasurement:()=>noop,loadAttemptRef:ref(0),buildReadFailureContext,joinDesignAutosave,
+ console,Promise,JSON,Date,Number,String,Array,Map,Set,Error,setTimeout:()=>0,clearTimeout:noop,
  createSaveBaseline:(project,version)=>({project:clone(project),version:clone(version)}),
  saveBaselineRef:ref(canonical.identity.saveBaseline),DESIGN_CONFLICT:'DESIGN_SAVE_CONFLICT',assertSaveBaseline:noop,assertDesignUnchanged:async()=>{},
  activeProjectId:fixture.project.id,projectIdState:fixture.project.id,projectIdFromUrl:fixture.project.id,effectiveProjectId:fixture.project.id,
@@ -34,6 +38,7 @@ async function save(name,switchDuringAwait){const c=base();const payload={...clo
  // these delayed adapters keep this suite focused on destination identity.
  c.saveSharedConditionally=async(b,p,guard)=>{const result=await c.Project.update(b.project.id,p);guard();return result;};
  c.saveDesignConditionally=async(b,ds,guard)=>{guard();return c.base44.entities.ProjectVersion.update(b.version.id,{design_state:ds});};
+ c.performAutosave=vm.runInContext('('+extract('performAutosave')+')',c);
  const running=vm.runInContext('('+extract(name)+')',c)();await sharedStarted;
  if(switchDuringAwait){c.activeVersionIdRef.current=fixture.b.id;c.appState.activeVersionId=fixture.b.id;if(switchDuringAwait!=='version-only')c.loadGenerationRef.current++;c.hydrationAuthorityRef.current={...c.hydrationAuthorityRef.current,loadGenerationId:c.loadGenerationRef.current};}
  resume();const outcome=await running;return {callback:name,switched:switchDuringAwait,status:c.status,outcome,writes,versionBFormat:rows[fixture.b.id].design_state.dolby_config};}
@@ -45,7 +50,7 @@ test('rejected version fetch remains a load error, not a successful default desi
 for(const mode of ['missing','foreign'])test(mode+' version cannot claim successful hydration',async()=>{const r=await hydration({[mode]:true});assert.match(r.error,/could not be loaded/);assert.equal(r.hydrationCalls,0);});
 for(const name of ['trySaveNow','manualSaveProject'])for(const mode of [true,'version-only'])test(name+' refuses a switched version before dispatch ('+mode+')',async()=>{const r=await save(name,mode);assert.equal(r.writes.length,0);assert.equal(r.versionBFormat,'9.1.6');assert.equal(r.status,'error');});
 for(const name of ['trySaveNow','manualSaveProject'])test(name+' normal save retains the captured A target',async()=>{const r=await save(name,false);assert.equal(r.writes.length,1);assert.equal(r.writes[0].id,fixture.a.id);assert.equal(r.versionBFormat,'9.1.6');assert.equal(r.status,'saved');});
-test('version bar names the loaded design while the active pointer has advanced',()=>{const s=fs.readFileSync('src/components/versions/RoomDesignerVersionBar.jsx','utf8'),tree=parse(s,{sourceType:'module',plugins:['jsx']});let expression;function walk(x){if(!x||typeof x!=='object')return;if(x.type==='VariableDeclarator'&&x.id?.name==='displayedVersion')expression=s.slice(x.init.start,x.init.end);for(const v of Object.values(x)){if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object')walk(v);}}walk(tree);assert.ok(expression);const a={id:'a',version_name:'A'},b={id:'b',version_name:'B'};const r=vm.runInNewContext(expression,{loadedVersionId:'a',versionApi:{versions:[a,b]},activeVersion:b});assert.equal(r.id,'a');});
+test('version bar names the loaded design while the active pointer has advanced',()=>{const s=fs.readFileSync('src/components/versions/RoomDesignerVersionBar.jsx','utf8'),tree=parse(s,{sourceType:'module',plugins:['jsx']});let expression;function walk(x){if(!x||typeof x!=='object')return;if(x.type==='VariableDeclarator'&&x.id?.name==='displayedVersion')expression=s.slice(x.init.start,x.init.end);for(const v of Object.values(x)){if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object')walk(v);}}walk(tree);assert.ok(expression);const a={id:'a',version_name:'A'},b={id:'b',version_name:'B'};const r=vm.runInNewContext(expression,{identity:resolveActiveVersionIdentity({loadedVersionId:'a',versions:[a,b],activeVersion:b,activeVersionId:'b'})});assert.equal(r.id,'a');});
 
 async function gateRead(reject=false,fast=false,mismatch=false){
  const s=fs.readFileSync('src/components/state/ProjectDesignHydrator.jsx','utf8'),tree=parse(s,{sourceType:'module',plugins:['jsx']});let fn;

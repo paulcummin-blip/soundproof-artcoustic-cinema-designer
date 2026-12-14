@@ -95,7 +95,7 @@ test('the schedule is its own document type, listed with the reports', () => {
 
 /* ── 2 — the filename ─────────────────────────────────────────────────────── */
 
-test('the filename states the document, the project and the version, and nothing else', () => {
+test('the filename includes project, saved client and reference, and version', () => {
   assert.equal(
     buildSpeakerDesignFilename({
       projectName: 'Genesis AV',
@@ -103,7 +103,7 @@ test('the filename states the document, the project and the version, and nothing
       projectReference: 'AC-2026-014',
       versionName: 'Original Design',
     }),
-    'Sound Proof Speaker Design - Genesis AV - Original Design',
+    'Sound Proof Speaker Design - Genesis AV - Noble Projects - AC-2026-014 - Original Design',
   );
 
   // The client name and the project reference are never written into the name:

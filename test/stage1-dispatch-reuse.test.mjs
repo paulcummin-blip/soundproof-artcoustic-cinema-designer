@@ -133,7 +133,10 @@ test('real worker thread and full acoustic engine complete two queued jobs on on
     w.postMessage(job());
     w.postMessage(job('B','fp-B'));w.postMessage({type:'cancel',requestId:'A'});
     while(received.length<2)await once(w,'message',{signal:AbortSignal.timeout(30000)});
-    assert.deepEqual(received.map(x=>[x.requestId,x.type]),[['A','complete'],['B','complete']]);
+    // Independent worker pools may finish in either order. Require exactly
+    // one terminal result with its own fingerprint from each dispatched job.
+    assert.deepEqual(received.map(x=>[x.requestId,x.fingerprint,x.type]).sort(),
+      [['A','fp-A','complete'],['B','fp-B','complete']]);
     for(const result of received)for(const key of ['one_sub_result','two_sub_result','four_sub_result'])assert.ok(result.result.results[key].finalists.length>0,key);
   }finally{await w.terminate();}
 });

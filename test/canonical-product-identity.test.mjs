@@ -16,7 +16,8 @@
  *   Cold reopen: unchanged design -> fingerprint unchanged
  *   Legacy: an old saved alias resolves without rewriting the visible name
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+vi.mock('@/api/base44Client', () => ({base44:{}}));
 import { normaliseModelKey, canonicalProductId } from '@/components/utils/modelKeyNormaliser';
 import { buildLcrIntegrationSources } from '@/components/room/bass/lcrIntegrationSources';
 import {
