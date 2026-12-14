@@ -17,7 +17,7 @@ function load(p,deps,names){
  return new Function(...Object.keys(deps),s+'\nreturn {'+names.join(',')+'};')(...Object.values(deps));
 }
 const portal=load('base44/shared/portalActivationAuthority.js',{...rules,...locks,...constants,secrets:{get:()=>null}},['startSoundProofTermOnFirstClaim']);
-const access=load('base44/shared/accountAccessAuthority.js',{...rules,...portal,validatePilotPortalAccessIfRequired:async()=>({required:false,allowed:true})},['resolveAccountAccess']);
+const access=load('base44/shared/accountAccessAuthority.js',{...rules,...portal,validatePilotPortalAccessIfRequired:async()=>({required:false,allowed:true})},['resolveAccountAccess','RS_VERIFICATION_UNAVAILABLE']);
 const recovery=load('src/lib/authRecovery.js',rateLimits,['retryAuthRequest','isUnexpectedAuthFailure','runAccountAccessCheck','resetAccountAccessRequests']);
 function storage(values={}){const m=new Map(Object.entries(values));return{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 function boot(origin,stored={}){
@@ -40,7 +40,7 @@ function fixture(){
 }
 const incidents=[];
 const incidentPolicy=load('base44/shared/systemHealth/clientIncidentPolicy.js',{},['safeDiagnostic']);
-const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAccountActivityIncident','recordAuthIncident','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
+const incident=load('base44/shared/systemHealth/authIncident.js',{...incidentPolicy,recordSystemIncident:async(b,d)=>{incidents.push(d);return{recorded:true,reference:'TEST-INCIDENT'};},crypto:globalThis.crypto},['recordAccountActivityIncident','recordAuthIncident','recordAccessDenialDiagnostic','safeAuthCorrelation','expectedAuthFailure','authIncidentAccount']);
 function endpoint(f,name='getAccountAccessContext'){
  return load('base44/functions/'+name+'/entry.ts',{...access,...incident,...upstream,createClientFromRequest:()=>f.base44},['handler']).handler;
 }
@@ -129,7 +129,7 @@ test('auth stage policies and Retry controls compile without granting access',()
   assert.ok(transformSync(read(p),{loader:'jsx',format:'esm'}).code);
  }
  const s=read('src/components/AccessDeniedScreen.jsx');
- assert.match(s,/onClick=\{onRetry\}/);assert.match(s,/>\s*Retry\s*</);
+ assert.match(s,/onClick=\{handleRetry\}/);assert.match(s,/await onRetry\(\)/);assert.match(s,/"Retry"/);
  assert.match(read('src/lib/AuthContext.jsx'),/authFlight\.current/);
 });
 test('monitoring resolves pending user account without writing membership or granting access',async()=>{
@@ -183,4 +183,3 @@ test('verified account read throttling returns the bound without incident-entity
  assert.equal(incidents.length,start);
  assert.deepEqual(f.calls,[]);
 });
-
