@@ -764,7 +764,7 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-/*SPTR*/globalThis.__spTim?.("adi-end",result.status,Object.entries(result.runtimeMetrics||{}).filter(([k,v])=>typeof v==="number").slice(0,24),JSON.stringify(result.runtimeMetrics?.stageSpans)?.slice(0,800));/*ENDSPTR*/      measuredRuntime = result.runtimeMetrics || measuredRuntime;
+/*SPTR*/globalThis.__spTim?.("adi-end",result.status,Object.entries(result.runtimeMetrics||{}).filter(([k,v])=>typeof v==="number").slice(0,24),result.runtimeMetrics?.stageSpans,result.runtimeMetrics?.repeatedConfirmations?.repeatedCalls,result.runtimeMetrics?.counts);/*ENDSPTR*/      measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
