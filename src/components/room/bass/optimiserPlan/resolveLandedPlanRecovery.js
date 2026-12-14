@@ -29,6 +29,7 @@
 // newer work and never treats a denied admission (403) as success.
 // ---------------------------------------------------------------------------
 
+import { retainedAssessment } from "./retainedAssessment.js";
 import { sameCompletedPlan } from "./completedPlanSave.js";
 import { OPTIMISER_FAILURE_STATUS } from "./optimiserPlanConstants.js";
 
@@ -58,9 +59,11 @@ export function resolveLandedPlanRecovery({
   sharedProof,
   at = null,
 } = {}) {
-  // Only a plan_save_blocked record is a candidate for landed recovery. Any
-  // other failure (or none) is not this recovery's concern.
-  if (!currentPlan || currentPlan.failure?.status !== OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED) {
+  // A network-interrupted, complete no-change plan must pass the same
+  // proofs as a blocked, landed plan before its failure can be cleared.
+  if (!currentPlan || (currentPlan.failure?.status !== OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED &&
+      retainedAssessment(currentPlan, { projectId: currentPlan.projectId, versionId: currentPlan.versionId,
+        shared: { cacheKey: currentPlan.designFingerprint, baseDesignFingerprint: currentPlan.baseDesignFingerprint } }) !== "verify")) {
     return { recover: false, reason: "not_a_plan_save_blocked_record" };
   }
   // The stored plan must be the EXACT completed run — same runId and full

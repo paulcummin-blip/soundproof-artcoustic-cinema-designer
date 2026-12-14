@@ -137,7 +137,7 @@ export function hydrateOptimiserPlan(projectId, versionId, persistedPlan) {
   if (!projectId || !versionId || !persistedPlan || typeof persistedPlan !== "object") return null;
   if (!persistedPlan.designFingerprint && !persistedPlan.resultFingerprint) return null;
   const plan = serializeOptimiserPlan(persistedPlan);
-  if (plan.terminalTrace?.runId === plan.run?.runId && plan.terminalTrace) {
+  if (!plan.failure && plan.terminalTrace?.runId === plan.run?.runId && plan.terminalTrace) {
     plan.terminalTrace = { ...plan.terminalTrace, planSave: "acknowledged" };
   }
   setOptimiserPlanAuthority(projectId, versionId, plan);

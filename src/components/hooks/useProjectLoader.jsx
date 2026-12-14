@@ -1341,7 +1341,7 @@ appState, // Pass appState directly for setters
     // When editing is blocked the owner stays registered and refuses admission
     // itself, so the caller sees "editing control unavailable" (a retained, not
     // failed, result) rather than a missing save owner.
-    return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false} = {}, measure) => {
+    return registerElectronicPersistence(projectId, versionId, async (work, {saveCompletedPlan = false, verifyRetainedPlan = null} = {}, measure) => {
       if (getSaveMode(projectId) === "blocked") throw editingUnavailableError(new Error(getSaveBlockedMessage(projectId)));
       const bucket = globalThis[`__rdAutosaveRefs_${projectId}`];
       if (!bucket) throw new Error("The save owner is not ready.");
@@ -1389,6 +1389,9 @@ appState, // Pass appState directly for setters
           throw persistenceError(OUTCOME.ADMISSION_DENIED, "A newer optimisation is already saved; the older plan was retained without overwriting it.");
         }
         alreadySaved = sameCompletedPlan(savedPlan, saveCompletedPlan);
+        // A revisit may only prove a plan that is already stored. It cannot
+        // arm autosave, flush an edit, write a plan or replace a different run.
+        if (verifyRetainedPlan && (!alreadySaved || !verifyRetainedPlan() || !current() || bucket.inFlight || bucket.dirty)) return false;
         // ── LANDED-BUT-BLOCKED RECOVERY ──
         // When the exact completed run already landed in the version but the
         // in-memory authority still carries a stale plan_save_blocked failure,
@@ -1402,7 +1405,7 @@ appState, // Pass appState directly for setters
         // admission as success. Other admitted writes keep their own authority.
         if (alreadySaved) {
           const authorityPlan = getOptimiserPlanAuthority(projectId, versionId);
-          if (authorityPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED
+          if ((authorityPlan?.failure?.status === OPTIMISER_FAILURE_STATUS.PLAN_SAVE_BLOCKED || verifyRetainedPlan)
               && authorityPlan?.run?.runId === saveCompletedPlan.run.runId) {
             const liveIdentity = liveEngineeringIdentity();
             const isServerRouted = getSaveMode(projectId) === "server";
@@ -1459,6 +1462,13 @@ appState, // Pass appState directly for setters
                 at: new Date().toISOString(),
               });
             }
+            if (verifyRetainedPlan) {
+              if (!recovery.recover || !current() || !verifyRetainedPlan() || bucket.dirty || bucket.inFlight
+                  || getSaveMode(projectId) === "blocked"
+                  || authorityPlan !== getOptimiserPlanAuthority(projectId, versionId)) return false;
+              setOptimiserPlanAuthority(projectId, versionId, recovery.acknowledgedPlan);
+              return true;
+            }
             if (recovery.recover) {
               setOptimiserPlanAuthority(projectId, versionId, recovery.acknowledgedPlan);
             } else if (recovery.reason === "shared_proof_unavailable") {
@@ -1473,6 +1483,7 @@ appState, // Pass appState directly for setters
           }
         }
       }
+      if (verifyRetainedPlan) return false;
       if (saveCompletedPlan && !alreadySaved) {
         autosaveUserArmedRef.current = true;
         bucket.lastSavedSig = "";

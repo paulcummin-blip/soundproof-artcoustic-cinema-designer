@@ -29,7 +29,7 @@ import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import {
   OPTIMISER_LEVER,
   OPTIMISER_LEVER_STATE,
-  OPTIMISER_PLAN_STATUS,
+  OPTIMISER_PLAN_STATUS, isPlanPersistenceFailure,
 } from "../optimiserPlan/optimiserPlanConstants.js";
 import { OPTIMISER_LEVER_VERDICT } from "../optimiserPlan/optimiserLeverVerdict.js";
 import {
@@ -384,6 +384,9 @@ function describeAppliedLever(lever) {
 }
 
 function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows }) {
+  if (isPlanPersistenceFailure(planView?.failure?.status)) {
+    return "Assessment retained. Saving this result has not yet been verified.";
+  }
   // ── Derive the main summary from the current verified Apply/Undo state ──
   // The six categories remain visible as historical analysis, but their
   // original outcomes are not mistaken for currently outstanding
@@ -451,8 +454,6 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
   }
   if (identified.length > 0) {
     parts.push(`${identified.length} improvement${identified.length === 1 ? "" : "s"} available for review${dismissedCount > 0 ? ` (${dismissedCount} dismissed)` : ""}.`);
-  } else if (!appliedRows && applied.length === 0 && !completionReceipt) {
-    parts.push("No new recommendation is available.");
   }
   return parts.join(" ");
 }

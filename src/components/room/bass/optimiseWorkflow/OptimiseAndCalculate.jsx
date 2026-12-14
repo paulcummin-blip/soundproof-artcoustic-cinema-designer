@@ -121,6 +121,7 @@ import {
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import { OPTIMISER_LEVER, OPTIMISER_PLAN_STATUS } from "@/components/room/bass/optimiserPlan/optimiserPlanConstants.js";
 import { waitForOptimiserPlanSave, readPublishedOptimiserPlan } from "@/components/room/bass/optimiserPlan/optimiserPlanPersistence.js";
+import { retainedAssessment } from "../optimiserPlan/retainedAssessment.js";
 import { stampCompletion, deriveNoChangeReceipt, canRetainApplicableResult, verifiedElectronicChanges } from "@/components/room/bass/optimiserPlan/adiCompletion.js";
 import { resolveOptimisationPlanRunBlock } from "@/components/room/bass/optimiserPlan/resolveAdiOptimiserJourney.js";
 import { resolveP14TargetSelectionState } from "../p14TargetSelectionState";
@@ -1616,7 +1617,13 @@ export default function OptimiseAndCalculate({
   const electronicMissing = planStatus === OPTIMISER_PLAN_STATUS.ABSENT
     ? !readPublishedOptimiserPlan(shared?.completedBassAuthority)
     : !showResultsPanel || planStale;
+  const retained = retainedAssessment(savedJointPlan, {
+    projectId, versionId, shared, receipt: appState?.splConfig?.bassAdiReceipt,
+    superseded: planSuperseded || !!(latestJointRun?.runId && savedJointPlan?.run?.runId !== latestJointRun.runId)
+      || adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt, shared?.authoritative?.integrationIdentity),
+  });
   const autoElectronicDecision = decideAutomaticElectronicRun({
+    retained,
     projectId, versionId, shared, readOnly, bassActionDisabled, hasCanonicalInstances,
     workflowBusy: isBusy || runningRef.current, recoveryBusy,
     v2Busy: hasActiveJob || planRunStatus === "running",
@@ -1625,6 +1632,27 @@ export default function OptimiseAndCalculate({
     userQuiet, isDragging: dragActive, electronicMissing,
     editingAvailable: getSaveMode(projectId) !== "blocked",
   });
+  const checkedRun = useRef(null);
+  useEffect(() => {
+    if (autoElectronicDecision.reason !== "verify_retained_plan" || !savedJointPlan || runningRef.current) return;
+    const id = savedJointPlan.run.runId;
+    if (checkedRun.current === id) return;
+    const stillCurrent = () => !runningRef.current && sharedRef.current?.scopeId === projectId
+      && sharedRef.current?.versionId === versionId && sharedRef.current?.cacheKey === savedJointPlan.designFingerprint
+      && getOptimiserPlanAuthority(projectId, versionId) === savedJointPlan
+      && getLatestOptimiserRun(projectId, versionId)?.runId === id;
+    if (!stillCurrent()) return;
+    checkedRun.current = id;
+    withElectronicPersistence(projectId, versionId, () => false, {
+      saveCompletedPlan: savedJointPlan, verifyRetainedPlan: stillCurrent,
+    }).then(ok => {
+      if (ok && getOptimiserPlanAuthority(projectId, versionId)?.run?.runId === id &&
+          getOptimiseWorkflowState(projectId, versionId)?.failurePhase === "plan-save") {
+        setRecoveryComplete(projectId, versionId, savedJointPlan.failure.message);
+        lastErrorPhaseRef.current = null;
+      }
+    }).catch(() => { /* Retain the original failure and the existing save-only retry. */ });
+  }, [autoElectronicDecision.reason, projectId, versionId, savedJointPlan, latestJointRun?.runId]);
   // The claim is two-phase: it is "completed" only when the workflow itself
   // reaches its complete outcome. An unmount before the start, an interruption
   // or an error releases it, so the optimisation is never permanently skipped;

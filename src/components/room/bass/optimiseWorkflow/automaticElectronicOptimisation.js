@@ -184,7 +184,7 @@ export function resetAutomaticElectronicSession() {
 export function decideAutomaticElectronicRun({
   projectId, versionId, shared, readOnly, bassActionDisabled, hasCanonicalInstances,
   workflowBusy, recoveryBusy, v2Busy, heavyActionRunning, stage2Updating,
-  userQuiet, isDragging, electronicMissing = false, editingAvailable = true,
+  userQuiet, isDragging, electronicMissing = false, editingAvailable = true, retained = null,
 } = {}) {
   if (readOnly || bassActionDisabled || !hasCanonicalInstances) return { run: false, reason: "not_permitted", key: null };
   // Without editing authority the result could not be saved: do not start a run
@@ -203,6 +203,10 @@ export function decideAutomaticElectronicRun({
   const base = shared?.baseDesignFingerprint || null;
   const key = buildAutomaticElectronicKey(base, shared?.targetKey || null);
   if (!key) return { run: false, reason: "identity_unavailable", key: null };
+  // Returning to an exact saved result isn't a new optimisation request.
+  // A retained result with an interrupted save needs proof, never a new search.
+  if (baseline.reuse && retained === "saved") return { run: false, reason: "saved_assessment", key };
+  if (baseline.reuse && retained === "verify") return { run: false, reason: "verify_retained_plan", key };
   // A design calculated in this session is optimised. A restored design keeps
   // its saved optimisation result; only when that optimisation was never
   // completed (none saved, or the saved one belongs to an earlier design) does
