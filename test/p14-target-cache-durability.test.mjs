@@ -523,3 +523,44 @@ test('a recommendation arriving during the authority read joins once and cannot 
   assert.equal(await pending,true);assert.equal(await joining,true);
   assert.equal(creates,1);
 });
+
+test('cached A is re-verified after an outstanding B even when the early read still matches A',async()=>{
+  const store=await import('@/components/room/bass/completedBassResultStore');
+  const {invalidateProjectAnalysisCacheRead}=await import('@/components/state/projectReadCache');
+  const {hasOutstandingBassWrite}=await import('@/components/room/bass/bassAuthorityWriteQueue');
+  const project='test-return-a',version='v',key=bassCacheKey(project,version);
+  const entry=fp=>({...makeAuthoritativeContract({fingerprint:fp}),fingerprints:{baseDesign:fp}});
+  const a=entry('a'), b=entry('b');
+  const row={...seed(),id:'r',project_id:project,version_id:version,current_fingerprint:'a',completed_by_fingerprint:{a}};
+  const db=globalThis.__P14_CACHE_MOCK_DB__;
+  db.set(project,row);
+  invalidateProjectAnalysisCacheRead(project,version);
+  const pending=queueBassAuthorityWrite(key,'b',row,{...row,current_fingerprint:'b',completed_by_fingerprint:{b}});
+  assert.ok(hasOutstandingBassWrite(key));
+  assert.ok(store.publishCachedCompactBassContract(project,version,a,'a',null,{persist:true}));
+  await new Promise(resolve=>setImmediate(resolve));
+  await flushBassAuthorityWrite(project,version);
+  await pending;
+  await store.settleCompletedBassPersistence(project,version);
+  assert.equal(db.get(project).current_fingerprint,'a');
+  assert.equal(store.getCompletedBassAuthority(project,version).currentFingerprint,'a');
+  assert.equal(hasOutstandingBassWrite(key),false);
+});
+test('packed 8/8 path returns identical full contracts after real cache hydration',async()=>{
+  const {invalidateProjectAnalysisCacheRead}=await import('@/components/state/projectReadCache');
+  const project='test-bulk',version='v';
+  const expected={};
+  for(const {key} of EIGHT_TARGETS){
+    const result=makeAuthoritativeContract({fingerprint:'fp-'+key,targetKey:key});
+    result.graphPayload.perSeatRoomResponseCurves=Array.from({length:10},(_,seatId)=>({seatId,responseData:Array.from({length:360},(_,i)=>({frequency:20+i,spl:101+Math.sin(i+seatId)}))}));
+    expected[key]=result;
+    assert.ok(setTargetCacheEntry(project,version,BASE_DESIGN_FP,key,result,{deferPersistence:true}));
+  }
+  await flushTargetCachePersistence(project,version);
+  const raw=globalThis.__P14_CACHE_MOCK_DB__.get(project).target_cache;
+  assert.equal(raw.packing,'rp22-json-gzip-v1');
+  invalidateProjectAnalysisCacheRead(project,version);
+  _resetTargetCacheForTest();
+  await hydrateTargetCache(project,version);
+  for(const {key} of EIGHT_TARGETS)assert.equal(JSON.stringify(getTargetCacheEntry(project,version,BASE_DESIGN_FP,key)),JSON.stringify(expected[key]));
+});
