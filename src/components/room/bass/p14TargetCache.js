@@ -571,12 +571,16 @@ export function flushTargetCachePersistence(projectId, versionId) {
         if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
         let response = null;
         let writeError = null;
+        const trace9 = projectId==="6b1eb095d32d96656fad9ea2" && window.parent!==window;
+        const started9=Date.now();
+        if (trace9) console.info("RP9 start", started9, signature.length,JSON.stringify(storedBank).length,storedBank.chunks?.length);
         try {
           response = record?.id ? await entity.update(record.id, payload) : await entity.create(payload);
           if (response?.error || response?.success === false) {
             writeError = persistenceError(OUTCOME.FAILED, response?.message || 'Target cache save refused.');
           }
         } catch (error) { writeError = error; }
+        if(trace9) console.warn("RP9 response",Date.now()-started9,writeError?.status, String(writeError?.message||'').slice(0,150),!!response?.id,response?.target_cache?.packing,response?.target_cache?.chunks?.length,matches(response));
         // An exact acknowledgement is already the stored row. Ambiguous,
         // partial and rejected responses must still be reconciled by a read.
         if (!writeError && response?.id && (!record?.id || response.id === record.id) && matches(response)) return;
