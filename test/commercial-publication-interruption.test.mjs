@@ -312,3 +312,28 @@ test('a legacy entry needs its own matching contract when no graph was frozen',a
   f.db.cache.completed_by_fingerprint['bass:fixture'].job.resultFingerprint='other';
   assert.equal((await f.lookup()).publication,null);
 });
+
+for(const scenario of ['selected','newer','other-summary','cancelled','shared','other-conflict']){
+  test('selection conflict is read-only and exact: '+scenario,async()=>{
+    const f=setup();let reads=0,writes=0,live=true;
+    f.body.expected_version_revision=f.db.version.updated_date;
+    const outcome=deliverPublication({request:f.body,standalone:scenario!=='shared',canContinue:()=>live,
+      invoke:async()=>{
+        writes++;
+        if(scenario!=='newer')assert.equal((await f.run()).status,200);
+        throw Object.assign(new Error('conflict'),{response:{status:409,data:{error:'PUBLICATION_UNVERIFIED',
+          stage:scenario==='other-conflict'?'evidence_revision':'selection_revision'}}});
+      },
+      readCurrent:async()=>{
+        reads++;const result=await f.lookup();
+        if(scenario==='cancelled')live=false;
+        if(scenario==='other-summary')result.publication.engineering_summary.seatPriorityFingerprint='other';
+        return result;
+      }});
+    if(scenario==='selected'){
+      assert.deepEqual((await outcome).recovery,{firstStatus:409,stage:'selection_revision',action:'verified_by_read'});
+    }else await assert.rejects(outcome);
+    assert.equal(writes,1);
+    assert.equal(reads,['shared','other-conflict'].includes(scenario)?0:1);
+  });
+}

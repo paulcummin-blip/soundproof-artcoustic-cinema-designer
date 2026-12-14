@@ -13,8 +13,13 @@ export async function deliverPublication({request,invoke,readCurrent,canContinue
     const status=Number(error?.response?.status || error?.status || 0);
     const body=error?.response?.data;
     const upstream=Number(body?.upstream_status || 0);
+    // A conditional selection can report a revision conflict even when the
+    // requested publication is already selected. Reconcile once, never retry
+    // a conflicted mutation. A genuine edit must win.
+    const selectionConflict=status===409 && body?.error==='PUBLICATION_UNVERIFIED'
+      && body?.stage==='selection_revision';
     if (!standalone || !canContinue() || !request.expected_version_revision ||
-        !(transient(status) || (!status && ['ERR_NETWORK','ECONNABORTED','ETIMEDOUT'].includes(error?.code))) ||
+        !(selectionConflict || transient(status) || (!status && ['ERR_NETWORK','ECONNABORTED','ETIMEDOUT'].includes(error?.code))) ||
         (upstream && !transient(upstream))) throw error;
     const current=await readCurrent();
     if (!canContinue() || current?.readState!=='success' || current?.version?.id!==request.version_id) throw error;
@@ -24,7 +29,7 @@ export async function deliverPublication({request,invoke,readCurrent,canContinue
       engineeringFingerprint:request.engineering_fingerprint,
       bassFingerprint:request.provenance.bass_fingerprint,
     });
-    if (match && match.published_at===current.version.published_at &&
+    if (canContinue() && match && match.published_at && match.published_at===current.version.published_at &&
         match.provenance?.engineering_inputs_fingerprint===request.provenance.engineering_inputs_fingerprint &&
         match.provenance?.report_facts_fingerprint===request.provenance.report_facts_fingerprint &&
         same(match.engineering_summary,request.engineering_summary) &&
@@ -34,7 +39,7 @@ export async function deliverPublication({request,invoke,readCurrent,canContinue
     // A changed revision, an unresolved same-key record, or a failed fresh
     // read is not authority to try another write. The server rechecks both
     // row revisions and reuses any already-stored candidate under its key.
-    if (current.version.revision!==request.expected_version_revision ||
+    if (selectionConflict || !canContinue() || current.version.revision!==request.expected_version_revision ||
         current.version.published_fingerprint===request.engineering_fingerprint ||
         !['published','stale','not_calculated'].includes(current.status) ||
         (current.status==='published' && (!current.acknowledgement?.durably_published ||
