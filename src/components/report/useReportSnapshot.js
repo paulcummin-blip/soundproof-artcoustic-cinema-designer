@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
-import { readProjectVersionRecord } from '@/components/state/projectReadCache';
+import { readProjectVersionRecord, readProjectRecord } from '@/components/state/projectReadCache';
 import captureReportProposalSource from './captureReportProposalSource';
 import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
 import { publishSavedReportFingerprint } from './useSavedReportFingerprint';
@@ -35,7 +35,7 @@ import { applyRestoredBassAuthority, assessRestoredBassAuthorityCurrentness } fr
 import { buildDurableSnapshot, fetchDurablePublication } from '@/components/engineering/versionedEngineeringAuthority';
 import { auditReportSaveAuthority } from '@/components/engineering/publicationGateAuthority';
 import { resolveIssuedDocumentAccountId } from '@/components/library/issuedDocument/issuedDocumentOwnership';
-import { readProjectOwnership } from '@/components/library/issuedDocument/projectOwnershipRead';
+import { matchesSavedGeometry } from '@/components/engineering/savedGeometryAuthority';
 import { isProjectReportType } from '@/components/report/projectReport/projectReportIdentity';
 import { detectConflictingBassRecords } from './conflictingBassRecordCheck';
 import { ensureSpeakerDesignForVersion } from '@/components/report/speakerDesign/ensureSpeakerDesignForVersion';
@@ -145,9 +145,14 @@ export function useReportSnapshot({
 
     setSaving(true);
     try {
-      const version = isSharedProject(projectId)
-        ? await readProjectVersionRecord(versionId, { force: true })
-        : await base44.entities.ProjectVersion.get(versionId);
+      // Read the three independent records together. Reuse the current project
+      // for account resolution, never a frozen report's ownership fields.
+      const [version, room, durableRead] = await Promise.all([
+        isSharedProject(projectId) ? readProjectVersionRecord(versionId, { force: true })
+          : base44.entities.ProjectVersion.get(versionId),
+        readProjectRecord(projectId, { force: true }),
+        fetchDurablePublication(projectId, versionId, { force: true }),
+      ]);
       if (version?.id !== versionId || version.project_id !== projectId) throw new Error('Report version does not belong to this project.');
 
       // ── DURABLE AUTHORITY GATE ───────────────────────────────────────────
@@ -155,7 +160,7 @@ export function useReportSnapshot({
       // been durably published for this version. Read at generation time (not
       // from any browser store), so a design calculated in this session but
       // never saved can never produce a report that claims to be current.
-      const durableRead = await fetchDurablePublication(projectId, versionId, { force: true });
+
       const saveGate = auditReportSaveAuthority(durableRead, {
         versionName: version.version_name || null,
       });
@@ -166,6 +171,10 @@ export function useReportSnapshot({
         }
         console.warn('[reportSnapshot] generation blocked:', saveGate.reason);
         return null;
+      }
+      if (!room || !matchesSavedGeometry(projectId, versionId, version, durableRead.publication?.report_snapshot, room)
+          || (version.published_fingerprint && version.published_fingerprint !== durableRead.publication?.engineering_fingerprint)) {
+        throw new Error('The saved design changed. Check its current engineering before creating the report.');
       }
       const finalGate = auditFinalReportAuthority(durableRead.publication);
       if (!finalGate.allowed) {
@@ -261,7 +270,7 @@ export function useReportSnapshot({
         accountId,
         readProject: isSharedProject(projectId)
           ? async () => ({ account_id: version.account_id })
-          : readProjectOwnership,
+          : async () => room,
       });
 
       const refreshing = !!saved?.id && !readStoredEvidence(saved);

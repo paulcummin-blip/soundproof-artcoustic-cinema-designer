@@ -32,6 +32,7 @@ import {reportClientFailure} from '@/components/systemHealth/clientExperienceMon
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { reconcileIntentTimeout } from './reconcileIntentTimeout.js';
 import { createIntentStorage } from './autoDesignIntentStorage';
 
 export const INTENT_UPDATED_EVENT = 'adi-design-intent-updated';
@@ -190,7 +191,19 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
         // refusal into a generic FAILED state.
         refusalReason = [data.reason, data.detail || data.error].filter(Boolean).join(': ') || null;
       }
-    } catch (err) { outcome = AUTO_INTENT.FAILED; refusalReason = err?.message || null; }
+    } catch (err) {
+      const recovery = await reconcileIntentTimeout({
+        error:err, read:()=>readSnapshot(projectId, versionId), projectId, versionId, generation,
+        forced: forcedGeneration.current === generation,
+      });
+      if (recovery?.verified) {
+        outcome = AUTO_INTENT.COMPLETE;
+        setVerifiedKey(key);
+      } else {
+        outcome = AUTO_INTENT.FAILED;
+        refusalReason = recovery?.reason || err?.message || null;
+      }
+    }
     inFlight.delete(key);
     setStatus(key, outcome, generation, refusalReason);
     if(outcome===AUTO_INTENT.FAILED && designSummaryFailureWarrantsAlert({reason:refusalReason}))reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:refusalReason || 'Report writer did not return an accepted saved summary.'});

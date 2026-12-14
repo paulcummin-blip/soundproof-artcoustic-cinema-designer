@@ -1175,7 +1175,8 @@ function GenerateClientReport({ reportIntent, onStored }) {
           </Button>
           <Button
             type="button"
-            disabled
+            disabled={!generationFailed || !failedRetry || exporting}
+            onClick={generationFailed ? failedRetry : undefined}
             className="client-report-screen-only"
             style={{
               fontFamily: "Didact Gothic, Century Gothic, sans-serif",
@@ -1188,7 +1189,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
             }}
           >
             <Download className="w-4 h-4 mr-2" style={{ color: "#FFFFFF", flexShrink: 0 }} />
-            Preparing Project Report…
+            {generationFailed ? (failedRetry ? 'Retry report' : 'Report unavailable')
+              : exporting ? 'Storing report…' : publication.status === 'complete' ? 'Report stored'
+              : adiRunning ? 'Writing project summary…' : 'Preparing Project Report…'}
           </Button>
         </div>
         {reportReady && isometricCaptureFailed && !exporting && (
