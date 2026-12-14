@@ -26,7 +26,7 @@
 import { jsPDF } from 'jspdf';
 import { inlineSvgCaptureImages } from './inlineSvgCaptureImages';
 import { centreCapturedRp22Labels } from './centreCapturedRp22Labels';
-import { waitForCapturePaint, withCaptureDeadline } from './captureTiming';
+import { waitForCapturePaint, withCaptureDeadline, reportGrace } from './captureTiming';
 import { pageCaptureFailure } from '@/components/library/capturePagePng';
 import {
   captureViewport,
@@ -379,10 +379,10 @@ function overflowElementOf(page, availableMm) {
  * @returns {Promise<{blob: Blob, pageCount: number}>}
  */
 export function captureCompositionToPdf(input) {
-  return withCaptureDeadline((signal) => captureComposition(input, signal));
+  return withCaptureDeadline((signal, notePage) => captureComposition(input, signal, notePage), 120000, reportGrace(input.bodyClass));
 }
 
-async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal) {
+async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal, notePage) {
   if (!nodeHtml || !pageSelector) {
     throw new Error('The print composition could not be captured.');
   }
@@ -534,6 +534,7 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
         canvas.height = 0;
         const pageEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         telemetry?.recordPage(index + 1, pageEnd - pageStart);
+        notePage(pages.length);
         return raster;
       },
       rasterAll: (unresolvedIndices) => rasteriseCompositionPages(pageContainer, pages, {
@@ -555,6 +556,11 @@ async function captureComposition({ nodeHtml, pageSelector, bodyClass = '', page
     telemetry?.beginAssembly();
     let pageCount = 0;
     for (let index = 0; index < pageRasters.length; index += 1) {
+      // Let input and paint run between PNG compression batches.
+      if (index && index % 3 === 0 && globalThis.scheduler?.yield) {
+        await globalThis.scheduler.yield();
+        signal.throwIfAborted();
+      }
       const raster = pageRasters[index];
       if (!raster) continue;
 

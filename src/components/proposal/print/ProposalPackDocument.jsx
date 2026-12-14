@@ -23,6 +23,7 @@ import { resolveProposalComparison } from '@/components/proposal/comparisonDispl
 import ComparisonEvidenceState from '@/components/proposal/ComparisonEvidenceState';
 import ProposalCoverPage from '@/components/proposal/cover/ProposalCoverPage';
 import KeyPerformanceHighlightsTable from '@/components/proposal/KeyPerformanceHighlightsTable';
+import { isArtcousticFallback } from '../images/artcousticFallbackAuthority.js';
 import ProjectImagesBlock from '@/components/proposal/ProjectImagesBlock';
 import ProjectImagesPage from '@/components/proposal/print/ProjectImagesPage';
 import { imagePagesFor } from '@/components/proposal/print/imagePageLayout';
@@ -473,7 +474,9 @@ export default function ProposalPackDocument({
         if (spreadImages.length === 0) {
           // No images page: either the document places its images editorially,
           // or there are no images at all — which is stated, once.
-          if (imagePlan.usableCount > 0) return;
+          // The planner excludes automatic brand shots from usableCount.
+          // They already occupy editorial slots and are never a room gallery.
+          if (imagePlan.usableCount > 0 || projectImages?.some(isArtcousticFallback)) return;
           // This section states that the project carries no imagery. Its own
           // approved copy prints with that statement — once, here — rather than
           // being left behind by a page that composes no photographs.

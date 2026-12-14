@@ -1,3 +1,4 @@
+import { reportGrace } from '../captureTiming.js';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { readSharedDocumentDesign, readSharedIssuedDocuments } from './sharedIssuedDocuments';
@@ -370,7 +371,7 @@ async function storeIssuedDocumentOnce({ identity, snapshot, onProgress }) {
   });
 
   updatePendingExport(pendingKey, { compositionHtml: snapshot?.nodeHtml });
-  const { issued, filename, blob, pageCount, captureDiagnostics, rendering, previewStatus } = await boundedExportRead(() => captureIssuedDocument({ identity, snapshot, onProgress, telemetry, captureMode: 'batched' }), 'Report capture', 130000);
+  const { issued, filename, blob, pageCount, captureDiagnostics, rendering, previewStatus } = await boundedExportRead(() => captureIssuedDocument({ identity, snapshot, onProgress, telemetry, captureMode: 'batched' }), 'Report capture', 130000 + reportGrace(snapshot?.bodyClass));
   updatePendingExport(pendingKey, { issued, filename, blob, pageCount, captureDiagnostics, rendering, previewStatus });
 
   // THE PDF IS VERIFIED BEFORE IT IS STORED — and only the PDF. A document exists

@@ -48,3 +48,14 @@ test('successful capture keeps its bytes and clears the deadline', async () => {
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(aborted, false);
 });
+
+test('long progressing report gets a bounded assembly window, short or stalled work does not',async()=>{
+  const {reportGrace}=await import('../src/components/library/captureTiming.js');
+  assert.equal(reportGrace('client-report-printing'),60000);
+  assert.equal(reportGrace('proposal-export-mode'),0);
+  const task=n=>(signal,done)=>{done(n);return new Promise(resolve=>setTimeout(()=>resolve('pdf'),20))};
+  assert.equal(await withCaptureDeadline(task(39),5,60),'pdf');
+  await assert.rejects(withCaptureDeadline(task(10),5,60),/before upload/);
+  await assert.rejects(withCaptureDeadline(()=>new Promise(()=>{}),5,60),/before upload/);
+  await assert.rejects(withCaptureDeadline((s,done)=>{done(39);return new Promise(()=>{})},5,8),/before upload/);
+});
