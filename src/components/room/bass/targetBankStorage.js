@@ -8,7 +8,7 @@ function base64(bytes) {
   for (let i = 0; i < bytes.length; i += 24576) {
     parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
   }
-  return parts.join("");
+  return parts;
 }
 
 export async function encodeTargetBank(bank, json = JSON.stringify(bank)) {
@@ -22,7 +22,7 @@ export async function encodeTargetBank(bank, json = JSON.stringify(bank)) {
     const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     if (bytes.length * 4 >= blob.size * 3) return bank;
     return { packing, count, length: blob.size, baseDesignFingerprint: bank.baseDesignFingerprint,
-      metricSchemaVersion: bank.metricSchemaVersion, data: base64(bytes) };
+      metricSchemaVersion: bank.metricSchemaVersion, chunks: base64(bytes) };
   } catch {
     return bank;
   }
@@ -31,11 +31,19 @@ export async function encodeTargetBank(bank, json = JSON.stringify(bank)) {
 export async function decodeTargetBank(stored) {
   if (!stored?.packing) return stored;
   if (stored.packing !== packing || !Number.isSafeInteger(stored.length) || stored.length <= 0
-      || stored.length > limit || typeof stored.data !== "string" || stored.data.length > stored.length
+      || stored.length > limit || !Array.isArray(stored.chunks) || !stored.chunks.length
+      || stored.chunks.length > Math.ceil(stored.length / 32768)
+      || stored.chunks.some(part => typeof part !== "string" || !part.length || part.length > 32768)
+      || stored.chunks.reduce((n, part) => n + part.length, 0) > stored.length
       || stored.count < 2 || stored.count > 8 || !stored.baseDesignFingerprint) return null;
   try {
-    const bytes = Uint8Array.from(atob(stored.data), c => c.charCodeAt(0));
-    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+    const bytes = stored.chunks.map(part => {
+      const binary = atob(part);
+      const chunk = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) chunk[i] = binary.charCodeAt(i);
+      return chunk;
+    });
+    const reader = new Blob(bytes).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
     const parts = [];
     let size = 0;
     for (;;) {

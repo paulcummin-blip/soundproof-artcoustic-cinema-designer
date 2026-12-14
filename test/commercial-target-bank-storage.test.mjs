@@ -14,6 +14,7 @@ const original={...layout,targets};
 test("every sample, seat, result and objective is identical after a stored eight-target round trip",async()=>{
   const compact=await encodeTargetBank(original);
   assert.ok(compact.packing);
+  assert.ok(compact.chunks.length > 1 && compact.chunks.every(c=>c.length<=32768));
   const restored=await decodeTargetBank(JSON.parse(JSON.stringify(compact)));
   assert.deepEqual(restored,original);
   assert.ok(JSON.stringify(compact).length < JSON.stringify(original).length);
@@ -25,7 +26,7 @@ test("legacy reads and single-target seeds stay intact",async()=>{
 });
 test("damaged, incomplete or foreign envelopes restore no targets",async()=>{
   const value=await encodeTargetBank(original);
-  for (const diff of [{data:value.data.slice(0,-12)},{data:"bad"},{packing:"other"},{baseDesignFingerprint:"other"},
+  for (const diff of [{chunks:value.chunks.slice(0,-1)},{chunks:["bad"]},{chunks:[...value.chunks].reverse()},{packing:"other"},{baseDesignFingerprint:"other"},
         {count:7},{length:value.length-1},{length:1e9},{metricSchemaVersion:4}])
     assert.equal(await decodeTargetBank({...value,...diff}),null);
 });
