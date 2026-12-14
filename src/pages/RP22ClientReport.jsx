@@ -824,6 +824,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
       accountId: projectDetails?.account_id || null,
       documentType: PROJECT_REPORT_DOCUMENT_TYPE,
       issueFingerprint: authority.publication?.engineering_fingerprint || null,
+      requireDesignRating: reportShowDesignRating && !!engineeringSummary?.project?.rating,
+      activeCabinets: authority.publication?.report_snapshot?.report_project?.subwooferInstances
+        ?.filter(sub => sub && sub.enabled !== false).length || 0,
       title: PROJECT_REPORT_TITLE,
       resolveSource: () => ({
         versionId: authority.versionId || null,
@@ -1364,7 +1367,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
             detail, the primary-seat bass curves and the single closing About
             Sound Proof page. Nothing about those pages is edited, re-sectioned,
             split apart or given a competing presentation. */}
-        {reportFullyReady && orderedPages.length > 0 && <TechnicalReportDocument p19Graph={p19Graph} completedBassAuthority={completedBassAuthority} forceCurrentPublication={updateRequested} />}
+        {reportFullyReady && orderedPages.length > 0 && <TechnicalReportDocument embeddedReport={{ engineering: authority.engineeringAuthority, savedReport }} p19Graph={p19Graph} completedBassAuthority={completedBassAuthority} forceCurrentPublication={updateRequested} />}
         {/* Standalone isometric image capture: starts as soon as the report data
             is ready (reportReady), not waiting for the full report (reportFullyReady)
             or the Technical Report to mount. The image is stored in the shared

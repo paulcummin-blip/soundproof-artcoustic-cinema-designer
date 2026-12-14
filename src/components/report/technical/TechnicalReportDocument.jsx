@@ -30,7 +30,7 @@
 import React from 'react';
 import { TechnicalReportEmbedded } from '@/pages/RP22Report';
 
-export default function TechnicalReportDocument({ p19Graph = null, completedBassAuthority = null, forceCurrentPublication = false } = {}) {
+export default function TechnicalReportDocument({ embeddedReport = null, p19Graph = null, completedBassAuthority = null, forceCurrentPublication = false } = {}) {
   return (
     <div className="project-report-technical-document">
       <style>{`
@@ -59,7 +59,7 @@ export default function TechnicalReportDocument({ p19Graph = null, completedBass
           own resolution (see RP22ReportInner) — it never overwrites it — which
           removes the race where the parent's export gate opens while the
           embedded bass graphs are still resolving on a separate timeline. */}
-      <TechnicalReportEmbedded p19Graph={p19Graph} completedBassAuthority={completedBassAuthority} forceCurrentPublication={forceCurrentPublication} />
+      <TechnicalReportEmbedded embeddedReport={embeddedReport} p19Graph={p19Graph} completedBassAuthority={completedBassAuthority} forceCurrentPublication={forceCurrentPublication} />
     </div>
   );
 }

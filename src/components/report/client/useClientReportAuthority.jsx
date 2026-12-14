@@ -716,6 +716,7 @@ export function useClientReportAuthority(projectId, requestedVersionId = null, {
     versionId,
     versionNumber: reportProjectDetails?.version_number ?? versionNumber,
     versionName: reportProjectDetails?.version_name ?? versionName,
+    engineeringAuthority,
     publication: engineeringAuthority.publication,
     projectDetails: reportProjectDetails,
     reportApp:app,

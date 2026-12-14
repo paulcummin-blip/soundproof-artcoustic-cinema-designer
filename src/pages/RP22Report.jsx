@@ -142,7 +142,7 @@ function isCapturedPlan(value) {
  *   belong to this route, never to the merged document. Nothing about the
  *   report's pages changes; only the chrome around them is left to the route.
  */
-function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthority: embeddedBassAuthority = null, forceCurrentPublication = false } = {}) {
+function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null, completedBassAuthority: embeddedBassAuthority = null, forceCurrentPublication = false } = {}) {
     const liveApp = useAppState();
 
     // ── Authoritative Read-Only Mode ──────────────────────────────────────
@@ -249,12 +249,17 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
     // saved authority, so the Technical pages cannot diverge from the rest of
     // the report they are printed in. With no saved report (first generation, or
     // the Update action) the current version authority is the source.
-    const savedReport = useSavedReportFingerprint({
-        projectId: explicitProjectId,
+    // For an embedded appendix the parent has already resolved the exact
+    // report fingerprint, geometry and summary. A second pending read could
+    // otherwise replace these with empty pages when drawing capture finishes.
+    const parent = embed ? embeddedReport : null;
+    const independentSavedReport = useSavedReportFingerprint({
+        projectId: parent ? null : explicitProjectId,
         requestedVersionId: reportVersionId || requestedVersionId,
         reportType: embed ? PROJECT_REPORT_SNAPSHOT_TYPE : REPORT_SNAPSHOT_TYPE.TECHNICAL,
     });
-    const reportAuthority = useVersionedEngineeringAuthority(explicitProjectId, reportVersionId, {
+    const savedReport = parent?.savedReport ?? independentSavedReport;
+    const independentAuthority = useVersionedEngineeringAuthority(parent ? null : explicitProjectId, parent ? null : reportVersionId, {
         finalReport: true,
         // When the parent Project Report is regenerating against the current
         // publication (Update Report), the embedded Technical Report must read
@@ -264,6 +269,7 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
         // evidence.
         engineeringFingerprint: (embed && forceCurrentPublication) ? null : savedReport.fingerprint,
     });
+    const reportAuthority = parent?.engineering ?? independentAuthority;
     const app = useMemo(() => frozenReportAppState(liveApp, reportAuthority.publication), [liveApp, reportAuthority.publication]);
     const frozenProject = useMemo(() => frozenPublicationProject(reportAuthority.publication, savedReport.saved), [reportAuthority.publication, savedReport.saved]);
     const reportProjectDetails = frozenProject || projectDetails;
@@ -1472,7 +1478,10 @@ function RP22ReportInner({ embed = false, p19Graph = null, completedBassAuthorit
                             </div>
 
                             {/* ── Page 3: RP22 Performance Summary ── */}
-                            <div className="report-page-block report-page-block--summary" data-report-block="performance-summary" data-report-page-start="true">
+                            <div className="report-page-block report-page-block--summary" data-report-block="performance-summary" data-report-page-start="true"
+                                 data-report-project={explicitProjectId} data-report-version={reportVersionId}
+                                 data-report-engineering={reportAuthority.reportComplete && reportAuthority.geometryVerified && engineeringSummary
+                                     ? reportAuthority.publication?.engineering_fingerprint : undefined}>
                                 <TechnicalPerformanceSummary
                                     engineeringSummary={engineeringSummary}
                                     rspSeatId={rspSeatId}
@@ -1595,6 +1604,6 @@ export default function RP22Report() {
  * consolidated Project Report. It is the same report, the same pages and the
  * same print layout; see TechnicalReportDocument.
  */
-export function TechnicalReportEmbedded({ p19Graph = null, completedBassAuthority = null, forceCurrentPublication = false } = {}) {
-    return <RP22ReportInner embed p19Graph={p19Graph} completedBassAuthority={completedBassAuthority} forceCurrentPublication={forceCurrentPublication} />;
+export function TechnicalReportEmbedded({ embeddedReport = null, p19Graph = null, completedBassAuthority = null, forceCurrentPublication = false } = {}) {
+    return <RP22ReportInner embed embeddedReport={embeddedReport} p19Graph={p19Graph} completedBassAuthority={completedBassAuthority} forceCurrentPublication={forceCurrentPublication} />;
 }

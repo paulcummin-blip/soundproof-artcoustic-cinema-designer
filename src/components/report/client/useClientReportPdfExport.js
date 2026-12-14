@@ -1,3 +1,4 @@
+import { verifyTechnicalAppendix } from './verifyTechnicalAppendix';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 /**
  * useClientReportPdfExport
@@ -268,6 +269,9 @@ export function useClientReportPdfExport({
         version_id: issuedDocument?.versionId || null, initial_stage: 'readiness' });
     }
     updateProgress({ stage: 'readiness', message: 'Preparing the completed report pages…' });
+    if (issuedDocument?.documentType === 'project') {
+      verifyTechnicalAppendix(findReportPrintNode(PRINT_NODE_SELECTOR), issuedDocument);
+    }
     const reportSnapshot = issuedDocument?.documentType
       ? snapshotIssuedComposition(issuedDocument.documentType)
       : null;

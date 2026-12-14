@@ -95,8 +95,19 @@ export function captureViewport(frame, pages = []) {
   };
 }
 
+// html2canvas walks the complete capture document for every page. In a
+// combined report even the unused, off-page review drawings are expensive.
+// Keep the original page, its ancestors, stylesheet context and SVG resources.
+export function unrelatedReportBranch(element, node) {
+  if (element === node || element.contains(node) || node.contains(element) ||
+      !element.ownerDocument.body.contains(node)) return false;
+  const resources = 'style,link[rel=stylesheet],defs,symbol';
+  return !node.matches(resources) && !node.querySelector(resources);
+}
+
 /** One page rasterised on its own. Throws a pageCaptureFailure when it cannot be. */
 export function rasterisePage(element, { pageNumber, scale, windowWidth, windowHeight, pageSelector = null }) {
+  const combinedReport = pageSelector && element.closest?.('.client-report-root');
   return capturePagePng(element, pageNumber, {
     backgroundColor: '#FFFFFF',
     scale,
@@ -109,8 +120,9 @@ export function rasterisePage(element, { pageNumber, scale, windowWidth, windowH
     // Keep the page's context, but do not clone every other sheet for each
     // raster. A long report otherwise multiplies its image/memory cost.
     ignoreElements: pageSelector ? (node) => (
-      node !== element && node.matches?.(pageSelector)
-      && !node.contains(element) && !element.contains(node)
+      (node !== element && node.matches?.(pageSelector)
+        && !node.contains(element) && !element.contains(node))
+      || (combinedReport && unrelatedReportBranch(element, node))
     ) : undefined,
   });
 }
