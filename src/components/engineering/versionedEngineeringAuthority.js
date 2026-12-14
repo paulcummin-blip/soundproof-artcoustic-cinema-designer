@@ -117,12 +117,12 @@ export function fetchDurablePublication(
     try {
       durablePublicationReadCount += 1;
       publishReadDiagnostics();
-      const response = await base44.functions.invoke('readPublishedEngineering', {
+      /*SPTR*/globalThis.__spTim?.("read-start",versionId);/*ENDSPTR*/const response = await base44.functions.invoke('readPublishedEngineering', {
         project_id: projectId,
         version_id: versionId,
         ...(engineeringFingerprint ? { engineering_fingerprint: engineeringFingerprint } : {}),
       });
-      const activeContext = getSharedReadContext();
+      /*SPTR*/globalThis.__spTim?.("read-end",versionId);/*ENDSPTR*/const activeContext = getSharedReadContext();
       if (context.identity !== activeContext.identity || (scoped && context !== activeContext)) {
         throw new Error('The engineering evidence access context changed.');
       }
