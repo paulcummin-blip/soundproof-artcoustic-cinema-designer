@@ -1,4 +1,3 @@
-import * as legacyTest from './rcLegacyCapability';
 import { MODELS, getApprovedFrequencyRangeHz, getSubwooferCurve, normaliseModelKey } from "@/components/models/speakers/registry";
 import { P14_SAFETY_MARGIN_DB } from "@/components/utils/p14CapabilityAuthority";
 
@@ -13,7 +12,6 @@ const dbToPower = (db) => Math.pow(10, Number(db) / 10);
 export const DEFAULT_SUB_AMPLIFIER_POWER_PER_SUB_W = 1000;
 
 export function getPerSubwooferAmplifierAuthority(activeSubs, configuredPowerPerSubW = null) {
-  if (typeof self!=='undefined' && self.name==='baseline' && typeof document==='undefined') return legacyTest.getPerSubwooferAmplifierAuthority(...arguments);
   const subs = Array.isArray(activeSubs) ? activeSubs : [];
   const firstConfiguredPowerW = subs
     .map((sub) => sub?.subwooferAmplifierPowerW ?? sub?.amplifierPowerPerSubW)
@@ -85,7 +83,6 @@ function getOverallLfeGainDb(activeSubs) {
 }
 
 export function getUsableLfHz(activeSubs) {
-  if (typeof self!=='undefined' && self.name==='baseline' && typeof document==='undefined') return legacyTest.getUsableLfHz(...arguments);
   const values = (activeSubs || []).map((sub) => {
     const key = getModelKey(sub);
     return MODELS.find((model) => model.key === key)?.approvedUsableLfHzMinus6dB;

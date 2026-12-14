@@ -1,4 +1,3 @@
-import RcTrial from "@/components/dev/RcTrial";
 // pages/Projects.js — Stable, JS-only version (no external UI deps)
 import React, { useMemo, useRef, useState, useEffect, useSyncExternalStore } from "react";
 import { SegmentBoundary } from "@/components/dev/SegmentBoundary";
@@ -1059,7 +1058,6 @@ export default function ProjectsPage() {
       }}
       data-testid="projects-safe-boot"
     >
-      {import.meta.env.DEV && isMasterAdmin && <RcTrial/>}
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
