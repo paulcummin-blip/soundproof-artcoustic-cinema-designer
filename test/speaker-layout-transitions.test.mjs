@@ -96,3 +96,15 @@ test('with wides selected, nine adds the rear pair and seven removes only the re
   mount();toggle(true,true);layout('9.1.2');check(['LW','RW','SBL','SBR']);
   layout('7.1.2');check(['LW','RW']);layout('5.1.2');check([]);
 });
+test('an explicit height change adds only required overheads while switching beds',()=>{
+  mount(); toggle(true,true);
+  for (const [preset,expected] of [['5.1.4',['TFL','TFR','TRL','TRR']], ['7.1.6',['TFL','TFR','TML','TMR','TRL','TRR']], ['7.1',[]], ['7.1.2',['TML','TMR']]]) {
+    layout(preset);
+    const stored=save().selected_speakers;
+    const heights=stored.filter(s=>s.role.startsWith('T'));
+    expect(roles(heights)).toEqual(expected);
+    expect(heights.every(s=>s.model==='architect-2-1' && s.position.z>2 && s.position.z<dimensions.height)).toBe(true);
+    expect(roles(assessment)).toEqual(roles(stored));
+    expect(roles(stored.filter(s=>['SBL','SBR','LW','RW'].includes(s.role)))).toEqual(preset.startsWith('7')?['LW','RW']:[]);
+  }
+});

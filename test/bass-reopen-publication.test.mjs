@@ -29,4 +29,3 @@ test('a receipt cannot excuse a different design, target, context, incomplete re
     p=>p.durable.publication.provenance.bass_fingerprint='old'];
   for (const mutate of cases) {const p=fixture();mutate(p);assert.equal(read(p),'derived',String(mutate))}
 });
-
