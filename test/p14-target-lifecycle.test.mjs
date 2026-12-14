@@ -372,7 +372,12 @@ test("I: Design change — new base design fingerprint invalidates old cache", (
   const l2Design2 = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_2, 'minimum-L2');
   assert.equal(l2Design2, null, "L2 from design 1 must not be available under design 2");
 
-  // L2 under design 1 is also gone (cache was cleared)
+  // A preview must preserve the last accepted bank until a verified
+  // replacement arrives. Only then should the old identity disappear.
+  assert.ok(getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2'));
+  const replacement = makeAuthoritativeContract({ fingerprint: 'new-layout', targetKey: 'minimum-L2' });
+  assert.ok(setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_2, 'minimum-L2', replacement, { immediate: true }));
+  assert.equal(getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_2, 'minimum-L2'), replacement);
   const l2Design1After = getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP_1, 'minimum-L2');
   assert.equal(l2Design1After, null, "L2 from design 1 must be cleared after design change");
 });

@@ -156,9 +156,10 @@ export class BassBackgroundAnalysisController {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((listener) => listener());
   }
-  stage(name, extra = {}) {
+  stage(name, extra = {}, patch = {}) {
     const atMs = this.now();
     this.emit({
+      ...patch,
       progressStage: name,
       lastHeartbeatAtMs: atMs,
       lastHeartbeatAgeMs: 0,
@@ -471,8 +472,8 @@ export class BassBackgroundAnalysisController {
     if (mismatch) return this.handleIdentityMismatch(active, message, mismatch);
     if (message.type === "progress") {
       const progress = message.progress && typeof message.progress === "object" ? message.progress : null;
-      this.emit({ progress, elapsedMs: this.now() - active.startedAtMs, returnedIdentity: message.identity, returnedFingerprint: message.fingerprint });
-      this.stage(typeof progress?.phase === "string" ? progress.phase : "Worker heartbeat", { jobId: active.requestId });
+      this.stage(typeof progress?.phase === "string" ? progress.phase : "Worker heartbeat", { jobId: active.requestId },
+        { progress, elapsedMs: this.now() - active.startedAtMs, returnedIdentity: message.identity, returnedFingerprint: message.fingerprint });
       this.armHeartbeatTimer(active.requestId);
       return true;
     }
@@ -532,10 +533,12 @@ export class BassBackgroundAnalysisController {
     // All validation passed (identity, versions, fingerprint, pool, selectable
     // candidates). Record worker-result-validated only now — not before.
     recordDiagStage(active.diagnosticToken, "worker-result-validated", { workerRequestId: active.requestId, validationValid: true });
-    this.stage("Main thread received result", { jobId: active.requestId });
-    this.stage("Fingerprint validated", { jobId: active.requestId });
+    // These stages run in one message callback. Keep every diagnostic, but
+    // notify subscribers once with the coherent result, after the cache write.
+    const event = stage => ({ stage, atMs: this.now(), jobId: active.requestId });
+    const terminalStages = [event("Main thread received result"), event("Fingerprint validated")];
     this.cache.set(this._versionedCacheKey(active.fingerprint), result);
-    this.stage("Cache written", { jobId: active.requestId });
+    terminalStages.push(event("Cache written"));
     this.terminateWorker();
     this.pending = null;
     this.emit({
@@ -544,7 +547,8 @@ export class BassBackgroundAnalysisController {
       returnedIdentity, returnedFingerprint: message.fingerprint,
       completedAtMs, elapsedMs: result.calculationTimeMs, cacheStatus: "fresh", cacheRejectionReason: this.state.cacheRejectionReason,
       errorMessage: null, previousResultStale: false, progressStage: "Job marked complete",
-      lifecycleTrace: [...this.state.lifecycleTrace, { stage: "Job marked complete", atMs: completedAtMs, jobId: active.requestId }],
+      lastHeartbeatAtMs: this.now(), lastHeartbeatAgeMs: 0, stalled: false,
+      lifecycleTrace: [...this.state.lifecycleTrace, ...terminalStages, event("Job marked complete")],
     });
     recordDiagStage(active.diagnosticToken, "background-result-published", { workerRequestId: active.requestId, resultFingerprint: active.fingerprint });
     return true;

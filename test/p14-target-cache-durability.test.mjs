@@ -428,3 +428,42 @@ test("LIMITED contract durability: completed LIMITED target is persisted immedia
   assert.ok(restored, "LIMITED target must be restored after reopen");
   assert.ok(restored.__p14Limited, "Restored LIMITED target must carry the __p14Limited marker");
 });
+import { pendingForegroundBank } from "@/components/room/bass/p14TargetCache";
+import { queueBassAuthorityWrite, flushBassAuthorityWrite } from "@/components/room/bass/bassAuthorityWriteQueue";
+import { bassCacheKey } from "@/components/room/bass/bassCacheKey";
+import { COMPLETED_BASS_CACHE_VERSION, INSTANCE_AUTHORITY_VERSION } from "@/lib/bassAuthorityVersion";
+function seed() {
+  const result = makeAuthoritativeContract({ fingerprint: 'fp' });
+  result.fingerprints = { baseDesign: BASE_DESIGN_FP };
+  assert.ok(setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3', result, {deferPersistence:true}));
+  return { project_id: PROJECT_ID, version_id: VERSION_ID, status: 'complete', current_fingerprint: 'fp',
+    metric_schema_version: RP22_BASS_METRIC_SCHEMA_VERSION, completed_cache_version: COMPLETED_BASS_CACHE_VERSION,
+    instance_authority_version: INSTANCE_AUTHORITY_VERSION, completed_by_fingerprint: { fp:result } };
+}
+test('one verified authority write carries its matching seed and survives a cold hydrate', async () => {
+  const payload = seed();
+  const queued = queueBassAuthorityWrite(bassCacheKey(PROJECT_ID, VERSION_ID), 'seed', null, payload);
+  await flushBassAuthorityWrite(PROJECT_ID, VERSION_ID);
+  assert.equal(await queued, true);
+  assert.equal(isTargetCacheDirty(PROJECT_ID, VERSION_ID), false);
+  const row = globalThis.__P14_CACHE_MOCK_DB__.get(PROJECT_ID);
+  assert.equal(row.current_fingerprint, 'fp');
+  assert.equal(row.target_cache.targets['minimum-L3'].job.resultFingerprint, 'fp');
+  _resetTargetCacheForTest();
+  await hydrateTargetCache(PROJECT_ID, VERSION_ID);
+  assert.ok(getTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L3'));
+});
+test('a stale, different-version or incomplete authority cannot consume the bank or acknowledge new entries', () => {
+  const payload = seed();
+  const select = patch => pendingForegroundBank(PROJECT_ID, VERSION_ID, {...payload,...patch});
+  assert.equal(select({ current_fingerprint:'stale' }), null);
+  assert.equal(select({ status:'stale' }), null);
+  assert.equal(pendingForegroundBank(PROJECT_ID,'other',payload), null);
+  const first = select({});
+  assert.ok(first);
+  const next = makeAuthoritativeContract({ fingerprint:'fp2', targetKey:'minimum-L2' });
+  setTargetCacheEntry(PROJECT_ID, VERSION_ID, BASE_DESIGN_FP, 'minimum-L2', next, {deferPersistence:true});
+  first.acknowledge();
+  assert.ok(isTargetCacheDirty(PROJECT_ID, VERSION_ID));
+  assert.equal(select({}),null);
+});

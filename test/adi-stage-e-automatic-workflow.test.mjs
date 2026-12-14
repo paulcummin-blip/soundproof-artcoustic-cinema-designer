@@ -295,3 +295,26 @@ test("the owner publishes the stall signal and the store defaults it off", () =>
   assert.match(read("src/components/room/bass/BassBackgroundAnalysisOwner.jsx"), /canCalculate, assessmentStalled, calculationInProgress/);
   assert.match(read("src/components/room/bass/bassResultsStore.js"), /assessmentStalled: false/);
 });
+import { completeAppliedAutomaticRun } from "@/components/room/bass/optimiseWorkflow/automaticElectronicOptimisation";
+test("only the exact verified automatic result covers the post-apply key", () => {
+  resetAutomaticElectronicSession();
+  const before = buildAutomaticElectronicKey("old", "L2");
+  const after = buildAutomaticElectronicKey("new", "L2");
+  const evidence = { receipt: { status: "verified", resultFingerprint: "fp", runId: "run" },
+    currentFingerprint: "fp", resultFingerprint: "fp", currentTarget: "L2", runId: "run" };
+  const cover = changes => completeAppliedAutomaticRun("p", "v", "old", "new", "L2", { ...evidence, ...changes });
+  cover({});
+  assert.equal(getAutomaticElectronicRunRecord("p", "v", after), null);
+  assert.ok(claimAutomaticElectronicRun("p", "v", before));
+  for (const change of [{ runId: "other" }, { currentTarget: "L3" }, { resultFingerprint: "stale" },
+    { currentFingerprint: "stale" }, { receipt: { ...evidence.receipt, status: "verifying" } }]) {
+    cover(change);
+    assert.equal(getAutomaticElectronicRunRecord("p", "v", after), null);
+  }
+  cover({});
+  completeAutomaticElectronicRun("p", "v", before);
+  assert.equal(claimAutomaticElectronicRun("p", "v", after), false);
+  assert.ok(claimAutomaticElectronicRun("p", "v", buildAutomaticElectronicKey("new", "L3")));
+  assert.ok(claimAutomaticElectronicRun("p", "other", after));
+  resetAutomaticElectronicSession();
+});
