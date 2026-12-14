@@ -115,7 +115,7 @@ async function flushQueuedBassAuthorityWrite(key) {
       if (!project) throw verificationError("The owning project could not be verified.");
 /*SPTR*/globalThis.__spTim?.("writeLock",generation);/*ENDSPTR*/      const receipt = await withBassCacheWriteLock(key, async () => {
         const bank = pendingForegroundBank(projectId, versionId, payload);
-        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
+/*SPTR*/globalThis.__spTim?.("jointWrite",!!bank);/*ENDSPTR*/        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
           bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id });
         bank?.acknowledge();
         return verified;

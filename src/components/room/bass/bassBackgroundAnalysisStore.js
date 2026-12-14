@@ -536,7 +536,7 @@ export class BassBackgroundAnalysisController {
     // These stages run in one message callback. Keep every diagnostic, but
     // notify subscribers once with the coherent result, after the cache write.
     const event = stage => ({ stage, atMs: this.now(), jobId: active.requestId });
-    const terminalStages = [event("Main thread received result"), event("Fingerprint validated")];
+/*SPTR*/globalThis.__spTim?.("validated");/*ENDSPTR*/    const terminalStages = [event("Main thread received result"), event("Fingerprint validated")];
     this.cache.set(this._versionedCacheKey(active.fingerprint), result);
     terminalStages.push(event("Cache written"));
     this.terminateWorker();
@@ -550,7 +550,7 @@ export class BassBackgroundAnalysisController {
       lastHeartbeatAtMs: this.now(), lastHeartbeatAgeMs: 0, stalled: false,
       lifecycleTrace: [...this.state.lifecycleTrace, ...terminalStages, event("Job marked complete")],
     });
-    recordDiagStage(active.diagnosticToken, "background-result-published", { workerRequestId: active.requestId, resultFingerprint: active.fingerprint });
+/*SPTR*/globalThis.__spTim?.("notifyEnd");/*ENDSPTR*/    recordDiagStage(active.diagnosticToken, "background-result-published", { workerRequestId: active.requestId, resultFingerprint: active.fingerprint });
     return true;
   }
 

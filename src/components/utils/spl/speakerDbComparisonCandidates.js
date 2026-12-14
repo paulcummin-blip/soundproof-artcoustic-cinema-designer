@@ -262,9 +262,12 @@ export function buildCandidate({
 export function sortComparisonCandidates(candidates) {
   // Locale-pinned so the order is identical on every machine and every load.
   const compare = (a, b) => String(a || "").localeCompare(String(b || ""), "en", { sensitivity: "base" });
+  // Models use natural alphanumeric order (SCL-2, SCL-2XL, SCL-9XL, SCL-10), so
+  // digit runs compare by value rather than character by character.
+  const compareModel = (a, b) => String(a || "").localeCompare(String(b || ""), "en", { sensitivity: "base", numeric: true });
   return [...candidates].sort((a, b) =>
     compare(a.manufacturer, b.manufacturer)
-    || compare(a.model, b.model)
+    || compareModel(a.model, b.model)
     || compare(a.id, b.id));
 }
 

@@ -591,7 +591,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
       });
       if (JSON.stringify(cacheByProject.get(key)) !== signature) return;
       persistedSignatures.set(key, signature);
-      invalidateProjectAnalysisCacheRead(projectId, versionId);
+/*SPTR*/globalThis.__spTim?.("bankDone",Object.keys(snapshot.targets).length);/*ENDSPTR*/      invalidateProjectAnalysisCacheRead(projectId, versionId);
       // Write succeeded — clear any previous failure record for this project.
       persistenceFailures.delete(key);
     } catch (e) {
@@ -600,7 +600,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
       // result remains in memory and available for immediate use — it is NOT
       // falsely treated as durably saved.
       dirtyProjects.add(key);
-      persistenceFailures.set(key, {
+/*SPTR*/globalThis.__spTim?.("bankFail",Object.keys(snapshot.targets).length);/*ENDSPTR*/      persistenceFailures.set(key, {
         error: e?.message || String(e),
         outcome: e?.persistenceOutcome || OUTCOME.OUTCOME_UNVERIFIED,
         timestamp: Date.now(),
