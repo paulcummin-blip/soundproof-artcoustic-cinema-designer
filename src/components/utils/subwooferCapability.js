@@ -22,7 +22,8 @@ export function getPerSubwooferAmplifierAuthority(activeSubs, configuredPowerPer
       ? Number(firstConfiguredPowerW)
       : DEFAULT_SUB_AMPLIFIER_POWER_PER_SUB_W;
   const sourceAuthorities = subs.map((sub, index) => {
-    const model = MODELS.find((candidate) => candidate.key === getModelKey(sub));
+    const modelKey = getModelKey(sub);
+    const model = MODELS.find((candidate) => candidate.key === modelKey);
     const productPowerHandlingW = Number(model?.max_power);
     const amplifierPowerW = isPositivePower(sub?.subwooferAmplifierPowerW ?? sub?.amplifierPowerPerSubW)
       ? Number(sub?.subwooferAmplifierPowerW ?? sub?.amplifierPowerPerSubW)
@@ -32,7 +33,7 @@ export function getPerSubwooferAmplifierAuthority(activeSubs, configuredPowerPer
       : 1;
     return {
       index,
-      modelKey: getModelKey(sub),
+      modelKey,
       amplifierPowerW,
       productPowerHandlingW: Number.isFinite(productPowerHandlingW) ? productPowerHandlingW : null,
       powerRatio,
@@ -82,7 +83,10 @@ function getOverallLfeGainDb(activeSubs) {
 }
 
 export function getUsableLfHz(activeSubs) {
-  const values = (activeSubs || []).map((sub) => MODELS.find((model) => model.key === getModelKey(sub))?.approvedUsableLfHzMinus6dB)
+  const values = (activeSubs || []).map((sub) => {
+    const key = getModelKey(sub);
+    return MODELS.find((model) => model.key === key)?.approvedUsableLfHzMinus6dB;
+  })
     .filter(isFiniteNumber);
   return values.length ? Math.max(...values) : null;
 }
