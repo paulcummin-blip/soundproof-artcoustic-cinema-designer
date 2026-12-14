@@ -365,6 +365,13 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     roomDims, seatingPositions, rspPosition, sources, physics, qStrategyOverride: qStrategy, integration,
     capturePerSourcePerSeat: integration.enabled,
   }), [roomDims, seatingPositions, rspPosition, sources, physics, qStrategy, integration]);
+  // A completed worker holds the exact source paths for the next cabinet
+  // selection in this design. Never queue behind an unfinished calculation.
+  const idleSimulationWorker = useRef(null);
+  useEffect(() => () => {
+    idleSimulationWorker.current?.terminate();
+    idleSimulationWorker.current = null;
+  }, []);
   const simulationGenerationRef = useRef(0);
   const [simulationState, setSimulationState] = useState({
     request: null,
@@ -454,7 +461,10 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       };
     }
 
-    const worker = new Worker(
+    const retained = idleSimulationWorker.current;
+    idleSimulationWorker.current = null;
+    let completed = false;
+    const worker = retained || new Worker(
       new URL("./authoritativeBassResponse.worker.js", import.meta.url),
       { type: "module" },
     );
@@ -463,7 +473,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     const workerId = ++__authWorkerIdCounter;
     const isDev = typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV === true;
     if (isDev) {
-      console.log(`%c[AuthWorker] Worker #${workerId} CREATED`, __WORKER_TAG);
+      console.log(`%c[AuthWorker] Job #${workerId} ${retained ? "REUSED WORKER" : "CREATED WORKER"}`, __WORKER_TAG);
       console.log(`  timestamp: ${new Date().toISOString()}`);
       console.log(`  analysisRequestId: ${analysisRequestId}`);
       console.log(`  analysisRequestFingerprint: ${analysisRequestFingerprint}`);
@@ -486,7 +496,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
 
     worker.onmessage = (event) => {
       const message = event.data || {};
-      if (message.generation !== generation) return;
+      if (cancelled || message.generation !== generation) return;
       if (message.type === "complete") {
         // Store the room-physics result in the geometry-keyed cache so that
         // a subsequent P14-only change reuses it without re-running the
@@ -494,11 +504,14 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
         if (geometryFingerprint && message.result) {
           setCachedRoomPhysics(geometryFingerprint, integration.enabled ? { ...message.result, integrationSignature } : message.result);
         }
+        completed = true;
+        worker.onmessage = worker.onerror = null;
+        idleSimulationWorker.current = worker;
         finish({ status: "complete", result: message.result, error: null });
       } else {
         finish({ status: "error", result: null, error: message.error || "Authoritative bass simulation failed" });
+        worker.terminate();
       }
-      worker.terminate();
     };
     worker.onerror = (event) => {
       finish({ status: "error", result: null, error: event?.message || "Authoritative bass worker failed" });
@@ -508,7 +521,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
 
     return () => {
       cancelled = true;
-      worker.terminate();
+      if (!completed) worker.terminate();
 
       // ── INSTRUMENTATION: Worker TERMINATED with reason ─────────────────
       if (isDev) {
@@ -541,7 +554,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
           reason = "dependency changed";
         }
 
-        console.log(`%c[AuthWorker] Worker #${workerId} TERMINATED`, __WORKER_TERM_TAG);
+        console.log(`%c[AuthWorker] Job #${workerId} ${completed ? "COMPLETE" : "TERMINATED"}`, __WORKER_TERM_TAG);
         console.log(`  Reason: ${reason}`);
         if (changedDeps.length > 0) {
           console.log(`  Changed dependencies:`);
