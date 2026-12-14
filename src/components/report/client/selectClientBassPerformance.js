@@ -7,6 +7,7 @@
  * raw bass contract, and P19 is never built from per-seat rows: P19 is RSP-only.
  */
 
+import { formatP19Display } from '@/components/utils/rp22/resolveRp22DesignValue';
 import { statedFrequencyHz } from "@/components/utils/rp22/statedFrequencyAuthority";
 
 function finite(value) {
@@ -50,10 +51,11 @@ export function selectClientBassPerformance(engineeringSummary, seatingPositions
   // has no per-seat result, so no per-seat P19 row is carried here — a legacy
   // per-seat P19 row in older data is never read, required or presented.
   const p19Room = roomResults[19] || null;
+  const p19Text = formatP19Display(p19Room?.rawValue ?? p19Room?.value, p19Room?.formatted ?? p19Room?.valueText);
   const p19 = p19Room ? {
     achievedLevel: p19Room?.level ?? summaries.project?.p19?.level ?? null,
     achievedVariationDb: finite(p19Room?.value ?? p19Room?.rawValue),
-    displayedValue: p19Room?.formatted ?? p19Room?.valueText ?? null,
+    displayedValue: p19Text,
     targetBasis: null,
     scope: "rsp",
     publicationVerified: p19Room.isAuthoritative === true,
@@ -61,7 +63,7 @@ export function selectClientBassPerformance(engineeringSummary, seatingPositions
     rspResult: {
       level: p19Room.level ?? null,
       deviationDb: finite(p19Room.value ?? p19Room.rawValue),
-      displayedValue: p19Room.formatted ?? p19Room.valueText ?? null,
+      displayedValue: p19Text,
       // Stated only when the saved evidence carries a real frequency — a legacy
       // 0 is absent, and the page then states no frequency at all.
       worstFrequencyHz: statedFrequencyHz(p19Room.worstFrequencyHz),

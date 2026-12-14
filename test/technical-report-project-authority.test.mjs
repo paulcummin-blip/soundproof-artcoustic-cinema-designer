@@ -109,7 +109,7 @@ function testAutoPrintRequiresExplicitProjectId() {
     },
     {
       name: 'reportProjectError renders error screen',
-      pass: src.includes('if (reportProjectError)') && src.includes('Project could not be resolved'),
+      pass: src.includes('if (!embed && reportProjectError)') && src.includes('{reportProjectError}') && src.includes('Project could not be resolved'),
     },
   ];
 

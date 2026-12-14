@@ -74,6 +74,18 @@ export function formatP19P20DeviationText(value) {
   return designValue === null ? null : `±${designValue} dB`;
 }
 
+// A zero whole-dB bucket cannot establish perfectly flat bass. Keep the
+// engineering grade, raw result and P20 presentation unchanged. This also
+// handles frozen publications whose display field already contains ±0 dB.
+export function formatP19Display(value, savedText = null) {
+  const stated = value != null && typeof value !== 'boolean' && String(value).trim() !== '' && Number.isFinite(Number(value));
+  if (stated && Math.abs(Number(value)) < 1) return '<1 dB';
+  if (savedText != null && savedText !== '') {
+    return typeof savedText === 'string' ? savedText.replace(/±\s*0(?:\.0+)?\s*dB/g, '<1 dB') : savedText;
+  }
+  return stated ? formatP19P20DeviationText(value) : null;
+}
+
 /**
  * P19/P20 change (improvement / worsening) as a whole number, keeping its sign.
  * Magnitude is rounded down so an improvement is never overstated.

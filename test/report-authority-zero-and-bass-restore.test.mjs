@@ -71,7 +71,7 @@ test("published summary and report gates restore bass without opening the Bass U
   assert.match(authorityHook, /completedBassAuthority\?\.hydrationSettled !== true/);
   assert.match(authorityHook, /bassRestoreFailed/);
   assert.match(technicalReport, /const bassReportPending = !projectIdMatch \|\| completedBassAuthority\?\.hydrationSettled !== true/);
-  assert.match(technicalReport, /\|\| bassReportPending;/);
+  assert.match(technicalReport, /\|\| bassReportPending \|\| !savedReport\.resolved;/);
   assert.match(compliancePrint, /engineeringAuthority\.loading/);
   assert.match(compliancePrint, /engineeringAuthority\.bassRestoreFailed/);
   assert.match(compliancePrint, /engineeringAuthority\.reportComplete/);

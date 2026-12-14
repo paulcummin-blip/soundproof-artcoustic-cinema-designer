@@ -1,4 +1,4 @@
-import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
+import { formatP19Display } from "@/components/utils/rp22/resolveRp22DesignValue";
 import { getScopedSeatIds } from "@/components/utils/seatScopeAuthority";
 import { summariseAuthoritativeP19Seats } from "@/components/room/bass/p19SeatAuthority";
 
@@ -20,8 +20,7 @@ export function p19LevelText(level) {
 
 export function formatAuthoritativeP19Result(result) {
   if (!finite(result?.variationDbRaw)) return "—";
-  const designVal = resolveRp22DesignValue(19, Math.abs(Number(result.variationDbRaw)));
-  return `±${designVal} dB`;
+  return formatP19Display(result.variationDbRaw);
 }
 
 /**
@@ -53,10 +52,9 @@ export function p19LowestSeat(rows = []) {
  */
 export function p19RspResult(parameter) {
   if (!parameter || parameter.status !== "complete" || parameter.level == null || !finite(parameter.value)) return null;
-  const designVal = resolveRp22DesignValue(19, Math.abs(Number(parameter.value)));
   return {
     level: Number(parameter.level) > 0 ? `L${parameter.level}` : "FAIL",
     value: Number(parameter.value),
-    displayValue: `±${designVal} dB`,
+    displayValue: formatP19Display(parameter.value),
   };
 }

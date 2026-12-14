@@ -7,7 +7,7 @@
  * raw deviation.
  */
 
-import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
+import { formatP19Display } from "@/components/utils/rp22/resolveRp22DesignValue";
 import { resolveSeatPriority, PRIMARY, SECONDARY } from "@/components/utils/seatPriorityAuthority";
 import { canonicalBassLevel, lowestBassLevel } from "@/components/utils/rp22/bassGradingAuthority";
 
@@ -23,7 +23,7 @@ const finite = (value) => value !== null && value !== "" && Number.isFinite(Numb
 
 function formatValue(rawValue) {
   if (!finite(rawValue)) return "NOT CALCULATED";
-  return `±${resolveRp22DesignValue(19, Math.abs(Number(rawValue)))} dB`;
+  return formatP19Display(rawValue);
 }
 
 function groupSummary(name, seats) {

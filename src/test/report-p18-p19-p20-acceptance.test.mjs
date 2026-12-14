@@ -194,7 +194,7 @@ test('P19 RSP ONLY — the Visual Report states the published RSP result and no 
   assert.equal(performance.p19.achievedLevel, 'L4', 'the published RSP level');
   assert.ok(performance.p19.rspResult, 'the single published RSP result is carried');
   assert.equal(performance.p19.rspResult.level, 'L4', 'the published RSP grade');
-  assert.equal(performance.p19.rspResult.displayedValue, '±0 dB', 'the published RSP deviation');
+  assert.equal(performance.p19.rspResult.displayedValue, '<1 dB', 'the published RSP deviation');
 
   // The shared parameter authority scopes P19 to the RSP too.
   assert.equal(readReportParameter(BASELINE, 19).scope, 'rsp', 'readReportParameter scopes P19 to the RSP');
@@ -239,7 +239,7 @@ test('P19 PAGE NOT BLANK WITH RSP EVIDENCE — the Visual Report renders its pag
   assert.ok(markup.length > 0, 'the page renders');
   assert.ok(markup.includes('P19 Bass Response at RSP'), 'the page heading is present');
   assert.ok(markup.includes('>L4<'), 'the published RSP grade is stated');
-  assert.ok(markup.includes('±0 dB from the target response at the reference seating position.'),
+  assert.ok(markup.includes('&lt;1 dB from the target response at the reference seating position.'),
     'the published deviation is stated');
   assert.ok(markup.includes('Reference Seating Position only'), 'the RSP-only scope is stated');
   assert.ok(markup.includes('RSP post-EQ response'), 'the evidence graph is drawn on the page');

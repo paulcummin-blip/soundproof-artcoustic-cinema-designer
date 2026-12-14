@@ -3,6 +3,7 @@
  * Returns {level: string, ok: boolean}
  */
 
+import { formatP19Display } from "./resolveRp22DesignValue";
 import {
   floorBassDeviation,
   gradeP19,
@@ -100,8 +101,7 @@ export const floorP19Deviation = floorBassDeviation;
 export const floorP20Deviation = floorBassDeviation;
 
 export function formatP19Deviation(dB) {
-  const direct = directBassDeviation(dB);
-  return direct == null ? '—' : `±${formatDirectBassDeviation(direct)} dB`;
+  return formatP19Display(dB) ?? "—";
 }
 
 export function levelP19_lfResponse(dB) {

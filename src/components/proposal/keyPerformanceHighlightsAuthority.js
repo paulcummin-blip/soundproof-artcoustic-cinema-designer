@@ -25,7 +25,7 @@ import { DISPLAY_UNIT, formatResultText } from './displayValueFormat';
 import { excludeClientFacingRows } from './designIndexRowAuthority';
 // The canonical P19/P20 deviation display value: the one authority that floors
 // a lower-is-better bass deviation for user-facing copy.
-import { formatP19P20DeviationText } from '@/components/utils/rp22/resolveRp22DesignValue';
+import { formatP19P20DeviationText, formatP19Display } from '@/components/utils/rp22/resolveRp22DesignValue';
 // The bass-extension register is the writing authority's own (see the mirror's
 // header): the depth a result reached is told in the approved words for its level.
 import { bassExtensionSentence } from '@/shared/bassExtensionLanguage';
@@ -231,7 +231,7 @@ function clientDeviationText(parameter, text) {
   // next to the floored figure's own unit, which is what printed "±9 dB dB".
   const deviation = String(text ?? '').match(/±\s*\d+(?:\.\d+)?\s*dB/);
   if (!deviation) return text;
-  const floored = formatP19P20DeviationText(deviation[0].replace(/[^\d.]/g, ''));
+  const floored = (id === 19 ? formatP19Display : formatP19P20DeviationText)(deviation[0].replace(/[^\d.]/g, ''));
   return floored ? String(text).replace(deviation[0], floored) : text;
 }
 

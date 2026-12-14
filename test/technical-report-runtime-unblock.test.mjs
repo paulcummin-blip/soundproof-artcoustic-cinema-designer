@@ -88,7 +88,7 @@ test('report render/print gate waits for identity and hydration, not an absent c
  for (const authorityStatus of ['UNCALCULATED','UPDATING','STALE','ERROR','AUTHORITATIVE']) {
    assert.equal(pending(true,{hydrationSettled:true,authorityStatus}), false, authorityStatus);
  }
- assert.match(reportSource, /const showLoadingReport = [^;]*\|\| bassReportPending;/);
+ assert.match(reportSource, /const showLoadingReport = [^;]*\|\| bassReportPending \|\| !savedReport\.resolved;/);
 });
 
 test('actual report import mounts all three capture effects with the report argument interface', async () => {

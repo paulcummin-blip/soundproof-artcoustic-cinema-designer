@@ -5,7 +5,7 @@
 // This module has NO imports back into either presentation module.
 // Behaviour is identical to the original function — pure extraction.
 
-import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
+import { resolveRp22DesignValue, formatP19Display } from "@/components/utils/rp22/resolveRp22DesignValue";
 import { formatSplDisplay, roundDbValue } from "@/components/utils/splDisplayFormatter";
 
 const isFiniteNumber = (value) => value !== null
@@ -25,8 +25,9 @@ export function formatBassParameterValue(key, value) {
   const number = normalizeIntegerNoise(value);
   if (key === "p14") return formatSplDisplay(number);
   if (key === "p18") return `${Math.floor(number)} Hz`;
-  if (key === "p19" || key === "p20") {
-    const pid = key === "p19" ? 19 : 20;
+  if (key === "p19") return formatP19Display(value);
+  if (key === "p20") {
+    const pid = 20;
     const designVal = resolveRp22DesignValue(pid, Math.abs(number));
     return `±${designVal} dB`;
   }

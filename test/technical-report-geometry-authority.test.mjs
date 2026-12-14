@@ -20,7 +20,7 @@ await build({
     "export {resolveEffectiveViewableDimsM, applyManualOverrideToScreen} from './src/components/models/screen/resolveEffectiveScreen.js';",
     "export {hydrateProjectIntoAppState} from './src/components/utils/hydrateProjectIntoAppState.jsx';",
   ].join('\n'),resolveDir:root,loader:'jsx'},
-  bundle:true,platform:'node',format:'cjs',outfile:out,alias:{'@':root+'/src'},logLevel:'error',
+  define:{'import.meta.env.DEV':'false','import.meta.env.PROD':'true','import.meta.env.MODE':'"production"'},bundle:true,platform:'node',format:'cjs',outfile:out,alias:{'@':root+'/src'},logLevel:'error',
   plugins:[{name:'acoustic-builder-prop-probe',setup(b){
     b.onResolve({filter:/\/room\/RoomVisualisation$/},()=>({path:'builder',namespace:'probe'}));
     b.onLoad({filter:/.*/,namespace:'probe'},()=>({

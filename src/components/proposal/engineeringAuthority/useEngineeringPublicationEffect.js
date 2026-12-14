@@ -97,9 +97,10 @@ function buildReportSnapshot(projectId, versionId, designState) {
   if (!projectId || !versionId) return null;
   const snapshot = readDesignReviewHandoff(projectId, versionId, { preferStored: false });
   if (!snapshot || !designState?.roomDims || !designState?.screen) return null;
+  const frozen = buildFrozenReportProject(designState, { projectId, versionId });
   return {
-    report_project: buildFrozenReportProject(designState, { projectId, versionId }).reportProject,
-    capture_missing: buildFrozenReportProject(designState, { projectId, versionId }).missing,
+    report_project: frozen.reportProject,
+    capture_missing: frozen.missing,
     analysisResult: snapshot.analysisResult || null,
     priceData: snapshot.priceData || null,
     seatingPositions: designState.seatingPositions || null,
