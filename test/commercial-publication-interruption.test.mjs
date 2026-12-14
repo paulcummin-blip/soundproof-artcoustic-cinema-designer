@@ -47,7 +47,7 @@ function setup() {
   body.engineering_summary.seatPriorityFingerprint='seats';
   const key=body.engineering_fingerprint;
   const db={
-    version:{id:'version',project_id:'project',version_name:'Original Design',account_id:'owner',updated_date:'v0',published_fingerprint:'prior'},
+    version:{id:'version',project_id:'project',version_name:'Original Design',account_id:'owner',updated_date:'v0',design_state:{seating_positions:copy(body.report_snapshot.seatingPositions),subwooferInstances:copy(body.report_snapshot.report_project.subwooferInstances)},published_fingerprint:'prior'},
     cache:{id:'cache',project_id:'project',version_id:'version',account_id:'owner',updated_date:'c0',current_fingerprint:'bass:fixture',
       engineering_publications:{prior:{engineering_fingerprint:'prior',published_at:'2026-01-01'}},completed_by_fingerprint:{}},
     writes:[],reads:[],fault:null
@@ -106,6 +106,7 @@ for (const fault of ['cache-after','version-after']) test('verify a lost reply e
   const {status,data}=await run();
   assert.equal(status,200);assert.equal(data.acknowledgement.durably_published,true);
   assert.deepEqual(db.writes,['cache','version']);assert.deepEqual(db.reads,['cache','version']);
+  assert.equal(data.recovered_writes.length,1);
   assert.equal(db.version.published_fingerprint,key);
 });
 for(const fault of ['lost-key','wrong-summary','wrong-snapshot','bass-race','cache-read','cache-race-before']) test('refuse unverified selection: '+fault,async()=>{

@@ -1,4 +1,4 @@
-import { retainForSelection, selectOwnedPublication } from '../../shared/ownedPublicationSelection.js';
+import { retainForSelection, selectVerifiedPublication } from '../../shared/ownedPublicationSelection.js';
 import { PUBLICATION_CONTRACT_VERSION, buildAtomicParameterIndex, auditPublicationContract } from '../../shared/engineeringPublicationContract.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -9,7 +9,6 @@ import {
   createCacheRecord,
   findPublication,
   upsertPublication,
-  retainPublications,
   PUBLICATION_RETENTION_RECENT,
   cleanPublicationForResponse,
   cleanCacheRecordForResponse,
@@ -139,6 +138,9 @@ export default async function(req) {
       }
     }
 
+    if (body.expected_version_revision && body.expected_version_revision !== version.updated_date) {
+      return Response.json({error:'STALE_REVISION',stage:'request_revision'}, {status:409});
+    }
     // An owner publishing into a controlled-save version must not write while
     // the other participant holds live editing control.
     if (!sharedAccess && version?.controlled_save === true && (await readSharePilotEnabled(service.entities))) {
@@ -278,8 +280,6 @@ export default async function(req) {
       publication = existing;
     }
 
-    const selectAfterEvidence = !sharedAccess && version.controlled_save !== true &&
-      version.published_fingerprint !== fingerprint;
     let stagedPatch = {};
     const versionPatch = {
       published_fingerprint: fingerprint,
@@ -289,28 +289,6 @@ export default async function(req) {
       published_algorithm_version: publication.algorithm_version,
       publication_reason: publication.publication_reason,
     };
-    let updatedVersion;
-    if (sharedAccess) {
-      // Fenced to the saved revision and controlled-save boundary. A pointer that
-      // already names this fingerprint (an interrupted publication being resumed)
-      // is left as it is.
-      if (version.published_fingerprint !== fingerprint) {
-        const res = await service.entities.ProjectVersion.updateMany(
-          { id: version.id, project_id: projectId, account_id: projectAccountId, updated_date: version.updated_date, controlled_save: true },
-          { $set: versionPatch },
-        );
-        if (res?.updated !== 1) {
-          return Response.json({
-            error: 'STALE_REVISION',
-            acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
-          }, { status: 409 });
-        }
-      }
-      updatedVersion = await service.entities.ProjectVersion.get(version.id);
-    } else if (!selectAfterEvidence) {
-      updatedVersion = await service.entities.ProjectVersion.update(version.id, versionPatch);
-    }
-
     created = !existing;
 
     // ── BOUNDED RETENTION ──────────────────────────────────────────────
@@ -331,9 +309,7 @@ export default async function(req) {
       // publishes heals on the next publish instead of staying too large to write.
       // A compatibility write replaces ONLY the existing entry's provenance and
       // report_snapshot (same fingerprint key); every immutable field is kept.
-      const { publications: retained, pruned } = selectAfterEvidence
-        ? retainForSelection(cacheRecord.engineering_publications, fingerprint, version.published_fingerprint)
-        : retainPublications(cacheRecord, fingerprint);
+      const { publications: retained, pruned } = retainForSelection(cacheRecord.engineering_publications, fingerprint, version.published_fingerprint);
       const completed = retainCompletedResults(cacheRecord, {
         keepFingerprint: cacheRecord.current_fingerprint,
         protectedFingerprints: protectedBassFingerprints,
@@ -352,9 +328,7 @@ export default async function(req) {
       retentionPruned = pruned;
     } else {
       const { publications } = upsertPublication(cacheRecord, fingerprint, publication);
-      const { publications: retained, pruned } = selectAfterEvidence
-        ? retainForSelection(publications, fingerprint, version.published_fingerprint)
-        : retainPublications({ engineering_publications: publications }, fingerprint);
+      const { publications: retained, pruned } = retainForSelection(publications, fingerprint, version.published_fingerprint);
       const updatePayload = {
         engineering_publications: retained,
       };
@@ -377,16 +351,14 @@ export default async function(req) {
       stagedPatch = updatePayload;
       retentionPruned = pruned;
     }
-    if (selectAfterEvidence) {
-      const selected = await selectOwnedPublication({
-        entities:service.entities, project, version, cache:cacheRecord, patch:stagedPatch,
-        publication, versionPatch,
-      });
-      updatedVersion = selected.storedVersion;
-      cacheRecord = selected.storedCache;
-    } else if (Object.keys(stagedPatch).length) {
-      cacheRecord = await service.entities.ProjectAnalysisCache.update(cacheRecord.id, stagedPatch);
-    }
+    // All callers share this ordering, including a same-key repair. Shared
+    // operations were fenced above and settle only after both reads below.
+    const selected = await selectVerifiedPublication({
+      entities:service.entities, project, version, cache:cacheRecord, patch:stagedPatch,
+      publication, versionPatch,
+    });
+    let updatedVersion = selected.storedVersion;
+    cacheRecord = selected.storedCache;
     if (retentionPruned.length) {
       console.warn(
         `[publishEngineering] pruned ${retentionPruned.length} superseded publication(s) to keep the stored publication map bounded.`,
@@ -479,12 +451,14 @@ export default async function(req) {
         saveId: admission.saveId,
       });
       editingSettled = settled.status === 'settled';
+      if (!editingSettled) return Response.json({error:'RECOVERY_REQUIRED', stage:'editing_settlement'}, {status:409});
     }
 
     return Response.json({
       publication: cleanPublicationForResponse(publication),
       created,
       compatibility_write: compatibilityWrite,
+      recovered_writes: selected.recoveries,
       editing_settled: editingSettled,
       version: {
         id: updatedVersion.id,
@@ -523,7 +497,8 @@ export default async function(req) {
   } catch (error) {
     // Never log client payloads, tokens or engineering data.
     const stage = error?.publicationStage || 'publication';
-    console.error('[publishEngineering] failed', { stage, status:Number(error?.cause?.status ?? error?.status) || null });
+    const upstream = Number(error?.cause?.response?.status ?? error?.cause?.status ?? error?.response?.status ?? error?.status) || null;
+    console.error('[publishEngineering] failed', { stage, status:upstream });
     if (error?.publicationConflict) {
       return Response.json({
         error: 'PUBLICATION_UNVERIFIED', stage,
@@ -531,7 +506,7 @@ export default async function(req) {
       }, { status:409 });
     }
     return Response.json({
-      error: 'PUBLISH_ENGINEERING_FAILED', stage,
+      error: 'PUBLISH_ENGINEERING_FAILED', stage, upstream_status:upstream,
       message: error?.message || 'Unable to publish engineering result.',
       acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
     }, { status: 500 });
