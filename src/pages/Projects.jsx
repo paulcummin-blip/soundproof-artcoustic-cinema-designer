@@ -156,19 +156,7 @@ function fieldStyle() {
 }
 
 // ---- Component ----
-async function startTrial(mode){
- const btn=document.getElementById("spstart");
- try {
- const base='/dist/sp1401/';
- btn.append(" · Checking");const html=await fetch(base+'start.html').then(r=>r.text());
- const files=['test.js','features.js','assets/index-BBLoMHKN.js','assets/index-BGoxtwFV.css'];
- btn.append(' '+html.length);const types=await Promise.all(files.map(async file=>{const r=await fetch(base+file);btn.append(" "+file.substring(0,5)+r.status);return r.status+':'+r.headers.get('Content-Type')?.split(';')[0]}));
- if(!types.every(s=>s.startsWith('200:')&&!s.includes('html'))||!html.includes('index-BBLoMHKN')){btn.innerText=types.join(' ')+' html '+html.length;return}
- history.replaceState(null,'','/Projects?trial='+mode);
- const doc='<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="'+base+files[3]+'"></head><body><div id="root"></div><script src="'+base+files[0]+'?v='+Date.now()+'"></script><script src="'+base+files[1]+'?v='+Date.now()+'"></script></body></html>';
- document.open();document.write(doc.replace('id="root"></div>','id="root">Loading isolated application</div>'));document.close()
- }catch(e){btn.innerText=e.message}
-}
+function startTrial(mode){ location.assign("/dist/sp1401/start.html?trial="+mode+"&n="+Date.now()) }
 export default function ProjectsPage() {
   const projectActions = useProjectActions();
   const navigate = useNavigate();
