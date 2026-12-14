@@ -1753,9 +1753,19 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     }
   }, [controller, lifecycle.resultFingerprint, lifecycle.activeJobId, optimisationResult]);
   const onCalculate = useCallback(
-    ({ collectDiagnostics = false } = {}) => {
+    ({ collectDiagnostics = false, layoutSelection = false } = {}) => {
       if (!canCalculate || getSaveMode(scopeId) === "blocked") return { action: "blocked" };
       setTargetSweepArmed(true);
+      // A settled layout returning to an exact prepared target still needs
+      // the normal guarded foreground persistence. Avoid a second forced solve.
+      if (layoutSelection && targetCacheHydrated && cachedContract
+          && cachedContract.job?.resultFingerprint === cacheKey
+          && cachedContract.fingerprints?.baseDesign === baseDesignFingerprint
+          && bassContractMatchesRequestedP14(cachedContract, requested)
+          && isAuthoritativeBassContract(cachedContract) && hasGraphPayload(cachedContract)
+          && publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested, { persist: true })) {
+        return { action: "cached", fingerprint: cacheKey };
+      }
       clearPublicationTrace();
       /*SP10*/globalThis.__sp10?.("admit",cacheKey.slice(0,23));/*END10*/setColdReloadRecovered(false);
       const diagnosticToken = collectDiagnostics ? createDiagToken("manual-authoritative") : null;
@@ -1799,7 +1809,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // actually starts (see the effect below), not at button-click time.
       return { action: "queued", requestId: id, fingerprint: cacheKey };
     },
-    [controller, scopeId, canCalculate, cacheKey, calibrationFingerprint, geometryFingerprint]
+    [controller, scopeId, versionId, canCalculate, cacheKey, calibrationFingerprint, geometryFingerprint, targetCacheHydrated, cachedContract, baseDesignFingerprint, requested]
   );
   const onRetry = onCalculate;
   // Cancel handler: visible whenever a real active job exists. Terminates

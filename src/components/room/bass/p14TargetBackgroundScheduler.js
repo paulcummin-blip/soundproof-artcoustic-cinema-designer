@@ -759,13 +759,14 @@ export class P14TargetBackgroundScheduler {
       this.armCompletionProcessTimer();
       return;
     }
-    // Idle gate: after user interaction, background may only resume once
-    // IDLE_QUIET_MS (3s) of genuine inactivity has elapsed. The normal
-    // inter-target delay (BACKGROUND_IDLE_DELAY_MS) is preserved when no
-    // interaction occurred recently.
+    // Use the existing interaction deadline and browser idle time once.
+    // An adjacent choice and a warm serial continuation need no second
+    // sleep. Keep backoff on errors and non-idle-capable browsers.
     const now = Date.now();
     const idleWait = Math.max(0, getIdleResumeDeadline() - now);
-    const wait = Math.max(BACKGROUND_IDLE_DELAY_MS, idleWait);
+    const canYield = typeof window !== "undefined" && typeof window.requestIdleCallback === "function";
+    const wait = canYield && !this.retryCounts.size && !this.failedTargets.size
+      ? idleWait : Math.max(BACKGROUND_IDLE_DELAY_MS, idleWait);
     // A real quiet period separates heavy jobs. Once elapsed, prefer the
     // browser's idle scheduler so speculative work only starts when the main
     // thread has room; the timeout prevents the family from starving forever.

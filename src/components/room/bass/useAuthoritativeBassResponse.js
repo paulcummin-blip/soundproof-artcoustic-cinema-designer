@@ -368,6 +368,21 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
   // A completed worker holds the exact source paths for the next cabinet
   // selection in this design. Never queue behind an unfinished calculation.
   const idleSimulationWorker = useRef(null);
+  const activeSimulationWorker = useRef(null);
+  // Select precedes Apply. Load only the module, never post speculative
+  // geometry. Reuse the single existing slot, including its warm paths.
+  const warmRoomWorker = useCallback(() => {
+    if (activeSimulationWorker.current || idleSimulationWorker.current || typeof Worker === "undefined") return;
+    try {
+      const worker = new Worker(new URL("./authoritativeBassResponse.worker.js", import.meta.url), { type: "module" });
+      idleSimulationWorker.current = worker;
+      worker.onerror = () => {
+        if (idleSimulationWorker.current !== worker) return;
+        idleSimulationWorker.current = null;
+        worker.terminate();
+      };
+    } catch { /* The normal request still owns startup and error handling. */ }
+  }, []);
   useEffect(() => () => {
     idleSimulationWorker.current?.terminate();
     idleSimulationWorker.current = null;
@@ -470,6 +485,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     );
 
     // ── INSTRUMENTATION: Worker CREATED ───────────────────────────────────
+    activeSimulationWorker.current = worker;
     const workerId = ++__authWorkerIdCounter;
     const isDev = typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV === true;
     if (isDev) {
@@ -497,6 +513,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     worker.onmessage = (event) => {
       const message = event.data || {};
       if (cancelled || message.generation !== generation) return;
+      activeSimulationWorker.current = null;
       if (message.type === "complete") {
         // Store the room-physics result in the geometry-keyed cache so that
         // a subsequent P14-only change reuses it without re-running the
@@ -522,6 +539,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     return () => {
       cancelled = true;
       /*SP10*/if(!completed)globalThis.__sp10?.("kill",generation);/*END10*/if (!completed) worker.terminate();
+      if (activeSimulationWorker.current === worker) activeSimulationWorker.current = null;
 
       // ── INSTRUMENTATION: Worker TERMINATED with reason ─────────────────
       if (isDev) {
@@ -712,7 +730,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
 
   return {
     status: responseStatus,
-    simulationReady,
+    simulationReady, warmRoomWorker,
     reason: blockedReason,
     exportable: !analysisBlocked && inputsValid,
     roomDims, seatingPositions, splConfig, rspPosition, sources, subsForSimulation: sources, simulationResults,

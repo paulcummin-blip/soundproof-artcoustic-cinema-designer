@@ -270,7 +270,7 @@ export default function Stage1LayoutCards({
   rearSubsCfg,
   commitInstances,
   stage1Fingerprint,
-  onApplied,
+  onApplied, onLayoutPreview,
   waitingReason,
   stage1CandidateCount,
   stage1Progress,
@@ -529,7 +529,10 @@ export default function Stage1LayoutCards({
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
               isSelected={selectedKey === key}
-              onSelect={setSelectedKey}
+              onSelect={key => {
+                setSelectedKey(key);
+                if (key) onLayoutPreview?.();
+              }}
               isApplied={isApplied(option)}
               onConfirmApply={() => handleConfirmApply(option)}
               canApply={option?.ready === true}

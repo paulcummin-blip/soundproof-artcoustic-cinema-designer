@@ -54,6 +54,46 @@ const BassResponse = React.lazy(() =>
   import("@/components/room/BassResponse").then((m) => ({ default: m.default ?? m.BassResponse }))
 );
 
+// The confirmation ticks observe live props without rendering the graph, plan
+// and layout cards again. The same three stable observations are required.
+function LayoutCalculation({ applySettleRef, applyRecalcPulse, shared, readOnly }) {
+  const [applySettleTick, setApplySettleTick] = useState(0);
+  useEffect(() => {
+    if (readOnly) {
+      applySettleRef.current = null;
+      return;
+    }
+    const settleState = applySettleRef.current;
+    if (!settleState?.pending) return;
+    if (typeof shared?.onCalculate !== "function") return;
+    const liveFp = shared?.fingerprint || null;
+    const gateReady = !!liveFp
+      && !!shared?.canCalculate
+      && !shared?.calculationInProgress;
+    const { state: next, action } = resolveApplyRecalcSettle(settleState, liveFp, gateReady);
+    /*SP10*/globalThis.__sp10?.("layout",action,liveFp?.slice(0,23),gateReady);/*END10*/applySettleRef.current = next;
+    if (action === "fire") {
+      shared.onCalculate({ layoutSelection: true });
+    } else if (action === "observe") {
+      // Force one confirmation render so stability can be observed even when
+      // the fingerprint stops changing (no shared-context dep would re-trigger).
+      setApplySettleTick((t) => t + 1);
+    }
+    // "wait" relies on shared-context dep changes to re-run; "release" is
+    // terminal and never ticks, so the UI never hangs on "Calculating…".
+  }, [
+    readOnly,
+    applyRecalcPulse,
+    applySettleTick,
+    shared?.onCalculate,
+    shared?.canCalculate,
+    shared?.calculationInProgress,
+    shared?.fingerprint,
+  ]);
+
+  return null;
+}
+
 export default function BassDesignAssistant({
   panelOpen = true,
   appState,
@@ -197,7 +237,6 @@ export default function BassDesignAssistant({
   // completes and publishes the achieved P19/P20 for the new design.
   const applySettleRef = useRef(null);
   const [applyRecalcPulse, setApplyRecalcPulse] = useState(0);
-  const [applySettleTick, setApplySettleTick] = useState(0);
 
   // The Subwoofer Selection section's own anchor, and the signal that the
   // designer has moved on from the layout comparison (which may then fold into
@@ -211,39 +250,6 @@ export default function BassDesignAssistant({
     applySettleRef.current = createApplyRecalcSettleState(shared?.fingerprint || null);
     setApplyRecalcPulse((p) => p + 1);
   }, [shared?.fingerprint]);
-  useEffect(() => {
-    if (readOnly) {
-      applySettleRef.current = null;
-      return;
-    }
-    const settleState = applySettleRef.current;
-    if (!settleState?.pending) return;
-    if (typeof shared?.onCalculate !== "function") return;
-    const liveFp = shared?.fingerprint || null;
-    const gateReady = !!liveFp
-      && !!shared?.canCalculate
-      && !shared?.calculationInProgress;
-    const { state: next, action } = resolveApplyRecalcSettle(settleState, liveFp, gateReady);
-    /*SP10*/globalThis.__sp10?.("layout",action,liveFp?.slice(0,23),gateReady);/*END10*/applySettleRef.current = next;
-    if (action === "fire") {
-      shared.onCalculate();
-    } else if (action === "observe") {
-      // Force one confirmation render so stability can be observed even when
-      // the fingerprint stops changing (no shared-context dep would re-trigger).
-      setApplySettleTick((t) => t + 1);
-    }
-    // "wait" relies on shared-context dep changes to re-run; "release" is
-    // terminal and never ticks, so the UI never hangs on "Calculating…".
-  }, [
-    readOnly,
-    applyRecalcPulse,
-    applySettleTick,
-    shared?.onCalculate,
-    shared?.canCalculate,
-    shared?.calculationInProgress,
-    shared?.fingerprint,
-  ]);
-
   // A subwoofer arrangement exists: the design has a layout, so the dependent
   // sections unlock and the live room response becomes available.
   const layoutChosen = hasSubwoofers;
@@ -288,6 +294,7 @@ export default function BassDesignAssistant({
 
   return (
     <div className="rounded-xl border border-[#DCDBD6] bg-white p-4 space-y-3" data-bda-workflow="true">
+      <LayoutCalculation {...{ applySettleRef, applyRecalcPulse, shared, readOnly }} />
       {/* ── Header ── */}
       <div>
         <h3
@@ -356,6 +363,7 @@ export default function BassDesignAssistant({
           stage1CandidateCount={evaluatedRecommendations.stage1CandidateCount}
           stage1Progress={evaluatedRecommendations.stage1Progress}
           stage1Previews={evaluatedRecommendations.stage1Previews}
+          onLayoutPreview={shared?.authoritative?.warmRoomWorker}
           onApplied={handleLayoutApplied}
           moveOnToken={movedOnToken}
         />
