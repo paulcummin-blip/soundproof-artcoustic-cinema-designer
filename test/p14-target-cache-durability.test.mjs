@@ -51,6 +51,7 @@ const ASSESS_START_HZ = 30;
 const ASSESS_END_HZ = 120;
 
 import { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
+import { P18_SELECTED_TARGET_SCHEMA_VERSION } from "@/components/room/bass/p18SelectedTargetExplanation";
 function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'minimum-L3' } = {}) {
   const contract = {
     version: BASS_ANALYSIS_CONTRACT_VERSION,
@@ -86,7 +87,7 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
     },
     productAnalysis: {
       parameters: {
-        p18: { status: 'complete', value: P18_HZ, p18SelectedTargetSchemaVersion: 1 },
+        p18: { status: 'complete', value: P18_HZ, p18SelectedTargetSchemaVersion: P18_SELECTED_TARGET_SCHEMA_VERSION },
         p20: { status: "complete", value: 2.5, level: 4 },
         p19: {
           status: 'complete',

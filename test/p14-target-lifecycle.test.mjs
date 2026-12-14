@@ -64,6 +64,7 @@ const TARGET_DB_MAP = {
 };
 
 import { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
+import { P18_SELECTED_TARGET_SCHEMA_VERSION } from "@/components/room/bass/p18SelectedTargetExplanation";
 function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'minimum-L2' } = {}) {
   const basis = targetKey.split('-')[0];
   const level = parseInt(targetKey.split('-')[1].slice(1));
@@ -107,7 +108,7 @@ function makeAuthoritativeContract({ fingerprint = 'fp-cal-1', targetKey = 'mini
     productAnalysis: {
       parameters: {
         p14: { status: 'complete', pass: true, achievedCapabilityDb: db, requestedTargetDb: db, headroomOrShortfallDb: 0 },
-        p18: { status: 'complete', value: P18_HZ, p18SelectedTargetSchemaVersion: 1 },
+        p18: { status: 'complete', value: P18_HZ, p18SelectedTargetSchemaVersion: P18_SELECTED_TARGET_SCHEMA_VERSION },
         p19: { status: 'complete', value: 2.5, level: 4 },
         p20: { status: 'complete', value: 2.5, level: 4 },
       },
