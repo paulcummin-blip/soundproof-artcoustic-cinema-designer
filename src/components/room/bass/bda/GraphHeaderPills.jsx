@@ -36,7 +36,7 @@ function splitPillContent(resultText) {
 }
 
 export default function GraphHeaderPills() {
-  const { shared, authorityState } = useSharedBassAuthorityState();
+  const { shared, displayState } = useSharedBassAuthorityState();
   const interaction = useGraphInteraction();
   const [clock, setClock] = useState(Date.now());
 
@@ -98,7 +98,7 @@ export default function GraphHeaderPills() {
               {supportingText && (
                 <span className="text-[10px] text-[#625143]">{supportingText}</span>
               )}
-              <BassStateBadge state={authorityState} compact />
+              <BassStateBadge state={displayState} compact />
             </button>
           </BassResultDetailTooltip>
         );

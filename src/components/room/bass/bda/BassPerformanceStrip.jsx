@@ -52,7 +52,7 @@ function splitPillContent(resultText) {
 }
 
 export default function BassPerformanceStrip({ placementPreviewActive = false, readOnly = false }) {
-  const { shared, authorityState } = useSharedBassAuthorityState();
+  const { shared, authorityState, displayState: assessmentState } = useSharedBassAuthorityState();
   const interaction = useGraphInteraction();
   const [clock, setClock] = useState(Date.now());
 
@@ -102,7 +102,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   });
   const displayState = actions.showRetry
     ? { ...authorityState, label: "Bass assessment incomplete", message: "ADI could not complete the bass assessment for the current design.", attention: true }
-    : authorityState;
+    : assessmentState;
 
   const active = shared.calculationInProgress || shared.bassLifecycleState === "stale_needs_recalculation";
   useEffect(() => {

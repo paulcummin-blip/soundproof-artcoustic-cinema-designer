@@ -50,7 +50,7 @@ function splitPillContent(resultText) {
  * @param {number} [opts.nowMs] — optional clock for elapsed-time text
  */
 export default function BassHeadlinePills({ nowMs }) {
-  const { shared, authorityState } = useSharedBassAuthorityState();
+  const { shared, displayState } = useSharedBassAuthorityState();
   const interaction = useGraphInteraction();
   const activeMetric = interaction?.selectedMetric || null;
   const [clock, setClock] = useState(Date.now());
@@ -109,7 +109,7 @@ export default function BassHeadlinePills({ nowMs }) {
             {supportingText
               ? <div className="text-center text-[10px] text-[#625143]">{supportingText}</div>
               : null}
-            <BassStateBadge state={authorityState} />
+            <BassStateBadge state={displayState} />
           </div>
         );
       })}

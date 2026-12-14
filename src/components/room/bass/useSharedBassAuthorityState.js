@@ -1,3 +1,4 @@
+import { assessmentDisplayState } from './bassCalculationLifecycle.js';
 // useSharedBassAuthorityState — the ONE way any P14 / P18 / P19 / P20 surface
 // reads the state of the bass result it sits beside.
 //
@@ -25,25 +26,27 @@ export default function useSharedBassAuthorityState() {
 
   const effectiveLifecycle = useEffectiveBassLifecycleState(shared?.scopeId, shared?.versionId, shared?.bassLifecycleState);
   const publication = shared?.engineeringPublication;
+  const authorityState = resolveBassAuthorityState({
+    projectId: shared?.scopeId,
+    versionId: shared?.versionId,
+    completedBassAuthority: shared?.completedBassAuthority,
+    publicationAttempt,
+    engineeringFingerprint: publication?.fingerprint,
+    publicationBassFingerprint: publication?.bassFingerprint,
+    durable: publication?.durable,
+    durableWrite,
+    lifecycleState: effectiveLifecycle,
+    calculationInProgress: shared?.calculationInProgress,
+    placementPreviewActive: shared?.placementPreviewActive,
+    // Reuse the existing engineering preflight verdict so a saved bass result
+    // whose full design is not eligible is shown as "Bass calculated" rather
+    // than an indefinitely active save.
+    preflightReady: publication?.preflight?.ready,
+  });
   return {
     shared,
     publicationAttempt,
-    authorityState: resolveBassAuthorityState({
-      projectId: shared?.scopeId,
-      versionId: shared?.versionId,
-      completedBassAuthority: shared?.completedBassAuthority,
-      publicationAttempt,
-      engineeringFingerprint: publication?.fingerprint,
-      publicationBassFingerprint: publication?.bassFingerprint,
-      durable: publication?.durable,
-      durableWrite,
-      lifecycleState: effectiveLifecycle,
-      calculationInProgress: shared?.calculationInProgress,
-      placementPreviewActive: shared?.placementPreviewActive,
-      // Reuse the existing engineering preflight verdict so a saved bass result
-      // whose full design is not eligible is shown as "Bass calculated" rather
-      // than an indefinitely active save.
-      preflightReady: publication?.preflight?.ready,
-    }),
+    authorityState,
+    displayState: assessmentDisplayState(authorityState, effectiveLifecycle),
   };
 }

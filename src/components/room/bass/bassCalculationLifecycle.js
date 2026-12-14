@@ -286,3 +286,15 @@ export function isBassLifecycleTerminal(state) {
     || state === BASS_LIFECYCLE_STATE.IDLE
     || state === BASS_LIFECYCLE_STATE.UNCALCULATED;
 }
+// The saved result can already be durable while ADI checks alternatives.
+// Match the lifecycle used by the result pills. Leave the authority object
+// untouched for publication, recovery actions and document eligibility.
+export function assessmentDisplayState(authority, lifecycle) {
+  if (authority?.code !== 'current' || !isBassLifecycleCalculating(lifecycle)) return authority;
+  return {
+    ...authority,
+    code: 'calculating',
+    label: 'Assessment running',
+    message: 'The current design is saved. ADI is checking bass performance.',
+  };
+}
