@@ -25,6 +25,7 @@ export function useAlternativeProductPreparation(p) {
     isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, targetSweepArmed, foregroundReady,
     backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative, holdWork, subItems,
   } = p;
+  const { preparedProductSelection } = p;
   const revision = useSyncExternalStore(subscribeAlternativeResults, alternativeCacheRevision, alternativeCacheRevision);
   const scheduler = getAlternativeProductScheduler();
   // Re-render when the predictive job starts or ends.
@@ -56,9 +57,10 @@ export function useAlternativeProductPreparation(p) {
     if (preparedAlternative.limited) {
       setLimitedTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, preparedAlternative.contract, { deferPersistence: true });
     } else {
+      if (preparedProductSelection) preparedProductSelection.current = { project: scopeId, version: versionId, key: cacheKey };
       setTargetCacheEntry(scopeId, versionId, baseDesignFingerprint, targetKey, preparedAlternative.contract, { persist: false });
     }
-  }, [preparedAlternative, isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, scopeId, versionId, baseDesignFingerprint, targetKey]);
+  }, [preparedProductSelection, cacheKey, preparedAlternative, isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, scopeId, versionId, baseDesignFingerprint, targetKey]);
 
   const familyComplete = targetFamilyProgress.total > 0 && targetFamilyProgress.resolved >= targetFamilyProgress.total;
   const ready = targetSweepArmed && foregroundReady && familyComplete && backgroundInputsReady

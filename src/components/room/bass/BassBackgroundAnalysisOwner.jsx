@@ -649,6 +649,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
 
   const lastSettledBassInput = useRef(null);
   const changedBassInput = useRef(null);
+  const preparedProductSelection = useRef(null);
   // Only a product substitution in the same editable design can pre-empt
   // speculative placement. A restore, added source or move is not a model edit.
   const productEdit = useRef(null);
@@ -711,11 +712,13 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // consume the substitution against the pre-reflow fingerprint.
       if (!sameEditableDesign) {
         productEdit.current = null;
+        preparedProductSelection.current = null;
         settledSelection.current = null;
       }
       if (canCalculate) {
         const prior = settledSelection.current;
         if (productEdit.current !== cacheKey) productEdit.current = null;
+        if (preparedProductSelection.current?.key !== cacheKey) preparedProductSelection.current = null;
         if (prior && prior.baseDesignFingerprint !== baseDesignFingerprint
             && isProductSubstitution(prior.installedProducts, installedProducts)) productEdit.current = cacheKey;
         settledSelection.current = { installedProducts, baseDesignFingerprint };
@@ -1340,11 +1343,19 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // expected full result fingerprint. requested = the selected P14 target
       // identity. publishCachedCompactBassContract rejects any contract that
       // doesn't match both, or lacks the graph payload, or isn't AUTHORITATIVE.
+      // Restoring a prediction from another model is a real foreground
+      // selection only after a settled, editable product substitution.
+      // Never write on initial hydration or on a fresh worker completion.
       const changed = changedBassInput.current;
-      const persist = manualRequestMatchesCurrent || (changed?.projectId === scopeId
+      const promoted = preparedProductSelection.current;
+      const persistPrepared = promoted?.key === cacheKey && promoted.project === scopeId
+        && promoted.version === versionId && productEdit.current === cacheKey
+        && getSaveMode(scopeId, editingControl) !== "blocked";
+      const persist = manualRequestMatchesCurrent || persistPrepared || (changed?.projectId === scopeId
         && changed?.versionId === versionId && changed?.cacheKey === cacheKey);
       const cachePublished = publishCachedCompactBassContract(scopeId, versionId, cachedContract, cacheKey, requested, { persist });
       if (cachePublished && persist) changedBassInput.current = null;
+      if (cachePublished) preparedProductSelection.current = null;
       if (cachePublished) {
         captureBassIdentity({
           projectId: scopeId,
@@ -2169,6 +2180,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   // ADI Stage C: reuse a prepared alternative for exactly this design, and work
   // ahead on other products/objectives while everything else is idle.
   const { preparedAlternative, equivalentInFlight } = useAlternativeProductPreparation({
+    preparedProductSelection,
     scopeId, versionId, baseDesignFingerprint, targetKey, cacheKey, requested, cachedContract,
     isProjectHydrationReady, targetCacheHydrated, manualAnalysisRequest, targetSweepArmed, foregroundReady,
     backgroundInputsReady, targetFamilyProgress, allTargets, designContextRef, authoritative,
