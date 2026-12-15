@@ -1,3 +1,4 @@
+import { useOptimiseWorkflowState } from "@/components/room/bass/optimiseWorkflow/optimiseWorkflowStore";
 import { deliverPublication } from '@/components/engineering/deliverPublication';
 import { reportClientFailure } from '@/components/systemHealth/clientExperienceMonitor';
 import { PERSISTENCE_OUTCOME as OUTCOME, classifyPersistenceWrite } from "@/components/room/bass/persistenceOutcome";
@@ -194,6 +195,11 @@ export function useEngineeringPublicationEffect({
   // Compute the full engineering fingerprint from the design state + versions.
   // This is memoized so it only changes when the design state actually changes.
   const explicitRequestRef = useRef(false);
+  // Keep the calculated baseline available to ADI. Avoid writing a second
+  // full report snapshot for a design being tuned. The version's next
+  // phase re-evaluates publication with the current inputs, even on cancel.
+  const phase = useOptimiseWorkflowState(projectId, versionId).status;
+  const tuning = phase === "optimising" || phase === "applying";
   const identityLoaded = projectIdentity?.projectId === projectId;
   // The engineering inputs alone: the existing fingerprint logic without the
   // frozen report facts, so derived placement noise never moves it.
@@ -234,6 +240,7 @@ export function useEngineeringPublicationEffect({
   const publicationKey = `${projectId}::${versionId}::${engineeringFingerprint}`;
   useEffect(() => {
     verifiedReopen.current = null;
+    if (tuning && !explicitRequestRef.current) return;
     // Clear any pending debounce on input change
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -621,7 +628,7 @@ export function useEngineeringPublicationEffect({
       // / FAILED if the backend responded. Either way the attempt never stays
       // stranded in PUBLISHING.
     };
-  }, [projectId, versionId, ready, isPublishable, summaryKey, engineeringFingerprint, inputsFingerprint, identityLoaded, bassFingerprint, preflightKey, retrySequence]);
+  }, [projectId, versionId, ready, isPublishable, summaryKey, engineeringFingerprint, inputsFingerprint, identityLoaded, bassFingerprint, preflightKey, retrySequence, tuning]);
 
   // The manual publish action, and the SAME action other surfaces ask for when a
   // completed result is not yet published (the bass result band's "Publish

@@ -27,10 +27,12 @@ test("nightly reconciliation is fixed to 02:00 Europe/London", () => {
   assert.equal(step.with.args.dry_run, false);
 });
 
-test("dealer project header exposes only balance and separate special access", () => {
+test("dealer project header passes live token balance and separate promotion details", () => {
   const projects = read("src/pages/Projects.jsx");
-  assert.match(projects, /Professional Projects:[\s\S]*available/);
-  assert.match(projects, /Special access: Unlimited until/);
+  const strip = read("src/components/projects/AccountStatusStrip.jsx");
+  assert.match(projects, /<AccountStatusStrip[\s\S]*?professionalCapacity=\{professionalCapacity\}[\s\S]*?promotionEffective=\{promotionEffective\}[\s\S]*?promoEndsAt=\{promoEndsAt\}/);
+  assert.match(strip, /Project Tokens Available[\s\S]*?\{capacityValue\}/);
+  assert.match(strip, /Unlimited creation until [\s\S]*?\{promoExpiryLabel\}/);
   for (const forbidden of [
     "TURNOVER CREDITS",
     "credits earned from turnover",
@@ -38,7 +40,7 @@ test("dealer project header exposes only balance and separate special access", (
     "Sales history",
     "commercial tier",
   ]) {
-    assert.equal(projects.includes(forbidden), false, forbidden);
+    assert.equal((projects + strip).includes(forbidden), false, forbidden);
   }
 });
 
@@ -59,13 +61,13 @@ test("dealer availability is account-scoped and never exposes negative debt", ()
 test("unlimited access is decided before balance and does not debit the ledger", () => {
   const source = read("base44/functions/createProfessionalProject/entry.ts");
   const promotionStart = source.indexOf("UNLIMITED_PRO_PROJECTS");
-  const capacityCheck = source.indexOf("await getAvailableCapacity");
+  const capacityCheck = source.indexOf("getAvailableCapacity(service, accountId)");
   assert.ok(promotionStart >= 0, "promotion check missing");
   assert.ok(capacityCheck > promotionStart, "capacity checked before promotion");
 
-  const promotionBranchEnd = source.indexOf("await getAvailableCapacity", promotionStart);
+  const promotionBranchEnd = capacityCheck;
   const promotionBranch = source.slice(promotionStart, promotionBranchEnd);
-  assert.match(promotionBranch, /PromotionUsage/);
+  assert.match(promotionBranch, /if [(]creationPath === 'promotion'[)][\s\S]*?PromotionUsage[.]create[\s\S]*?return Response[.]json[(]promoSuccessPayload/);
   assert.match(promotionBranch, /activation_ledger_entry_id:\s*null/);
   assert.equal(promotionBranch.includes("CapacityLedger.create"), false);
 
