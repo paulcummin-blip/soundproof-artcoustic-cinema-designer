@@ -99,7 +99,7 @@ import { buildProductsSelected, layoutVisibilityFilter } from "@/components/repo
 import { systemFormat } from "@/shared/systemFormat";
 import { buildSpeakerDesignRows } from "@/components/report/speakerDesign/speakerDesignRows";
 import { reportDateLabel } from "@/components/report/reportFirstPageMeta";
-import { validateReportExportIntegrity } from "@/components/report/reportExportIntegrity";
+import { validateReportExportIntegrity, reportIntegrityMessage } from "@/components/report/reportExportIntegrity";
 
 import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
 import { fetchSharedRecord, isSharedProject } from '@/components/state/sharedProjectStore';
@@ -871,10 +871,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
       : readinessBase;
 
   const reportReady = readiness.state === REPORT_STATE.READY;
-  // Keep export blocked during restoration. Only present a failed check once the read settles.
-  const restoringReportBass = !!(projectId && authority.versionId && authority.publication) &&
-    completedBassAuthority?.hydrationSettled === false;
-
   // ── Unified report loading overlay ──────────────────────────────────────
   // One continuous loading experience replaces the detailed preparation
   // checklist and the separate late ADI banner. The report stays hidden until
@@ -1242,9 +1238,8 @@ function GenerateClientReport({ reportIntent, onStored }) {
             color: "#4A230F",
             fontFamily: "Didact Gothic, Century Gothic, sans-serif",
           }}>
-            {restoringReportBass && authority.geometryVerified
-              ? "Checking saved engineering…"
-              : <>PDF not ready: {exportIntegrity.issues[0]}</>}
+            {reportIntegrityMessage(exportIntegrity, completedBassAuthority,
+              !!(projectId && authority.versionId && authority.publication && authority.geometryVerified))}
           </div>
         )}
       </div>

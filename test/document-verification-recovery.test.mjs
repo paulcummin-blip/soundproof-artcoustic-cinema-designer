@@ -37,7 +37,8 @@ base44.functions.invoke=async(name,payload)=>{
  return {data:{version:{id:'v1',published_fingerprint:'current'},publication,
   status:publication?'published':'stale',acknowledgement:{durably_published:!!publication}}};
 };
-let api;function Host(){api=useDocumentWorkflowStatus({projectId:'p1',versionId:'v1'});return null}
+const observedReads=[];
+let api;function Host({versionId='v1'}){api=useDocumentWorkflowStatus({projectId:'p1',versionId});observedReads.push(api.loading);return null}
 let tree;await act(async()=>{tree=Renderer.create(React.createElement(Host))});
 assert.equal(api.loading,true);const started=calls;
 await act(async()=>{api.retry();api.retry()});assert.equal(calls,started,'retry cannot discard pending source read');
@@ -62,6 +63,11 @@ for(const name of ['technicalReport','speakerDesign','clientProposal']) assert.e
 for(const record of records) record.source_fingerprints.engineeringFingerprint='saved';
 mode='changed';await act(async()=>api.retry());assert.equal(api.technicalReport.state,'outdated');
 mode='ok';await act(async()=>api.retry());assert.equal(api.technicalReport.state,'ready');
+observedReads.length=0;
+await act(async()=>tree.update(React.createElement(Host,{versionId:'v2'})));
+assert.equal(observedReads[0],true,'a changed version cannot show the prior count before its effect');
+assert.equal(api.loading,false,'a genuinely empty version settles');
+assert.equal(api.currentIssueFingerprint,null);
 act(()=>{tree.unmount();card.unmount()});
 await act(async()=>{tree=Renderer.create(React.createElement(Host))});
 assert.equal(api.clientProposal.state,'ready','remount resolves stored equivalent sources');

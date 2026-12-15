@@ -150,3 +150,11 @@ export function validateReportExportIntegrity({
 }
 
 export default validateReportExportIntegrity;
+// This affects the explanatory text only. The issue guard stays closed throughout the read.
+export function reportIntegrityMessage(integrity, bass, readingPublication) {
+  if (integrity.ready) return null;
+  if (readingPublication && bass?.hydrationSettled === false && !bass.error) {
+    return "Checking saved engineering…";
+  }
+  return "PDF not ready: " + integrity.issues[0];
+}
