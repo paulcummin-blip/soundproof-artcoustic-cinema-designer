@@ -1,5 +1,20 @@
 # HEALTH-18 · Shared editing continuity
 
+## 15 December 2026 · 23:14 GMT · Updated acceptance decision
+
+**HIGH · HOLD.** The authorised role test is now partially complete. See [Commercial-Register-HEALTH-18.md](./Commercial-Register-HEALTH-18.md) for Version 12, all measurements, receipt identities, SHA-256 values, screenshot links and the next tests. This entry supersedes the outstanding items below where results have changed.
+
+- **TEST** · WebGL-capable Chromium on SHARE-01 Test Cinema, using Base44 Act as a user in separate contexts for the two authorised identities.
+- **EXPECTED** · Three uninterrupted editing cycles, automatic recovery and matching downloads of three internally issued documents.
+- **ACTUAL** · A 10-minute recipient session recovered after an interrupted renewal. The matched handler replay fell from 227 entity reads to 171 with 12 writes. The recipient saved both answers and fictional context. Both accounts downloaded identical new Technical Report and Speaker Design files. One registration each. No completed Client Proposal. No complete Test A cycle.
+- **DELTA** · INC-261215-ZKZ19M left one verified empty proposal header despite monitoring claiming no commit. The legacy schema altered the submitted metadata. Reconstructing the exact submitted fields from stored evidence reproduced the original admission digest. Main now preserves those fields and tests the guarded recovery. After Main compiled, the hosted holder response still lacked the recovery protocol emitted by that source. An expired lease and pending proposal operation still block the fixture.
+- **SEVERITY** · High. Do not publish. No live project, issued file or grant was manually changed.
+- **NEXT TEST** · Establish the serving preview worker revision. Verify the original recipient's receipt, fresh lease, recovery of the same empty draft and internal proposal journey, then three uninterrupted handoffs.
+
+Verified code checkpoint `6b21c949d9d700295b467f2f`, revision `c1f309e6b4ae60badb785bb06381083e2da39fc0`. A subsequent documentation-only checkpoint records this decision.
+
+## Earlier investigation
+
 15 December 2026 · Main only · **HOLD for commercial acceptance**
 
 Preserved HEALTH-17 checkpoint `6b21a53f6d35837c4f14dcce`, PROPOSAL-04 and the existing Main follow-up `da873ba23a2b69eb88f09adf3e0e78872eb8fb64`. No publication. No external distribution or changes to the original Collaboration Test, dealer designs or accepted commercial cinemas and documents.
