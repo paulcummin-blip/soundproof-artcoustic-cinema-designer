@@ -50,7 +50,7 @@ export default async function(req) {
     }
 
     // An optional saved proposal supplies the design interpretation and the
-    // designer's notes for this read-only review. Nothing is written: the proposal
+    // approved brief for this read-only review. Nothing is written: the proposal
     // and its sections are only read.
     const proposalId = body.proposal_id || null;
     // A read-only controlled test may supply the designer's clarification answers in
@@ -59,17 +59,12 @@ export default async function(req) {
     // record: this handler persists nothing.
     const clarificationAnswers = Array.isArray(body.clarification_answers) ? body.clarification_answers : null;
     let proposal = null;
-    let dealerNotes = null;
+    const dealerNotes = null;
     if (proposalId) {
       proposal = await base44.entities.Proposal.get(proposalId).catch(() => null);
       if (!proposal || proposal.project_id !== projectId) {
         return Response.json({ error: 'proposal_id must be a proposal of this project' }, { status: 400 });
       }
-      const sectionPage = await base44.entities.ProposalSection.filter({ proposal_id: proposal.id }, { limit: 50 });
-      dealerNotes = (Array.isArray(sectionPage) ? sectionPage : (sectionPage?.items || []))
-        .map((section) => (typeof section?.dealer_notes === 'string' ? section.dealer_notes.trim() : ''))
-        .filter(Boolean)
-        .join('\n\n') || null;
     }
 
     // The canonical Project Report evidence, read exactly as a proposal reads it.
@@ -84,7 +79,7 @@ export default async function(req) {
       versions: suppliedSnapshots,
       requestContext: {
         clientBrief: [proposal?.client_brief, proposal?.narrative_brief].filter(Boolean).join('\n'),
-        dealerNotes: proposal?.metadata?.dealer_notes || '',
+        dealerNotes: '',
       },
     });
 

@@ -229,7 +229,7 @@ export async function runProposalCopyGeneration({
         versionIds,
         pack,
         savedInterpretation,
-        dealerNotes,
+        dealerNotes: null, // Private section notes must never reach a client writer.
         clarificationAnswers,
       }),
       // The designer's narrative steer: soft preferences about what this proposal

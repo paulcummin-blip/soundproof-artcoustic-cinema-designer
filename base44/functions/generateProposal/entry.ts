@@ -613,7 +613,7 @@ export default async function(req) {
     if (!attempt.ok) {
       // A refusal read nothing, sent nothing and wrote nothing: the reason is the
       // whole outcome and it is reported as it stands.
-      console.error(`[generateProposal] approved writer refused | code=${attempt.code} | ${attempt.message}`);
+      console.error(`[generateProposal] approved writer refused | code=${attempt.code}`);
       incidentContext = {
         failureType: FAILURE_TYPE.WRITER_REFUSAL,
         errorCode: attempt.code || 'WRITER_REFUSAL',
@@ -779,7 +779,7 @@ export default async function(req) {
       idempotent_replay: false,
     });
   } catch (error) {
-    console.error('[generateProposal] generation failed', error?.stack || error?.message || error);
+    console.error('[generateProposal] generation failed', incidentContext?.errorCode || 'UNEXPECTED_ERROR');
     const cleanupSucceeded = proposal?.id
       ? sharedAccess
         ? await sharedAccess.entities.Proposal.update(proposal.id, { status: 'draft' }).then(() => false, () => false)
@@ -797,12 +797,12 @@ export default async function(req) {
           project_id: requestProjectId || null,
           account_id: requestAccountId || null,
           proposal_id: cleanupSucceeded ? null : (proposal?.id || null),
-          error: error?.message || 'Proposal generation failed.',
+          error: incidentContext?.errorCode || 'Proposal generation failed.',
           operation_id: requestId,
           version_id: requestVersionId,
           runtime_environment: runtimeEnvironment,
-          error_detail: String(error?.message || 'Proposal generation failed.').slice(0, 2000),
-          component_stack: String(error?.stack || '').slice(0, 6000),
+          error_detail: incidentContext?.failureType || 'Unexpected generation failure',
+          component_stack: '',
           data_committed: !cleanupSucceeded,
           data_integrity_summary: cleanupSucceeded
             ? 'Proposal and all sections were rolled back. No durable data was committed.'
@@ -811,7 +811,7 @@ export default async function(req) {
         });
       } catch (recordingErr) {
         // Fail-open: the original error is still returned.
-        console.error(`[generateProposal] incident recording failed: ${recordingErr?.message || recordingErr}`);
+        console.error('[generateProposal] incident recording failed');
       }
     }
 

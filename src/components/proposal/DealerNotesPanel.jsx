@@ -7,7 +7,7 @@ import { SAVE_STATUS } from '@/components/proposal/editor/proposalSaveStatus';
 /**
  * Dealer Notes panel — dealer-only notes for a proposal section.
  * Never rendered in the exported proposal.
- * Supplied to GPT as context during section regeneration.
+ * Excluded from writing prompts and printed content.
  *
  * Props:
  * - section: the active ProposalSection
@@ -39,13 +39,13 @@ export default function DealerNotesPanel({ section, onSave, saveStatus = SAVE_ST
         </button>
       </div>
       <p className="text-xs text-[#625143]">
-        These notes are invisible to the client. Sound Proof reads them when refreshing this section.
+        For the project team only. These notes stay out of AI writing and client documents. Put approved priorities in the Client Brief.
       </p>
       <Textarea
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         onBlur={handleSave}
-        placeholder="e.g. Client very interested in discreet speakers. Mention upgrade path. Avoid talking about cost."
+        placeholder="e.g. Check supplier lead times before the next meeting."
         className="bg-white border-[#DCDBD6] text-[#1B1A1A] text-sm"
         rows={4}
       />
