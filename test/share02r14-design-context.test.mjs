@@ -36,6 +36,56 @@ test('Design Context service scope requires an editable share, and writes requir
   grant.pending = { id: 'pending' };
   assert.equal((await check(edit)).status, 409);
   grant.pending = null;
+  // Exercise the real handler without any network or hosted writes.
+  const {readFileSync}=await import('node:fs');
+  const {upstreamFailure}=await import('../base44/shared/sharePilotDiagnostics.js');
+  const {verifyEditingLease}=await import('../base44/shared/sharedEngineeringWriteAdmission.js');
+  const model=await import('../base44/shared/designContext/designContextModel.js');
+  const persistence=await import('../base44/shared/designContext/designContextPersistence.js');
+  const modules={...model,...persistence,upstreamFailure,verifyEditingLease,resolveDesignContextAccess,
+    createClientFromRequest:()=>({...base44,auth:{me:async()=>user}}),
+    resolveAccountAccess:async()=>({allowed:true,capabilities:{soundProof:true}}),
+    globalThis:{Deno:{env:{get:()=>'true'}}}};
+  const source=readFileSync('base44/functions/saveDesignContext/entry.ts','utf8')
+    .replace(/^import[\s\S]*?from '[^']+';\n/gm,'').replace('export default async function(req)','return async function(req)');
+  const handle=new Function(...Object.keys(modules),source)(...Object.values(modules));
+  let db=null,writes=0;
+  version.updated_date='design1';
+  service.DesignContext={
+    filter:async()=>db?[db]:[],
+    create:async data=>{writes++;db={...data,id:'record',updated_date:'t1'};return db},
+    updateMany:async (where,patch)=>{
+      if (!Object.entries(where).every(([key,val])=>db[key]===val)) return {updated:0};
+      writes++;db={...db,...patch.$set,updated_date:'t2'};return {updated:1};
+    }
+  };
+  const answer={question_id:'q',question:'Reason?',area:'seating',status:'answered',answer:'Clear aisle',decision_fingerprint:'fp'};
+  const request=(override={})=>handle({json:async()=>({project_id:project.id,version_id:version.id,
+    context_items:[answer],editing_session:'session',editing_fence:3,expected_context_revision:'dc2:none',design_revision:'design1',...override})});
+  assert.equal((await request({editing_fence:2})).status,403);
+  assert.equal((await request({design_revision:'old'})).status,409);
+  assert.equal(writes,0);
+  const first=await request();
+  assert.equal(first.status,200);
+  const ack=await first.json();
+  assert.equal(ack.context_revision,persistence.contextRevision(db));
+  assert.equal((await request()).status,200,'identical retry acknowledged without writing again');
+  assert.equal(writes,1);
+  const other={...answer,answer:'Different answer'};
+  assert.equal((await request({context_items:[other]})).status,409,'a different stale answer cannot overwrite');
+  assert.equal((await request({context_items:[other],expected_context_revision:ack.context_revision})).status,200);
+  assert.equal(writes,2);
+  assert.equal(db.context_items[0].answer,other.answer);
+  const throttled=Object.assign(new Error('temporary'),{response:{status:429,headers:{'retry-after':'22'}}});
+  const ownerProbe=base44.entities.Project.get;
+  base44.entities.Project.get=async()=>{throw throttled};
+  await assert.rejects(check({distinguishReadFailure:true}),error=>error===throttled);
+  base44.entities.Project.get=ownerProbe;
+  const flag=service.SystemConfig.filter;
+  service.SystemConfig.filter=async()=>{throw throttled};
+  const unavailable=await check({distinguishReadFailure:true});
+  assert.deepEqual([unavailable.status,unavailable.upstream_status,unavailable.retry_after],[503,429,'22']);
+  service.SystemConfig.filter=flag;
   holder.expiresAt = Date.now() - 1;
   assert.equal((await check(edit)).status, 403);
   grant.active = false;
