@@ -224,6 +224,10 @@ Object.assign(publication.report_snapshot, {
     seating_rows: 1, seats_per_row_by_row: [1], seating_positions: [seat], selected_speakers: [speaker],
     subwooferInstances: [], acoustic_treatment_enabled: false, selected_abfuser_qty: 0 },
 });
+// The v2 fixture must select the same saved design, timestamp and completed bass as the report.
+version.published_at = publication.published_at;
+version.version_name = publication.report_snapshot.report_project.version_name;
+version.design_state = { seating_positions: [seat], selected_speakers: [speaker], subwooferInstances: [], screen_size: 120 };
 publication.parameter_index = buildAtomicParameterIndex(publication);
 const { auditEngineeringPublication } = await import('../base44/shared/publicationGateAuthority.js');
 const publicationAudit = auditEngineeringPublication(publication, { expectedFingerprint: fingerprint, project });
@@ -231,7 +235,11 @@ assert.deepEqual(publicationAudit.missing_fields, []);
 Object.assign(db, {
   SystemConfig: table([{ share_pilot_enabled: true }]),
   ProjectAnalysisCache: table([{ ...identity, engineering_publications: { [fingerprint]: publication },
-    completed_by_fingerprint: { bass: {} } }]),
+    current_fingerprint: publication.provenance.bass_fingerprint,
+    completed_by_fingerprint: { [publication.provenance.bass_fingerprint]: {
+      job: { resultFingerprint: publication.provenance.bass_fingerprint },
+      graphPayload: { postEqRspCurve: [{ frequency: 40, db: 0 }], correctionCurve: [] },
+    } } }]),
   DesignContext: table([context]),
   ProposalAsset: table([]),
   ProjectAssetExport: table([]),
