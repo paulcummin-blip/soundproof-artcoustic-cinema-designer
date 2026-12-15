@@ -438,7 +438,7 @@ export default function DesignContextDialog({
               opacity: (isSaving || isDiscovering) ? 0.7 : 1,
             }}
           >
-            {isSaving ? 'Saving...' : error ? 'Retry Save' : 'Continue'}
+            {isSaving ? 'Saving...' : error ? 'Try again' : 'Continue'}
           </button>
         </DialogFooter>
       </DialogContent>

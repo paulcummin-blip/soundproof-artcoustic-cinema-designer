@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { readSharePilotConfiguration } from '../../shared/pilotShareFlag.js';
 import { parseEditingFlag } from '../../shared/sharedEngineeringPublication.js';
@@ -65,6 +66,10 @@ export default async function(req) {
     });
     return Response.json(result.body, { status: result.status });
   } catch (error) {
-    return Response.json({ error: 'SHARED_ENGINEERING_PERSISTENCE_FAILED', message: error?.message || 'Unable to complete the engineering operation.' }, { status: 500 });
+    const upstream = upstreamFailure(error);
+    console.warn(JSON.stringify({event:'shared_engineering_unavailable', ...upstream}));
+    const temporary = upstream.upstream_status === 429 || upstream.upstream_status >= 500;
+    return Response.json({ error: 'SHARED_ENGINEERING_PERSISTENCE_FAILED', rate_limited: upstream.upstream_status === 429,
+      retry_after: upstream.retry_after }, { status: temporary ? 503 : 500 });
   }
 }

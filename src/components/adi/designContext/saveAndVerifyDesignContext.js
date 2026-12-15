@@ -1,3 +1,4 @@
+import { readWithRecovery } from './contextReadRecovery.js';
 import { contextRevision, persistedContextContains, readContextRecord } from './designContextPersistence.js';
 // Normalise the optional Project Context exactly as the server does (normaliseProjectContext/asText):
 // a non-string or empty/whitespace value becomes null, so an empty field never mismatches a stored null.
@@ -10,27 +11,42 @@ const normaliseOptionalText = v => {
  *  The optional free-text Project Context is saved alongside the items and verified the same way;
  *  it never overwrites or discards existing question answers. A non-empty project_context forces a
  *  save even when there are no items, so the designer's note is never lost. */
-export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null, shared = false, editingControl }) {
+export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null, shared = false, editingControl, expectedRevision, designRevision, current = () => true }) {
   const normalisedContext = normaliseOptionalText(projectContext);
   let acknowledgedRevision = null;
+  let uncertain = null;
   if (items.length || normalisedContext !== null) {
-    const response = await base44.functions.invoke('saveDesignContext', {
+    if (!current() || (shared && (editingControl?.projectId !== projectId || editingControl.status !== 'editing' ||
+        !editingControl.session || !Number.isInteger(editingControl.fence) || !(editingControl.expiresAt > Date.now())))) {
+      throw new Error('Check your editing access before saving.');
+    }
+    let response;
+    try {
+      response = await base44.functions.invoke('saveDesignContext', {
+      expected_context_revision: expectedRevision, design_revision: designRevision,
       project_id: projectId, version_id: versionId, context_items: items,
       project_context: normalisedContext,
       ...(editingControl?.projectId === projectId ? { editing_session: editingControl.session, editing_fence: editingControl.fence } : {}),
-    });
+      });
+    } catch (error) {
+      const code = error?.response?.status ?? error?.status;
+      if (!shared || !current() || (code && code < 500) || error?.response?.data?.rate_limited ||
+          error?.response?.data?.retry_after != null) throw error;
+      uncertain = error;
+    }
     const data = response?.data;
-    if (data?.ok !== true || data.saved !== true || data.verified !== true || !data.context_revision) {
+    if (!uncertain && (data?.ok !== true || data.saved !== true || data.verified !== true || !data.context_revision)) {
       throw new Error('Your answers could not be confirmed as saved. Please retry saving.');
     }
-    acknowledgedRevision = data.context_revision;
+    acknowledgedRevision = data?.context_revision;
   }
   let entities = base44.entities;
   if (shared) {
     entities = { DesignContext: { filter: async () => {
-      const response = await base44.functions.invoke('discoverDesignContextQuestions', {
+      if (!current()) throw new Error('The project has changed.');
+      const response = await readWithRecovery(() => base44.functions.invoke('discoverDesignContextQuestions', {
         project_id: projectId, version_id: versionId, read_only: true,
-      });
+      }), current);
       if (response?.data?.ok !== true) throw new Error('The saved Design Context could not be read.');
       return response.data.record ? [response.data.record] : [];
     } } };
@@ -38,7 +54,8 @@ export async function saveAndVerifyDesignContext({ base44, projectId, versionId,
   const record = await readContextRecord(entities, projectId, versionId);
   const revision = contextRevision(record);
   const confirmedContext = normaliseOptionalText(record?.project_context);
-  if (!persistedContextContains(record, items) || confirmedContext !== normalisedContext
+  if (!current() || (uncertain && (!record || revision === expectedRevision)) ||
+    !persistedContextContains(record, items) || confirmedContext !== normalisedContext
     || (acknowledgedRevision && revision !== acknowledgedRevision)) {
     throw new Error('The saved answers could not be verified. Your entries are still here; please retry saving.');
   }

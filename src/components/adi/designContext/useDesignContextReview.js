@@ -1,3 +1,5 @@
+import { readWithRecovery } from './contextReadRecovery';
+import { getSharedReadContext } from '@/components/state/sharedProjectStore';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { getEditingControlState } from '@/components/state/editingControlStore';
@@ -20,9 +22,11 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
   const discoverRef = useRef(null);
   const skippedQuestionIdsRef = useRef([]);
   const confirmedRevisionRef = useRef(null);
-  const draftKey = 'soundproof-design-context-draft:' + projectId + ':' + versionId;
+  const baseline = useRef(null);
+  const identity = getSharedReadContext().identity;
+  const draftKey = 'soundproof-design-context-draft:' + JSON.stringify([identity, projectId, versionId]);
   const readDraft = () => { try { return JSON.parse(window.sessionStorage.getItem(draftKey) || 'null'); } catch { return null; } };
-  const rememberDraft = rows => { try { window.sessionStorage.setItem(draftKey, JSON.stringify(rows)); } catch { /* answers remain in the open dialog */ } };
+  const rememberDraft = (rows, note) => { try { window.sessionStorage.setItem(draftKey, JSON.stringify({rows, note, revision: baseline.current?.context_revision, design: baseline.current?.design_revision})); } catch { /* answers remain in the open dialog */ } };
   const clearDraft = () => { try { window.sessionStorage.removeItem(draftKey); } catch { /* no authority lives here */ } };
   const finish = value => {
     const resolve = resolverRef.current;
@@ -37,7 +41,11 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     confirmedRevisionRef.current = null;
     skippedQuestionIdsRef.current = [];
     setError(null);
-    setDraftRows(readDraft());
+    setDraftRows(null);
+    baseline.current = null;
+    setQuestions([]);
+    setSavedItems([]);
+    setProjectContext('');
     setStatus('discovering');
     const pending = new Promise(resolve => { resolverRef.current = resolve; });
     pendingRef.current = pending;
@@ -45,19 +53,25 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     const discover = async () => {
       setStatus('discovering');
       try {
-        const response = await base44.functions.invoke('discoverDesignContextQuestions', {
+        const active = () => pendingRef.current === pending && getSharedReadContext().identity === identity;
+        const response = await readWithRecovery(() => base44.functions.invoke('discoverDesignContextQuestions', {
           project_id: projectId, version_id: versionId,
-        });
-        if (!resolverRef.current) return;
+        }), active);
+        if (!active()) return;
         const data = response?.data;
         if (data?.ok !== true) throw new Error('Design Context could not be loaded. Please retry.');
+        baseline.current = data;
+        const draft = readDraft();
+        const restore = draft && draft.revision === data.context_revision && draft.design === data.design_revision;
+        if (restore) setDraftRows(draft.rows);
         discoveredRef.current = true;
         sharedContextRef.current = data.shared_context === true;
         setQuestions(data.questions || []);
         setSavedItems(data.saved_items || []);
-        setProjectContext(typeof data.project_context === 'string' ? data.project_context : '');
+        setProjectContext(restore ? draft.note || '' : (typeof data.project_context === 'string' ? data.project_context : ''));
         if (!(data.questions || []).length && !(data.saved_items || []).length) {
-          const revision = await saveAndVerifyDesignContext({ base44, projectId, versionId, shared: sharedContextRef.current });
+          // With no questions there is no user input and no mutation to verify.
+          const revision = data.context_revision || await saveAndVerifyDesignContext({ base44, projectId, versionId, shared: sharedContextRef.current });
           if (!resolverRef.current) return;
           confirmedRevisionRef.current = revision;
           setStatus('idle');
@@ -67,14 +81,16 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
         setStatus('reviewing');
       } catch (err) {
         // No successful review is manufactured after a read or save failure.
-        setError(err?.message || 'Design Context could not be loaded. Please retry.');
+        if (pendingRef.current !== pending) return;
+        discoveredRef.current = false;
+        setError('We couldn’t load the questions.');
         setStatus('reviewing');
       }
     };
     discoverRef.current = discover;
     void discover();
     return pending;
-  }, [projectId, versionId]);
+  }, [projectId, versionId, identity]);
 
   const proceed = useCallback(async (rows, projectContextText = null) => {
     if (savingRef.current || !resolverRef.current) return;
@@ -82,7 +98,8 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     savingRef.current = true;
     setStatus('saving');
     setError(null);
-    rememberDraft(rows);
+    const pending = pendingRef.current;
+    rememberDraft(rows, projectContextText);
     const skippedIds = (rows || []).filter(row => row.status === 'skipped' || row.status === 'unanswered').map(row => row.question_id).filter(Boolean);
     const items = (rows || []).filter(row => row.status === 'answered' || row.status === 'no_reason')
       .map(row => ({ question_id: row.question_id, question: row.question, area: row.area,
@@ -92,8 +109,10 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
       const revision = await saveAndVerifyDesignContext({
         base44, projectId, versionId, items, projectContext: projectContextText,
         shared: sharedContextRef.current, editingControl: getEditingControlState(),
+        expectedRevision: baseline.current?.context_revision, designRevision: baseline.current?.design_revision,
+        current: () => pendingRef.current === pending && getSharedReadContext().identity === identity,
       });
-      if (!resolverRef.current) return;
+      if (pendingRef.current !== pending) return;
       confirmedRevisionRef.current = revision;
       skippedQuestionIdsRef.current = skippedIds;
       setProjectContext(typeof projectContextText === 'string' ? projectContextText.trim() : (projectContext || ''));
@@ -101,13 +120,17 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
       setStatus('idle');
       finish({ contextRevision: revision, skippedQuestionIds: skippedIds });
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Your answers could not be saved. Please retry saving.');
+      if (pendingRef.current !== pending) return;
+      const code = err?.response?.status ?? err?.status;
+      setError(code === 409 ? 'Check the latest design and answers before continuing.'
+        : [401,403,404].includes(code) ? 'Check your access before continuing.'
+        : 'We couldn’t confirm your answers were saved.');
       setStatus('reviewing');
       // Keep both the dialog instance and its current answer rows intact.
     } finally {
       savingRef.current = false;
     }
-  }, [projectId, versionId, projectContext]);
+  }, [projectId, versionId, projectContext, identity]);
 
   const cancel = useCallback(() => {
     if (savingRef.current) return;
@@ -117,7 +140,7 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     finish(false);
   }, []);
 
-  useEffect(() => () => { finish(false); }, [projectId, versionId]);
+  useEffect(() => () => { finish(false); }, [projectId, versionId, identity]);
 
   // Stable component identity: a saving/error transition must not remount the
   // textareas and replace unsaved edits with the previously stored answers.
