@@ -6,13 +6,18 @@ const transient = status => [500,502,503,504,408].includes(status);
 // The normal transport already records the first HTTP failure in System Health.
 // Reconcile only the current version pointer, never a historical key. A second
 // call reuses the exact request and revision, with no recursive retry.
-export async function deliverPublication({request,invoke,readCurrent,canContinue,standalone}) {
+export async function deliverPublication({request,invoke,readCurrent,canContinue,standalone,deferEvidenceRetry=false}) {
   try {
     return await invoke(request);
   } catch (error) {
     const status=Number(error?.response?.status || error?.status || 0);
     const body=error?.response?.data;
     const upstream=Number(body?.upstream_status || 0);
+    // Only a refused, independently read-back evidence write on the direct
+    // owner path may wait. Never sleep inside the cache lock or repeat a
+    // shared admission. Keep the exact request and its original revision.
+    const limited = deferEvidenceRetry && status===500 && upstream===429 &&
+      body?.stage==='evidence_write' && body?.error==='PUBLISH_ENGINEERING_FAILED';
     // A conditional selection can report a revision conflict even when the
     // requested publication is already selected. Reconcile once, never retry
     // a conflicted mutation. A genuine edit must win.
@@ -20,7 +25,9 @@ export async function deliverPublication({request,invoke,readCurrent,canContinue
       && body?.stage==='selection_revision';
     if (!standalone || !canContinue() || !request.expected_version_revision ||
         !(selectionConflict || transient(status) || (!status && ['ERR_NETWORK','ECONNABORTED','ETIMEDOUT'].includes(error?.code))) ||
-        (upstream && !transient(upstream))) throw error;
+        (upstream && !transient(upstream) && !limited)) throw error;
+    const reconcile = async () => {
+    if (!canContinue()) throw error;
     const current=await readCurrent();
     if (!canContinue() || current?.readState!=='success' || current?.version?.id!==request.version_id) throw error;
     const receipt={firstStatus:status || null,stage:body?.stage || 'transport'};
@@ -46,5 +53,10 @@ export async function deliverPublication({request,invoke,readCurrent,canContinue
           current.version.published_fingerprint!==current.publication?.engineering_fingerprint))) throw error;
     const response=await invoke(request);
     return {...response,recovery:{...receipt,action:'conditional_retry'}};
+    };
+    if (!limited) return reconcile();
+    const seconds = Number(body.retry_after_seconds);
+    if (seconds > 60) throw error;
+    return { retryEvidence: reconcile, delayMs: (seconds > 0 ? seconds : 60) * 1000 + 250 };
   }
 }

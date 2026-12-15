@@ -286,6 +286,7 @@ export function useEngineeringPublicationEffect({
     let bassVerified = false;
     const releasePublication = reserveBassPublication(bassCacheKey(projectId, versionId));
     let ownerContext = null;
+    let cancelBackoff = null;
     let publicationRequestSent = false;
     let failureKind = OUTCOME.VERIFICATION_UNAVAILABLE;
     let cancelled = false;
@@ -511,14 +512,32 @@ export function useEngineeringPublicationEffect({
           }
           return deliverPublication({
             request, invoke: payload => {globalThis.__cb12?.('pub');return base44.functions.invoke('publishEngineering', payload)},
-            canContinue: () => !cancelled,
+            deferEvidenceRetry: true,
+            canContinue: () => !cancelled && (!ownerContext || !isSharedProject(projectId)),
             standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
             readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),
           });
         };
         // The P14 target-bank writer and the completed-result writer share
         // this lock. Hold it through readback and publication admission.
-        const response = await withBassCacheWriteLock(bassCacheKey(projectId, versionId), publishAfterCache);
+        const lockKey = bassCacheKey(projectId, versionId);
+        let response = await withBassCacheWriteLock(lockKey, publishAfterCache);
+        if (response?.retryEvidence) {
+          const deferred = response;
+          if (cancelled || isSharedProject(projectId)) return;
+          recordPublicationAttemptGuarded(projectId, versionId, {
+            status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,
+            message: 'Storage is busy. Saving will resume automatically.', gates: preflight.gates,
+            assessmentComplete: preflight.assessmentComplete, publisherRegistered: true,
+          });
+          await new Promise(resolve => {
+            const timer = setTimeout(resolve, deferred.delayMs);
+            cancelBackoff = () => { clearTimeout(timer); resolve(); };
+          });
+          cancelBackoff = null;
+          if (cancelled || isSharedProject(projectId)) return;
+          response = await withBassCacheWriteLock(lockKey, deferred.retryEvidence);
+        }
         // The effect may have been superseded while the backend call was in
         // flight. Do NOT process the response — a newer effect run owns the
         // current attempt state. The guarded recorder would block a stale
@@ -614,6 +633,7 @@ export function useEngineeringPublicationEffect({
 
     return () => {
       cancelled = true;
+      cancelBackoff?.();
       if (!publicationRequestSent) releasePublication();
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);

@@ -503,7 +503,10 @@ export default async function(req) {
     // Never log client payloads, tokens or engineering data.
     const stage = error?.publicationStage || 'publication';
     const upstream = Number(error?.cause?.response?.status ?? error?.cause?.status ?? error?.response?.status ?? error?.status) || null;
-    console.error('[publishEngineering] failed', { stage, status:upstream });
+    const detail = error?.cause?.response?.data?.detail ?? error?.cause?.data?.detail;
+    const seconds = Number(String(detail || '').match(/Retry after (\d+) seconds?/i)?.[1]);
+    const retryAfter = upstream === 429 && stage === 'evidence_write' && seconds > 0 && seconds <= 60 ? seconds : null;
+    console.error('[publishEngineering] failed', { stage, status:upstream, retryAfter });
     if (error?.publicationConflict) {
       return Response.json({
         error: 'PUBLICATION_UNVERIFIED', stage,
@@ -511,7 +514,7 @@ export default async function(req) {
       }, { status:409 });
     }
     return Response.json({
-      error: 'PUBLISH_ENGINEERING_FAILED', stage, upstream_status:upstream,
+      error: 'PUBLISH_ENGINEERING_FAILED', stage, upstream_status:upstream, retry_after_seconds:retryAfter,
       message: error?.message || 'Unable to publish engineering result.',
       acknowledgement: { status: 'not_published', durably_published: false, complete: false, fingerprint_matches: false, missing: [] },
     }, { status: 500 });

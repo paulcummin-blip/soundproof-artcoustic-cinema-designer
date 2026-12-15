@@ -337,3 +337,31 @@ for(const scenario of ['selected','newer','other-summary','cancelled','shared','
     assert.equal(reads,['shared','other-conflict'].includes(scenario)?0:1);
   });
 }
+
+for(const mode of ['resume','superseded','revision','shared','selection','repeat','no-hint']) {
+  test('bounded evidence rate-limit recovery: '+mode, async()=>{
+    const f=setup();
+    f.body.expected_version_revision=f.db.version.updated_date;
+    let active=true, calls=0;
+    const run=deliverPublication({request:f.body, standalone:mode!=='shared',deferEvidenceRetry:true,
+      canContinue:()=>active, readCurrent:()=>f.lookup(),invoke:async request=>{
+        assert.equal(request,f.body);
+        if(++calls===1 || mode==='repeat')throw Object.assign(new Error('volume'),{response:{status:500,data:{
+          upstream_status:429,error:'PUBLISH_ENGINEERING_FAILED',stage:mode==='selection'?'selection_write':'evidence_write',
+          retry_after_seconds:mode==='no-hint'?null:9}}});
+        return f.run();
+      }});
+    if(['shared','selection'].includes(mode)){await assert.rejects(run);assert.equal(calls,1);return}
+    const deferred=await run;
+    assert.equal(calls,1);
+    assert.equal(deferred.delayMs,mode==='no-hint'?60250:9250);
+    if(mode==='superseded')active=false;
+    if(mode==='revision')f.db.version.updated_date='changed';
+    if(['superseded','revision','repeat'].includes(mode)){
+      await assert.rejects(deferred.retryEvidence());assert.equal(calls,mode==='repeat'?2:1);return;
+    }
+    const result=await deferred.retryEvidence();
+    assert.equal(result.data.acknowledgement.durably_published,true);
+    assert.equal(calls,2);
+  });
+}
