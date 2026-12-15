@@ -1419,12 +1419,19 @@ export class Stage2PlacementController {
   async persist(projectId, versionId, fingerprint, results) {
     if (!projectId || projectId === "free" || !results) return;
     try {
+      const placement = this.placementFingerprint;
+      const stillSelected = () => {
+        const current = getMemory(projectId, versionId);
+        return current.status === 'complete' && current.fingerprint === fingerprint &&
+          current.placementFingerprint === placement;
+      };
       const { syncStage2PlacementCache } = await import("./stage2PlacementPersistence.js");
       // Extract raw transfers from the in-memory cache for this placement
       // fingerprint so they persist across cold reopen + P14 switches.
+      if (!stillSelected()) return;
       let rawTransfersObj = null;
-      if (this.placementFingerprint) {
-        const rawTransfersMap = getCachedRawTransfersForFingerprint(projectId, versionId, this.placementFingerprint);
+      if (placement) {
+        const rawTransfersMap = getCachedRawTransfersForFingerprint(projectId, versionId, placement);
         if (rawTransfersMap.size > 0) {
           rawTransfersObj = {};
           for (const [finalistId, rawTransfer] of rawTransfersMap.entries()) {
@@ -1437,9 +1444,9 @@ export class Stage2PlacementController {
         versionId,
         fingerprint,
         results,
-        this.placementFingerprint,
+        placement,
         rawTransfersObj,
-        null,
+        null, stillSelected,
       );
     } catch (error) {
       // Persistence is diagnostic; keep the calculation in memory.

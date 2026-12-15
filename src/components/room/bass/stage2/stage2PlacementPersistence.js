@@ -1,3 +1,4 @@
+import { packPlacement } from "../../../../../shared/placementPacking.js";
 // stage2PlacementPersistence.js
 // DB persistence for Stage 2 placement canonical evaluation cache.
 // Separate from Stage 1 placement search, applied-layout canonical authority,
@@ -205,7 +206,7 @@ export function isRawTransferCacheValid(hydrated, placementFingerprint) {
  * @param {object|null} rawTransfers — { finalistId → rawTransfer } for the placement fingerprint
  * @param {string|null} existingRecordId
  */
-export async function syncStage2PlacementCache(projectId, versionId, fingerprint, results, placementFingerprint, rawTransfers, existingRecordId) {
+export async function syncStage2PlacementCache(projectId, versionId, fingerprint, results, placementFingerprint, rawTransfers, existingRecordId, stillSelected = () => true) {
   if (!projectId || !versionId || !fingerprint || !results) return null;
   const payload = {
     ...bassDbFilter(projectId, versionId),
@@ -231,13 +232,16 @@ export async function syncStage2PlacementCache(projectId, versionId, fingerprint
   };
   // ADI-STORAGE-01: the large raw-transfer map travels losslessly compressed and is
   // stored by the server in private file storage; the entity keeps compact metadata.
+  const compressed = await packPlacement(payload);
+  if (!stillSelected()) return null;
   const wire = rawTransfers && typeof rawTransfers === "object" && Object.keys(rawTransfers).length && canCompressEvidence()
-    ? { ...payload, raw_transfers: null, raw_transfers_gz: await verifyPersistencePrerequisite(
+    ? { ...compressed, raw_transfers: null, raw_transfers_gz: await verifyPersistencePrerequisite(
       () => encodeEvidence(rawTransfers), "Stage 2 evidence could not be prepared for saving.",
     ) }
-    : payload;
+    : compressed;
   const cache = engineeringEntity("Stage2PlacementCache", projectId, versionId);
   const id = existingRecordId || await findPlacementWriteTarget(cache, bassDbFilter(projectId, versionId), "Stage 2");
+  if (!stillSelected()) return null;
   await writePlacementCache(() => id ? cache.update(id, wire) : cache.create(wire), "Stage 2");
   return payload;
 }

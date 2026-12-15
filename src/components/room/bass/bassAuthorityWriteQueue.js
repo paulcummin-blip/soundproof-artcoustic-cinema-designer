@@ -1,3 +1,4 @@
+import { encodeTargetBank } from "./targetBankStorage.js";
 import { engineeringEntity } from "@/components/state/engineeringEntityAccess";
 import { invalidateProjectAnalysisCacheRead, readProjectRecord } from "@/components/state/projectReadCache";
 import { publishBassReconciliationStatus } from "./bassReconciliationStatus";
@@ -146,10 +147,13 @@ async function flushQueuedBassAuthorityWrite(key) {
       try { project = await readProjectRecord(projectId); }
       catch (error) { throw verificationError("The owning project could not be verified.", error); }
       if (!project) throw verificationError("The owning project could not be verified.");
+      const seed = pendingForegroundBank(projectId, versionId, payload);
+      const encoded = seed && await encodeTargetBank(seed.snapshot);
       const receipt = await withBassCacheWriteLock(key, async () => {
-        const bank = pendingForegroundBank(projectId, versionId, payload);
+        const recent = seed && pendingForegroundBank(projectId, versionId, payload);
+        const bank = recent && JSON.stringify(recent.snapshot) === JSON.stringify(seed.snapshot) ? recent : null;
         const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
-          bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id, takeRecommendation: seal });
+          bank ? { ...payload, target_cache: encoded } : payload, { accountId: project.account_id, takeRecommendation: seal });
         bank?.acknowledge();
         return verified;
       });

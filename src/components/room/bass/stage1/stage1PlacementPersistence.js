@@ -206,7 +206,9 @@ export async function syncStage1PlacementCache(projectId, versionId, fingerprint
   if (!projectId || !versionId || !fingerprint || !results) return null;
   const scope = bassDbFilter(projectId, versionId);
   const persisted = buildPersistedCache(null, fingerprint, results, "complete");
-  const payload = { ...scope, ...persisted };
+  // The quantity fields are authoritative. Clear the legacy recovery mirror
+  // on replacement so a stale matching bucket cannot shadow a fresh study.
+  const payload = { ...scope, ...persisted, completed_by_fingerprint: {} };
   const id = existingRecordId || await findPlacementWriteTarget(entity, scope, "Stage 1");
   await writePlacementCache(() => id ? entity.update(id, payload) : entity.create(payload), "Stage 1");
   return persisted;
@@ -230,7 +232,7 @@ export async function saveRepairedResponse(projectId, versionId, option, evidenc
     const mirror = "completed_by_fingerprint." + saved.current_fingerprint + "." + field;
     const match = { id: saved.recordId, status: "complete", current_fingerprint: saved.current_fingerprint, [field]: saved[field] };
     const result = await writePlacementCache(() => entity.updateMany(match, {
-      $set: { [field]: bucket, [mirror]: bucket },
+      $set: { [field]: bucket, ...(saved.completed_by_fingerprint?.[saved.current_fingerprint]?.[field] ? { [mirror]: bucket } : {}) },
     }), "Stage 1 response");
     if (result?.updated === 1) return bucket;
   }

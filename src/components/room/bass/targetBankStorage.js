@@ -1,4 +1,4 @@
-// Storage only. Single-target seeds, the completed authority, published
+// Storage only. The completed authority, published
 // evidence and report snapshots retain their original representation.
 // Older clients see a cache miss, never a partial engineering contract.
 const packing = "rp22-json-gzip-v1";
@@ -17,7 +17,7 @@ function base64(bytes) {
 
 export async function encodeTargetBank(bank, json = JSON.stringify(bank)) {
   const count = Object.keys(bank?.targets || {}).length;
-  if (count < 2 || count > 8 || !bank.baseDesignFingerprint || json.length < 1024 * 1024
+  if (count < 1 || count > 8 || !bank.baseDesignFingerprint || json.length < 1024 * 1024
       || typeof CompressionStream !== "function" || typeof DecompressionStream !== "function") return bank;
   try {
     const blob = new Blob([json]);
@@ -39,7 +39,7 @@ export async function decodeTargetBank(stored) {
       || stored.chunks.length > Math.ceil(stored.length / chunkChars)
       || stored.chunks.some(part => typeof part !== "string" || !part.length || part.length > chunkChars)
       || stored.chunks.reduce((n, part) => n + part.length, 0) > stored.length
-      || stored.count < 2 || stored.count > 8 || !stored.baseDesignFingerprint) return null;
+      || stored.count < 1 || stored.count > 8 || !stored.baseDesignFingerprint) return null;
   try {
     const bytes = stored.chunks.map(part => {
       const binary = atob(part);

@@ -1,3 +1,4 @@
+import { unpackPlacement } from './placementPacking.js';
 import { canonicalStage2Payload, rawStage2Record } from "./stage2SelectedPayload.js";
 // SHARE-02Q3 + SECURITY-01 — engineering cache persistence.
 // One authorised, fenced path for the engineering caches that the Stage 1/2
@@ -162,8 +163,8 @@ async function performEngineeringOperation(entities, {
     try {
       const needsFile = !!row.raw_transfers_ref && !(includeRecord && row.raw_transfers);
       const bytes = needsFile ? await loadVerifiedEvidence(storage, row, scope) : null;
-      if (variant === 'canonical') return { status: 200, body: await canonicalStage2Payload(row, bytes) };
-      const record = variant === 'raw' ? rawStage2Record(row) : shapeRow(row);
+      if (variant === 'canonical') return { status: 200, body: await canonicalStage2Payload(await unpackPlacement(row), bytes) };
+      const record = variant === 'raw' ? rawStage2Record(row) : shapeRow(includeRecord ? await unpackPlacement(row) : row);
       if (!bytes) return includeRecord ? { status: 200, body: { record } } : fail(404, 'NO_EVIDENCE');
       const ref = row.raw_transfers_ref;
       return { status: 200, body: {
@@ -203,10 +204,11 @@ async function performEngineeringOperation(entities, {
     const owned = rows.filter((r) => !foreign(r));
     const eligible = await filterEligible(owned, quarantines, pendingId);
     const metadataOnly = name === 'Stage2PlacementCache' && body?.candidate_metadata === true && fields;
-    const kept = eligible.slice(0, limit).map(row => {
+    const kept = [];
+    for (const row of eligible.slice(0, limit)) {
       const shaped = shapeRow(row);
-      return metadataOnly ? Object.fromEntries(fields.filter(key => Object.hasOwn(shaped, key)).map(key => [key, shaped[key]])) : shaped;
-    });
+      kept.push(metadataOnly ? Object.fromEntries(fields.filter(key => Object.hasOwn(shaped, key)).map(key => [key, shaped[key]])) : spec.evidence ? await unpackPlacement(shaped) : shaped);
+    }
     if (metadataOnly && !Array.isArray(found)) return fail(503, 'EVIDENCE_UNAVAILABLE');
     return { status: 200, body: {
       records: kept, withheld: rows.length - kept.length,
@@ -254,6 +256,8 @@ async function performEngineeringOperation(entities, {
     const data = sanitise(body?.data, spec, scope);
     if (!data) return fail(400, 'INVALID_REQUEST');
     if (spec.evidence) {
+      // Validate bounded expansion before accepting an encoded bucket.
+      try { await unpackPlacement(data); } catch { return fail(400, 'INVALID_EVIDENCE'); }
       const prepared = await prepareEvidence(data);
       if (prepared.error) return fail(400, prepared.error);
       evidence = prepared.evidence;
@@ -282,6 +286,8 @@ async function performEngineeringOperation(entities, {
     if (spec.evidence) {
       // The reference must bind to the fingerprint the row will carry after this write.
       if ((data.raw_transfers_gz || data.raw_transfers) && !str(data.placement_fingerprint) && str(existing.placement_fingerprint)) data.placement_fingerprint = existing.placement_fingerprint;
+      // Validate bounded expansion before accepting an encoded bucket.
+      try { await unpackPlacement(data); } catch { return fail(400, 'INVALID_EVIDENCE'); }
       const prepared = await prepareEvidence(data);
       if (prepared.error) return fail(400, prepared.error);
       evidence = prepared.evidence;
