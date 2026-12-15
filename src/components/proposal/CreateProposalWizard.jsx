@@ -739,6 +739,10 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     </div>
   ) : null;
 
+  const direct=projectLocked && canonicalVersionCount===1 && proposalType==='system_summary';
+  useEffect(()=>{
+    if(step===2 && direct && selectedVersionIds.length===1 && readiness.ready && !snapshotLoading)setStep(3);
+  },[step,direct,selectedVersionIds.length,readiness.ready,snapshotLoading]);
   const imageryDialog = (
     <ImageryPrompt
       stage={imageryPrompt}
@@ -853,10 +857,6 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const visiblePosition = Math.max(1, visibleStepIndexes.filter((i) => i <= step).length);
   const previousVisibleStep = [...visibleStepIndexes].reverse().find((i) => i < step);
 
-  const direct=projectLocked && canonicalVersionCount===1 && proposalType==='system_summary';
-  useEffect(()=>{
-    if(step===2 && direct && versionsValid && readiness.ready && !snapshotLoading)setStep(3);
-  },[step,direct,versionsValid,readiness.ready,snapshotLoading]);
   const handleNext = () => {
     // The step's block is stated once — by the document status card above, and by
     // Next being unavailable. No second warning sentence is placed beside it.
