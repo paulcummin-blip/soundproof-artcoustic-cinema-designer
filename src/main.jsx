@@ -27,7 +27,12 @@ if (import.meta.hot) {
 
 if(typeof window!=='undefined'&&window.parent!==window&&location.host.startsWith("preview")&&!window.__db13){
 const enabled=()=>location.search.includes('6b1eb109ee22fee2ab5b8d32')
-const say=window.__db13=(...a)=>{if(enabled())console.info("DB13 "+JSON.stringify([Date.now(),...a]))}
+let ledger=[]
+const say=window.__db13=(...a)=>{if(enabled()){
+ const item=[Date.now(),...a];console.info("DB13 "+JSON.stringify(item));ledger.push(item)
+ if(ledger.length>300)ledger.shift()
+ if(a[0]==='R'||a[0]==='S'||a[0]==='C')for(let i=0;i<ledger.length;i+=12)console.info("Ledger13 "+JSON.stringify(ledger.slice(i,i+12)))
+}}
 const bytes=x=>new TextEncoder().encode(typeof x==='string'?x:JSON.stringify(x)).length
 const X=XMLHttpRequest.prototype,open=X.open,send=X.send
 X.open=function(m,u,...args){this._db13=/^(POST|PATCH|PUT|DELETE)$/i.test(m)&&String(u).match(/\/(entities|functions)\/([\w-]+)/);return open.call(this,m,u,...args)}
