@@ -406,7 +406,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     worker.onmessage = event => { if (event.data?.generation === generation) ticket.reply = event; };
     worker.onerror = event => { ticket.error = event; };
     try {
-      /*SP10*/globalThis.__sp10?.("direct",generation,simulationRequest.sources.length);/*END10*/worker.postMessage({ generation, payload: simulationRequest });
+      worker.postMessage({ generation, payload: simulationRequest });
     } catch {
       postedLayout.current = null;
       worker.terminate();
@@ -486,7 +486,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     const cachedCoversIntegration = !integration.enabled
       || cachedRoomPhysics?.integrationSignature === integrationSignature;
     if (cachedRoomPhysics && cachedCoversIntegration) {
-      early?.worker.terminate();/*SP10*/globalThis.__sp10?.("reuse",generation);/*END10*/
+      early?.worker.terminate();
       finish({ status: "complete", result: cachedRoomPhysics, error: null });
       return () => { cancelled = true; };
     }
@@ -556,7 +556,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
         }
         completed = true;
         worker.onmessage = worker.onerror = null;
-        /*SP10*/globalThis.__sp10?.("raw-end",generation,message.tm);/*END10*/idleSimulationWorker.current = worker;
+        idleSimulationWorker.current = worker;
         finish({ status: "complete", result: message.result, error: null });
       } else {
         finish({ status: "error", result: null, error: message.error || "Authoritative bass simulation failed" });
@@ -568,15 +568,15 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       worker.terminate();
     };
     if (early) {
-      /*SP10*/globalThis.__sp10?.("claim",generation);/*END10*/if (early.error) worker.onerror(early.error);
+      if (early.error) worker.onerror(early.error);
       else if (early.reply) worker.onmessage(early.reply);
     } else {
-      /*SP10*/globalThis.__sp10?.("raw",generation,!!retained,hasManualRequest,simulationRequest.sources.length);/*END10*/worker.postMessage({ generation, payload: simulationRequest });
+      worker.postMessage({ generation, payload: simulationRequest });
     }
 
     return () => {
       cancelled = true;
-      /*SP10*/if(!completed)globalThis.__sp10?.("kill",generation);/*END10*/if (!completed) worker.terminate();
+      if (!completed) worker.terminate();
       if (activeSimulationWorker.current === worker) activeSimulationWorker.current = null;
 
       // ── INSTRUMENTATION: Worker TERMINATED with reason ─────────────────

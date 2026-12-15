@@ -35,10 +35,10 @@ self.onmessage = (event) => {
   }
 
   try {
-    /*SP10*/const start=Date.now();/*END10*/const result = simulateAuthoritativeBassResponse({ ...payload, transferCache });
-    /*SP10*/const mid=Date.now();/*END10*/const integrationTransfers = captureIntegrationTransfers(payload, result);
+    const result = simulateAuthoritativeBassResponse({ ...payload, transferCache });
+    const integrationTransfers = captureIntegrationTransfers(payload, result);
     self.postMessage({
-      type: "complete",/*SP10*/tm:[start,mid-start,Date.now()-mid],/*END10*/
+      type: "complete",
       generation,
       result: integrationTransfers ? { ...result, integrationTransfers } : result,
     });

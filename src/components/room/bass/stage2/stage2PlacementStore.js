@@ -79,7 +79,7 @@ function setMemory(projectId, versionId, patch) {
   const prev = getMemory(projectId, versionId);
   const next = { ...prev, ...patch };
   memoryByProject.set(key, next);
-  /*SP10*/const startEv10=performance.now();/*END10*/notify();/*SP10*/globalThis.__sp10?.("s2upd", next.phase, next.completedJobs,Math.round(performance.now()-startEv10));/*END10*/
+  notify();
   return next;
 }
 

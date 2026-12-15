@@ -599,7 +599,7 @@ export function useEngineeringPublicationEffect({
           assessmentComplete: preflight.assessmentComplete,
           gates: preflight.gates,
         });
-        /*SP10*/globalThis.__sp10?.("pubStop",err?.response?.status,err?.response?.data?.stage,err?.response?.data?.upstream_status,err?.response?.data?.error);/*END10*/console.error('[publishEngineering] attempt stopped:', err?.message || err);
+        console.error('[publishEngineering] attempt stopped:', err?.message || err);
       } finally {
         releasePublication();
       }

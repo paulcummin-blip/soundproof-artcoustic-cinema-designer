@@ -71,7 +71,7 @@ function LayoutCalculation({ applySettleRef, applyRecalcPulse, shared, readOnly 
       && !!shared?.canCalculate
       && !shared?.calculationInProgress;
     const { state: next, action } = resolveApplyRecalcSettle(settleState, liveFp, gateReady);
-    /*SP10*/globalThis.__sp10?.("layout",action,liveFp?.slice(0,23),gateReady);/*END10*/applySettleRef.current = next;
+    applySettleRef.current = next;
     if (action === "fire") {
       shared.onCalculate({ layoutSelection: true });
     } else if (action === "observe") {

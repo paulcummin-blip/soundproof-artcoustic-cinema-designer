@@ -263,7 +263,7 @@ export class P14TargetBackgroundScheduler {
 
     this.running = true;
     const target = this.queue.shift();
-    /*SP10*/globalThis.__sp10?.("bg",target.key);/*END10*/this.currentTarget = target;
+    this.currentTarget = target;
     const allKeys = (this.allTargets || []).map((item) => item.key);
     const progress = getTargetCacheProgress(this.projectId, this.versionId, this.currentBaseDesignFingerprint, allKeys);
     beginP14AnalysisJob(this.projectId, this.versionId, {
@@ -581,7 +581,7 @@ export class P14TargetBackgroundScheduler {
       ? time("readback", () => getTargetCacheEntry(this.projectId, this.versionId, this.currentBaseDesignFingerprint, target.key))
       : null;
 
-    /*SP10*/globalThis.__sp10?.("pt",target.key,Object.fromEntries(Object.entries(timings).map(([k,v])=>[k,Math.round(v)])));/*END10*/pushP14BgTimingRecordFromTimings(target.key, timings);
+    pushP14BgTimingRecordFromTimings(target.key, timings);
     if (isDev) {
       const keys = ["select", "finalResponse", "authority", "applyAuthority", "metricAuthority", "publication", "adapter", "compact", "graphPayload", "cacheInsert", "readback"];
       const total = keys.reduce((sum, k) => sum + (timings[k] || 0), 0);
@@ -739,7 +739,7 @@ export class P14TargetBackgroundScheduler {
       }
     }
 
-    /*SP10*/globalThis.__sp10?.("bg-end");/*END10*/this.currentTarget = null;
+    this.currentTarget = null;
     this.running = false;
     this.scheduleNext();
   }

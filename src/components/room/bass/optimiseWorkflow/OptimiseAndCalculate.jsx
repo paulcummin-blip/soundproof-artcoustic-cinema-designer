@@ -780,7 +780,7 @@ export default function OptimiseAndCalculate({
         key: trace.designFingerprint, base: startingBase, target: startingTarget, superseded: false };
       automaticSearch.current = search;
       const superseded = () => !!search && (search.superseded || automaticSearchSuperseded(search, sharedRef.current));
-      /*SP10*/globalThis.__sp10?.("adi",manual);/*END10*/const result = await runOptimisation({
+      const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
@@ -796,7 +796,7 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-      /*SP10*/globalThis.__sp10?.("adi-end",result.status);/*END10*/measuredRuntime = result.runtimeMetrics || measuredRuntime;
+      measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
@@ -1632,7 +1632,7 @@ export default function OptimiseAndCalculate({
     userQuiet, isDragging: dragActive, electronicMissing,
     editingAvailable: getSaveMode(projectId) !== "blocked",
   });
-  /*SP10*/useEffect(()=>{if(autoElectronicDecision.run || retained)globalThis.__sp10?.('review',autoElectronicDecision.reason,retained,shared?.cacheKey?.slice(0,23),savedJointPlan?.recordKind,shared?.completedBassAuthority?.contract?.fingerprints?.baseDesign===shared?.baseDesignFingerprint,planSuperseded,!!verifiedElectronicChanges(savedJointPlan,appState?.splConfig?.bassAdiReceipt,{projectId,versionId,currentDesignFingerprint:shared?.cacheKey}),savedJointPlan?.terminalTrace?.planSave,adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt,shared?.authoritative?.integrationIdentity),latestJointRun?.runId===savedJointPlan?.run?.runId)},[autoElectronicDecision.reason,retained,shared?.cacheKey]);/*END10*/const checkedRun = useRef(null);
+  const checkedRun = useRef(null);
   useEffect(() => {
     if (autoElectronicDecision.reason !== "verify_retained_plan" || !savedJointPlan || runningRef.current) return;
     const id = savedJointPlan.run.runId;
@@ -1810,6 +1810,10 @@ export default function OptimiseAndCalculate({
   const electronicRecord = getAutomaticElectronicRunRecord(projectId, versionId, electronicKey);
   const deliberatelyCancelled = electronicRecord?.state === "declined";
   const isCancelledState = status === "cancelled" || deliberatelyCancelled;
+  // A cancelled repeat does not remove the earlier exact saved result.
+  // Keep its settings visible without exposing actions from the old run.
+  const savedAfterCancel = isCancelledState && retained === "saved" && !planStale
+    && shared?.hasCurrentResult && showResultsPanel;
   const isComplete = status === "complete";
   const failureDisplay = assessmentFailureStatus(workflowState, isTimedOut);
   // ADI workflow is actively running (or wrapping up) when the workflow store
@@ -1898,7 +1902,7 @@ export default function OptimiseAndCalculate({
         ) : null
       )}
 
-      {!adiWorkflowRunning && !isCancelledState && showResultsPanel && (retainedResult || (!isError && !isTimedOut)) && (
+      {!adiWorkflowRunning && (!isCancelledState || savedAfterCancel) && showResultsPanel && (retainedResult || (!isError && !isTimedOut)) && (
         <AdiOptimiserResults
           previousAssessment={previousResultOnly(retainedResult, isError, isTimedOut)}
           planView={planView}
@@ -1911,12 +1915,12 @@ export default function OptimiseAndCalculate({
           projectId={projectId}
           versionId={versionId}
           currentDesignFingerprint={shared?.cacheKey || null}
-          onRunAgain={readOnly ? null : runCalibrationAutoApply}
+          onRunAgain={readOnly || isCancelledState ? null : runCalibrationAutoApply}
           runAgainLabel={recoveryBusy ? "Retrying save…" : isPlanPersistenceFailure(savedJointPlan?.failure?.status) ? "Save ADI Result" : undefined}
           saveBusy={recoveryBusy}
-          readOnly={readOnly}
-          handleApplyLever={readOnly ? null : handleApplyLever}
-          handleUndoLever={readOnly ? null : handleUndoLever}
+          readOnly={readOnly || isCancelledState}
+          handleApplyLever={readOnly || isCancelledState ? null : handleApplyLever}
+          handleUndoLever={readOnly || isCancelledState ? null : handleUndoLever}
           leverApplyBusy={leverApplyBusy}
           isRunning={false}
         />
@@ -2002,8 +2006,10 @@ export default function OptimiseAndCalculate({
       {isCancelledState && !adiWorkflowRunning && !readOnly && (
         <div className="space-y-1" role="status">
           <p className="text-[12px] text-[#625143]">
-            {deliberatelyCancelled ? "Electronic commissioning cancelled." : "Electronic commissioning interrupted."}
-            {hasResults && shared?.hasCurrentResult && " The current bass assessment is available."}
+            {savedAfterCancel
+              ? (deliberatelyCancelled ? "Reassessment cancelled. The saved assessment is unchanged." : "Reassessment interrupted. The saved assessment is unchanged.")
+              : (deliberatelyCancelled ? "Electronic commissioning cancelled." : "Electronic commissioning interrupted.")}
+            {!savedAfterCancel && hasResults && shared?.hasCurrentResult && " The current bass assessment is available."}
           </p>
           <AdiAssessmentRetryLink
             label={RETRY_ASSESSMENT_LABEL}

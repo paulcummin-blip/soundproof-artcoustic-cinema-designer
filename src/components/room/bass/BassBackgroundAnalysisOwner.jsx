@@ -1765,7 +1765,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
         return { action: "cached", fingerprint: cacheKey };
       }
       clearPublicationTrace();
-      /*SP10*/globalThis.__sp10?.("admit",cacheKey.slice(0,23));/*END10*/setColdReloadRecovered(false);
+      setColdReloadRecovered(false);
       const diagnosticToken = collectDiagnostics ? createDiagToken("manual-authoritative") : null;
       if (diagnosticToken) recordDiagStage(diagnosticToken, "token-created", { origin: "manual-authoritative", collectDiagnostics: true });
 

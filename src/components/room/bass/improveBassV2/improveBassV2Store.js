@@ -73,7 +73,7 @@ function publish(projectId, versionId, patch) {
   const key = bassCacheKey(projectId, versionId);
   const current = getImproveBassV2State(projectId, versionId);
   states.set(key, { ...current, ...patch, projectId: key });
-  /*SP10*/const startEv10=performance.now();/*END10*/listeners.forEach((l) => l());/*SP10*/globalThis.__sp10?.("v2upd", patch.phase || Object.keys(patch)[0],patch.progressCurrent,Math.round(performance.now()-startEv10));/*END10*/
+  listeners.forEach((l) => l());
   return states.get(key);
 }
 
