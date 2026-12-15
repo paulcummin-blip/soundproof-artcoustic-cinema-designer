@@ -254,7 +254,7 @@ export async function buildReportDesignIntentAttempt({
       // is for may be acknowledged gently; where it records none, the writer is told
       // plainly that no intended use is stated and none is invented. It changes no
       // fact, no image and no fingerprint.
-      briefSupplied: Boolean(String(project?.notes || '').trim()),
+      briefSupplied: false, // private project notes are not client context
     }),
     onEvidencePack,
     restoreCandidate: reuseVerified && expectedContextRevision && snapshot.payload?.design_intent?.context_revision === confirmedContextRevision

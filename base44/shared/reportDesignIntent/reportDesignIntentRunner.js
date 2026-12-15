@@ -117,7 +117,7 @@ function buildIntentDesignContext({ engineeringSnapshot, project, versions, clie
     const built = buildProjectInterpretation({
       snapshot: engineeringSnapshot,
       project: project || null,
-      clientBrief: clientBrief || project?.notes || '',
+      clientBrief: clientBrief || '',
       reportType: 'single',
       versions,
       reportLabel: 'Project Report',
@@ -147,7 +147,7 @@ function buildIntentDesignContext({ engineeringSnapshot, project, versions, clie
         view: interpretationView(interpretation, { pack }),
         }
         : null,
-        editorial_brief: buildEditorialBrief({ dealerNotes: designerNotes || project?.notes || null }),
+        editorial_brief: buildEditorialBrief({ proposal: { client_brief: clientBrief || '' } }),
   };
 }
 

@@ -471,7 +471,7 @@ export function buildComparisonReading({ proposal = null } = {}) {
 export function buildEditorialBrief({ proposal = null, dealerNotes = null } = {}) {
   const clientBrief = asText(proposal?.client_brief);
   const narrativeBrief = asText(proposal?.narrative_brief);
-  const notes = asText(dealerNotes) || asText(proposal?.metadata?.dealer_notes);
+  const notes = asText(dealerNotes); // never inherit private proposal metadata
   const brief = { client_brief: clientBrief, narrative_brief: narrativeBrief, designer_notes: notes };
   // Parse the material objectives from the brief so the writer has an explicit
   // list of what to address, rather than a raw text block it can skim. Each

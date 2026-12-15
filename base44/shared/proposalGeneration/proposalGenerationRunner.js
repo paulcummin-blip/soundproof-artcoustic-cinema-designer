@@ -50,7 +50,7 @@ import { createGenerationHistory } from './proposalGenerationRepository.js';
 export function proposalRequestContext(proposal = {}) {
   return {
     clientBrief: [proposal?.client_brief, proposal?.narrative_brief].filter(Boolean).join('\n'),
-    dealerNotes: proposal?.metadata?.dealer_notes || '',
+    dealerNotes: '',
   };
 }
 

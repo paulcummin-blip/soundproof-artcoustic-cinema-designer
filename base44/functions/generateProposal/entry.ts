@@ -1,3 +1,4 @@
+import { writingBrief } from '../../shared/clientBrief.js';
 import { sharedProposalGenerationAccess } from '../../shared/sharedProposalDocuments.js';
 import { contextRevision } from '../../shared/designContext/designContextPersistence.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
@@ -85,7 +86,7 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { request_id, project_id, version_id, account_id, narrative_goal, proposal_type, selected_version_ids, client_brief, parent_proposal_id, clarification_answers, narrative_steer } = body;
+    const { request_id, project_id, version_id, account_id, narrative_goal, proposal_type, selected_version_ids, parent_proposal_id, clarification_answers, narrative_steer } = body;
     requestId = request_id || null;
     requestVersionId = selected_version_ids?.[0] || version_id || null;
     runtimeEnvironment = body.runtime_environment === 'preview'
@@ -121,7 +122,7 @@ export default async function(req) {
       sharedAccess = await sharedProposalGenerationAccess(base44, user, { ...body, version_id: requestVersionId });
     }
     const entities = sharedAccess?.entities || base44.entities;
-    const existing = await entities.Proposal.filter({ creation_request_id: request_id });
+    const existing = await entities.Proposal.filter({ creation_request_id: request_id, project_id });
     if (existing?.[0]) {
       const existingSections = await entities.ProposalSection.filter({ proposal_id: existing[0].id });
       const expectedSectionCount = resolveSections(existing[0].proposal_type || 'single').length;
@@ -160,6 +161,10 @@ export default async function(req) {
       return Response.json({ error: 'Project account does not match the active account.' }, { status: 403 });
     }
 
+    // Freeze the approved project revision for this new narrative only.
+    let client_brief;
+    try { client_brief = writingBrief(project,body); }
+    catch { return Response.json({error:'The Client Brief changed or needs review. Reopen it before generating.'},{status:409}); }
     // ── Start operation monitoring (fail-open) ──
     await startOperation(base44, {
       operation_id: request_id,
@@ -511,7 +516,9 @@ export default async function(req) {
         // editorial coverage gate applies to it: it may not be issued or sent to
         // the client until its copy meaningfully addresses the designer's brief.
         // Existing proposals predate this flag and are never blocked by it.
-        brief_coverage_required: true,
+        brief_coverage_required: Boolean(client_brief),
+        project_brief_revision: body.brief_revision ?? null,
+        without_brief: body.without_brief === true,
         project_interpretation: primaryInterpretation,
         // The designer's narrative steer, kept with the proposal it shaped: the
         // subjects to weigh and the subjects kept out of the client-facing
