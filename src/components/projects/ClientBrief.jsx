@@ -39,7 +39,7 @@ export function ProjectBrief({projectId,versionId,initial,onStage,onDirty,readOn
 
 export default function BriefEditor({projectId,versionId,store,onStage,onDirty,readOnly=false}){
   const {user}=useAuth();
-  const pilot=isStrictMasterAdmin(user)||user?.role==='admin';
+  const pilot=isStrictMasterAdmin(user);
   const [source,setSource]=useState('');
   const [draft,edit]=useState(null);
   const [review,showReview]=useState('');
@@ -74,7 +74,7 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
         if(!next[k])next[k]=v;
         else if(!next[k].toLowerCase().includes(v.toLowerCase())) next[k]+='\n'+v;
       }
-      if(!result.review && asBrief(existing)===asBrief(next))return say('No new client details found. Your brief is unchanged.');
+      if(!result.review && asBrief(existing)===asBrief(next)){setSource("");return say('No new client details found. Your brief is unchanged.');}
       edit(next);showReview(result.review||'');setSource('');
       say(asBrief(existing)?'New points are appended below your wording. Check the changes before saving.':'Check the summary and edit anything you wish.');
     }catch{fail('Couldn’t interpret these notes. Check for private details or use the manual options. Nothing was saved.');}
@@ -120,7 +120,7 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
       <button type="button" className={link} onClick={()=>showReview('')}>Reviewed</button></div>}
     {Object.entries(headings).filter(([k])=>extra||filled.includes(k)||draft?.[k]==='').map(([k,title])=>
       <label key={k} className="block font-medium">{title}
-        <textarea aria-label={title} className={field+' mt-1 font-normal'} rows={Math.min(9,Math.max(2,(summary[k]||'').split('\n').length+Math.floor((summary[k]||'').length/75)))} value={summary[k]||''} onChange={e=>change(k,e.target.value)}/>
+        <textarea aria-label={title} className={field+' mt-1 font-normal min-h-[4.5rem] max-h-80 [field-sizing:content]'} rows={Math.min(9,Math.max(2,(summary[k]||'').split('\n').length+Math.floor((summary[k]||'').length/75)))} value={summary[k]||''} onChange={e=>change(k,e.target.value)}/>
         {draft&&summary[k]!==record.summary[k]&&record.summary[k]&&<span className="block text-xs font-normal text-[#6a645b] whitespace-pre-line">Saved wording · {record.summary[k]}</span>}
       </label>)}
     {!extra&&filled.length<4&&!readOnly&&<button type="button" className={link} onClick={()=>expand(true)}>{filled.length?'Add another detail':'Write a summary yourself'}</button>}

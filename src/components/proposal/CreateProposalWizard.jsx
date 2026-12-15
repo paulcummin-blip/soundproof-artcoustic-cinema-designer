@@ -1021,6 +1021,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       <div className="flex gap-4 mt-12 pt-8 border-t border-[#E5E1D8]">
         {previousVisibleStep !== undefined && (
           <button
+            disabled={step === 3 && briefDirty}
             onClick={() => setStep(previousVisibleStep)}
             className="px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#625143] hover:text-[#1B1A1A] transition-colors"
           >

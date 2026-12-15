@@ -107,7 +107,7 @@ async function readRecordedInterpretations(base44, projectId, versionIds = []) {
     }
     return out;
   } catch (error) {
-    console.error('[generateAdiNarrativeSuggestions] recorded design reasoning unavailable:', error?.message);
+    console.error('[generateAdiNarrativeSuggestions] recorded design reasoning unavailable:');
     return [];
   }
 }
@@ -328,7 +328,7 @@ export default async function (req) {
     // it, and then only labelled as an assumption.
     const parameterPolicy = buildExcludedParameterPolicy({
       clientBrief: body?.client_brief || '',
-      dealerNotes: body?.dealer_notes || '',
+      dealerNotes: '',
     });
     const parameterRule = buildClientFacingParameterRule(parameterPolicy);
 
@@ -377,15 +377,13 @@ export default async function (req) {
       factsByVersionId,
       fallbackVersionId: primaryVersionId,
     });
-    for (const drop of droppedInterpretationStatements) {
-      console.log('[ADI interpretation check] unsupported statement removed', JSON.stringify(drop));
-    }
+    if (droppedInterpretationStatements.length) console.log('[ADI interpretation check] unsupported count', droppedInterpretationStatements.length);
 
     // The material a suggestion's reasoning is read from, exactly as the Client Brief
     // audit reads it: the recorded interpretation, and the designer's own words in the
-    // brief and notes. A decision recorded nowhere here is not established, so ADI never
+    // approved brief. A decision recorded nowhere here is not established, so ADI never
     // suggests explaining it.
-    const reasoningMaterial = [rationale, body?.client_brief || '', body?.dealer_notes || '']
+    const reasoningMaterial = [rationale, body?.client_brief || '']
       .filter((part) => String(part).trim().length > 0)
       .join('\n\n');
 
@@ -411,7 +409,7 @@ export default async function (req) {
         });
         comparisonAiChips = normaliseSuggestions(result);
       } catch (error) {
-        console.error('[generateAdiNarrativeSuggestions] ADI comparison suggestions unavailable, grounded examples only:', error?.message);
+        console.error('[generateAdiNarrativeSuggestions] ADI comparison suggestions unavailable, grounded examples only:');
       }
 
       const { suggestions, diagnostics } = resolveComparisonNarrativeChips({
@@ -436,9 +434,7 @@ export default async function (req) {
         askedQuestionIds,
       });
 
-      for (const entry of diagnostics) {
-        console.log('[ADI narrative chip]', JSON.stringify(entry));
-      }
+      console.log('[ADI narrative chip] count', diagnostics.length);
 
       return Response.json({
         available: true,
@@ -485,7 +481,7 @@ export default async function (req) {
       });
       aiChips = normaliseSuggestions(result);
     } catch (error) {
-      console.error('[generateAdiNarrativeSuggestions] ADI suggestions unavailable, grounded examples only:', error?.message);
+      console.error('[generateAdiNarrativeSuggestions] ADI suggestions unavailable, grounded examples only:');
     }
 
     // Validate every chip against the same snapshot before it is returned. The
@@ -509,11 +505,9 @@ export default async function (req) {
       askedQuestionIds,
     });
 
-    // Diagnostics trail for every chip: text, source fields, source values and
+    // Keep chip text out of telemetry. Return diagnostics to the dealer showing
     // whether it passed, was rewritten, or was rejected.
-    for (const entry of diagnostics) {
-      console.log('[ADI narrative chip]', JSON.stringify(entry));
-    }
+    console.log('[ADI narrative chip] count', diagnostics.length);
 
     return Response.json({ available: true, suggestions, diagnostics, clarifications });
   } catch (error) {
