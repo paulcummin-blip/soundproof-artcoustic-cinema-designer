@@ -16,7 +16,8 @@ import ProposalTypeStep from '@/components/proposal/wizard/ProposalTypeStep';
 import VersionSelectStep from '@/components/proposal/wizard/VersionSelectStep';
 import useCanonicalProjectVersions from '@/components/proposal/wizard/useCanonicalProjectVersions';
 import ClientBriefStep from '@/components/proposal/wizard/ClientBriefStep';
-import { validateSteeringBrief } from '@/components/proposal/wizard/steeringBriefValidation';
+import { useProjectBrief } from '@/components/projects/ClientBrief';
+import { asBrief } from '../../../base44/shared/clientBrief.js';
 import ClarificationStep from '@/components/proposal/wizard/ClarificationStep';
 import GenerateStep, { GENERATION_PHASE } from '@/components/proposal/wizard/GenerateStep';
 import { confirmProposalSectionsSaved } from '@/components/proposal/wizard/proposalHandoffAuthority';
@@ -40,7 +41,7 @@ const STEPS = [
   { key: 'project', label: 'Project' },
   { key: 'type', label: 'Type' },
   { key: 'versions', label: 'Versions' },
-  { key: 'brief', label: 'Steering Brief' },
+  { key: 'brief', label: 'Client Brief' },
   { key: 'clarify', label: 'Clarify' },
   { key: 'generate', label: 'Generate' },
 ];
@@ -114,7 +115,13 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     }).catch(() => { if (!cancelled) setProjectIdentity(null); });
     return () => { cancelled = true; };
   }, [selectedProjectId]);
-  const [clientBrief, setClientBrief] = useState(regenerateFrom?.client_brief || restoredDraft?.clientBrief || '');
+  const briefStore = useProjectBrief(selectedProjectId,selectedVersionIds[0]);
+  const [briefDirty, setBriefDirty] = useState(false);
+  const [omitBrief, setOmitBrief] = useState(false);
+  const approved = briefStore.record;
+  const clientBrief = omitBrief || !approved?.summary ? '' : asBrief(approved.summary);
+  const briefProblem = briefDirty ? 'Save your brief or discard changes before continuing.'
+    : !omitBrief && (!approved || approved.error) ? 'Review the Client Brief or continue without one.' : '';
   // ── ADI clarifications ──
   // The questions ADI asks about a design decision the evidence records no reason
   // for, and the designer's own answers to them. The answers are held SEPARATELY
@@ -344,7 +351,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     projectId: selectedProjectId,
     proposalType,
     selectedVersionIds,
-    clientBrief,
+    clientBrief: '', // restored from server, never store correspondence
     clarificationAnswers,
     step,
     finalStep: STEPS.length - 1,
@@ -363,7 +370,8 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     markGenerationStarted();
     setSelectedProjectId(projectId);
     setSelectedVersionIds([]);
-    setClientBrief('');
+    setOmitBrief(false);
+    setBriefDirty(false);
     setClarificationAnswers({});
     setClarifications([]);
     setExplainedQuestions([]);
@@ -408,11 +416,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   }, [projectLocked, regenerateFrom, selectedProjectId, versionsLoading, step, canonicalVersionCount,
     canonicalVersions, selectedVersionIds, proposalType, handleSelectVersions]);
 
-  const handleClientBriefChange = useCallback((brief) => {
-    setClientBrief(brief);
-    creationRequestIdRef.current = null;
-  }, []);
-
+  useEffect(()=>{creationRequestIdRef.current=null;},[approved?.revision,omitBrief]);
   // One clarification question, answered or passed. Passing clears any answer, so a
   // passed question can never be read as an answered one.
   const handleClarificationAnswer = useCallback((question, patch) => {
@@ -552,8 +556,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const handleGenerate = async () => {
     if (generationInFlightRef.current || !selectedProjectId || selectedVersionIds.length === 0) return;
     if (!selectedProject) { setError('The proposal project could not be identified. Return to the project and choose Create Client Proposal again.'); return; }
-    const briefCheck = validateSteeringBrief(clientBrief);
-    if (!briefCheck.valid) { setError(briefCheck.reason); return; }
+    if (briefProblem) { setError(briefProblem); return; }
     // Imagery: with no usable image in the Library the designer is asked, once,
     // whether to add some or to continue with Artcoustic imagery. Images present
     // (or a Library that cannot be read) proceed without any prompt.
@@ -632,7 +635,8 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
               versionIds: selectedVersionIds, versions: canonicalVersions,
             }) }),
         narrative_goal: 'luxury_cinema',
-        client_brief: clientBrief,
+        brief_revision: approved?.revision,
+        without_brief: omitBrief,
         // The designer's own answers to ADI's clarification questions. They are
         // stored with the proposal and handed to the writer as design intent for
         // the sections they belong to — never printed as standalone text.
@@ -660,7 +664,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         throw new Error('No proposal ID returned');
       }
     } catch (err) {
-      console.error('Generation failed:', err);
+      console.error('Generation failed',err?.response?.status);
       const errorData = err?.response?.data;
       if (errorData?.cleanup_succeeded === true) {
         creationRequestIdRef.current = null;
@@ -780,12 +784,6 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     ? selectedVersionIds.length >= (typeDef?.minVersions || 2)
     : selectedVersionIds.length === 1;
 
-  // The Steering Brief is required before a new proposal can be generated: a
-  // modest, substantive check (not a word count) ensures some real project
-  // context has been entered. A regeneration carries the original brief, so a
-  // previously meaningful brief stays valid.
-  const briefValidation = validateSteeringBrief(clientBrief);
-
   const canProceed = [
     !!selectedProjectId, // step 0
     !!proposalType, // step 1
@@ -793,7 +791,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     // documents while the designer selects, and Next is unavailable until they
     // are current.
     versionsValid, // step 2
-    briefValidation.valid, // step 3 — a meaningful Steering Brief is required
+    !briefProblem, // optional project context
     true, // step 4 — clarifications are optional: answer, pass, or continue unanswered
   ];
 
@@ -811,7 +809,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         ? `Select at least ${minimum} versions to compare.`
         : 'Select the version this proposal is for.';
     }
-    if (!briefValidation.valid) return briefValidation.reason;
+    if (briefProblem) return briefProblem;
     if (readinessLoading || snapshotLoading) return 'Checking the selected versions…';
     if (selectedVersionIds.length > 1 && selectedVersionsLoading) return 'Reading the selected versions…';
     // Every selected version is judged by its own readiness — ONE authority,
@@ -933,7 +931,10 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       {step === 3 && (
         <ClientBriefStep
           value={clientBrief}
-          onChange={handleClientBriefChange}
+          store={briefStore}
+          omit={omitBrief} setOmit={setOmitBrief}
+          dirty={briefDirty} onDirty={setBriefDirty}
+          previous={regenerateFrom?.client_brief||restoredDraft?.clientBrief}
           projectId={selectedProjectId}
           selectedVersionIds={selectedVersionIds}
           proposalType={proposalType}
@@ -991,7 +992,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
                 : selectedVersionIds.map((versionId, index) => `Version ${index + 1}`)}
             />
             <ReviewRow
-              label="Steering Brief"
+              label="Client Brief"
               value={clientBrief ? `${clientBrief.slice(0, 60)}${clientBrief.length > 60 ? '…' : ''}` : '—'}
             />
             <ReviewRow

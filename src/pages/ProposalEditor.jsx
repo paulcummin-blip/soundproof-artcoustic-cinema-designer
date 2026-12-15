@@ -59,7 +59,7 @@ import ProposalReviewRequiredDialog from '@/components/proposal/editor/ProposalR
 import ProposalSectionSidebar from '@/components/proposal/editor/ProposalSectionSidebar';
 import { projectProposalsPath, regenerateProposalPath } from '@/components/proposal/proposalRoutes';
 import ProposalEditorNotices from '@/components/proposal/editor/ProposalEditorNotices';
-import ProposalClientBriefPanel from '@/components/proposal/editor/ProposalClientBriefPanel';
+import BriefEditor, {useProjectBrief} from '@/components/projects/ClientBrief';
 import useProposalReviewGate from '@/components/proposal/editor/useProposalReviewGate';
 import ProposalApprovalRequiredDialog from '@/components/proposal/editor/ProposalApprovalRequiredDialog';
 import useProposalApproval from '@/components/proposal/editor/useProposalApproval';
@@ -188,7 +188,9 @@ export default function ProposalEditor() {
   // Tracked saves for the discrete field edits, reusing the shared SAVE_STATUS.
   // Each preserves the dealer's intended local state on failure and exposes a
   // Retry that re-runs the last write.
-  const briefSave = useTrackedSave();
+  const projectBrief=useProjectBrief(proposal?.project_id,proposal?.version_id||proposal?.selected_version_ids?.[0]);
+  const briefOutdated=projectBrief.record?.summary && !proposal?.metadata?.without_brief &&
+    (proposal?.metadata?.project_brief_revision||'')!==projectBrief.record.revision;
   const notesSave = useTrackedSave();
   const toast = useToast();
 
@@ -723,14 +725,6 @@ export default function ProposalEditor() {
     );
   };
 
-  // ── Save Client Brief to Proposal record ──
-  const handleSaveClientBrief = async () => {
-    if (!proposal || readOnly) return;
-    await briefSave.run(
-      () => base44.entities.Proposal.update(proposal.id, { client_brief: clientBrief })
-    );
-  };
-
   // ── Archived read-only + restore ──
   const archived = isArchived(proposal?.status);
   const readOnly = shared || archived;
@@ -779,7 +773,7 @@ export default function ProposalEditor() {
         proposal_id: proposal.id,
         section_id: activeSection.id,
         action,
-        client_brief: clientBrief,
+
       });
       if (response?.data?.error) throw new Error(response.data.error);
       // Reload sections to pick up the regenerated content
@@ -1029,6 +1023,7 @@ export default function ProposalEditor() {
         errorDetail={exportErrorDetail}
       />
 
+      {briefOutdated && <div role="status" className="bg-[#f6eddc] px-6 py-2 text-sm">The project brief changed. This copy may be out of date. Your edits are intact. Create a new proposal to use the latest brief.</div>}
       <ProposalReviewRequiredDialog
         open={showReviewDialog}
         review={copyReview}
@@ -1366,15 +1361,11 @@ export default function ProposalEditor() {
 
       {/* ── Right: Client Brief & Narrative Focus ── */}
       {showClientBrief && (
-        <ProposalClientBriefPanel
-          clientBrief={clientBrief}
-          readOnly={readOnly}
-          onChange={setClientBrief}
-          onSave={handleSaveClientBrief}
-          saveStatus={briefSave.status}
-          onRetry={briefSave.retry}
-          onClose={() => setShowClientBrief(false)}
-        />
+        <aside className="w-[390px] max-w-full shrink-0 bg-white border-l p-5 overflow-y-auto">
+          <button type="button" className="float-right text-sm underline" onClick={()=>setShowClientBrief(false)}>Close</button>
+          <BriefEditor key={proposal.id} projectId={proposal.project_id} versionId={proposal.version_id||proposal.selected_version_ids?.[0]} store={projectBrief} readOnly={readOnly}/>
+          <details className="mt-4 text-sm"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{clientBrief||'No brief'}</p></details>
+        </aside>
       )}
 
       </div>

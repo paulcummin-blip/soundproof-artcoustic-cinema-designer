@@ -1,3 +1,4 @@
+import { ProjectBrief } from '@/components/projects/ClientBrief';
 import React, { useState, useEffect, useRef } from "react";
 import {
   Dialog,
@@ -84,6 +85,9 @@ function readPendingCreation(key) {
 // editProject: if provided, modal is in edit mode
 export default function NewProjectDialog({ open, onOpenChange, onProjectCreated, editProject, onProjectUpdated, onMeasurementUnitChanged }) {
   const isEditMode = !!editProject;
+  const [initialBrief,stageBrief]=useState(null);
+  const [briefDirty,setBriefDirty]=useState(false);
+  useEffect(()=>{stageBrief(null);setBriefDirty(false);},[open,editProject?.id]);
   const { user } = useAuth();
   const { activeStatuses } = useProjectStatuses();
 
@@ -147,6 +151,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
+    if(briefDirty)return;
     if (creating.current) return;
     setEditError(null);
     try {
@@ -207,6 +212,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             target_spl: formData.target_spl,
             amplifier_power: formData.amplifier_power ? parseInt(formData.amplifier_power) : null,
             notes: formData.notes,
+            ...(initialBrief ? {approved_summary:initialBrief} : {}),
             acoustic_treatment_enabled: false,
             measurement_unit: unit,
           };
@@ -254,7 +260,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         }
       }
     } catch (error) {
-      console.error("Failed to save project:", error);
+      console.error("Failed to save project",error?.response?.status);
       // Keep the user's edited values in the form (do not reset/close) so they
       // can retry. The error is surfaced inline and the technical cause
       // remains available to administrators via the existing System Health
@@ -412,16 +418,24 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </div>
 
             <div className="md:col-span-2">
-              <Label className="text-[#3E4349]">Notes</Label>
+              <Label className="text-[#3E4349]">Dealer notes · excluded from client writing</Label>
               <Textarea
                 value={formData.notes}
                 onChange={(e) => setFormData({...formData, notes: e.target.value})}
                 className="bg-white border-[#DCDBD6] text-[#1B1A1A] h-24"
-                placeholder="Project requirements, special considerations..."
+                placeholder="For the project team only. Keep customer-facing priorities in the Client Brief."
               />
             </div>
           </div>
 
+          <details className="my-4 border-y border-[#deddd6] py-3">
+            <summary className="cursor-pointer text-[#213428] font-medium">Client Brief · optional</summary>
+            <div className="mt-4">
+              <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id}
+                initial={initialBrief} onStage={isEditMode?undefined:stageBrief} onDirty={setBriefDirty}/>
+            </div>
+          </details>
+          {briefDirty&&<p className="text-sm">Save the brief or discard its changes to continue.</p>}
           {isEditMode && editError && (
             <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
               {editError}
@@ -438,7 +452,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </Button>
             <Button
               type="submit"
-              disabled={!formData.name || createStatus === 'SUBMITTING' || isSaving}
+              disabled={briefDirty || !formData.name || createStatus === 'SUBMITTING' || isSaving}
               className="hover:bg-[#3E4349]"
               style={{ backgroundColor: "#1B1A1A", color: "#FFFFFF" }}
             >
