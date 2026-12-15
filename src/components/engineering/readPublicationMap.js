@@ -26,12 +26,17 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
   };
   const result = await fetchDurablePublication(projectId, versionId, { force, joinPending: true });
   assertReadable(result);
+  if(result.status==='stale' && result.evidenceState==='design_changed' && result.version?.published_fingerprint===current){
+    throw Object.assign(new Error('The saved design has changed.'),{code:'DESIGN_CHANGED'});
+  }
   if (result.version?.published_fingerprint !== current || !verified(result, current)) {
     throw new Error("Current engineering evidence could not be verified.");
   }
-  const historical = await Promise.all(history.map(async fingerprint => {
+  const historical = [];
+  async function readPrior(fingerprint){
     const saved = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint, force, joinPending: true });
     return [fingerprint, saved?.readState === "success" && verified(saved, fingerprint) ? saved.publication : null];
-  }));
+  }
+  for(let i=0;i<history.length;i+=2)historical.push(...await Promise.all(history.slice(i,i+2).map(readPrior)));
   return Object.fromEntries([[current, result.publication], ...historical.filter(([, publication]) => publication)]);
 }

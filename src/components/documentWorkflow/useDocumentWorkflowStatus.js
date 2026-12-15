@@ -147,9 +147,16 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
         // from the actual design rather than the fingerprint mismatch alone.
         if (version?.id && fingerprint) {
           try {
-            const savedFingerprints = asItems(exportPage)
-              .filter((entry) => entry?.version_id === version.id)
-              .map((entry) => entry?.source_fingerprints?.engineeringFingerprint);
+            // Read only the three historical documents whose frozen facts the
+            // comparison consumes. The list is already ordered by issue date.
+            const byType=new Map();
+            for(const entry of asItems(exportPage)){
+              if(entry?.version_id!==version.id || !(entry.file_uri || entry.file_url))continue;
+              const type=entry.document_type==='system_design_summary'?'proposal':entry.document_type;
+              if(!['project','speaker_design','proposal'].includes(type)||byType.has(type))continue;
+              byType.set(type,entry.source_fingerprints?.engineeringFingerprint);
+            }
+            const savedFingerprints = [...byType.values()];
             const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints], { force: tick > 0 });
             if (!cancelled) setAnalysisCache(publications ? { projectId, versionId, engineering_publications: publications } : null);
           } catch (error) {
@@ -157,7 +164,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
               setAnalysisCache(null);
               setEngineeringFingerprint(null);
               const httpStatus = Number(error?.response?.status || error?.status || 0);
-              setVerificationError(httpStatus
+              setVerificationError(error?.code==='DESIGN_CHANGED' ? 'DESIGN_CHANGED' : httpStatus
                 ? `The saved engineering evidence could not be loaded (HTTP ${httpStatus}). Retry when access is restored.`
                 : 'The saved engineering evidence request failed. Check your connection and retry.');
             }
@@ -239,7 +246,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   // legitimate Outdated state is never reported here.
   const reportedVerificationFailures = useRef(new Set());
   useEffect(() => {
-    if (!projectId || !versionId || loading) return;
+    if (!projectId || !versionId || loading || verificationError) return;
     const steps = [
       ['technical_report', status.technicalReport],
       ['speaker_design', status.speakerDesign],
@@ -247,11 +254,11 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
     ];
     for (const [docType, step] of steps) {
       if (!step || step.state !== WORKFLOW_STATE.VERIFICATION_UNAVAILABLE) continue;
-      const key = `${projectId}:${versionId}:${docType}`;
+      const key = [projectId,versionId,step.record?.source_fingerprints?.engineeringFingerprint,engineeringFingerprint].join(':');
       if (reportedVerificationFailures.current.has(key)) continue;
       reportedVerificationFailures.current.add(key);
       reportClientFailure({
-        code: 'DOCUMENT_VERIFICATION_UNAVAILABLE',
+        code: 'REPORT_EVIDENCE_READ_FAILED',
         operation: 'document-workflow-verification',
         projectId,
         versionId,
@@ -274,7 +281,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   const currentIssueFingerprint = !loading && !verificationError &&
     analysisCache?.projectId === projectId && analysisCache.versionId === versionId &&
     analysisCache.engineering_publications?.[engineeringFingerprint] ? engineeringFingerprint : null;
-  return { loading, retry, verificationError, currentIssueFingerprint, ...resolvedStatus };
+  return { loading, retry, verificationError, designChanged:verificationError==='DESIGN_CHANGED', currentIssueFingerprint, ...resolvedStatus };
 }
 
 export default useDocumentWorkflowStatus;

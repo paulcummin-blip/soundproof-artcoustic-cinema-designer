@@ -255,7 +255,7 @@ export default function DocumentWorkflowPanel({
   // It is distinct from Outdated (a material change was established) and offers
   // a Retry that re-runs verification WITHOUT regenerating the document.
   const VERIFICATION_UNAVAILABLE_COPY =
-    'We couldn’t confirm these documents.';
+    workflowStatus.designChanged ? 'Results need updating. Open the design to update them.' : 'We couldn’t confirm these documents.';
   const trDisplayReason = trState === WORKFLOW_STATE.OUTDATED
     ? technicalReport.freshnessReason
     : trState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE
@@ -331,7 +331,7 @@ export default function DocumentWorkflowPanel({
     <div className="space-y-2.5">
       {combinedCheck && !loading && <div role="status" className="text-sm text-[#555650] py-1">
         {VERIFICATION_UNAVAILABLE_COPY}
-        {onRetryVerification && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
+        {!workflowStatus.designChanged && onRetryVerification && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
           type="button" disabled={disabled} onClick={onRetryVerification}>Try again</button>}
       </div>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -342,7 +342,7 @@ export default function DocumentWorkflowPanel({
           description="Creates the Project Report and matching Speaker Design PDF"
           icon={FileText}
           state={trState}
-          stateLabel={trLabel}
+          stateLabel={combinedCheck ? null : trLabel}
           reason={combinedCheck ? null : trDisplayReason}
           canAct={!combinedCheck && trCanAct}
           actDisabled={trActDisabled}
@@ -363,7 +363,7 @@ export default function DocumentWorkflowPanel({
           description="Can run independently. Reuses existing generation."
           icon={Speaker}
           state={sdState}
-          stateLabel={sdLabel}
+          stateLabel={combinedCheck ? null : sdLabel}
           reason={combinedCheck ? null : sdDisplayReason}
           canAct={!combinedCheck && sdCanAct}
           actDisabled={sdActDisabled}
@@ -388,7 +388,7 @@ export default function DocumentWorkflowPanel({
         label="Client Proposal"
         icon={Presentation}
         state={cpState}
-        stateLabel={cpLabel}
+        stateLabel={combinedCheck ? null : cpLabel}
         reason={combinedCheck ? null : cpDisplayReason}
         canAct={!combinedCheck && cpCanAct}
         actDisabled={cpActDisabled}
