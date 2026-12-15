@@ -157,7 +157,7 @@ export default function ProposalCoverPage({
     >
       {/* ── 1. Full-bleed cover background ── */}
       <img
-        src={backgroundSrc}
+        data-photo-slot="cover" src={backgroundSrc}
         alt=""
         aria-hidden="true"
         className="absolute inset-0 w-full h-full"

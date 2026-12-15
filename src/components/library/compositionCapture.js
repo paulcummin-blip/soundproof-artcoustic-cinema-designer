@@ -173,7 +173,7 @@ function createCaptureFrame(documentHtml, frameWidthMm = CONTENT_WIDTH_MM) {
   return frame;
 }
 
-function captureDocumentHtml({ nodeHtml, bodyClass, styles }) {
+export function captureDocumentHtml({ nodeHtml, bodyClass, styles }) {
   const baseHref = typeof document !== 'undefined' ? document.baseURI : '';
   return `<!doctype html>
 <html>
