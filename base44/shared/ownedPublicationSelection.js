@@ -27,7 +27,9 @@ async function commit(entity, scope, patch, matches, stage, recoveries) {
   if (!scope.id || !scope.updated_date) throw conflict(stage+'_revision');
   let count, writeError;
   try {
-    const result = await entity.updateMany(scope, {$set:patch});
+    const db13 = {$set:patch};
+    if(scope.project_id==='6b1eb109ee22fee2ab5b8d32')console.info('DB13 '+stage+' '+new TextEncoder().encode(JSON.stringify({query:scope,data:db13})).length+' '+Object.keys(patch).join(','));
+    const result = await entity.updateMany(scope, db13);
     count = result?.updated;
   } catch (error) {
     writeError = error;
