@@ -557,14 +557,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     if (generationInFlightRef.current || !selectedProjectId || selectedVersionIds.length === 0) return;
     if (!selectedProject) { setError('The proposal project could not be identified. Return to the project and choose Create Client Proposal again.'); return; }
     if (briefProblem) { setError(briefProblem); return; }
-    // Imagery: with no usable image in the Library the designer is asked, once,
-    // whether to add some or to continue with Artcoustic imagery. Images present
-    // (or a Library that cannot be read) proceed without any prompt.
-    if (!imageryResolvedRef.current) {
-      const imagery = await readProjectImagery({ projectId: selectedProjectId, versionIds: selectedVersionIds });
-      if (imagery === PROJECT_IMAGERY.NONE) { setImageryPrompt(IMAGERY_PROMPT.PERSONAL); return; }
-      imageryResolvedRef.current = true;
-    }
+    // With no project photos the approved Artcoustic library is already the fallback.
     // Source authority: no current Project Report, no proposal. ONE authority
     // decides this, so the button can never disagree with the panel above it.
     if (!readiness.ready) {
@@ -860,6 +853,10 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const visiblePosition = Math.max(1, visibleStepIndexes.filter((i) => i <= step).length);
   const previousVisibleStep = [...visibleStepIndexes].reverse().find((i) => i < step);
 
+  const direct=projectLocked && canonicalVersionCount===1 && proposalType==='system_summary';
+  useEffect(()=>{
+    if(step===2 && direct && versionsValid && readiness.ready && !snapshotLoading)setStep(3);
+  },[step,direct,versionsValid,readiness.ready,snapshotLoading]);
   const handleNext = () => {
     // The step's block is stated once — by the document status card above, and by
     // Next being unavailable. No second warning sentence is placed beside it.
@@ -871,7 +868,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     <div>
       {imageryDialog}
       <div className="text-[11px] uppercase tracking-[0.24em] text-[#A79E8C] mb-4">
-        Step {visiblePosition} of {visibleStepIndexes.length}
+        {step===3?'Client Brief   /   Create Proposal   /   Review & Edit   /   Finish':'Client Proposal'}
       </div>
       <h2
         className="text-[32px] leading-none font-normal text-[#1B1A1A] tracking-tight mb-10"
@@ -888,7 +885,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       )}
 
       {proposalIdentity}
-      <WizardStepper steps={visibleStepIndexes.map((i) => STEPS[i])} currentStep={visiblePosition - 1} />
+
 
       {/* Step 0 — Select Project */}
       {step === 0 && (
@@ -948,7 +945,8 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       )}
 
       {/* Step 4 — Clarifications */}
-      {step === 4 && (
+      {(step === 4 || (step===3 && (openQuestions.length>0 || confirmations.length>0))) && (
+        <details open={step===4} className="mt-5 border-t py-3 text-sm"><summary className="cursor-pointer text-[#213428]">Add design details · optional</summary>
         <ClarificationStep
           questions={openQuestions}
           confirmations={confirmations}
@@ -957,7 +955,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
           onAnswer={handleClarificationAnswer}
           onUseConfirmation={handleUseLearned}
           onExplainDifferently={handleExplainDifferently}
-        />
+        /></details>
       )}
 
       {/* Step 5 — Review & Generate */}
@@ -1019,7 +1017,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
       {/* Navigation */}
       <div className="flex gap-4 mt-12 pt-8 border-t border-[#E5E1D8]">
-        {previousVisibleStep !== undefined && (
+        {previousVisibleStep !== undefined && !(step===3 && direct) && (
           <button
             disabled={step === 3 && briefDirty}
             onClick={() => setStep(previousVisibleStep)}
@@ -1028,7 +1026,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
             Back
           </button>
         )}
-        {step < STEPS.length - 1 && (
+        {step < STEPS.length - 1 && step!==3 && (
           <button
             onClick={handleNext}
             disabled={!canProceed[step] || (step === 2 && !readiness.ready)}
@@ -1038,19 +1036,19 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
             Next
           </button>
         )}
-        {step === STEPS.length - 1 && (
+        {(step === STEPS.length - 1 || step===3) && (
           <button
             onClick={handleGenerate}
             disabled={!!generateBlockReason}
             className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40 transition-colors hover:bg-[#3E4349]"
             style={{ backgroundColor: '#213428', fontFamily: 'Didact Gothic, sans-serif' }}
           >
-            Generate Proposal
+            Create Proposal
           </button>
         )}
         {/* A disabled Generate Proposal always says why, in the same words the
             gate itself is decided by. */}
-        {step === STEPS.length - 1 && generateBlockReason && (
+        {(step === STEPS.length - 1 || step===3) && generateBlockReason && !briefDirty && (
           <span role="alert" className="self-center text-xs text-[#7A2E10] max-w-md">
             {generateBlockReason}
           </span>
