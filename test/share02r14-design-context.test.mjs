@@ -48,6 +48,7 @@ test('Design Context service scope requires an editable share, and writes requir
     globalThis:{Deno:{env:{get:()=>'true'}}}};
   const source=readFileSync('base44/functions/saveDesignContext/entry.ts','utf8')
     .replace(/^import[\s\S]*?from '[^']+';\n/gm,'').replace('export default async function(req)','return async function(req)');
+  delete modules.default;
   const handle=new Function(...Object.keys(modules),source)(...Object.values(modules));
   let db=null,writes=0;
   version.updated_date='design1';
