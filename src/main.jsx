@@ -42,7 +42,7 @@ this.addEventListener('loadend',()=>{let reason='';try{if(this.status>=400)reaso
 }}}catch{}return send.call(this,b)}
 let prev='',at=0
 setInterval(()=>{if(!enabled())return
-if(!at){at=Date.now();let sizes={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),v=localStorage.getItem(k),name=/^b44-bda-checkpoint/.test(k)?'checkpoint':/^base44/.test(k)?'sdk':k.replace(/[^a-z_-].*$/i,'').slice(0,20)||'other';sizes[name]=(sizes[name]||0)+k.length+v.length}say('storage',localStorage.length,Object.values(sizes).reduce((a,b)=>a+b,0),Object.entries(sizes).sort((a,b)=>b[1]-a[1]).slice(0,5))}catch{say('storage-error')}}
+if(!at){at=Date.now();let sizes={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),v=localStorage.getItem(k),name=k.startsWith('soundproof:design-review-handoff:')?'handoff':k.startsWith('soundproof-pending')?'monitor':/^b44-bda-checkpoint/.test(k)?'checkpoint':/^base44/.test(k)?'sdk':k.replace(/[^a-z_-].*$/i,'').slice(0,20)||'other';sizes[name]=(sizes[name]||0)+k.length+v.length}say('storage',localStorage.length,Object.values(sizes).reduce((a,b)=>a+b,0),Object.entries(sizes).sort((a,b)=>b[1]-a[1]).slice(0,5))}catch{say('storage-error')}}
 let status=(document.body.textContent.match(/Performance Current|Verify save|Retry publication|Calculating bass|Assessment running|Calculated — saving|Loading project|Restoring design/g)||[]).join(',')
 if(prev!==status){prev=status;say('S',status)}
 },500)

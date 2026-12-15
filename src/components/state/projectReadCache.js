@@ -142,7 +142,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
     const rows = await engineeringEntity("ProjectAnalysisCache", project, version).filter(
       { project_id: project, version_id: version },
       "-updated_date", 1,
-      ...(narrow ? [0, ["id", "project_id", "version_id", "current_fingerprint", "completed_by_fingerprint"]] : []),
+      ...(narrow ? [0, ["id", "project_id", "version_id", "updated_date", "current_fingerprint", "completed_by_fingerprint"]] : []),
     );
     // Decode once in the scoped, single-flight read, before any consumer can
     // see the bank. Keep completed authority and publications independent.

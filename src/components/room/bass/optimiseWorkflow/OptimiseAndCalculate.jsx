@@ -68,6 +68,7 @@ import {
 } from "./optimiseWorkflowOrchestrator";
 import { resolveCalibrationApplicationPlan } from "./adiCalibrationCandidateSelection.js";
 import { applyCalibrationTuning } from "../improveBassV2/improveBassV2ApplyCalibration.js";
+import { getPublicationFailure as recommendationFailure } from "@/components/recommendationEngine/recommendationPersistence";
 import { publishRecommendation } from "@/components/recommendationEngine";
 import { DEFAULT_SUB_AMPLIFIER_POWER_PER_SUB_W } from "@/components/utils/subwooferCapability";
 import { buildAuthoritativeRspPosition } from "../authoritativeRspPosition";
@@ -1097,7 +1098,9 @@ export default function OptimiseAndCalculate({
         };
         publishRecommendation(projectId, versionId, recommendationForPublication, fingerprint)
           .then((persisted) => {
-            finaliseHistory(persisted ? "published" : "failed", persisted ? null : "The recommendation could not be published.");
+            finaliseHistory(persisted ? "published" : "failed", persisted ? null :
+              (recommendationFailure(projectId,versionId)?.limited ? "Recommendation storage rate limited." :
+                recommendationFailure(projectId,versionId)?.category || "The recommendation could not be published."));
           })
           .catch((pubError) => {
             finaliseHistory("failed", pubError?.message || "The recommendation could not be published.");

@@ -1,3 +1,4 @@
+import { getSaveMode } from "@/components/state/sharedProjectSave";
 // recommendationPersistence.js
 // ---------------------------------------------------------------------------
 // Persists the Recommendation Engine output alongside the canonical bass
@@ -72,9 +73,10 @@ function recordFailure(key, { category, error = null, attempts = 0 } = {}) {
   failureByProject.set(key, {
     category: category || PUBLICATION_FAILURE_CATEGORY.WRITE_REFUSED,
     message: detail
-      ? `The result could not be saved: ${detail}`
-      : "The result could not be saved.",
+      ? `The optional recommendation could not be saved: ${detail}`
+      : "The optional recommendation could not be saved.",
     error: detail,
+    limited: !!error && hasRateLimit(error),
     attempts: Number.isFinite(Number(attempts)) ? Math.floor(Number(attempts)) : 0,
     at: new Date().toISOString(),
   });
@@ -191,7 +193,17 @@ export async function publishRecommendation(
               let acknowledged = null;
               try {
                 diagnostics.writes++;
-                acknowledged = await engineeringEntity('ProjectAnalysisCache', projectId, versionId).update(fresh.id, { completed_by_fingerprint: expected });
+                const entity = engineeringEntity('ProjectAnalysisCache', projectId, versionId);
+                if (getSaveMode(projectId)==='direct' && fresh.updated_date &&
+                    /^cal:v[0-9]+:[a-f0-9]+$/i.test(resultFingerprint) && typeof entity.updateMany==='function') {
+                  // The count alone cannot prove success. Fall through to exact readback.
+                  await entity.updateMany({id:fresh.id, project_id:projectId, version_id:versionId,
+                    updated_date:fresh.updated_date}, {$set:{
+                    ['completed_by_fingerprint.'+resultFingerprint+'.recommendation']:recommendation
+                  }});
+                } else {
+                  acknowledged = await entity.update(fresh.id, { completed_by_fingerprint: expected });
+                }
               } catch (e) { writeError = e; limited = hasRateLimit(e); }
               // STEP-4: the write returned the stored record carrying exactly the intended
               // content, so the outcome is established; no second read. A failed, lost or

@@ -1,3 +1,4 @@
+import { publicationMutation } from './publicationMutation.js';
 // Selection runs after owner authorisation or the existing shared admission.
 // Controlled saves retain their exact revision, account and editing fence.
 import { hasSelectedBassEvidence, matchesSelectionInputs, resolvesSelection } from './publicationSelectionIdentity.js';
@@ -23,13 +24,13 @@ function conflict(stage) {
 
 // One conditional mutation, never a blind retry. A lost response can only
 // succeed if the exact stored result is established by an independent read.
-async function commit(entity, scope, patch, matches, stage, recoveries) {
+async function commit(entity, scope, patch, matches, stage, recoveries, previous) {
   if (!scope.id || !scope.updated_date) throw conflict(stage+'_revision');
   let count, writeError;
   try {
-    const db13 = {$set:patch};
-    if(scope.project_id==='6b1eb109ee22fee2ab5b8d32')console.info('DB13 '+stage+' '+new TextEncoder().encode(JSON.stringify({query:scope,data:db13})).length+' '+Object.keys(patch).join(','));
-    const result = await entity.updateMany(scope, db13);
+    const mutation = publicationMutation(previous, patch);
+    if(scope.project_id==='6b1eb109ee22fee2ab5b8d32')console.info('DB13 '+stage+' '+new TextEncoder().encode(JSON.stringify({query:scope,data:mutation})).length+' '+Object.keys(patch).join(','));
+    const result = await entity.updateMany(scope, mutation);
     count = result?.updated;
   } catch (error) {
     writeError = error;
@@ -90,7 +91,7 @@ export async function selectVerifiedPublication({entities, project, version, cac
   if (Object.keys(patch).length) {
     storedCache = await commit(entities.ProjectAnalysisCache, {
       id:cache.id, project_id:projectId, version_id:versionId, updated_date:cache.updated_date,
-    },patch,hasEvidence,'evidence',recoveries);
+    },patch,hasEvidence,'evidence',recoveries,cache.engineering_publications);
   } else if (!hasEvidence(cache)) {
     throw conflict('existing_evidence');
   }
