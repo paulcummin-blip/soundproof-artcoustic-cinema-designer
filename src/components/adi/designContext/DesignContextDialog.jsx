@@ -399,7 +399,7 @@ export default function DesignContextDialog({
           />
         </div>
 
-        {error && <p role="alert" style={{ color: '#8B4A2B', fontSize: 13 }}>{error}</p>}
+        {error && <p role="alert" style={{ color: '#8B4A2B', fontSize: 13 }}>{/request failed with status code|network error|failed to fetch|timeout|axioserror/i.test(String(error)) ? 'We couldn’t confirm your answers were saved.' : error}</p>}
         <DialogFooter style={{ marginTop: 16 }}>
           <button
             type="button"

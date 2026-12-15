@@ -24,7 +24,8 @@ await act(async()=>view.root.findByType('textarea').props.onChange({target:{valu
 assert.equal(view.root.findByType('textarea').props.value,'Reserve space for a bar.');
 await act(async()=>view.update(React.createElement(Dialog,{...props,isSaving:true})));
 assert.equal(view.root.findByType('fieldset').props.disabled,true);
-await act(async()=>view.update(React.createElement(Dialog,{...props,error:'Save failed. Retry.'})));
+await act(async()=>view.update(React.createElement(Dialog,{...props,error:'Request failed with status code 500'})));
+assert.equal(view.root.findByProps({role:'alert'}).children.join(''),'We couldn’t confirm your answers were saved.');
 assert.equal(view.root.findByType('textarea').props.value,'Reserve space for a bar.','failed save retains typed answer');
 assert.ok(button('Retry Save'));assert.equal(view.root.findAll(n=>n.type==='div'&&n.children.includes('Saved')).length,0,'unsaved edit not labelled saved');
 await act(async()=>button('Retry Save').props.onClick());assert.equal(submitted[0].answer,'Reserve space for a bar.');
