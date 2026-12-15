@@ -147,10 +147,10 @@ export function prepareSourceDomainBoostAllowance({
   const currentSystemSourceOutputDb = isFiniteNumber(requestedSystemOutputDb)
     ? Number(requestedSystemOutputDb)
     : configuredSystemOutputDb;
-  const curves = [];
-  const ranges = amplifierAuthority.sourceAuthorities.map(({ modelKey }) => {
+  const curves = new Array(amplifierAuthority.sourceAuthorities.length);
+  const ranges = amplifierAuthority.sourceAuthorities.map(({ modelKey }, index) => {
     const curve = getSubwooferCurve(modelKey) || [];
-    curves.push(prepareCurve(curve));
+    curves[index] = prepareCurve(curve);
     const curveFrequencies = curve.map((point) => Number(point?.hz ?? point?.frequency)).filter(Number.isFinite);
     const approvedRange = getApprovedFrequencyRangeHz(modelKey);
     const lowerHz = curveFrequencies.length ? Math.min(...curveFrequencies) : Number(approvedRange?.[0]);
