@@ -5,7 +5,6 @@ import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
 
-window.open15?.();
 const stopExperienceMonitoring = installGlobalExperienceMonitoring();
 if (import.meta.hot) import.meta.hot.dispose(stopExperienceMonitoring);
 

@@ -10,32 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="Sound Proof" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sound Proof - Artcoustic Cinema Designer</title>
-  <script>
-(()=>{
-if(!location.hostname.startsWith('preview-sandbox--')||!/^\/(Projects|RoomDesigner)\/?$/i.test(location.pathname))return;
-const p=performance,now=()=>Math.round(p.now()), say=(...x)=>console.info('OPEN15 '+JSON.stringify([Math.round(p.timeOrigin),now(),...x]));
-p.setResourceTimingBufferSize(12000);
-const nav=p.getEntriesByType('navigation')[0];
-say('html',location.pathname,window===parent,Math.round(nav.requestStart),Math.round(nav.responseStart),Math.round(nav.responseEnd));
-let counts=0, slow=0, dur=0;
-for(const k of ['getItem','setItem','removeItem','key']){
- const f=Storage.prototype[k];Storage.prototype[k]=function(...args){const z=p.now();try{return f.apply(this,args)}finally{let d=p.now()-z;counts++;dur+=d;slow=Math.max(slow,d);if(d>20)say('storage',k,Math.round(d))}}
-}
-window.open15=()=>{
-const a=p.getEntriesByType('resource'),js=a.filter(x=>/\.([tj]sx?|css)(\?|$)/.test(x.name));
-say('entry',a.length,js.length,Math.round(js.reduce((s,x)=>s+x.transferSize,0)/1024),...js.slice().sort((a,b)=>b.responseEnd-a.responseEnd).slice(0,2).map(x=>[new URL(x.name).pathname.split('/').pop().slice(0,42),Math.round(x.startTime),Math.round(x.responseEnd)]));
-let first=true;const observer=new MutationObserver(()=>{if(first&&document.querySelector('#root')?.childElementCount){say('mounted');first=false;observer.disconnect()}});observer.observe(document.getElementById('root'),{childList:true});
-};
-new PerformanceObserver(list=>{for(const x of list.getEntries()){
-if(x.entryType==='resource'&&x.name.includes('/api/')){let path=new URL(x.name).pathname.split('/').filter(x=>/^[a-zA-Z_]+$/.test(x)).pop();if(path)say('api',path,Math.round(x.startTime),Math.round(x.responseEnd))}
-if(x.entryType==='long-animation-frame'&&x.duration>=180)say('frame',Math.round(x.startTime),Math.round(x.duration),x.scripts.sort((a,b)=>b.duration-a.duration).slice(0,3).map(s=>[s.sourceURL?.split('?')[0].split('/').pop()?.slice(0,44),s.sourceFunctionName?.slice(0,32),s.sourceCharPosition,Math.round(s.duration),s.invoker?.slice(0,40)]));
-if(x.entryType==='paint')say(x.name,Math.round(x.startTime))
-}}).observe({entryTypes:['long-animation-frame','resource','paint']});
-function storage(){try{let all=0,h=[];for(let key of Object.keys(localStorage)){if(key.startsWith('soundproof:design-review-handoff:v2:'))h.push([localStorage.getItem(key).length,!!localStorage.getItem('b44_roomdesigner_autosave_v3:'+key.split('::').pop())]);all++}say('store',all,h,counts,Math.round(dur),Math.round(slow))}catch{say('storage-error')}}
-addEventListener('load',()=>{storage();setTimeout(storage,10000);setTimeout(storage,25000)});
-})();
-</script>
-</head>
+  </head>
   <body>
     <div id="root"></div>
     <style>
