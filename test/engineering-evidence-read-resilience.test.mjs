@@ -449,3 +449,49 @@ test("an optional placement read waits through a priority renewal recovery", asy
     fixture.clearEditingControl();
   }
 });
+
+test("a rapid prepared A → B → A never persists a superseded target or drops the returning contract", async () => {
+  const writes = [];
+  const fixture = app({ entities: {
+    Project: { filter: async () => [{id:"p", account_id:"a"}], get: async () => ({id:"p", account_id:"a"}) },
+    ProjectAnalysisCache: {
+      filter: async () => [structuredClone(row)],
+      update: async (id, update) => { writes.push(update.current_fingerprint); return Object.assign(row,update); },
+    }
+  }});
+  const fingerprint = "bass:fixture";
+  const contract = {
+    version: fixture.BASS_ANALYSIS_CONTRACT_VERSION, instanceAuthorityVersion: fixture.INSTANCE_AUTHORITY_VERSION,
+    metricSchemaVersion: fixture.RP22_BASS_METRIC_SCHEMA_VERSION, selectedCandidateId: "candidate",
+    job: { status: "complete", resultFingerprint: fingerprint, currentJobFingerprint: fingerprint,
+      metricSchemaVersion: fixture.RP22_BASS_METRIC_SCHEMA_VERSION },
+    selectedCandidate: { id: "candidate", achievedP18FrequencyHz: 20, perSeatP20Results: [{ seatId: "seat", variationDbRaw: 1, level: 4 }] },
+    productAnalysis: { parameters: { p18: { value: 20 }, p19: { status: "complete", value: 1, level: 4 }, p20: { status: "complete", value: 1, level: 4 } } },
+    provenance: { realSeatCount: 1, primarySeatIds: ["seat"] },
+    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }], referenceEq: [{ frequency: 20, spl: 100 }], canonicalTargetCurve: [{ frequency: 20, spl: 100 }], correctionCurve: [] },
+    assessmentEnvelope: { achievedP18FrequencyHz: 20, assessmentStartHz: 20, assessmentEndHz: 120, p19TargetIdentity: "house-curve-target" },
+    metricPublication: { canonicalMetricPublicationValid: true },
+  };
+  contract.bassResult = fixture.buildCanonicalBassResult(contract);
+  const row = { id: "cache", status: "complete", current_fingerprint: fingerprint,
+    completed_cache_version: fixture.COMPLETED_BASS_CACHE_VERSION, instance_authority_version: fixture.INSTANCE_AUTHORITY_VERSION,
+    metric_schema_version: fixture.RP22_BASS_METRIC_SCHEMA_VERSION, completed_by_fingerprint: { [fingerprint]: contract } };
+  Object.assign(row, {project_id:"p", version_id:"v", account_id:"a"});
+  const first = await fixture.hydrateCompletedBassAuthority("p","v");
+  const other = structuredClone(first.contract);
+  other.job.resultFingerprint = other.job.currentJobFingerprint = "bass:other";
+  other.bassResult = fixture.buildCanonicalBassResult(other);
+  const switchTo = c => assert.equal(fixture.publishCachedCompactBassContract("p","v",c,c.job.resultFingerprint,null,{persist:true}),true);
+  switchTo(other);
+  await new Promise(resolve => setImmediate(resolve)); // B is in the coalescing window
+  assert.equal(fixture.readBassReconciliationStatus("p","v").writePendingFingerprint, "bass:other");
+  switchTo(first.contract);
+  assert.notEqual(await fixture.settleCompletedBassPersistence("p","v"),false);
+  assert.equal(row.current_fingerprint, fingerprint);
+  assert.equal(writes.includes("bass:other"),false);
+  assert.deepEqual(row.completed_by_fingerprint[fingerprint].graphPayload, first.contract.graphPayload);
+  switchTo(other);
+  assert.equal(await fixture.settleCompletedBassPersistence("p","v"),true);
+  assert.equal(row.current_fingerprint, "bass:other");
+  assert.equal(writes.filter(x=>x==="bass:other").length,1);
+});
