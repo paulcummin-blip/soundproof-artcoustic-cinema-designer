@@ -94,7 +94,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
     if(!res.ok||res.revision!==revision)throw Error('Approval was not confirmed.');
     status('Saving the approved PDF…');
     const result=await storeIssuedDocument({
-     identity:{projectId:p.project_id,accountId:p.account_id,documentType:type,title:p.title,filename:proof.filename,
+     identity:{projectId:p.project_id,proposalId:p.id,accountId:p.account_id,documentType:type,title:p.title,filename:proof.filename,
        resolveSource:async()=>{const source=await resolveProposalExportSource(p);if(source.sourceStatusAtExport!=='current')throw Error('The design changed during approval.');return source;}},
      snapshot:{...proof.snapshot,reviewedPdf:proof.artifact},
      onProgress:()=>status('Verifying the Project Library copy…')

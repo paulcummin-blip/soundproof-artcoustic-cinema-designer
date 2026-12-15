@@ -102,7 +102,7 @@ function exportAttemptKey(identity = {}) {
     identity.projectId || '',
     identity.documentType || '',
     versions,
-    normalizeFilename(identity.filename),
+    normalizeFilename(identity.filename),identity.proposalId||'',
   ].join('|');
 }
 
@@ -353,15 +353,28 @@ export function storeIssuedDocument(parameters) {
 async function storeIssuedDocumentOnce({ identity, snapshot, onProgress }) {
   const telemetry = createCaptureTelemetry();
   const previousKey = pendingExportKey({ projectId: identity?.projectId, documentType: identity?.documentType, filename: normalizeFilename(identity?.filename) });
-  const previous = peekPendingExport(previousKey);
+  let previous = peekPendingExport(previousKey);
+  // Early review builds retained a successful export under the project + filename.
+  // Reconcile only an exact registered source and private file, never a pending upload.
+  if(snapshot?.reviewedPdf && previous?.fileUri && previous.issued?.sourceRecordId && !isSharedProject(identity.projectId)){
+    const query={project_id:identity.projectId,document_type:identity.documentType,
+      source_record_id:previous.issued.sourceRecordId,version_id:previous.issued.versionId,file_uri:previous.fileUri};
+    const page=await base44.entities.ProjectAssetExport.filter(query,{limit:2});
+    const rows=Array.isArray(page)?page:page.items;
+    if(rows?.length===1 && Object.entries(query).every(([k,val])=>rows[0][k]===val)){
+      clearPendingExport(previousKey);previous=null;
+      if(rows[0].source_record_id===identity.proposalId)throw Error('This proposal has already been saved. Open the Project Library.');
+    }
+  }
   if (previous?.blob || previous?.fileUri || previous?.uploadOperation || previous?.uploadStarted) {
     const resolved = typeof identity.resolveSource === 'function' ? await boundedExportRead(identity.resolveSource, 'Report identity') : {};
     const nextIdentity = { ...identity, ...resolved };
     const sameSource = ['versionId', 'selectedVersionIds', 'sourceRecordId', 'sourceFingerprints'].every(key => JSON.stringify(previous.issued?.[key] ?? null) === JSON.stringify(nextIdentity[key] ?? null));
-    if (sameSource && previous.compositionHtml === snapshot?.nodeHtml) {
+    if (sameSource && previous.compositionHtml === snapshot?.nodeHtml && (!snapshot?.reviewedPdf || previous.blob===snapshot.reviewedPdf.blob)) {
       const record = await persistHeldPdf(previousKey, onProgress, telemetry);
       notifyIssuedExportStored(record.project_id);
       recordExportTiming(telemetry.summary({ documentType: identity?.documentType, filename: previous?.filename || normalizeFilename(identity?.filename), status: 'reused' }));
+      if(snapshot?.reviewedPdf && record?.id)clearPendingExport(previousKey);
       return { record, pendingKey: previousKey };
     }
     throw new Error('A previous export needs reconciliation. Use Retry storage before starting another export.');
@@ -396,6 +409,7 @@ async function storeIssuedDocumentOnce({ identity, snapshot, onProgress }) {
     const record = await persistHeldPdf(pendingKey, onProgress, telemetry);
     notifyIssuedExportStored(record?.project_id || issued.projectId);
     recordExportTiming(telemetry.summary({ documentType: issued?.documentType, filename, pageCount, status: 'complete' }));
+    if(snapshot?.reviewedPdf && record?.id)clearPendingExport(pendingKey);
     return { record, pendingKey };
   } catch (error) {
     recordExportTiming(telemetry.summary({ documentType: issued?.documentType, filename, pageCount, status: 'storage_failed' }));
