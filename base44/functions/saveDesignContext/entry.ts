@@ -1,3 +1,4 @@
+import { upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 import { verifyEditingLease } from '../../shared/sharedEngineeringWriteAdmission.js';
 import { resolveDesignContextAccess } from '../../shared/designContext/designContextAccess.js';
 import { contextRevision, persistedContextContains, readContextRecord } from '../../shared/designContext/designContextPersistence.js';
@@ -46,7 +47,7 @@ export default async function(req) {
     });
     if (scope.status) {
       if (scope.status === 503) console.warn(JSON.stringify({ event: 'context_access_unavailable', stage, upstream: scope.upstream_status }));
-      return Response.json({ error: scope.error, stage, rate_limited: scope.upstream_status === 429 }, { status: scope.status });
+      return Response.json({ error: scope.error, stage, retry_after: scope.retry_after, rate_limited: scope.upstream_status === 429 }, { status: scope.status });
     }
     const { project, entities, viaShared } = scope;
 
@@ -64,8 +65,17 @@ export default async function(req) {
     // Read the existing record, if any.
     stage = "answers";
     const existing = await readContextRecord(entities, project_id, version_id, viaShared ? accountId : null);
-    if ((body.expected_context_revision != null && body.expected_context_revision !== contextRevision(existing)) ||
-        (body.design_revision != null && body.design_revision !== scope.version.updated_date)) {
+    if (body.design_revision != null && body.design_revision !== scope.version.updated_date) {
+      return Response.json({ error: "The design has changed. Review it before continuing." }, { status: 409 });
+    }
+    if (body.expected_context_revision != null && body.expected_context_revision !== contextRevision(existing)) {
+      // A prior acknowledgement or its read-back may have been lost. Confirm only an
+      // exact, already persisted submission. Never overwrite a newer answer here.
+      if (viaShared && existing && body.design_revision && incomingItems.length === (context_items || []).length &&
+          persistedContextContains(existing, incomingItems) &&
+          normaliseProjectContext(existing.project_context) === incomingProjectContext) {
+        return Response.json({ok:true, saved:true, verified:true, context_revision:contextRevision(existing)});
+      }
       return Response.json({ error: "The design or answers have changed. Review them before continuing." }, { status: 409 });
     }
     const existingItems = Array.isArray(existing?.context_items) ? existing.context_items : [];
@@ -137,8 +147,7 @@ export default async function(req) {
     // No designer text, project notes, user identifiers or raw SDK messages.
     const response = error?.originalError?.response ?? error?.response;
     const upstream = Number(response?.status ?? error?.status) || null;
-    const hint = response?.headers?.get?.('retry-after') ?? response?.headers?.['retry-after'];
-    const retry = /^\d{1,9}$/.test(String(hint)) ? String(hint) : undefined;
+    const retry = upstreamFailure(error).retry_after;
     console.warn(JSON.stringify({ event: 'context_operation_failed', stage, upstream, retry }));
     const status = upstream === 429 || upstream >= 500 ? 503 : 500;
     return Response.json({ error: "We couldn’t confirm the latest answers.", stage,

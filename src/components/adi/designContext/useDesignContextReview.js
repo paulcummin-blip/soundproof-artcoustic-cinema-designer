@@ -25,8 +25,8 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
   const baseline = useRef(null);
   const identity = getSharedReadContext().identity;
   const draftKey = 'soundproof-design-context-draft:' + JSON.stringify([identity, projectId, versionId]);
-  const readDraft = () => { try { return JSON.parse(window.sessionStorage.getItem(draftKey) || 'null'); } catch { return null; } };
-  const rememberDraft = (rows, note) => { try { window.sessionStorage.setItem(draftKey, JSON.stringify({rows, note, revision: baseline.current?.context_revision, design: baseline.current?.design_revision})); } catch { /* answers remain in the open dialog */ } };
+  const readDraft = () => { if (!identity) return null; try { return JSON.parse(window.sessionStorage.getItem(draftKey) || 'null'); } catch { return null; } };
+  const rememberDraft = (rows, note) => { if (!identity) return; try { window.sessionStorage.setItem(draftKey, JSON.stringify({rows, note, revision: baseline.current?.context_revision, design: baseline.current?.design_revision})); } catch { /* answers remain in the open dialog */ } };
   const clearDraft = () => { try { window.sessionStorage.removeItem(draftKey); } catch { /* no authority lives here */ } };
   const finish = value => {
     const resolve = resolverRef.current;
@@ -52,6 +52,7 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     discoveredRef.current = false;
     const discover = async () => {
       setStatus('discovering');
+      setError(null);
       try {
         const active = () => pendingRef.current === pending && getSharedReadContext().identity === identity;
         const response = await readWithRecovery(() => base44.functions.invoke('discoverDesignContextQuestions', {
@@ -62,7 +63,7 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
         if (data?.ok !== true) throw new Error('Design Context could not be loaded. Please retry.');
         baseline.current = data;
         const draft = readDraft();
-        const restore = draft && draft.revision === data.context_revision && draft.design === data.design_revision;
+        const restore = draft && !!data.context_revision && !!data.design_revision && draft.revision === data.context_revision && draft.design === data.design_revision;
         if (restore) setDraftRows(draft.rows);
         discoveredRef.current = true;
         sharedContextRef.current = data.shared_context === true;

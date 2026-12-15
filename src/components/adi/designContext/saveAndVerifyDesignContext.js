@@ -48,6 +48,8 @@ export async function saveAndVerifyDesignContext({ base44, projectId, versionId,
         project_id: projectId, version_id: versionId, read_only: true,
       }), current);
       if (response?.data?.ok !== true) throw new Error('The saved Design Context could not be read.');
+      if (designRevision != null && response.data.design_revision !== designRevision)
+        throw Object.assign(new Error('Check the latest design before continuing.'), {status:409});
       return response.data.record ? [response.data.record] : [];
     } } };
   }

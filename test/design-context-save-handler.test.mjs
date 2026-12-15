@@ -1,3 +1,4 @@
+import {upstreamFailure} from '../base44/shared/sharePilotDiagnostics.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normaliseContextItems,mergeContextItems,buildContextRecord} from '../base44/shared/designContext/designContextModel.js';
@@ -12,7 +13,7 @@ filter:async()=>mode==='malformed'?{}:{items:record?[record]:[]},
 create:async data=>{writeCount++;if(mode==='throw')throw Error('network failure');if(mode==='unsuccessful')return{ok:false};if(mode==='no-readback')return{id:'ctx'};record={id:'ctx',...data};return record},
 update:async(id,data)=>{writeCount++;if(mode==='throw')throw Error('network failure');if(mode==='unsuccessful')return{ok:false};if(mode==='stale')return{id};record={...record,...data};return record}
 }}};
-const handler=new Function('createClientFromRequest','resolveAccountAccess','normaliseContextItems','mergeContextItems','buildContextRecord','contextRevision','persistedContextContains','readContextRecord','resolveDesignContextAccess','normaliseProjectContext',source)(()=>base44,async()=>({allowed:true,capabilities:{soundProof:true}}),normaliseContextItems,mergeContextItems,buildContextRecord,contextRevision,persistedContextContains,readContextRecord,resolveDesignContextAccess,normaliseProjectContext);
+const handler=new Function('upstreamFailure','createClientFromRequest','resolveAccountAccess','normaliseContextItems','mergeContextItems','buildContextRecord','contextRevision','persistedContextContains','readContextRecord','resolveDesignContextAccess','normaliseProjectContext',source)(upstreamFailure,()=>base44,async()=>({allowed:true,capabilities:{soundProof:true}}),normaliseContextItems,mergeContextItems,buildContextRecord,contextRevision,persistedContextContains,readContextRecord,resolveDesignContextAccess,normaliseProjectContext);
 const saved={question_id:'saved',question:'Why retain?',area:'seating',status:'answered',answer:'Keep access to the door.',decision_fingerprint:'fp0'};
 const answer={question_id:'new',question:'Why here?',area:'subwoofers',status:'answered',answer:'The front and rear locations are intended to moderate room modes.',decision_fingerprint:'fp1'};
 const call=()=>handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({project_id:'p',version_id:'v',context_items:[answer]})}));

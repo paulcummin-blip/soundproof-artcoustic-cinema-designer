@@ -187,3 +187,25 @@ test('10. server echoes verified authority; save writer and cache recovery prote
   const diag = await readFile(new URL('../src/components/state/editingControlDiagnostics.js', import.meta.url), 'utf8');
   assert.doesNotMatch(diag, /design_state|changes|password|accessToken/);
 });
+
+test('HEALTH-18 slow renewal stays single-flight and a superseded reply cannot revive editing', async () => {
+  const w=makeWorld(), store=await editing(w);
+  let release, start, n=0;
+  const barrier=new Promise(resolve=>release=resolve);
+  const started=new Promise(resolve=>start=resolve);
+  const invoke=w.client.functions.invoke;
+  w.client.functions.invoke=async (...args)=>{
+    const reply=await invoke(...args);
+    if(args[1].action==='renew'){ n++;start();await barrier; }
+    return reply;
+  };
+  const late=store.renewEditingControl('p');
+  await started;
+  await store.renewEditingControl('p');
+  assert.equal(n,1);
+  store.clearEditingControl();
+  release();
+  await late;
+  assert.equal(store.getEditingControlState().status,'idle');
+  assert.equal(store.getEditingControlState().fence,null);
+});

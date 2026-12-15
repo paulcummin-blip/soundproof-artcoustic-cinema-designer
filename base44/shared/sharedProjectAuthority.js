@@ -1,3 +1,4 @@
+import { upstreamFailure } from './sharePilotDiagnostics.js';
 import { readSharePilotConfiguration } from './pilotShareFlag.js';
 
 // Project-level sharing authority shared by projectSharePilot and
@@ -310,13 +311,14 @@ export async function resolveSharedEvidenceRead(entities, session, projectId, ve
   const config = await readSharePilotConfiguration(entities);
   if (config.status !== 'enabled') {
     return { status: config.status === 'unavailable' ? 'unavailable' : 'denied',
+      ...(config.upstream?.retry_after ? {retry_after:config.upstream.retry_after} : {}),
       ...(config.upstream?.upstream_status ? {upstream_status:config.upstream.upstream_status} : {}) };
   }
   try {
     const scope = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
     return scope ? { status: 'allowed', scope } : { status: 'denied' };
   } catch (error) {
-    const upstream = Number(error?.response?.status ?? error?.status);
-    return { status: 'unavailable', ...(Number.isInteger(upstream) && upstream>=400 && upstream<=599 ? {upstream_status:upstream} : {}) };
+    const {upstream_status:upstream,retry_after} = upstreamFailure(error);
+    return { status: 'unavailable', ...(retry_after ? {retry_after} : {}), ...(Number.isInteger(upstream) && upstream>=400 && upstream<=599 ? {upstream_status:upstream} : {}) };
   }
 }

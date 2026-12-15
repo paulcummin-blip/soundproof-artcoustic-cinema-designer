@@ -38,6 +38,7 @@ These come from the permanent Sound Proof development instructions and are not r
 | EP-18 | **Acoustic symmetry is a physical invariant.** Validate raw and optimised mirror pairs at every frequency. Protect each occupied seat, retain true differences and give equivalent seats the same advice. | ADI-L021 |
 | EP-19 | **Achievable post-EQ prediction.** Preserve one physical correction across all seats and respect source headroom and protected cancellations. The accepted five-design comparison supports the existing prediction. See Commercial Register v11, EQ-01 and EQ-01A, 15 December 2026. Measured correlation and combined crossover checks belong to V2-03. | ADI-L022 |
 | EP-20 | **Saved design and engineering authority.** See the reopening rules below. | ADI-L023 |
+| EP-21 | Temporary infrastructure unavailability must not unnecessarily interrupt the designer's work. Sound Proof must preserve user context and recoverable changes wherever safe, while maintaining authoritative access, editing and engineering protections. | ADI-L024 |
 
 ### EP-20 · Reopening and recovery
 

@@ -1,5 +1,5 @@
-import EditingPause from '@/components/roomdesigner/EditingPause';
 "use client";
+import EditingPause from '@/components/roomdesigner/EditingPause';
 import React, { useState, useMemo, useCallback, useEffect, useRef, Suspense, useSyncExternalStore } from "react";
 import { Ruler, Speaker } from "lucide-react";
 import { SidebarInset } from "@/components/ui/sidebar"; // NEW: Import SidebarInset

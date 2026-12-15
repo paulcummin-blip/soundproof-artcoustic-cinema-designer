@@ -1,3 +1,4 @@
+import { upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 import { contextRevision, readContextRecord } from '../../shared/designContext/designContextPersistence.js';
 import { resolveDesignContextAccess } from '../../shared/designContext/designContextAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
@@ -43,13 +44,13 @@ export default async function(req) {
     });
     if (scope.status) {
       if (scope.status === 503) console.warn(JSON.stringify({ event: 'context_access_unavailable', stage, upstream: scope.upstream_status }));
-      return Response.json({ error: scope.error, stage, rate_limited: scope.upstream_status === 429 }, { status: scope.status });
+      return Response.json({ error: scope.error, stage, retry_after: scope.retry_after, rate_limited: scope.upstream_status === 429 }, { status: scope.status });
     }
     const { project, version, entities, viaShared } = scope;
 
     stage = body.read_only === true ? "readback" : "answers";
     const savedRecord = await readContextRecord(entities, project_id, version_id, viaShared ? project.account_id : null);
-    if (body.read_only === true) return Response.json({ ok: true, record: savedRecord });
+    if (body.read_only === true) return Response.json({ ok: true, record: savedRecord, design_revision: version.updated_date });
     stage = "questions";
     const savedItems = Array.isArray(savedRecord?.context_items) ? savedRecord.context_items : [];
 
@@ -103,8 +104,7 @@ export default async function(req) {
     // No designer text, project notes, user identifiers or raw SDK messages.
     const response = error?.originalError?.response ?? error?.response;
     const upstream = Number(response?.status ?? error?.status) || null;
-    const hint = response?.headers?.get?.('retry-after') ?? response?.headers?.['retry-after'];
-    const retry = /^\d{1,9}$/.test(String(hint)) ? String(hint) : undefined;
+    const retry = upstreamFailure(error).retry_after;
     console.warn(JSON.stringify({ event: 'context_operation_failed', stage, upstream, retry }));
     const status = upstream === 429 || upstream >= 500 ? 503 : 500;
     return Response.json({ error: "We couldn’t confirm the latest answers.", stage,

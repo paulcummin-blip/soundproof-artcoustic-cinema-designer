@@ -4,6 +4,16 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-017 · Editing continuity
+
+**15 December 2026 · HEALTH-18 · EP-21 · ADI-L024**
+
+Temporary infrastructure unavailability must not unnecessarily interrupt the designer's work. Sound Proof must preserve user context and recoverable changes wherever safe, while maintaining authoritative access, editing and engineering protections.
+
+A temporary read failure does not establish revocation. Keep the same view and suspend changes when authority is uncertain. A matching response must arrive before the verified expiry. Confirm the saved revision before resuming dependent work. Never convert a missing acknowledgement into a second blind write.
+
+Evidence and test boundaries are in [HEALTH-18](HEALTH-18.md). See the controlled renewal, access loss and answer tests in `test/share02r6-renewal-recovery.test.mjs` and `test/health18-recovery.test.mjs`. This records the principle only. Commercial acceptance remains open.
+
 ## M-016 · Reopening and recovery
 
 **15 December 2026 · HEALTH-17 · EP-20 · ADI-L023**

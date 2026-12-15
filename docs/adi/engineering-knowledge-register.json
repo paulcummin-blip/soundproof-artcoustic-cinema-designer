@@ -402,6 +402,33 @@
         "test/engineering-evidence-read-resilience.test.mjs"
       ],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L024",
+      "title": "Retain work safely during service interruptions",
+      "status": "principle",
+      "category": "lifecycle",
+      "lesson": "Temporary infrastructure unavailability must not unnecessarily interrupt the designer's work. Sound Proof must preserve user context and recoverable changes wherever safe, while maintaining authoritative access, editing and engineering protections.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "docs/adi/ADI_ENGINEERING_PRINCIPLES.md"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/adi/HEALTH-18.md"
+        }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [
+        "M-017"
+      ],
+      "regression": [
+        "test/health18-recovery.test.mjs",
+        "test/share02r6-renewal-recovery.test.mjs",
+        "test/design-context-save-handler.test.mjs"
+      ],
+      "outstanding": null
     }
   ]
 }
