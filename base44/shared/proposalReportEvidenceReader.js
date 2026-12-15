@@ -525,7 +525,18 @@ async function versionMoveIsPresentationOnly(authority, projectId, version, row)
  * @returns {Promise<Array<{version_id, version_name, source, engineeringState,
  *   evidence, snapshot}>>}
  */
-export async function readProposalReportEvidence(entities, projectId, versions, { authorityEntities = null } = {}) {
+// A measured failure is reportable. Never infer it from a missing grade or a display string.
+export function scoredReportFailure(evidence, id) {
+  const entry = evidence?.parameter_index?.[`P${id}`];
+  return entry?.level === 'FAIL' && entry.state === 'scored' && entry.authority_level === 'FAIL'
+    && Boolean(entry.authority_fingerprint) && Number.isFinite(entry.raw_value)
+    && Array.isArray(evidence.parameters) && evidence.parameters.some(row =>
+      row.parameter_id === Number(id) && row.level === 'FAIL' && row.state === 'scored'
+      && row.authority_fingerprint === entry.authority_fingerprint
+      && row.raw_value === entry.raw_value && row.value === entry.value);
+}
+
+export async function readProposalReportEvidence(entities, projectId, versions, { authorityEntities = null, technicalReport = false } = {}) {
   // The engineering-authority door: the version's publication history is read
   // through the same client the version's own published-engineering read uses, so
   // both sides of the presentation-only comparison are the two publications the
@@ -569,7 +580,7 @@ export async function readProposalReportEvidence(entities, projectId, versions, 
 
     for (const id of REQUIRED_PARAMETERS) {
       const entry = technicalEvidence.parameter_index?.[`P${id}`];
-      if (!entry || !/^L[1-4]$/.test(String(entry.level)) || entry.value == null || UNSTATED.test(String(entry.value))) {
+      if (!entry || (!/^L[1-4]$/.test(String(entry.level)) && !(technicalReport && scoredReportFailure(technicalEvidence, id))) || entry.value == null || UNSTATED.test(String(entry.value))) {
         throw new Error(`${version.version_name}: missing Project Report parameter P${id} in its evidence. Regenerate the report.`);
       }
     }

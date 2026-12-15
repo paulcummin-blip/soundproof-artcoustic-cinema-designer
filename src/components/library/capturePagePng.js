@@ -77,8 +77,13 @@ export default async function capturePagePng(element, pageNumber, options, { enc
     }
     const started = performance.now();
     let clonedAt = started;
-    canvas = await html2canvas(element, {
-      ...options,
+    const { preparedPage, ...nativeOptions } = options;
+    if (preparedPage) {
+      try { canvas = await preparedPage(pageNumber, options.scale); }
+      catch { /* Fall through to the independent page capture and its normal recovery. */ }
+    }
+    if (!canvas) canvas = await html2canvas(element, {
+      ...nativeOptions,
       onclone: async (...args) => {
         await options?.onclone?.(...args);
         clonedAt = performance.now();

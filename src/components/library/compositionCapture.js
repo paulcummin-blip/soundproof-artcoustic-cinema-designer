@@ -512,6 +512,22 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // A page that measures nothing paints nothing, so it is left out.
     const pageContainer = proposalRoot || pages[0]?.parentElement || scope.body || null;
     const viewport = captureViewport(frame, pages);
+    let preparedPage;
+    if (bodyClass === 'client-report-printing' && !proposalRoot) {
+      // html2canvas measures text with an inline baseline probe. Exclude just
+      // that probe from the image reset, including on independent retries.
+      const probe = scope.createElement('style');
+      probe.textContent = 'body > div[style*="visibility: hidden"] > img[width="1"][height="1"] {display:inline !important;max-width:none !important}';
+      scope.head.appendChild(probe);
+      if (pages.length >= 3) {
+        try {
+          const { prepareReportPages } = await import('./preparedReportRaster.js');
+          preparedPage = await prepareReportPages(scope, pages, viewport);
+        } catch (error) {
+          console.warn('Using independent report page capture', error.message);
+        }
+      }
+    }
     const scaleOf = (element) => resolveCaptureScale({
       ...pagePixelSize(element),
       preferredScale: RENDER_SCALE,
@@ -540,6 +556,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         const { canvas, dataUrl } = await rasterisePage(page, {
           pageNumber: index + 1,
           pageSelector,
+          preparedPage,
           scale,
           windowWidth: viewport.width,
           windowHeight: viewport.height,

@@ -229,6 +229,7 @@ export async function buildReportDesignIntentAttempt({
       }
       return readProposalReportEvidence(entities, projectId, versions, {
         authorityEntities,
+        technicalReport: true,
       });
     }),
     invokeLLM,

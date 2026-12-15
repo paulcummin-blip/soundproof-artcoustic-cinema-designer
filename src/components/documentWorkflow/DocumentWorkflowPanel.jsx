@@ -188,8 +188,7 @@ export default function DocumentWorkflowPanel({
       params.set('skipCtx', options.skipQuestionIds.join(','));
     }
     const destination = `${REPORT_ROUTE.VISUAL}?${params.toString()}`;
-    if (isSharedProject(projectId)) navigate(destination);
-    else window.location.assign(destination);
+    navigate(destination);
   };
 
   const handleTechnicalReportAct = async () => {

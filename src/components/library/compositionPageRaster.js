@@ -106,9 +106,10 @@ export function unrelatedReportBranch(element, node) {
 }
 
 /** One page rasterised on its own. Throws a pageCaptureFailure when it cannot be. */
-export function rasterisePage(element, { pageNumber, scale, windowWidth, windowHeight, pageSelector = null }) {
+export function rasterisePage(element, { pageNumber, scale, windowWidth, windowHeight, preparedPage, pageSelector = null }) {
   const combinedReport = pageSelector && element.closest?.('.client-report-root');
   return capturePagePng(element, pageNumber, {
+    preparedPage,
     backgroundColor: '#FFFFFF',
     scale,
     useCORS: true,
