@@ -53,7 +53,7 @@ import {
   recordRunTiming,
   runTimingAt,
 } from "@/components/room/bass/optimiserPlan/optimiserRunTimings.js";
-import { persistOptimiserRunHistory } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
+import { persistOptimiserRunHistory, updateOptimiserRunHistoryPublication } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
 import { summariseElectronicStageBreakdown } from "@/components/room/bass/electronicSafety/electronicTimingLedger.js";
 import {
   buildRecommendationPublicationRecord,
@@ -117,6 +117,14 @@ export default function useRunOptimisationPlan({
     // Once the plan is saved and acknowledged, the run is terminal. A later
     // publication failure must NOT relabel it as "failed" or erase its history.
     let optimiserCompleted = false;
+    let pendingHistory = null;
+    const finishHistory = facts => pendingHistory
+      ? pendingHistory.then(() => updateOptimiserRunHistoryPublication({
+          projectId, versionId, runId: activeRun.runId,
+          publicationCompletedAt: new Date().toISOString(),
+          publicationAttemptCount: publicationDiagnostics?.length || 0, ...facts,
+        }))
+      : logRunHistory(facts);
     // The terminal status the optimiser's own outcome determined, tracked so the
     // catch block can record it for a completed run without referencing
     // try-scoped variables.
@@ -502,6 +510,7 @@ export default function useRunOptimisationPlan({
       // secondary diagnostic: a refused publication does not turn a saved,
       // validated optimiser plan into a failed run. The current bass result, the
       // reports and the ability to carry on designing are untouched either way.
+      pendingHistory = logRunHistory({terminalStatus: runTerminalStatus, publicationStatus: "pending"}).catch(() => null);
       const publication = await publishOptimiserRecommendation({
         projectId,
         versionId,
@@ -519,7 +528,7 @@ export default function useRunOptimisationPlan({
         runId: activeRun.runId,
       });
 
-      logRunHistory({
+      finishHistory({
         terminalStatus: runTerminalStatus,
         publicationStatus: recommendationPublication.status,
         publicationError: recommendationPublication.error,
@@ -532,7 +541,7 @@ export default function useRunOptimisationPlan({
         // The plan was saved and the run is terminal. The error is from the
         // secondary publication, not the optimiser. Do NOT overwrite the
         // completed plan with failure evidence.
-        logRunHistory({
+        finishHistory({
           terminalStatus: runTerminalStatus,
           publicationStatus: "failed",
           publicationError: reason,

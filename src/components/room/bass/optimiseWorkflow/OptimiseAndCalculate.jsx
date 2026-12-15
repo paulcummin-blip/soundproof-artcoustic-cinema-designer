@@ -109,7 +109,7 @@ import {
 // save acknowledgement and run history row carries a non-null runId regardless
 // of entry button, winner or terminal outcome.
 import { beginOptimiserRun, getLatestOptimiserRun } from "@/components/room/bass/optimiserPlan/optimiserRunAuthority.js";
-import { persistOptimiserRunHistory } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
+import { persistOptimiserRunHistory, updateOptimiserRunHistoryPublication } from "@/components/room/bass/optimiserPlan/optimiserRunHistory.js";
 import {
   RUN_TIMING,
   beginRunTimings,
@@ -1064,12 +1064,19 @@ export default function OptimiseAndCalculate({
       // Never throws into the run's try block — a refused publication is its own
       // diagnostic, recorded on the history row, never a run failure.
       const publishAdiRecommendationInBackground = (fingerprint, persistedPlan, runEvidence, decision) => {
-        const finaliseHistory = (status, errorMsg) =>
-          logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: status, publicationError: errorMsg || null }).catch(() => null);
         if (!fingerprint || !result?.recommendation) {
-          finaliseHistory("published", null);
+          logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: "not_attempted" }).catch(() => null);
           return;
         }
+        // Freeze the verified run's evidence now. Publication may outlive
+        // this design. Reconcile by run ID even if the create response is lost.
+        const history = logRunHistory({ terminalStatus: runTerminalStatus, publicationStatus: "pending" }).catch(() => null);
+        const finaliseHistory = (status, errorMsg) => history.then(() =>
+          updateOptimiserRunHistoryPublication({
+            projectId, versionId, runId: activeRun.runId, publicationStatus: status,
+            publicationError: errorMsg || null, publicationCompletedAt: new Date().toISOString(),
+            publicationAttemptCount: 1, fingerprintsPublished: status === "published" ? [fingerprint] : [],
+          })).catch(() => null);
         const recommendationForPublication = {
           ...result.recommendation,
           optimiserPlan: persistedPlan || runEvidence || undefined,
@@ -1196,7 +1203,7 @@ export default function OptimiseAndCalculate({
         return;
       }
 
-      // History is written by the publication outcome callback. It neither
+      // History starts after the verified plan, before recommendation publication. It neither
       // gates the current result nor competes with an electronic save.
       if(chosen){
         // A saved preliminary decision can be recovered if application fails.

@@ -240,11 +240,13 @@ export async function updateOptimiserRunHistoryPublication({
   try {
     const page = await engineeringEntity("OptimiserRunHistory", project, version).filter(
       { run_id: run, project_id: project, version_id: version },
-      { sort: "-started_at", limit: 1 },
+      "-started_at", 1,
     );
-    const rows = Array.isArray(page?.items) ? page.items : [];
+    const rows = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
     if (rows.length === 0) return { ok: false, error: "row_not_found" };
     const row = rows[0];
+    if (!row?.id || row.run_id !== run || row.project_id !== project || row.version_id !== version)
+      return { ok: false, error: "history_identity_mismatch" };
     const update = {
       publication_status: text(publicationStatus),
       publication_error: text(publicationError),
