@@ -1,0 +1,75 @@
+// PROPOSAL-04. Only the editorial decision changes. All existing evidence,
+// writer, publication, private-note and complete-document checks run first.
+import {authorizeProposalExport} from '../proposalEdit/proposalExportAuthorization.js';
+const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+export async function digest(value){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical(value))));
+ return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+}
+export async function documentKey(p,v){
+ return digest([p.id,p.project_id,p.account_id,p.title,p.proposal_type,p.version_id,p.selected_version_ids,p.engineering_snapshot,
+  p.client_brief,p.metadata,p.photo_layout||'',v.generation_id,v.edit_id,v.image_revision,v.document_sections.map(s=>[s.id,s.section_type,s.title,s.body,s.is_enabled,s.order_index,s.metadata])]);
+}
+export function decisions(p){
+ try{const rows=JSON.parse(p.review_receipts||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
+}
+export async function hasDecision(p,v){
+ if(!v.valid||!p.review_receipts)return false;
+ const key=await documentKey(p,v);
+ return decisions(p).at(-1)?.revision===key;
+}
+export async function verifyCurrent(entities,p){
+ const ids=p.selected_version_ids?.length?p.selected_version_ids:[p.version_id];
+ const versions=await Promise.all(ids.map(id=>entities.ProjectVersion.get(id)));
+ return versions.every((v,i)=>v?.project_id===p.project_id &&
+  v.published_fingerprint && v.published_fingerprint===(i===0?p.engineering_snapshot?.identity?.engineeringFingerprint:
+  p.metadata?.selected_versions?.find(x=>x.version_id===v.id)?.engineering_fingerprint));
+}
+export function matchPreview(p,v,b){
+ return authorizeProposalExport({validation:v,proposal:p,request:{rendered_sections:b.rendered_sections,engineering_snapshot:b.engineering_snapshot}});
+}
+export function validCrop(x){
+ return x&&typeof x==='object'&&[x.x,x.y,x.zoom].every(Number.isFinite)&&x.x>=0&&x.x<=100&&x.y>=0&&x.y<=100&&x.zoom>=1&&x.zoom<=2;
+}
+export async function decisionAction({api,user,access,p,v,body:b,layer}){
+ const revision=await documentKey(p,v);
+ layer.document_revision=revision;
+ layer.document_approved=v.valid && decisions(p).at(-1)?.revision===revision;
+ layer.photo_layout=p.photo_layout||'';
+ const fail=(message,status=409)=>Response.json({error:message},{status});
+ if(!['save_photo','check_pages','approve_document'].includes(b.action))return null;
+ if(!access?.allowed || !access.capabilities?.soundProof || (!access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id))))return fail('Editing access is required.',403);
+ const parent=await api.entities.Project.get(p.project_id);
+ if(!parent || parent.account_id!==p.account_id || parent.controlled_save || ['archived','issued','sent','accepted'].includes(p.status))return fail('This proposal is read-only. Use a new editable revision.',403);
+ if(b.revision!==revision)return fail('This proposal changed. Reopen it before continuing.');
+ const table=api.asServiceRole.entities.Proposal;
+ const condition={id:p.id,account_id:p.account_id,project_id:p.project_id,status:p.status,photo_layout:p.photo_layout??{$exists:false},review_receipts:p.review_receipts??{$exists:false}};
+ if(b.action==='save_photo'){
+  if(!/^(cover|slot-[a-zA-Z0-9_-]{1,120})$/.test(b.slot))return fail('Choose a photograph from the proposal.');
+  const edits=JSON.parse(p.photo_layout||'{}');
+  if(!b.photo)delete edits[b.slot];
+  else{
+   if(!validCrop(b.photo))return fail('Check the crop.');
+   const {id,x,y,zoom}=b.photo;
+   const asset=id?await api.entities.ArtcousticImage.get(id):null;
+   if(id && (!asset?.file_url||asset.archived===true))return fail('This image is no longer in the library.');
+   edits[b.slot]={id:id||null,url:asset?.file_url||null,x,y,zoom};
+  }
+  const value=JSON.stringify(edits);
+  await table.updateMany(condition,{$set:{photo_layout:value}});
+  if((await table.get(p.id))?.photo_layout!==value)return fail('The image choice changed. Reopen and check it.');
+  return Response.json({ok:true,layout:edits,revision:await documentKey({...p,photo_layout:value},v)});
+ }
+ const check=matchPreview(p,v,b);
+ if(!check.allowed)return fail(check.reason);
+ if(!(await verifyCurrent(api.entities,p)))return fail('Engineering changed. Create a new revision from the current design.');
+ if(b.action==='check_pages')return Response.json({ok:true,revision});
+ if(!/^[a-f0-9]{64}$/.test(b.pdf_sha256)||!Number.isSafeInteger(b.pages)||b.pages<1)return fail('Review the finished PDF before approving it.');
+ const history=decisions(p);
+ if(history.at(-1)?.pdf_sha256===b.pdf_sha256 && layer.document_approved)return Response.json({ok:true,revision});
+ const receipt={revision,pdf_sha256:b.pdf_sha256,pages:b.pages,approved_by:user.id,approved_at:new Date().toISOString(),generation_id:v.generation_id,edit_id:v.edit_id||null};
+ const value=JSON.stringify([...history,receipt]);
+ await table.updateMany(condition,{$set:{review_receipts:value}});
+ if((await table.get(p.id))?.review_receipts!==value)return fail('Approval was not confirmed. Reopen and check the revision.');
+ return Response.json({ok:true,revision});
+}
