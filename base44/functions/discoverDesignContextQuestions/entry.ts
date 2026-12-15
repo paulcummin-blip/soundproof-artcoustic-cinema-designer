@@ -1,4 +1,4 @@
-import { readContextRecord } from '../../shared/designContext/designContextPersistence.js';
+import { contextRevision, readContextRecord } from '../../shared/designContext/designContextPersistence.js';
 import { resolveDesignContextAccess } from '../../shared/designContext/designContextAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -19,6 +19,7 @@ import { decisionKeyForQuestion } from '../../shared/designContext/designContext
  * (question_id, status, decision_fingerprint) is used to suppress re-asking.
  */
 export default async function(req) {
+  let stage = "authentication";
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
@@ -30,28 +31,26 @@ export default async function(req) {
       return Response.json({ error: 'project_id and version_id are required.' }, { status: 400 });
     }
 
+    stage = "account";
     const accessContext = await resolveAccountAccess(base44, user);
     if (accessContext?.allowed !== true || accessContext.capabilities?.soundProof !== true) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
 
+    stage = "authority";
     const scope = await resolveDesignContextAccess(base44, user, {
-      projectId: project_id, versionId: version_id,
+      projectId: project_id, versionId: version_id, distinguishReadFailure: true,
     });
-    if (scope.status) return Response.json({ error: scope.error }, { status: scope.status });
+    if (scope.status) {
+      if (scope.status === 503) console.warn(JSON.stringify({ event: 'context_access_unavailable', stage, upstream: scope.upstream_status }));
+      return Response.json({ error: scope.error, stage, rate_limited: scope.upstream_status === 429 }, { status: scope.status });
+    }
     const { project, version, entities, viaShared } = scope;
 
-    if (body.read_only === true) {
-      const record = await readContextRecord(entities, project_id, version_id, viaShared ? project.account_id : null);
-      return Response.json({ ok: true, record });
-    }
-
-    // Read the saved design context for this version.
-    const contextPage = await entities.DesignContext.filter(
-      { project_id, version_id, ...(viaShared ? { account_id: project.account_id } : {}) },
-      { limit: 1 },
-    );
-    const savedRecord = (Array.isArray(contextPage) ? contextPage : contextPage?.items || [])[0] || null;
+    stage = body.read_only === true ? "readback" : "answers";
+    const savedRecord = await readContextRecord(entities, project_id, version_id, viaShared ? project.account_id : null);
+    if (body.read_only === true) return Response.json({ ok: true, record: savedRecord });
+    stage = "questions";
     const savedItems = Array.isArray(savedRecord?.context_items) ? savedRecord.context_items : [];
 
     // Discover questions from the current design state.
@@ -92,6 +91,8 @@ export default async function(req) {
     return Response.json({
       ok: true,
       shared_context: viaShared,
+      context_revision: contextRevision(savedRecord),
+      design_revision: version.updated_date,
       questions: questionsToAsk,
       saved_items: savedForReview,
       project_context: typeof savedRecord?.project_context === 'string' ? savedRecord.project_context.trim() : null,
@@ -99,6 +100,14 @@ export default async function(req) {
       has_saved: savedForReview.length > 0,
     });
   } catch (error) {
-    return Response.json({ error: error?.message || 'The design context could not be discovered.' }, { status: 500 });
+    // No designer text, project notes, user identifiers or raw SDK messages.
+    const response = error?.originalError?.response ?? error?.response;
+    const upstream = Number(response?.status ?? error?.status) || null;
+    const hint = response?.headers?.get?.('retry-after') ?? response?.headers?.['retry-after'];
+    const retry = /^\d{1,9}$/.test(String(hint)) ? String(hint) : undefined;
+    console.warn(JSON.stringify({ event: 'context_operation_failed', stage, upstream, retry }));
+    const status = upstream === 429 || upstream >= 500 ? 503 : 500;
+    return Response.json({ error: "We couldn’t confirm the latest answers.", stage,
+      rate_limited: upstream === 429, retry_after: retry }, { status });
   }
 }

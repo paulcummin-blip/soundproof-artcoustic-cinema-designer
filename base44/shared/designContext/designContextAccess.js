@@ -14,7 +14,7 @@ export async function resolveDesignContextAccess(base44, user, { projectId, vers
   if (ownedVersion && !controlled) return { project, version, entities: owned, viaShared: false };
 
   const service = base44.asServiceRole?.entities;
-  const evidenceRead = !write && distinguishReadFailure && service
+  const evidenceRead = distinguishReadFailure && service
     ? await resolveSharedEvidenceRead(service, user, projectId, versionId)
     : null;
   if (evidenceRead?.status === 'unavailable') {

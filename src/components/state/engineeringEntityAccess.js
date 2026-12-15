@@ -26,10 +26,22 @@ const isPlacementCache = (entity) => entity === "Stage1PlacementCache" || entity
 async function call(entity, op, projectId, versionId, extra) {
   if (!WRITE_OPS.has(op)) return invoke(entity, op, projectId, versionId, extra);
   const placement = isPlacementCache(entity);
+  const initial = getEditingControlState();
+  if (getSaveMode(projectId, initial) === "blocked") throw new Error("Saving is paused.");
+  // An in-flight read begun before a write cannot verify the outcome of that write.
+  const invalidate = () => {
+    for (const [key, entry] of evidenceReads) if (entry.projectId === String(projectId)) evidenceReads.delete(key);
+  };
+  invalidate();
   const send = async () => {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await invoke(entity, op, projectId, versionId, extra);
+        const current = getEditingControlState();
+        if (getSaveMode(projectId, current) === "blocked" ||
+            (initial.projectId === String(projectId) && (current.projectId !== initial.projectId ||
+              current.session !== initial.session || current.fence !== initial.fence))) throw new Error("Saving is paused.");
+        try { return await invoke(entity, op, projectId, versionId, extra); }
+        finally { invalidate(); }
       } catch (e) {
         if (placement || errorCode(e) !== "RECOVERY_REQUIRED" || attempt >= 2) throw e;
         await new Promise((resolve) => setTimeout(resolve, 400));
@@ -133,9 +145,7 @@ function sharedEntity(entity, projectId, defaultVersionId) {
       const sort = options ? options.sort : sortOrOptions;
       const max = options ? options.limit : limit;
       const projection = options ? options.fields : fields;
-      const read = entity === "Stage1PlacementCache" && Number(max) === 5 && sort === "-updated_date"
-        ? readEngineeringOnce : call;
-      const data = await read(entity, "filter", projectId, scopeOf(query), {
+      const data = await readEngineeringOnce(entity, "filter", projectId, scopeOf(query), {
         query, sort, limit: max, ...(Array.isArray(projection) ? { fields: projection } : {}),
       });
       if (!Array.isArray(data?.records)) throw new Error("Engineering evidence response could not be verified.");

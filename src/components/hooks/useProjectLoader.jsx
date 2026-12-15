@@ -803,6 +803,8 @@ appState, // Pass appState directly for setters
 
   // Auto-save ONLY for an existing project.
   // Quiet autosave: mark dirty on changes, then commit at most every 10s (and also on short pauses).
+  const electronicEditingControl = useEditingControlState();
+  const pausedSave = useRef(null);
   useEffect(() => {
     autosaveAttemptRef.current = null;
     const effectiveProjectId = activeProjectId || projectIdState || null;
@@ -817,6 +819,10 @@ appState, // Pass appState directly for setters
     // through the server's authorised save operation. When editing is
     // blocked (no control, another editor, expired), autosave is disabled.
     if (getSaveMode(effectiveProjectId) === "blocked") {
+      if (electronicEditingControl.status === "verifying") pausedSave.current = {
+        project: effectiveProjectId, version: activeVersionIdRef.current, generation: loadGenerationRef.current,
+        session: electronicEditingControl.session, fence: electronicEditingControl.fence,
+      };
       setAutosaveStatus("idle");
       return;
     }
@@ -907,7 +913,7 @@ appState, // Pass appState directly for setters
         setAutosaveStatus("conflict");
         return;
       }
-      if (!r.dirty || r.inFlight) return;
+      if (!r.dirty || r.inFlight || getSaveMode(effectiveProjectId) === "blocked") return;
 
       // Protected project without an acquired editing session: never attempt a direct
       // write. The edits stay in the browser and the designer is told why.
@@ -1170,11 +1176,16 @@ appState, // Pass appState directly for setters
       return;
     }
 
+    const paused = pausedSave.current;
+    pausedSave.current = null;
+    const resumed = paused && paused.project === effectiveProjectId && paused.version === activeVersionIdRef.current &&
+      paused.generation === loadGenerationRef.current && paused.session === electronicEditingControl.session &&
+      paused.fence === electronicEditingControl.fence && electronicEditingControl.status === "editing";
     if (currentSig === r.lastSavedSig) {
       // Already in sync — no need to queue anything
       if (!r.inFlight) setAutosaveStatus("saved");
       r.dirty = false;
-    } else if (currentSig !== r.lastQueuedSig) {
+    } else if (currentSig !== r.lastQueuedSig || (resumed && !r.inFlight)) {
       // Payload has changed AND differs from what is already queued — reschedule
       r.dirty = true;
       r.lastQueuedSig = currentSig;
@@ -1212,6 +1223,7 @@ appState, // Pass appState directly for setters
     };
   }, [
   buildSharedProjectPayload,
+  electronicEditingControl.status,
   loadState.phase,
   projectIdState,
   projectIdFromUrl,
@@ -1309,7 +1321,7 @@ appState, // Pass appState directly for setters
 
   const electronicSaveLiveRef = useRef(null);
   electronicSaveLiveRef.current = { buildSharedProjectPayload, appState };
-  const electronicEditingControl = useEditingControlState();
+
   const electronicSaveProjectId = activeProjectId || projectIdState;
   // Bind each newly written ADI plan result to the engineering identity live at
   // the moment the optimiser wrote it (completion, validated auto-apply result).

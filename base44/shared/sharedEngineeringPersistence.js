@@ -66,7 +66,8 @@ function sanitise(data, spec, scope) {
 // version must belong to that project and account. Unresolvable -> null (denied).
 export async function resolveOwnerContext(entities, { ownerAccountId, isMasterAdmin }, projectId, versionId) {
   const project = await one(entities.Project, { id: projectId });
-  const version = project ? await one(entities.ProjectVersion, { id: versionId, project_id: projectId }) : null;
+  if (!project || (!isMasterAdmin && str(ownerAccountId) !== str(project.account_id))) return null;
+  const version = await one(entities.ProjectVersion, { id: versionId, project_id: projectId });
   if (!project || !version) return null;
   const accountId = str(project.account_id);
   if (!accountId) return null;
