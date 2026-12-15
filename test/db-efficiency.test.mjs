@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {packPlacement,unpackPlacement} from '../base44/shared/placementPacking.js';
+import {packPlacement} from '../shared/placementPacking.js';
+import {unpackPlacement} from '../base44/shared/placementPacking.js';
 import {publicationMutation} from '../base44/shared/publicationMutation.js';
 import {encodeTargetBank,decodeTargetBank} from '../src/components/room/bass/targetBankStorage.js';
 const bucket={seats:'Siège'.repeat(30000), evaluatedFinalists:[{p19:1.206,p20:5.017,phase:135}]};
