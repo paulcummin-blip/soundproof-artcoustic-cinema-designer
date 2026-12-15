@@ -98,4 +98,3 @@ test('actual proposal helpers join MIKRO Ci to its own layer and explain scored 
  assert.match(rows[1].result,/P13 FAIL/);assert.match(rows[1].gain,/overhead channels fall short/);
  assert.match(rows[3].result,/P18 FAIL/);assert.doesNotMatch(rows[3].gain,/deep extension/i);
 });
-
