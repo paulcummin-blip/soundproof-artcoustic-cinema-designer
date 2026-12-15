@@ -27,32 +27,32 @@ export async function deliverPublication({request,invoke,readCurrent,canContinue
         !(selectionConflict || transient(status) || (!status && ['ERR_NETWORK','ECONNABORTED','ETIMEDOUT'].includes(error?.code))) ||
         (upstream && !transient(upstream) && !limited)) throw error;
     const reconcile = async () => {
-    if (!canContinue()) throw error;
-    const current=await readCurrent();
-    if (!canContinue() || current?.readState!=='success' || current?.version?.id!==request.version_id) throw error;
-    const receipt={firstStatus:status || null,stage:body?.stage || 'transport'};
-    const match=currentEngineeringPublication(current,{
-      projectId:request.project_id,versionId:request.version_id,
-      engineeringFingerprint:request.engineering_fingerprint,
-      bassFingerprint:request.provenance.bass_fingerprint,
-    });
-    if (canContinue() && match && match.published_at && match.published_at===current.version.published_at &&
-        match.provenance?.engineering_inputs_fingerprint===request.provenance.engineering_inputs_fingerprint &&
-        match.provenance?.report_facts_fingerprint===request.provenance.report_facts_fingerprint &&
-        same(match.engineering_summary,request.engineering_summary) &&
-        same(match.report_snapshot,request.report_snapshot)) {
-      return {data:current,recovery:{...receipt,action:'verified_by_read'}};
-    }
-    // A changed revision, an unresolved same-key record, or a failed fresh
-    // read is not authority to try another write. The server rechecks both
-    // row revisions and reuses any already-stored candidate under its key.
-    if (selectionConflict || !canContinue() || current.version.revision!==request.expected_version_revision ||
-        current.version.published_fingerprint===request.engineering_fingerprint ||
-        !['published','stale','not_calculated'].includes(current.status) ||
-        (current.status==='published' && (!current.acknowledgement?.durably_published ||
-          current.version.published_fingerprint!==current.publication?.engineering_fingerprint))) throw error;
-    const response=await invoke(request);
-    return {...response,recovery:{...receipt,action:'conditional_retry'}};
+      if (!canContinue()) throw error;
+      const current=await readCurrent();
+      if (!canContinue() || current?.readState!=='success' || current?.version?.id!==request.version_id) throw error;
+      const receipt={firstStatus:status || null,stage:body?.stage || 'transport'};
+      const match=currentEngineeringPublication(current,{
+        projectId:request.project_id,versionId:request.version_id,
+        engineeringFingerprint:request.engineering_fingerprint,
+        bassFingerprint:request.provenance.bass_fingerprint,
+      });
+      if (canContinue() && match && match.published_at && match.published_at===current.version.published_at &&
+          match.provenance?.engineering_inputs_fingerprint===request.provenance.engineering_inputs_fingerprint &&
+          match.provenance?.report_facts_fingerprint===request.provenance.report_facts_fingerprint &&
+          same(match.engineering_summary,request.engineering_summary) &&
+          same(match.report_snapshot,request.report_snapshot)) {
+        return {data:current,recovery:{...receipt,action:'verified_by_read'}};
+      }
+      // A changed revision, an unresolved same-key record, or a failed fresh
+      // read is not authority to try another write. The server rechecks both
+      // row revisions and reuses any already-stored candidate under its key.
+      if (selectionConflict || !canContinue() || current.version.revision!==request.expected_version_revision ||
+          current.version.published_fingerprint===request.engineering_fingerprint ||
+          !['published','stale','not_calculated'].includes(current.status) ||
+          (current.status==='published' && (!current.acknowledgement?.durably_published ||
+            current.version.published_fingerprint!==current.publication?.engineering_fingerprint))) throw error;
+      const response=await invoke(request);
+      return {...response,recovery:{...receipt,action:'conditional_retry'}};
     };
     if (!limited) return reconcile();
     const seconds = Number(body.retry_after_seconds);

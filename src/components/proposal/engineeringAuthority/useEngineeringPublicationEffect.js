@@ -513,7 +513,7 @@ export function useEngineeringPublicationEffect({
           return deliverPublication({
             request, invoke: payload => {globalThis.__cb12?.('pub');return base44.functions.invoke('publishEngineering', payload)},
             deferEvidenceRetry: true,
-            canContinue: () => !cancelled && (!ownerContext || !isSharedProject(projectId)),
+            canContinue: () => !cancelled && !isSharedProject(projectId),
             standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
             readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),
           });
@@ -524,7 +524,8 @@ export function useEngineeringPublicationEffect({
         let response = await withBassCacheWriteLock(lockKey, publishAfterCache);
         if (response?.retryEvidence) {
           const deferred = response;
-          if (cancelled || isSharedProject(projectId)) return;
+          if (cancelled) return;
+          if (isSharedProject(projectId)) throw new Error('Editing control changed during publication.');
           recordPublicationAttemptGuarded(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,
             message: 'Storage is busy. Saving will resume automatically.', gates: preflight.gates,
@@ -535,7 +536,8 @@ export function useEngineeringPublicationEffect({
             cancelBackoff = () => { clearTimeout(timer); resolve(); };
           });
           cancelBackoff = null;
-          if (cancelled || isSharedProject(projectId)) return;
+          if (cancelled) return;
+          if (isSharedProject(projectId)) throw new Error('Editing control changed during publication.');
           response = await withBassCacheWriteLock(lockKey, deferred.retryEvidence);
         }
         // The effect may have been superseded while the backend call was in

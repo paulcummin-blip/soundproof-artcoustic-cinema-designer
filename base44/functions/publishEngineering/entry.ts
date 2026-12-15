@@ -505,7 +505,7 @@ export default async function(req) {
     const upstream = Number(error?.cause?.response?.status ?? error?.cause?.status ?? error?.response?.status ?? error?.status) || null;
     const detail = error?.cause?.response?.data?.detail ?? error?.cause?.data?.detail;
     const seconds = Number(String(detail || '').match(/Retry after (\d+) seconds?/i)?.[1]);
-    const retryAfter = upstream === 429 && stage === 'evidence_write' && seconds > 0 && seconds <= 60 ? seconds : null;
+    const retryAfter = upstream === 429 && stage === 'evidence_write' && seconds > 0 && Number.isSafeInteger(seconds) ? seconds : null;
     console.error('[publishEngineering] failed', { stage, status:upstream, retryAfter });
     if (error?.publicationConflict) {
       return Response.json({
