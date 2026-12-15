@@ -75,3 +75,23 @@ test("Revisiting a marked design reuses valid evidence, a different target still
   shared.completedBassAuthority.contract.job.resultFingerprint=shared.cacheKey;
   assert.equal(action(saved).run,true);
 });
+
+test("Family applied trade-off can return only through both sides of the verified transition", () => {
+  const receipt = {...scope,runId,status:"verified",baselineCacheKey:"before",resultFingerprint:"cal:requested",
+    candidateId:"two",changes:[{label:"Sub 2 · Phase",from:"0°",to:"10°"}]};
+  const applied = stampCompletion({...saved, engineVersion:null, baseDesignFingerprint:"before-base",
+    terminalTrace:{...saved.terminalTrace,designFingerprint:"before"},cacheKey:"cal:requested",decisionApplied:true,
+    electronicApplyDecision:{verified:true,runId,candidateId:"two",receipt}
+  },{outcome:"trade_off",electronicChangesApplied:true});
+  const shared = {...opts.shared,completedBassAuthority:{authorityStatus:"AUTHORITATIVE",
+    contract:{fingerprints:{baseDesign:"room"},job:{resultFingerprint:receipt.resultFingerprint},selectedCandidate:{id:"two"}}}};
+  const check = (p=applied,r=receipt,live=shared) => retainedAssessment(p,{...opts,receipt:r,shared:live});
+  assert.equal(check(),"saved");
+  for(const patch of [{baselineCacheKey:"wrong"},{projectId:"other"},{candidateId:"other"},{runId:"other"},
+    {changes:[]},{status:"pending"},{operation:"restore"},{resultFingerprint:"wrong"}])
+    assert.equal(check(applied,{...receipt,...patch}),null);
+  assert.equal(check(applied,receipt,{...shared,baseDesignFingerprint:"wrong"}),null);
+  assert.equal(check(applied,receipt,{...shared,completedBassAuthority:null}),null);
+  assert.equal(check({...applied,decisionApplied:false}),null);
+  assert.equal(check({...applied,terminalTrace:{...applied.terminalTrace,planSave:"requested"}}),null);
+});
