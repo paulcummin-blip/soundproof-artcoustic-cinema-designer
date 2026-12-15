@@ -1,6 +1,5 @@
-import { isSharedProject } from '@/components/state/sharedProjectStore';
-import { readSharedDocumentDesign, readSharedIssuedDocuments } from '@/components/library/issuedDocument/sharedIssuedDocuments';
-import { readSharedProjectReportRows } from '@/components/report/sharedProjectReportRead';
+import { isSharedProject, getSharedReadContext } from '@/components/state/sharedProjectStore';
+import { readingQueue, requestReadiness } from './sharedReadinessQueue';
 /**
  * useProposalReadiness
  * --------------------
@@ -195,15 +194,15 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
     (async () => {
       try {
         const shared = isSharedProject(projectId);
-        const sharedDesigns = shared ? await Promise.all(ids.map(async (versionId) => {
-          const [{ project, version }, documents, snapshots] = await Promise.all([
-            readSharedDocumentDesign(projectId, versionId),
-            readSharedIssuedDocuments(projectId, versionId),
-            readSharedProjectReportRows(projectId, versionId),
-          ]);
-          return { project, version: { ...version, published_fingerprint: documents.published_fingerprint },
-            documents: documents.items, snapshots };
-        })) : [];
+        const context = getSharedReadContext();
+        const current = () => !cancelled && (!shared || (getSharedReadContext() === context && isSharedProject(projectId)));
+        const schedule = shared ? readingQueue(current) : work => work();
+        const sharedDesigns = shared ? await Promise.all(ids.map(versionId => schedule(() =>
+          runReadinessRead('shared design', () => requestReadiness(projectId, versionId, getSharedReadContext,
+            async () => (await base44.functions.invoke('readIssuedProjectDocuments', {
+              project_id:projectId, version_id:versionId, purpose:'proposal_readiness',
+            })).data))))) : [];
+        if (!current()) return;
         const [projectRecords, versionRecords, snapshotPage, durableReads, cacheRecords, speakerDesignPage] = await Promise.all([
           // The project's own active-version pointer is the first authority the
           // shared canonical selection rule reads.
@@ -215,11 +214,11 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
           )),
           // The durable published-engineering read, one per selected version,
           // shared with every other consumer of the authority (session-cached).
-          Promise.all(ids.map((versionId) => runReadinessRead('published engineering', () => fetchDurablePublication(projectId, versionId)))),
+          Promise.all(ids.map((versionId) => schedule(() => runReadinessRead('published engineering', () => fetchDurablePublication(projectId, versionId))))),
           // The version's completed calculation authority — the calculated
           // engineering result a Technical Report is generated from. Read
           // through the same session-cached project read the report path uses.
-          Promise.all(ids.map((versionId) => runReadinessRead('completed calculation cache', () => readProjectAnalysisCacheRecord(projectId, versionId)))),
+          Promise.all(ids.map((versionId) => schedule(() => runReadinessRead('completed calculation cache', () => readProjectAnalysisCacheRecord(projectId, versionId))))),
           // The version's stored Speaker Design PDF — the equipment checklist the
           // Project Report export already writes to Project Library beside the
           // report. Read from the records that exist: no second store is created
@@ -231,6 +230,15 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
         ]);
         if (cancelled) return;
 
+        if (!current()) return;
+        for (const [i,read] of durableReads.entries()) {
+          if (read?.status==='read_failed') throw new Error('We couldn’t confirm these results. Try again.');
+          if (read?.status==='stale') throw new Error('Results need updating. Open the design to update them.');
+          if (shared && read?.version && (read.version.published_fingerprint !== (sharedDesigns[i].version.published_fingerprint || null)
+            || read.version.revision !== sharedDesigns[i].version.updated_date)) {
+            throw new Error('The saved design changed. Reopen the project.');
+          }
+        }
         // The ONE shared canonical selection rule decides which version records
         // count. byId resolves every record, including a preserved record the
         // canonical list excludes, so a version named by an older proposal still
@@ -290,9 +298,9 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
           const key = `${versionId}::${fingerprint}`;
           if (!frozenPublicationReads.has(key)) {
             frozenReads.current.set(`${projectId}::${key}`, { projectId, versionId, fingerprint });
-            frozenPublicationReads.set(key, runReadinessRead('frozen engineering publication', () => fetchDurablePublication(projectId, versionId, {
+            frozenPublicationReads.set(key, schedule(() => runReadinessRead('frozen engineering publication', () => fetchDurablePublication(projectId, versionId, {
               engineeringFingerprint: fingerprint,
-            })));
+            }))));
           }
           return frozenPublicationReads.get(key);
         };
@@ -311,13 +319,13 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
             );
           })
         )));
-        if (cancelled) return;
+        if (!current()) return;
 
         const nextRows = ids.map((versionId, index) => {
           const version = versionsById.get(versionId) || null;
           const durable = durableReads[index] || null;
           if (durable?.publication && (!projectRecords?.[0] || !matchesSavedGeometry(projectId, versionId, version, durable.publication.report_snapshot, projectRecords[0]))) {
-            throw new Error('The selected design and its engineering geometry differ. Reopen the design and verify the assessment before creating a proposal.');
+            throw new Error('Results need updating. Open the design to update them.');
           }
           // THE canonical saved Project Report — the only report source a
           // proposal is gated on. The legacy Visual and Technical Reports are
@@ -424,6 +432,7 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
         setLoading(false);
       } catch (readError) {
         if (cancelled) return;
+        cancelled = true;
         console.warn('[proposalReadiness] read failed:', readError?.message || readError);
         setRows([]);
         setError(readError?.message || 'Readiness could not be read.');

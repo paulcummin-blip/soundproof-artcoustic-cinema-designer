@@ -1,3 +1,4 @@
+import { sharedReadiness } from '../../shared/sharedProposalReadiness.js';
 import { readIssuedDocumentRecords, signIssuedDocumentRecord } from '../../shared/issuedDocumentRead.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { waitUntil } from 'base44:runtime';
@@ -22,6 +23,11 @@ export default async function (request) {
     body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return Response.json({ error: 'Invalid request.' }, { status: 400 });
     scope = await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
+    if (body.purpose === 'proposal_readiness' && !body.record_id) {
+      return Response.json(await sharedReadiness(scope,
+        () => resolveDocumentAccess(base44,user,body,false,{ distinguishReadFailure:true }),
+        globalThis.Deno?.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')));
+    }
     const result = body.record_id
       ? { signed_url: await signIssuedDocumentRecord(base44.asServiceRole, scope, body.record_id) }
       : { items: await readIssuedDocumentRecords(scope), published_fingerprint: scope.version.published_fingerprint || null };
