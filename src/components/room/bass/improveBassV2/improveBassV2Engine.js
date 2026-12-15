@@ -1,3 +1,4 @@
+import { deferPrimaryLedDispatch } from "../primaryLed/primaryLedWorkerPool";
 import { buildStage2Sources } from '../stage2/stage2CanonicalEvaluation.js';
 import { electronicContext, stable } from "../optimiseWorkflow/electronicApplication.js";
 import { validateConfirmedCandidate, validatePublishedBaseline, effectiveConfigurationKey, validateCandidateForRun } from "./confirmedCandidateValidity.js";
@@ -708,6 +709,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
   }
 
   let runResult = null;
+  const resumePlacement = deferPrimaryLedDispatch();
 
   try {
     if (integrationContext) {
@@ -2386,6 +2388,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
     }
     return runResult;
   } finally {
+    resumePlacement();
     // ── Cleanup: no leaked timer, listener, subscription, or worker ────────
     unsubscribe();
     if (wholeRunTimer) { clearTimeout(wholeRunTimer); wholeRunTimer = null; }

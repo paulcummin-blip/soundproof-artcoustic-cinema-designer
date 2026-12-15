@@ -8,6 +8,21 @@
 // resolves that layout as INCOMPLETE evidence. It is never a failure verdict and
 // never a pass (handover section 2, step 6).
 
+// ADI and placement share CPU in this tab. Let active layouts finish and
+// retain their evidence, but defer dispatch of further layouts until all
+// foreground searches have exited, including cancellation and errors.
+const pools = new Set();
+let foregroundSearches = 0;
+export function deferPrimaryLedDispatch() {
+  foregroundSearches++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--foregroundSearches === 0) for (const resume of pools) resume();
+  };
+}
+
 const defaultCreateWorker = () => new Worker(
   new URL("./primaryLedWorker.js", import.meta.url),
   { type: "module", name: "primary-led-evaluation" },
@@ -37,8 +52,8 @@ export function createPrimaryLedWorkerPool({ size = defaultPoolSize(globalThis.n
     entry.resolve(value);
     entry.worker.__busy = false;
     if (closed) return;
-    if (waiting.length) dispatch(entry.worker, waiting.shift());
-    else idle.push(entry.worker);
+    idle.push(entry.worker);
+    drain();
   };
 
   const spawn = () => {
@@ -63,15 +78,36 @@ export function createPrimaryLedWorkerPool({ size = defaultPoolSize(globalThis.n
     worker.postMessage({ jobId: job.jobId, layout: job.layout, run: job.run, recipes: job.recipes, includeCurves: job.includeCurves });
   }
 
+  function drain() {
+    while (!closed && !foregroundSearches && waiting.length) {
+      if (!idle.length && created >= size) return;
+      const job = waiting.shift();
+      try {
+        dispatch(idle.pop() || spawn(), job);
+      } catch {
+        const worker = pending.get(job.jobId)?.worker;
+        pending.delete(job.jobId);
+        if (worker) {
+          live.delete(worker);
+          created--;
+          try { worker.terminate(); } catch { /* already gone */ }
+        }
+        job.resolve(incomplete("worker-error"));
+      }
+    }
+  }
+  pools.add(drain);
+
   const evaluateLayout = ({ layout, run, recipes, includeCurves }) => new Promise((resolve) => {
     if (closed) { resolve(incomplete("cancelled")); return; }
     const job = { jobId: nextJob++, layout, run, recipes, includeCurves, resolve };
-    const worker = idle.pop() || (created < size ? spawn() : null);
-    if (worker) dispatch(worker, job); else waiting.push(job);
+    waiting.push(job);
+    drain();
   });
 
   const terminate = () => {
     closed = true;
+    pools.delete(drain);
     for (const worker of live) { try { worker.terminate(); } catch { /* already gone */ } }
     live.clear();
     idle.length = 0;
