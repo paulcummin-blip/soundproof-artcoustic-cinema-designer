@@ -43,7 +43,7 @@ export default async function(req) {
       const version=projectVersions.find(v=>v.id===id);
       return [id,`Version ${version?.version_number ?? index+1} - ${version?.version_name || 'Untitled'}`];
     }));
-    const client_brief = typeof input.client_brief==='string' ? input.client_brief : source.client_brief || '';
+    const client_brief = source.client_brief || ''; // Use the frozen context only.
     const {interpretationBlock} = prepareProposalInterpretation({suppliedSnapshots,project,client_brief,resolvedType,resolvedVersionIds:ids,versionLabelById});
     const engineering_snapshot = suppliedSnapshots[0].snapshot;
     const sourceIdentity = {project_id:project.id,version_id:ids[0],version_label:versionLabelById.get(ids[0]),

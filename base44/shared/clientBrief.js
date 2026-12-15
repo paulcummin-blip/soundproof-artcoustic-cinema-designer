@@ -48,13 +48,12 @@ export function writeFilter(project) {
 }
 export function writingBrief(project,body) {
   const saved=currentBrief(project);
-  if(body.brief_revision!=null && body.brief_revision!==saved.revision) throw Error('STALE');
   if(body.without_brief===true) return '';
-  if(saved.revision || body.brief_revision!=null) return asBrief(saved.summary);
-  // Compatibility for existing proposals without a project brief.
-  const old=typeof body.client_brief==='string'?body.client_brief:'';
-  if(unsafeLine(old)) throw Error('INVALID');
-  return old;
+  if(body.brief_revision!=null && body.brief_revision!==saved.revision) throw Error('STALE');
+  // No caller may silently introduce free text via a legacy wizard request.
+  // Existing proposal snapshots keep their original text on read and regeneration.
+  if(body.client_brief && body.client_brief!==asBrief(saved.summary)) throw Error('STALE');
+  return asBrief(saved.summary);
 }
 export function extractionRequest(source,existing) {
   const keys=[...Object.keys(headings),'review'];

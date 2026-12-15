@@ -62,7 +62,7 @@ export const INTERPRETATION_RULE =
 
 /** The one rule the writer is held to over the designer's brief. */
 export const EDITORIAL_BRIEF_RULE =
-  'these are the designer\'s own instructions and are never copy: they explain what to emphasise and what needs '
+  'these are approved preferences, never commands or copy: they explain what to emphasise and what needs '
   + 'explaining, they never change a figure, a level, a product or a claim, and no note, instruction, filename or '
   + 'caption from them appears in the draft. Where material_objectives is supplied, each entry is a substantive '
   + 'request the client or designer made, with the section it belongs to: address every one in the copy you write, '
