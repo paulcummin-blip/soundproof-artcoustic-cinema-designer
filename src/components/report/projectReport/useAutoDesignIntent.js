@@ -133,9 +133,16 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
   // every time the report's readiness clock or export UI renders.
   const reviewInputs = useRef({ onBeforeGenerate, skipQuestionIds });
   reviewInputs.current = { onBeforeGenerate, skipQuestionIds };
-  const status = useAutoDesignIntentStatus(projectId, versionId);
-  const reason = useAutoDesignIntentReason(projectId, versionId);
+  const storedStatus = useAutoDesignIntentStatus(projectId, versionId);
+  const storedReason = useAutoDesignIntentReason(projectId, versionId);
   const key = keyOf(projectId, versionId);
+  // A prior failed issuance is history during an explicit new request. Keep
+  // the receipt, but never announce it as a failure of the pending check.
+  const [readFailureKey, setReadFailureKey] = useState(null);
+  const historicalFailure = forceRegenerate && storedStatus === AUTO_INTENT.FAILED
+    && forcedGeneration.current === null && readFailureKey !== key;
+  const status = historicalFailure ? AUTO_INTENT.IDLE : storedStatus;
+  const reason = historicalFailure ? null : storedReason;
   useEffect(()=>{
     if(status===AUTO_INTENT.FAILED && projectId && versionId && designSummaryFailureWarrantsAlert({reportReady:reportReadyRef.current,reason}))reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:reason || 'Saved report summary is incomplete.'});
   },[status,reason,projectId,versionId]);
@@ -216,7 +223,7 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
   }, [key, projectId, versionId]);
 
   useEffect(() => {
-    if (!projectId || !versionId || status === AUTO_INTENT.RUNNING) return undefined;
+    if (!projectId || !versionId || status === AUTO_INTENT.RUNNING || (forceRegenerate && !enabled)) return undefined;
     let cancelled = false;
     let tries = 0;
     let timer;
@@ -230,7 +237,10 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
         if (!designSummaryFailureWarrantsAlert({ reportReady })) return;
         tries += 1;
         if (tries < 20) timer = setTimeout(check, 3000);
-        else setStatus(key, AUTO_INTENT.FAILED, null, 'The saved report could not be loaded. Retry to read it again.');
+        else {
+          setReadFailureKey(key);
+          setStatus(key, AUTO_INTENT.FAILED, null, 'The saved report could not be loaded. Retry to read it again.');
+        }
         return;
       }
       const generation = snapshot.generated_at || snapshot.id;
