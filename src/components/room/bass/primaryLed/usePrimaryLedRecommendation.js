@@ -75,17 +75,6 @@ export function usePrimaryLedRecommendation({
   const latest = useRef(null);
   latest.current = { inputs: built?.ok ? built.inputs : null, refined, stage1Fingerprint: stage1?.fingerprint };
 
-  if (window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517") window.__sp11Load=async()=>{
- const {inputs,refined:candidates,stage1Fingerprint}=latest.current;
- if(!identity||!inputs||!candidates||!stage1Current||getPrimaryLed(recKey).status===STATUS.RUNNING)return window.__sp11("comparison-unavailable",!!identity,!!inputs,candidates?.length,getPrimaryLed(recKey).status);
- const testPool=createPrimaryLedWorkerPool();
- window.__sp11("comparison-start",testPool.size,candidates.length);
- let done=0;
- try{await runPrimaryLedRecommendation({inputs,refinedCandidates:candidates,stage1Fingerprint,evaluateLayout:testPool.evaluateLayout,concurrency:testPool.size,isCancelled:()=>false,onProgress:p=>{done=p.done}});window.__sp11("comparison-end",done)}
- catch(e){window.__sp11("comparison-error",e.name)}
- finally{testPool.terminate()}
-};
-
   // Prerequisite / waiting state for the Engineering panel.
   useEffect(() => {
     if (!enabled || interacting) return;
@@ -106,8 +95,7 @@ export function usePrimaryLedRecommendation({
     const timer = setTimeout(async () => {
       const { inputs, refined: candidates, stage1Fingerprint } = latest.current;
       if (!inputs || !Array.isArray(candidates)) return;
-      globalThis.__sp11?.("placement-start");
-  pool = createPrimaryLedWorkerPool();
+      pool = createPrimaryLedWorkerPool();
       publishPrimaryLed(recKey, { status: STATUS.RUNNING, identity, progress: { done: 0, total: 0 } });
       try {
         const result = await runPrimaryLedRecommendation({
@@ -120,8 +108,7 @@ export function usePrimaryLedRecommendation({
       } catch (error) {
         if (!cancelled) publishPrimaryLed(recKey, { status: STATUS.ERROR, identity, reason: "evaluation-failed" });
       } finally {
-        globalThis.__sp11?.("placement-end");
-  pool.terminate();
+        pool.terminate();
       }
     }, PRIMARY_LED_START_DELAY_MS);
 

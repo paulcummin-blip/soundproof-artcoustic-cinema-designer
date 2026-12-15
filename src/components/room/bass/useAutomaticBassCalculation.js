@@ -30,20 +30,6 @@ export function useAutomaticBassCalculation(p) {
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
-  if(window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && scopeId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517" && !window.__sp11){
- window.__sp11=(...args)=>console.info('SP11 '+Date.now()+' '+JSON.stringify(args));
- const tim=window.__sp11;let prev="";new MutationObserver(ms=>{for (const m of ms) for(const n of m.type==='characterData'?[m.target]:m.addedNodes){const s=n.textContent||"";if(s.length<3000){const t=s.match(/Calculated and saved\.|Performance (?:is )?current|^Saved$|^Saving…$|Saving bass performance|[Ss]ave outcome unverified|Checking saved performance/i);if(t&&prev!==t[0]){prev=t[0];tim("status",prev);requestAnimationFrame(()=>requestAnimationFrame(()=>tim("paintStatus",t[0])))}}}}).observe(document.body,{subtree:true,childList:true,characterData:true});
-
- try {
- new PerformanceObserver(list=>list.getEntries().forEach(r=>{if(r.duration>=120)tim("long",Math.round(r.startTime+performance.timeOrigin),Math.round(r.duration))})).observe({type:"longtask"});
- new PerformanceObserver(list=>list.getEntries().forEach(r=>{const op=r.name.match(/(publishEngineering|readPublishedEngineering|ProjectAnalysisCache|ProjectVersion)\b/);if(op)tim("net",op[1],Math.round(r.duration),Math.round(r.responseEnd-r.responseStart),r.responseStatus,r.encodedBodySize,r.decodedBodySize)})).observe({type:"resource"});
- }catch{}
- document.addEventListener("click",e=>{const t=e.target.closest("button")?.innerText;if(t)tim("click",t.slice(0,48),document.visibilityState)},true);
- document.addEventListener("visibilitychange",()=>tim("visibility",document.visibilityState));
- tim("ready",navigator.hardwareConcurrency,document.visibilityState);
- try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(e.duration>=350)tim("frame",Math.round(e.duration),e.scripts?.slice().sort((a,b)=>b.duration-a.duration).slice(0,2).map(s=>[s.invoker,s.sourceFunctionName,s.sourceURL.split("/").pop().slice(0,32),s.sourceCharPosition,Math.round(s.duration)]))})).observe({type:"long-animation-frame"})}catch{}
-}
-
   const pointerBusy = useIsDragActive();
   const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);

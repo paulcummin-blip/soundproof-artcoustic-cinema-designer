@@ -143,21 +143,17 @@ async function flushQueuedBassAuthorityWrite(key) {
     const [projectId, versionId] = String(key).split("::");
     try {
       let project;
-globalThis.__sp11?.("flushWrite",generation);
-        try { project = await readProjectRecord(projectId); }
+      try { project = await readProjectRecord(projectId); }
       catch (error) { throw verificationError("The owning project could not be verified.", error); }
       if (!project) throw verificationError("The owning project could not be verified.");
-globalThis.__sp11?.("writeLock",generation);
-        const receipt = await withBassCacheWriteLock(key, async () => {
+      const receipt = await withBassCacheWriteLock(key, async () => {
         const bank = pendingForegroundBank(projectId, versionId, payload);
-globalThis.__sp11?.("jointWrite",!!bank);
-          const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
+        const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
           bank ? { ...payload, target_cache: bank.snapshot } : payload, { accountId: project.account_id, takeRecommendation: seal });
         bank?.acknowledge();
         return verified;
       });
-globalThis.__sp11?.("writeReceipt",generation,receipt.disposition);
-        invalidateProjectAnalysisCacheRead(projectId, versionId);
+      invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeAttempted: receipt.disposition !== "verified-existing",
         writeSucceeded: true, writeError: null, writeFailedFingerprint: null, persistenceOutcome: null,

@@ -441,8 +441,7 @@ export class BassBackgroundAnalysisController {
         dispatchedAtMs: this.now(),
       };
       recordDiagStage(request.diagnosticToken, "worker-posted", { workerRequestId: workerRequest.requestId, collectDiagnostics: workerRequest.collectDiagnostics, origin: workerRequest.origin });
-globalThis.__sp11?.("product-start",requestId);
-        worker.postMessage(workerRequest);
+      worker.postMessage(workerRequest);
       this.stage("Worker request posted", { jobId: requestId });
       this.armHeartbeatTimer(requestId);
       this.terminalTimer = this.setTimer(() => this.handleWorkerError(`Bass analysis watchdog expired at: ${this.state.progressStage || "unknown stage"}`, requestId, request.fingerprint), BASS_TERMINAL_WATCHDOG_MS);

@@ -85,8 +85,7 @@ export function runInWorker(worker, phase, params, signal, opts = {}) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let watchdog = null;
-    let sp11sent=0,sp11clone=0;
-  const requestId = `${phase}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+    const requestId = `${phase}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
 
     // ── Single-settlement cleanup authority ──────────────────────────────
     // Called exactly once from settle(). Removes all listeners and clears
@@ -120,8 +119,7 @@ export function runInWorker(worker, phase, params, signal, opts = {}) {
         return;
       }
       if (data.type === "complete") {
-        globalThis.__sp11?.("job",phase,sp11sent,sp11clone,data.sp11start,data.sp11end,Date.now());
-  settle(resolve, data.result);
+        settle(resolve, data.result);
       } else {
         settle(reject, new Error(data.error || data.errorMessage || "Worker failed"));
       }
@@ -179,7 +177,7 @@ export function runInWorker(worker, phase, params, signal, opts = {}) {
     watchdog = setTimeout(onTimeout, timeoutMs);
 
     try {
-      sp11sent=Date.now();worker.postMessage({ requestId, phase, ...params });sp11clone=Date.now()-sp11sent;
+      worker.postMessage({ requestId, phase, ...params });
     } catch (error) {
       settle(reject, new V2WorkerError(`Optimisation worker could not receive ${phase}: ${error.message}`));
     }

@@ -32,8 +32,7 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
     return rows;
   };
   let before;
-globalThis.__sp11?.("verifyBefore");
-    try { before = await read(); }
+  try { before = await read(); }
   catch (error) { throw verificationError('Existing bass evidence could not be verified.', error); }
   // Reuse the freshest durable row, not a captured null/old row from before a queued write.
   const target = before[0] || null;
@@ -63,10 +62,8 @@ globalThis.__sp11?.("verifyBefore");
   let writeError = null;
   let response = null;
   try {
-globalThis.__sp11?.("writeStart",new TextEncoder().encode(JSON.stringify(write)).length);
-      response = target?.id ? await entity.update(target.id, write) : await entity.create(write);
-globalThis.__sp11?.("writeEnd");
-      if (response?.error || response?.success === false) writeError = persistenceError(
+    response = target?.id ? await entity.update(target.id, write) : await entity.create(write);
+    if (response?.error || response?.success === false) writeError = persistenceError(
       OUTCOME.FAILED, response?.message || response?.error || 'Bass save was unsuccessful.',
     );
   } catch (error) { writeError = error; }

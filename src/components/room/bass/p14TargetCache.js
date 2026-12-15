@@ -572,8 +572,7 @@ export function flushTargetCachePersistence(projectId, versionId) {
         let response = null;
         let writeError = null;
         try {
-globalThis.__sp11?.("bankWrite",Object.keys(snapshot.targets).length,new TextEncoder().encode(JSON.stringify(payload)).length);
-            response = record?.id ? await entity.update(record.id, payload) : await entity.create(payload);
+          response = record?.id ? await entity.update(record.id, payload) : await entity.create(payload);
           if (response?.error || response?.success === false) {
             writeError = persistenceError(OUTCOME.FAILED, response?.message || 'Target cache save refused.');
           }
