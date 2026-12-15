@@ -24,7 +24,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
  const [stage,setStage]=useState('edit'),[panel,select]=useState(null),[dirty,mark]=useState(false);
  const [ready,setReady]=useState(false),[busy,status]=useState(''),[notice,warn]=useState(''),[retry,again]=useState(0);
  const [book,show]=useState(null),[proof,setProof]=useState(null),[pdfReady,display]=useState(false);
- const [page,see]=useState(0),[saved,confirm]=useState(false);
+ const [page,see]=useState(0),[saved,confirm]=useState(false),[approved,setApproved]=useState(null);
  const frame=useRef(null),lock=useRef(false),scroll=useRef(0),last=useRef(null),selection=useRef(null);
  const revision=layer?.document_revision;
  const snapshot=v?.document_sections||[];
@@ -35,6 +35,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
  const remember=()=>{scroll.current=frame.current?.contentWindow?.scrollY||0;};
  useEffect(()=>{
   if(layer?.document_issued||!v||!context.projectName||!revision||!frame.current)return;
+  if(proof&&proof.key!==key){setProof(null);setStage('edit');display(false);}
   let live=true,dispose;
   setReady(false);warn('');show(null);
   const timeout=setTimeout(()=>{if(live)warn('The pages are taking longer than expected. Check the images and try again.');},35000);
@@ -54,7 +55,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
   return ()=>window.removeEventListener('beforeunload',leave);
  },[busy,dirty]);
  const close=()=>{select(null);mark(false);};
- const issues=error||comparisonBlock||v?.blocked_reason;
+ const issues=error||comparisonBlock||v?.blocked_reason||(layer&&!revision?'The document revision is unavailable. Reopen the draft.':'');
  const args={proposal_id:p.id,revision,rendered_sections:snapshot,engineering_snapshot:p.engineering_snapshot};
  async function work(label,fn){
    if(lock.current)return;
@@ -92,7 +93,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
    return work('Confirming approval…',async()=>{
     const res=await readAction({...args,action:'approve_document',pdf_sha256:proof.sha,pages:proof.artifact.pageCount});
     if(!res.ok||res.revision!==revision)throw Error('Approval was not confirmed.');
-    status('Saving the approved PDF…');
+    setApproved(proof.sha);status('Saving the approved PDF…');
     const result=await storeIssuedDocument({
      identity:{projectId:p.project_id,proposalId:p.id,accountId:p.account_id,documentType:type,title:p.title,filename:proof.filename,
        resolveSource:async()=>{const source=await resolveProposalExportSource(p);if(source.sourceStatusAtExport!=='current')throw Error('The design changed during approval.');return source;}},
@@ -122,11 +123,11 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
    {editing?<><button className={soft04} disabled={!!panel||!!busy} onClick={()=>select({brief:true})}>Client Brief</button>
     <button className={action04} disabled={!ready||!!issues||!!panel||dirty||!!busy||loading} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
-    <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key} onClick={issue}>Approve &amp; save PDF</button></>:
+    <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
     <><button className={soft04} onClick={revise}>New revision</button><button className={action04} onClick={download}>Download PDF</button></>}
    </div>
   </header>
-  {(notice||issues)&&<div role="alert" className="bg-[#fff1e1] text-sm px-6 py-3">{notice||issues} {!ready&&!panel&&<button className="underline ml-3" onClick={()=>{again(x=>x+1);refresh();}}>Try again</button>}</div>}
+  {(notice||issues)&&<div role="alert" className="bg-[#fff1e1] text-sm px-6 py-3">{notice||issues} {!ready&&!busy&&<button className="underline ml-3" onClick={()=>{again(x=>x+1);refresh();}}>Try again</button>}</div>}
   {busy&&<div role="status" className="bg-[#213428] text-white text-sm py-3 px-6">{busy}</div>}
   {outdated&&editing&&<div role="status" className="px-6 py-2 text-sm bg-[#f6eddc]">The Client Brief has changed. Your edits are intact. <button className="underline" disabled={!!panel||!!busy} onClick={revise}>Create a revision with the new brief</button></div>}
   <div className="flex flex-1 min-h-0 relative">

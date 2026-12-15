@@ -72,7 +72,7 @@ export async function decisionAction({api,user,access,p,v,body:b,layer,origin}){
  if(b.action==='check_pages')return Response.json({ok:true,revision});
  if(!/^[a-f0-9]{64}$/.test(b.pdf_sha256)||!Number.isSafeInteger(b.pages)||b.pages<1)return fail('Review the finished PDF before approving it.');
  const history=decisions(p);
- if(history.at(-1)?.pdf_sha256===b.pdf_sha256 && layer.document_approved)return Response.json({ok:true,revision});
+ if(history.at(-1)?.pdf_sha256===b.pdf_sha256 && history.at(-1)?.pages===b.pages && layer.document_approved)return Response.json({ok:true,revision});
  const receipt={revision,pdf_sha256:b.pdf_sha256,pages:b.pages,approved_by:user.id,approved_at:new Date().toISOString(),generation_id:v.generation_id,edit_id:v.edit_id||null};
  const value=JSON.stringify([...history,receipt]);
  await table.updateMany(condition,{$set:{review_receipts:value}});

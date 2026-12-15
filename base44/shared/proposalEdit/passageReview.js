@@ -7,7 +7,7 @@ export function checkPassage(old,next,notes=[]){
   return 'Use a single paragraph without private details, links or instructions.';
  if(/\b(guarantee[ds]?|perfect(?:ly)? (?:uniform|even|matched)|identical (?:sound|bass)|no (?:peaks|dips|nulls)|booked (?:a |your )?(?:demonstration|appointment)|best in the world)\b/i.test(next))
   return 'Check the promise in this passage against the saved design.';
- const tokens=t=>JSON.stringify((String(t).match(/(?:MIKRO\s+Ci|SL\s+EVOLVE\s+\d+-\d+|[±+\u2212-]?\d+(?:\.\d+)*|(?:SUB|ARCHITECT|EVOLVE|Q|SL|Spitfire)[\s-]*\d+(?:-\d+)?|(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:speakers?|loudspeakers?|rows?|seats?|subwoofers?)|Level [1-4]|(?:dB[C]?|Hz|mm|metres?|inch(?:es)?|degrees?)\b)/gi)||[]).map(s=>s.toLowerCase()).sort());
+ const tokens=t=>JSON.stringify((String(t).replace(/\b(in|from|at|to|between) one seat(?= (?:may|can|and|to|might|will|could|than|while|but)\b)/gi,'$1 the seat').match(/(?:MIKRO\s+Ci|SL\s+EVOLVE\s+\d+-\d+|[±+\u2212-]?\d+(?:\.\d+)*|(?:SUB|ARCHITECT|EVOLVE|Q|SL|Spitfire)[\s-]*\d+(?:-\d+)?|(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:(?:front|rear|overhead|side|screen|surround|seating|listening|primary|secondary) )?(?:speakers?|loudspeakers?|rows?|seats?|subwoofers?)\b|Level [1-4]|(?:dB[C]?|Hz|mm|metres?|inch(?:es)?|degrees?)\b)/gi)||[]).map(s=>s.toLowerCase()).sort());
  if(tokens(old)!==tokens(next))return 'Keep the saved models, quantities and engineering figures unchanged.';
  return '';
 }

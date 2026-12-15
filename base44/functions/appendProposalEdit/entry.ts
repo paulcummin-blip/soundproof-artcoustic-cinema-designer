@@ -39,7 +39,7 @@ import { applyProposalRevision } from '../../shared/proposalEdit/proposalRevisio
  * — the original generated output or a stored valid edit — never from the caller.
  *
  * Reads and writes use the caller's own session, so an account can only ever edit
- * its own proposal's copy. No GPT call is made here.
+ * its own proposal's copy. A requested suggestion returns before the write path.
  */
 export default async function(req) {
   try {
