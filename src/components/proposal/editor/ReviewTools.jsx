@@ -60,12 +60,12 @@ export function EditPassage({item,layer,onSaved,onClose,disabled,onDirty}){
 
 export function EditPhoto({item,records,save,busy,close}){
  const [photo,change]=useState(item.photo||{x:50,y:50,zoom:1});
- const [cat,filter]=useState('cinema');
+ const [cat,filter]=useState(records.some(a=>a.category==='cinema'&&a.file_url&&!a.archived)?'cinema':'');
  const available=records.filter(r=>r.file_url&&!r.archived);
  const shown=available.filter(r=>!cat||r.category===cat);
  return <div className="space-y-4">
    <h2 className="text-2xl">{item.slot==='cover'?'Cover photograph':'Photograph'}</h2>
-   <div className="overflow-hidden bg-[#e2e4dc] rounded-md mx-auto max-h-[34vh]" style={{aspectRatio:item.ratio,width:'auto'}}>
+   <div className="overflow-hidden bg-[#e2e4dc] rounded-md mx-auto" style={{aspectRatio:item.ratio,width:'min(100%, '+(34*item.ratio)+'vh)'}}>
     <img alt="Proposed crop" className="w-full h-full" src={photo.url||item.url} style={photoStyle(photo)}/>
    </div>
    {['x','y','zoom'].map((k,i)=><label className="flex items-center gap-3 text-sm" key={k}><span className="w-24">{['Horizontal','Vertical','Crop'][i]}</span><input type="range" className="flex-1 accent-[#213428]" min={i===2?1:0} max={i===2?2:100} value={photo[k]} step={i===2?0.05:1} onChange={e=>change({...photo,[k]:Number(e.target.value)})}/></label>)}

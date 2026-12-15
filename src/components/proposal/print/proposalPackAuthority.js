@@ -393,7 +393,11 @@ const ROLE_LAYER_KEY = Object.freeze({
  * models and a valid proposal could not export. canonicalProductId resolves
  * both spellings to the same canonical registry key.
  */
-const modelToken = (value) => canonicalProductId(value);
+// This registry key and the Speaker Design display label identify the same cabinet.
+const modelToken = value => {
+  const token = canonicalProductId(value);
+  return token === 'mikro-ci' ? 'architect-mikro' : token;
+};
 
 function layerPositionQuantities(groups, layerRows) {
   // Which positions of which layer carry which model.

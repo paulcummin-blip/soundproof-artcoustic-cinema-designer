@@ -63,7 +63,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
  }
  async function changed(next){
    remember();setReady(false);setProof(null);confirm(false);mark(false);
-   select(next||null);await refresh();
+   select(next||null);await refresh();again(x=>x+1);
  }
  function photo(save){
   return work('Saving image…',async()=>{
