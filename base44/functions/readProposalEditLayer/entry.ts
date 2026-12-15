@@ -62,8 +62,8 @@ import { GPT_WRITER_FLAG_FIELD, gptWriterClientState, resolveGptWriterFlag } fro
  * false positives. The existing evidence and approval gates remain the sole
  * authorities.
  *
- * This function is PURE: it reads records and returns a model. It never writes,
- * updates, creates or deletes any record.
+ * Normal reads are pure. Explicit photo and approval actions are owner-checked
+ * and compare the document revision before a conditional save.
  */
 export default async function(req) {
   try {
@@ -127,7 +127,7 @@ export default async function(req) {
       delete documentValidation.sections;
       const origin=generationRecords.find(row=>row.generation_id===documentValidation.generation_id);
       layer.original_paragraphs=Object.fromEntries((origin?.gpt_output?.sections||[]).map(s=>[s.section,s.text]));
-      const decided=await decisionAction({api:base44,user,access:accessContext,p:proposal,v:documentValidation,body,layer});
+      const decided=await decisionAction({api:base44,user,access:accessContext,p:proposal,v:documentValidation,body,layer,origin});
       if(decided)return decided;
       if(layer.document_approved)approval.all_approved=true;
       else if(proposal.review_receipts || proposal.photo_layout)approval.all_approved=false;

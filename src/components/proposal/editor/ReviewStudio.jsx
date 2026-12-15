@@ -34,7 +34,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
  selection.current=panel;
  const remember=()=>{scroll.current=frame.current?.contentWindow?.scrollY||0;};
  useEffect(()=>{
-  if(!v||!context.projectName||!revision||!frame.current)return;
+  if(layer?.document_issued||!v||!context.projectName||!revision||!frame.current)return;
   let live=true,dispose;
   setReady(false);warn('');show(null);
   const timeout=setTimeout(()=>{if(live)warn('The pages are taking longer than expected. Check the images and try again.');},35000);
@@ -63,7 +63,7 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
  }
  async function changed(next){
    remember();setReady(false);setProof(null);confirm(false);mark(false);
-   select(next||null);await refresh();again(x=>x+1);
+   select(next||null);await refresh();if(!next)again(x=>x+1);
  }
  function photo(save){
   return work('Saving image…',async()=>{
@@ -107,6 +107,12 @@ export default function ReviewStudio({proposal:p,context,versions,images,records
    const a=document.createElement('a');const url=URL.createObjectURL(proof.artifact.blob);
    a.href=url;a.download=proof.filename.replace(/\.pdf$/i,'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
+ if(layer?.document_issued&&!saved)return <article className="bg-white mx-auto my-16 p-10 max-w-xl">
+    <span className="uppercase tracking-widest text-xs">Issued proposal</span>
+    <h1 className="text-2xl my-4">{p.title}</h1>
+    <p>The approved PDF is in the Project Library. Start a new revision to make changes. The original stays as issued.</p>
+    <div className="flex flex-wrap gap-3 mt-6"><button className={soft04} onClick={library}>Project Library</button>
+      <button className={action04} onClick={revise}>New revision</button></div></article>;
  const editing=stage==='edit',checking=stage==='proof';
  return <div className="h-screen flex flex-col min-h-0 bg-[#ecece8] text-[#202e25]">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white py-4 px-6">

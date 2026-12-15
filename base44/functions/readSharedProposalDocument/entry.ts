@@ -40,7 +40,10 @@ export default async function (request) {
     }
     const proposal = proposals[0];
     const sections = rows(await entities.ProposalSection.filter({ proposal_id: proposal.id }, { limit: 100 }));
-    return Response.json({ proposal, sections });
+    // Shared readers see the proposal itself, never the originating dealer's
+    // private working notes or the identity on the approval receipt.
+    const {review_receipts, dealer_notes, ...visible}=proposal;
+    return Response.json({ proposal:visible, sections:sections.map(({dealer_notes,...section})=>section) });
   } catch (error) {
     if (base44 && user) {
       waitUntil(reportDocumentRetrievalFailure(base44, { error, user, scope, operation: 'readSharedProposalDocument', body: body || {} }).catch(() => {}));

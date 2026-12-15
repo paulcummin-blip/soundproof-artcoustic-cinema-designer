@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
 import {readCompleteDocument} from '../../shared/proposalEdit/readCompleteDocument.js';
-import {documentKey} from '../../shared/proposalApproval/documentDecision.js';
+import {documentKey,alreadyIssued} from '../../shared/proposalApproval/documentDecision.js';
 import {paragraphs,checkPassage,requestPassage} from '../../shared/proposalEdit/passageReview.js';
 import { createEditHistory } from '../../shared/proposalEdit/proposalEditRepository.js';
 import { editEntityPayload } from '../../shared/proposalEdit/proposalEditEntity.js';
@@ -74,7 +74,7 @@ export default async function(req) {
       const access=await resolveAccountAccess(base44,user);
       if(!access?.allowed||!access.capabilities?.soundProof||!project||project.controlled_save||project.account_id!==p.account_id||
         (!access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id)))||
-        ['archived','issued','sent','accepted'].includes(p.status))return Response.json({error:'This proposal is read-only.'},{status:403});
+        ['archived','issued','sent','accepted'].includes(p.status)||await alreadyIssued(base44,p))return Response.json({error:'This proposal is read-only.'},{status:403});
       if(single){
         const v=await readCompleteDocument(base44.entities,p);
         if(v.generation_id!==generation_id || await documentKey(p,v)!==body.revision || source===EDIT_SOURCE.REVERT)
