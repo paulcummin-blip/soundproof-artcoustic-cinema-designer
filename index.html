@@ -14,7 +14,7 @@
   <body>
     <div id="root"></div>
     <style>
-      #root:not(:empty) + #opening { display:none }
+      #root:not(:empty) ~ #opening { display:none }
       #opening { margin:20vh auto; max-width:28rem; padding:1.5rem; font:16px/1.5 system-ui,sans-serif; color:#263641 }
       #opening a { color:inherit }
       #opening .slow { visibility:hidden; animation:show-recovery 0s 15s forwards }

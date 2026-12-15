@@ -1,3 +1,4 @@
+import { readPublicationAttempt, subscribePublicationAttempt } from "@/components/engineering/publicationAcknowledgementStore";
 import { getEngineeringReadScope, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 // stage2PlacementStore.js
 // Controller for Stage 2 canonical placement evaluation.
@@ -1427,7 +1428,22 @@ export class Stage2PlacementController {
       };
       // The full study is available to the UI immediately. Let a rapid
       // product/layout comparison replace it before uploading optional data.
+      const finishedAt = Date.now();
       await new Promise(resolve=>setTimeout(resolve,8000));
+      if (!stillSelected()) return;
+      // Let the selected design claim the write budget first. Only delay
+      // this reconstructable cache, never the selected design or its bank.
+      const selected = () => {
+        const attempt = readPublicationAttempt(projectId, versionId);
+        return attempt?.status==='acknowledged' && Date.parse(attempt.at)>=finishedAt;
+      };
+      if (!selected()) await new Promise(resolve=>{
+        const finish = () => { clearTimeout(timer); unsubscribe(); resolve(); };
+        const timer = setTimeout(finish,52000);
+        const unsubscribe = subscribePublicationAttempt(projectId,versionId,()=>{
+          if (!stillSelected() || selected()) finish();
+        });
+      });
       if (!stillSelected()) return;
       const { syncStage2PlacementCache } = await import("./stage2PlacementPersistence.js");
       // Extract raw transfers from the in-memory cache for this placement

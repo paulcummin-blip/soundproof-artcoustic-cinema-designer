@@ -103,11 +103,38 @@ async function conditionalWrite(baseline, kind, patch, assertScope, client, stri
   if (!row.updated_date) throw new Error("The saved record has no revision timestamp. Saving was stopped; your edits remain open.");
   const query = { id: row.id, updated_date: row.updated_date };
   if (kind === "version") query.project_id = baseline.project.id;
+  // Keep the full baseline and conflict comparison. Only a large, direct
+  // version save can use a smaller atomic update. A removed field, unsafe
+  // path, or unknown shape retains the ordinary full replacement.
+  let mutation = { $set: patch };
+  if (kind==='version' && patch.design_state && row.design_state &&
+      !Array.isArray(row.design_state) && !Array.isArray(patch.design_state) &&
+      typeof row.design_state==='object' && typeof patch.design_state==='object' &&
+      JSON.stringify(patch).length > 65536 &&
+      Object.keys(row.design_state).every(k=>Object.hasOwn(patch.design_state,k))) {
+    const set = {};
+    for(const [k,v] of Object.entries(patch.design_state)){
+      if(!Object.hasOwn(row.design_state,k) || JSON.stringify(row.design_state[k])!==JSON.stringify(v))
+        set['design_state.'+k]=v;
+    }
+    if(Object.keys(set).length && Object.keys(set).every(k=>/^design_state[.][a-zA-Z][a-zA-Z0-9_]*$/.test(k)
+        && !['design_state.constructor','design_state.prototype'].includes(k)) &&
+        JSON.stringify(set).length < JSON.stringify(patch).length/2) mutation = { $set:set };
+  }
   let result, failure;
   try {
     observeSaveEvidence(baseline, "dispatched");
-    result = await entity.updateMany(query, { $set: patch });
+    result = await entity.updateMany(query, mutation);
   } catch (error) { failure = error; }
+  if (result?.updated === 1 && mutation.$set !== patch) {
+    const saved = await latest(entity, original.id);
+    assertScope();
+    verifyIdentity(saved,baseline,kind);
+    if (!matches(saved,patch,keys)) throw conflict(baseline,'The saved design changed during verification. Your edits remain open.');
+    observeSaveEvidence(baseline, "acknowledged");
+    baseline[kind]=saved;
+    return saved;
+  }
   if (result?.updated === 1) {
     observeSaveEvidence(baseline, "acknowledged");
     baseline[kind] = wireCopy({ ...row, ...patch });

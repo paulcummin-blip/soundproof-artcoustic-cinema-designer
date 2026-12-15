@@ -141,7 +141,7 @@ export async function publishRecommendation(
     // into an oversized request. Wait for that save, then patch only the
     // recommendation under a fresh revision and verify by readback.
     const independent = getSaveMode(projectId)==='direct' &&
-      /^cal:v[0-9]+:[a-f0-9]+$/i.test(resultFingerprint) && JSON.stringify(recommendation).length > 65536;
+      /^cal:v[0-9]+:[a-f0-9]+(?:[|][a-z0-9:_-]+)*$/i.test(resultFingerprint) && JSON.stringify(recommendation).length > 65536;
     if (independent && !await flushBassAuthorityWrite(projectId,versionId)) {
       recordFailure(key, { category: PUBLICATION_FAILURE_CATEGORY.SNAPSHOT_MISSING,
         error: new Error('The bass save was not verified. Recommendation not attempted.'), attempts:0 });
@@ -205,7 +205,7 @@ export async function publishRecommendation(
                 diagnostics.writes++;
                 const entity = engineeringEntity('ProjectAnalysisCache', projectId, versionId);
                 if (getSaveMode(projectId)==='direct' && fresh.updated_date &&
-                    /^cal:v[0-9]+:[a-f0-9]+$/i.test(resultFingerprint) && typeof entity.updateMany==='function') {
+                    /^cal:v[0-9]+:[a-f0-9]+(?:[|][a-z0-9:_-]+)*$/i.test(resultFingerprint) && typeof entity.updateMany==='function') {
                   // The count alone cannot prove success. Fall through to exact readback.
                   await entity.updateMany({id:fresh.id, project_id:projectId, version_id:versionId,
                     updated_date:fresh.updated_date}, {$set:{

@@ -558,7 +558,7 @@ test('packed 8/8 path returns identical full contracts after real cache hydratio
   }
   await flushTargetCachePersistence(project,version);
   const raw=globalThis.__P14_CACHE_MOCK_DB__.get(project).target_cache;
-  assert.equal(raw.packing,'rp22-json-gzip-v1');
+  assert.equal(raw.packing,'rp22-spans-gzip-v2');
   invalidateProjectAnalysisCacheRead(project,version);
   _resetTargetCacheForTest();
   await hydrateTargetCache(project,version);

@@ -103,10 +103,13 @@ export function queueBassAuthorityWrite(key, signature, record, payload) {
   } else {
     pending.timer = setTimeout(
       () => { flushQueuedBassAuthorityWrite(key); },
-      // Only the post-commit solve is still awaiting independent verification.
+      // Let large provisional results coalesce within the existing bound.
+      // Authoritative publication, manual verification and page hide still
+      // drain immediately, independent of the timer.
       // Give the exact run a chance to attach its final recommendation. Plan
       // completion, publication and page close all flush immediately.
-      getOptimiseWorkflowState(projectId, versionId).status === "recalculating"
+      (getOptimiseWorkflowState(projectId, versionId).status === "recalculating" ||
+        (payload.status==="complete" && signature?.length>500000))
         ? MAX_WRITE_DELAY_MS - waited : Math.min(WRITE_COALESCE_MS, MAX_WRITE_DELAY_MS - waited),
     );
   }
