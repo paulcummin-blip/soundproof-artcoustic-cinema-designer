@@ -30,7 +30,7 @@ export function useAutomaticBassCalculation(p) {
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
-  if (typeof window!=="undefined" && window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && scopeId==="6b1eb109ee22fee2ab5b8d32" && versionId==="6b1eb11287c4570b8db602ba" && !window.__cb12) {
+  if (typeof window!=="undefined" && window.parent!==window && ["preview--sound-proof-cinema-designer.base44.app","preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app"].includes(location.hostname) && scopeId==="6b1eb109ee22fee2ab5b8d32" && versionId==="6b1eb11287c4570b8db602ba" && !window.__cb12) {
   const tim=window.__cb12=(...args)=>{if(location.search.includes("6b1eb109ee22fee2ab5b8d32"))console.info("CB12 "+Date.now()+" "+JSON.stringify(args))};
   tim("mounted");
   for(const ev of ["click","change"])document.addEventListener(ev,e=>{const n=e.target.closest("button,[role=option],select,input")||e.target;tim(ev,(n.innerText||n.getAttribute("aria-label")||n.tagName).slice(0,55),Math.round(performance.now()-e.timeStamp))},true);
