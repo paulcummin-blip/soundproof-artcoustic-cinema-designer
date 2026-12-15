@@ -186,6 +186,10 @@ export function fetchDurablePublication(
     if (result.readState === 'failed') {
       const cooldown = result.httpStatus === 429 ? 60000 : 10000;
       failedReadUntil.set(read, Date.now() + cooldown);
+    } else if (!engineeringFingerprint && existing && failedReadUntil.has(existing)
+        && durablePublicationReads.get(key) === read) {
+      // Other mounted panels may still be showing the failed attempt.
+      notifyDurablePublicationReaders(projectId, versionId);
     }
   }, () => pendingPublicationReads.delete(read));
   return read;

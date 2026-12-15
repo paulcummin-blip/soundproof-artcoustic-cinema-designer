@@ -81,7 +81,9 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   // The band keeps only the action that is NOT a calculation: retrying a save
   // that did not land. Calculate / Recalculate lives in the permanent button
   // below, so the two are never shown as duplicate controls.
-  const stateAction = readOnly ? null : authorityState.retryPublicationOnly
+  const stateAction = readOnly ? null : authorityState.retryAssessment
+    ? (canCalculate && calculate ? () => calculate() : null)
+    : authorityState.retryPublicationOnly
     ? readEngineeringPublishTrigger(shared?.scopeId, shared?.versionId)
     : (saveFailed || authorityState.retryPersistence) ? autoPublication.retrySave : null;
   // ADI Stage E: the assessment is automatic. The band never asks the designer
@@ -100,7 +102,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   const actions = resolveAssessmentActions({
     stateCode: authorityState.code, stalled, canCalculate, calculating, readOnly, engineeringMode, stalledForMs,
   });
-  const displayState = actions.showRetry
+  const displayState = actions.showRetry && !authorityState.quietVerification
     ? { ...authorityState, label: "Bass assessment incomplete", message: "ADI could not complete the bass assessment for the current design.", attention: true }
     : assessmentState;
 

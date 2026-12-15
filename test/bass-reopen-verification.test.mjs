@@ -8,9 +8,10 @@ function fixture(replies) {
   const f={calls:0, now:100, context:{identity:'a'}, shared:false};
   const invoke=async()=>{const v=replies[f.calls++];if(v instanceof Error)throw v;return {data:v}};
   const api=new Function('base44','getSharedReadContext','isSharedProject','Date','setTimeout',
-    source+';return {fetchDurablePublication,invalidateDurablePublicationRead}')(
+    source+';return {fetchDurablePublication,invalidateDurablePublicationRead,subscribeDurablePublication}')(
     {functions:{invoke}},()=>f.context,()=>f.shared,{now:()=>f.now},fn=>{f.beforeRetry?.();fn()});
   f.read=opts=>api.fetchDurablePublication('p','v',opts);
+  f.subscribe=fn=>api.subscribeDurablePublication("p","v",fn);
   f.reset=()=>api.invalidateDurablePublicationRead('p','v');
   return f;
 }
@@ -36,4 +37,26 @@ for (const change of [f=>f.reset(),f=>f.context={identity:'b'},f=>f.shared=true,
 test('cancel stale retry '+change,async()=>{
  const f=fixture([err(503),saved]);f.shared=String(change).includes("identity:'a'");
  f.beforeRetry=()=>change(f);assert.equal((await f.read()).readState,'failed');assert.equal(f.calls,1);
+});
+
+import React from 'react';
+import { transformSync } from 'esbuild';
+import { renderToStaticMarkup } from 'react-dom/server';
+const jsx=fs.readFileSync('src/components/room/bass/bda/BassAuthorityStateBar.jsx','utf8').replace(/^import.*$/gm,'');
+const bar=new Function('React','BASS_AUTHORITY_STATE','module',transformSync(jsx,{loader:'jsx',format:'cjs'}).code+';return module.exports.default')(React,{}, {exports:{}});
+test('quiet verification has one passive action and no technical banner',()=>{
+ const state={code:'read_unavailable',quietVerification:true,label:'We couldn’t confirm these bass results.',actionLabel:'Try again'};
+ let args;
+ const el=bar({state,onPrimaryAction:(...a)=>{args=a}});
+ const html=renderToStaticMarkup(el);
+ assert.match(html,/role="status"/);assert.match(html,/Try again/);assert.doesNotMatch(html,/uppercase|verification unavailable/i);
+ el.props.children[1].props.onClick();assert.deepEqual(args,[{passive:true,verifyOnly:true}]);
+ assert.doesNotMatch(renderToStaticMarkup(bar({state})),/button/);
+ bar({state:{...state,retryAssessment:true},onPrimaryAction:(...a)=>{args=a}}).props.children[1].props.onClick();
+ assert.deepEqual(args,[]);
+});
+test('successful recheck wakes both readers once without more requests',async()=>{
+ const f=fixture([err(503),err(503),saved]);let n=0;
+ f.subscribe(()=>{n++;f.read()});f.subscribe(()=>{n++;f.read()});
+ await f.read();assert.equal(n,0);await f.read({force:true});assert.equal(n,2);assert.equal(f.calls,3);
 });

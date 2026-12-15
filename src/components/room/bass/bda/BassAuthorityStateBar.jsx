@@ -49,7 +49,7 @@ export default function BassAuthorityStateBar({
         <span>{state.label}</span>
         {showAction && (
           <button type="button" disabled={primaryDisabled}
-            onClick={() => onPrimaryAction({ passive: true, verifyOnly: true })}
+            onClick={() => state.retryAssessment ? onPrimaryAction() : onPrimaryAction({ passive: true, verifyOnly: true })}
             className="py-1 font-semibold text-[#213428] underline underline-offset-4 disabled:opacity-50">
             {state.actionLabel}
           </button>

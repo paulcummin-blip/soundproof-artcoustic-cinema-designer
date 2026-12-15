@@ -344,6 +344,12 @@ export function resolveBassAuthorityState({
     }
     if (attemptStatus === ATTEMPT.FAILED) {
       if (matchingAttempt.failureKind === OUTCOME.VERIFICATION_UNAVAILABLE) {
+        if (matchingAttempt.verificationStage === 'bass_mismatch' || matchingAttempt.verificationStage === 'bass_incomplete') {
+          return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+            label: matchingAttempt.verificationStage === 'bass_mismatch'
+              ? "Saved bass results differ from this assessment." : "The saved bass results are incomplete.",
+            actionLabel: "Update results", retryAssessment: true, attention: true };
+        }
         return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
           actionLabel: "Try again", retryPublicationOnly: true, attention: true };
       }
