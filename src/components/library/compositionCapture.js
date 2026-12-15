@@ -41,6 +41,7 @@ import {
 import { collectPageRasters } from './libraryCaptureResilience';
 import { renderTextPagesToPdf } from './compositionTextPdf';
 import { PDF_RENDERING, assertPdfArtifact } from './pdfArtifactAuthority';
+import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
 import { installCanvasGradientGuard, neutraliseDegenerateGradients } from './canvasGradientGuard';
 import { resolvePageComposer } from '@/components/library/issuedDocument/issuedDocumentPageComposers';
 import { pageFitRecords } from '@/components/library/issuedDocument/capturePageFitDiagnostics';
@@ -477,6 +478,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         throw error;
       }
     }
+    if(proposalRoot)frameProposalPhotos(proposalRoot);
     const pages = collected;
 
     pages.forEach((page, index) => {
@@ -514,7 +516,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const pageContainer = proposalRoot || pages[0]?.parentElement || scope.body || null;
     const viewport = captureViewport(frame, pages);
     let preparedPage;
-    if (bodyClass === 'client-report-printing' && !proposalRoot) {
+    if (proposalRoot || bodyClass === 'client-report-printing') {
       // html2canvas measures text with an inline baseline probe. Exclude just
       // that probe from the image reset, including on independent retries.
       const probe = scope.createElement('style');
@@ -523,7 +525,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       // Independent html2canvas retries measure in the host document.
       hostProbe = probe.cloneNode(true);
       document.head.appendChild(hostProbe);
-      if (pages.length >= 3) {
+      if (!proposalRoot && pages.length >= 3) {
         try {
           const { prepareReportPages } = await import('./preparedReportRaster.js');
           preparedPage = await prepareReportPages(scope, pages, viewport);

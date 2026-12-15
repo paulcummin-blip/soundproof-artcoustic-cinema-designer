@@ -207,7 +207,9 @@ async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry
 
   let captured;
   try {
-    captured = await captureCompositionToPdf({ ...snapshot, retrySnapshot: snapshot, onProgress, telemetry, captureMode });
+    captured = snapshot.reviewedPdf && snapshot.compositionInventory && snapshot.reviewedPdf.pageCount > 0
+      ? snapshot.reviewedPdf
+      : await captureCompositionToPdf({ ...snapshot, retrySnapshot: snapshot, onProgress, telemetry, captureMode });
   } catch (error) {
     throw new ExportStorageError({
       stage: EXPORT_STORAGE_STAGE.CAPTURE,

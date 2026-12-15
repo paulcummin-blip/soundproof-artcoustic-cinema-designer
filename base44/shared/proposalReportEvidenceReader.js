@@ -580,7 +580,7 @@ export async function readProposalReportEvidence(entities, projectId, versions, 
 
     for (const id of REQUIRED_PARAMETERS) {
       const entry = technicalEvidence.parameter_index?.[`P${id}`];
-      if (!entry || (!/^L[1-4]$/.test(String(entry.level)) && !(technicalReport && scoredReportFailure(technicalEvidence, id))) || entry.value == null || UNSTATED.test(String(entry.value))) {
+      if (!entry || (!/^L[1-4]$/.test(String(entry.level)) && !scoredReportFailure(technicalEvidence, id)) || entry.value == null || UNSTATED.test(String(entry.value))) {
         throw new Error(`${version.version_name}: missing Project Report parameter P${id} in its evidence. Regenerate the report.`);
       }
     }
