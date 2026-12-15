@@ -7,13 +7,16 @@ const {base44}=await import('../src/test/mocks/base44ClientMock.mjs');
 const {contextRevision}=await import('../base44/shared/designContext/designContextPersistence.js');
 const React=await import('react');const {default:Renderer,act}=await import('react-test-renderer');
 const {useDesignContextReview}=await import('@/components/adi/designContext/useDesignContextReview');
+const {setSharedReadContext}=await import('@/components/state/sharedProjectStore');
+setSharedReadContext('owner:account-a','review');
+let designRevision='v1-revision';
 const q={question_id:'q1',question:'Why?',area:'seating',decision_fingerprint:'fp1'};
 const answer={...q,status:'answered',answer:'Leave space for a bar behind the seats.'};
 let record=null,mode='success',discoverFail=false,release,log=[];
 base44.entities={DesignContext:{filter:async()=>mode==='read-error'?Promise.reject(new Error('read failed')):record?[record]:[]}};
 base44.functions={invoke:async(name,payload)=>{
 log.push(name);
-if(name==='discoverDesignContextQuestions'){if(discoverFail)throw Error('discovery failed');return{data:{ok:true,questions:[q],saved_items:record?.context_items||[]}};}
+if(name==='discoverDesignContextQuestions'){if(discoverFail)throw Error('discovery failed');return{data:{ok:true,design_revision:designRevision,context_revision:contextRevision(record),questions:[q],saved_items:record?.context_items||[]}};}
 if(mode==='delay')await new Promise(r=>release=r);
 if(mode==='throw')throw Error('save failed');
 if(mode==='unsuccessful')return{data:{ok:false}};
@@ -38,6 +41,12 @@ check(!r.settled,'delayed save blocks writer');check(h.api.Dialog().props.isSavi
 await act(async()=>{await h.api.proceed([answer]);});check(!r.settled,'double click cannot bypass');
 await act(async()=>{release();await saving;});check(r.result.contextRevision===contextRevision(record),'delayed success confirmed');act(()=>h.tree.unmount());
 record=null;mode='throw';const a=await mount();await start(a);await act(async()=>a.api.proceed([answer]));act(()=>a.tree.unmount());
+setSharedReadContext('recipient:account-b','review');
+const foreign=await mount();await start(foreign);check(!foreign.api.Dialog().props.draftRows,'another identity cannot restore draft');act(()=>foreign.tree.unmount());
+setSharedReadContext('owner:account-a','review');
+designRevision='changed';
+const changed=await mount();await start(changed);check(!changed.api.Dialog().props.draftRows,'another design revision cannot restore draft');act(()=>changed.tree.unmount());
+designRevision='v1-revision';
 const b=await mount();const br=await start(b);check(b.api.Dialog().props.draftRows[0].answer===answer.answer,'failed draft survives reload');
 mode='success';await act(async()=>b.api.proceed(b.api.Dialog().props.draftRows));check(br.settled,'reload retry resolves');
 act(()=>b.tree.unmount());const c=await mount();await start(c);check(c.api.Dialog().props.savedItems[0].answer===answer.answer,'saved answer survives reload');act(()=>c.tree.unmount());
