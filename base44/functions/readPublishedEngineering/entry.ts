@@ -1,4 +1,4 @@
-import { resolvesSelection } from '../../shared/publicationSelectionIdentity.js';
+import { matchesSelectionInputs, resolvesSelection } from '../../shared/publicationSelectionIdentity.js';
 import { restorePublicationBassGraphEvidence } from '../../shared/bassEvidencePublication.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -34,6 +34,13 @@ import { cacheMatchesSharedIdentity } from '../../shared/sharedEngineeringEviden
  *   status: 'published' | 'not_calculated' | 'stale'
  */
 export default async function(req) {
+  let stage = 'account';
+  const unavailable = (upstream, status=503) => {
+    const code=Number(upstream);
+    const upstream_status=Number.isInteger(code) && code>=400 && code<=599 ? code : null;
+    console.warn('engineering_read',{stage,status,upstream_status});
+    return Response.json({error:'VERIFICATION_UNAVAILABLE',stage,upstream_status},{status});
+  };
   try {
     const base44 = createClientFromRequest(req);
     const sessionUser = await base44.auth.me();
@@ -71,6 +78,7 @@ export default async function(req) {
     let version;
     let project;
     let sharedRead = false;
+    stage='design';
     try {
       ({ project, version } = await loadOwnedProjectVersion(
         service, projectId, versionId, access,
@@ -80,8 +88,9 @@ export default async function(req) {
       // SHARE-02Q1: a non-owner may read only through the project-level sharing
       // authority (active grant, exact project/version/owner account).
       if (code === 'FORBIDDEN') {
+        stage='shared_access';
         const read = await resolveSharedEvidenceRead(service.entities, sessionUser, projectId, versionId);
-        if (read.status === 'unavailable') return Response.json({ error: 'VERIFICATION_UNAVAILABLE' }, { status: 503 });
+        if (read.status === 'unavailable') return unavailable(read.upstream_status);
         const shared = read.scope;
         if (shared) {
           project = shared.project;
@@ -91,6 +100,7 @@ export default async function(req) {
       }
       if (!sharedRead) {
         const status = code === 'FORBIDDEN' ? 403 : code === 'PROJECT_NOT_FOUND' || code === 'VERSION_NOT_FOUND' ? 404 : 500;
+        if(status===500)return unavailable(err?.response?.status ?? err?.status,500);
         return Response.json({ error: code }, { status });
       }
     }
@@ -125,7 +135,9 @@ export default async function(req) {
     }
 
     // Load the cache record and find the publication
-    const cacheRecord = await loadCacheRecord(service, projectId, versionId);
+    stage='evidence';
+    const cacheRecord = await loadCacheRecord(service, projectId, versionId,
+      ['id','project_id','account_id','version_id','current_fingerprint','completed_by_fingerprint','engineering_publications']);
     if (sharedRead && !cacheMatchesSharedIdentity(cacheRecord, project, version)) {
       return Response.json({ error: 'EVIDENCE_CONFLICT' }, { status: 409 });
     }
@@ -137,6 +149,9 @@ export default async function(req) {
       return Response.json({
         publication: null,
         status: 'stale',
+        evidence_state: !publication ? 'missing' :
+          (publication.publication_contract_version>=2 && !matchesSelectionInputs(project,version,publication))
+            ? 'design_changed' : 'selection_conflict',
         version: {
           id: version.id,
           version_name: version.version_name || null,
@@ -148,6 +163,7 @@ export default async function(req) {
       });
     }
 
+    stage='verification';
     const audit = auditEngineeringPublication(publication, {
       // The fingerprint THIS read resolved is the authority the publication must
       // match. A read with no explicit fingerprint resolves the version pointer
@@ -161,7 +177,7 @@ export default async function(req) {
     });
 
     if (!explicitFingerprint && !audit.durablyPublished) {
-      return Response.json({publication:null, status:'stale', acknowledgement:acknowledgementFor(audit),
+      return Response.json({publication:null, status:'stale', evidence_state:'incomplete', acknowledgement:acknowledgementFor(audit),
         version:{id:version.id,revision:version.updated_date,published_fingerprint:version.published_fingerprint}});
     }
     return Response.json({
@@ -181,9 +197,6 @@ export default async function(req) {
       acknowledgement: acknowledgementFor(audit),
     });
   } catch (error) {
-    return Response.json({
-      error: 'READ_PUBLISHED_ENGINEERING_FAILED',
-      message: error?.message || 'Unable to read published engineering result.',
-    }, { status: 500 });
+    return unavailable(error?.response?.status ?? error?.status,500);
   }
 }

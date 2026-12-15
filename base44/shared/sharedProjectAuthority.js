@@ -293,7 +293,8 @@ export async function resolveSharedEvidenceRead(entities, session, projectId, ve
   try {
     const scope = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
     return scope ? { status: 'allowed', scope } : { status: 'denied' };
-  } catch {
-    return { status: 'unavailable' };
+  } catch (error) {
+    const upstream = Number(error?.response?.status ?? error?.status);
+    return { status: 'unavailable', ...(Number.isInteger(upstream) && upstream>=400 && upstream<=599 ? {upstream_status:upstream} : {}) };
   }
 }

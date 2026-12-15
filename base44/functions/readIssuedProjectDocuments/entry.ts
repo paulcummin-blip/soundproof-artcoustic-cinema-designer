@@ -39,6 +39,10 @@ export default async function (request) {
     if (base44 && user) {
       waitUntil(reportDocumentRetrievalFailure(base44, { error, user, scope, operation: 'readIssuedProjectDocuments', body: body || {} }).catch(() => {}));
     }
-    return Response.json({ error: 'Document retrieval unavailable.' }, { status: error.status || 503 });
+    const upstream = Number(error.upstream_status ?? error.response?.status ?? error.status);
+    const stage = error.stage==='access'?'access':body?.record_id?'sign':body?.purpose==='proposal_readiness'?'readiness':'list';
+    const upstream_status = Number.isInteger(upstream) && upstream>=400 && upstream<=599 && (error.upstream_status || error.response?.status || upstream===429) ? upstream : null;
+    console.warn('document_read', {stage,upstream_status});
+    return Response.json({ error: 'Document retrieval unavailable.',stage,upstream_status }, { status: error.status || 503 });
   }
 }

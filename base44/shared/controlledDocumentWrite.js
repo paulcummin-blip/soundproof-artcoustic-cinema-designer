@@ -15,7 +15,7 @@ export async function resolveDocumentAccess(base44, user, body, write = false, {
     editingEnabled: globalThis.Deno?.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED'),
     editSession: body.editing_session, fence: body.editing_fence, distinguishReadFailure,
   });
-  if (scope.status) throw documentError(scope.status, scope.error);
+  if (scope.status) throw Object.assign(documentError(scope.status, scope.error), {upstream_status:scope.upstream_status,stage:'access'});
   return scope;
 }
 

@@ -18,7 +18,7 @@ export async function resolveDesignContextAccess(base44, user, { projectId, vers
     ? await resolveSharedEvidenceRead(service, user, projectId, versionId)
     : null;
   if (evidenceRead?.status === 'unavailable') {
-    return { status: 503, error: 'Document verification unavailable.' };
+    return { status: 503, error: 'Document verification unavailable.', ...(evidenceRead.upstream_status ? { upstream_status:evidenceRead.upstream_status } : {}) };
   }
   const shared = evidenceRead ? evidenceRead.scope
     : service && await readSharePilotEnabled(service)
