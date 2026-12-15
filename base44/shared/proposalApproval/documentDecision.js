@@ -36,7 +36,7 @@ export function matchPreview(p,v,b){
 export function validCrop(x){
  return x&&typeof x==='object'&&[x.x,x.y,x.zoom].every(Number.isFinite)&&x.x>=0&&x.x<=100&&x.y>=0&&x.y<=100&&x.zoom>=1&&x.zoom<=2;
 }
-export async function decisionAction({api,user,access,p,v,body:b,layer,origin}){
+export async function decisionAction({api,user,access,p,v,body:b,layer,origin,control=null}){
  const revision=await documentKey(p,v);
  layer.document_revision=revision;
  layer.document_approved=v.valid && decisions(p).at(-1)?.revision===revision;
@@ -44,9 +44,9 @@ export async function decisionAction({api,user,access,p,v,body:b,layer,origin}){
  layer.document_issued=await alreadyIssued(api,p);
  const fail=(message,status=409)=>Response.json({error:message},{status});
  if(!['save_photo','check_pages','approve_document'].includes(b.action))return null;
- if(!access?.allowed || !access.capabilities?.soundProof || (!access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id))))return fail('Editing access is required.',403);
- const parent=await api.entities.Project.get(p.project_id);
- if(layer.document_issued || !parent || parent.account_id!==p.account_id || parent.controlled_save || ['archived','issued','sent','accepted'].includes(p.status))return fail('This proposal is read-only. Use a new editable revision.',403);
+ if(!access?.allowed || !access.capabilities?.soundProof || (!control && !access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id))))return fail('Editing access is required.',403);
+ const parent=await (control?.entities || api.entities).Project.get(p.project_id);
+ if(layer.document_issued || !parent || parent.account_id!==p.account_id || (!control && parent.controlled_save) || ['archived','issued','sent','accepted'].includes(p.status))return fail('This proposal is read-only. Use a new editable revision.',403);
  if(b.revision!==revision)return fail('This proposal changed. Reopen it before continuing.');
  const table=api.asServiceRole.entities.Proposal;
  const condition={id:p.id,account_id:p.account_id,project_id:p.project_id,status:p.status,photo_layout:p.photo_layout===undefined?{$exists:false}:p.photo_layout,review_receipts:p.review_receipts===undefined?{$exists:false}:p.review_receipts};
@@ -62,20 +62,23 @@ export async function decisionAction({api,user,access,p,v,body:b,layer,origin}){
    edits[b.slot]={id:id||null,url:asset?.file_url||null,x,y,zoom};
   }
   const value=JSON.stringify(edits);
-  await table.updateMany(condition,{$set:{photo_layout:value}});
+  if(control)await control.saveDecision({photo_layout:value});
+  else await table.updateMany(condition,{$set:{photo_layout:value}});
   if((await table.get(p.id))?.photo_layout!==value)return fail('The image choice changed. Reopen and check it.');
   return Response.json({ok:true,layout:edits,revision:await documentKey({...p,photo_layout:value},v)});
  }
  const check=matchPreview(p,v,b);
  if(!check.allowed)return fail(check.reason);
- if(!(await verifyCurrent(api.entities,p,origin)))return fail('Engineering changed. Create a new revision from the current design.');
+ if(control){await control.verify();await control.current();}
+ else if(!(await verifyCurrent(api.entities,p,origin)))return fail('Engineering changed. Create a new revision from the current design.');
  if(b.action==='check_pages')return Response.json({ok:true,revision});
  if(!/^[a-f0-9]{64}$/.test(b.pdf_sha256)||!Number.isSafeInteger(b.pages)||b.pages<1)return fail('Review the finished PDF before approving it.');
  const history=decisions(p);
  if(history.at(-1)?.pdf_sha256===b.pdf_sha256 && history.at(-1)?.pages===b.pages && layer.document_approved)return Response.json({ok:true,revision});
  const receipt={revision,pdf_sha256:b.pdf_sha256,pages:b.pages,approved_by:user.id,approved_at:new Date().toISOString(),generation_id:v.generation_id,edit_id:v.edit_id||null};
  const value=JSON.stringify([...history,receipt]);
- await table.updateMany(condition,{$set:{review_receipts:value}});
+ if(control)await control.saveDecision({review_receipts:value});
+ else await table.updateMany(condition,{$set:{review_receipts:value}});
  if((await table.get(p.id))?.review_receipts!==value)return fail('Approval was not confirmed. Reopen and check the revision.');
  return Response.json({ok:true,revision});
 }

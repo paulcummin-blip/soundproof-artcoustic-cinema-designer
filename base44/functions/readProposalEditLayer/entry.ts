@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import {controlledReview,reviewFields} from '../../shared/controlledProposalReview.js';
 import {decisionAction} from '../../shared/proposalApproval/documentDecision.js';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { resolveEditorLayer, EDITOR_MODE } from '../../shared/proposalEdit/proposalEditEditorModel.js';
@@ -84,13 +85,15 @@ export default async function(req) {
     // login holds an administrator account. A dealer's editor is never sent the
     // generation's model, provider, prompt version, fingerprints or record IDs, so
     // it cannot show them even by accident.
-    const canViewAudit = accessContext?.allowed === true && accessContext.isMasterAdmin === true;
+    const control = await controlledReview(base44,user,accessContext,body);
+    const records = control?.entities || base44.entities;
+    const canViewAudit = !control && accessContext?.allowed === true && accessContext.isMasterAdmin === true;
 
     const query = proposal_id ? { proposal_id } : { draft_proposal_id };
 
     const [generationRecords, editRecords] = await Promise.all([
-      readProposalRecords(base44.entities.ProposalGeneration, query),
-      readProposalRecords(base44.entities.ProposalEdit, query),
+      readProposalRecords(records.ProposalGeneration, query),
+      readProposalRecords(records.ProposalEdit, query),
     ]);
 
     const layer = resolveEditorLayer({
@@ -103,9 +106,9 @@ export default async function(req) {
 
     layer.proposal_id = proposal_id || null;
     if (proposal_id) {
-      const proposal = await base44.entities.Proposal.get(proposal_id);
+      const proposal = await records.Proposal.get(proposal_id);
       if (!proposal) return Response.json({ error: 'Proposal not found.' }, { status: 404 });
-      const documentValidation = await readCompleteDocument(base44.entities, proposal, { generationRecords, editRecords });
+      const documentValidation = await readCompleteDocument(records, proposal, { generationRecords, editRecords });
       // The HUMAN approval state, resolved from the same document check: which
       // sections the client reads generated narrative in, and whether each one's
       // approval still matches the wording it was given for. It is a separate
@@ -127,7 +130,7 @@ export default async function(req) {
       delete documentValidation.sections;
       const origin=generationRecords.find(row=>row.generation_id===documentValidation.generation_id);
       layer.original_paragraphs=Object.fromEntries((origin?.gpt_output?.sections||[]).map(s=>[s.section,s.text]));
-      const decided=await decisionAction({api:base44,user,access:accessContext,p:proposal,v:documentValidation,body,layer,origin});
+      const decided=await decisionAction({api:base44,control,user,access:accessContext,p:proposal,v:documentValidation,body,layer,origin});
       if(decided)return decided;
       if(layer.document_approved)approval.all_approved=true;
       else if(proposal.review_receipts || proposal.photo_layout)approval.all_approved=false;
@@ -250,6 +253,11 @@ export default async function(req) {
       layer.export_blocked_reason = documentValidation.blocked_reason;
       if (layer.editor_source_error) layer.fields = [];
 
+      if(control){
+        if(body.action)return Response.json({error:'Use the document review.'},{status:403});
+        await control.current();
+        return Response.json({ok:true,layer:reviewFields(layer),can_view_audit:false});
+      }
       if (body.action === 'export') {
         // Enforcement of the approval rule, server-side, where no client can skip
         // it: nothing carrying the generated copy is issued before a person has
@@ -278,6 +286,7 @@ export default async function(req) {
 
     return Response.json({ ok: true, layer, can_view_audit: canViewAudit, writer });
   } catch (error) {
+    if(error?.status)return Response.json({error:error.status===403?'Editing control is required.':'The proposal could not be checked. Reopen the design.'},{status:error.status});
     return Response.json({ error: error?.message || 'The proposal copy history could not be read.' }, { status: 500 });
   }
 }

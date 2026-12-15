@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import {controlledReview} from '../../shared/controlledProposalReview.js';
 import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
 import {readCompleteDocument} from '../../shared/proposalEdit/readCompleteDocument.js';
 import {documentKey,alreadyIssued} from '../../shared/proposalApproval/documentDecision.js';
@@ -56,27 +57,31 @@ export default async function(req) {
 
     const source = EDIT_SOURCES.includes(edit_source) ? edit_source : EDIT_SOURCE.MANUAL;
 
-    const generationResult = await base44.entities.ProposalGeneration.filter({ generation_id });
+    if(body.shared===true && (typeof generation_id!=='string'||!body.passage||source===EDIT_SOURCE.REVERT))
+      return Response.json({error:'Select one passage in the proposal.'},{status:400});
+    const access=await resolveAccountAccess(base44,user);
+    const control=await controlledReview(base44,user,access,body);
+    const records=control?.entities||base44.entities;
+    const generationResult = await records.ProposalGeneration.filter({ generation_id });
     const generation = (Array.isArray(generationResult) ? generationResult : (generationResult?.items || []))[0];
     if (!generation) {
       return Response.json({ error: 'That generation attempt was not found.' }, { status: 404 });
     }
 
-    const editResult = await base44.entities.ProposalEdit.filter({ generation_id });
+    const editResult = await records.ProposalEdit.filter({ generation_id });
     const storedEdits = Array.isArray(editResult) ? editResult : (editResult?.items || []);
 
     const single=body.passage;
     let scopedDrafts=drafts;
 
     if(generation.proposal_id){
-      const p=await base44.entities.Proposal.get(generation.proposal_id);
-      const project=p?.project_id ? await base44.entities.Project.get(p.project_id) : null;
-      const access=await resolveAccountAccess(base44,user);
-      if(!access?.allowed||!access.capabilities?.soundProof||!project||project.controlled_save||project.account_id!==p.account_id||
-        (!access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id)))||
+      const p=await records.Proposal.get(generation.proposal_id);
+      const project=p?.project_id ? await records.Project.get(p.project_id) : null;
+      if(!access?.allowed||!access.capabilities?.soundProof||!project||(!control&&project.controlled_save)||project.account_id!==p.account_id||
+        (!control && !access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id)))||
         ['archived','issued','sent','accepted'].includes(p.status)||await alreadyIssued(base44,p))return Response.json({error:'This proposal is read-only.'},{status:403});
       if(single){
-        const v=await readCompleteDocument(base44.entities,p);
+        const v=await readCompleteDocument(records,p);
         if(v.generation_id!==generation_id || await documentKey(p,v)!==body.revision || source===EDIT_SOURCE.REVERT)
           return Response.json({error:'The draft has changed. Reopen before editing.'},{status:409});
         const live=resolveEditorLayer({generationRecords:[generation],editRecords:storedEdits,proposalId:p.id});
@@ -94,7 +99,7 @@ export default async function(req) {
         }
         const issue=checkPassage(before,replacement,notes);
         if(issue)return Response.json({error:issue},{status:422});
-        if(body.suggest)return Response.json({text:replacement});
+        if(body.suggest){if(control)await control.current();return Response.json({text:replacement});}
         parts[single.index]=replacement.trim();
         scopedDrafts={[single.section]:parts.join('\n\n')};
 
@@ -147,7 +152,7 @@ export default async function(req) {
       const issues=plainIssues(record.validation_errors,frozenProposalMode(generation));
       return Response.json({error:issues[0]?.message||issues[0]?.reason||'This change conflicts with the verified design. Review the passage.',issues},{status:422});
     }
-    const created = await base44.entities.ProposalEdit.create(
+    const created = await records.ProposalEdit.create(
       editEntityPayload({ record, accountId: generation.account_id ?? null }),
     );
 
@@ -155,7 +160,7 @@ export default async function(req) {
     // state and export validator therefore cannot observe different copies.
     if (record.validation_status === EDIT_VALIDATION_STATUS.VALID && generation.proposal_id) {
       await applyProposalRevision({
-        entities: base44.entities,
+        entities: records,
         proposalId: generation.proposal_id,
         sections: record.edited_sections,
         mode: frozenProposalMode(generation),
@@ -165,9 +170,9 @@ export default async function(req) {
         source: record.edit_source || 'manual',
         changedWriterSection:single?.section||null,
       });
-      const proposal = await base44.entities.Proposal.get(generation.proposal_id).catch(() => null);
+      const proposal = await records.Proposal.get(generation.proposal_id).catch(() => null);
       if (String(proposal?.status || '').toLowerCase() === 'generated') {
-        await base44.entities.Proposal.update(generation.proposal_id, { status: 'edited' });
+        await records.Proposal.update(generation.proposal_id, { status: 'edited' });
       }
     }
 
@@ -187,6 +192,7 @@ export default async function(req) {
       ...(single?{}:{record: created}),
     });
   } catch (error) {
+    if(error?.status)return Response.json({error:error.status===403?'Editing control is required.':'Check the latest saved proposal before continuing.'},{status:error.status});
     return Response.json({ error: error?.message || 'The edit could not be saved.' }, { status: 500 });
   }
 }
