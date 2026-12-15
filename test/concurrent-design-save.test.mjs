@@ -167,3 +167,23 @@ test("version-only lost acknowledgement still performs reconciliation",async()=>
  await saveVersionOnlyConditionally(b,{seats:6},()=>{},f.client);
  assert.equal(f.calls,1);assert.equal(b.version.design_state.seats,6);
 });
+for(const mode of ['verified','lost','conflict','removed'])test('large conditional version '+mode,async()=>{
+ const f=fixture();
+ f.rows.ProjectVersion.design_state.evidence='e'.repeat(100000);
+ const b=f.baseline(), desired={...b.version.design_state,seats:7};
+ if(mode==='removed')delete desired.screen;
+ let calls=0;
+ f.client.entities.ProjectVersion.updateMany=async(query,op)=>{
+   calls++;
+   assert.deepEqual(query,{id:'v',updated_date:'1',project_id:'p'});
+   if(mode==='removed')assert.deepEqual(op.$set,{design_state:desired});
+   else assert.deepEqual(op.$set,{'design_state.seats':7});
+   f.rows.ProjectVersion.design_state={...desired,seats:mode==='conflict'?6:7};
+   if(mode==='lost')throw Error('lost');
+   return {updated:1};
+ };
+ const save=saveVersionOnlyConditionally(b,desired,()=>{},f.client);
+ if(mode==='conflict')await assert.rejects(save,{code:DESIGN_CONFLICT});
+ else {await save;assert.deepEqual(b.version.design_state,desired)}
+ assert.equal(calls,1);
+});
