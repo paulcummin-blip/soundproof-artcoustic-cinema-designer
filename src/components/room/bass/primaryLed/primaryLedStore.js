@@ -38,3 +38,16 @@ const subscribe = (listener) => { listeners.add(listener); return () => listener
 export function usePrimaryLed(key) {
   return useSyncExternalStore(subscribe, () => getPrimaryLed(key), () => EMPTY);
 }
+
+// The engineering panel still receives every progress event. A placement
+// card only consumes a completed choice, and capture only needs settlement.
+export function useCompletedPrimaryLed(key) {
+  return useSyncExternalStore(subscribe, () => {
+    const state = getPrimaryLed(key);
+    return state.status === PRIMARY_LED_STATUS.COMPLETE ? state : EMPTY;
+  }, () => EMPTY);
+}
+
+export function usePrimaryLedStatus(key) {
+  return useSyncExternalStore(subscribe, () => getPrimaryLed(key).status, () => EMPTY.status);
+}

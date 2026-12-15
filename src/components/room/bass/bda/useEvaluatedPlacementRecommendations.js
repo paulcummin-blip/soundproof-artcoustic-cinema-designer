@@ -68,7 +68,7 @@ import {
 } from "../stage1/stage1PlacementStore";
 import { buildStage1Recommendations } from "./stage1RecommendationSelection";
 import { hasNoPrimarySeat } from "@/components/utils/seatPriorityAuthority";
-import { usePrimaryLed } from "../primaryLed/primaryLedStore";
+import { useCompletedPrimaryLed } from "../primaryLed/primaryLedStore";
 import { applyCommissionedSelection } from "../primaryLed/commissionedAuthority";
 import {
   buildStage1PreviewFromQualification,
@@ -337,7 +337,7 @@ export function useEvaluatedPlacementRecommendations({
   // It only chooses which finalist is pinned; the card still reads that
   // finalist's own keyed Stage 1 evidence. Until it completes (or for a restored
   // design) the saved Stage 1 recommendation stands. Same key as the runner.
-  const commissioned = usePrimaryLed(`${projectId || "free"}::${versionId || "free"}`);
+  const commissioned = useCompletedPrimaryLed(`${projectId || "free"}::${versionId || "free"}`);
   const stage1Options = useMemo(() => {
     if (!stage1EvidenceMatches) return [];
     const { state } = applyCommissionedSelection(stage1State, commissioned, seatingPositions);

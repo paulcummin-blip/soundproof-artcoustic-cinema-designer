@@ -22,7 +22,7 @@ import { useActiveProjectId } from "@/components/state/project-session";
 import { deriveRspPosition, deriveAmplifierPowerPerSubW } from "./recommendationInputs";
 import { publishEvaluatedRecommendations, clearEvaluatedRecommendations } from "./evaluatedRecommendationsStore";
 import { usePrimaryLedRecommendation } from "../primaryLed/usePrimaryLedRecommendation";
-import { clearPrimaryLed, usePrimaryLed, PRIMARY_LED_STATUS } from "../primaryLed/primaryLedStore";
+import { clearPrimaryLed, usePrimaryLedStatus, PRIMARY_LED_STATUS } from "../primaryLed/primaryLedStore";
 import { useEngineeringReviewCapture } from "@/components/engineeringReview/useEngineeringReviewCapture";
 import { useOptionalSharedBassResults } from "../bassResultsStore";
 import { publishBestSubLayoutLiveInputs } from "../best-layout/bestSubLayoutLiveInputs";
@@ -91,9 +91,9 @@ export default function EvaluatedRecommendationBackgroundRunner({
 
   // Archive each distinct completed assessment for the private Engineering
   // Review. Asynchronous and failure-tolerant: it can never affect the design.
-  const primaryLed = usePrimaryLed(key);
+  const primaryLedStatus = usePrimaryLedStatus(key);
   const recommendationSettled = [PRIMARY_LED_STATUS.COMPLETE, PRIMARY_LED_STATUS.UNAVAILABLE, PRIMARY_LED_STATUS.ERROR]
-    .includes(primaryLed.status);
+    .includes(primaryLedStatus);
   useEngineeringReviewCapture({ projectId, versionId, rec, roomDims, rspPosition, seatingPositions, recommendationSettled });
 
   // Publish the latest evaluated options to the shared store. The store no-ops
