@@ -82,7 +82,7 @@ export default function ProposalCentre() {
   if (!entryProjectId && !regenerateId) return <Navigate to="/Projects" replace />;
 
   if (shared && (openedSharedWizard !== wizardScope || editing.projectId !== entryProjectId || (editing.status !== 'editing' && !editing.paused))) {
-    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','checking','syncing'].includes(editing.status)
+    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','releasing','acquiring','checking','syncing','editing'].includes(editing.status)
       ? 'Loading' : 'Open the design and take editing control to continue.'}</p>;
   }
 

@@ -74,7 +74,7 @@ function buildSummary(workflowStatus) {
   if (generating) text = "Creating…";
   else if (hasFailed) text = `${readyCount} of ${total} created · Needs attention`;
   else if (hasOutdated) text = `${readyCount} of ${total} created · Outdated`;
-  else if (hasVerificationUnavailable) text = `${readyCount} of ${total} created · Verify`;
+  else if (hasVerificationUnavailable) text = "Check documents";
 
   return { text, readyCount, total };
 }

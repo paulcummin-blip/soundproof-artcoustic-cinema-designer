@@ -785,7 +785,11 @@ export default async function(req) {
     });
   } catch (error) {
     console.error('[generateProposal] generation failed', incidentContext?.errorCode || 'UNEXPECTED_ERROR');
-    const cleanupSucceeded = proposal?.id
+    // A document create may commit before its receipt is verified. Never
+    // claim rollback merely because the caller did not receive a row.
+    const unconfirmed = !proposal?.id && sharedAccess?.headerUnverified?.() === true;
+    if (unconfirmed) incidentContext = { ...incidentContext, errorCode: 'PROPOSAL_HEADER_UNVERIFIED' };
+    const cleanupSucceeded = unconfirmed ? false : proposal?.id
       ? sharedAccess
         ? await sharedAccess.entities.Proposal.update(proposal.id, { status: 'draft' }).then(() => false, () => false)
         : await rollbackCreatedProposal(base44, proposal.id, sectionRecords)
@@ -808,8 +812,8 @@ export default async function(req) {
           runtime_environment: runtimeEnvironment,
           error_detail: protectNarrative ? (incidentContext?.failureType || 'Unexpected generation failure') : String(error?.message || 'Proposal generation failed.').slice(0, 2000),
           component_stack: protectNarrative ? '' : String(error?.stack || '').slice(0, 6000),
-          data_committed: !cleanupSucceeded,
-          data_integrity_summary: cleanupSucceeded
+          data_committed: unconfirmed ? null : !cleanupSucceeded,
+          data_integrity_summary: unconfirmed ? 'Proposal creation not confirmed. Check the original operation before retrying.' : cleanupSucceeded
             ? 'Proposal and all sections were rolled back. No durable data was committed.'
             : 'Proposal record or sections could not be fully rolled back. Partial data may remain and requires admin review.',
           incidentContext: incidentContext || {},
@@ -832,8 +836,8 @@ export default async function(req) {
         error_code: errorCode,
         diagnostic_summary: `Failure type: ${failureType}. Error code: ${errorCode}.`,
         incident_reference: incidentResult?.reference || null,
-        data_committed: !cleanupSucceeded,
-        data_integrity_summary: cleanupSucceeded
+        data_committed: unconfirmed ? null : !cleanupSucceeded,
+        data_integrity_summary: unconfirmed ? 'Proposal creation not confirmed. Check the original operation before retrying.' : cleanupSucceeded
           ? 'Proposal and all sections were rolled back. No durable data was committed.'
           : 'Proposal record or sections could not be fully rolled back. Partial data may remain and requires admin review.',
       });
@@ -841,7 +845,7 @@ export default async function(req) {
 
     return Response.json({
       error: dealerMessage,
-      cleanup_succeeded: cleanupSucceeded,
+      cleanup_succeeded: unconfirmed ? false : cleanupSucceeded,
       proposal_id: cleanupSucceeded ? null : proposal?.id || null,
       incident_reference: incidentResult?.reference || null,
       incident_recorded: incidentResult?.recorded === true,

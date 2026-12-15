@@ -1,3 +1,4 @@
+import { storedProposalHeader, findInterruptedHeader } from './proposalHeaderReceipt.js';
 import { documentError, requireDocumentContext, resolveDocumentAccess, writeSharedDocument } from './controlledDocumentWrite.js';
 import { selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
 import { requireReportPublication } from './saveSharedReportSnapshot.js';
@@ -48,6 +49,7 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
   const proposalIds = new Set();
   let contextRevision = await requireDocumentContext(scope, report.context_revision ?? report.payload?.design_intent?.context_revision);
   let writes = Promise.resolve();
+  let unsettledHeader = false;
   function save(entity, record, prior = null) {
     const next = writes.then(async () => {
       const fresh = await resolveDocumentAccess(base44, user, body, true);
@@ -69,6 +71,7 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
     return save(entity, patch, rows[0]);
   }
   return {
+    headerUnverified: () => unsettledHeader,
     confirmContextRevision: value => {
       if (value !== contextRevision) throw documentError(409, 'Design Context changed before proposal generation.');
     },
@@ -77,7 +80,11 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
       Proposal: {
         ...entities.Proposal,
         create: async row => {
-          const stored = await save('Proposal', row);
+          const header = storedProposalHeader(row);
+          const resume = await findInterruptedHeader(scope,header);
+          unsettledHeader = true;
+          const stored = await save('Proposal', header, resume);
+          unsettledHeader = false;
           proposalIds.add(stored.id);
           return stored;
         },

@@ -1,3 +1,4 @@
+import { upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 import { sharedReadiness } from '../../shared/sharedProposalReadiness.js';
 import { readIssuedDocumentRecords, signIssuedDocumentRecord } from '../../shared/issuedDocumentRead.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
@@ -43,6 +44,9 @@ export default async function (request) {
     const stage = error.stage==='access'?'access':body?.record_id?'sign':body?.purpose==='proposal_readiness'?'readiness':'list';
     const upstream_status = Number.isInteger(upstream) && upstream>=400 && upstream<=599 && (error.upstream_status || error.response?.status || upstream===429) ? upstream : null;
     console.warn('document_read', {stage,upstream_status});
-    return Response.json({ error: 'Document retrieval unavailable.',stage,upstream_status }, { status: error.status || 503 });
+    const hint = error.retry_after ?? upstreamFailure(error).retry_after;
+    return Response.json({ error: 'Document retrieval unavailable.',stage,upstream_status,
+      ...(upstream_status === 429 ? {rate_limited:true, retry_after:hint} : {}),
+    }, { status: error.status || 503 });
   }
 }

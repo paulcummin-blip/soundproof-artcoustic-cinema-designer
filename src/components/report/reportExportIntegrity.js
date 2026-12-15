@@ -156,5 +156,8 @@ export function reportIntegrityMessage(integrity, bass, readingPublication) {
   if (readingPublication && bass?.hydrationSettled === false && !bass.error) {
     return "Checking saved engineering…";
   }
+  if (/request failed with status code|HTTP [45][0-9]{2}|editing fence|rate limit/i.test(integrity.issues[0])) {
+    return "We couldn’t confirm the saved results. Try again.";
+  }
   return "PDF not ready: " + integrity.issues[0];
 }

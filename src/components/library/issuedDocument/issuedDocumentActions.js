@@ -8,7 +8,10 @@
  */
 
 import { base44 } from '@/api/base44Client';
-import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { issuedReadRecovery } from './issuedReadRecovery.js';
+import { isSharedProject, getSharedReadContext } from '@/components/state/sharedProjectStore';
+
+export const readIssuedFile = issuedReadRecovery((name,body) => base44.functions.invoke(name,body), getSharedReadContext);
 
 const NO_FILE_MESSAGE = 'This document is no longer available in storage.';
 
@@ -18,7 +21,7 @@ export async function resolveIssuedDocumentUrl(record, { expiresIn = 300 } = {})
   if (record.sharedLibraryRecord || isSharedProject(record.project_id) ||
       (record.file_uri && record.document_operation_id && record.id)) {
     if (!record.id || !record.project_id || !record.version_id) return null;
-    const result = await base44.functions.invoke('readIssuedProjectDocuments', {
+    const result = await readIssuedFile({
       project_id: record.project_id, version_id: record.version_id, record_id: record.id,
     });
     return result?.data?.signed_url || null;

@@ -788,7 +788,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           // ADI recovery: a landed, digest-verified write by this actor is settled
           // (not quarantined) and acquisition is retried with a fresh fence.
           const landed = currentGrant.pending?.actor === actor
-            ? await settleLandedPendingCacheWrite(entities, { grantId: currentGrant.id, actor, establishOutcome, readers: outcomeReaders(entities) })
+            ? await settleLandedPendingCacheWrite(entities, { grantId: currentGrant.id, records, actor, establishOutcome, readers: outcomeReaders(entities) })
             : { status: 'denied' };
           if (landed.status === 'settled') {
             const fresh = await adapters.readGrant(currentGrant.id);

@@ -289,6 +289,9 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
         window.dispatchEvent(new Event(INTENT_UPDATED_EVENT));
         return;
       }
+      // The explicit retry is itself the forced request. Otherwise the
+      // effect can start it again and unmount the appendix during export.
+      if (forceRegenerate) forcedGeneration.current = generation;
       await run(generation);
     } catch (err) {
       setStatus(key, AUTO_INTENT.FAILED, null, err?.message || 'The saved report could not be loaded. Retry to read it again.');

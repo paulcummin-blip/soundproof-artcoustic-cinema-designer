@@ -185,6 +185,15 @@
             }
           }
         },
+        "source_identity": {
+          "type": "object", "additionalProperties": true, "nullable": true
+        },
+        "report_evidence": {
+          "type": "array", "items": { "type": "object", "additionalProperties": true }
+        },
+        "clarification_answers": {
+          "type": "array", "items": { "type": "object", "additionalProperties": true }
+        },
         "project_interpretation": {
           "type": "object",
           "additionalProperties": true

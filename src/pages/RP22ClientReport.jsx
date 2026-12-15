@@ -637,7 +637,13 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // an existing saved report, so without this flag the forced regeneration
   // would be gated off and the designer's new explanations would never reach
   // the writer.
-  const autoIntentEnabled = authority.geometryVerified && (updateRequested || !savedReport.saved || reportIntent.regenerateIntent);
+  // An explicit update replaces stale frozen evidence first. The confirmed
+  // snapshot save republishes savedReport and enables one writer invocation.
+  const refreshingEvidence = updateRequested && (!savedReport.resolved || !!savedReport.error ||
+    (savedReport.saved && !savedReport.presentationOnlyMove && savedReport.currentFingerprint &&
+      savedReport.saved.source_fingerprints?.engineeringFingerprint !== savedReport.currentFingerprint));
+  const autoIntentEnabled = !refreshingEvidence && authority.geometryVerified &&
+    (updateRequested || !savedReport.saved || reportIntent.regenerateIntent);
   // The pre-generation context review for the auto-generation flow. Before the
   // first Design Intent is generated, ADI asks the designer about design
   // decisions whose reasons the engineering evidence does not establish.

@@ -1,9 +1,10 @@
+import { readIssuedFile } from './issuedDocumentActions.js';
 import { base44 } from '@/api/base44Client';
 import { invokePilotRequest } from '@/components/state/pilotRequestCoordination';
 import { readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
 
 export async function readSharedIssuedDocuments(projectId, versionId) {
-  const response = await base44.functions.invoke('readIssuedProjectDocuments', {
+  const response = await readIssuedFile({
     project_id: projectId, version_id: versionId,
   });
   if (!Array.isArray(response?.data?.items)) throw new Error('Issued documents could not be verified.');

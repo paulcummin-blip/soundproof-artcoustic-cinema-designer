@@ -57,7 +57,8 @@ export function reportUploadReceiptApi({ invoke, entry, update }) {
         // A private PDF can be durable before a claim is visible. Only the
         // server's identity-checked status can authorise one guarded resume.
         // A genuinely unknown write, refusal or live writer never qualifies.
-        if (row.document_type === 'project' && ['unknown', 'ready'].includes(result.state)) {
+        if (['project','speaker_design','system_design_summary','proposal','comparison'].includes(row.document_type)
+            && ['unknown', 'ready'].includes(result.state)) {
           const status = await recordState('report_record_status', row);
           result = status.state === 'ready' ? await recordState('report_record_put', row) : status;
         }

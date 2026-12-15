@@ -20,7 +20,7 @@ function fixture(state, proceed = true, creation = { canCreate: true }) {
     REPORT_UPDATE_PARAM: 'updateReport', REPORT_AUTOPRINT_PARAM: 'autoPrint',
     REPORT_AUTOSTORE_PARAM: 'autoStore', REPORT_REGENERATE_INTENT_PARAM: 'regenerateIntent',
     WORKFLOW_STATE, trState: state, console, creation,
-    isSharedProject: () => false, navigate: () => {},
+    isSharedProject: () => false, navigate: url => urls.push(url),
     contextReview: { review: async () => proceed, getSkippedQuestionIds: () => ['already-skipped'], getConfirmedRevision: () => null },
     window: { location: { assign: url => urls.push(url) } },
     openIssuedDocument: async record => opened.push(record),
