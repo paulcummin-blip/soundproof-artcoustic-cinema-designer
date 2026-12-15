@@ -69,6 +69,15 @@ const finite = (value) => value !== null && value !== "" && Number.isFinite(Numb
 const P19_RSP_KINDS = ["post-eq", "house-curve"];
 const PRIMARY_PAGE_KINDS = ["post-eq", "house-curve"];
 
+// The shared builder identifies saved post-EQ curves by "<seat id>-eq".
+// Recover only an exact plotted Primary identity. Missing data can change
+// the order of the returned curves, so array position is never evidence.
+export function identifyReportSeat(entry, plottedIds) {
+  if (entry.kind !== 'post-eq' || entry.seatId || entry.id === 'rsp-eq') return entry;
+  const seatId = plottedIds.find(id => entry.id === `${id}-eq`);
+  return seatId ? { ...entry, seatId } : entry;
+}
+
 function pickSeries(series, kinds) {
   const rows = Array.isArray(series) ? series : [];
   return kinds
@@ -244,7 +253,8 @@ export function buildReportBassGraphs({
     })
     : [];
 
-  const seatSeries = pickSeries(seatBuilt, PRIMARY_PAGE_KINDS);
+  const seatSeries = pickSeries(seatBuilt, PRIMARY_PAGE_KINDS)
+    .map(entry => identifyReportSeat(entry, plottedIds));
   // The RSP reference line is taken from the RSP scope itself, so the reference
   // is the identical curve — never a rebuilt approximation.
   const reference = rspCorrected
