@@ -4,8 +4,9 @@
 import { Context } from 'html2canvas/dist/lib/core/context.js';
 import { CacheStorage } from 'html2canvas/dist/lib/core/cache-storage.js';
 import { Bounds, parseBounds } from 'html2canvas/dist/lib/css/layout/bounds.js';
-import { CanvasRenderer } from 'html2canvas/dist/lib/render/canvas/canvas-renderer.js';
+// Initialise the node parser before CanvasRenderer, matching the library entry point (circular CommonJS dependency).
 import { parseTree } from 'html2canvas/dist/lib/dom/node-parser.js';
+import { CanvasRenderer } from 'html2canvas/dist/lib/render/canvas/canvas-renderer.js';
 import { DocumentCloner } from 'html2canvas/dist/lib/dom/document-cloner.js';
 import { FontMetrics } from 'html2canvas/dist/lib/render/font-metrics.js';
 
