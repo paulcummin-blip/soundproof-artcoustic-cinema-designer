@@ -595,7 +595,7 @@ export default function OptimiseAndCalculate({
     const startingBase = sharedRef.current?.baseDesignFingerprint;
     const startingTarget = sharedRef.current?.targetKey;
     const activeRun = beginOptimiserRun(projectId, versionId);
-    globalThis.__cb12?.("adi"); beginRunTimings(projectId, versionId, activeRun.runId);
+    beginRunTimings(projectId, versionId, activeRun.runId);
 
     // Durable history + failure-evidence helpers, mirroring useRunOptimisationPlan
     // so both routes write through the same authorities and the same runId.
@@ -797,7 +797,7 @@ export default function OptimiseAndCalculate({
       });
 
       measuredRuntime = result.runtimeMetrics || measuredRuntime;
-      globalThis.__cb12?.("adi-end"); trace.engineStatus = result.status || null;
+      trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
       if (superseded() && phaseRef.current !== "cancelled") {

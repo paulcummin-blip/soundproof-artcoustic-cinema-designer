@@ -406,7 +406,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     worker.onmessage = event => { if (event.data?.generation === generation) ticket.reply = event; };
     worker.onerror = event => { ticket.error = event; };
     try {
-      globalThis.__cb12?.("raw"); worker.postMessage({ generation, payload: simulationRequest });
+      worker.postMessage({ generation, payload: simulationRequest });
     } catch {
       postedLayout.current = null;
       worker.terminate();
@@ -571,7 +571,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       if (early.error) worker.onerror(early.error);
       else if (early.reply) worker.onmessage(early.reply);
     } else {
-      globalThis.__cb12?.("raw"); worker.postMessage({ generation, payload: simulationRequest });
+      worker.postMessage({ generation, payload: simulationRequest });
     }
 
     return () => {

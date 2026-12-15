@@ -4,12 +4,12 @@
 const pools = new Set();
 let foregroundSearches = 0;
 export function beginForegroundSearch() {
-  globalThis.__cb12?.("hold"); foregroundSearches++;
+  foregroundSearches++;
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    globalThis.__cb12?.("resume"); if (--foregroundSearches === 0) for (const resume of pools) resume();
+    if (--foregroundSearches === 0) for (const resume of pools) resume();
   };
 }
 

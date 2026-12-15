@@ -30,13 +30,6 @@ export function useAutomaticBassCalculation(p) {
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
     targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
   } = p;
-  if (typeof window!=="undefined" && window.parent!==window && ["preview--sound-proof-cinema-designer.base44.app","preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app"].includes(location.hostname) && scopeId==="6b1eb109ee22fee2ab5b8d32" && versionId==="6b1eb11287c4570b8db602ba" && !window.__cb12) {
-  const tim=window.__cb12=(...args)=>{if(location.search.includes("6b1eb109ee22fee2ab5b8d32"))console.info("CB12 "+Date.now()+" "+JSON.stringify(args))};
-  tim("mounted");
-  for(const ev of ["click","change"])document.addEventListener(ev,e=>{const n=e.target.closest("button,[role=option],select,input")||e.target;tim(ev,(n.innerText||n.getAttribute("aria-label")||n.tagName).slice(0,55),Math.round(performance.now()-e.timeStamp))},true);
-  let prev="";new MutationObserver(ms=>{for(const m of ms)for(const n of m.type==="characterData"?[m.target]:m.addedNodes){if(n.nodeType!==3&&n.childElementCount>8)continue;const s=n.textContent||"";if(s.length<900){const t=s.match(/Calculated and saved[.]|Performance (?:is )?current|^Saved$|^Saving…$|Saving bass performance|[Ss]ave outcome unverified|Checking saved performance|Optimising bass|Calculating bass|Assessing bass|Updating performance|^SUB ?[1-5]-12$|^Level [1234]$/i);if(t&&prev!==t[0]){prev=t[0];tim("status",prev);requestAnimationFrame(()=>requestAnimationFrame(()=>tim("frame",t[0])))}}}}).observe(document.body,{subtree:true,childList:true,characterData:true});
-  new PerformanceObserver(list=>list.getEntries().forEach(r=>{if(r.duration>=200)tim("long",Math.round(r.startTime+performance.timeOrigin),Math.round(r.duration))})).observe({type:"longtask"});
-  }
   const pointerBusy = useIsDragActive();
   const userQuiet = useUserQuiet();
   const autoCalculatedKeyRef = useRef(null);

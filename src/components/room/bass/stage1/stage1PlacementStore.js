@@ -231,7 +231,7 @@ export class Stage1PlacementController {
 
       setMemory(projectId, versionId, { workerRequestId: requestId, workerStarted: Date.now() });
       this.worker.onmessageerror = () => this.handleError("Stage 1 worker message could not be decoded", true);
-      globalThis.__cb12?.("stage1"); this.worker.postMessage({ requestId, generationId: requestId, fingerprint, payload });
+      this.worker.postMessage({ requestId, generationId: requestId, fingerprint, payload });
     } catch (error) {
       this.handleError(error?.message || String(error), true);
     }
@@ -285,7 +285,7 @@ export class Stage1PlacementController {
       return;
     }
 
-    if (message.type === "complete") { globalThis.__cb12?.("stage1-end");
+    if (message.type === "complete") {
       this.activeRequest = null;
       // Timing record for validation: worker start and completion for this run.
       console.info("[stage1-timing]", JSON.stringify({ fingerprint: String(active.fingerprint).slice(0, 25), workerRunMs: Math.round(performance.now() - active.startedAtMs) }));

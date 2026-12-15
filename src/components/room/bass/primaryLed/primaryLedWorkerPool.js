@@ -62,7 +62,7 @@ export function createPrimaryLedWorkerPool({ size = defaultPoolSize(globalThis.n
   function dispatch(worker, job) {
     worker.__busy = true;
     pending.set(job.jobId, { worker, resolve: job.resolve });
-    globalThis.__cb12?.("layout"); worker.postMessage({ jobId: job.jobId, layout: job.layout, run: job.run, recipes: job.recipes, includeCurves: job.includeCurves });
+    worker.postMessage({ jobId: job.jobId, layout: job.layout, run: job.run, recipes: job.recipes, includeCurves: job.includeCurves });
   }
 
   function drain() {
