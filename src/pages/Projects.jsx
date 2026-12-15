@@ -1303,11 +1303,11 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      {sharedListUnavailable && (
+      {sharedListUnavailable && !loading && !loadError && sourceFilter !== "my" && (
         <SharedListUnavailableNotice
           stale={sharedListState.stale}
           onRetry={retrySharedList}
-          retrying={sharedRetrying}
+          retrying={sharedRetrying || sharedListState.checking}
           style={{ marginTop: 16 }}
         />
       )}
@@ -1326,7 +1326,7 @@ export default function ProjectsPage() {
             fontSize: 16,
           }}
         >
-          Loading projects...
+          Loading
         </div>
       ) : loadError ? (
         <div
@@ -1360,7 +1360,7 @@ export default function ProjectsPage() {
             </button>
           </div>
         </div>
-      ) : list.length === 0 ? (
+      ) : list.length === 0 && sharedListUnavailable && sourceFilter !== "my" ? null : list.length === 0 ? (
         <div
           style={{
             marginTop: 16,
@@ -1374,9 +1374,7 @@ export default function ProjectsPage() {
           }}
         >
           {sourceFilter === "shared"
-            ? (sharedListUnavailable
-              ? "Shared projects are temporarily unavailable. Retry."
-              : sharedListState.status === "denied"
+            ? (sharedListState.status === "denied"
                 ? "Shared projects are unavailable for this account."
                 : "No projects have been shared with you.")
             : sourceFilter === "my" && pilotParticipant

@@ -136,7 +136,9 @@ test("TEST 9 — gate, panel and resolver share the core authority", () => {
   const resolver = read("src/components/state/ProjectOpeningResolver.jsx");
   assert.match(gate, /useProjectOpening\(/);
   assert.match(gate, /ProjectOpeningResolver/);
-  assert.match(panel, /lines/);
+  assert.match(panel, /"Loading"/);
+  assert.doesNotMatch(panel, /OpeningLine|Restoring the saved project|Loading Project/);
+  assert.match(gate, /retryAvailable=\{opening.retryAvailable\}/);
   assert.match(resolver, /resolveProjectOpeningCheckpoints/);
   assert.equal(gate.includes("entrySurface="), false);
   assert.equal(resolver.includes("BassAuthorityRestore"), false);

@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { getSharedListState, loadSharedSummaries, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 
 import { waitForDepartingEditingRelease } from "@/components/roomdesigner/useEditingControl";
@@ -8,14 +8,17 @@ import { waitForDepartingEditingRelease } from "@/components/roomdesigner/useEdi
 export default function useSharedListState(enabled) {
   const state = useSyncExternalStore(subscribeSharedProjects, getSharedListState, getSharedListState);
   const { epoch } = state;
+  const [checkedEpoch, setCheckedEpoch] = useState(null);
   // Revalidate on entry and whenever the authenticated scope is reset.
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled) { setCheckedEpoch(null); return undefined; }
     let active = true;
     void waitForDepartingEditingRelease().then(() => {
       if (active && getSharedListState().epoch === epoch) return loadSharedSummaries();
+    }).finally(() => {
+      if (active && getSharedListState().epoch === epoch) setCheckedEpoch(epoch);
     });
     return () => { active = false; };
   }, [enabled, epoch]);
-  return state;
+  return { ...state, checking: enabled && checkedEpoch !== epoch };
 }

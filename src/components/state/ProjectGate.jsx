@@ -28,7 +28,6 @@ import ProjectOpeningResolver from "@/components/state/ProjectOpeningResolver";
 import ProjectOpeningWarnings from "@/components/state/ProjectOpeningWarnings";
 import {
   dismissProjectOpeningWarnings,
-  PROJECT_OPENING_STILL_RESTORING_TITLE,
   retryProjectOpening,
   useProjectOpening,
 } from "@/components/state/projectOpeningAuthority";
@@ -71,9 +70,6 @@ function Shell({ title, message, children }) {
 
 export default function ProjectGate({ children, requiresDesign = true }) {
   const hydration = useCanonicalProject();
-  const projectName = hydration.identity?.name || null;
-  const projectClientName = hydration.identity?.clientName || null;
-  const projectReference = hydration.identity?.projectReference || null;
   // The opening panel is held by the restore checklist: it stays until EVERY row
   // has reached a terminal state — ready, loaded, complete, current, out of date,
   // not generated yet, not calculated yet, not applicable, or failed. "The record
@@ -251,14 +247,7 @@ export default function ProjectGate({ children, requiresDesign = true }) {
       <ProjectDesignHydrator projectId={hydration.projectId} />
       <ProjectOpeningResolver projectId={hydration.projectId} />
       <ProjectLoadingShell
-        projectName={projectName}
-        projectClientName={projectClientName}
-        projectReference={projectReference}
-        lines={opening.lines}
-        heldByLabels={opening.holdLabels}
         phase={opening.phase}
-        stillRestoringTitle={PROJECT_OPENING_STILL_RESTORING_TITLE}
-        stillRestoringLabels={opening.holdLabels}
         retryAvailable={opening.retryAvailable}
         onRetry={() => retryProjectOpening()}
       />
