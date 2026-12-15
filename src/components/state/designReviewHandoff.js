@@ -466,7 +466,14 @@ export function publishDesignReviewHandoff(snapshot) {
     const stampFragment = `,"publishedAt":`;
     if (!isStoredContentUnchanged(key, { startsWith: contentJson + stampFragment, endsWith: '}' })) {
       const isNewEntry = window.localStorage.getItem(key) === null;
-      window.localStorage.setItem(key, `${contentJson}${stampFragment}${published.publishedAt}}`);
+      const value = `${contentJson}${stampFragment}${published.publishedAt}}`;
+      // This is a rebuildable transport copy. Do not evict any existing
+      // copy for a single oversize snapshot that cannot fit our budget.
+      const budget = 3 * 1024 * 1024;
+      if (key.length + value.length <= budget) {
+        pruneHandoffCache(key, { incomingChars: key.length + value.length, budget });
+        window.localStorage.setItem(key, value);
+      } else window.localStorage.setItem(key, value);
       if (isNewEntry) pruneHandoffCache(key);
     }
   } catch {

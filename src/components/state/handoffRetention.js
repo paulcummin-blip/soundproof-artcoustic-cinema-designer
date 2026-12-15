@@ -38,7 +38,7 @@ function versionIdOfKey(key) {
  * Retire the oldest handoff entries beyond the retained count.
  * Returns the keys removed. Never throws.
  */
-export function pruneHandoffCache(protectedKey, { storage, limit = HANDOFF_RETAINED_ENTRIES } = {}) {
+export function pruneHandoffCache(protectedKey, { storage, limit = HANDOFF_RETAINED_ENTRIES, incomingChars = 0, budget = Infinity } = {}) {
   const removed = [];
   try {
     const store = storage || window.localStorage;
@@ -47,7 +47,13 @@ export function pruneHandoffCache(protectedKey, { storage, limit = HANDOFF_RETAI
       const key = store.key(i);
       if (key && key.startsWith(HANDOFF_STORAGE_PREFIX)) entries.push(key);
     }
-    if (entries.length <= limit) return removed;
+    // Reserve space before a large setItem, including replacement of an
+    // existing version. Recovery records and the active handoff are excluded.
+    let chars = incomingChars;
+    if(Number.isFinite(budget)) for(const key of entries) {
+      if(key!==protectedKey || !incomingChars)chars+=key.length+(store.getItem(key)?.length||0);
+    }
+    if (entries.length <= limit && chars <= budget) return removed;
 
     const candidates = entries
       .filter((key) => key !== protectedKey)
@@ -61,7 +67,8 @@ export function pruneHandoffCache(protectedKey, { storage, limit = HANDOFF_RETAI
 
     let excess = entries.length - limit;
     for (const { key } of candidates) {
-      if (excess <= 0) break;
+      if (excess <= 0 && chars <= budget) break;
+      chars-=key.length+(store.getItem(key)?.length||0);
       store.removeItem(key);
       removed.push(key);
       excess -= 1;

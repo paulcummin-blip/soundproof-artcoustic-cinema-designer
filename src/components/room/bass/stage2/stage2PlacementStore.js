@@ -1425,6 +1425,10 @@ export class Stage2PlacementController {
         return current.status === 'complete' && current.fingerprint === fingerprint &&
           current.placementFingerprint === placement;
       };
+      // The full study is available to the UI immediately. Let a rapid
+      // product/layout comparison replace it before uploading optional data.
+      await new Promise(resolve=>setTimeout(resolve,8000));
+      if (!stillSelected()) return;
       const { syncStage2PlacementCache } = await import("./stage2PlacementPersistence.js");
       // Extract raw transfers from the in-memory cache for this placement
       // fingerprint so they persist across cold reopen + P14 switches.
