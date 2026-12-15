@@ -83,8 +83,9 @@ export const BASS_AUTHORITY_COPY = Object.freeze({
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.READ_UNAVAILABLE]: {
-    label: "Bass evidence unavailable",
-    message: "Saved bass evidence could not be verified. Reopen the project to try again.",
+    label: "We couldn’t confirm these bass results.",
+    message: null,
+    quietVerification: true,
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.UPDATE_REQUIRED]: {
@@ -333,7 +334,7 @@ export function resolveBassAuthorityState({
     if (scopedWriteOutcome === OUTCOME.ADMISSION_DENIED || scopedWriteOutcome === OUTCOME.OUTCOME_UNVERIFIED) {
       const blocked = scopedWriteOutcome === OUTCOME.ADMISSION_DENIED;
       return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
-        label: blocked ? "Bass save blocked" : "Bass save outcome unverified",
+        quietVerification: false, label: blocked ? "Bass save blocked" : "Bass save outcome unverified",
         message: blocked ? "Verify editing control before retrying the bass save."
           : "The save outcome could not be verified. Retry to check storage before writing.",
         actionLabel: blocked ? "Retry save" : "Verify save", retryPersistence: true, attention: true };
@@ -343,10 +344,14 @@ export function resolveBassAuthorityState({
     }
     if (attemptStatus === ATTEMPT.FAILED) {
       if (matchingAttempt.failureKind === OUTCOME.VERIFICATION_UNAVAILABLE) {
+        if (matchingAttempt.verificationStage === 'bass_mismatch' || matchingAttempt.verificationStage === 'bass_incomplete') {
+          return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+            label: matchingAttempt.verificationStage === 'bass_mismatch'
+              ? "Saved bass results differ from this assessment." : "The saved bass results are incomplete.",
+            actionLabel: "Update results", retryAssessment: true, attention: true };
+        }
         return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
-          label: "Engineering verification unavailable",
-          message: "The saved engineering evidence could not be verified.",
-          actionLabel: "Retry verification", retryPublicationOnly: true, attention: true };
+          actionLabel: "Try again", retryPublicationOnly: true, attention: true };
       }
       const blocked = matchingAttempt.failureKind === OUTCOME.ADMISSION_DENIED;
       const confirmed = matchingAttempt.failureKind === OUTCOME.FAILED && matchingAttempt.publicationRequestSent;
@@ -373,10 +378,13 @@ export function resolveBassAuthorityState({
         ? { ...withCopy(BASS_AUTHORITY_STATE.UPDATE_REQUIRED), message: bassNote }
         : withCopy(BASS_AUTHORITY_STATE.BASS_CALCULATED);
     }
+    if (attemptStatus === ATTEMPT.QUEUED && durable?.readState === "failed") {
+      return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+        label: "Checking bass results…", attention: false };
+    }
     if (durable?.readState === "failed" || durableWrite?.readStatus === "unavailable") {
       return { ...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
-        label: "Engineering verification unavailable",
-        actionLabel: "Retry verification", retryPublicationOnly: true, attention: true };
+        actionLabel: "Try again", retryPublicationOnly: true, attention: true };
     }
     // CANCELLED, or no matching attempt yet: the publication has not
     // acknowledged the saved result. When the engineering preflight reports

@@ -340,7 +340,11 @@ export function useEngineeringPublicationEffect({
           });
           return;
         }
-        if (saved.readState !== 'success') throw new Error('Existing engineering publication could not be verified.');
+        if (saved.readState !== 'success') {
+          throw Object.assign(new Error('Existing engineering publication could not be verified.'), {
+            verificationStage: 'engineering_read', httpStatus: saved.httpStatus,
+          });
+        }
         // A verified prior durable publication is never replaced by a passive
         // reopen, editing acquisition, read retry or derived-state drift. The
         // decision reads only durable evidence: the identities stamped in the
@@ -428,7 +432,10 @@ export function useEngineeringPublicationEffect({
             }
             if (record?.current_fingerprint !== bassFingerprint
               || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
-              throw new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.');
+              const mismatch = !!record?.current_fingerprint && record.current_fingerprint !== bassFingerprint;
+              throw Object.assign(new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.'), {
+                verificationStage: !record ? 'bass_read' : mismatch ? 'bass_mismatch' : 'bass_incomplete',
+              });
             }
             bassVerified = true;
           }
@@ -623,7 +630,8 @@ export function useEngineeringPublicationEffect({
           publicationRequestSent,
           message: err?.response?.data?.message || err?.message || 'Engineering publication could not be verified.',
           missing: err?.response?.data?.acknowledgement?.missing || [],
-          httpStatus: err?.response?.status || null,
+          httpStatus: err?.response?.status || err?.httpStatus || null,
+          verificationStage: err?.verificationStage || null,
           assessmentComplete: preflight.assessmentComplete,
           gates: preflight.gates,
         });
@@ -680,7 +688,8 @@ export function useEngineeringPublicationEffect({
     // A user-initiated request (click, Retry save, legacy refresh) is the only
     // in-session reason to publish over a verified publication. It is a request
     // flag, never an authority: durable evidence decides everything else.
-    if (request?.passive !== true) explicitRequestRef.current = true;
+    if (request?.verifyOnly === true) explicitRequestRef.current = false;
+    else if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
   }, [projectId, versionId, engineeringFingerprint, preflightKey]);

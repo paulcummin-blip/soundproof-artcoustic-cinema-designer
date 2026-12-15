@@ -78,6 +78,7 @@ export function recordPublicationAttempt(projectId, versionId, attempt) {
     message: attempt?.message || null,
     gates: Array.isArray(attempt?.gates) ? attempt.gates : [],
     httpStatus: attempt?.httpStatus || null,
+    verificationStage: attempt?.verificationStage || null,
     recovery: attempt?.recovery || null,
     assessmentComplete: attempt?.assessmentComplete === true,
     publicationOnly: attempt?.publicationOnly === true,

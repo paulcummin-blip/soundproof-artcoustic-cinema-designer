@@ -42,6 +42,21 @@ export default function BassAuthorityStateBar({
   const showAction = !!state.actionLabel && typeof onPrimaryAction === "function";
   const showSecondary = !!state.secondaryActionLabel && typeof onSecondaryAction === "function";
 
+  if (state.quietVerification) {
+    return (
+      <div role="status" data-bass-authority-state={state.code}
+        className="col-span-2 sm:col-span-4 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-2 text-sm text-[#555650]">
+        <span>{state.label}</span>
+        {showAction && (
+          <button type="button" disabled={primaryDisabled}
+            onClick={() => state.retryAssessment ? onPrimaryAction() : onPrimaryAction({ passive: true, verifyOnly: true })}
+            className="py-1 font-semibold text-[#213428] underline underline-offset-4 disabled:opacity-50">
+            {state.actionLabel}
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <div
       data-bass-authority-state={state.code}
