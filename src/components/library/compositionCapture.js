@@ -399,6 +399,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
   // Installed for the duration of this capture only, and always restored.
   let gradientGuard = null;
   let assembly = null;
+  let hostProbe;
   const cleanup = () => {
     gradientGuard?.restore();
     gradientGuard = null;
@@ -519,6 +520,9 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       const probe = scope.createElement('style');
       probe.textContent = 'body > div[style*="visibility: hidden"] > img[width="1"][height="1"] {display:inline !important;max-width:none !important}';
       scope.head.appendChild(probe);
+      // Independent html2canvas retries measure in the host document.
+      hostProbe = probe.cloneNode(true);
+      document.head.appendChild(hostProbe);
       if (pages.length >= 3) {
         try {
           const { prepareReportPages } = await import('./preparedReportRaster.js');
@@ -668,6 +672,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       },
     };
   } finally {
+    hostProbe?.remove();
     assembly?.cancel();
     signal.removeEventListener('abort', cleanup);
     if (gradientGuard) {

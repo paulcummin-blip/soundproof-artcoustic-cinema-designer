@@ -169,6 +169,15 @@ export default function DocumentWorkflowPanel({
   // explanations reach the Design Intent writer. The dialog is rendered at the
   // end of this panel.
   const contextReview = useDesignContextReview({ projectId, versionId });
+  // Only warm the static renderer when the reporting area is available.
+  // No project data, report generation or storage runs ahead of confirmation.
+  React.useEffect(() => {
+    if (disabled || !creation.canCreate || !window.requestIdleCallback || navigator.connection?.saveData) return;
+    const handle = window.requestIdleCallback(() => {
+      import('../library/preparedReportRaster.js').catch(() => {});
+    });
+    return () => window.cancelIdleCallback(handle);
+  }, [disabled, creation.canCreate]);
 
   const navigateToReportRenderer = (options = {}) => {
     if (disabled || !projectId || !versionId) return;
