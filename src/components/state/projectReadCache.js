@@ -139,11 +139,24 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
     publishCounters();
-    const rows = await engineeringEntity("ProjectAnalysisCache", project, version).filter(
+    const read = () => engineeringEntity("ProjectAnalysisCache", project, version).filter(
       { project_id: project, version_id: version },
       "-updated_date", 1,
       ...(narrow ? [0, ["id", "project_id", "version_id", "updated_date", "current_fingerprint", "completed_by_fingerprint"]] : []),
     );
+    let rows;
+    try { rows=await read(); }
+    catch(error){
+      const status=Number(error?.response?.data?.upstream_status ?? error?.response?.status ?? error?.status);
+      const network=!status && (['ERR_NETWORK','ETIMEDOUT','ECONNABORTED'].includes(error?.code)
+        || /^(network error|failed to fetch|load failed)$/i.test(error?.message||''));
+      if(options?.force || (!network && ![408,500,502,503,504].includes(status)))throw error;
+      const active=shared?sharedAnalysisReads:analysisReads;
+      const before=active.get(key);
+      await new Promise(resolve=>setTimeout(resolve,650));
+      if(!before || active.get(key)!==before || getSharedReadContext()!==context || shared!==isSharedProject(project))throw error;
+      rows=await read();
+    }
     // Decode once in the scoped, single-flight read, before any consumer can
     // see the bank. Keep completed authority and publications independent.
     const row = Array.isArray(rows) ? rows[0] : null;

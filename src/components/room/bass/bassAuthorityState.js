@@ -273,6 +273,10 @@ export function resolveBassAuthorityState({
   // authority, or an active placement preview. Whatever is on screen is then a
   // PREVIEW of the response, never the current authority, so this is decided
   // before any completed-result claim.
+  const retryStoredRead = () => ({...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),
+    actionLabel:'Try again',retryStoredRead:true,attention:true});
+  if(durableWrite?.readStatus==='unavailable' && !durableWrite?.writePending && !durableWrite?.writeFailedFingerprint)
+    return retryStoredRead();
   const designMovedOn = status === BASS_AUTHORITY_STATUS.UPDATING
     || status === BASS_AUTHORITY_STATUS.STALE
     || lifecycleState === "stale_needs_recalculation"
@@ -325,7 +329,13 @@ export function resolveBassAuthorityState({
       && saved?.provenance?.bass_fingerprint === currentFingerprint
       && durable?.acknowledgement?.durably_published === true;
     const attemptStatus = matchingAttempt?.status || null;
-    if (attemptStatus === ATTEMPT.ACKNOWLEDGED || durableMatches) return withCopy(BASS_AUTHORITY_STATE.CURRENT);
+    // An older in-memory acknowledgement cannot overrule a later negative read.
+    if (durable?.status==='stale' && ![ATTEMPT.QUEUED,ATTEMPT.PUBLISHING,ATTEMPT.FAILED].includes(attemptStatus)) {
+      return {...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),label:'Bass results need updating.',
+        actionLabel:'Update results',retryAssessment:true,attention:true};
+    }
+    if (durable?.readState!=='failed' && durableWrite?.readStatus!=='unavailable' &&
+        (attemptStatus === ATTEMPT.ACKNOWLEDGED || durableMatches)) return withCopy(BASS_AUTHORITY_STATE.CURRENT);
     if (attemptStatus === ATTEMPT.PUBLISHING) {
       return withCopy(BASS_AUTHORITY_STATE.PUBLISHING);
     }
@@ -340,7 +350,7 @@ export function resolveBassAuthorityState({
         actionLabel: blocked ? "Retry save" : "Verify save", retryPersistence: true, attention: true };
     }
     if (scopedWriteOutcome === OUTCOME.VERIFICATION_UNAVAILABLE) {
-      return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
+      return retryStoredRead();
     }
     if (attemptStatus === ATTEMPT.FAILED) {
       if (matchingAttempt.failureKind === OUTCOME.VERIFICATION_UNAVAILABLE) {
@@ -396,7 +406,7 @@ export function resolveBassAuthorityState({
     return withCopy(BASS_AUTHORITY_STATE.CALCULATED_NOT_PUBLISHED);
   }
 
-  if (durableWrite?.readStatus === "unavailable") return withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE);
+  if (durableWrite?.readStatus === "unavailable") return retryStoredRead();
   // A previous result is retained while the design has moved on: the values on
   // screen are a preview, not the current authority.
   return withCopy(BASS_AUTHORITY_STATE.NEEDS_CALCULATION);

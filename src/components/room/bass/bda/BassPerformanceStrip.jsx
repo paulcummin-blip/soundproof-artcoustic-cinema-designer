@@ -1,3 +1,4 @@
+import {retryCompletedBassAuthority} from '../completedBassResultStore';
 import { readEngineeringPublishTrigger } from "@/components/engineering/engineeringPublishTrigger";
 // BassPerformanceStrip — THE authoritative P14/P18/P19/P20 result band.
 //
@@ -81,7 +82,9 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   // The band keeps only the action that is NOT a calculation: retrying a save
   // that did not land. Calculate / Recalculate lives in the permanent button
   // below, so the two are never shown as duplicate controls.
-  const stateAction = readOnly ? null : authorityState.retryAssessment
+  const stateAction = authorityState.retryStoredRead && shared?.scopeId && shared?.versionId
+    ? () => retryCompletedBassAuthority(shared.scopeId,shared.versionId)
+    : readOnly ? null : authorityState.retryAssessment
     ? (canCalculate && calculate ? () => calculate() : null)
     : authorityState.retryPublicationOnly
     ? readEngineeringPublishTrigger(shared?.scopeId, shared?.versionId)
@@ -103,7 +106,8 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
     stateCode: authorityState.code, stalled, canCalculate, calculating, readOnly, engineeringMode, stalledForMs,
   });
   const displayState = actions.showRetry && !authorityState.quietVerification
-    ? { ...authorityState, label: "Bass assessment incomplete", message: "ADI could not complete the bass assessment for the current design.", attention: true }
+    ? { ...authorityState, label: "Bass results need updating.", message:null, quietVerification:true,
+        retryAssessment:true, actionLabel:'Update results', attention:true }
     : assessmentState;
 
   const active = shared.calculationInProgress || shared.bassLifecycleState === "stale_needs_recalculation";
@@ -209,7 +213,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
 
       <BassAuthorityStateBar
         state={displayState}
-        onPrimaryAction={stateAction}
+        onPrimaryAction={displayState.retryAssessment && actions.showRetry && calculate ? () => calculate() : stateAction}
         primaryDisabled={calculating}
         retry={actions.showRetry && calculate ? { label: RETRY_ASSESSMENT_LABEL, onClick: calculate } : null}
       />
