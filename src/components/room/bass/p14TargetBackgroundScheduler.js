@@ -20,7 +20,7 @@ import {
 } from "./bassOptimiserWorkerProtocol";
 import { computeCalibrationFingerprint } from "./bassAnalysisFingerprints";
 import { buildBassResultCacheKey } from "./bassResultAuthority";
-import { buildCompactContractFromWorkerResult } from "./p14TargetContractBuilder";
+import { acceptsPreparedTarget } from "./prepareTargetContract";
 import { getTargetCacheEntry, getTargetCacheProgress, setTargetCacheEntry, setLimitedTargetCacheEntry, flushTargetCachePersistence } from "./p14TargetCache";
 import { isValidLimitedP14Contract } from "./p14LimitedTargetAuthority";
 import { resolveBackgroundTargetAdvance, captureTargetFailureDiagnostics, formatDiagnosticLine, createSweepDiagnostics, MAX_BACKGROUND_TARGET_RETRIES, classifyBackgroundPoolFailure, captureGenerationFailureDiagnostics, formatGenerationFailureLine } from "./p14TargetBackgroundDiagnostics";
@@ -34,7 +34,7 @@ import { subscribe as subscribeUserInteraction, isUserInteracting, getIdleResume
 import { beginP14AnalysisJob, pauseP14AnalysisJob, publishP14AnalysisProgress } from "./p14AnalysisProgressStore";
 
 const createWorker = () => new Worker(
-  new URL("../../utils/bassOptimiser.worker.js", import.meta.url),
+  new URL("./p14Target.worker.js", import.meta.url),
   { type: "module", name: bassOptimiserVersionSignature() },
 );
 
@@ -346,6 +346,11 @@ export class P14TargetBackgroundScheduler {
         payload,
         collectDiagnostics: false,
         origin: "p14-background",
+        preparation: {
+          target, base: targetBaseDesignFingerprint, calibrationFingerprint,
+          sources, usableLfHz, rspRawCurve, perSeatRawCurves, fingerprints,
+          primarySeatIds: this.designContext.primarySeatIds,
+        },
       });
       // FIX 9: Arm the worker watchdog. If the worker never sends a terminal
       // message within BACKGROUND_WORKER_WATCHDOG_MS, terminate it and treat
@@ -437,7 +442,12 @@ export class P14TargetBackgroundScheduler {
       return;
     }
 
+    if (!acceptsPreparedTarget(message.prepared, target, targetBaseDesignFingerprint, calibrationFingerprint, fingerprint)) {
+      this.handleTargetFailure(target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint, null, "prepared-identity");
+      return;
+    }
     const workerResult = {
+      prepared: message.prepared,
       pool,
       identity: message.identity,
       calibrationFingerprint,
@@ -449,10 +459,7 @@ export class P14TargetBackgroundScheduler {
       metricSchemaVersion: message.metricSchemaVersion,
     };
 
-    // Idle-only background: if the user is interacting, defer the heavy
-    // synchronous contract-construction path. Hold the completed worker
-    // result and process it once the app is genuinely idle. This avoids a
-    // worker-completion spike landing in the middle of an interaction.
+    // Retain the idle gate for cache insertion and notifying subscribers.
     if (isUserInteracting()) {
       this.terminateWorker();
       this.running = false;
@@ -525,7 +532,7 @@ export class P14TargetBackgroundScheduler {
 
   _processCompletedWorkerResultInner(workerResult, target, fingerprint, calibrationFingerprint, targetBaseDesignFingerprint) {
     const isDev = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.DEV) === true;
-    const timings = {};
+    const timings = { ...workerResult.prepared.timings };
     const time = (key, fn) => {
       const s = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
       const r = fn();
@@ -533,17 +540,7 @@ export class P14TargetBackgroundScheduler {
       return r;
     };
 
-    const compactContract = time("contract", () => buildCompactContractFromWorkerResult({
-      workerResult,
-      sources: this.designContext.sources,
-      usableLfHz: this.designContext.usableLfHz,
-      rspRawCurve: this.designContext.rspRawCurve,
-      perSeatRawCurves: this.designContext.perSeatRawCurves,
-      primarySeatIds: this.designContext.primarySeatIds,
-      fingerprints: this.designContext.fingerprints,
-      target,
-      timings,
-    }));
+    const compactContract = workerResult.prepared.contract;
 
     // Detect a LIMITED P14 contract: the calculation succeeded but the
     // requested P14 dBC is physically unattainable. This is a terminal
