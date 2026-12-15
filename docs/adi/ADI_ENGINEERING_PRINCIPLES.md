@@ -37,6 +37,14 @@ These come from the permanent Sound Proof development instructions and are not r
 | EP-16 | **A material difference is evidence, not a veto.** Practical placement judgement reads the raw response of every occupied seat. A practical concern holds a measured improvement back only when it is defensibly more significant than every benefit it competes with, judged on seat priority (Primary, then the seating as a whole, then Secondary), region (foundation before upper bass), magnitude and bandwidth. Where benefits and concerns conflict without a defensible preference, the existing recommendation stands and the concern is stated. Meaningful practical findings also reach the ADI advice for arrangements in a lower suitability state, as observation only. No score, weighting or new threshold is used, and no qualification result, tier or RP22 grade changes. | ADI-L019 |
 | EP-18 | **Acoustic symmetry is a physical invariant.** Validate raw and optimised mirror pairs at every frequency. Protect each occupied seat, retain true differences and give equivalent seats the same advice. | ADI-L021 |
 | EP-19 | **Achievable post-EQ prediction.** Preserve one physical correction across all seats and respect source headroom and protected cancellations. The accepted five-design comparison supports the existing prediction. See Commercial Register v11, EQ-01 and EQ-01A, 15 December 2026. Measured correlation and combined crossover checks belong to V2-03. | ADI-L022 |
+| EP-20 | **Saved design and engineering authority.** See the reopening rules below. | ADI-L023 |
+
+### EP-20 · Reopening and recovery
+
+- Previously verified engineering must remain protected during temporary retrieval failures.
+- A successfully saved design and its engineering assessment must remain correctly associated through editing, collaboration, account switching and reopening.
+- Sound Proof must automatically resolve recoverable interruptions wherever safe, leaving the designer to concentrate on the cinema design.
+- Technical diagnostic detail belongs in administrative tools. Dealer-facing communication should be concise, reassuring, accurate and actionable.
 
 ### EP-18 · Permanent symmetry checks
 

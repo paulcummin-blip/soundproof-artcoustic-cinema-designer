@@ -4,6 +4,21 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-016 · Reopening and recovery
+
+**15 December 2026 · HEALTH-17 · EP-20 · ADI-L023**
+
+These are the governing principles. Commercial acceptance of the implementation remains open.
+
+- Previously verified engineering must remain protected during temporary retrieval failures.
+- A successfully saved design and its engineering assessment must remain correctly associated through editing, collaboration, account switching and reopening.
+- Sound Proof must automatically resolve recoverable interruptions wherever safe, leaving the designer to concentrate on the cinema design.
+- Technical diagnostic detail belongs in administrative tools. Dealer-facing communication should be concise, reassuring, accurate and actionable.
+
+The Collaboration Test retained a publication for different seat positions and priorities. Compare both before showing Current. A failed lookup establishes neither absence nor a design change. Historical documents retain their original source. No change to RP22, optimisation or calibration.
+
+Regression coverage includes `test/health17-shared-review.test.mjs` and `test/bass-reopen-verification.test.mjs`.
+
 ## M-015 · Acoustic symmetry and signal integrity
 
 - **Accepted principle** 2026-12-13 · EP-18 · ADI-L021.
