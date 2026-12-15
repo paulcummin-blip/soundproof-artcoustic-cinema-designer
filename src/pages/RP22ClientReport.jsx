@@ -871,6 +871,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
       : readinessBase;
 
   const reportReady = readiness.state === REPORT_STATE.READY;
+  // Keep export blocked during restoration. Only present a failed check once the read settles.
+  const restoringReportBass = !!(projectId && authority.versionId && authority.publication) &&
+    completedBassAuthority?.hydrationSettled === false;
 
   // ── Unified report loading overlay ──────────────────────────────────────
   // One continuous loading experience replaces the detailed preparation
@@ -1239,7 +1242,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
             color: "#4A230F",
             fontFamily: "Didact Gothic, Century Gothic, sans-serif",
           }}>
-            PDF not ready: {exportIntegrity.issues[0]}
+            {restoringReportBass && authority.geometryVerified
+              ? "Checking saved engineering…"
+              : <>PDF not ready: {exportIntegrity.issues[0]}</>}
           </div>
         )}
       </div>

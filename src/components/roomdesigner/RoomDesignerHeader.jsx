@@ -144,7 +144,7 @@ export default function RoomDesignerHeader({
             projectReference={identity?.projectReference || null}
             versionName={projectCadVersionName}
             engineeringFingerprint={workflowStatus?.engineeringFingerprint || null}
-            workflowStatus={workflowStatus}
+            workflowStatus={!isLoaded && !hasError ? { ...workflowStatus, loading: true } : workflowStatus}
             onRetryVerification={workflowStatus?.retry || null}
             disabled={!isLoaded}
             onOpenReport={handleProjectReportClick}

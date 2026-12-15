@@ -92,8 +92,11 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   const [exports, setExports] = useState([]);
   const [engineeringFingerprint, setEngineeringFingerprint] = useState(null);
   const [analysisCache, setAnalysisCache] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // Never expose the last project's counts during the render before the new effect.
+  const [settledRead, setSettledRead] = useState(null);
   const [tick, setTick] = useState(0);
+  const loading = !!projectId && (settledRead?.projectId !== projectId ||
+    settledRead?.versionId !== versionId || settledRead?.tick !== tick);
   const [verificationError, setVerificationError] = useState(null);
   const readInFlight = useRef(false);
 
@@ -107,12 +110,12 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
       setExports([]);
       setEngineeringFingerprint(null);
       setAnalysisCache(null);
-      setLoading(false);
+      setSettledRead(null);
       return;
     }
     let cancelled = false;
     readInFlight.current = true;
-    setLoading(true);
+    setSettledRead(null);
     setVerificationError(null);
     (async () => {
       try {
@@ -176,7 +179,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
       } finally {
         if (!cancelled) {
           readInFlight.current = false;
-          setLoading(false);
+          setSettledRead({ projectId, versionId, tick });
         }
       }
     })();

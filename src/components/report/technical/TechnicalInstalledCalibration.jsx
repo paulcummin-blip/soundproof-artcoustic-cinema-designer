@@ -84,12 +84,12 @@ function resolveLocationLabel(instance, roomDims) {
 }
 
 /**
- * Format delay in ms with 1 decimal place.
+ * Show up to two decimal places for installer delays.
  */
 function formatDelay(delayMs) {
   const n = Number(delayMs);
   if (!Number.isFinite(n) || n === 0) return "0.0 ms";
-  return `${n.toFixed(1)} ms`;
+  return setting(n, " ms");
 }
 
 /**
@@ -140,15 +140,18 @@ const numberOrNull = value => value == null || typeof value === "boolean" ||
   String(value).trim() === "" || !Number.isFinite(Number(value)) ? null : Number(value);
 const setting = (value, unit, signed = false) => {
   const n = numberOrNull(value);
-  return n === null ? "—" : (signed && n > 0 ? "+" : "") + n + unit;
+  if (n === null) return "—";
+  const digits = unit === " ms" ? 2 : unit === " dB" ? 1 : 0;
+  const display = Number(n.toFixed(digits));
+  return (signed && display > 0 ? "+" : "") + display + unit;
 };
 function savedCrossover(crossover) {
   if (!crossover) return null;
-  const slope = n => numberOrNull(n) > 0 ? ", " + n + " dB/oct" : "";
+  const slope = n => numberOrNull(n) > 0 ? ", " + setting(n, " dB/oct") : "";
   const lowPass = crossover.linkFrequencies === true ? crossover.frequencyHz : crossover.subwooferFrequencyHz;
   return [
-    numberOrNull(crossover.frequencyHz) > 0 && "Speaker high-pass " + crossover.frequencyHz + " Hz" + slope(crossover.speakerHpSlopeDbPerOct),
-    numberOrNull(lowPass) > 0 && "Subwoofer low-pass " + lowPass + " Hz" + slope(crossover.subwooferLpSlopeDbPerOct)
+    numberOrNull(crossover.frequencyHz) > 0 && "Speaker high-pass " + setting(crossover.frequencyHz, " Hz") + slope(crossover.speakerHpSlopeDbPerOct),
+    numberOrNull(lowPass) > 0 && "Subwoofer low-pass " + setting(lowPass, " Hz") + slope(crossover.subwooferLpSlopeDbPerOct)
   ].filter(Boolean).join(". ");
 }
 function savedLocation(instance, dims) {
@@ -199,7 +202,7 @@ export default function TechnicalInstalledCalibration({ subwooferInstances, room
   if (rows.length === 0) return null;
 
   const hasAnyTuning = rows.some((r) =>
-    r.delay !== "0.0 ms" || r.gain !== "0 dB" || r.phase !== "0°" || r.polarity === "Inverted"
+    r.delay !== "0 ms" || r.gain !== "0 dB" || r.phase !== "0°" || r.polarity === "Inverted"
   );
   const crossoverLine = designOnly ? savedCrossover(crossover) : formatCrossoverLine(crossover);
 
