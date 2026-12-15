@@ -2114,13 +2114,13 @@ function RoomDesignerWithState() {
 
   const sameProject = projectIdState && String(projectIdState) === String(resolvedProjectId);
   if (!sameProject || editingControl.designerEntry === "checking") {
-    return <div role="status" className="p-4">Opening project…</div>;
+    return <div role="status" className="p-4">Loading</div>;
   }
   if (editingControl.designerEntry !== "ordinary" &&
       !(editingControl.designerEntry === "controlled" && editingControl.projectId === String(projectIdState) &&
         editingControl.status === "editing")) {
     if (editingControl.status === "in_use" && editingControl.projectId === String(projectIdState)) return <EditingControlBanner />;
-    if (["acquiring", "syncing"].includes(editingControl.status)) return <div role="status" className="p-4">Opening project…</div>;
+    if (["acquiring", "syncing"].includes(editingControl.status)) return <div role="status" className="p-4">Loading</div>;
     const message = editingControl.status === "verifying"
       ? "Rechecking access to this project…"
       : "This project could not be opened. Return to Projects to check its availability.";

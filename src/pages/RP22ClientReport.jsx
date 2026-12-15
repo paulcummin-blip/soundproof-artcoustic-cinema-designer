@@ -101,6 +101,8 @@ import { buildSpeakerDesignRows } from "@/components/report/speakerDesign/speake
 import { reportDateLabel } from "@/components/report/reportFirstPageMeta";
 import { validateReportExportIntegrity, reportIntegrityMessage } from "@/components/report/reportExportIntegrity";
 
+import { useAuth } from '@/lib/AuthContext';
+import { invalidateProjectRead } from '@/components/state/projectReadCache';
 import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
 import { fetchSharedRecord, isSharedProject } from '@/components/state/sharedProjectStore';
 import StoredTechnicalReport from '@/components/report/client/StoredTechnicalReport';
@@ -113,20 +115,27 @@ export default function RP22ClientReport() {
   const projectId = params.get('projectId') || params.get('id') || null;
   const versionId = readRequestedVersionId(params);
   const willGenerate = !completed && (intent.autoStore || intent.updateReport || intent.regenerateIntent);
-  const sharedGeneration = consumed && willGenerate && isSharedProject(projectId);
-  const editing = useEditingControl(sharedGeneration ? projectId : null, {
-    reloadLatest: () => fetchSharedRecord(projectId, { refresh: true }),
+  // Both parties to a protected design need a fresh editing session on this
+  // route. Reuse the Designer's account-scoped decision. Reading an issued
+  // document never enters the editing flow.
+  const { user, isLoadingAuth } = useAuth();
+  const generating = consumed && willGenerate && !!projectId;
+  const editing = useEditingControl(generating ? projectId : null, {
+    designerUser: isLoadingAuth ? null : user ?? null,
+    reloadLatest: () => isSharedProject(projectId)
+      ? fetchSharedRecord(projectId, { refresh: true })
+      : invalidateProjectRead(projectId, versionId),
   });
-  const [openedGeneration, setOpenedGeneration] = React.useState(null);
-  const generationKey = projectId + ':' + versionId;
-  React.useEffect(() => {
-    if (sharedGeneration && editing.projectId === projectId && editing.status === 'editing') {
-      setOpenedGeneration(generationKey);
+  if (generating && editing.designerEntry !== 'ordinary') {
+    const accessReady = editing.designerEntry === 'controlled' &&
+      editing.projectId === projectId && editing.status === 'editing' &&
+      editing.session && Number.isInteger(editing.fence) && editing.expiresAt > Date.now();
+    if (!accessReady) {
+      const pending = editing.designerEntry === 'checking' ||
+        (editing.designerEntry === 'controlled' && ['acquiring','syncing','verifying'].includes(editing.status));
+      return <p role="status" className="p-5 text-sm text-[#555650]">{pending
+        ? 'Loading' : <>We couldn’t confirm editing access. <a href="/Projects" className="underline">Return to Projects</a></>}</p>;
     }
-  }, [sharedGeneration, editing.projectId, editing.status, projectId, generationKey]);
-  if (sharedGeneration && openedGeneration !== generationKey) {
-    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','checking','renewing'].includes(editing.status)
-      ? 'Checking editing access…' : 'Open the design and take editing control to continue.'}</p>;
   }
   if (!consumed) return <p role="status">Opening Technical Report…</p>;
   if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent)) {
