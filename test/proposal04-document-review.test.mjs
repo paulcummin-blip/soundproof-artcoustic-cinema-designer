@@ -87,7 +87,7 @@ test('separate revisions may share a filename only after verified registration r
  assert.match(source,/snapshot\?\.reviewedPdf && record\?\.id\)clearPendingExport\(pendingKey\)/);
 });
 test('actual proposal helpers join MIKRO Ci to its own layer and explain scored constraints',async()=>{
- const result=await build({stdin:{contents:"export {buildPackageRows} from './src/components/proposal/print/proposalPackAuthority.js';export {buildClientSummaryRows} from './src/components/proposal/keyPerformanceHighlightsAuthority.js';",resolveDir:process.cwd()},alias:{'@':resolve('src')},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,logLevel:'silent',jsx:'automatic'});
+ const result=await build({stdin:{contents:"export {buildPackageRows} from './src/components/proposal/print/proposalPackAuthority.js';export {buildClientSummaryRows} from './src/components/proposal/keyPerformanceHighlightsAuthority.js';",resolveDir:process.cwd()},plugins:[{name:'offline',setup(b){b.onLoad({filter:/base44Client[.]js$/},()=>({contents:'export const base44={};'}))}}],alias:{'@':resolve('src')},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,logLevel:'silent',jsx:'automatic'});
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(createRequire(import.meta.url),mod,mod.exports);const m=mod.exports;
  const system={configuration:{dolby_config:'7.2.4'},channel_layout:{subwoofer_count:2},product_roles:[{role:'overhead',model_label:'MIKRO Ci',model_key:'architect-mikro'}],products_selected_by_layer:{overheads:[{model:'MIKRO Ci',quantity:4}]}};
  assert.equal(m.buildPackageRows({system})[0].qty,4);
