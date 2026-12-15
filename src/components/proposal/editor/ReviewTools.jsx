@@ -6,7 +6,7 @@ export const action04='inline-flex items-center justify-center rounded-lg bg-[#2
 export const soft04='rounded-lg border border-[#dddcd6] px-3 py-2 text-sm bg-white hover:bg-[#f2f4ee] disabled:opacity-40';
 export const messageOf=e=>e?.response?.data?.error||e?.detail||e?.message||'Could not complete this change. Please try again.';
 
-export function EditPassage({item,layer,onSaved,onClose,disabled,onDirty}){
+export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,onDirty}){
  const [text,setText]=useState(item.before);
  const [suggest,setSuggest]=useState('');
  const [working,setWorking]=useState('');
@@ -21,7 +21,7 @@ export function EditPassage({item,layer,onSaved,onClose,disabled,onDirty}){
    if(current.current||disabled)return;
    current.current=true;setError('');setWorking(mode);setSaved(false);
    try{
-    const {data}=await base44.functions.invoke('appendProposalEdit',{generation_id:layer.generation.generation_id,revision:layer.document_revision,
+    const {data}=await base44.functions.invoke('appendProposalEdit',{...reviewAccess?.(),generation_id:layer.generation.generation_id,revision:layer.document_revision,
       passage:{section:item.section,index:item.index,before:item.before,text},suggest:mode==='save'?null:mode});
     if(mode!=='save'){
       if(!data.text||data.text===item.before)throw Error('ADI did not suggest a change. The original wording is safe.');

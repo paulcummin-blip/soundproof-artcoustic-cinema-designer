@@ -1,3 +1,4 @@
+import {useEditingControl} from '@/components/roomdesigner/useEditingControl';
 import ReviewStudio from '@/components/proposal/editor/ReviewStudio';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { readProjectRecord } from '@/components/state/projectReadCache';
@@ -107,6 +108,9 @@ export default function ProposalEditor() {
   // The approved options prose is printed once: on the Presented Options page
   // when that section is part of the document, otherwise as the lead of the
   // options image page itself.
+  const sharedReview=shared && proposal?.id===proposalId && proposal?.metadata?.brief_coverage_required!==undefined &&
+    !['accepted','issued','sent','archived'].includes(proposal?.status);
+  const reviewLease=useEditingControl(sharedReview?sharedProjectId:null);
   const currentDocumentLayer = documentLayer?.proposal_id === proposal?.id ? documentLayer : null;
   // ── Copy review — what still needs a human, from the document check ──
   // The server resolves it beside the copy layer (proposalReviewAuthority), so the
@@ -1004,9 +1008,12 @@ export default function ProposalEditor() {
   });
 
   const typeLabel = getProposalTypeLabel(proposal?.proposal_type);
-  if(!shared && !archived && !['accepted','issued','sent'].includes(proposal.status) && proposal.metadata?.brief_coverage_required!==undefined) {
+  const hasReviewLease=reviewLease.projectId===sharedProjectId && reviewLease.status==='editing';
+  if(sharedReview && !hasReviewLease && ['idle','acquiring'].includes(reviewLease.status))
+    return <p role="status" className="p-5 text-sm text-[#555650]">Checking editing access…</p>;
+  if((!shared || (sharedReview && hasReviewLease)) && !archived && !['accepted','issued','sent'].includes(proposal.status) && proposal.metadata?.brief_coverage_required!==undefined) {
     return <ProposalRenderBoundary onReturn={goToProposalCentre}>
-      <ReviewStudio key={proposal.id} proposal={proposal} context={projectContext} versions={proposalVersionNames}
+      <ReviewStudio shared={shared} key={proposal.id} proposal={proposal} context={projectContext} versions={proposalVersionNames}
         images={composedImages} records={artcousticRecords} comparison={comparisonTableForDisplay} comparisonBlock={comparisonBlockReason}
         identity={resolveExportIdentity} brief={projectBrief} library={goToProposalCentre} revise={goToRegeneration}/>
     </ProposalRenderBoundary>;

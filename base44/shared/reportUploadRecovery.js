@@ -65,7 +65,7 @@ export async function handleReportUpload({ service, caller, user, body, file = n
         const fingerprint = row.source_fingerprints?.engineeringFingerprint;
         await requireReportPublication(fresh, fingerprint);
         let revision = null;
-        if (PROPOSAL_ISSUED_TYPES.includes(type)) await requireIssuableProposal({ service, identity, row, fingerprint });
+        if (PROPOSAL_ISSUED_TYPES.includes(type)) await requireIssuableProposal({ service, identity, row, fingerprint, uploadedHash:receipt?.sha256 });
         if (type === 'project') {
           const snapshots = rows(await service.entities.ReportSnapshot.filter({ ...identity, id: row.source_record_id, report_type: 'project' }, '-created_date', 2));
           if (snapshots.length !== 1 || snapshots[0].source_fingerprints?.engineeringFingerprint !== fingerprint) {

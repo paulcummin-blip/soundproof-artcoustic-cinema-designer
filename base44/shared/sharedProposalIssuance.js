@@ -2,7 +2,7 @@
 // Project Library, through the EXISTING report operation, upload receipt and
 // ProjectAssetExport record. This module only decides which document types a
 // shared record may carry and whether a proposal may be issued; it stores nothing.
-import {hasDecision} from './proposalApproval/documentDecision.js';
+import {decisions,hasDecision} from './proposalApproval/documentDecision.js';
 import { readCompleteDocument } from './proposalEdit/readCompleteDocument.js';
 import { resolveSectionApproval } from './proposalApproval/sectionApprovalAuthority.js';
 
@@ -25,7 +25,7 @@ const refuse = (code, status = 422) => Object.assign(new Error(code), { code, st
  * evidence, its complete document passes validation, and every generated section
  * is approved for the wording as it stands now.
  */
-export async function requireIssuableProposal({ service, identity, row, fingerprint, readDocument = readCompleteDocument }) {
+export async function requireIssuableProposal({ service, identity, row, fingerprint, uploadedHash, readDocument = readCompleteDocument }) {
   if (!PROPOSAL_ISSUED_TYPES.includes(row.document_type) || !row.source_record_id) {
     throw refuse('REPORT_SOURCE_MISMATCH');
   }
@@ -41,8 +41,10 @@ export async function requireIssuableProposal({ service, identity, row, fingerpr
   if (proposal.engineering_snapshot?.identity?.engineeringFingerprint !== fingerprint) {
     throw refuse('PROPOSAL_EVIDENCE_NOT_CURRENT');
   }
+  const controlled = proposal.metadata?.brief_coverage_required!==undefined;
   const pinned = (entity, extra = {}) => ({
-    filter: query => service.entities[entity].filter({ ...query, ...extra }, { limit: 50 }),
+    filter: (query,options) => service.entities[entity].filter({ ...query, ...extra,
+      ...(controlled && entity!=='ProposalAsset'?{...identity,proposal_id:proposal.id}:{}) }, options || { limit: 50 }),
   });
   const document = await readDocument({
     ProposalSection: pinned('ProposalSection'),
@@ -54,6 +56,12 @@ export async function requireIssuableProposal({ service, identity, row, fingerpr
   const approval = resolveSectionApproval({
     sections: document.sections || [], publishedSections: document.document_sections || [],
   });
-  if ((proposal.review_receipts || proposal.photo_layout) ? !await hasDecision(proposal,document) : !approval.all_approved) throw refuse('PROPOSAL_SECTIONS_NOT_APPROVED');
+  if ((controlled || proposal.review_receipts || proposal.photo_layout) ? !await hasDecision(proposal,document) : !approval.all_approved) throw refuse('PROPOSAL_SECTIONS_NOT_APPROVED');
+  if(controlled || proposal.review_receipts){
+    const approved=decisions(proposal).at(-1);
+    if(!/^[a-f0-9]{64}$/.test(uploadedHash || '') || approved?.pdf_sha256!==uploadedHash)throw refuse('PROPOSAL_PDF_MISMATCH');
+    const prior=rows(await service.entities.ProjectAssetExport.filter({...identity,source_record_id:proposal.id},'-created_date',1));
+    if(!Array.isArray(prior)||prior.length)throw refuse('PROPOSAL_ALREADY_ISSUED');
+  }
   return proposal;
 }

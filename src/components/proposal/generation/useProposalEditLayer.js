@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
-export default function useProposalEditLayer({ proposalId = null, draftProposalId = null } = {}) {
+export default function useProposalEditLayer({ proposalId = null, draftProposalId = null, reviewAccess = null } = {}) {
   const [layer, setLayer] = useState(null);
   const [writer, setWriter] = useState(null);
   const [loading, setLoading] = useState(Boolean(proposalId || draftProposalId));
@@ -38,6 +38,7 @@ export default function useProposalEditLayer({ proposalId = null, draftProposalI
     setLoading(true);
     try {
       const response = await base44.functions.invoke('readProposalEditLayer', {
+        ...(reviewAccess?.() || {}),
         proposal_id: proposalId || null,
         draft_proposal_id: draftProposalId || null,
       });
@@ -58,7 +59,7 @@ export default function useProposalEditLayer({ proposalId = null, draftProposalI
     } finally {
       setLoading(false);
     }
-  }, [proposalId, draftProposalId]);
+  }, [proposalId, draftProposalId, reviewAccess]);
 
   useEffect(() => {
     if (!hasTarget) {

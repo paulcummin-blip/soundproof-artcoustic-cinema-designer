@@ -38,6 +38,7 @@ export async function controlledReview(api,user,access,body) {
   async function verify(){
     if(!fingerprint || fingerprint!==version.published_fingerprint)throw changed();
     await requireReportPublication(scope,fingerprint);
+    checked=true;
   }
   const sections=new Map();
   const child=entity=>({filter:async(query,opts)=>{
@@ -84,7 +85,7 @@ export function reviewFields(layer){
     photo_layout:layer.photo_layout,original_paragraphs:layer.original_paragraphs,
     generation:{generation_id:v.generation_id},
     fields:(layer.fields||[]).map(({section,title,text})=>({section,title,text})),
-    document_validation:{valid:v.valid,blocked_reason:v.blocked_reason,
+    document_validation:{valid:v.valid,blocked_reason:v.blocked_reason,options_text:v.options_text,
       document_sections:(v.document_sections||[]).map(({id,section_type,title,body,is_enabled,order_index,metadata})=>
         ({id,section_type,title,body,is_enabled,order_index,metadata}))}};
 }

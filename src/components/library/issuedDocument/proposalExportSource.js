@@ -12,6 +12,8 @@
  * Reads only. Nothing here writes, regenerates or recalculates.
  */
 
+import {isSharedProject,getSharedReadContext} from '@/components/state/sharedProjectStore';
+import {requestReadiness} from '@/components/proposal/sourceAuthority/sharedReadinessQueue';
 import { base44 } from '@/api/base44Client';
 import { selectCanonicalReportSnapshot } from '@/components/report/reportSnapshotCanonical';
 import {
@@ -45,7 +47,13 @@ export async function resolveProposalExportSource(proposal) {
 
   if (versionIds.length === 0) return base;
 
-  const [versionRecords, snapshotRecords] = await Promise.all([
+  const shared = isSharedProject(proposal.project_id);
+  if(shared && versionIds.length!==1)throw new Error('Choose one shared design.');
+  const check = shared ? await requestReadiness(proposal.project_id,versionIds[0],getSharedReadContext,
+    async ()=>(await base44.functions.invoke('readIssuedProjectDocuments',{
+      project_id:proposal.project_id,version_id:versionIds[0],purpose:'proposal_readiness',
+    })).data) : null;
+  const [versionRecords, snapshotRecords] = check ? [[check.version],check.snapshots] : await Promise.all([
     base44.entities.ProjectVersion.filter({ id: { $in: versionIds } }),
     base44.entities.ReportSnapshot.filter(
       { version_id: { $in: versionIds }, report_type: { $in: LAYER_ONE_REPORT_TYPES } },
