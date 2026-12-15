@@ -369,10 +369,11 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
   // selection in this design. Never queue behind an unfinished calculation.
   const idleSimulationWorker = useRef(null);
   const activeSimulationWorker = useRef(null);
+  const postedLayout = useRef(null);
   // Select precedes Apply. Load only the module, never post speculative
   // geometry. Reuse the single existing slot, including its warm paths.
   const warmRoomWorker = useCallback(() => {
-    if (activeSimulationWorker.current || idleSimulationWorker.current || typeof Worker === "undefined") return;
+    if (postedLayout.current || activeSimulationWorker.current || idleSimulationWorker.current || typeof Worker === "undefined") return;
     try {
       const worker = new Worker(new URL("./authoritativeBassResponse.worker.js", import.meta.url), { type: "module" });
       idleSimulationWorker.current = worker;
@@ -384,10 +385,33 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     } catch { /* The normal request still owns startup and error handling. */ }
   }, []);
   useEffect(() => () => {
+    postedLayout.current?.worker.terminate();
+    postedLayout.current = null;
     idleSimulationWorker.current?.terminate();
     idleSimulationWorker.current = null;
   }, []);
   const simulationGenerationRef = useRef(0);
+  // At this point the owner has admitted a specific Apply. Only lend an
+  // existing idle worker. The message is held until React commits the same
+  // request, geometry, integration and generation. Never publish from here.
+  const beginLayoutPhysics = useCallback((id, geometry) => {
+    const worker = idleSimulationWorker.current;
+    if (!id || !geometry || analysisBlocked || !worker || postedLayout.current || activeSimulationWorker.current) return;
+    const cached = getCachedRoomPhysics(geometry);
+    if (cached && (!integration.enabled || cached.integrationSignature === integrationSignature)) return;
+    const generation = simulationGenerationRef.current + 1;
+    const ticket = { id, generation, geometry, integrationSignature, simulationRequest, worker };
+    postedLayout.current = ticket;
+    idleSimulationWorker.current = null;
+    worker.onmessage = event => { if (event.data?.generation === generation) ticket.reply = event; };
+    worker.onerror = event => { ticket.error = event; };
+    try {
+      /*SP10*/globalThis.__sp10?.("direct",generation,simulationRequest.sources.length);/*END10*/worker.postMessage({ generation, payload: simulationRequest });
+    } catch {
+      postedLayout.current = null;
+      worker.terminate();
+    }
+  }, [analysisBlocked, integration.enabled, integrationSignature, simulationRequest]);
   const [simulationState, setSimulationState] = useState({
     request: null,
     status: "idle",
@@ -408,6 +432,14 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
   useEffect(() => {
     const generation = simulationGenerationRef.current + 1;
     simulationGenerationRef.current = generation;
+    let early = postedLayout.current;
+    postedLayout.current = null;
+    if (early && (analysisBlocked || early.id !== analysisRequestId || early.generation !== generation
+        || early.simulationRequest !== simulationRequest || early.geometry !== analysisRequestFingerprint
+        || early.geometry !== fingerprints?.geometry || early.integrationSignature !== integrationSignature)) {
+      early.worker.terminate();
+      early = null;
+    }
 
     if (analysisBlocked) {
       setSimulationState({ request: simulationRequest, status: "blocked", result: null, error: null });
@@ -453,7 +485,8 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     // here instead of widening the published fingerprint.
     const cachedCoversIntegration = !integration.enabled
       || cachedRoomPhysics?.integrationSignature === integrationSignature;
-    if (cachedRoomPhysics && cachedCoversIntegration) {/*SP10*/globalThis.__sp10?.("reuse",generation);/*END10*/
+    if (cachedRoomPhysics && cachedCoversIntegration) {
+      early?.worker.terminate();/*SP10*/globalThis.__sp10?.("reuse",generation);/*END10*/
       finish({ status: "complete", result: cachedRoomPhysics, error: null });
       return () => { cancelled = true; };
     }
@@ -476,7 +509,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       };
     }
 
-    const retained = idleSimulationWorker.current;
+    const retained = early?.worker || idleSimulationWorker.current;
     idleSimulationWorker.current = null;
     let completed = false;
     const worker = retained || new Worker(
@@ -534,7 +567,12 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
       finish({ status: "error", result: null, error: event?.message || "Authoritative bass worker failed" });
       worker.terminate();
     };
-    /*SP10*/globalThis.__sp10?.("raw",generation,!!retained,hasManualRequest,simulationRequest.sources.length);/*END10*/worker.postMessage({ generation, payload: simulationRequest });
+    if (early) {
+      /*SP10*/globalThis.__sp10?.("claim",generation);/*END10*/if (early.error) worker.onerror(early.error);
+      else if (early.reply) worker.onmessage(early.reply);
+    } else {
+      /*SP10*/globalThis.__sp10?.("raw",generation,!!retained,hasManualRequest,simulationRequest.sources.length);/*END10*/worker.postMessage({ generation, payload: simulationRequest });
+    }
 
     return () => {
       cancelled = true;
@@ -730,7 +768,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
 
   return {
     status: responseStatus,
-    simulationReady, warmRoomWorker,
+    simulationReady, warmRoomWorker, beginLayoutPhysics,
     reason: blockedReason,
     exportable: !analysisBlocked && inputsValid,
     roomDims, seatingPositions, splConfig, rspPosition, sources, subsForSimulation: sources, simulationResults,

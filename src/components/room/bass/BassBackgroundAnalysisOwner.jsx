@@ -40,8 +40,6 @@ import { distanceFor57_5FromWidth } from "@/components/room/seatingUtils";
 import { summariseAuthoritativeP19Seats } from "./p19SeatAuthority";
 import { getScopedSeatIds } from "@/components/utils/seatScopeAuthority";
 import {
-  subscribe as subscribeUserInteraction,
-  getLastInteractionAt,
   getIdleResumeDeadline,
   isUserInteracting,
 } from "@/components/state/userInteractionStore.js";
@@ -94,20 +92,20 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     () => getStage1State(scopeId, versionId).status === "updating",
     () => false);
   const calcAllTargetsRequest = useCalculateAllTargetsRequest();
-  const lastInteractionAt = useSyncExternalStore(
-    subscribeUserInteraction,
-    getLastInteractionAt,
-    getLastInteractionAt
-  );
   const backgroundPrepReadyAfterRef = useRef(Date.now() + 10000);
   // FIX 5: Higher-priority work detection. The P14 background sweep must yield
   // to manual Calculate, Improve Bass Response / Stage 2, and recommendation
   // work. These reactive subscriptions ensure the auto-start useEffect re-runs
   // when higher-priority work starts or ends.
   const heavyAction = useBassHeavyAction(scopeId, versionId);
-  const stage2State = useSyncExternalStore(subscribeStage2, () => getStage2State(scopeId, versionId), () => getStage2State(scopeId, versionId));
+  // This owner needs the scheduling gate, never every finalist/progress
+  // snapshot. Progress consumers still receive the complete live store.
+  const stage2Owner = useSyncExternalStore(subscribeStage2, () => {
+    const state = getStage2State(scopeId, versionId);
+    return state.status === "updating" ? state.ownerRequestId || "" : null;
+  }, () => null);
   const heavyActionRunning = heavyAction?.status === "requested" || heavyAction?.status === "running";
-  const stage2Updating = stage2State?.status === "updating";
+  const stage2Updating = stage2Owner !== null;
 
   const controllerRef = useRef(null);
   const scopeRef = useRef(null);
@@ -1784,6 +1782,9 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // PASS 2: normalizedFingerprint removed — the authoritative simulation
       // now provides perSourceRspComplexTransfers directly. The cacheKey
       // (full calibration fingerprint) is the sole identity check.
+      // Start the exact settled layout in the warmed slot before the
+      // designer renders the accepted request. No authority changes here.
+      if (layoutSelection) authoritative.beginLayoutPhysics(id, geometryFingerprint);
       setManualAnalysisRequest({
         id,
         // fingerprint = full result/cache fingerprint for authority
@@ -1809,7 +1810,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       // actually starts (see the effect below), not at button-click time.
       return { action: "queued", requestId: id, fingerprint: cacheKey };
     },
-    [controller, scopeId, versionId, canCalculate, cacheKey, calibrationFingerprint, geometryFingerprint, targetCacheHydrated, cachedContract, baseDesignFingerprint, requested]
+    [controller, scopeId, versionId, canCalculate, cacheKey, calibrationFingerprint, geometryFingerprint, targetCacheHydrated, cachedContract, baseDesignFingerprint, requested, authoritative.beginLayoutPhysics]
   );
   const onRetry = onCalculate;
   // Cancel handler: visible whenever a real active job exists. Terminates
@@ -2008,6 +2009,8 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
       setBackgroundPrepFingerprint(geometryFingerprint);
     };
 
+    // Only the timer consumes interaction time. Recheck the actual
+    // deadline on wake instead of rendering the designer on every wheel tick.
     scheduleWhenQuiet();
     return () => {
       cancelled = true;
@@ -2026,7 +2029,6 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     sources.length,
     targetFamilyProgress.total,
     targetFamilyProgress.resolved,
-    lastInteractionAt,
   ]);
 
   // Publish one shared, non-acoustic lifecycle snapshot for the P14 selector
@@ -2205,7 +2207,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     manualAnalysisRequest, calculationInProgress, cachedContract: cachedContract || preparedAlternative?.contract || null, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
-    targetCacheHydrated, restoredOutdated, productEdit, stage2Owner: stage2State?.ownerRequestId,
+    targetCacheHydrated, restoredOutdated, productEdit, stage2Owner,
     selectionBlocked: !!restoreLock || !identityInputsReady,
   });
 

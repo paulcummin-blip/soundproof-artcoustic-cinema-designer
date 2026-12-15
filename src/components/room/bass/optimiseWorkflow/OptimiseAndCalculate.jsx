@@ -242,10 +242,10 @@ export default function OptimiseAndCalculate({
   const shared = useSharedBassResults();
   const workflowState = useOptimiseWorkflowState(projectId, versionId);
   const v2State = useImproveBassV2State(projectId, versionId);
-  const stage2 = useSyncExternalStore(
+  const stage2Updating = useSyncExternalStore(
     subscribeStage2,
-    () => getStage2State(projectId, versionId),
-    () => getStage2State(projectId, versionId),
+    () => getStage2State(projectId, versionId).status === "updating",
+    () => false,
   );
   const heavyAction = useBassHeavyAction(projectId, versionId);
 
@@ -1628,7 +1628,7 @@ export default function OptimiseAndCalculate({
     workflowBusy: isBusy || runningRef.current, recoveryBusy,
     v2Busy: hasActiveJob || planRunStatus === "running",
     heavyActionRunning: heavyAction?.status === "requested" || heavyAction?.status === "running",
-    stage2Updating: stage2?.status === "updating",
+    stage2Updating,
     userQuiet, isDragging: dragActive, electronicMissing,
     editingAvailable: getSaveMode(projectId) !== "blocked",
   });

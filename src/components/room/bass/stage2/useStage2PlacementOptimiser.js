@@ -469,9 +469,11 @@ export function useStage2PlacementOptimiser({
   // design has changed but Stage 2 has not re-evaluated yet, these differ — and
   // the recommendation Apply authority compares them to reject a stale
   // candidate whose stored fingerprint no longer matches the current design.
-  return {
+  // Stable dependencies keep the shortlist and its subscribers idle on
+  // unrelated renders. Include access/read status as well as both identities.
+  return useMemo(() => ({
     ...(accessDenied ? { status: "idle", fingerprint: null } : state),
     computedFingerprint: evidenceStatus === "denied" ? null : fingerprint,
     evidenceUnavailable: evidenceBlocked && !verifiedInMemory,
-  };
+  }), [accessDenied, state, evidenceStatus, fingerprint, evidenceBlocked, verifiedInMemory]);
 }
