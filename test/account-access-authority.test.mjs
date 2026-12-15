@@ -141,6 +141,7 @@ test("pending invitation binds the authenticated user to one account on first lo
     User: [{
       id: "user-1",
       email: "Designer@Example.com",
+      is_verified: true,
       role: "user",
       account_role: "account_user",
     }],
@@ -172,7 +173,7 @@ test("pending invitation binds the authenticated user to one account on first lo
 
 test("ambiguous invitations across accounts fail closed", async () => {
   const { base44, store } = createBase44Mock({
-    User: [{ id: "user-2", email: "shared@example.com", role: "user" }],
+    User: [{ id: "user-2", email: "shared@example.com", role: "user", is_verified: true }],
     Account: [
       { id: "account-1", name: "Dealer One", status: "active" },
       { id: "account-2", name: "Dealer Two", status: "active" },
@@ -187,6 +188,17 @@ test("ambiguous invitations across accounts fail closed", async () => {
   const context = await resolveAccountAccess(base44, { id: "user-2" });
 
   assert.equal(context.allowed, false);
-  assert.equal(context.reason, "ACCOUNT_NOT_LINKED");
+  assert.equal(context.reason, "MEMBERSHIP_AMBIGUOUS");
   assert.equal(store.User[0].account_id, undefined);
+});
+
+test("an unverified email cannot claim even a unique pending invitation", async () => {
+  const { base44, store } = createBase44Mock({
+    User: [{ id: "u", email: "test@example.com", role: "user", is_verified: false }],
+    AccountMembership: [{id:"m",email:"test@example.com",account_id:"a",status:"pending"}],
+  });
+  const context = await resolveAccountAccess(base44, {id:"u"});
+  assert.equal(context.allowed,false);
+  assert.equal(context.reason,"EMAIL_NOT_VERIFIED");
+  assert.equal(store.AccountMembership[0].user_id,undefined);
 });

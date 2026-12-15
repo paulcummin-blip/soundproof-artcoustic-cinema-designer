@@ -1,3 +1,4 @@
+import { upstreamFailure } from '../sharePilotDiagnostics.js';
 import { authoriseSharedEngineeringRead, resolveSharedEvidenceRead } from '../sharedProjectAuthority.js';
 import { readSharePilotEnabled } from '../pilotShareFlag.js';
 import { parseEditingFlag } from '../sharedEngineeringPublication.js';
@@ -7,8 +8,16 @@ import { parseEditingFlag } from '../sharedEngineeringPublication.js';
 // corresponding service entities. Read-only shares do not gain context access.
 export async function resolveDesignContextAccess(base44, user, { projectId, versionId, write, editingEnabled, editSession, fence, distinguishReadFailure = false }) {
   const owned = base44.entities;
-  const project = await owned.Project.get(projectId).catch(() => null);
-  const version = project?.id ? await owned.ProjectVersion.get(versionId).catch(() => null) : null;
+  // A denied owner lookup is normal for a recipient. A throttled or failed
+  // dependency must not immediately fan out to more service reads.
+  const missing = error => {
+    const failure = upstreamFailure(error);
+    if (distinguishReadFailure && (failure.upstream_status === 429 ||
+        failure.upstream_status >= 500 || failure.upstream_kind === 'transport')) throw error;
+    return null;
+  };
+  const project = await owned.Project.get(projectId).catch(missing);
+  const version = project?.id ? await owned.ProjectVersion.get(versionId).catch(missing) : null;
   const ownedVersion = version?.id && String(version.project_id || '') === String(projectId);
   const controlled = ownedVersion && (project.controlled_save === true || version.controlled_save === true);
   if (ownedVersion && !controlled) return { project, version, entities: owned, viaShared: false };

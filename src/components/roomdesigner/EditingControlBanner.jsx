@@ -13,8 +13,7 @@
 //    Action: Return to Projects
 //
 // 3. Editing control lost (expired or error):
-//    "Editing control has been lost — [reason]. Further edits and saves are
-//    prevented. Your unsaved work is preserved."
+//    Stop editing and direct the designer to the authoritative saved design.
 
 import React from "react";
 import { useCanonicalProject } from "@/components/state/projectHydrationStore";

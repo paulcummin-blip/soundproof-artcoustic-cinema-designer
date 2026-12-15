@@ -16,8 +16,8 @@ import { decisionKeyForQuestion } from '../../shared/designContext/designContext
  * decision fingerprint) are not asked again; they are returned as saved_items
  * for the designer to review.
  *
- * The designer's answers are never read here: only the saved item metadata
- * (question_id, status, decision_fingerprint) is used to suppress re-asking.
+ * Only the authorised version's answers are returned for review. Suppression
+ * uses decision metadata. A read-back never invokes question discovery.
  */
 export default async function(req) {
   let stage = "authentication";
