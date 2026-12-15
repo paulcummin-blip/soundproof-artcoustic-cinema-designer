@@ -310,7 +310,6 @@ async function performEngineeringOperation(entities, {
         const current = (await table.filter({ id, ...identity }, '-updated_date', 1))?.[0];
         if (!current || current.updated_date !== existing.updated_date) return { denied: { code: 'CACHE_SUPERSEDED' } };
       }
-      if(projectId==='6b1eb109ee22fee2ab5b8d32' && placement)console.info('DB13 '+name+' '+new TextEncoder().encode(JSON.stringify(placement && !evidence ? { ...record, ...clearStamp } : record)).length);
       const updated = await table.update(id, placement && !evidence ? { ...record, ...clearStamp } : record);
       return { body: { record: shapeRow(updated) }, acknowledgement: { record: updated } };
     };

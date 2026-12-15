@@ -29,7 +29,6 @@ async function commit(entity, scope, patch, matches, stage, recoveries, previous
   let count, writeError;
   try {
     const mutation = publicationMutation(previous, patch);
-    if(scope.project_id==='6b1eb109ee22fee2ab5b8d32')console.info('DB13 '+stage+' '+new TextEncoder().encode(JSON.stringify({query:scope,data:mutation})).length+' '+Object.keys(patch).join(','));
     const result = await entity.updateMany(scope, mutation);
     count = result?.updated;
   } catch (error) {
