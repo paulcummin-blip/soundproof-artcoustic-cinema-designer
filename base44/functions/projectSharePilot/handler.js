@@ -8,7 +8,7 @@ import {
 import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
 import { establishOutcome } from './pendingOutcome.mjs';
-import { DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
+import { DOCUMENT_WRITE, DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
 import { isCacheReceiptPlan, reconcileExpiredCacheGrant } from '../../shared/reconcileExpiredCacheReceipts.js';
 import { settleLandedPendingCacheWrite } from '../../shared/settleLandedPendingCacheWrite.js';
