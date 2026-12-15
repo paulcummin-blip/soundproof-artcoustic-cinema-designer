@@ -97,7 +97,7 @@ export default async function (request: Request) {
       summary: 'The pending authoritative write was proven from stored records and released by recovery.',
     }).catch(() => {}));
   };
-  return handlePilot(request, {
+  const response = await handlePilot(request, {
     enabled: pilotConfiguration.status === 'enabled',
     pilotConfiguration,
     diagnose,
@@ -108,4 +108,8 @@ export default async function (request: Request) {
     service: () => entities,
     notify,
   });
+  // Distinguish preview builds that support verified proposal receipts from
+  // older handlers without exposing actors, sessions or any document data.
+  response.headers.set('X-Document-Receipt-Protocol', '2');
+  return response;
 }
