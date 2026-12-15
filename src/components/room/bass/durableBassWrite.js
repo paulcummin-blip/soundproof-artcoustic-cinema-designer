@@ -59,10 +59,16 @@ export async function persistBassAuthorityDurably(entity, payload, { accountId =
   if (currentClaims.some(row => desired && !same(row.completed_by_fingerprint?.[fp], desired) && row.id !== target?.id))
     throw verificationError('Conflicting completed bass records exist for the same fingerprint.');
   if (target && matches(target)) return { row: target, disposition: 'verified-existing', fingerprint: fp };
+  // Status-only transitions must not upload the last finished curves again.
+  // Still verify the entire intended record, including each omitted field.
+  const changes = { ...write };
+  if (target?.id) for (const field of ['completed_by_fingerprint','target_cache']) {
+    if (Object.hasOwn(write,field) && same(target[field],write[field])) delete changes[field];
+  }
   let writeError = null;
   let response = null;
   try {
-    response = target?.id ? await entity.update(target.id, write) : await entity.create(write);
+    response = target?.id ? await entity.update(target.id, changes) : await entity.create(write);
     if (response?.error || response?.success === false) writeError = persistenceError(
       OUTCOME.FAILED, response?.message || response?.error || 'Bass save was unsuccessful.',
     );

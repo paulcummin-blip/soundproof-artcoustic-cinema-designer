@@ -150,6 +150,9 @@ async function flushQueuedBassAuthorityWrite(key) {
       const seed = pendingForegroundBank(projectId, versionId, payload);
       const encoded = seed && await encodeTargetBank(seed.snapshot);
       const receipt = await withBassCacheWriteLock(key, async () => {
+        // A newer pending selection owns the next write. Never claim a
+        // receipt for the skipped generation or discard an attached plan.
+        if (latestWrites.get(key)!==generation && !pending.recommendation) return null;
         const recent = seed && pendingForegroundBank(projectId, versionId, payload);
         const bank = recent && JSON.stringify(recent.snapshot) === JSON.stringify(seed.snapshot) ? recent : null;
         const verified = await persistBassAuthorityDurably(engineeringEntity("ProjectAnalysisCache", projectId, versionId),
@@ -157,6 +160,7 @@ async function flushQueuedBassAuthorityWrite(key) {
         bank?.acknowledge();
         return verified;
       });
+      if (!receipt) return false;
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       if (latestWrites.get(key) === generation) publishBassReconciliationStatus(projectId, versionId, {
         writePending: false, writeAttempted: receipt.disposition !== "verified-existing",

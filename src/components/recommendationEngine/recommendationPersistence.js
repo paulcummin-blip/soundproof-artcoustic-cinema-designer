@@ -18,7 +18,7 @@ import { getSaveMode } from "@/components/state/sharedProjectSave";
 import { base44 } from '@/api/base44Client';
 import { engineeringEntity } from '@/components/state/engineeringEntityAccess';
 import { hasRateLimit } from '@/lib/rateLimitCoordination.js';
-import { joinPendingRecommendation } from '@/components/room/bass/bassAuthorityWriteQueue';
+import { flushBassAuthorityWrite, joinPendingRecommendation } from '@/components/room/bass/bassAuthorityWriteQueue';
 import { withBassCacheWriteLock } from '@/components/room/bass/bassCacheWriteLock';
 import { canonicalSavedValue } from '@/components/room/bass/durableBassWrite';
 import { readProjectAnalysisCacheRecord, invalidateProjectAnalysisCacheRead } from '@/components/state/projectReadCache';
@@ -137,7 +137,17 @@ export async function publishRecommendation(
       ? Math.floor(Number(writeAttempts))
       : DEFAULT_WRITE_ATTEMPTS;
 
-    const joined = joinPendingRecommendation(key, resultFingerprint, recommendation);
+    // A large diagnostic plan must not turn the final foreground save
+    // into an oversized request. Wait for that save, then patch only the
+    // recommendation under a fresh revision and verify by readback.
+    const independent = getSaveMode(projectId)==='direct' &&
+      /^cal:v[0-9]+:[a-f0-9]+$/i.test(resultFingerprint) && JSON.stringify(recommendation).length > 65536;
+    if (independent && !await flushBassAuthorityWrite(projectId,versionId)) {
+      recordFailure(key, { category: PUBLICATION_FAILURE_CATEGORY.SNAPSHOT_MISSING,
+        error: new Error('The bass save was not verified. Recommendation not attempted.'), attempts:0 });
+      return false;
+    }
+    const joined = independent ? null : joinPendingRecommendation(key, resultFingerprint, recommendation);
     if (joined) {
       const start = performance.now();
       const saved = await joined;

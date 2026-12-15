@@ -27,3 +27,18 @@ test('retained publications are absent from the conditional patch',()=>{
  assert.deepEqual(publicationMutation(old,patch),{$set:{'engineering_publications.eng:v1:d00':{n:2},account_id:'a'},$unset:{'engineering_publications.eng:v1:f00':''}});
  assert.deepEqual(publicationMutation({'other.x':{}},patch),{$set:patch});
 });
+import {pruneHandoffCache,HANDOFF_STORAGE_PREFIX as prefix} from '../src/components/state/handoffRetention.js';
+test('quota reserve protects active, recovery and unrelated entries',()=>{
+ const items=new Map([[prefix+'a::1','a'.repeat(60)],[prefix+'a::2','b'.repeat(80)],[prefix+'a::3','c'.repeat(90)],['b44_roomdesigner_autosave_v3:1','pending'],['other','x']]);
+ const storage={length:items.size,key:i=>[...items.keys()][i],getItem:k=>items.get(k)??null,removeItem:k=>items.delete(k)};
+ assert.deepEqual(pruneHandoffCache(prefix+'a::3',{storage,incomingChars:150,budget:270}),[prefix+'a::2']);
+ assert.equal(items.size,4);
+});
+test('repeated target spans are exact and bounded',async()=>{
+ const curve=Array.from({length:9000},(_,i)=>[i,Math.sin(i)].join(' / ')).join(';');
+ const bank={baseDesignFingerprint:'xx',metricSchemaVersion:3,targets:Object.fromEntries(Array.from({length:8},(_,i)=>[i,{data:[curve],label:'∆ [ ] '+i}]))};
+ const packed=await encodeTargetBank(bank);
+ assert.equal(packed.packing,'rp22-spans-gzip-v2');
+ assert.deepEqual(await decodeTargetBank(packed),bank);
+ assert.equal(await decodeTargetBank({...packed,originalLength:1}),null);
+});
