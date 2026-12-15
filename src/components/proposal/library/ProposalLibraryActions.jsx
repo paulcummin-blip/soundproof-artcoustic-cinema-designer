@@ -46,7 +46,7 @@ export default function ProposalLibraryActions({
       <DropdownMenuContent align="end" className="bg-white border-[#DCDBD6] text-[#1B1A1A]">
         <DropdownMenuItem onClick={() => onOpen?.(proposal)} className="cursor-pointer hover:!bg-[#F8F8F7]">
           <FileText className="w-4 h-4 mr-2" />
-          Edit proposal
+          {proposal.review_receipts ? "Open proposal" : "Edit proposal"}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onRename?.(proposal)} className="cursor-pointer hover:!bg-[#F8F8F7]">
           <Pencil className="w-4 h-4 mr-2" />

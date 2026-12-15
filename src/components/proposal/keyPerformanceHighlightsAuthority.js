@@ -517,7 +517,7 @@ export function spatialGainSentence(snapshot, p2Row) {
   const count = fromP2 ? Number(fromP2[1]) : (Number.isFinite(stored) && stored > 0 ? stored : null);
   const rows = Number(snapshot?.room?.seating?.row_count);
   const hasRows = Number.isFinite(rows) && rows > 0;
-  const seating = !hasRows ? 'the seating area' : rows === 1 ? 'the seating row' : `all ${rows} seating rows`;
+  const seating = !hasRows ? 'the seating area' : rows === 1 ? 'the seating row' : rows===2?'both seating rows':`all ${rows} seating rows`;
   if (!count) return `Discrete speaker positions place sound around and above ${seating}.`;
   return `${count} discrete speaker positions place sound around and above ${seating}.`;
 }
@@ -543,6 +543,10 @@ export function buildClientSummaryRows(snapshot) {
   const subwooferCount = snapshot?.system?.channel_layout?.subwoofer_count;
   const format = systemFormat({ layout, subwooferCount });
   const p2 = stated(2);
+  const grade = id => String(byId.get(id)?.level || byId.get(id)?.achieved_level || '').trim().toUpperCase();
+  const below = id => grade(id)==='FAIL';
+  const limits = [[12,'screen channels'],[13,byId.get(13)?.limiting_speaker_group==='OH'?'overhead channels':'surround and overhead group'],[14,'bass system']].filter(([id])=>below(id)).map(([,label])=>label);
+  const bassLimits = [below(18)&&'The deepest notes lose weight.', below(19)&&'Some notes stand out at the reference seat.',below(20)&&'Bass varies noticeably between seats.'].filter(Boolean);
   const dynamic = [12, 13, 14].map(stated).filter(Boolean);
   const timbre = [16, 17].map(stated).filter(Boolean);
   const bass = [18, 19, 20].map(stated).filter(Boolean);
@@ -565,21 +569,23 @@ export function buildClientSummaryRows(snapshot) {
       parameter: 'Screen · surround/overhead · bass',
       // One parameter per line: P12 screen, P13 surround/overhead, P14 bass.
       result: dynamic.join('\n'),
-      gain: 'The screen, surround and bass systems retain headroom as soundtracks become demanding.',
+      gain: limits.length ? 'On loud passages, the '+limits.join(' and ')+' fall'+(limits.length===1&&!limits[0].endsWith('channels')?'s':'')+' short of the Level 1 peak output target.' :
+        'The figures show how loudly each part of the system can reproduce short peaks at the reference position.',
     },
     {
       key: 'client_timbre',
       area: 'Timbre Matching',
       parameter: 'Screen · surround/overhead',
       result: timbre.join('\n'),
-      gain: 'Voices and effects retain a consistent tonal character within each assessed speaker group.',
+      gain: below(16)||below(17) ? 'The tonal balance can change as sound moves between speakers in the affected group.' :
+        'Voices and effects retain a consistent tonal character within each assessed speaker group.',
     },
     {
       key: 'client_bass',
       area: 'Bass Performance',
       parameter: 'Extension · reference-seat response · seat-to-seat variation',
       result: bass.join('\n'),
-      gain: 'Deep extension and accurate bass at the reference seat, with greater variation across the other seats.',
+      gain: bassLimits.length ? bassLimits.join(' ') : 'The first figure shows how low the bass reaches. The next two describe its balance at the reference seat and variation between seats.',
       limitation: true,
     },
   ];
