@@ -1,7 +1,7 @@
-import test from 'node:test';
+import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import { identifyReportSeat } from '../src/components/report/technical/bassResponseGraphAuthority.js';
-import { formatSeatPillLabel } from '../src/components/utils/seatLabel.js';
+import { formatSeatPillLabel } from '../src/components/utils/seatLabel';
 test('Primary legend restores the exact saved seat without touching the curve',()=>{
   const curve={id:'seat-r2-c3-eq',kind:'post-eq',data:[{frequency:40,spl:99}]};
   const seats=['seat-r1-c2','seat-r2-c2','seat-r2-c3'];
