@@ -47,6 +47,10 @@ export async function generateAndSaveReportDesignIntent(input = {}) {
     return { ok: true, saved: false, project, version, snapshot, flag, attempt, generation };
   }
 
+  if (attempt.reused) {
+    return { ...outcome, saved: false, reused: true, snapshot_id: snapshot.id };
+  }
+
   // ── THE ONE WRITE, and only for an accepted narrative ──
   const payload = {
     ...(snapshot.payload && typeof snapshot.payload === 'object' ? snapshot.payload : {}),

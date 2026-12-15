@@ -132,6 +132,7 @@ export default async function(req) {
 
     const coreInput = {
       entities: await sharedReportNarrativeAccess(base44, user, body, generate_only !== true),
+      reuseVerified: generate_only !== true && body.reuse_verified === true,
       expectedContextRevision: typeof context_revision === 'string' ? context_revision : null,
       authorityEntities: base44.asServiceRole.entities,
       invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
@@ -303,6 +304,7 @@ export default async function(req) {
       status: attempt.record.status,
       text: attempt.text,
       metadata: attempt.record,
+      reused: attempt.reused === true,
       snapshot_id: outcome.snapshot_id,
       // The geometry the narrative was written from, where one was confirmed against
       // this saved report. Null states honestly that no geometry was used.

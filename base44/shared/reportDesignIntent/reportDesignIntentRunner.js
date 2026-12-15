@@ -29,6 +29,7 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
+import { canRestoreReportIntent } from './reuseVerifiedIntent.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProjectInterpretation } from '../adiProjectInterpretation.js';
 import {
@@ -245,6 +246,7 @@ export async function runReportDesignIntent({
   // ADI editorial pass reads them to revalidate improved wording — reads them from
   // this one authority rather than assembling a second evidence path of its own.
   // Default false: every existing caller runs exactly as it always has.
+  restoreCandidate = null,
   prepareOnly = false,
   validate = validateWriterOutput,
 } = {}) {
@@ -364,6 +366,11 @@ export async function runReportDesignIntent({
       project,
       flag,
     };
+  }
+
+  if (restoreCandidate && canRestoreReportIntent(restoreCandidate, writerInput, sourceFingerprints,
+      geometryFingerprintOf(geometry), visualFingerprintOf(visual), validatorProvenance()?.validator_rules_fingerprint)) {
+    return { ...restoreCandidate, ok: true, reused: true, record: { ...restoreCandidate }, duration_ms: 0 };
   }
 
   // 4. The provider call. A timeout, a refusal or an empty answer is a result.

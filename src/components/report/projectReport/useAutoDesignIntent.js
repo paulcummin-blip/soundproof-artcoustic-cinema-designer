@@ -176,13 +176,18 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
         project_id: projectId,
         version_id: versionId,
         context_revision: confirmedContextRevision,
+        reuse_verified: true,
         ...(effectiveSkipIds.length > 0 ? { skip_question_ids: effectiveSkipIds } : {}),
       });
       const data = response?.data || {};
       if (data.ok === true) {
         // Complete only once the accepted text is read back from the saved report.
         const snapshot = await readSnapshot(projectId, versionId);
-        if (narrativeIsCurrent(snapshot)) { outcome = AUTO_INTENT.COMPLETE; setVerifiedKey(key); }
+        const sameRestoration = !data.reused || (snapshot?.id === data.snapshot_id
+          && snapshot.payload?.design_intent?.input_fingerprint === data.metadata?.input_fingerprint
+          && snapshot.payload?.design_intent?.context_revision === confirmedContextRevision
+          && snapshot.payload?.design_intent?.text === data.text);
+        if (sameRestoration && narrativeIsCurrent(snapshot)) { outcome = AUTO_INTENT.COMPLETE; setVerifiedKey(key); }
         else { outcome = AUTO_INTENT.FAILED; refusalReason = 'The project summary was generated but could not be read back from the saved report. Retry to recover it.'; }
       } else {
         outcome = AUTO_INTENT.FAILED;

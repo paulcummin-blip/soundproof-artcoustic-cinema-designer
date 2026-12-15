@@ -1,0 +1,20 @@
+import { proposalEvidenceFingerprint } from '../proposalEvidence/proposalEvidenceBuilder.js';
+import { readAcceptedDesignIntent } from './reportDesignIntentRecord.js';
+
+// Called only after the authorised current evidence, scope, brief and context
+// have been rebuilt. The pack's issuance time is the only volatile input.
+export function canRestoreReportIntent(saved, input, source, geometry, visual, validator) {
+  if (!saved?.generated_at || !validator || saved.validator_fingerprint !== validator ||
+      !source?.engineeringFingerprint || !source.calculationFingerprint ||
+      !input?.evidence_pack?.pack_fingerprint || saved.evidence_pack_fingerprint !== input.evidence_pack.pack_fingerprint ||
+      saved.geometry_fingerprint !== geometry || saved.visual_fingerprint !== visual ||
+      saved.prompt_version !== input.prompt_version || saved.contract_version !== input.contract_version ||
+      !readAcceptedDesignIntent(saved, source).displayable) return false;
+  for (const key of ['engineeringFingerprint','calculationFingerprint','seatPriorityFingerprint']) {
+    if (saved.evidence_fingerprints?.[key] !== source[key]) return false;
+  }
+  const { input_fingerprint, ...contract } = input;
+  return !!input_fingerprint && saved.input_fingerprint === proposalEvidenceFingerprint({
+    ...contract, evidence_pack: { ...input.evidence_pack, generated_at: saved.generated_at },
+  });
+}

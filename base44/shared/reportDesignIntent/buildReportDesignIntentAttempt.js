@@ -98,6 +98,7 @@ export async function buildReportDesignIntentAttempt({
    * for another purpose gets them from this one authority. Default false: the
    * production save and the admin preview generate exactly as they always have.
    */
+  reuseVerified = false,
   prepareOnly = false,
   /**
    * Temporary skip exclusions for this generation only. A skipped question's
@@ -256,6 +257,8 @@ export async function buildReportDesignIntentAttempt({
       briefSupplied: Boolean(String(project?.notes || '').trim()),
     }),
     onEvidencePack,
+    restoreCandidate: reuseVerified && expectedContextRevision && snapshot.payload?.design_intent?.context_revision === confirmedContextRevision
+      ? snapshot.payload.design_intent : null,
     prepareOnly,
   });
 
