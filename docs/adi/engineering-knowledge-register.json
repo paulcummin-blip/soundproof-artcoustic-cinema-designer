@@ -350,6 +350,31 @@
         "test/p20-rsp-seat-symmetry.test.mjs"
       ],
       "outstanding": null
+    },
+    {
+      "id": "ADI-L022",
+      "title": "Assess achievable post-EQ response with one correction shared by all seats",
+      "status": "principle",
+      "category": "calibration",
+      "lesson": "EQ-01 and EQ-01A accepted and closed 15 December 2026. Retain the current prediction for design use. Preserve physical optimisation, seat priorities and RSP, shared correction, cancellation protection, frequency-dependent headroom, +6 dB boost and −15 dB cut limits, smoothing and RP22 assessment. A sequential fitter can stop at a poor local solution. Compact P19 fell from 7.85 dB in the original trial to 2.13 dB with ten jointly adjusted filters, compared with the saved 1.39 dB. Across five subwoofer-only designs and 31 seats, the flexible bank of up to 20 filters reproduced the saved third-octave RSP response within 0.20–0.34 dB RMS. Both comparisons preserved P19 and worst-Primary P20 classifications. This supports electronic feasibility, without guaranteeing individual seats or measured performance. Commissioning correlation and combined mains/subwoofer crossover verification remain future V2-03 opportunities. No algorithm or methodology change.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "docs/adi/ADI_ENGINEERING_PRINCIPLES.md"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/utils/realisticPostCalibrationPrediction.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/utils/designEqCalibration.js"
+        }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [],
+      "regression": [],
+      "outstanding": null
     }
   ]
 }
