@@ -891,7 +891,7 @@ export default function Layout({ children, currentPageName }) {
                       min-width: 0;
                     }
                   `}</style>
-                  {!isReportAutoPrint && (
+                  {!isReportAutoPrint && !/^\/ProposalEditor\/?$/i.test(location.pathname) && (
                     <>
                       <DealerHero />
                       <BrandBar />

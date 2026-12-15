@@ -43,7 +43,7 @@ export async function decisionAction({api,user,access,p,v,body:b,layer}){
  if(!parent || parent.account_id!==p.account_id || parent.controlled_save || ['archived','issued','sent','accepted'].includes(p.status))return fail('This proposal is read-only. Use a new editable revision.',403);
  if(b.revision!==revision)return fail('This proposal changed. Reopen it before continuing.');
  const table=api.asServiceRole.entities.Proposal;
- const condition={id:p.id,account_id:p.account_id,project_id:p.project_id,status:p.status,photo_layout:p.photo_layout??{$exists:false},review_receipts:p.review_receipts??{$exists:false}};
+ const condition={id:p.id,account_id:p.account_id,project_id:p.project_id,status:p.status,photo_layout:p.photo_layout===undefined?{$exists:false}:p.photo_layout,review_receipts:p.review_receipts===undefined?{$exists:false}:p.review_receipts};
  if(b.action==='save_photo'){
   if(!/^(cover|slot-[a-zA-Z0-9_-]{1,120})$/.test(b.slot))return fail('Choose a photograph from the proposal.');
   const edits=JSON.parse(p.photo_layout||'{}');

@@ -67,7 +67,7 @@ export default async function(req) {
 
     const single=body.passage;
     let scopedDrafts=drafts;
-    let previousBodies=null;
+
     if(generation.proposal_id){
       const p=await base44.entities.Proposal.get(generation.proposal_id);
       const project=p?.project_id ? await base44.entities.Project.get(p.project_id) : null;
@@ -97,7 +97,7 @@ export default async function(req) {
         if(body.suggest)return Response.json({text:replacement});
         parts[single.index]=replacement.trim();
         scopedDrafts={[single.section]:parts.join('\n\n')};
-        previousBodies=v.sections;
+
       }
     }else if(single)return Response.json({error:'A saved proposal is required.'},{status:409});
     const history = createEditHistory({ records: storedEdits, generations: [generation] });
