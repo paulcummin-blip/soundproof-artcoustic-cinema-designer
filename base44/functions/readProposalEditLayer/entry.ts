@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import {decisionAction} from '../../shared/proposalApproval/documentDecision.js';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { resolveEditorLayer, EDITOR_MODE } from '../../shared/proposalEdit/proposalEditEditorModel.js';
 import { resolveProposalReview } from '../../shared/proposalEdit/proposalReviewAuthority.js';
@@ -124,6 +125,12 @@ export default async function(req) {
       const storedSections: Array<{ section_type: string; body: string; is_enabled?: boolean }> =
         Array.isArray(documentValidation.sections) ? documentValidation.sections : [];
       delete documentValidation.sections;
+      const origin=generationRecords.find(row=>row.generation_id===documentValidation.generation_id);
+      layer.original_paragraphs=Object.fromEntries((origin?.gpt_output?.sections||[]).map(s=>[s.section,s.text]));
+      const decided=await decisionAction({api:base44,user,access:accessContext,p:proposal,v:documentValidation,body,layer});
+      if(decided)return decided;
+      if(layer.document_approved)approval.all_approved=true;
+      else if(proposal.review_receipts || proposal.photo_layout)approval.all_approved=false;
 
       // ── Seed the editor fields from the PUBLICATION bodies ──
       // The editor fields use writer contract IDs (decision_summary,

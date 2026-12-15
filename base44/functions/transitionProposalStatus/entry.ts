@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { validateTransition, normaliseStatus, computeRestoreStatus } from '../../shared/proposalLifecycleAuthority.ts';
+import {hasDecision} from '../../shared/proposalApproval/documentDecision.js';
+import { resolveSectionApproval } from '../../shared/proposalApproval/sectionApprovalAuthority.js';
 import { readCompleteDocument } from '../../shared/proposalEdit/readCompleteDocument.js';
 import { briefCoverageGate } from '../../shared/proposalWriter/proposalBriefCoverageGate.js';
 
@@ -56,6 +58,8 @@ export default async function(req) {
 
     if (['reviewed', 'issued', 'accepted', 'sent'].includes(normaliseStatus(target_status))) {
       const validation = await readCompleteDocument(base44.entities, proposal);
+      const approved=proposal.review_receipts||proposal.photo_layout ? await hasDecision(proposal,validation) : resolveSectionApproval({sections:validation.sections,publishedSections:validation.document_sections}).all_approved;
+      if(!approved)return Response.json({error:'Review and approve the current proposal first.'},{status:409});
       if (!validation.valid) return Response.json({ error: validation.blocked_reason, validation }, { status: 409 });
     }
 

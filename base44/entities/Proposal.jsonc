@@ -3,6 +3,8 @@
   "type": "object",
   "description": "A client-facing design report with frozen per-version comparison evidence.",
   "properties": {
+    "photo_layout": {"type": "string", "rls": {"create": {"user_condition": {"role": "__service_role_only__"}}, "update": {"user_condition": {"role": "__service_role_only__"}}, "write": {"user_condition": {"role": "__service_role_only__"}}}},
+    "review_receipts": {"type": "string", "rls": {"create": {"user_condition": {"role": "__service_role_only__"}}, "update": {"user_condition": {"role": "__service_role_only__"}}, "write": {"user_condition": {"role": "__service_role_only__"}}}},
     "document_operation_id": { "type": "string" },
     "project_id": {
       "type": "string",

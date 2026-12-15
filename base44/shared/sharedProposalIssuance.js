@@ -2,6 +2,7 @@
 // Project Library, through the EXISTING report operation, upload receipt and
 // ProjectAssetExport record. This module only decides which document types a
 // shared record may carry and whether a proposal may be issued; it stores nothing.
+import {hasDecision} from './proposalApproval/documentDecision.js';
 import { readCompleteDocument } from './proposalEdit/readCompleteDocument.js';
 import { resolveSectionApproval } from './proposalApproval/sectionApprovalAuthority.js';
 
@@ -53,6 +54,6 @@ export async function requireIssuableProposal({ service, identity, row, fingerpr
   const approval = resolveSectionApproval({
     sections: document.sections || [], publishedSections: document.document_sections || [],
   });
-  if (!approval.all_approved) throw refuse('PROPOSAL_SECTIONS_NOT_APPROVED');
+  if ((proposal.review_receipts || proposal.photo_layout) ? !await hasDecision(proposal,document) : !approval.all_approved) throw refuse('PROPOSAL_SECTIONS_NOT_APPROVED');
   return proposal;
 }

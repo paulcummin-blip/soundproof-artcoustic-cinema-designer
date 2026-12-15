@@ -1,3 +1,4 @@
+import {digest} from '../proposalApproval/documentDecision.js';
 import { validateCompleteDocument } from './completeDocumentValidation.js';
 import { buildOptionGuidance } from '../proposalWriter/writerOptionGuidance.js';
 
@@ -30,5 +31,6 @@ export async function readCompleteDocument(entities, proposal, history = {}) {
   // counts is judged against BOTH the wording the document publishes and the wording
   // the editor shows, and only the stored record carries the second of those — so
   // the approval authority is given it here rather than re-reading the rows.
-  return { ...validation, sections };
+  const image_revision=await digest(eligible.map(({id,updated_date,file_url})=>[id,updated_date,file_url]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+  return { ...validation, image_revision, sections };
 }
