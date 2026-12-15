@@ -288,7 +288,8 @@ export async function authoriseSharedEngineeringRead(entities, session, projectI
 export async function resolveSharedEvidenceRead(entities, session, projectId, versionId) {
   const config = await readSharePilotConfiguration(entities);
   if (config.status !== 'enabled') {
-    return { status: config.status === 'unavailable' ? 'unavailable' : 'denied' };
+    return { status: config.status === 'unavailable' ? 'unavailable' : 'denied',
+      ...(config.upstream?.upstream_status ? {upstream_status:config.upstream.upstream_status} : {}) };
   }
   try {
     const scope = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });

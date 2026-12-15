@@ -47,7 +47,7 @@ import {
 } from "./p14TargetCache";
 import { reconcileBassAuthorityWithPersisted } from "./completedBassResultStore";
 import { describeBassFreshnessDelta } from "./bassFreshnessAuthority";
-import { publishBassReconciliationStatus } from "./bassReconciliationStatus";
+import { publishBassReconciliationStatus, useBassReadState } from "./bassReconciliationStatus";
 import { captureBassIdentity, BASS_IDENTITY_STAGE } from "./bassIdentityDiagnostics";
 
 export function useBassAuthorityReconciliation({
@@ -154,6 +154,8 @@ export function useBassAuthorityReconciliation({
   }, [scopeId, versionId, projectHydrationReady, authorityHydrationSettled, identityEligible, identityReadiness, inputsValid, cacheKey, baseDesignFingerprint, fingerprints, targetKey, manualRequestActive, calculationInProgress, authorityStatus]);
 
   // ── Reconciliation ────────────────────────────────────────────────────
+  const readState=useBassReadState(scopeId,versionId);
+  const reconciliationScope=useRef(null);
   const reconciliationRef = useRef({ fingerprint: null, matched: null, source: null, reason: null, differences: null });
   useEffect(() => {
     if (!projectHydrationReady || !authorityHydrationSettled) return;
@@ -164,7 +166,10 @@ export function useBassAuthorityReconciliation({
     // fingerprint alone. An unresolved "free" scope is rejected here too, so the
     // async read inside the store never runs for a scope it would have to refuse.
     if (!scopeId || scopeId === "free" || !versionId || versionId === "free") return;
-    if (reconciliationRef.current.fingerprint === cacheKey) return;
+    const scopeKey=JSON.stringify([scopeId,versionId,cacheKey]);
+    if(readState==='unavailable'){reconciliationScope.current=null;return;}
+    if(reconciliationScope.current===scopeKey)return;
+    reconciliationScope.current=scopeKey;
 
     const alreadyCurrent = authorityStatus === "AUTHORITATIVE" && authorityCurrentFingerprint === cacheKey;
     reconciliationRef.current = { fingerprint: cacheKey, matched: null, source: null, reason: null, differences: null };
@@ -224,7 +229,8 @@ export function useBassAuthorityReconciliation({
         && latestIdentityRef.current.versionId === versionId,
     })
       .then((outcome) => {
-        if (!outcome || outcome.fingerprint !== cacheKey) return;
+        if (!outcome || outcome.fingerprint !== cacheKey || latestIdentityRef.current.cacheKey!==cacheKey
+            || latestIdentityRef.current.digest!==callDigest || reconciliationScope.current!==scopeKey) return;
         // The result is for the project/version the reconciliation was started
         // for. If the live identity has moved to a different scope while the
         // cache record was being read, the result is discarded — it is never
@@ -278,8 +284,10 @@ export function useBassAuthorityReconciliation({
         }));
       })
       .catch((error) => {
+        if (reconciliationScope.current!==scopeKey || latestIdentityRef.current.cacheKey!==cacheKey
+          || latestIdentityRef.current.scopeId!==scopeId || latestIdentityRef.current.versionId!==versionId)return;
         publishBassReconciliationStatus(scopeId, versionId, {
-          ran: true, matched: false, reason: `reconciliation-error: ${error?.message || String(error)}`,
+          ran: true, matched: false, readStatus:'unavailable', reason: `reconciliation-error: ${error?.message || String(error)}`,
           authorityStatusAfter: authorityStatus,
         });
       });
@@ -302,6 +310,7 @@ export function useBassAuthorityReconciliation({
     optimiserVersions,
     digest,
     reconciliationSource,
+    readState,
     targetCacheHydrated,
     inputsValid,
   ]);

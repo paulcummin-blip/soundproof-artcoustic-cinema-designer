@@ -28,7 +28,7 @@ export function useAutomaticBassCalculation(p) {
     manualAnalysisRequest, calculationInProgress, cachedContract, completedContractMatches,
     hasPublishedContract, publishedBaseDesign, baseDesignFingerprint, cacheKey,
     targetFamilyProgress, onCalculate, isDragging, heavyActionRunning, stage2Updating, equivalentInFlight,
-    targetCacheHydrated, restoredOutdated, productEdit, stage2Owner, selectionBlocked,
+    targetCacheHydrated, restoredOutdated, restorationUnavailable, productEdit, stage2Owner, selectionBlocked,
   } = p;
   const pointerBusy = useIsDragActive();
   const userQuiet = useUserQuiet();
@@ -52,6 +52,7 @@ export function useAutomaticBassCalculation(p) {
 
   useEffect(() => {
     if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
+    if (restorationUnavailable && !designChangedThisSession && productEdit?.current!==cacheKey) return;
     // A cached selection can supersede a running calculation without
     // ever queuing a replacement. Release its attempt before the cache exit.
     autoCalculatedKeyRef.current = retainedForegroundAttempt(
@@ -98,7 +99,7 @@ export function useAutomaticBassCalculation(p) {
     calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract,
     publishedBaseDesign, baseDesignFingerprint, targetFamilyProgress.resolved,
     targetFamilyProgress.total, onCalculate, isDragging, userQuiet, heavyActionRunning,
-    stage2Updating, designChangedThisSession, equivalentInFlight, targetCacheHydrated, restoredOutdated,
+    stage2Updating, designChangedThisSession, equivalentInFlight, targetCacheHydrated, restoredOutdated, restorationUnavailable,
     cacheKey, productEdit, stage2Owner, selectionBlocked, pointerBusy]);
 
   // ADI Stage E: the automatic path has genuinely stopped short (its one

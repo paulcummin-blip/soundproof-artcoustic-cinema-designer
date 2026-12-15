@@ -71,7 +71,7 @@ export function useSharedBassAuthorityReconciliation(projectId, versionId) {
       });
     }).catch((error) => {
       if (!cancelled) publishBassReconciliationStatus(projectId, versionId, {
-        bassRowReceived: false, reason: `missing bass row: ${error?.message || String(error)}`,
+        bassRowReceived: false, reason:'cache-record-unavailable', readStatus:'unavailable',
       });
     });
     return () => { cancelled = true; };

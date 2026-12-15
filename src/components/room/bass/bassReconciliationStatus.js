@@ -38,10 +38,23 @@ export function useBassReconciliationStatus(projectId, versionId) {
  */
 export function useRestoredOutdatedVerdict(projectId, versionId, cacheKey) {
   const status = useBassReconciliationStatus(projectId, versionId);
-  return !!cacheKey
-    && status?.cacheKey === cacheKey
-    && status?.matched === false
-    && status?.reason !== "reconciling";
+  return confirmedOutdated(status,cacheKey);
+}
+
+export function confirmedOutdated(status,cacheKey) {
+  return !!cacheKey && status?.cacheKey===cacheKey && status.matched===false
+    && status.readStatus!=='unavailable' && (status.reason==='missing bass row' ||
+      status.reason==='saved-contract-rejected-by-authority-gate' ||
+      status.reason?.startsWith('no-saved-contract-for-rebuilt-identity:')===true);
+}
+
+// Observe a scalar so publishing ordinary diagnostic fields cannot re-run the check.
+export function useBassReadState(projectId,versionId) {
+  return useSyncExternalStore(
+    listener=>{listeners.add(listener);return ()=>listeners.delete(listener);},
+    ()=>readBassReconciliationStatus(projectId,versionId)?.readStatus || null,
+    ()=>null,
+  );
 }
 
 const scopeKey = (projectId, versionId) =>
