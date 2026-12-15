@@ -8,20 +8,7 @@
 // resolves that layout as INCOMPLETE evidence. It is never a failure verdict and
 // never a pass (handover section 2, step 6).
 
-// ADI and placement share CPU in this tab. Let active layouts finish and
-// retain their evidence, but defer dispatch of further layouts until all
-// foreground searches have exited, including cancellation and errors.
-const pools = new Set();
-let foregroundSearches = 0;
-export function deferPrimaryLedDispatch() {
-  foregroundSearches++;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    if (--foregroundSearches === 0) for (const resume of pools) resume();
-  };
-}
+import { onForegroundSearchIdle, isForegroundSearchActive } from "../foregroundSearchPriority.js";
 
 const defaultCreateWorker = () => new Worker(
   new URL("./primaryLedWorker.js", import.meta.url),
@@ -79,7 +66,7 @@ export function createPrimaryLedWorkerPool({ size = defaultPoolSize(globalThis.n
   }
 
   function drain() {
-    while (!closed && !foregroundSearches && waiting.length) {
+    while (!closed && !isForegroundSearchActive() && waiting.length) {
       if (!idle.length && created >= size) return;
       const job = waiting.shift();
       try {
@@ -96,7 +83,7 @@ export function createPrimaryLedWorkerPool({ size = defaultPoolSize(globalThis.n
       }
     }
   }
-  pools.add(drain);
+  const unsubscribe = onForegroundSearchIdle(drain);
 
   const evaluateLayout = ({ layout, run, recipes, includeCurves }) => new Promise((resolve) => {
     if (closed) { resolve(incomplete("cancelled")); return; }
@@ -107,7 +94,7 @@ export function createPrimaryLedWorkerPool({ size = defaultPoolSize(globalThis.n
 
   const terminate = () => {
     closed = true;
-    pools.delete(drain);
+    unsubscribe();
     for (const worker of live) { try { worker.terminate(); } catch { /* already gone */ } }
     live.clear();
     idle.length = 0;

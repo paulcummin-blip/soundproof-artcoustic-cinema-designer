@@ -1,4 +1,4 @@
-import { deferPrimaryLedDispatch } from "../primaryLed/primaryLedWorkerPool";
+import { beginForegroundSearch } from "../foregroundSearchPriority.js";
 import { buildStage2Sources } from '../stage2/stage2CanonicalEvaluation.js';
 import { electronicContext, stable } from "../optimiseWorkflow/electronicApplication.js";
 import { validateConfirmedCandidate, validatePublishedBaseline, effectiveConfigurationKey, validateCandidateForRun } from "./confirmedCandidateValidity.js";
@@ -709,7 +709,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
   }
 
   let runResult = null;
-  const resumePlacement = deferPrimaryLedDispatch();
+  const resumePlacement = beginForegroundSearch();
 
   try {
     if (integrationContext) {
