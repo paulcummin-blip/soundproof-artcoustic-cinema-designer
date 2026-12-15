@@ -1,3 +1,4 @@
+import ReviewStudio from '@/components/proposal/editor/ReviewStudio';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { readProjectRecord } from '@/components/state/projectReadCache';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -1003,6 +1004,13 @@ export default function ProposalEditor() {
   });
 
   const typeLabel = getProposalTypeLabel(proposal?.proposal_type);
+  if(!shared && !archived && !['accepted','issued','sent'].includes(proposal.status) && proposal.metadata?.brief_coverage_required!==undefined) {
+    return <ProposalRenderBoundary onReturn={goToProposalCentre}>
+      <ReviewStudio key={proposal.id} proposal={proposal} context={projectContext} versions={proposalVersionNames}
+        images={composedImages} records={artcousticRecords} comparison={comparisonTableForDisplay} comparisonBlock={comparisonBlockReason}
+        identity={resolveExportIdentity} brief={projectBrief} library={goToProposalCentre} revise={goToRegeneration}/>
+    </ProposalRenderBoundary>;
+  }
 
   return (
     <ProposalRenderBoundary onReturn={goToProposalCentre}>
