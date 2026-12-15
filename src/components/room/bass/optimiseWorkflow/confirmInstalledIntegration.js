@@ -6,7 +6,8 @@ import { evaluateStage2Confirmation } from "../stage2/stage2CanonicalEvaluation"
 export function confirmInstalledIntegration(rawTransfer, params, fingerprint) {
   const fallback = () => evaluateStage2Confirmation(rawTransfer, params);
   if (!fingerprint || typeof Worker !== "function") return fallback();
-  const requestId = "verify-" + fingerprint;
+globalThis.__sp11?.("independentStart");
+    const requestId = "verify-" + fingerprint;
   return new Promise((resolve, reject) => {
     let worker, timer, done = false;
     const stop = () => {
@@ -17,7 +18,8 @@ export function confirmInstalledIntegration(rawTransfer, params, fingerprint) {
     const recover = () => {
       if (done) return;
       stop();
-      try { resolve(fallback()); } catch (error) { reject(error); }
+globalThis.__sp11?.("fallback");
+        try { resolve(fallback()); } catch (error) { reject(error); }
     };
     try {
       worker = new Worker(new URL("../stage2/stage2Placement.worker.js", import.meta.url), { type: "module" });
@@ -26,7 +28,8 @@ export function confirmInstalledIntegration(rawTransfer, params, fingerprint) {
         if (data?.requestId !== requestId || data?.fingerprint !== fingerprint
             || data?.phase !== "confirmation" || data.type !== "complete" || !data.result) return recover();
         stop();
-        resolve(data.result);
+globalThis.__sp11?.("independentEnd");
+          resolve(data.result);
       };
       worker.onerror = worker.onmessageerror = recover;
       timer = setTimeout(recover, 15000);

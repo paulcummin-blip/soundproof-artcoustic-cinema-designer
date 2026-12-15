@@ -503,7 +503,7 @@ export function useEngineeringPublicationEffect({
             ownerContext = getSharedReadContext();
           }
           return deliverPublication({
-            request, invoke: payload => base44.functions.invoke('publishEngineering', payload),
+            request, invoke: payload => {globalThis.__sp11?.('pub',new TextEncoder().encode(JSON.stringify(payload)).length);return base44.functions.invoke('publishEngineering',payload).then(r=>{globalThis.__sp11?.('ack',r.status);return r})},
             canContinue: () => !cancelled,
             standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
             readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),

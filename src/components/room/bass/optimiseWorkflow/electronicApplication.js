@@ -164,18 +164,23 @@ export async function executeElectronicTransaction({before,after,receipt,persist
     // STEP-4: persist resolves only after its conditional version write was acknowledged
     // as committed, so the stored settings are the ones just written; there is no
     // confirming read. A failed or uncertain persist is read back in the catch below.
-    await persist(after,{...receipt,status:"verifying"});
+globalThis.__sp11?.("save1");
+      await persist(after,{...receipt,status:"verifying"});
     ensure();
-    commit(after,{...receipt,status:"verifying"});
+globalThis.__sp11?.("commit");
+      commit(after,{...receipt,status:"verifying"});
     ensure();
-    verified=await verify(after);
+globalThis.__sp11?.("verify");
+      verified=await verify(after);
     ensure();
     if(!verified?.ok)throw new Error("Canonical recalculation did not reproduce the confirmed candidate.");
     const finalReceipt={...receipt,status:"verified",verifiedAt:new Date().toISOString(),resultFingerprint:verified.fingerprint,integrationIdentity:verified.integrationIdentity || null,afterLevels:verified.levels};
-    await persist(after,finalReceipt);
+globalThis.__sp11?.("save2");
+      await persist(after,finalReceipt);
     ensure();
     commit(after,finalReceipt);
-    return finalReceipt;
+globalThis.__sp11?.("saved");
+      return finalReceipt;
   } catch(error) {
     if(wrote){
       // Do not overwrite another operation's electronic edits. Preserve the

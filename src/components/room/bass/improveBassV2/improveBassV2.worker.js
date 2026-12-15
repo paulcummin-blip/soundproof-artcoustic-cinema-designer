@@ -36,7 +36,7 @@ import { runGroupedGainSearch } from "./groupedGainSearch.js";
 import { runGroupedPhaseSearch } from "./groupedPhaseSearch.js";
 
 self.onmessage = (event) => {
-  const { requestId, phase, ...params } = event.data || {};
+  const sp11start=Date.now(); const { requestId, phase, ...params } = event.data || {};
   if (!requestId) {
     self.postMessage({ type: "error", requestId: null, error: "Missing requestId" });
     return;
@@ -45,28 +45,28 @@ self.onmessage = (event) => {
   try {
     if (phase === "integration-context") {
       integrationContext = params.context;
-      self.postMessage({ type: "complete", requestId, phase, result: { ready: true } });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase, result: { ready: true } });
     } else if (phase === "crossover-integration") {
       const rawTransfer = attachIntegration(params.rawTransfer);
       const result = runCrossoverIntegrationSearch({ ...params, rawTransfer,
         crossover: integrationContext.crossover,
         speakerModels: integrationContext.speakerSources.map(s => s.modelKey) });
-      self.postMessage({ type: "complete", requestId, phase, result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase, result });
     } else if (phase === "placement") {
       const result = evaluateStage2Placement(params);
-      self.postMessage({ type: "complete", requestId, phase: "placement", result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase: "placement", result });
     } else if (phase === "seating-batch") {
       const result = evaluateSeatingBatch(params);
-      self.postMessage({ type: "complete", requestId, phase: "seating-batch", result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase: "seating-batch", result });
     } else if (phase === "grouped-phase") {
       const result = runGroupedPhaseSearch(params);
-      self.postMessage({ type: "complete", requestId, phase, result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase, result });
     } else if (phase === "grouped-delay") {
       const result = runGroupedDelaySearch(params);
-      self.postMessage({ type: "complete", requestId, phase, result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase, result });
     } else if (phase === "grouped-gain") {
       const result = runGroupedGainSearch(params);
-      self.postMessage({ type: "complete", requestId, phase, result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase, result });
     } else if (phase === "confirmation") {
       const { rawTransfer, tuning, tuningVariant, ...p14Params } = params;
       const result = evaluateStage2ConfirmationWithTuning(attachIntegration(rawTransfer), {
@@ -74,7 +74,7 @@ self.onmessage = (event) => {
         tuningVariant: tuningVariant || "delay-polarity-trim",
         ...p14Params,
       });
-      self.postMessage({ type: "complete", requestId, phase: "confirmation", result });
+      self.postMessage({ type: "complete", sp11start,sp11end:Date.now(), requestId, phase: "confirmation", result });
     } else {
       self.postMessage({ type: "error", requestId, error: `Unknown phase: ${phase}` });
     }

@@ -319,7 +319,8 @@ export default function OptimiseAndCalculate({
     // waits for the bass owner to advance past the key captured before ITS
     // commit. (Mirrors handlePhysicalRecalculate's fingerprint-advancement wait.)
     const preCommitKeyRef={current:sharedRef.current?.cacheKey||null};
-    return withElectronicPersistence(projectId,versionId,async io=>{
+    globalThis.__sp11?.("transaction");
+  return withElectronicPersistence(projectId,versionId,async io=>{
       if(!settingsEqual(await io.readback(),before))throw new Error("The saved starting settings changed. Run ADI again.");
       const guard=()=>{
         const live=liveElectronicRef.current;
@@ -575,6 +576,7 @@ export default function OptimiseAndCalculate({
 
   // ── Main orchestration: triggered by the OPTIMISE & CALCULATE button ──
   const handleStart = useCallback(async ({ manual = false } = {}) => {
+    globalThis.__sp11?.("origin",manual);if(manual)window.__sp11Setup=null;
     if (runningRef.current) return;
     if (bassActionDisabled || !hasCanonicalInstances) return;
 
@@ -780,7 +782,8 @@ export default function OptimiseAndCalculate({
         key: trace.designFingerprint, base: startingBase, target: startingTarget, superseded: false };
       automaticSearch.current = search;
       const superseded = () => !!search && (search.superseded || automaticSearchSuperseded(search, sharedRef.current));
-      const result = await runOptimisation({
+      globalThis.__sp11?.("adi-start",activeRun.runId,trace.designFingerprint?.slice(0,24));if(window.__sp11Compare && window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517"){window.__sp11Compare=false;window.__sp11Load?.()}
+  const result = await runOptimisation({
         projectId,
         versionId,
         runId: activeRun.runId,
@@ -796,7 +799,8 @@ export default function OptimiseAndCalculate({
         appState,
       });
 
-      measuredRuntime = result.runtimeMetrics || measuredRuntime;
+      globalThis.__sp11?.("adi-end",result.status);
+  measuredRuntime = result.runtimeMetrics || measuredRuntime;
       trace.engineStatus = result.status || null;
       trace.superseded = getLatestOptimiserRun(projectId, versionId)?.runId !== activeRun.runId;
       if (trace.superseded) return;
@@ -1426,7 +1430,8 @@ export default function OptimiseAndCalculate({
         // landed with matching engineering identity, editing is authorised,
         // and no conflicting write is pending. A denied admission (403 /
         // RECOVERY_REQUIRED) throws here and the failure is retained below.
-        await waitForOptimiserPlanSave(projectId, versionId, completed.run.runId);
+        globalThis.__sp11?.("final-plan");
+  await waitForOptimiserPlanSave(projectId, versionId, completed.run.runId);
         // After a proven save (reused-landed or written), clear a stale
         // plan_save_blocked failure conditionally — only for THIS run, and only
         // when the save path verified it. The owner's landed-recovery already
@@ -1681,7 +1686,7 @@ export default function OptimiseAndCalculate({
     }, 50);
   }, [projectId, versionId]);
   useEffect(() => {
-    if (autoElectronicDecision.run) startElectronicRun(autoElectronicDecision.key);
+    if (window.__sp11Setup!==projectId && autoElectronicDecision.run) startElectronicRun(autoElectronicDecision.key);
   }, [autoElectronicDecision.run, autoElectronicDecision.key, startElectronicRun]);
   useEffect(() => () => {
     clearTimeout(autoElectronicTimerRef.current);
@@ -1857,6 +1862,12 @@ export default function OptimiseAndCalculate({
 
   return (
     <div className="space-y-3">
+      {window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517" && !readOnly && !adiWorkflowRunning && subwooferInstances?.length===4 && subwooferInstances.every((s,i)=>s.model?.toLowerCase()===(i<2?"sub3-12":"sub2-12")) && <button type="button" onClick={()=>{
+  window.__sp11Setup=projectId;globalThis.__sp11?.("action");commitInstances(subwooferInstances.map(({phaseControlDeg,tuningSource,appliedV2Provenance,...s})=>({...s,delayMs:0,gainDb:0,polarity:1})));
+  appState.updateGlobalSpl({crossover:{"frequencyHz":90,"speakerHpSlopeDbPerOct":24,"subwooferLpSlopeDbPerOct":24,"linkFrequencies":true,"subwooferFrequencyHz":90},bassAdiReceipt:null});
+}}>Internal fixture · reset for publication check</button>}
+      {window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517" && window.__sp11Setup===projectId && !adiWorkflowRunning && !readOnly && <button type="button" disabled={bassActionDisabled} onClick={runCalibrationAutoApply}>Internal fixture · manual ADI</button>}
+      {window.parent!==window && location.hostname==="preview--sound-proof-cinema-designer.base44.app" && projectId==="6b1eb2c6945f6dcddaaa5d2b" && versionId==="6b1eb2dc8759101cc09e8517" && window.__sp11Setup===projectId && !adiWorkflowRunning && !readOnly && <button type="button" disabled={bassActionDisabled} onClick={()=>{window.__sp11Compare=true;runCalibrationAutoApply()}}>Internal fixture · ADI with placement comparison</button>}
       {adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt, shared?.authoritative?.integrationIdentity) && !adiWorkflowRunning && (
         <p className="rounded-lg border border-[#E5E5E5] bg-[#F8F8F8] p-3 text-[12px] text-[#3E4349]" role="status">
           Speaker or crossover settings have changed since ADI checked their integration.
