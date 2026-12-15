@@ -33,6 +33,10 @@ function fixture() {
       if(fixture.dropBefore){fixture.dropBefore=false;throw Error('browser offline before server receives request');}
     }
     if(body.action==='report_record_put'&&fixture.dropRecordBefore){fixture.dropRecordBefore=false;throw Error('offline before record endpoint');}
+    if(body.action==='report_record_put' && fixture.unclaimed){
+      fixture.unclaimed--;
+      return {data:{state:'unknown'}};
+    }
     const data=await handleReportUpload({service,caller,user,body,file:multipart?value.get('file'):value.file});
     if(body.action==='report_upload_put'&&fixture.dropAfter){fixture.dropAfter=false;throw Error('browser lost completed upload response');}
     if(body.action==='report_record_put'&&fixture.dropRecordAfter){fixture.dropRecordAfter=false;throw Error('lost record endpoint response');}
@@ -118,4 +122,14 @@ test('guarded finalization rejects a different project and cannot overwrite a co
  await assert.rejects(f.invoke({action:'report_record_put',operation_id:f.op.operation_id,row:{...row,project_id:'other-project'}}),/IDENTITY/);
  await assert.rejects(f.invoke({action:'report_record_put',operation_id:f.op.operation_id,row:{...row,source_fingerprints:{engineeringFingerprint:'changed'}}}),/IDENTITY/);
  assert.equal(f.calls.create,1);assert.equal(f.assets.length,1);
+});
+
+test('stored upload with no record claim resumes once on server ready, without recapturing', async()=>{
+ const f=fixture();f.unclaimed=1;await f.save();
+ assert.equal(f.calls.upload,1);assert.equal(f.calls.create,1);assert.equal(f.assets.length,1);
+ assert.equal(f.op.report_record.state,'stored');
+});
+test('two inconclusive admissions stop without a third attempt', async()=>{
+ const f=fixture();f.unclaimed=3;await assert.rejects(f.save(),/uncertain/);
+ assert.equal(f.unclaimed,1);assert.equal(f.calls.upload,1);assert.equal(f.calls.create,0);
 });

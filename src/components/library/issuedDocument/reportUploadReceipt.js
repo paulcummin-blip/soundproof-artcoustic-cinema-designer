@@ -53,7 +53,14 @@ export function reportUploadReceiptApi({ invoke, entry, update }) {
         throw new Error(recordMessage(result.state));
       },
       async create(row) {
-        const result = await recordState('report_record_put', row);
+        let result = await recordState('report_record_put', row);
+        // A private PDF can be durable before a claim is visible. Only the
+        // server's identity-checked status can authorise one guarded resume.
+        // A genuinely unknown write, refusal or live writer never qualifies.
+        if (row.document_type === 'project' && ['unknown', 'ready'].includes(result.state)) {
+          const status = await recordState('report_record_status', row);
+          result = status.state === 'ready' ? await recordState('report_record_put', row) : status;
+        }
         if (result.state !== 'stored') throw new Error(recordMessage(result.state));
         return result;
       },
