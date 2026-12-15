@@ -26,7 +26,7 @@
  */
 
 import { isProtectedFrequency, isProtectedSmoothedFrequency } from "@/components/utils/houseCurveFitProtection";
-import { getSourceDomainBoostAllowance } from "@/components/utils/subwooferCapability";
+import { prepareSourceDomainBoostAllowance } from "@/components/utils/subwooferCapability";
 import { applyBassSmoothing } from "@/components/room/bass/bassGraphSmoothing";
 
 // Exported so the persisted correction trace states the real envelope limits
@@ -228,6 +228,7 @@ export function predictRealisticPostCalibrationCorrection({
   const availableBoostHeadroomDb = Math.max(0, -globalTrimDb);
 
   // ── Stage 3: Realistic EQ correction from O(f) ──
+  let allowanceAt;
   const rawCorrectionCurve = maximumCapabilityCurve.map((point) => {
     const frequency = point.frequency;
     const operatingSpl = Number.isFinite(point.spl) ? point.spl + globalTrimDb : null;
@@ -252,14 +253,10 @@ export function predictRealisticPostCalibrationCorrection({
       if (!Array.isArray(activeSubs) || !activeSubs.length) {
         correctionDb = Math.max(0, nominalBoost);
       } else {
-        const allowance = getSourceDomainBoostAllowance({
-          frequency,
-          requestedBoostDb: nominalBoost,
-          activeSubs,
-          usableLfHz,
-          maxBoostDb: MAX_BOOST_DB,
-          requestedSystemOutputDb,
+        allowanceAt ??= prepareSourceDomainBoostAllowance({
+          activeSubs, usableLfHz, maxBoostDb: MAX_BOOST_DB, requestedSystemOutputDb,
         });
+        const allowance = allowanceAt(frequency, nominalBoost);
         correctionDb = Math.max(0, Math.min(nominalBoost, Number(allowance.allowedBoostDb) || 0));
       }
     } else {

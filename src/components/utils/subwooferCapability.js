@@ -132,25 +132,25 @@ export function getCurrentSystemSourceOutput(activeSubs) {
   return getCombinedRequestedOutputDb(activeSubs) + getOverallLfeGainDb(activeSubs);
 }
 
-export function getSourceDomainBoostAllowance({ frequency, requestedBoostDb, activeSubs, usableLfHz, maxBoostDb = 6, requestedSystemOutputDb, amplifierPowerPerSubW = null }) {
-  const requested = Math.max(0, Number(requestedBoostDb) || 0);
+export function getSourceDomainBoostAllowance(options) {
+  return prepareSourceDomainBoostAllowance(options)(options.frequency, options.requestedBoostDb);
+}
+
+// One prediction sweep owns these immutable source inputs. A new prediction
+// always rebuilds them, including changes to target, model, tuning or power.
+// The requested boost, coverage, interpolated SPL and limits remain per point.
+export function prepareSourceDomainBoostAllowance({
+  activeSubs, usableLfHz, maxBoostDb = 6, requestedSystemOutputDb, amplifierPowerPerSubW = null,
+}) {
   const amplifierAuthority = getPerSubwooferAmplifierAuthority(activeSubs, amplifierPowerPerSubW);
-  const systemCapabilityDb = getSystemSourceCapability(activeSubs, frequency, amplifierPowerPerSubW);
   const configuredSystemOutputDb = getCurrentSystemSourceOutput(activeSubs);
   const currentSystemSourceOutputDb = isFiniteNumber(requestedSystemOutputDb)
     ? Number(requestedSystemOutputDb)
     : configuredSystemOutputDb;
-  // 3 dB total design reserve: the boost allowance is clamped to the safely
-  // derated capability (raw maximum − P14_SAFETY_MARGIN_DB), not the raw
-  // product ceiling. This is a single 3 dB reserve, NOT 3 dB stacked on top
-  // of the existing P14 margin — P14_SAFETY_MARGIN_DB IS the total reserve.
-  const availableHeadroomDb = isFiniteNumber(systemCapabilityDb) && isFiniteNumber(currentSystemSourceOutputDb)
-    ? (systemCapabilityDb - P14_SAFETY_MARGIN_DB) - currentSystemSourceOutputDb : null;
-  const normalAllowedBoostDb = availableHeadroomDb == null ? Math.min(requested, maxBoostDb) : Math.max(0, Math.min(requested, maxBoostDb, availableHeadroomDb));
-  const evaluationHz = Number(frequency);
-  const sourceCoverage = (activeSubs || []).map((sub) => {
-    const modelKey = getModelKey(sub);
+  const curves = [];
+  const ranges = amplifierAuthority.sourceAuthorities.map(({ modelKey }) => {
     const curve = getSubwooferCurve(modelKey) || [];
+    curves.push(prepareCurve(curve));
     const curveFrequencies = curve.map((point) => Number(point?.hz ?? point?.frequency)).filter(Number.isFinite);
     const approvedRange = getApprovedFrequencyRangeHz(modelKey);
     const lowerHz = curveFrequencies.length ? Math.min(...curveFrequencies) : Number(approvedRange?.[0]);
@@ -158,37 +158,53 @@ export function getSourceDomainBoostAllowance({ frequency, requestedBoostDb, act
       curveFrequencies.length ? Math.max(...curveFrequencies) : -Infinity,
       Number.isFinite(Number(approvedRange?.[1])) ? Number(approvedRange[1]) : -Infinity,
     );
-    return {
-      modelKey,
-      lowerHz: Number.isFinite(lowerHz) ? lowerHz : null,
-      upperHz: Number.isFinite(upperHz) ? upperHz : null,
-      covered: Number.isFinite(evaluationHz)
-        && Number.isFinite(lowerHz)
-        && Number.isFinite(upperHz)
-        && evaluationHz >= lowerHz
-        && evaluationHz <= upperHz,
-    };
+    return { modelKey, lowerHz, upperHz };
   });
-  // The approved usable-LF (-6 dB) point is not a brick wall. At lower P14
-  // operating levels, the frequency-dependent product curve can retain enough
-  // headroom for safe correction below that point. The actual capability curve
-  // and +6 dB bank limit remain authoritative; correction is blocked only
-  // outside the available engineering/approved frequency coverage.
-  const frequencyCoveredByProducts = sourceCoverage.length > 0
-    && sourceCoverage.every((source) => source.covered);
-  const rampFraction = frequencyCoveredByProducts ? 1 : 0;
-  return {
-    systemCapabilityDb,
-    amplifierAuthority,
-    currentSystemSourceOutputDb,
-    availableHeadroomDb,
-    headroomDb: availableHeadroomDb,
-    requestedBoostDb: requested,
-    usableLfHz: isFiniteNumber(usableLfHz) ? Number(usableLfHz) : null,
-    sourceCoverage,
-    frequencyCoveredByProducts,
-    lfRampFraction: rampFraction,
-    lfRampLimitDb: normalAllowedBoostDb * rampFraction,
-    allowedBoostDb: normalAllowedBoostDb * rampFraction,
+
+  return (frequency, requestedBoostDb) => {
+    const requested = Math.max(0, Number(requestedBoostDb) || 0);
+    const systemCapabilityDb = sumSourceCapability(curves, amplifierAuthority, frequency);
+    // 3 dB total design reserve: the boost allowance is clamped to the safely
+    // derated capability (raw maximum − P14_SAFETY_MARGIN_DB), not the raw
+    // product ceiling. This is a single 3 dB reserve, NOT 3 dB stacked on top
+    // of the existing P14 margin — P14_SAFETY_MARGIN_DB IS the total reserve.
+    const availableHeadroomDb = isFiniteNumber(systemCapabilityDb) && isFiniteNumber(currentSystemSourceOutputDb)
+      ? (systemCapabilityDb - P14_SAFETY_MARGIN_DB) - currentSystemSourceOutputDb : null;
+    const normalAllowedBoostDb = availableHeadroomDb == null ? Math.min(requested, maxBoostDb) : Math.max(0, Math.min(requested, maxBoostDb, availableHeadroomDb));
+    const evaluationHz = Number(frequency);
+    const sourceCoverage = ranges.map(({ modelKey, lowerHz, upperHz }) => {
+      return {
+        modelKey,
+        lowerHz: Number.isFinite(lowerHz) ? lowerHz : null,
+        upperHz: Number.isFinite(upperHz) ? upperHz : null,
+        covered: Number.isFinite(evaluationHz)
+          && Number.isFinite(lowerHz)
+          && Number.isFinite(upperHz)
+          && evaluationHz >= lowerHz
+          && evaluationHz <= upperHz,
+      };
+    });
+    // The approved usable-LF (-6 dB) point is not a brick wall. At lower P14
+    // operating levels, the frequency-dependent product curve can retain enough
+    // headroom for safe correction below that point. The actual capability curve
+    // and +6 dB bank limit remain authoritative; correction is blocked only
+    // outside the available engineering/approved frequency coverage.
+    const frequencyCoveredByProducts = sourceCoverage.length > 0
+      && sourceCoverage.every((source) => source.covered);
+    const rampFraction = frequencyCoveredByProducts ? 1 : 0;
+    return {
+      systemCapabilityDb,
+      amplifierAuthority,
+      currentSystemSourceOutputDb,
+      availableHeadroomDb,
+      headroomDb: availableHeadroomDb,
+      requestedBoostDb: requested,
+      usableLfHz: isFiniteNumber(usableLfHz) ? Number(usableLfHz) : null,
+      sourceCoverage,
+      frequencyCoveredByProducts,
+      lfRampFraction: rampFraction,
+      lfRampLimitDb: normalAllowedBoostDb * rampFraction,
+      allowedBoostDb: normalAllowedBoostDb * rampFraction,
+    };
   };
 }

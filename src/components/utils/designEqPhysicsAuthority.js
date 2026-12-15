@@ -18,8 +18,15 @@ let _correctabilityGate = null;
 export function setCorrectabilityGate(assessment) { _correctabilityGate = assessment; }
 export function clearCorrectabilityGate() { _correctabilityGate = null; }
 
+function finiteCurvePoints(curve) {
+  return (Array.isArray(curve) ? curve : []).filter((point) => finite(point?.frequency) && finite(point?.spl));
+}
+
 export function curveSplAt(curve, frequency) {
-  const points = (Array.isArray(curve) ? curve : []).filter((point) => finite(point?.frequency) && finite(point?.spl));
+  return interpolateFinitePoints(finiteCurvePoints(curve), frequency);
+}
+
+function interpolateFinitePoints(points, frequency) {
   if (!points.length || !finite(frequency)) return null;
   if (frequency <= points[0].frequency) return Number(points[0].spl);
   if (frequency >= points.at(-1).frequency) return Number(points.at(-1).spl);
@@ -75,9 +82,12 @@ export function validatePhysicalEqAction(classification, appliedCorrectionDb) {
 }
 
 export function findAggregatePeakBoostViolations(rawCurve, postEqCurve, targetCurve) {
+  // The final curve is fixed for this sweep. Filter once, preserving input
+  // order and the exact interpolation used by individual safety checks.
+  const finalPoints = finiteCurvePoints(postEqCurve);
   return (Array.isArray(rawCurve) ? rawCurve : []).map((point) => {
     const targetSpl = interpolateCanonicalTarget(targetCurve, point.frequency);
-    const finalSpl = curveSplAt(postEqCurve, point.frequency);
+    const finalSpl = interpolateFinitePoints(finalPoints, point.frequency);
     const rawResidualDb = finite(targetSpl) ? Number(point.spl) - Number(targetSpl) : null;
     const aggregateCorrectionDb = finite(finalSpl) ? Number(finalSpl) - Number(point.spl) : null;
     return { frequencyHz: Number(point.frequency), rawSpl: Number(point.spl), targetSpl, rawResidualDb, aggregateCorrectionDb };
