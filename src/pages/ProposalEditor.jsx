@@ -59,6 +59,7 @@ import ProposalReviewRequiredDialog from '@/components/proposal/editor/ProposalR
 import ProposalSectionSidebar from '@/components/proposal/editor/ProposalSectionSidebar';
 import { projectProposalsPath, regenerateProposalPath } from '@/components/proposal/proposalRoutes';
 import ProposalEditorNotices from '@/components/proposal/editor/ProposalEditorNotices';
+import {asBrief} from '../../shared/clientBrief.js';
 import BriefEditor, {useProjectBrief} from '@/components/projects/ClientBrief';
 import useProposalReviewGate from '@/components/proposal/editor/useProposalReviewGate';
 import ProposalApprovalRequiredDialog from '@/components/proposal/editor/ProposalApprovalRequiredDialog';
@@ -189,8 +190,8 @@ export default function ProposalEditor() {
   // Each preserves the dealer's intended local state on failure and exposes a
   // Retry that re-runs the last write.
   const projectBrief=useProjectBrief(proposal?.project_id,proposal?.version_id||proposal?.selected_version_ids?.[0]);
-  const briefOutdated=projectBrief.record?.summary && !proposal?.metadata?.without_brief &&
-    (proposal?.metadata?.project_brief_revision||'')!==projectBrief.record.revision;
+  const briefOutdated=!!proposal && !!projectBrief.record?.revision && !proposal.metadata?.without_brief &&
+    asBrief(projectBrief.record.summary) !== (proposal.client_brief||'');
   const notesSave = useTrackedSave();
   const toast = useToast();
 

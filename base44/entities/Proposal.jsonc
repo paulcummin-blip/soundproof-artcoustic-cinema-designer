@@ -149,6 +149,8 @@
           "default": "professional",
           "nullable": true
         },
+        "project_brief_revision": {"type":"string","nullable":true},
+        "without_brief": {"type":"boolean","default":false},
         "brief_coverage_required": {
           "type": "boolean",
           "default": false,
