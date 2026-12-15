@@ -1632,7 +1632,7 @@ export default function OptimiseAndCalculate({
     userQuiet, isDragging: dragActive, electronicMissing,
     editingAvailable: getSaveMode(projectId) !== "blocked",
   });
-  const checkedRun = useRef(null);
+  /*SP10*/useEffect(()=>{if(autoElectronicDecision.run || retained)globalThis.__sp10?.('review',autoElectronicDecision.reason,retained,shared?.cacheKey?.slice(0,23),savedJointPlan?.recordKind,shared?.completedBassAuthority?.contract?.fingerprints?.baseDesign===shared?.baseDesignFingerprint,planSuperseded,!!verifiedElectronicChanges(savedJointPlan,appState?.splConfig?.bassAdiReceipt,{projectId,versionId,currentDesignFingerprint:shared?.cacheKey}),savedJointPlan?.terminalTrace?.planSave,adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt,shared?.authoritative?.integrationIdentity),latestJointRun?.runId===savedJointPlan?.run?.runId)},[autoElectronicDecision.reason,retained,shared?.cacheKey]);/*END10*/const checkedRun = useRef(null);
   useEffect(() => {
     if (autoElectronicDecision.reason !== "verify_retained_plan" || !savedJointPlan || runningRef.current) return;
     const id = savedJointPlan.run.runId;
