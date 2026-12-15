@@ -1,16 +1,19 @@
 // Share only in-flight reads. Each new visit gets fresh authorisation.
 const pending = new Map();
+export function forgetReadiness(projectId,versionId,context){
+  pending.delete(JSON.stringify([context.generation,projectId,versionId]));
+}
 export function requestReadiness(projectId, versionId, context, read) {
   const start = context();
   const key = JSON.stringify([start.generation,projectId,versionId]);
   if (pending.has(key)) return pending.get(key);
   const operation = Promise.resolve().then(read).then(data=>{
-    if (context() !== start || data?.project?.id !== projectId || data.version?.id !== versionId ||
+    if (pending.get(key)!==operation || context() !== start || data?.project?.id !== projectId || data.version?.id !== versionId ||
         data.version.project_id !== projectId || !Array.isArray(data.snapshots) || !Array.isArray(data.items)) {
       throw new Error('The design changed. Reopen the project.');
     }
     return {...data,documents:data.items.map(record=>({...record,sharedLibraryRecord:true}))};
-  }).finally(()=>pending.delete(key));
+  }).finally(()=>{if(pending.get(key)===operation)pending.delete(key);});
   pending.set(key,operation);
   return operation;
 }

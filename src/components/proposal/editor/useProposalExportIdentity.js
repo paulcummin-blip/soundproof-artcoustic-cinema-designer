@@ -27,6 +27,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { base44 } from '@/api/base44Client';
+import {isSharedProject} from '@/components/state/sharedProjectStore';
+import {readProjectVersionRecord} from '@/components/state/projectReadCache';
 import { proposalVersionIds } from '@/components/proposal/library/proposalSourceState';
 import { buildVersionNameMap } from '@/components/library/libraryVersionLabels';
 import { settleOneFrame } from '@/components/report/printReadiness';
@@ -60,10 +62,12 @@ export default function useProposalExportIdentity({ proposal, projectContext }) 
     namesReadKeyRef.current = key;
     namesReadRef.current = ids.length === 0
       ? Promise.resolve(new Map())
-      : base44.entities.ProjectVersion.filter(
+      : (isSharedProject(contextRef.current.proposal?.project_id)
+        ? Promise.all(ids.map(id=>readProjectVersionRecord(id))).then(rows=>rows.filter(row=>row?.project_id===contextRef.current.proposal?.project_id))
+        : base44.entities.ProjectVersion.filter(
         { id: { $in: ids } },
         { fields: ['version_name'], limit: 10 },
-      )
+      ))
         .then((result) => buildVersionNameMap(Array.isArray(result) ? result : (result?.items || [])))
         .catch((versionError) => {
           // The name is a label only: an unreadable name leaves the document

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { transformSync } from 'esbuild';
+import * as queue from '../src/components/proposal/sourceAuthority/sharedReadinessQueue.js';
 import { runReadinessRead } from '../src/components/proposal/sourceAuthority/proposalReadDeadline.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -40,6 +41,9 @@ test('A late completion cannot replace the timeout result',async()=>{
 test('Retry invalidation replaces a shared stalled calculation-cache request',async()=>{
   let reads=0;const pending=deferred();
   const mod=await moduleFor('src/components/state/projectReadCache.js',{
+    '../room/bass/targetBankStorage.js':{decodeTargetBank:v=>v},
+    '@/components/state/engineeringEntityAccess':{engineeringEntity:()=>({filter:()=>++reads===1?pending.promise:Promise.resolve([{id:'cache-current'}])})},
+    '@/components/state/sharedProjectStore':{isSharedProject:()=>false,isSharedVersion:()=>false,getSharedVersionRecord:()=>null,getSharedProjectIdByVersion:()=>null,getSharedReadContext:()=>({identity:'a'}),fetchSharedRecord:()=>null,invalidateSharedRecord:()=>{}},
     '@/api/base44Client':{base44:{entities:{ProjectAnalysisCache:{filter:()=>++reads===1?pending.promise:Promise.resolve([{id:'cache-current'}])}}}}
   });
   const first=mod.readProjectAnalysisCacheRecord('p1','v1');
@@ -67,6 +71,9 @@ async function readinessFixture(blocked=null) {
     versionDisplayName:v=>v.version_name
   };
   const mod=await moduleFor('src/components/proposal/sourceAuthority/useProposalReadiness.js',{
+    '@/components/state/sharedProjectStore':{isSharedProject:()=>false,getSharedReadContext:()=>({identity:'a'})},
+    '@/components/engineering/savedGeometryAuthority':{matchesSavedGeometry:()=>true},
+    './sharedReadinessQueue':queue,
     react:{useState:value=>{const i=state.length;state.push(value);return [value,next=>{state[i]=typeof next==='function'?next(state[i]):next;}];},
       useEffect:fn=>effects.push(fn),useMemo:fn=>fn(),useCallback:fn=>fn,useRef:value=>({current:value})},
     '@/api/base44Client':{base44:{entities:{
@@ -116,7 +123,7 @@ for(const operation of ['project details','design versions','Project Report snap
     assert.equal(f.state[0][0].speakerDesign.storedId,'stored-speaker-pdf');
   });
 }
-test('A no-row read failure renders its specific error and Retry in Step 3',async()=>{
+test('A read failure keeps the HTTP detail internal and offers one retry in Step 3',async()=>{
   const mod=await moduleFor('src/components/proposal/sourceAuthority/ProjectDocumentsStatus.jsx',{
     react:{default:React},'lucide-react':{Check:()=>null,Loader2:()=>null},
     '@/components/report/typography/reportTypography':{REPORT_FONT_HEADING:'sans-serif',REPORT_FONT_BODY:'sans-serif'},
@@ -125,5 +132,5 @@ test('A no-row read failure renders its specific error and Retry in Step 3',asyn
     '@/components/proposal/sourceAuthority/speakerDesignChecklistReadiness':{SPEAKER_DESIGN_LABEL:'Speaker Design'}
   },true);
   const html=renderToStaticMarkup(React.createElement(mod.default,{gate:{rows:[],checking:false,readError:'Could not read published engineering: 503'},onRetry:()=>{}}));
-  assert.match(html,/role="alert"/);assert.match(html,/published engineering: 503/);assert.match(html,/Retry document check/);assert.doesNotMatch(html,/Updating/);
+  assert.match(html,/role="status"/);assert.doesNotMatch(html,/published engineering|503/);assert.match(html,/Try again/);assert.doesNotMatch(html,/Updating/);
 });

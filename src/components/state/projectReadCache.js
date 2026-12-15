@@ -2,7 +2,7 @@
  * Shared project reads
  * --------------------
  * One session-scoped read per identity. Every caller receives the same promise,
- * value, or failure until an explicit Retry/invalidation. This prevents React
+ * value until invalidation. Failed lookups are released after settlement. This prevents React
  * mounts and route transitions from multiplying entity reads.
  */
 import { base44 } from "@/api/base44Client";
@@ -55,7 +55,7 @@ function singleFlight(map, key, loader, { force = false, forgetFailure = false }
   if (existing) return existing;
   const promise = Promise.resolve().then(loader);
   map.set(key, promise);
-  if (forgetFailure) {
+  if (forgetFailure || map===projectReads || map===versionReads) {
     promise.catch(() => { if (map.get(key) === promise) map.delete(key); });
   }
   return promise;
@@ -149,7 +149,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
     const row = Array.isArray(rows) ? rows[0] : null;
     const bank = row?.target_cache?.packing ? await decodeTargetBank(row.target_cache) : row?.target_cache;
     const activeContext = getSharedReadContext();
-    if (activeContext.identity !== context.identity || (shared && activeContext !== context) || !Array.isArray(rows)) {
+    if (shared!==isSharedProject(project) || activeContext.identity !== context.identity || (shared && activeContext !== context) || !Array.isArray(rows)) {
       throw new Error("Bass evidence response could not be verified in the current account.");
     }
     return row && bank !== row.target_cache ? { ...row, target_cache: bank } : row ?? null;

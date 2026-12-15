@@ -1,5 +1,5 @@
 import { isSharedProject, getSharedReadContext } from '@/components/state/sharedProjectStore';
-import { readingQueue, requestReadiness } from './sharedReadinessQueue';
+import { readingQueue, requestReadiness, forgetReadiness } from './sharedReadinessQueue';
 /**
  * useProposalReadiness
  * --------------------
@@ -88,6 +88,7 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
   const retry = useCallback(() => {
     invalidateProjectRead(projectId);
     for (const versionId of ids) {
+      forgetReadiness(projectId,versionId,getSharedReadContext());
       invalidateProjectVersionRead(versionId);
       invalidateProjectAnalysisCacheRead(projectId, versionId);
       invalidateDurablePublicationRead(projectId, versionId);

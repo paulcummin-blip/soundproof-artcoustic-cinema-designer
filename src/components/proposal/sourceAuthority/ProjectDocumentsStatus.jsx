@@ -224,9 +224,11 @@ export default function ProjectDocumentsStatus({
   if (gate?.readError) {
     return (
       <section className={`mt-8 bg-white p-6 ${className}`} data-project-documents-status="read_failed">
-        <h3 className="text-sm font-semibold">Project documents could not be checked</h3>
-        <p role="alert" className="text-sm mt-2">{gate.readError}</p>
-        {onRetry && <button type="button" className="mt-4 px-4 py-2 border border-[#213428] text-sm" onClick={onRetry}>Retry document check</button>}
+        <p role="status" className="text-sm text-[#555650]">
+          {gate.readError==='Results need updating. Open the design to update them.'
+            ? gate.readError : <>We couldn’t confirm these documents.
+            {onRetry && <button type="button" className="ml-4 font-semibold text-[#213428] underline underline-offset-4" onClick={onRetry}>Try again</button>}</>}
+        </p>
       </section>
     );
   }
