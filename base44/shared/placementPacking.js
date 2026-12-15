@@ -34,4 +34,3 @@ export async function unpackPlacement(row) {
   }
   return restored;
 }
-
