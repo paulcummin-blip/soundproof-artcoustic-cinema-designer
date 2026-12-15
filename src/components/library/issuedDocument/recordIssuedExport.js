@@ -1,5 +1,6 @@
 import { reportGrace } from '../captureTiming.js';
-import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { isSharedProject, isGrantActive } from '@/components/state/sharedProjectStore';
+import { getSaveMode } from '@/components/state/sharedProjectSave';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { readSharedDocumentDesign, readSharedIssuedDocuments } from './sharedIssuedDocuments';
 import { ensureReportRegistration } from '@/components/report/client/reportOperationRegistration';
@@ -164,6 +165,10 @@ async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry
   // state at export) asynchronously — in the background, never on the click.
   const resolved = typeof identity.resolveSource === 'function' ? (await identity.resolveSource()) || {} : {};
   const issued = { ...identity, ...resolved };
+  // A controlled owner is not a recipient. Bind the receipt path before
+  // capture so that release during rendering cannot fall back to direct upload.
+  if (isSharedProject(issued.projectId) || isGrantActive(issued.projectId) ||
+      getSaveMode(issued.projectId) === 'server') issued.controlledReceipt = true;
   const filename = normalizeFilename(identity.filename);
 
   if (!issued.projectId || !issued.documentType) {
@@ -300,21 +305,34 @@ async function persistHeldPdf(pendingKey, onProgress, telemetry = null) {
   const update = patch => updatePendingExport(pendingKey, patch);
   const issued = entry.issued;
   const shared = isSharedProject(issued.projectId);
-  const invokeReceipt = body => base44.functions.invoke('manageMonitoredOperation', {
-    ...body, ...documentEditingFields(issued.projectId),
-  });
-  if (shared) {
+  const controlled = shared || issued.controlledReceipt === true ||
+    isGrantActive(issued.projectId) || getSaveMode(issued.projectId) === 'server';
+  if (controlled && (!documentEditingFields(issued.projectId).editing_session ||
+      getSaveMode(issued.projectId) !== 'server')) throw new Error('Reopen the design to confirm editing control.');
+  // A known earlier direct upload must not be sent again or self-certified.
+  if (controlled && !issued.uploadOperationId && (entry.fileUri || entry.uploadStarted)) {
+    throw new Error('The earlier upload needs verification before it can be saved.');
+  }
+  const invokeReceipt = body => {
+    const fields = documentEditingFields(issued.projectId);
+    if (controlled && (!fields.editing_session || getSaveMode(issued.projectId) !== 'server')) {
+      throw new Error('Reopen the design to confirm editing control.');
+    }
+    return base44.functions.invoke('manageMonitoredOperation', { ...body, ...fields });
+  };
+  if (controlled) {
     if (!issued.uploadOperationId) {
       issued.uploadOperationId = 'shared-document-' + crypto.randomUUID();
       issued.recordRecoveryVersion = 1;
       update({ issued });
     }
+    issued.recordRecoveryVersion = 1;
     const registration = entry.registration || { operationId: issued.uploadOperationId };
     update({ registration });
     await ensureReportRegistration({ attempt: registration, invoke: invokeReceipt,
       projectId: issued.projectId, versionId: issued.versionId });
   }
-  const receiptApi = (shared || issued?.documentType === 'project') && issued?.uploadOperationId
+  const receiptApi = (controlled || issued?.documentType === 'project') && issued?.uploadOperationId
     ? reportUploadReceiptApi({ entry, update, invoke: invokeReceipt })
     : null;
   return saveIssuedArtifact({

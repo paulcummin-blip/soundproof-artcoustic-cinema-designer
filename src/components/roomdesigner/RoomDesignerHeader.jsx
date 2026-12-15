@@ -10,6 +10,7 @@ import { REPORT_UPDATE_PARAM } from "@/components/report/reportActionIntent";
 
 import DocumentsAssetsControl from "@/components/roomdesigner/DocumentsAssetsControl";
 import DownloadsMenu from "@/components/roomdesigner/DownloadsMenu";
+import { isSharedProject } from "@/components/state/sharedProjectStore";
 import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { useDocumentWorkflowStatus } from "@/components/documentWorkflow/useDocumentWorkflowStatus";
@@ -94,8 +95,14 @@ export default function RoomDesignerHeader({
   // The document_workflow marker remains for compatibility but no longer gates
   // the interface — legacy projects use the same panel, populated from their
   // existing stored records without migration or regeneration.
+  // Avoid starting historical report and proposal verification while a
+  // recipient is acquiring control. Load on first expansion in this version.
+  const documentScope = JSON.stringify([effectiveProjectId, reportVersionId]);
+  const [requestedScope, requestDocuments] = React.useState(null);
+  const deferred = !!effectiveProjectId && isSharedProject(effectiveProjectId) && requestedScope !== documentScope;
+  const onExpand = React.useCallback(() => requestDocuments(documentScope), [documentScope]);
   const workflowStatus = useDocumentWorkflowStatus({
-    projectId: effectiveProjectId,
+    projectId: deferred ? null : effectiveProjectId,
     versionId: reportVersionId,
   });
 
@@ -107,6 +114,8 @@ export default function RoomDesignerHeader({
   // hidden entirely, not merely disabled, so the recipient never sees a
   // mutation control that would fail on a permission error.
   const ecState = useEditingControlState();
+  const checking = ecState.status === 'verifying' && ecState.projectId === String(effectiveProjectId)
+    && !!ecState.session && ecState.expiresAt > Date.now();
   const isReadOnly = effectiveProjectId ? isSharedReadOnly(effectiveProjectId, ecState) : false;
 
   return (
@@ -134,9 +143,11 @@ export default function RoomDesignerHeader({
       {/* Row 2: Documents & Assets (collapsible) + Downloads menu.
           Hidden entirely for shared read-only projects — no document
           generation, report creation, proposal generation or CAD export. */}
-      {effectiveProjectId && !isReadOnly && (
+      {effectiveProjectId && (!isReadOnly || checking) && (
         <div className="mt-2 flex items-start gap-3 flex-wrap">
           <DocumentsAssetsControl
+            onExpand={onExpand}
+            deferred={deferred}
             projectId={effectiveProjectId}
             versionId={reportVersionId}
             projectName={projectCadProjectName}
@@ -144,16 +155,16 @@ export default function RoomDesignerHeader({
             projectReference={identity?.projectReference || null}
             versionName={projectCadVersionName}
             engineeringFingerprint={workflowStatus?.engineeringFingerprint || null}
-            workflowStatus={!isLoaded && !hasError ? { ...workflowStatus, loading: true } : workflowStatus}
+            workflowStatus={deferred || (!isLoaded && !hasError) ? { ...workflowStatus, loading: true } : workflowStatus}
             onRetryVerification={workflowStatus?.retry || null}
-            disabled={!isLoaded}
+            disabled={!isLoaded || checking || deferred}
             onOpenReport={handleProjectReportClick}
             priceData={priceData}
           />
           <DownloadsMenu
             projectName={projectCadProjectName}
             versionName={projectCadVersionName}
-            disabled={!isLoaded}
+            disabled={!isLoaded || checking}
           />
         </div>
       )}

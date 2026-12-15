@@ -14,7 +14,10 @@ export function protectSessionWrites(client) {
   const functions = new Proxy(client.functions, { get(target, key) {
     if (key !== 'invoke' && key !== 'invokeOptional') return Reflect.get(target, key);
     return (name, body, ...rest) => {
-      if (mutations.has(name) || (name === 'projectSharePilot' && body?.action === 'save') ||
+      if (mutations.has(name) ||
+          (name === 'manageMonitoredOperation' && (body?.operation_type === 'report_export' ||
+            ['report_upload_prepare','report_upload_put','report_upload_recover','report_record_put'].includes(body?.action))) ||
+          (name === 'projectSharePilot' && body?.action === 'save') ||
           (name === 'sharedEngineeringPersistence' && engineeringWrites.has(body?.op))) {
         try { assertSessionWriteAllowed(); } catch (error) { return Promise.reject(error); }
       }

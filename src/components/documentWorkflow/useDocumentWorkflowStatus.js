@@ -1,3 +1,4 @@
+import { subscribeDurablePublication } from '@/components/engineering/versionedEngineeringAuthority';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { readSharedIssuedDocuments } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 /**
@@ -192,6 +193,13 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
     })();
     return () => { cancelled = true; };
   }, [projectId, versionId, tick]);
+
+  // A new publication can settle after this panel first checked the saved
+  // version. Re-read through its authorities on that signal, never infer ready.
+  useEffect(() => {
+    if (!projectId || !versionId) return;
+    return subscribeDurablePublication(projectId, versionId, () => setTick(value => value + 1));
+  }, [projectId, versionId]);
 
   // Re-read when a Speaker Design generation completes (the record lands).
   useEffect(() => {

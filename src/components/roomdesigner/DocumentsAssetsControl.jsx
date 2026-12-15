@@ -60,7 +60,7 @@ function indicatorStyle(readyCount) {
 function buildSummary(workflowStatus) {
   const total = 3;
   if (!workflowStatus || workflowStatus.loading) {
-    return { text: "Loading…", readyCount: 0, total };
+    return { text: "Loading", readyCount: 0, total };
   }
   const { technicalReport, speakerDesign, clientProposal } = workflowStatus;
   const steps = [technicalReport, speakerDesign, clientProposal];
@@ -88,6 +88,8 @@ export default function DocumentsAssetsControl({
   versionName,
   engineeringFingerprint,
   workflowStatus,
+  deferred = false,
+  onExpand,
   onRetryVerification = null,
   disabled = false,
   onOpenReport,
@@ -113,6 +115,7 @@ export default function DocumentsAssetsControl({
     if (!storageKey) return;
     try { sessionStorage.setItem(storageKey, open ? "1" : "0"); } catch { /* ignore */ }
   }, [storageKey, open]);
+  useEffect(() => { if (open && deferred) onExpand?.(); }, [open, deferred, onExpand]);
 
   return (
     <div className="flex-1 min-w-0">
@@ -140,6 +143,7 @@ export default function DocumentsAssetsControl({
             </span>
           </span>
           {(() => {
+            if (deferred) return null;
             const ind = indicatorStyle(summary.readyCount);
             return (
               <span
@@ -157,7 +161,7 @@ export default function DocumentsAssetsControl({
           })()}
         </button>
 
-        {open && (
+        {open && !deferred && (
           <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#E2DED7]">
             <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-3.5 items-start">
               <DocumentWorkflowPanel

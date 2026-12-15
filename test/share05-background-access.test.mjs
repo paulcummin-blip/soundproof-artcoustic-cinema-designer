@@ -139,7 +139,7 @@ test('account pause covers pending design, engineering, answer and proposal time
   recovery.setSessionCheckPending(true);
   try {
     for (const [name, body] of [['projectSharePilot',{action:'save'}],['sharedEngineeringPersistence',{op:'update_many'}],
-      ['saveDesignContext'], ['persistProposalSectionEdit'], ['transitionProposalStatus']]) {
+      ['manageMonitoredOperation',{action:'report_record_put'}], ['saveDesignContext'], ['persistProposalSectionEdit'], ['transitionProposalStatus']]) {
       await assert.rejects(client.functions.invoke(name, body), {code:'ACCOUNT_CHECK_PENDING'});
     }
     await assert.rejects(client.entities.ProjectVersion.update(), {code:'ACCOUNT_CHECK_PENDING'});
