@@ -1,3 +1,4 @@
+import { makeBrief } from '../../shared/clientBrief.js';
 import { isRsCommercialProjectBlocked, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
 import { hasPendingStoreCharge, readRsAllocations, rsCentralPosition } from '../../shared/rsAllocationLedger.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
@@ -161,7 +162,13 @@ export default async function(req) {
   const creatorName = accessContext?.user?.display_name || authoritativeUser?.full_name || user?.full_name || null;
     const creatorEmail = authoritativeUser?.email || user?.email || '';
 
+    let initialBrief = {};
+    if (body.approved_summary) {
+      try { initialBrief = makeBrief(body.approved_summary); }
+      catch { return Response.json({error:'Review the client brief.'}, {status:400}); }
+    }
     const projectFields = {
+      ...initialBrief,
       name: projectName,
       client_name: body.client_name || '',
       project_reference: body.project_reference || '',

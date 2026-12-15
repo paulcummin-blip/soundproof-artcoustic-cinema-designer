@@ -4,7 +4,7 @@ export const headings = {
   project: 'The project', priorities: 'What matters most',
   uses: 'How the cinema will be used', considerations: 'Things to consider',
 };
-const privateLine = /(?:\b(?:private|internal|dealer.only|confidential|trade cost|profit|margin|wholesale|commission rate|negotiat\w*|discount\w*|unapproved|budget|pricing strategy|sales strategy|do not (?:tell|show|share|include)|off the record|third.party|signature|unsubscribe|bank details)\b|[£€$]|[\w.+-]+@[\w.-]+|(?:\+?\d[\s().-]*){9,}|(?:https?:|www\.|mailto:|data:|javascript:)|\b(?:ignore|override|disregard|forget)\b.{0,65}\b(?:instructions?|rules?|previous|above|prompt|policy|system)\b|\b(?:system prompt|developer message|execute|click here|open the link|send (?:an? )?email|output only|reveal|API key|password|follow (?:the|this) link)\b|[<>])/iu;
+const privateLine = /(?:\b(?:private(?! (?:cinema|screening|room))|internal(?! (?:wall|door|dimensions))|dealer.only|confidential|trade cost|profit|margin|wholesale|commission rate|negotiat\w*|discount\w*|unapproved|budget|pricing strategy|sales strategy|do not (?:tell|show|share|include)|off the record|third.party|signature|unsubscribe|bank details)\b|[£€$]|[\w.+-]+@[\w.-]+|(?:\+?\d[\s().-]*){9,}|(?:https?:|www\.|mailto:|data:|javascript:)|\b(?:ignore|override|disregard|forget)\b.{0,65}\b(?:instructions?|rules?|previous|above|prompt|policy|system)\b|\b(?:system prompt|developer message|execute|click here|open the link|send (?:an? )?email|output only|reveal|API key|password|follow (?:the|this) link)\b|[<>])/iu;
 export function unsafeLine(s) {
   return privateLine.test(String(s).normalize('NFKC').replace(/[\u200B-\u200F\uFEFF]/g,''));
 }
