@@ -349,7 +349,7 @@ test("publication preflight, blocked admission, uncertain acknowledgement and co
     },
   };
   for (const [failureKind, publicationRequestSent, label] of [
-    ["verification_unavailable", false, "Engineering verification unavailable"],
+    ["verification_unavailable", false, "We couldn’t confirm these bass results."],
     ["admission_denied", false, "Engineering publication blocked"],
     ["outcome_unverified", true, "Engineering publication unverified"],
     ["persistence_failed", true, "Engineering publication failed"],
@@ -361,7 +361,7 @@ test("publication preflight, blocked admission, uncertain acknowledgement and co
   }
   assert.equal(fixture.resolveBassAuthorityState({
     ...inputs, durable: { readState: "failed" }, preflightReady: true,
-  }).label, "Engineering verification unavailable");
+  }).label, "We couldn’t confirm these bass results.");
 });
 
 

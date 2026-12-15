@@ -62,6 +62,15 @@ export function isAuthorityAvailable(state) {
 const durablePublicationReads = new Map();
 let publicationReadContext = null;
 const pendingPublicationReads = new Set();
+// A transport failure is not a durable answer for the rest of the session.
+// Share the whole attempt (including the retry) across concurrent readers.
+const failedReadUntil = new WeakMap();
+function transientReadError(error) {
+  const status = Number(error?.response?.status ?? error?.status);
+  if (status) return [408, 500, 502, 503, 504].includes(status);
+  return ['ERR_NETWORK', 'ETIMEDOUT', 'ECONNABORTED'].includes(error?.code)
+    || /^(failed to fetch|network error|load failed|networkerror when attempting to fetch resource)\.?$/i.test(error?.message || '');
+}
 const publicationReaders = new Map();
 let durablePublicationReadCount = 0;
 
@@ -82,7 +91,7 @@ function publishReadDiagnostics() {
 /**
  * Read the durable Published Engineering Authority for a version.
  * All consumers share one session-scoped promise. Failures are cached as an
- * explicit read_failed result, so React remounts cannot create a retry storm or
+ * explicit read_failed result for a short cooldown, so React remounts cannot create a retry storm or
  * mislabel a platform/network failure as "not calculated".
  */
 export function fetchDurablePublication(
@@ -111,17 +120,33 @@ export function fetchDurablePublication(
   }
   const key = (scoped ? "shared::" : "") + publicationReadKey(projectId, versionId, engineeringFingerprint);
   const existing = durablePublicationReads.get(key);
-  if (existing && (!force || (joinPending && pendingPublicationReads.has(existing)))) return existing;
+  if (existing && ((!force && Date.now() < (failedReadUntil.get(existing) ?? Infinity))
+      || (joinPending && pendingPublicationReads.has(existing)))) return existing;
 
   const read = (async () => {
     try {
-      durablePublicationReadCount += 1;
-      publishReadDiagnostics();
-      const response = await base44.functions.invoke('readPublishedEngineering', {
-        project_id: projectId,
-        version_id: versionId,
-        ...(engineeringFingerprint ? { engineering_fingerprint: engineeringFingerprint } : {}),
-      });
+      const request = () => {
+        durablePublicationReadCount += 1;
+        publishReadDiagnostics();
+        return base44.functions.invoke('readPublishedEngineering', {
+          project_id: projectId,
+          version_id: versionId,
+          ...(engineeringFingerprint ? { engineering_fingerprint: engineeringFingerprint } : {}),
+        });
+      };
+      let response;
+      try {
+        response = await request();
+      } catch (error) {
+        // Only the passive, current-version read. Never retry a denial, 429,
+        // explicit verification, historical snapshot or ambiguous evidence.
+        if (force || engineeringFingerprint || !transientReadError(error)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 650));
+        const latest = getSharedReadContext();
+        if (durablePublicationReads.get(key) !== read || context.identity !== latest.identity
+          || scoped !== isSharedProject(projectId) || (scoped && context !== latest)) throw error;
+        response = await request();
+      }
       const activeContext = getSharedReadContext();
       if (context.identity !== activeContext.identity || (scoped && context !== activeContext)) {
         throw new Error('The engineering evidence access context changed.');
@@ -156,7 +181,13 @@ export function fetchDurablePublication(
 
   durablePublicationReads.set(key, read);
   pendingPublicationReads.add(read);
-  read.finally(() => pendingPublicationReads.delete(read));
+  read.then(result => {
+    pendingPublicationReads.delete(read);
+    if (result.readState === 'failed') {
+      const cooldown = result.httpStatus === 429 ? 60000 : 10000;
+      failedReadUntil.set(read, Date.now() + cooldown);
+    }
+  }, () => pendingPublicationReads.delete(read));
   return read;
 }
 

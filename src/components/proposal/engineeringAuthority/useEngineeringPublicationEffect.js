@@ -680,7 +680,8 @@ export function useEngineeringPublicationEffect({
     // A user-initiated request (click, Retry save, legacy refresh) is the only
     // in-session reason to publish over a verified publication. It is a request
     // flag, never an authority: durable evidence decides everything else.
-    if (request?.passive !== true) explicitRequestRef.current = true;
+    if (request?.verifyOnly === true) explicitRequestRef.current = false;
+    else if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
   }, [projectId, versionId, engineeringFingerprint, preflightKey]);
