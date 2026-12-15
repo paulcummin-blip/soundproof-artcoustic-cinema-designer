@@ -115,4 +115,3 @@ test('an upstream rate limit survives the unavailable classification',async()=>{
   const {db}=fixture();db.SystemConfig.filter=async()=>{throw Object.assign(new Error('limited'),{response:{status:429}});};
   const result=await resolveSharedEvidenceRead(db,{},'p','v');assert.equal(result.status,'unavailable');assert.equal(result.upstream_status,429);
 });
-

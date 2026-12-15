@@ -60,3 +60,20 @@ test('successful recheck wakes both readers once without more requests',async()=
  f.subscribe(()=>{n++;f.read()});f.subscribe(()=>{n++;f.read()});
  await f.read();assert.equal(n,0);await f.read({force:true});assert.equal(n,2);assert.equal(f.calls,3);
 });
+
+test('an identified upstream 429 behind a 503 never triggers the transient retry',async()=>{
+ const limited=err(503);limited.response.data={upstream_status:429,stage:'shared_access'};
+ const f=fixture([limited,saved]);
+ const result=await f.read();
+ assert.equal(result.httpStatus,503);assert.equal(result.upstreamStatus,429);
+ assert.equal(result.stage,'shared_access');f.now+=10001;await f.read();assert.equal(f.calls,1);
+ f.now+=50000;assert.equal((await f.read()).status,'published');assert.equal(f.calls,2);
+});
+test('an incomplete response cannot masquerade as a project with no prior evidence',async()=>{
+ const f=fixture([{},saved]);assert.equal((await f.read()).readState,'failed');assert.equal(f.calls,1);
+});
+test('temporary interruption is marked recovered, stale evidence still remains stale',async()=>{
+ const f=fixture([err(503),{status:'stale',evidence_state:'design_changed',publication:null}]);
+ const result=await f.read();assert.equal(result.recovered,true);assert.equal(result.status,'stale');
+ assert.equal(result.evidenceState,'design_changed');assert.equal(result.publication,null);
+});
