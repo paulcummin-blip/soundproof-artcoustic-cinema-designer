@@ -510,3 +510,27 @@ test("a rapid prepared A → B → A never persists a superseded target or drops
   assert.equal(row.current_fingerprint, "bass:other");
   assert.equal(writes.filter(x=>x==="bass:other").length,1);
 });
+
+test("HEALTH-17 a prior acknowledgement cannot overrule a stale or unavailable verification", () => {
+  const fixture = app({});
+  const inputs = {
+    projectId: "p", versionId: "v", engineeringFingerprint: "eng", publicationBassFingerprint: "bass",
+    completedBassAuthority: { authorityStatus: "AUTHORITATIVE", currentFingerprint: "bass",
+      contract: { job: { resultFingerprint: "bass" } } },
+    publicationAttempt: { status: "acknowledged", fingerprint: "eng" },
+  };
+  for (const durable of [{ status: "stale", readState: "success" }, { status: "read_failed", readState: "failed" }]) {
+    assert.notEqual(fixture.resolveBassAuthorityState({ ...inputs, durable }).code, "current");
+  }
+});
+
+test("HEALTH-17 two passive cache readers share one bounded read recovery", async () => {
+  let reads = 0;
+  const fixture = app({ entities: { ProjectAnalysisCache: { filter: async () => {
+    if (++reads === 1) throw Object.assign(new Error("unavailable"), { response: { status: 503 } });
+    return [{ id: "row", project_id: "p", version_id: "v" }];
+  } } } });
+  const values = await Promise.all([fixture.readProjectAnalysisCacheRecord("p", "v"), fixture.readProjectAnalysisCacheRecord("p", "v")]);
+  assert.equal(reads, 2);
+  assert.deepEqual(values.map(row => row.id), ["row", "row"]);
+});
