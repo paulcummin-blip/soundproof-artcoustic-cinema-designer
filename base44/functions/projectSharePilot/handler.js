@@ -2,7 +2,7 @@ import { projectDesign } from './design.js';
 import { grantState, compareAndSet, readGrant, staleAuthorityReset } from '../../shared/editingGrantStore.js';
 import {
   PILOT_PAIRS, one, findGrants, canonicalGrant, firstDealerAuthority,
-  membershipIdFor, resolveProjectPair, participant, scopeFor, registeredRecipientPairs,
+  membershipIdFor, authorityReads, projectForPair, resolveProjectPair, participant, scopeFor, registeredRecipientPairs,
   explicitGrantStamp, explicitRecipientGrants, isExplicitGrant, storedPairForGrant,
 } from '../../shared/sharedProjectAuthority.js';
 import { editingAuthority } from './editingAuthority.mjs';
@@ -486,13 +486,14 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     const projectId = body.project_id;
     if (typeof projectId !== 'string' || !projectId) return denied();
     ctx.stage = 'pair_resolution';
-    const resolvedPair = await resolveProjectPair(entities, session, projectId);
+    const reads = authorityReads();
+    const resolvedPair = await resolveProjectPair(entities, session, projectId, reads);
     if (!resolvedPair) return denied();
     // SHARE-02K: the version is NOT part of the share. The target version is the
     // one requested (validated against this exact project and owner account by the
     // reads below) or else the project's current active version.
     ctx.stage = 'project_scope';
-    const projectRow = await one(entities.Project, { id: resolvedPair.projectId, account_id: resolvedPair.owner.account });
+    const projectRow = await projectForPair(entities, resolvedPair, reads);
     const targetVersionId = body.version_id || projectRow?.active_version_id || null;
     if (!projectRow || !targetVersionId) return denied();
     const pair = { ...resolvedPair, versionId: targetVersionId };
@@ -522,7 +523,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     ctx.stage = 'session_role';
     if (session.role !== (identity.role ?? 'user')) return denied();
     ctx.stage = 'acting_participant';
-    const actingAccount = await participant(entities, identity);
+    const actingAccount = await participant(entities, identity, reads);
     if (!actingAccount) return denied();
 
     ctx.stage = 'grant_lookup';
@@ -722,7 +723,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         return reply(409, { error: 'RECOVERY_REQUIRED' });
       }
       const requiresBoundary = !ordinaryOwner && (EDITING_CREATION_ACTIONS.has(action) || (action === 'holder' && editingPermitted));
-      let records = requiresBoundary ? await readEditingRecords(entities, pair, action === 'renew' ? projectRow : null) : null;
+      let records = requiresBoundary ? await readEditingRecords(entities, pair, ['renew', 'holder'].includes(action) ? projectRow : null) : null;
       const openable = pair.stored === true && editingPermitted && !!records && !controlledEditingReady(records) &&
         storedBoundaryCanOpen(grant, records);
       if (action === 'acquire' && openable) records = await ensureStoredBoundary(entities, pair, records);
@@ -925,7 +926,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
     if (!grant || grant.active !== true || duplicateGrants) return denied();
     if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return denied();
     ctx.stage = 'owner_participant';
-    const ownerAccount = await participant(entities, pair.owner);
+    const ownerAccount = await participant(entities, pair.owner, reads);
     if (!ownerAccount) return denied();
     const project = projectRow;
     // The requested version must belong to this exact project and owner account.

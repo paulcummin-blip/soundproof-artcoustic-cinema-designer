@@ -110,9 +110,28 @@ export function canonicalGrant(rows) {
   return active[0] || [...rows].sort(order).pop();
 }
 
-export async function membershipIdFor(entities, userId, accountId) {
-  const seat = await one(entities.AccountMembership, { user_id: userId, account_id: accountId });
-  return seat?.id ?? null;
+// One request, one identity snapshot. Never share grants, leases, writes or
+// authorisation decisions across calls. Participant still validates the full row.
+export function authorityReads() {
+  return { seats: new Map(), project: null };
+}
+
+function membershipRow(entities, userId, accountId, reads) {
+  const key = JSON.stringify([userId, accountId]);
+  if (reads?.seats.has(key)) return reads.seats.get(key);
+  const row = one(entities.AccountMembership, { user_id: userId, account_id: accountId });
+  reads?.seats.set(key, row);
+  return row;
+}
+
+export async function membershipIdFor(entities, userId, accountId, reads) {
+  return (await membershipRow(entities, userId, accountId, reads))?.id ?? null;
+}
+
+export function projectForPair(entities, pair, reads) {
+  const project = reads?.project;
+  if (project) return project.id === pair.projectId && project.account_id === pair.owner.account ? project : null;
+  return one(entities.Project, { id: pair.projectId, account_id: pair.owner.account });
 }
 
 // Resolve the first-share pair for a dealer's own project. The caller must be a
@@ -122,12 +141,12 @@ export async function membershipIdFor(entities, userId, accountId) {
 // grant is written; the grant itself is never created here. The recipient side is
 // deliberately absent: Artcoustic reads a share only through the dealer's explicit
 // stored grant (resolveStoredPair).
-export async function resolveDealerPair(entities, session, projectId, knownProject = null) {
+export async function resolveDealerPair(entities, session, projectId, knownProject = null, reads) {
   const project = knownProject ?? await one(entities.Project, { id: projectId });
   if (!project?.account_id || !project.active_version_id || !project.dealer_account_id) return null;
   const recipient = ARTCOUSTIC_SHARE_RECIPIENT;
   if (project.account_id === recipient.account || session.account_id !== project.account_id) return null;
-  const membership = await membershipIdFor(entities, session.id, project.account_id);
+  const membership = await membershipIdFor(entities, session.id, project.account_id, reads);
   return membership ? {
     dynamic: true, editable: false, projectId, recipient, versionId: project.active_version_id,
     owner: { user: session.id, account: project.account_id, membership },
@@ -169,7 +188,7 @@ export async function explicitRecipientGrants(entities, session) {
 // the project's current version, all taken from the stored explicit grant.
 // Fail-closed: no originating dealer, no version, several collaborators, or a seat
 // that no longer exists.
-export async function resolveStoredPair(entities, session, project) {
+export async function resolveStoredPair(entities, session, project, reads = authorityReads()) {
   if (!project?.id || !project.account_id || !project.active_version_id || !project.dealer_account_id) return null;
   const rows = (await findGrants(entities, { project_id: project.id, owner_account_id: project.account_id })).filter(isAuthorisedShare);
   if (rows.length === 0) return null;
@@ -177,15 +196,15 @@ export async function resolveStoredPair(entities, session, project) {
   const g = canonicalGrant(rows);
   if (!g.recipient_user_id || !g.recipient_account_id || g.recipient_account_id === project.account_id) return null;
   const [recipientSeat, authoriserSeat] = await Promise.all([
-    membershipIdFor(entities, g.recipient_user_id, g.recipient_account_id),
-    membershipIdFor(entities, shareAuthoriser(g), project.account_id),
+    membershipIdFor(entities, g.recipient_user_id, g.recipient_account_id, reads),
+    membershipIdFor(entities, shareAuthoriser(g), project.account_id, reads),
   ]);
   if (!recipientSeat || !authoriserSeat) return null;
   let ownerUser;
   if (session.id === g.recipient_user_id) ownerUser = g.owner_user_id;
   else if (session.account_id === project.account_id) ownerUser = session.id;
   else return null;
-  const membership = ownerUser ? await membershipIdFor(entities, ownerUser, project.account_id) : null;
+  const membership = ownerUser ? await membershipIdFor(entities, ownerUser, project.account_id, reads) : null;
   if (!membership) return null;
   return {
     // STEP-2: an explicit stored grant lets the collaborator edit the dealer's own
@@ -206,27 +225,28 @@ export async function storedPairForGrant(entities, session, grant) {
 // registered pilot pair, else the stored explicit grant, else (for the dealer's first
 // share only) the dealer's own pair. An explicit grant always wins, so the
 // owner and collaborator are resolved from the same stored record.
-export async function resolveProjectPair(entities, session, projectId) {
+export async function resolveProjectPair(entities, session, projectId, reads = authorityReads()) {
   const registered = PILOT_PAIRS.find(p => p.projectId === projectId);
   // Editable pilot grants retain their original authority. A historical viewing
   // permission can become commercial editing only through the dealer's consent.
   if (registered?.editable === true) return registered;
   const project = await one(entities.Project, { id: projectId });
   if (!project) return null;
-  const stored = await resolveStoredPair(entities, session, project);
+  reads.project = project;
+  const stored = await resolveStoredPair(entities, session, project, reads);
   if (stored) return stored;
-  const dealer = await resolveDealerPair(entities, session, projectId, project);
+  const dealer = await resolveDealerPair(entities, session, projectId, project, reads);
   return dealer && registered ? { ...dealer, legacyViewingGrant: true } : dealer;
 }
 
-export async function participant(entities, identity) {
+export async function participant(entities, identity, reads) {
   const user = await one(entities.User, { id: identity.user });
   const role = identity.role ?? 'user';
   if (user?.role !== role || user.account_id !== identity.account || user.is_verified !== true ||
       user.disabled === true) return null;
   if (role === 'user') {
     if (user.soundproof_access_enabled !== true) return null;
-    const seat = await one(entities.AccountMembership, { user_id: identity.user, account_id: identity.account });
+    const seat = await membershipRow(entities, identity.user, identity.account, reads);
     if (seat?.id !== identity.membership || seat.status !== 'active' || seat.access_level !== 'FULL_ACCESS') return null;
   }
   const account = await one(entities.Account, { id: identity.account });
@@ -257,9 +277,10 @@ export function scopeFor(pair) {
 export async function authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict = false } = {}) {
   try {
     if (!session?.id || typeof projectId !== 'string' || !projectId || typeof versionId !== 'string' || !versionId) return null;
-    const resolved = await resolveProjectPair(entities, session, projectId);
+    const reads = authorityReads();
+    const resolved = await resolveProjectPair(entities, session, projectId, reads);
     if (!resolved) return null;
-    const project = await one(entities.Project, { id: resolved.projectId, account_id: resolved.owner.account });
+    const project = await projectForPair(entities, resolved, reads);
     if (!project) return null;
     const pair = { ...resolved, versionId };
     let identity;
@@ -267,12 +288,12 @@ export async function authoriseSharedEngineeringRead(entities, session, projectI
     else if (session.id === pair.recipient.user) identity = pair.recipient;
     else return null;
     if (session.role !== (identity.role ?? 'user')) return null;
-    if (!await participant(entities, identity)) return null;
+    if (!await participant(entities, identity, reads)) return null;
     const scope = scopeFor(pair);
     const grant = canonicalGrant(await findGrants(entities, scope));
     if (!grant || grant.active !== true) return null;
     if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) return null;
-    if (!await participant(entities, pair.owner)) return null;
+    if (identity !== pair.owner && !await participant(entities, pair.owner, reads)) return null;
     const version = await one(entities.ProjectVersion, { id: versionId, project_id: pair.projectId, account_id: pair.owner.account });
     if (!version) return null;
     const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
