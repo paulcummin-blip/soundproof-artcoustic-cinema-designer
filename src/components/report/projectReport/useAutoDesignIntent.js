@@ -168,6 +168,7 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
           effectiveSkipIds = proceed.skippedQuestionIds;
         }
       } catch (error) {
+        setReadFailureKey(key);
         setStatus(key, AUTO_INTENT.FAILED, generation, 'Your design answers could not be verified. Retry saving before generating.');
         return;
       } finally { reviewing.delete(key); }
