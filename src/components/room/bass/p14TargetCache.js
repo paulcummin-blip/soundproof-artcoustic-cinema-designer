@@ -446,7 +446,7 @@ export async function hydrateTargetCache(projectId, versionId) {
     if (lock && lock.baseDesignFingerprint && stored.baseDesignFingerprint !== lock.baseDesignFingerprint) {
       return;
     }
-    globalThis.__db13?.("hydrate",Object.keys(bank?.targets||{}).length);
+    globalThis.__db13?.("hydrate",Object.keys(stored?.targets||{}).length);
     cacheByProject.set(key, {
       metricSchemaVersion: RP22_BASS_METRIC_SCHEMA_VERSION,
       baseDesignFingerprint: stored.baseDesignFingerprint,
