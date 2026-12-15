@@ -136,6 +136,7 @@ export async function confirmOwnerGrant(projectId, { requireAnswer = false, owne
     if (requireAnswer && typeof res?.data?.active !== "boolean") throw new Error("Sharing status unavailable.");
     const active = res?.data?.active === true;
     setGrantActiveProject(id, active);
+    if (active && requireAnswer && res?.data?.controlled_entry === true) return "controlled";
     return !active && requireAnswer && res?.data?.owner_session === true ? "owner" : active;
   } catch (error) {
     if (!requireAnswer) return false;

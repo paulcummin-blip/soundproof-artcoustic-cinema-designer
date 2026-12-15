@@ -83,10 +83,10 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
       }, Math.max(0, expiry - Date.now() - RENEW_LEAD_MS));
     });
 
-    const acquire = (ownerEntry) => {
+    const acquire = (ownerEntry, controlledEntry) => {
       if (cancelled) return undefined;
       const acquisition = acquireEditingControl(pid, {
-        ownerEntry,
+        ownerEntry, controlledEntry,
         beforeEditing: () => (cancelled ? null : reloadRef.current?.()),
       });
       session = getEditingControlState().session;
@@ -107,7 +107,7 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
         if (cancelled) return;
         if (!shared) { record("ordinary"); return; }
         record("controlled");
-        await acquire(shared === "owner");
+        await acquire(shared === "owner", shared === "controlled");
       } catch {
         record("unavailable");
       }

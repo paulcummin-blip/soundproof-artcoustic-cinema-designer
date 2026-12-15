@@ -1,4 +1,5 @@
 import {configureExperienceTransport, instrumentClientExperience} from "@/components/systemHealth/clientExperienceMonitor";
+import { protectSessionWrites } from '@/lib/sessionWrites';
 import { createClient } from '@base44/sdk';
 import { appParams } from '@/lib/app-params';
 
@@ -14,4 +15,4 @@ const rawClient = createClient({
 });
 
 configureExperienceTransport((name, data) => rawClient.functions.invoke(name, data));
-export const base44 = instrumentClientExperience(rawClient);
+export const base44 = protectSessionWrites(instrumentClientExperience(rawClient));

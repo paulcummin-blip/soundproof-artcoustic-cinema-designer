@@ -249,3 +249,23 @@ test('client monitoring neither reports a verified throttle twice nor flushes un
     assert.deepEqual(calls, ['unrelated-render']);
   } finally { resetPilotRequests(); }
 });
+
+test('a verified refusal before save admission may retry once on the exact same revision and id', async () => {
+  const saves = [];
+  const store = await editingStore({functions:{invoke:async (_name, request) => {
+    if (request.action === 'holder') return {data:{editing_enabled:true}};
+    if (request.action === 'acquire') return {data:{acquired:true,fence:5,expiresAt:Date.now()+30_000}};
+    assert.equal(request.action, 'save');
+    saves.push(structuredClone(request));
+    if (saves.length === 1) throw rate(1,scope,{write_not_started:true});
+    return {data:{saved:true,revision:'next',save_id:request.save_id}};
+  }}});
+  try {
+    const start = Date.now();
+    const result = await store.saveSharedProject('fixture',{name:'work'},'r1','v1');
+    assert.equal(result.saved,true);
+    assert.equal(saves.length,2);
+    assert.deepEqual(saves[0],saves[1]);
+    assert.ok(Date.now()-start>=990);
+  } finally { store.clearEditingControl(); }
+});

@@ -9,6 +9,8 @@
 // their logic is unchanged.
 
 import { base44 } from "@/api/base44Client";
+import { coordinateEvidenceRead } from "@/components/state/pilotRequestCoordination";
+import { retryAfterMs } from "@/lib/rateLimitCoordination";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
 import { getSharedReadContext, getEngineeringReadScope, invalidateEngineeringReadAccess, isEngineeringReadDenied } from "@/components/state/sharedProjectStore";
 import { getEditingControlState, subscribeEditingControl } from "@/components/state/editingControlStore";
@@ -111,7 +113,21 @@ function readEngineeringOnce(entity, op, projectId, versionId, extra, { retain =
     return invoke(entity, op, id, versionId, extra);
   };
   const discard = () => { if (evidenceReads.get(key)?.promise === pending) evidenceReads.delete(key); };
-  const pending = (wait ? wait.then(send) : invoke(entity, op, id, versionId, extra)).then(result => {
+  const read = () => coordinateEvidenceRead(send, current);
+  // Many consumers share this promise. Only the read can be retried and only
+  // on a verified upstream limit, with its delay and the original scope.
+  const pending = (wait ? wait.then(read) : read()).catch(error => {
+    const data = error?.response?.data ?? error?.data;
+    const hint = retryAfterMs(error);
+    if (!context.identity || !current() || evidenceReads.get(key)?.promise !== pending ||
+        data?.rate_limited !== true || data.rate_limit_scope !== 'project_share_reads' ||
+        hint == null || hint >= 15000) throw error;
+    return coordinateEvidenceRead(async () => {
+      const control = getEditingControlState();
+      if (control.projectId === id && control.status === "verifying") throw error; // never hold the coordinator while awaiting a renewal
+      return send();
+    }, () => current() && evidenceReads.get(key)?.promise === pending);
+  }).then(result => {
     if (!current()) throw new Error("The evidence access context changed.");
     if (!retain) discard();
     return result;

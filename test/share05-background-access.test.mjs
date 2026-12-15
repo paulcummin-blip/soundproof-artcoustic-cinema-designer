@@ -31,7 +31,9 @@ test('mounted access provider keeps routine checks silent and failed checks bloc
   const source = readFileSync('src/lib/AuthContext.jsx', 'utf8')
     .replace(/^import[\s\S]*?;\n/gm, '').replace(/\bexport /g, '');
   const code = transformSync(source, { loader: 'jsx' }).code;
+  const timers = new Map();
   const deps = {
+    setTimeout: (fn, delay) => { timers.set(delay, fn); return delay; }, clearTimeout: id => timers.delete(id),
     ...recovery, React, createContext, useState, useContext, useEffect, useRef,
     window: fakeWindow, document: visibility,
     base44: {
@@ -97,21 +99,54 @@ test('mounted access provider keeps routine checks silent and failed checks bloc
     assert.equal(mounts, 1);
 
     next = deferred();
-    await act(async () => { view.root.findByType('button').props.onClick(); });
+    assert.equal(view.root.findByType('button').props.hidden, true);
+    assert.throws(recovery.assertSessionWriteAllowed, {code:'ACCOUNT_CHECK_PENDING'});
+    await act(async () => timers.get(1200)());
+    assert.equal(view.root.findByProps({role:'status'}).children[0], 'Reconnecting…');
+    await act(async () => timers.get(1400)());
     assert.equal(calls, 4);
     assert.equal(blocked(), true, 'a retry must not clear an unresolved failure');
     await act(async () => next.resolve(allowed));
     assert.equal(blocked(), false);
     assert.equal(mounts, 1);
 
+    recovery.assertSessionWriteAllowed();
     next = deferred();
     await act(async () => listeners.dispatchEvent(new Event('online')));
+    await act(async () => next.reject({response:{status:503, data:{retry_after:3}}}));
+    next = deferred();
+    await act(async () => timers.get(3000)());
+    await act(async () => next.reject({response:{status:503}}));
+    assert.equal(view.root.findByType('button').props.hidden, false);
+    assert.equal(view.root.findByProps({role:'status'}).children[0], 'We couldn’t reconnect.');
+    assert.equal(mounts, 1);
+    next = deferred();
+    await act(async () => { view.root.findByType('button').props.onClick(); });
     await act(async () => next.resolve({ data: { allowed: false, reason: 'ACCOUNT_SUSPENDED' } }));
     assert.equal(snapshot.isAuthenticated, false);
     assert.equal(snapshot.authError.type, 'account_suspended');
     assert.equal(timer, null);
   } finally {
     if (view) await act(async () => view.unmount());
+    recovery.resetAccountAccessRequests();
     Date.now = now;
   }
+});
+test('account pause covers pending design, engineering, answer and proposal timers but allows renewal and release', async () => {
+  const {protectSessionWrites} = await import('../src/lib/sessionWrites.js');
+  let calls = 0;
+  const client = protectSessionWrites({entities:{ProjectVersion:{update:()=>++calls}},functions:{invoke:()=>++calls}});
+  recovery.setSessionCheckPending(true);
+  try {
+    for (const [name, body] of [['projectSharePilot',{action:'save'}],['sharedEngineeringPersistence',{op:'update_many'}],
+      ['saveDesignContext'], ['persistProposalSectionEdit'], ['transitionProposalStatus']]) {
+      await assert.rejects(client.functions.invoke(name, body), {code:'ACCOUNT_CHECK_PENDING'});
+    }
+    await assert.rejects(client.entities.ProjectVersion.update(), {code:'ACCOUNT_CHECK_PENDING'});
+    assert.equal(calls,0);
+    for (const action of ['renew','release']) await client.functions.invoke('projectSharePilot',{action});
+    assert.equal(calls,2);
+  } finally { recovery.setSessionCheckPending(false); }
+  await client.entities.ProjectVersion.update();
+  assert.equal(calls,3);
 });

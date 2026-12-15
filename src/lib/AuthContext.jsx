@@ -5,7 +5,7 @@ import { buildPlatformAdminAccessContext } from '@/lib/platformAdminAccessContex
 import { appParams, clearAppParamAuthFallback } from '@/lib/app-params';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 
-import { retryAuthRequest, isUnexpectedAuthFailure, authFailureStatus, authCorrelationId, runAccountAccessCheck, resetAccountAccessRequests, hasRateLimit } from '@/lib/authRecovery';
+import { retryAuthRequest, isUnexpectedAuthFailure, authFailureStatus, authCorrelationId, runAccountAccessCheck, resetAccountAccessRequests, hasRateLimit, isTransientAuthFailure, retryAfterMs, setSessionCheckPending } from '@/lib/authRecovery';
 import { reportClientFailure, setExperienceContext } from '@/components/systemHealth/clientExperienceMonitor';
 import { denialMessage, isVerificationUnavailable, supportReference } from '@/lib/accessDenialCopy';
 import {
@@ -37,7 +37,23 @@ export const AuthProvider = ({ children }) => {
   const authFlight = useRef(null);
   const accessRefreshFlight = useRef(null);
   const lastAccessRefresh = useRef(0);
+  const recoveryTimer = useRef(null);
+  const [showRecovery, setShowRecovery] = useState(false);
+  const identity = JSON.stringify([user?.id, user?.account_id, user?.role]);
+  const currentIdentity = useRef(identity);
+  currentIdentity.current = identity;
+  const cancelRecovery = () => { clearTimeout(recoveryTimer.current); recoveryTimer.current = null; };
+  useEffect(() => {
+    currentIdentity.current = identity;
+    return () => { cancelRecovery(); currentIdentity.current = null; };
+  }, [identity]);
   const [accessRefreshState, setAccessRefreshState] = useState(null);
+  useEffect(() => {
+    setShowRecovery(false);
+    if (accessRefreshState !== 'waiting') return;
+    const handle = setTimeout(() => setShowRecovery(true), 1200);
+    return () => clearTimeout(handle);
+  }, [accessRefreshState]);
   const checkStage = useRef('public_settings');
   const correlationId = useRef(null);
   const reportAuthFailure = (error) => {
@@ -165,6 +181,7 @@ export const AuthProvider = ({ children }) => {
           ...currentUser,
           access_context: buildPlatformAdminAccessContext(currentUser),
         });
+        setSessionCheckPending(false);
         setIsAuthenticated(true);
         setAuthError(null);
         setIsLoadingAuth(false);
@@ -342,6 +359,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       setUser(effectiveUser);
+      setSessionCheckPending(false);
       setIsAuthenticated(true);
       setAuthError(null);
       setIsLoadingAuth(false);
@@ -371,10 +389,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const refreshSessionAccess = ({ force = false } = {}) => {
+  const refreshSessionAccess = ({ force = false, recovery = false } = {}) => {
     if (!isAuthenticated || !user || user.role === 'admin') return Promise.resolve();
     if (accessRefreshFlight.current) return accessRefreshFlight.current;
     if (!force && Date.now() - lastAccessRefresh.current < 15000) return Promise.resolve();
+    cancelRecovery();
     lastAccessRefresh.current = Date.now();
     // Keep a verified session interactive during routine revalidation.
     // If verification previously failed, keep the block until a check succeeds.
@@ -383,9 +402,11 @@ export const AuthProvider = ({ children }) => {
         const response = await runAccountAccessCheck(() => base44.functions.invoke('getAccountAccessContext', {
           correlation_id: authCorrelationId(),
         }));
+        if (identity !== currentIdentity.current) return;
         const context = response?.data;
         if (!context || typeof context.allowed !== 'boolean') throw new Error('Incomplete account verification response');
         if (!context.allowed) {
+          setSessionCheckPending(true);
           const reason = context.reason || 'ACCOUNT_ACCESS_DENIED';
           setAuthError({
             type: reason === 'ACCOUNT_EXPIRED' ? 'account_expired'
@@ -395,11 +416,22 @@ export const AuthProvider = ({ children }) => {
           });
           setIsAuthenticated(false);
         } else {
+          if ((context.user?.id && context.user.id !== user.id) ||
+              (context.user?.account_id && context.user.account_id !== user.account_id)) {
+            setSessionCheckPending(true);
+            setAuthError({type:'auth_required', message:'Please sign in again.'});
+            setIsAuthenticated(false);
+            setAccessRefreshState(null);
+            return;
+          }
+          setSessionCheckPending(false);
           setUser(previous => ({ ...previous, ...(context.user || {}), access_context: context }));
           setAuthError(null);
         }
         setAccessRefreshState(null);
       } catch (error) {
+        if (identity !== currentIdentity.current) return;
+        setSessionCheckPending(true);
         const payload = error?.response?.data || error?.data || {};
         const reason = payload.reason;
         if (['ACCOUNT_EXPIRED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_NOT_ACTIVATED'].includes(reason)) {
@@ -408,10 +440,22 @@ export const AuthProvider = ({ children }) => {
             reason, identity: user.email });
           setIsAuthenticated(false);
           setAccessRefreshState(null);
+        } else if ([401, 403].includes(authFailureStatus(error))) {
+          setAuthError({ type: 'auth_required', message: 'Please sign in again.' });
+          setIsAuthenticated(false);
+          setAccessRefreshState(null);
         } else {
           // Keep the mounted editor and draft. A transient connection error
           // must not unmount the user's work or imply access was verified.
-          setAccessRefreshState('failed');
+          const hint = retryAfterMs(error);
+          const recover = !recovery && isTransientAuthFailure(error) &&
+            (!hasRateLimit(error) || hint != null) && (hint ?? 0) <= 25000;
+          setAccessRefreshState(recover ? 'waiting' : 'failed');
+          if (recover) {
+            recoveryTimer.current = setTimeout(() => {
+              if (identity === currentIdentity.current) void refreshSessionAccess({ force: true, recovery: true });
+            }, Math.max(1400, hint ?? 0));
+          }
           reportAuthFailure(error);
         }
       }
@@ -435,10 +479,13 @@ export const AuthProvider = ({ children }) => {
       document.removeEventListener('visibilitychange', resume);
       window.clearInterval(timer);
     };
-  }, [isAuthenticated, user?.id, user?.role]);
+  }, [isAuthenticated, user?.id, user?.role, user?.account_id]);
 
   const logout = (shouldRedirect = true, redirectUrl = window.location.href) => {
+    cancelRecovery();
+    currentIdentity.current = null;
     resetAccountAccessRequests();
+    setSessionCheckPending(true);
     setAccessRefreshState(null);
     clearAppParamAuthFallback();
 
@@ -476,14 +523,16 @@ export const AuthProvider = ({ children }) => {
     }}>
       <div inert={accessRefreshState ? '' : undefined}>{children}</div>
       {accessRefreshState && (
-        <div role="dialog" aria-modal="true" aria-label="Account verification"
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-white/90 p-6">
-          <div className="max-w-md text-center space-y-4">
-            <p>Sound Proof could not verify account access. Your work is retained here; reconnect and retry.</p>
-            <button onClick={() => refreshSessionAccess({ force: true })}
-              className="rounded-lg bg-slate-900 px-5 py-3 text-white">Retry verification</button>
-          </div>
-        </div>
+        <dialog role="dialog" aria-modal="true" aria-label="Reconnecting"
+          ref={node => { if (node && !node.open) node.showModal(); }}
+          onCancel={event => event.preventDefault()}
+          className={accessRefreshState === 'waiting' && !showRecovery
+            ? 'opacity-0 pointer-events-none backdrop:bg-transparent'
+            : 'm-auto rounded-xl border-0 bg-white px-6 py-4 text-sm text-[#20342b] shadow-md backdrop:bg-black/5'}>
+          <span role="status">{accessRefreshState === 'waiting' ? 'Reconnecting…' : 'We couldn’t reconnect.'}</span>
+          <button hidden={accessRefreshState === 'waiting'} onClick={() => refreshSessionAccess({ force: true })}
+            className="ml-3 rounded-lg bg-[#20342b] px-4 py-2 text-white">Try again</button>
+        </dialog>
       )}
     </AuthContext.Provider>
   );

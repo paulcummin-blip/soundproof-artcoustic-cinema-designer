@@ -1,3 +1,4 @@
+import { getEditingControlState } from "@/components/state/editingControlStore";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
 // recommendationPersistence.js
 // ---------------------------------------------------------------------------
@@ -47,8 +48,8 @@ export const PUBLICATION_FAILURE_CATEGORY = Object.freeze({
   SNAPSHOT_MISSING: "snapshot_missing",
 });
 
-// The wait for the result's own snapshot to exist. This is a WAIT, not a retry:
-// no write is attempted while it runs, so it creates no traffic of its own.
+// Each iteration is a fresh entity read. On the shared route it also
+// resolves both participants and the grant. Drain the exact write instead.
 const SNAPSHOT_WAIT_ITERATIONS = 20;
 const SNAPSHOT_WAIT_MS = 250;
 
@@ -129,11 +130,22 @@ export async function publishRecommendation(
   // silently dropping the recommendation during the auto-apply handoff.
   if (!projectId || projectId === 'free' || !resultFingerprint || !recommendation) return false;
 
+  const mode = getSaveMode(projectId);
+  if (mode === 'blocked') return false;
+  const shared = mode === 'server';
+  const origin = shared && getEditingControlState();
+  const stillEditing = () => {
+    if (!shared) return getSaveMode(projectId) === 'direct';
+    const now = getEditingControlState();
+    return getSaveMode(projectId) === 'server' && now.session === origin.session &&
+      now.fence === origin.fence && now.expiresAt > Date.now();
+  };
   const previousWrite = persistenceWrites.get(key) || Promise.resolve();
   const write = previousWrite.catch(() => {}).then(async () => {
     diagnostics.queueMs = performance.now() - started;
     attemptsByProject.set(key, 0);
-    const boundedWrites = Number.isFinite(Number(writeAttempts)) && Number(writeAttempts) > 0
+    if (!stillEditing()) return false;
+    const boundedWrites = shared ? 1 : Number.isFinite(Number(writeAttempts)) && Number(writeAttempts) > 0
       ? Math.floor(Number(writeAttempts))
       : DEFAULT_WRITE_ATTEMPTS;
 
@@ -166,7 +178,14 @@ export async function publishRecommendation(
       return false;
     }
     // ── 1. WAIT for the result's own snapshot. No write is attempted here. ──
-    for (let wait = 0; wait < SNAPSHOT_WAIT_ITERATIONS; wait += 1) {
+    if (shared && !await flushBassAuthorityWrite(projectId, versionId)) {
+      recordFailure(key, { category: PUBLICATION_FAILURE_CATEGORY.SNAPSHOT_MISSING,
+        error: new Error('The shared bass write was not verified.'), attempts:0 });
+      return false;
+    }
+    const checks = shared ? 1 : SNAPSHOT_WAIT_ITERATIONS;
+    for (let wait = 0; wait < checks; wait += 1) {
+      if (!stillEditing()) return false;
       let record = null;
       let snapshot = null;
       let readError = null;
@@ -193,8 +212,10 @@ export async function publishRecommendation(
           let limited = false;
           try {
             await withBassCacheWriteLock(key, async () => {
+              if (!stillEditing()) throw new Error('Editing has stopped.');
               diagnostics.reads++;
               const fresh = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
+              if (!stillEditing()) throw new Error('Editing has stopped.');
               const current = fresh?.completed_by_fingerprint?.[resultFingerprint];
               if (!fresh?.id || !current) throw new Error('The completed bass snapshot disappeared before recommendation save.');
               const expected = { ...fresh.completed_by_fingerprint, [resultFingerprint]: { ...current, recommendation } };
@@ -259,7 +280,7 @@ export async function publishRecommendation(
         error: readError || "The exact completed bass snapshot for this result fingerprint is missing.",
         attempts: 0,
       });
-      if (wait < SNAPSHOT_WAIT_ITERATIONS - 1) {
+      if (wait < checks - 1) {
         const backoffStarted = performance.now();
         await sleep(SNAPSHOT_WAIT_MS);
         diagnostics.backoffMs += performance.now() - backoffStarted;
@@ -306,7 +327,7 @@ export async function hydrateRecommendation(projectId, versionId, resultFingerpr
   if (memoryByProject.has(key)) return;
 
   try {
-    const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true });
+    const record = await readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true });
 
     if (!record) return;
 

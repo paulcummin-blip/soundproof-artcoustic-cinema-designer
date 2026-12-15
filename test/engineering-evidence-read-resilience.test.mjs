@@ -27,6 +27,7 @@ const { outputFiles } = await build({
     export { setTargetCacheEntry, flushTargetCachePersistence, getPersistenceFailure } from "@/components/room/bass/p14TargetCache";
     export { publishCachedCompactBassContract, settleCompletedBassPersistence, reconcileBassAuthorityWithPersisted, hydrateCompletedBassAuthority, syncCachedCompactBassAuthority, retryBassAuthorityPersistence } from "@/components/room/bass/completedBassResultStore";
     export { readBassReconciliationStatus } from "@/components/room/bass/bassReconciliationStatus";
+    export { publishRecommendation } from "@/components/recommendationEngine/recommendationPersistence";
     export { readProjectAnalysisCacheRecord } from "@/components/state/projectReadCache";
     export { buildCanonicalBassResult } from "@/components/room/bass/canonicalBassResult";
     export * from "@/lib/bassAuthorityVersion";` },
@@ -108,6 +109,9 @@ test("a cold Stage 2 evidence failure is neither a miss nor permission to replac
   };
   const original = structuredClone(accepted);
   for (mode of ["unavailable", "wrapped-throttle", "list-failure", "denied"]) {
+    // An independent throttle fixture below asks the read coordinator to
+    // wait three seconds. Exercise the actual delay before the next mount.
+    if (mode === "wrapped-throttle") await new Promise(resolve => setTimeout(resolve, 3050));
     tree = await mount(true);
     assert.equal(view.evidenceUnavailable, true, mode);
     assert.equal(scheduling.length, 0, mode);
@@ -533,4 +537,39 @@ test("HEALTH-17 two passive cache readers share one bounded read recovery", asyn
   const values = await Promise.all([fixture.readProjectAnalysisCacheRecord("p", "v"), fixture.readProjectAnalysisCacheRecord("p", "v")]);
   assert.equal(reads, 2);
   assert.deepEqual(values.map(row => row.id), ["row", "row"]);
+});
+
+test("shared missing snapshot stops after one projected check and never continues after release", async () => {
+  const queries = [];
+  const fixture = app({functions:{invoke:async (_name,request)=>{
+    if (request.action === 'acquire') return {data:{acquired:true,fence:7,expiresAt:Date.now()+60000}};
+    queries.push(request);
+    return {data:{records:[]}};
+  }}});
+  fixture.setSharedReadContext("tester","open");
+  fixture.setSharedSummaries([{id:"project",active_version_id:"v"}]);
+  const publish = () => fixture.publishRecommendation("project","v",{value:1},"cal:v1:abc");
+  try {
+    await fixture.acquireEditingControl("project",{controlledEntry:true});
+    assert.equal(await publish(),false);
+    assert.equal(queries.length,1);
+    assert.equal(queries[0].op,'filter');
+    assert.ok(queries[0].fields.includes('completed_by_fingerprint'));
+    assert.ok(!queries[0].fields.includes('target_cache'));
+  } finally { fixture.clearEditingControl(); }
+  assert.equal(await publish(),false);
+  assert.equal(queries.length,1);
+});
+test("a scoped engineering read shares a single retry after an upstream limit", async () => {
+  let reads=0;
+  const fixture=app({functions:{invoke:async ()=>{
+    if (++reads===1) throw {response:{status:503,data:{rate_limited:true,rate_limit_scope:'project_share_reads',retry_after:1}}};
+    return {data:{records:[]}};
+  }}});
+  fixture.setSharedReadContext('tester','open');
+  const read=()=>fixture.readStage2Candidates('project','v',['id']);
+  const start=Date.now();
+  await Promise.all([read(),read(),read()]);
+  assert.equal(reads,2);
+  assert.ok(Date.now()-start>=990);
 });

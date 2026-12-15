@@ -134,7 +134,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
   }
   // Force-only verification has no use for the full RP22 bank or the
   // engineering publication archive. Never serve a partial row to hydration.
-  const narrow = options?.force === true && options.authorityOnly === true && !shared;
+  const narrow = options?.force === true && options.authorityOnly === true;
   const load = async () => {
     counters.ProjectAnalysisCache += 1;
     readHistory.push({ entity: "ProjectAnalysisCache", key });
@@ -150,7 +150,7 @@ export function readProjectAnalysisCacheRecord(projectId, versionId, options) {
       const status=Number(error?.response?.data?.upstream_status ?? error?.response?.status ?? error?.status);
       const network=!status && (['ERR_NETWORK','ETIMEDOUT','ECONNABORTED'].includes(error?.code)
         || /^(network error|failed to fetch|load failed)$/i.test(error?.message||''));
-      if(options?.force || (!network && ![408,500,502,503,504].includes(status)))throw error;
+      if(options?.force || error?.response?.data?.rate_limited === true || (!network && ![408,500,502,503,504].includes(status)))throw error;
       const active=shared?sharedAnalysisReads:analysisReads;
       const before=active.get(key);
       await new Promise(resolve=>setTimeout(resolve,650));

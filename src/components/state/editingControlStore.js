@@ -22,7 +22,7 @@
 import { base44 } from "@/api/base44Client";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
 import { reconcileSharedSave } from "@/components/state/sharedSaveOutcome";
-import { hasRateLimit } from "@/lib/rateLimitCoordination";
+import { hasRateLimit, retryAfterMs } from "@/lib/rateLimitCoordination";
 import { newCorrelationId, reportEditingFailure } from "@/components/state/editingControlDiagnostics";
 
 let state = {
@@ -78,7 +78,7 @@ async function invokeWithUnavailableRetry(payload, isCurrent) {
 // beforeEditing: awaited after the server grants control and before status
 // becomes "editing". The designer uses it to load the latest saved design, so
 // a new editor never edits a design that predates the previous editor's save.
-export async function acquireEditingControl(projectId, { beforeEditing, ownerEntry = false } = {}) {
+export async function acquireEditingControl(projectId, { beforeEditing, ownerEntry = false, controlledEntry = false } = {}) {
   const session = genSession();
   clearTimeout(expiryTimer);
   set({ projectId: String(projectId), session, status: "acquiring", ordinaryOwner: ownerEntry, fence: null, expiresAt: null, holderInfo: null, error: null, saveOutcomeUnverified: false, retriesExhausted: false });
@@ -87,7 +87,7 @@ export async function acquireEditingControl(projectId, { beforeEditing, ownerEnt
     // server reports collaborative editing as disabled (separate server switch).
     const isCurrent = () => state.session === session;
     // The fresh owner entry decision already verified editing is enabled.
-    if (!ownerEntry) {
+    if (!ownerEntry && !controlledEntry) {
       const probe = await invokeWithUnavailableRetry(
         { action: "holder", project_id: String(projectId), correlation_id: newCorrelationId() }, isCurrent,
       ).catch(err => {
@@ -431,7 +431,7 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
   const { session, fence, expiresAt } = state;
   const isCurrent = () => state.session === session && state.fence === fence && state.status === "editing";
   try {
-    const res = await invokePilotRequest(base44, {
+    const request = {
       action: "save",
       project_id: String(projectId),
       session,
@@ -440,7 +440,18 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
       changes,
       revision: revision || null,
       correlation_id: correlationId,
-    }, { priority: 0, isCurrent, deadline: expiresAt ?? Infinity });
+    };
+    const send = () => invokePilotRequest(base44, request,
+      { priority: 0, isCurrent, deadline: expiresAt ?? Infinity });
+    // Only the server can attest that admission was never reached. Reuse
+    // the same save id and revision, with the original fence and deadline.
+    const res = await send().catch(error => {
+      const refusal = error?.response?.data ?? error?.data;
+      if (!isCurrent() || !revision || !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
+          refusal?.write_not_started !== true || refusal?.rate_limited !== true ||
+          refusal?.rate_limit_scope !== "project_share_reads" || retryAfterMs(error) == null) throw error;
+      return send();
+    });
     const data = res?.data || {};
     if (data.saved) return { saved: true, saveId: data.save_id, revision: data.revision };
     if (data.error === "IN_USE") {

@@ -89,19 +89,28 @@ async function prerequisite(work) {
   catch (error) { throw new EngineeringPrerequisiteUnavailable("Engineering prerequisite unavailable", { cause: error }); }
 }
 
+// Preserve only safe upstream metadata. A failed read is not a revocation.
+function dependencyUnavailable(code, upstream = {}) {
+  return fail(503, code, {
+    ...(upstream.upstream_status ? { upstream_status: upstream.upstream_status } : {}),
+    ...(upstream.upstream_status === 429 ? { rate_limited: true, rate_limit_scope: 'project_share_reads' } : {}),
+    ...(upstream.retry_after != null ? { retry_after: upstream.retry_after } : {}),
+  });
+}
+
 export async function performSharedEngineeringOperation(entities, args) {
   try { return await performEngineeringOperation(entities, args); }
   catch (error) {
     if (error instanceof EngineeringPrerequisiteUnavailable) {
       const upstream = upstreamFailure(error.cause);
-      return fail(503, 'ENGINEERING_PREREQUISITE_UNAVAILABLE', { upstream });
+      return dependencyUnavailable('ENGINEERING_PREREQUISITE_UNAVAILABLE', upstream);
     }
     throw error;
   }
 }
 
 async function performEngineeringOperation(entities, {
-  session, body, sharedEditingEnabled, sharePilotEnabled = true, sharePilotUnavailable = false, ownerAccountId, isMasterAdmin = false, storage = null,
+  session, body, sharedEditingEnabled, sharePilotEnabled = true, sharePilotUnavailable = false, sharePilotFailure, ownerAccountId, isMasterAdmin = false, storage = null,
   // Optional System Health reporter for failed and recovered controlled writes. It receives
   // verified evidence only and can never change the write or its response.
   onIncident = null,
@@ -124,18 +133,18 @@ async function performEngineeringOperation(entities, {
     ));
   }
   if (!ctx) {
-    if (sharePilotUnavailable) return fail(503, 'EVIDENCE_UNAVAILABLE');
+    if (sharePilotUnavailable) return dependencyUnavailable('EVIDENCE_UNAVAILABLE', sharePilotFailure);
     if (sharePilotEnabled !== true) return fail(403, 'FORBIDDEN');
     let shared;
     try {
       shared = await authoriseSharedEngineeringRead(entities, session, projectId, versionId, { strict: true });
-    } catch {
-      return fail(503, 'EVIDENCE_UNAVAILABLE');
+    } catch (error) {
+      return dependencyUnavailable('EVIDENCE_UNAVAILABLE', upstreamFailure(error));
     }
     if (!shared) return fail(403, 'FORBIDDEN');
     ctx = { via: 'shared', shared, accountId: shared.pair.owner.account, controlled: true };
   }
-  if (ctx.controlled && sharePilotUnavailable) return fail(503, 'ENGINEERING_PREREQUISITE_UNAVAILABLE');
+  if (ctx.controlled && sharePilotUnavailable) return dependencyUnavailable('ENGINEERING_PREREQUISITE_UNAVAILABLE', sharePilotFailure);
   const scope = { projectId, versionId, accountId: ctx.accountId };
   const identity = { project_id: projectId, version_id: versionId };
   const table = entities[name];
@@ -199,7 +208,8 @@ async function performEngineeringOperation(entities, {
     const found = fields
       ? await table.filter(query, sort, fetchLimit, 0, [...new Set([...fields, 'account_id', ...(placement ? [CACHE_OP_FIELD, CACHE_ACCEPT_FIELD, ...(quarantines.some((q) => q.stamped !== true) ? ['project_id', 'version_id', ...quarantines.flatMap((q) => (Array.isArray(q.plan_fields) ? q.plan_fields.map((p) => String(p).split('.')[0]) : []))] : [])] : [])])])
       : await table.filter(query, sort, fetchLimit);
-    const rows = Array.isArray(found) ? found : [];
+    if (!Array.isArray(found)) return fail(503, 'EVIDENCE_UNAVAILABLE');
+    const rows = found;
     // A row stamped with another account is never returned; legacy rows without a
     // stamp are owned through their verified project/version identity.
     const owned = rows.filter((r) => !foreign(r));
@@ -210,7 +220,6 @@ async function performEngineeringOperation(entities, {
       const shaped = shapeRow(row);
       kept.push(metadataOnly ? Object.fromEntries(fields.filter(key => Object.hasOwn(shaped, key)).map(key => [key, shaped[key]])) : spec.evidence ? await unpackPlacement(shaped) : shaped);
     }
-    if (metadataOnly && !Array.isArray(found)) return fail(503, 'EVIDENCE_UNAVAILABLE');
     return { status: 200, body: {
       records: kept, withheld: rows.length - kept.length,
       ...(metadataOnly ? { selection_incomplete: eligible.length > limit || rows.length >= fetchLimit } : {}),

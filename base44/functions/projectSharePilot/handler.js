@@ -443,10 +443,11 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       const storedGrants = await explicitRecipientGrants(entities, session);
       if (registeredPairs.length === 0 && storedGrants.length === 0) return denied();
       ctx.stage = 'list_recipient_participant';
+      const listReads = authorityReads();
       const storedRecipient = storedGrants[0]
-        ? { user: session.id, account: session.account_id, membership: await membershipIdFor(entities, session.id, session.account_id) }
+        ? { user: session.id, account: session.account_id, membership: await membershipIdFor(entities, session.id, session.account_id, listReads) }
         : null;
-      const recipientAccount = await participant(entities, registeredPairs[0]?.recipient ?? storedRecipient);
+      const recipientAccount = await participant(entities, registeredPairs[0]?.recipient ?? storedRecipient, listReads);
       if (!recipientAccount) return denied();
       const registered = new Set(PILOT_PAIRS.filter(p => p.editable === true).map(p => p.projectId));
 
@@ -454,7 +455,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       for (const g of storedGrants) {
         if (listed.has(g.project_id)) continue;
         listed.add(g.project_id);
-        const storedPair = await storedPairForGrant(entities, session, g);
+        const storedPair = await storedPairForGrant(entities, session, g, listReads);
         if (storedPair) { recipientPairs.push(storedPair); viewOnlyPairs.delete(g.project_id); }
       }
       recipientPairs.push(...viewOnlyPairs.values());
@@ -468,7 +469,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         if (!grant || grant.active !== true) continue;
         if (!Number.isSafeInteger(grant.generation) || grant.generation < 0 || grant.generation >= Number.MAX_SAFE_INTEGER) continue;
         const ownerKey = JSON.stringify([pair.owner.user, pair.owner.account, pair.owner.membership, pair.owner.role ?? 'user']);
-        if (!ownerAccounts.has(ownerKey)) ownerAccounts.set(ownerKey, await participant(entities, pair.owner));
+        if (!ownerAccounts.has(ownerKey)) ownerAccounts.set(ownerKey, await participant(entities, pair.owner, listReads));
         const ownerAccount = ownerAccounts.get(ownerKey);
         if (!ownerAccount) continue;
         const project = await one(entities.Project, { id: pair.projectId, account_id: pair.owner.account });
@@ -575,6 +576,11 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         ...(action === 'status' && closing ? { holder_role: closing.actor === pair.recipient.user ? 'recipient' : 'owner' }
           : action === 'status' && (grant?.active === false || needsDealerConsent) && grant.holder?.ownerBeforeShare && grant.holder.expiresAt > Date.now()
             ? { holder_role: 'owner' } : {}),
+        // This only skips the redundant holder probe on the existing controlled
+        // owner path. Acquire still checks today's grant, both records and lease.
+        ...(action === 'designer_status' && grant?.active === true && !needsDealerConsent &&
+            sharedEditingEnabled === true && pair.editable === true && projectRow.controlled_save === true
+          ? { controlled_entry: true } : {}),
         ...(action === 'designer_status' ? { owner_session: pair.dynamic === true && sharedEditingEnabled === true } : {}) });
     }
 

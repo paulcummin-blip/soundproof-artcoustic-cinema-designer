@@ -217,9 +217,9 @@ export async function resolveStoredPair(entities, session, project, reads = auth
   };
 }
 
-export async function storedPairForGrant(entities, session, grant) {
+export async function storedPairForGrant(entities, session, grant, reads) {
   const project = await one(entities.Project, { id: grant.project_id, account_id: grant.owner_account_id });
-  return project ? resolveStoredPair(entities, session, project) : null;
+  return project ? resolveStoredPair(entities, session, project, reads) : null;
 }
 
 // The single project-access decision point for the owner and the collaborator:

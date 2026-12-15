@@ -1,10 +1,18 @@
 import { createRequestCoordinator, hasRateLimit, retryAfterMs } from './rateLimitCoordination.js';
 
 const accessChecks = createRequestCoordinator({ scope: "account_access_reads" });
-export const resetAccountAccessRequests = accessChecks.reset;
+export const resetAccountAccessRequests = () => { accessChecks.reset(); pending = false; };
 export const isAccountMonitoringDeferred = accessChecks.isCoolingDown;
 export const runAccountAccessCheck = (work) => accessChecks.run("access", work, { priority: 0 });
-export { hasRateLimit };
+export { hasRateLimit, retryAfterMs };
+
+// A failed live account recheck suspends new persistence, never renews a
+// permission. Only the same authenticated account can clear the interlock.
+let pending = false;
+export function setSessionCheckPending(value) { pending = value; }
+export function assertSessionWriteAllowed() {
+  if (pending) throw Object.assign(new Error("Reconnecting…"), { name: 'AbortError', code: 'ACCOUNT_CHECK_PENDING' });
+}
 
 // Auth recovery never substitutes an identity or grants access.
 export function authFailureStatus(error) {
