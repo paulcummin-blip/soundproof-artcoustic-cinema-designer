@@ -432,7 +432,13 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
   if (syncSignatures.get(key) === signature) return writeQueues.get(key) || Promise.resolve(null);
   syncSignatures.set(key, signature);
   const dbFilter = bassDbFilter(projectId, versionId);
+  // Serialize preflight, not the coalescing timer. Otherwise a fast A→B→A
+  // seals and writes B before A is even allowed into the same queue.
+  // The public promise still waits for durable acknowledgement. Publication
+  // drains the preflight chain and explicitly flushes the last queued write.
+  let settlement;
   const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
+    if (syncSignatures.get(key) !== signature) return memoryByProject.get(key) || null;
     // An earlier selection may already have sealed its write. Reading A
     // while B is being stored is not durable proof of the return to A.
     const competing = hasOutstandingBassWrite(key);
@@ -446,6 +452,7 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
       });
       return null;
     }
+    if (syncSignatures.get(key) !== signature) return memoryByProject.get(key) || null;
     const saved = resolvePersistedBassAuthority(key, buildHydratedPersistedWrapper(record), {
       bankTargets: parseTargetCacheBank(record?.target_cache).targets,
     });
@@ -478,15 +485,17 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
       };
       // Await the durable outcome; promotion itself has already notified readers.
       publishBassReconciliationStatus(projectId, versionId, { writeAttempted: true });
-      const persistedSuccessfully = await queueBassAuthorityWrite(key, signature, record, payload);
-      if (syncSignatures.get(key) !== signature) return memoryByProject.get(key) || null;
-      if (!persistedSuccessfully) { syncSignatures.delete(key); return memoryByProject.get(key) || null; }
-      const resolved = resolvePersistedBassAuthority(key, persisted);
-      const live = memoryByProject.get(key);
-      if (resolved?.authoritative && (!live || live.currentFingerprint === currentFingerprint)) {
-        return setMemory(projectId, versionId, resolved);
-      }
-      return memoryByProject.get(key) || resolved;
+      settlement = queueBassAuthorityWrite(key, signature, record, payload).then(savedOk => {
+        const live = memoryByProject.get(key);
+        if (syncSignatures.get(key) !== signature) return live || null;
+        if (!savedOk) { syncSignatures.delete(key); return live || null; }
+        const resolved = resolvePersistedBassAuthority(key, persisted);
+        if (resolved?.authoritative && (!live || live.currentFingerprint === currentFingerprint)) {
+          return setMemory(projectId, versionId, resolved);
+        }
+        return live || resolved;
+      });
+      return memoryByProject.get(key) || null;
     } catch (e) {
       syncSignatures.delete(key);
       publishBassReconciliationStatus(projectId, versionId, {
@@ -496,7 +505,7 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
     }
   });
   writeQueues.set(key, queued);
-  return queued;
+  return queued.then(value => settlement || value);
 }
 
 export function syncStaleBassAuthority(projectId, versionId, currentFingerprint) {
