@@ -1,5 +1,5 @@
 import { approvalPlainText } from '../proposalApproval/sectionApprovalAuthority.js';
-import { composeWriterSectionBodies } from '../proposalWriter/writerSectionMapping.js';
+import { composeWriterSectionBodies, PROPOSAL_SECTION_FOR_WRITER_SECTION } from '../proposalWriter/writerSectionMapping.js';
 
 function asRows(result) {
   return Array.isArray(result) ? result : (result?.items || []);
@@ -39,6 +39,7 @@ export async function applyProposalRevision({
   appliedAt = new Date().toISOString(),
   source = editId ? 'edit' : 'generated',
   sectionPatchByType = null,
+  changedWriterSection = null,
 } = {}) {
   if (!entities || !proposalId || !generationId || !Array.isArray(sections)) {
     throw new Error('A proposal, generation and validated section list are required for publication handoff.');
@@ -53,6 +54,7 @@ export async function applyProposalRevision({
 
   const updated = [];
   for (const body of mapped.bodies) {
+    if (changedWriterSection && PROPOSAL_SECTION_FOR_WRITER_SECTION[changedWriterSection] !== body.section_type) continue;
     const record = stored.find((row) => row.section_type === body.section_type) || null;
     if (!record) throw new Error(`Proposal section is missing: ${body.section_type}`);
     const targetedPatch = sectionPatchByType?.[record.section_type] || null;

@@ -1,4 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
+import {readCompleteDocument} from '../../shared/proposalEdit/readCompleteDocument.js';
+import {documentKey} from '../../shared/proposalApproval/documentDecision.js';
+import {paragraphs,checkPassage,requestPassage} from '../../shared/proposalEdit/passageReview.js';
 import { createEditHistory } from '../../shared/proposalEdit/proposalEditRepository.js';
 import { editEntityPayload } from '../../shared/proposalEdit/proposalEditEntity.js';
 import {
@@ -61,6 +65,41 @@ export default async function(req) {
     const editResult = await base44.entities.ProposalEdit.filter({ generation_id });
     const storedEdits = Array.isArray(editResult) ? editResult : (editResult?.items || []);
 
+    const single=body.passage;
+    let scopedDrafts=drafts;
+    let previousBodies=null;
+    if(generation.proposal_id){
+      const p=await base44.entities.Proposal.get(generation.proposal_id);
+      const project=p?.project_id ? await base44.entities.Project.get(p.project_id) : null;
+      const access=await resolveAccountAccess(base44,user);
+      if(!access?.allowed||!access.capabilities?.soundProof||!project||project.controlled_save||project.account_id!==p.account_id||
+        (!access.isMasterAdmin && (!p.account_id||p.account_id!==(access.user?.account_id||access.account?.id)))||
+        ['archived','issued','sent','accepted'].includes(p.status))return Response.json({error:'This proposal is read-only.'},{status:403});
+      if(single){
+        const v=await readCompleteDocument(base44.entities,p);
+        if(v.generation_id!==generation_id || await documentKey(p,v)!==body.revision || source===EDIT_SOURCE.REVERT)
+          return Response.json({error:'The draft has changed. Reopen before editing.'},{status:409});
+        const live=resolveEditorLayer({generationRecords:[generation],editRecords:storedEdits,proposalId:p.id});
+        const field=live.export_sections?.find(x=>x.section===single.section);
+        const parts=paragraphs(field?.text);
+        const before=parts[single.index];
+        if(!Number.isSafeInteger(single.index)||!field||!before||before!==single.before||single.section==='appendix_notes')
+          return Response.json({error:'The passage changed. Reopen before editing.'},{status:409});
+        const notes=[project.notes,...v.sections.map(s=>s.dealer_notes)].filter(Boolean);
+        let replacement=single.text;
+        if(body.suggest){
+          if(checkPassage(before,before,notes))return Response.json({error:'Review this passage manually before requesting ADI.'},{status:422});
+          const result=await base44.integrations.Core.InvokeLLM(requestPassage(body.suggest,before,generation.gpt_input?.editorial_brief?.client_brief||'',generation.gpt_input?.evidence_pack?.options.map(o=>o.facts)||[]));
+          replacement=result?.text?.trim();
+        }
+        const issue=checkPassage(before,replacement,notes);
+        if(issue)return Response.json({error:issue},{status:422});
+        if(body.suggest)return Response.json({text:replacement});
+        parts[single.index]=replacement.trim();
+        scopedDrafts={[single.section]:parts.join('\n\n')};
+        previousBodies=v.sections;
+      }
+    }else if(single)return Response.json({error:'A saved proposal is required.'},{status:409});
     const history = createEditHistory({ records: storedEdits, generations: [generation] });
 
     const editedBy = user.full_name || user.email || 'Unknown user';
@@ -88,7 +127,7 @@ export default async function(req) {
         const editedSections = composeEditedSections({
           generatedSections: generatedSectionsOf(generation),
           currentSections: currentCopy.export_sections || [],
-          drafts,
+          drafts:scopedDrafts,
         });
 
         record = history.appendEdit({
@@ -104,6 +143,10 @@ export default async function(req) {
       return Response.json({ error: message }, { status: alreadyStored ? 409 : 400 });
     }
 
+    if(single&&record.validation_status!==EDIT_VALIDATION_STATUS.VALID){
+      const issues=plainIssues(record.validation_errors,frozenProposalMode(generation));
+      return Response.json({error:issues[0]?.message||issues[0]?.reason||'This change conflicts with the verified design. Review the passage.',issues},{status:422});
+    }
     const created = await base44.entities.ProposalEdit.create(
       editEntityPayload({ record, accountId: generation.account_id ?? null }),
     );
@@ -120,6 +163,7 @@ export default async function(req) {
         editId: record.edit_id,
         appliedAt: record.edited_at || new Date().toISOString(),
         source: record.edit_source || 'manual',
+        changedWriterSection:single?.section||null,
       });
       const proposal = await base44.entities.Proposal.get(generation.proposal_id).catch(() => null);
       if (String(proposal?.status || '').toLowerCase() === 'generated') {
@@ -140,7 +184,7 @@ export default async function(req) {
       // own evidence and is never rendered as it was filed.
       plain_issues: plainIssues(record.validation_errors, frozenProposalMode(generation)),
       edited_at: record.edited_at,
-      record: created,
+      ...(single?{}:{record: created}),
     });
   } catch (error) {
     return Response.json({ error: error?.message || 'The edit could not be saved.' }, { status: 500 });
