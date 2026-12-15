@@ -43,6 +43,7 @@ const memoryByProject = new Map();
 const listeners = new Set();
 const writeQueues = new Map();
 const syncSignatures = new Map();
+const cachedSettlements = new WeakMap();
 
 // DB write coalescing for the authority row lives in bassAuthorityWriteQueue.js.
 
@@ -429,7 +430,10 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
   if (!compactContract?.graphPayload?.postEqRspCurve?.length) return Promise.resolve(null);
   const currentFingerprint = compactContract.job?.resultFingerprint || null;
   const signature = `cached:${currentFingerprint || ""}|${canonicalSavedValue(compactContract)}`;
-  if (syncSignatures.get(key) === signature) return writeQueues.get(key) || Promise.resolve(null);
+  if (syncSignatures.get(key) === signature) {
+    const existing = writeQueues.get(key);
+    return cachedSettlements.get(existing) || existing || Promise.resolve(null);
+  }
   syncSignatures.set(key, signature);
   const dbFilter = bassDbFilter(projectId, versionId);
   // Serialize preflight, not the coalescing timer. Otherwise a fast A→B→A
@@ -505,7 +509,9 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
     }
   });
   writeQueues.set(key, queued);
-  return queued.then(value => settlement || value);
+  const durable = queued.then(value => settlement || value);
+  cachedSettlements.set(queued, durable);
+  return durable;
 }
 
 export function syncStaleBassAuthority(projectId, versionId, currentFingerprint) {

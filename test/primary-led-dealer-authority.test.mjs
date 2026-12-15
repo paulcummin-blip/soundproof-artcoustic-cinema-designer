@@ -12,6 +12,7 @@ import { buildStage1Recommendations } from "@/components/room/bass/bda/stage1Rec
 import { applyCommissionedSelection, COMMISSIONED_ADOPTION as A } from "@/components/room/bass/primaryLed/commissionedAuthority";
 import { PRIMARY_LED_STATUS } from "@/components/room/bass/primaryLed/primaryLedStore";
 import { OUTCOME } from "@/components/room/bass/primaryLed/primaryLedConstants";
+import { ADI_EVIDENCE_METHOD_VERSION } from "@/components/room/bass/stage1/stage1EvidenceMethod";
 import { QUALIFICATION_CRITERIA_VERSION } from "@/components/room/bass/stage1/stage1AcousticQualification";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -34,7 +35,7 @@ function finalist(id, xs, status = "qualifies") {
       primaryResponseSmoothness: 1, primaryRspCoherence: 1, secondarySpatialConsistency: 1, efficiencyIndicator: 1,
     },
     qualification: {
-      version: QUALIFICATION_CRITERIA_VERSION, key, status, worstDeviationDb: 4, failures: [],
+      version: QUALIFICATION_CRITERIA_VERSION, methodVersion: ADI_EVIDENCE_METHOD_VERSION, key, status, worstDeviationDb: 4, failures: [],
       p19: { deviationDb: 2 }, p20: { primary: { worstDb: 3 }, secondary: null }, curves: null,
     },
   };
@@ -117,4 +118,10 @@ test("the dealer-facing hook consumes it, and nothing is persisted or graded by 
   assert.match(hook, /applyCommissionedSelection\(stage1State, commissioned, seatingPositions\)/);
   const authority = fs.readFileSync(path.join(root, "src/components/room/bass/primaryLed/commissionedAuthority.js"), "utf8");
   assert.ok(!/base44\.|localStorage|persist|updateStage1|setStage1/i.test(authority.replace(/\/\/.*$/gm, "")), "read-only: no storage or store writes");
+});
+test("a legacy finalist cannot supply a current commissioned card", () => {
+  const legacy = structuredClone(better);
+  delete legacy.qualification.methodVersion;
+  const options = buildStage1Recommendations(stage1("pl", [legacy]), { roomDims: ROOM, seatingPositions: SEATS });
+  assert.equal(options[1].ready, false);
 });
