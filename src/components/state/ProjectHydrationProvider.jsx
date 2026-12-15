@@ -13,7 +13,7 @@
 import React, { useEffect, useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { readProjectRecord, clearProjectRecordReads } from "@/components/state/projectReadCache";
+import { readProjectRecord, clearProjectRecordReads, getOwnedOpenSequence } from "@/components/state/projectReadCache";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useAuth } from "@/lib/AuthContext";
 import { resetSharedListLoaded, resetGrantActive, setSharedReadContext, isSharedProject, setOwnerCanShare, isShareEnabledDealer } from "@/components/state/sharedProjectStore";
@@ -33,6 +33,7 @@ export default function ProjectHydrationProvider({ children }) {
   const activeProjectId = useActiveProjectId();
   const { user } = useAuth();
   const location = useLocation();
+  const ownedOpenSequence = getOwnedOpenSequence();
   const navigation = JSON.stringify([location.key, location.pathname, location.search]);
 
   // CHECK #2: Clear the shared-project context when the authenticated user
@@ -123,7 +124,7 @@ export default function ProjectHydrationProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [activeProjectId, identity, isShared, sharedNavigation]);
+  }, [activeProjectId, identity, isShared, sharedNavigation, ownedOpenSequence]);
 
   return children;
 }

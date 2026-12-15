@@ -9,6 +9,7 @@ import log from "@/components/utils/logger";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { Project } from "@/api/entities/Project";
 import { base44 } from "@/api/base44Client";
+import { getOwnedOpenSequence } from "@/components/state/projectReadCache";
 import { AppStateProvider } from "@/components/AppStateProvider";
 import {
   Home,
@@ -388,7 +389,7 @@ export default function Layout({ children, currentPageName }) {
   return (
     <SafeBootErrorBoundary>
       <ToastProvider>
-        <AppStateProvider>
+        <AppStateProvider key={getOwnedOpenSequence()}>
         <PartnerPortalIdentityProvider>
         {!isReportAutoPrint && <BrandIntroOverlay />}
         <div className="flex h-screen w-full bg-brand-background overflow-hidden">

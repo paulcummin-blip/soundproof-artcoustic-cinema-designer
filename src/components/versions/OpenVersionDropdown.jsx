@@ -18,7 +18,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronDown, Check, Plus, AlertCircle } from "lucide-react";
 import { setActiveProjectId } from "@/components/state/project-session";
 import { beginProjectHydration } from "@/components/state/projectHydrationStore";
-import { invalidateProjectRead } from "@/components/state/projectReadCache";
+import { beginOwnedOpen, invalidateProjectRead } from "@/components/state/projectReadCache";
 import {
   truncateVersionName,
   NEW_VERSION_DEFAULT_NAME,
@@ -128,8 +128,10 @@ export default function OpenVersionDropdown({
       setActiveProjectId(projectId);
       return;
     }
+    beginOwnedOpen();
+    beginProjectHydration(projectId, { name: projectName, reopen: true });
     setActiveProjectId(projectId);
-    window.location.href = url;
+    navigate(url);
   };
 
   const handleSelect = async (version) => {

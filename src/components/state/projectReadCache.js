@@ -179,6 +179,16 @@ export function getSharedProjectReadDiagnostics() {
   return { ...counters, history: [...readHistory] };
 }
 
+// Explicit owned opens start a new design session, even for the same
+// project. Keep the browser document, but never reuse the previous version
+// pointer, commercial baseline or in-memory plan as authority on entry.
+let ownedOpenSequence = 0;
+export function getOwnedOpenSequence() { return ownedOpenSequence; }
+export function beginOwnedOpen() {
+  clearProjectRecordReads();
+  ownedOpenSequence += 1;
+}
+
 export function clearProjectRecordReads() {
   projectReads.clear();
   versionReads.clear();
