@@ -20,7 +20,7 @@ async function setup(){
     word_count:'standard',language:'en-GB',tone:'professional',selected_versions:[]}};
   const write={entity:DOCUMENT_WRITE,cacheEntity:'Proposal',op:'create',projectId:'p',versionId:'v',accountId:'a',fields:Object.keys(original),digest:await digestOf(original)};
   const pending={actor:'recipient',id:'stamped',fence:8,plan:{writes:[write]}};
-  const grant={id:'grant',revision:10,active:true,pending,holder:{expiresAt:20},fence:8};
+  const grant={id:'grant',revision:10,active:true,pending,holder:{expiresAt:20,actor:'recipient',fence:8},fence:8};
   const ops=[{state:'failed',current_stage:'preparing_evidence'}], sections=[];
   let count=0;
   const table = rows=>({filter:async()=>rows});
@@ -44,7 +44,7 @@ test('same actor can settle a proven failed header only after expiry, then reuse
 });
 test('never release a live, mismatched, edited, revoked, superseded or populated proposal',async()=>{
   for(const change of [f=>f.row.title='other',f=>f.version.published_fingerprint='changed',f=>f.row.updated_date='other',
-    f=>f.grant.active=false,f=>f.grant.holder.expiresAt=31,f=>f.pending.fence=9,f=>f.sections.push({id:'any'}),
+    f=>f.grant.active=false,f=>f.grant.holder.actor='another',f=>f.grant.holder.expiresAt=31,f=>f.pending.fence=9,f=>f.sections.push({id:'any'}),
     f=>f.ops[0].state='running',f=>f.row.document_operation_id='other',f=>f.pending.plan.writes[0].digest='different',
     f=>f.row.metadata.word_count='other',f=>f.row.metadata.source_identity={},f=>f.row.version_id='different']){
     const f=await setup();change(f);assert.notEqual((await f.run()).status,'settled');assert.equal(f.count(),0);

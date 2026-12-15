@@ -748,6 +748,12 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       const editSession = body.session || null;
       const fence = Number.isInteger(body.fence) ? body.fence : null;
 
+      const admitted = currentGrant.pending?.plan?.writes;
+      const header = admitted?.length === 1 && admitted[0]?.entity === DOCUMENT_WRITE &&
+        admitted[0].cacheEntity === 'Proposal' && admitted[0].op === 'create' &&
+        admitted[0].projectId === pair.projectId && admitted[0].versionId === pair.versionId &&
+        admitted[0].accountId === pair.owner.account && grant.active && !grant.awaiting_selection &&
+        !closing && !needsDealerConsent && editingPermitted && !occupied && currentGrant.pending.actor === actor;
       if (action === 'holder') {
         const h = currentGrant.holder;
         // holder_role tells the Projects card which participant is working, and
@@ -759,6 +765,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           editing_enabled: editingPermitted && (boundaryReady || openable || occupied),
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
+          ...(header && boundaryReady ? {verify_proposal_operation:currentGrant.pending.id} : {}),
           ...(editingPermitted && boundaryReady && !live && currentGrant.pending?.actor === actor && isCacheReceiptPlan(currentGrant.pending)
             ? { verify_cache_operation: currentGrant.pending.id } : {}),
           holder: h ? { actor: h.actor, fence: h.fence, expiresAt: h.expiresAt, label: h.actor === currentGrant.recipient ? 'Artcoustic' : (projectRow?.dealer_name || 'the dealer') } : null,
@@ -788,7 +795,7 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           // ADI recovery: a landed, digest-verified write by this actor is settled
           // (not quarantined) and acquisition is retried with a fresh fence.
           const landed = currentGrant.pending?.actor === actor
-            ? await settleLandedPendingCacheWrite(entities, { grantId: currentGrant.id, records, actor, establishOutcome, readers: outcomeReaders(entities) })
+            ? await settleLandedPendingCacheWrite(entities, { grantId: currentGrant.id, records: header ? records : null, expectedId:currentGrant.pending?.id, actor, establishOutcome, readers: outcomeReaders(entities) })
             : { status: 'denied' };
           if (landed.status === 'settled') {
             const fresh = await adapters.readGrant(currentGrant.id);
@@ -861,6 +868,18 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         // path never acquires, quarantines, or releases an occupied lease.
         if (Object.hasOwn(body, 'save_id')) {
           if (typeof body.save_id !== 'string' || !body.save_id || currentGrant.pending.id !== body.save_id) return reply(409, { error: 'RECOVERY_CONFLICT' });
+          if (header) {
+            ctx.stage = 'header_boundary';
+            const fresh = await readEditingRecords(entities,pair);
+            if (!controlledEditingReady(fresh)) return denied();
+            const proof = await settleLandedPendingCacheWrite(entities, {
+              grantId:currentGrant.id, actor, records:fresh, expectedId:body.save_id,
+              stage: value => { ctx.stage = value; },
+            });
+            if (proof.status !== 'settled') return reply(409,{error:'OUTCOME_UNCERTAIN',stage:ctx.stage});
+            ctx.recovered = true;
+            return reply(200,{recovered:true});
+          }
           const result = await reconcileExpiredCacheGrant(entities, grant);
           if (result === 'rejected') return reply(200, { recovered: true, cache_write_committed: false });
           if (result !== 'settled') return reply(409, { error: result === 'changed' ? 'RECOVERY_CONFLICT' : 'OUTCOME_UNCERTAIN' });

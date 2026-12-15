@@ -226,7 +226,7 @@ export function fetchDurablePublication(
     } else if (!engineeringFingerprint && existing && failedReadUntil.has(existing)
         && durablePublicationReads.get(key) === read) {
       // Other mounted panels may still be showing the failed attempt.
-      notifyDurablePublicationReaders(projectId, versionId);
+      notifyDurablePublicationReaders(projectId, versionId, read);
     }
   }, () => pendingPublicationReads.delete(read));
   return read;
@@ -257,8 +257,8 @@ export function refreshEngineeringPublicationReaders(projectId, versionId, hando
   notifyDurablePublicationReaders(projectId, versionId);
 }
 
-export function notifyDurablePublicationReaders(projectId, versionId) {
-  for (const listener of publicationReaders.get(publicationReadKey(projectId, versionId)) || []) listener();
+export function notifyDurablePublicationReaders(projectId, versionId, recoveredRead = null) {
+  for (const listener of publicationReaders.get(publicationReadKey(projectId, versionId)) || []) listener(recoveredRead);
 }
 
 /**

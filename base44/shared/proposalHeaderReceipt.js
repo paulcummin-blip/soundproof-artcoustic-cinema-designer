@@ -58,18 +58,25 @@ async function failedEmptyHeader(entities, row) {
 
 // Only called on authenticated reacquisition after the original lease has
 // expired. No client-supplied evidence. No document is changed in recovery.
-export async function verifiedLegacyHeader(entities, pending, records) {
+export async function verifiedLegacyHeader(entities, pending, records, stage = () => {}) {
+  stage('header_scope');
   const w = pending?.plan?.writes?.[0];
   if (!pending?.id || pending.plan?.writes?.length !== 1 || w?.entity !== DOCUMENT_WRITE ||
       w.cacheEntity !== 'Proposal' || w.op !== 'create' || w.projectId !== records?.project?.id ||
       w.versionId !== records?.version?.id || w.accountId !== records?.project?.account_id ||
       !Array.isArray(w.fields) || w.fields.length !== legacyFields.length ||
       !legacyFields.every(k => w.fields.includes(k))) return false;
+  stage('header_read');
   const rows = await entities.Proposal.filter({project_id:w.projectId,version_id:w.versionId,
     account_id:w.accountId,document_operation_id:pending.id}, '-updated_date', 2);
   if (!Array.isArray(rows) || rows.length !== 1 || rows[0].document_operation_id !== pending.id) return false;
+  stage('header_shape');
   const original = legacyHeader(rows[0], records.project, records.version);
-  return !!original && await digestOf(original) === w.digest && await failedEmptyHeader(entities,rows[0]);
+  if (!original) return false;
+  stage('header_identity');
+  if (await digestOf(original) !== w.digest) return false;
+  stage('header_history');
+  return failedEmptyHeader(entities,rows[0]);
 }
 
 // A fresh explicit creation may resume the empty header only if every

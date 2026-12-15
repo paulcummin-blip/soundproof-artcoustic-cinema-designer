@@ -13,10 +13,11 @@ import { compareAndSet, readGrant } from './editingGrantStore.js';
 import { verifiedLegacyHeader } from './proposalHeaderReceipt.js';
 import { ENGINEERING_WRITE, DOCUMENT_WRITE } from './engineeringWriteOutcome.mjs';
 
-export async function settleLandedPendingCacheWrite(entities, { grantId, actor, establishOutcome, readers, records, now = Date.now }) {
+export async function settleLandedPendingCacheWrite(entities, { grantId, actor, establishOutcome, readers, records, expectedId, stage, now = Date.now }) {
   const grant = await readGrant(entities, grantId);
   const pending = grant?.pending;
   if (!grant || !grant.active || !pending) return { status: 'nothing_pending' };
+  if (expectedId && pending.id !== expectedId) return {status:'conflict'};
   if (pending.actor !== actor) return { status: 'denied' };
   const writes = pending.plan?.writes;
   const header = records && writes?.[0]?.entity === DOCUMENT_WRITE && writes[0].cacheEntity === 'Proposal' &&
@@ -24,8 +25,11 @@ export async function settleLandedPendingCacheWrite(entities, { grantId, actor, 
   if (!Array.isArray(writes) || writes.length !== 1 || (!header && writes[0]?.entity !== ENGINEERING_WRITE)) return { status: 'not_cache_write' };
   // A live lease is never cleared by recovery; only an absent or expired holder is.
   if (grant.holder && grant.holder.expiresAt > now()) return { status: 'holder_live' };
-  if (header ? !await verifiedLegacyHeader(entities,pending,records) :
+  if (header && grant.holder && (grant.holder.actor !== actor || grant.holder.fence !== pending.fence ||
+    !Number.isFinite(grant.holder.expiresAt))) return {status:'denied'};
+  if (header ? !await verifiedLegacyHeader(entities,pending,records,stage) :
       await establishOutcome(pending, readers) !== 'landed') return { status: 'uncertain' };
+  if (header) stage?.("header_settle");
   const cleared = await compareAndSet(entities, grant.id, grant.revision, {
     ...grant, revision: grant.revision + 1, pending: null, holder: null,
   }, header ? true : undefined, header ? { 'pending.id': pending.id } : {});

@@ -60,10 +60,11 @@ function fetchHolder(projectId, pending) {
       const readHolder = () => invokePilotRequest(base44, { action: "holder", project_id: id, correlation_id: newCorrelationId() }, { background: true });
       let res = await readHolder();
       if (!res || pending !== pendingHolders) return false;
-      if (res.data?.unresolved_save && res.data.verify_cache_operation) {
+      const receipt = res.data?.verify_cache_operation || res.data?.verify_proposal_operation;
+      if (res.data?.unresolved_save && receipt) {
         setHolder(id, "reconciling");
         const checked = await invokePilotRequest(base44, { action: "recover", project_id: id,
-          save_id: res.data.verify_cache_operation, correlation_id: newCorrelationId() }, { background: true });
+          save_id: receipt, correlation_id: newCorrelationId() }, { background: true });
         if (!checked || pending !== pendingHolders) return false;
         // Another participant may already hold a new fence. Refresh the
         // ordinary status before enabling Open.

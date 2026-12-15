@@ -45,11 +45,19 @@ await act(async()=>{api.retry();api.retry()});assert.equal(calls,started,'retry 
 let card;await act(async()=>{card=Renderer.create(React.createElement(DocumentCard,{number:'1',label:'Technical Report',state:'verification_unavailable',verifying:api.loading,canAct:true,actLabel:'Retry verification',onAct:api.retry}))});
 assert.match(JSON.stringify(card.toJSON()),/Checking sources/);
 assert.doesNotMatch(JSON.stringify(card.toJSON()),/Retry verification/);
-await act(async()=>pending.reject(Object.assign(new Error('offline'),{status:503})));
+const first = pending;
+await act(async()=>first.reject(Object.assign(new Error('offline'),{status:503})));
+assert.equal(api.loading,true,'one passive retry is pending');
+await act(async()=>{
+  const deadline = Date.now() + 2500;
+  while(first===pending && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,25));
+  assert.notEqual(first,pending,'the one coordinated retry must have started');
+  pending.reject(Object.assign(new Error('offline'),{status:503}));
+});
 assert.equal(api.loading,false);assert.match(api.verificationError,/503/);
 assert.equal(api.technicalReport.state,'verification_unavailable');
 mode='ok';await act(async()=>api.retry());
-assert.equal(calls,started+1);assert.equal(api.verificationError,null);
+assert.equal(calls,started+2);assert.equal(api.verificationError,null);
 for(const key of ['technicalReport','speakerDesign','clientProposal'])assert.equal(api[key].state,'ready');
 mode='missing-history';await act(async()=>api.retry());
 assert.equal(api.technicalReport.state,'verification_unavailable');

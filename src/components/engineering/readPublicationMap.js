@@ -7,7 +7,7 @@ import { fetchDurablePublication } from "@/components/engineering/versionedEngin
 
 /** The first fingerprint is the version's current pointer. Remaining keys
  * are immutable historical publications used for document comparison. */
-export async function readPublicationMap(projectId, versionId, fingerprints, { force = false } = {}) {
+export async function readPublicationMap(projectId, versionId, fingerprints, { force = false, onCurrentRead } = {}) {
   const [current, ...history] = [...new Set((fingerprints || []).filter(Boolean))];
   if (!projectId || !versionId || !current) return null;
   const assertReadable = (result) => {
@@ -24,7 +24,9 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
       && publication?.engineering_fingerprint === fingerprint
       && identity?.project_id === projectId && identity?.version_id === versionId;
   };
-  const result = await fetchDurablePublication(projectId, versionId, { force, joinPending: true });
+  const read = fetchDurablePublication(projectId, versionId, { force, joinPending: true });
+  onCurrentRead?.(read);
+  const result = await read;
   assertReadable(result);
   if(result.status==='stale' && result.evidenceState==='design_changed' && result.version?.published_fingerprint===current){
     throw Object.assign(new Error('The saved design has changed.'),{code:'DESIGN_CHANGED'});

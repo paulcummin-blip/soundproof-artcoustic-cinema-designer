@@ -100,6 +100,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
     settledRead?.versionId !== versionId || settledRead?.tick !== tick);
   const [verificationError, setVerificationError] = useState(null);
   const readInFlight = useRef(false);
+  const currentPublicationRead = useRef(null);
 
   // Read stored exports, the version's published fingerprint, and the
   // ProjectAnalysisCache record whose engineering_publications map holds the
@@ -158,7 +159,9 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
               byType.set(type,entry.source_fingerprints?.engineeringFingerprint);
             }
             const savedFingerprints = [...byType.values()];
-            const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints], { force: tick > 0 });
+            const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints], { force: tick > 0,
+              onCurrentRead: read => { if (!cancelled) currentPublicationRead.current = read; },
+            });
             if (!cancelled) setAnalysisCache(publications ? { projectId, versionId, engineering_publications: publications } : null);
           } catch (error) {
             if (!cancelled) {
@@ -187,6 +190,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
       } finally {
         if (!cancelled) {
           readInFlight.current = false;
+          currentPublicationRead.current = null;
           setSettledRead({ projectId, versionId, tick });
         }
       }
@@ -198,7 +202,12 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   // version. Re-read through its authorities on that signal, never infer ready.
   useEffect(() => {
     if (!projectId || !versionId) return;
-    return subscribeDurablePublication(projectId, versionId, () => setTick(value => value + 1));
+    return subscribeDurablePublication(projectId, versionId, recoveredRead => {
+      // This panel already awaits the very same recovered promise. Only
+      // other readers and actual publication changes need a fresh lookup.
+      if (recoveredRead && currentPublicationRead.current === recoveredRead) return;
+      setTick(value => value + 1);
+    });
   }, [projectId, versionId]);
 
   // Re-read when a Speaker Design generation completes (the record lands).
