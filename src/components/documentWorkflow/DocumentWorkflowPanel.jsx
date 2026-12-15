@@ -255,7 +255,7 @@ export default function DocumentWorkflowPanel({
   // It is distinct from Outdated (a material change was established) and offers
   // a Retry that re-runs verification WITHOUT regenerating the document.
   const VERIFICATION_UNAVAILABLE_COPY =
-    verificationError || 'The saved or current engineering publication is missing its frozen design facts. Retry after the source becomes available.';
+    'We couldn’t confirm these documents.';
   const trDisplayReason = trState === WORKFLOW_STATE.OUTDATED
     ? technicalReport.freshnessReason
     : trState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE
@@ -288,6 +288,7 @@ export default function DocumentWorkflowPanel({
   // document, so it is not held back by system completeness.
   const isCreatable = (state) =>
     state === WORKFLOW_STATE.NOT_CREATED || state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED;
+  const combinedCheck = trIsVerificationUnavailable && sdIsVerificationUnavailable && cpIsVerificationUnavailable;
   const trCanAct = trIsVerificationUnavailable ? !!onRetryVerification : isCreatable(trState);
   const sdCanAct = sdIsVerificationUnavailable ? !!onRetryVerification : isCreatable(sdState);
   const cpCanAct = cpIsVerificationUnavailable ? !!onRetryVerification : isCreatable(cpState);
@@ -301,13 +302,13 @@ export default function DocumentWorkflowPanel({
     : null;
 
   const trActLabel = trIsVerificationUnavailable
-    ? 'Retry verification'
+    ? 'Try again'
     : trState === WORKFLOW_STATE.OUTDATED ? 'Update Technical Report' : trState === WORKFLOW_STATE.FAILED ? 'Retry Technical Report' : 'Create Technical Report';
   const sdActLabel = sdIsVerificationUnavailable
-    ? 'Retry verification'
+    ? 'Try again'
     : sdState === WORKFLOW_STATE.OUTDATED ? 'Update Speaker Design' : sdState === WORKFLOW_STATE.FAILED ? 'Retry Speaker Design' : 'Create Speaker Design';
   const cpActLabel = cpIsVerificationUnavailable
-    ? 'Retry verification'
+    ? 'Try again'
     : cpState === WORKFLOW_STATE.OUTDATED ? 'Update Client Proposal' : cpState === WORKFLOW_STATE.FAILED ? 'Retry Client Proposal' : 'Create Client Proposal';
 
   const trOnAct = trIsVerificationUnavailable ? onRetryVerification : handleTechnicalReportAct;
@@ -328,6 +329,11 @@ export default function DocumentWorkflowPanel({
 
   return (
     <div className="space-y-2.5">
+      {combinedCheck && !loading && <div role="status" className="text-sm text-[#555650] py-1">
+        {VERIFICATION_UNAVAILABLE_COPY}
+        {onRetryVerification && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
+          type="button" disabled={disabled} onClick={onRetryVerification}>Try again</button>}
+      </div>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <DocumentCard
           verifying={loading}
@@ -337,8 +343,8 @@ export default function DocumentWorkflowPanel({
           icon={FileText}
           state={trState}
           stateLabel={trLabel}
-          reason={trDisplayReason}
-          canAct={trCanAct}
+          reason={combinedCheck ? null : trDisplayReason}
+          canAct={!combinedCheck && trCanAct}
           actDisabled={trActDisabled}
           actLabel={trActLabel}
           onAct={trOnAct}
@@ -358,8 +364,8 @@ export default function DocumentWorkflowPanel({
           icon={Speaker}
           state={sdState}
           stateLabel={sdLabel}
-          reason={sdDisplayReason}
-          canAct={sdCanAct}
+          reason={combinedCheck ? null : sdDisplayReason}
+          canAct={!combinedCheck && sdCanAct}
           actDisabled={sdActDisabled}
           actLabel={sdActLabel}
           onAct={sdOnAct}
@@ -383,8 +389,8 @@ export default function DocumentWorkflowPanel({
         icon={Presentation}
         state={cpState}
         stateLabel={cpLabel}
-        reason={cpDisplayReason}
-        canAct={cpCanAct}
+        reason={combinedCheck ? null : cpDisplayReason}
+        canAct={!combinedCheck && cpCanAct}
         actDisabled={cpActDisabled}
         hint={cpHint}
         actLabel={cpActLabel}

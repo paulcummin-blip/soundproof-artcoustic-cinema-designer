@@ -81,7 +81,8 @@ export default function ProposalCentre() {
   if (!entryProjectId && !regenerateId) return <Navigate to="/Projects" replace />;
 
   if (shared && openedSharedWizard !== wizardScope) {
-    return <p role="status">Editing control is required to generate a proposal. Current status: {editing.status}.</p>;
+    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','checking','renewing'].includes(editing.status)
+      ? 'Checking editing access…' : 'Open the design and take editing control to continue.'}</p>;
   }
 
   const waiting = regenerateReading || (!regenerateId && entryContext.loading);

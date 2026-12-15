@@ -125,7 +125,8 @@ export default function RP22ClientReport() {
     }
   }, [sharedGeneration, editing.projectId, editing.status, projectId, generationKey]);
   if (sharedGeneration && openedGeneration !== generationKey) {
-    return <p role="status">Editing control is required to generate documents for this shared project. Current status: {editing.status}.</p>;
+    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','checking','renewing'].includes(editing.status)
+      ? 'Checking editing access…' : 'Open the design and take editing control to continue.'}</p>;
   }
   if (!consumed) return <p role="status">Opening Technical Report…</p>;
   if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent)) {

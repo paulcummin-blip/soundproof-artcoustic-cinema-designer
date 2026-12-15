@@ -195,6 +195,7 @@ export function useEngineeringPublicationEffect({
   // Compute the full engineering fingerprint from the design state + versions.
   // This is memoized so it only changes when the design state actually changes.
   const explicitRequestRef = useRef(false);
+  const nextCheck = useRef(null);
   // Keep the calculated baseline available to ADI. Avoid writing a second
   // full report snapshot for a design being tuned. The version's next
   // phase re-evaluates publication with the current inputs, even on cancel.
@@ -297,10 +298,13 @@ export function useEngineeringPublicationEffect({
       try {
         // A verified existing publication short-circuits every save-oriented
         // read. The regular reader and this check use the same authorised call.
+        const requested = nextCheck.current;
+        const checking = requested?.key===publicationKey && requested.verifyOnly;
         const saved = await fetchDurablePublication(projectId, versionId, {
-          force: retrySequence > 0, joinPending: true,
+          force: requested?.key===publicationKey, joinPending: true,
         });
         if (cancelled) return;
+        if(nextCheck.current===requested) nextCheck.current=null;
         // The report facts as they stand now, from the same settled snapshot a
         // publication would freeze. Compared only once fully hydrated.
         const settledPriceData = readDesignReviewHandoff(projectId, versionId, { preferStored: false })?.priceData || null;
@@ -323,12 +327,6 @@ export function useEngineeringPublicationEffect({
           && current.provenance.engineering_inputs_fingerprint === currentIdentity.inputsFingerprint
           && current.provenance.report_facts_fingerprint === currentIdentity.reportFactsFingerprint
           && (current.provenance.bass_fingerprint || null) === (currentIdentity.bassFingerprint || null);
-        if (import.meta.env?.DEV) console.info("[engineering-check]", JSON.stringify({
-          id:versionId, live:engineeringFingerprint, prior:saved?.version?.published_fingerprint, stampsMatch,
-          hydrated:currentIdentity.hydrated, bass:String(bassFingerprint).slice(0,23),
-          rows:designState?.seatingPositions?.map(s=>[s.x,s.y,s.z,s.priority]),
-          rsp:designState?.rspPosition, room:designState?.roomDims
-        }));
         if (current && !isLegacyP17Publication(current) && stampsMatch && !explicitRequestRef.current) {
           lastPublishedFingerprintRef.current = publicationKey;
           recordPublicationAttemptGuarded(projectId, versionId, {
@@ -355,6 +353,13 @@ export function useEngineeringPublicationEffect({
           current: currentIdentity,
           isLegacy: isLegacyP17Publication,
         });
+        // A manual read retry cannot itself write, even when no publication
+        // was found. A new calculation follows the normal design/lease gates.
+        if (checking && decision.publish) {
+          throw Object.assign(new Error('Current bass results need updating.'), {
+            verificationStage:saved.status==='stale' && saved.evidenceState!=='missing'?'bass_mismatch':'bass_incomplete',
+          });
+        }
         if (!decision.publish) {
           if (cancelled) return;
           // Fail-closed reasons that must surface, not silently acknowledge: an
@@ -688,6 +693,7 @@ export function useEngineeringPublicationEffect({
     // A user-initiated request (click, Retry save, legacy refresh) is the only
     // in-session reason to publish over a verified publication. It is a request
     // flag, never an authority: durable evidence decides everything else.
+    nextCheck.current={key:publicationKey,verifyOnly:request?.verifyOnly===true};
     if (request?.verifyOnly === true) explicitRequestRef.current = false;
     else if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
