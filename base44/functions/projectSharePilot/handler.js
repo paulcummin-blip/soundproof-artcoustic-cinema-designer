@@ -765,6 +765,12 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
           editing_enabled: editingPermitted && (boundaryReady || openable || occupied),
           // Unresolved save with no live lease: editing is NOT available.
           unresolved_save: !!currentGrant.pending && !live,
+          ...(currentGrant.pending && !live ? {
+            receipt_protocol: 2,
+            verification_state: currentGrant.pending.actor !== actor ? 'other' :
+              !boundaryReady ? 'boundary' : needsDealerConsent ? 'permission' :
+              !admitted?.length ? 'plan' : !header ? 'protected' : 'eligible',
+          } : {}),
           ...(header && boundaryReady ? {verify_proposal_operation:currentGrant.pending.id} : {}),
           ...(editingPermitted && boundaryReady && !live && currentGrant.pending?.actor === actor && isCacheReceiptPlan(currentGrant.pending)
             ? { verify_cache_operation: currentGrant.pending.id } : {}),
