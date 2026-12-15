@@ -88,7 +88,7 @@ function resolveLocationLabel(instance, roomDims) {
  */
 function formatDelay(delayMs) {
   const n = Number(delayMs);
-  if (!Number.isFinite(n) || n === 0) return "0.0 ms";
+  if (!Number.isFinite(n) || n === 0) return "0 ms";
   return setting(n, " ms");
 }
 

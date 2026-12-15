@@ -47,3 +47,14 @@ test('P19 sub-decibel results are bounded even on older saved ±0 dB labels. No 
  assert.equal(formatP19Deviation(null),'—');
  assert.equal(formatP19Deviation(1.99),'±1 dB');
 });
+
+test('Family fractional settings are rounded only at print time',()=>{
+ const copy=structuredClone(project);
+ Object.assign(copy.subwooferInstances[1],{delayMs:2.2877770966546684,gainDb:1.50000001,phaseControlDeg:10.000001});
+ Object.assign(copy.spl_config.crossover,{frequencyHz:80.00000001,speakerHpSlopeDbPerOct:12.00000001});
+ const raw=JSON.stringify(copy);
+ const html=page(copy);
+ for(const s of ['2.29 ms','+1.5 dB','10°','80 Hz, 12 dB/oct','0 ms']) assert.ok(html.includes(s),s);
+ assert.doesNotMatch(html,/2\.28777|1\.500000|10\.000001|80\.00000|12\.00000/);
+ assert.equal(JSON.stringify(copy),raw);
+});
