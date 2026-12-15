@@ -348,6 +348,21 @@ test("publication preflight, blocked admission, uncertain acknowledgement and co
       contract: { job: { resultFingerprint: bassFingerprint } },
     },
   };
+  for (const verificationStage of ["bass_mismatch", "bass_incomplete", "engineering_read", "bass_read"]) {
+    const state = fixture.resolveBassAuthorityState({
+      ...inputs, publicationAttempt: { status: "failed", fingerprint: engineeringFingerprint,
+        failureKind: "verification_unavailable", verificationStage },
+    });
+    const update = ["bass_mismatch", "bass_incomplete"].includes(verificationStage);
+    assert.equal(state.actionLabel, update ? "Update results" : "Try again");
+    assert.equal(!!state.retryAssessment, update);
+    assert.equal(!!state.retryPublicationOnly, !update);
+    assert.equal(state.quietVerification, true);
+    assert.notEqual(state.code, "current");
+  }
+  assert.equal(fixture.resolveBassAuthorityState({
+    ...inputs, durable: { readState: "failed" }, publicationAttempt: { status: "queued", fingerprint: engineeringFingerprint },
+  }).label, "Checking bass results…");
   for (const [failureKind, publicationRequestSent, label] of [
     ["verification_unavailable", false, "We couldn’t confirm these bass results."],
     ["admission_denied", false, "Engineering publication blocked"],

@@ -434,7 +434,7 @@ export function useEngineeringPublicationEffect({
               || !isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint])) {
               const mismatch = !!record?.current_fingerprint && record.current_fingerprint !== bassFingerprint;
               throw Object.assign(new Error('Saved bass verification failed: fingerprint match=' + (record?.current_fingerprint === bassFingerprint) + ', contract present=' + !!record?.completed_by_fingerprint?.[bassFingerprint] + ', authority valid=' + isAuthoritativeBassContract(record?.completed_by_fingerprint?.[bassFingerprint]) + '. Retry publication after calculation completes.'), {
-                verificationStage: mismatch ? 'bass_mismatch' : 'bass_incomplete',
+                verificationStage: !record ? 'bass_read' : mismatch ? 'bass_mismatch' : 'bass_incomplete',
               });
             }
             bassVerified = true;
