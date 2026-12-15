@@ -503,7 +503,7 @@ export function useEngineeringPublicationEffect({
             ownerContext = getSharedReadContext();
           }
           return deliverPublication({
-            request, invoke: payload => base44.functions.invoke('publishEngineering', payload),
+            request, invoke: payload => {globalThis.__cb12?.('pub');return base44.functions.invoke('publishEngineering', payload)},
             canContinue: () => !cancelled,
             standalone: !sharedProject && storedVersion.controlled_save!==true && !request.editing_session,
             readCurrent: () => fetchDurablePublication(projectId,versionId,{force:true}),
@@ -530,7 +530,7 @@ export function useEngineeringPublicationEffect({
         // report gate will say so instead of reporting Current.
         const body = response?.data || response || {};
         if (response === null) return;
-        const acknowledgement = body.acknowledgement || null;
+        const acknowledgement = body.acknowledgement || null;globalThis.__cb12?.("ack",acknowledgement?.durably_published,acknowledgement?.complete,acknowledgement?.fingerprint_matches);
         const recoveredWrites=body.recovered_writes || [];
         if (response?.recovery?.firstStatus === 409) {
           reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:publishEngineering',
