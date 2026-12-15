@@ -62,7 +62,9 @@ async function seed(e) {
   });
 }
 
-const read = (p) => readFile(new URL(p, import.meta.url), 'utf8');
+const read = async (p) => (await readFile(new URL(p, import.meta.url), 'utf8'))
+  .replace('from "../room/bass/targetBankStorage.js"', 'from "' + new URL('../src/components/room/bass/targetBankStorage.js', import.meta.url).href + '"')
+  .replace('import { useLocation } from "react-router-dom";', 'const useLocation=()=>({key:"list",pathname:"/Projects",search:""});');
 const editingSource = await read('../src/components/state/editingControlStore.js');
 const sharedSource = await read('../src/components/state/sharedProjectStore.js');
 const diagSource = await read('../src/components/state/editingControlDiagnostics.js');
@@ -376,6 +378,7 @@ async function mountDiscovery(w, waitForDepartingEditingRelease = () => Promise.
   const identity = React.createContext(null);
   const hooksUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
   globalThis.__r11Discovery = {
+    getOwnedOpenSequence: () => 0, clearProjectRecordReads: () => {},
     ...w.shared,
     waitForDepartingEditingRelease,
     useAuth: () => ({ user: React.useContext(identity) }),
