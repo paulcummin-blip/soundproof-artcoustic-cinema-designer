@@ -119,7 +119,8 @@ export function instrumentClientExperience(client){
   let result;try{result=fn.apply(owner,args);}catch(error){finish();throw error;}
   return Promise.resolve(result).then(value=>{finish();return value;},error=>{
    finish();
-   if(requestFailureWarrantsAlert(error))reportClientFailure({code:'DATA_REQUEST_FAILED',operation,...scope,error,
+   // The durable reader reports only the settled failure of a whole recovery attempt.
+   if(operation!=='function:readPublishedEngineering' && requestFailureWarrantsAlert(error))reportClientFailure({code:'DATA_REQUEST_FAILED',operation,...scope,error,
     http_status:Number(error?.response?.status||error?.status||0)||null,
     detail:`Request failed. HTTP status: ${error?.response?.status||error?.status||'unavailable'}. ${safeDiagnostic(error?.message,300)}`});
    throw error;

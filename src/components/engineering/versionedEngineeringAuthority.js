@@ -26,6 +26,7 @@ import { invalidateProjectVersionRead, invalidateProjectAnalysisCacheRead } from
 import { isExplicitNotApplicable } from '../../../shared/assessmentTerminal.js';
 import { getSharedReadContext, isSharedProject } from '@/components/state/sharedProjectStore';
 import { base44 } from '@/api/base44Client';
+import { reportClientFailure } from '@/components/systemHealth/clientExperienceMonitor';
 import { readDesignReviewHandoff } from '@/components/state/designReviewHandoff';
 import {
   stampFixedParameterAuthority,
@@ -65,8 +66,25 @@ const pendingPublicationReads = new Set();
 // A transport failure is not a durable answer for the rest of the session.
 // Share the whole attempt (including the retry) across concurrent readers.
 const failedReadUntil = new WeakMap();
+// Administrative session trace. No customer data, response bodies or credentials.
+const checks = [];
+export const recentEngineeringChecks = () => checks.slice();
+function noteCheck(result,stage,status,upstream) {
+  checks.unshift({at:new Date().toISOString(),result,stage,status,upstream});
+  if(checks.length>32)checks.pop();
+}
+function upstreamStatus(error) {
+  const n=Number(error?.response?.data?.upstream_status);
+  return Number.isInteger(n)&&n>=400&&n<=599?n:null;
+}
+function failedStage(error) {
+  const stage=error?.response?.data?.stage;
+  return ['account','design','shared_access','evidence','verification'].includes(stage)?stage:'transport';
+}
 function transientReadError(error) {
   const status = Number(error?.response?.status ?? error?.status);
+  const upstream=upstreamStatus(error);
+  if (upstream && upstream<500 && upstream!==408) return false;
   if (status) return [408, 500, 502, 503, 504].includes(status);
   return ['ERR_NETWORK', 'ETIMEDOUT', 'ECONNABORTED'].includes(error?.code)
     || /^(failed to fetch|network error|load failed|networkerror when attempting to fetch resource)\.?$/i.test(error?.message || '');
@@ -123,6 +141,7 @@ export function fetchDurablePublication(
   if (existing && ((!force && Date.now() < (failedReadUntil.get(existing) ?? Infinity))
       || (joinPending && pendingPublicationReads.has(existing)))) return existing;
 
+  let interrupted=null;
   const read = (async () => {
     try {
       const request = () => {
@@ -141,6 +160,7 @@ export function fetchDurablePublication(
         // Only the passive, current-version read. Never retry a denial, 429,
         // explicit verification, historical snapshot or ambiguous evidence.
         if (force || engineeringFingerprint || !transientReadError(error)) throw error;
+        interrupted=error;
         await new Promise(resolve => setTimeout(resolve, 650));
         const latest = getSharedReadContext();
         if (durablePublicationReads.get(key) !== read || context.identity !== latest.identity
@@ -148,14 +168,23 @@ export function fetchDurablePublication(
         response = await request();
       }
       const activeContext = getSharedReadContext();
-      if (context.identity !== activeContext.identity || (scoped && context !== activeContext)) {
+      if (context.identity !== activeContext.identity || (scoped && context !== activeContext)
+          || scoped !== isSharedProject(projectId)) {
         throw new Error('The engineering evidence access context changed.');
       }
       const data = response?.data || response || null;
-      if (!data || data.error) {
+      if (!data || data.error || !['published','not_calculated','stale'].includes(data.status)
+          || (data.status==='published') !== Boolean(data.publication)
+          || (data.version?.id && data.version.id!==versionId)) {
         throw new Error(data?.message || data?.error || 'Saved engineering results could not be read.');
       }
+      const evidenceState = ['missing','design_changed','selection_conflict','incomplete'].includes(data.evidence_state)
+        ? data.evidence_state : data.status;
+      if(interrupted || data.status==='stale') noteCheck(evidenceState,interrupted?failedStage(interrupted):'verification',
+        interrupted?.response?.status || interrupted?.status || null, upstreamStatus(interrupted));
+      if(interrupted) checks[0].recovered=true;
       return {
+        evidenceState, recovered: !!interrupted,
         publication: data.publication || null,
         status: data.status || 'not_calculated',
         version: data.version || null,
@@ -167,10 +196,18 @@ export function fetchDurablePublication(
       };
     } catch (error) {
       const message = error?.message || 'Saved engineering results could not be read.';
-      console.warn('[engineeringAuthority] durable publication read failed:', message);
+      const upstream=upstreamStatus(error);
+      const status=Number(error?.response?.status ?? error?.status)||null;
+      const stage=failedStage(error);
+      noteCheck(upstream===429||status===429?'rate_limited':status===403||status===401?'access':status===409?'selection_conflict':'unavailable',stage,status,upstream);
+      if ((!status || status===408 || status>=500) && upstream!==429 && typeof reportClientFailure==='function') {
+        reportClientFailure({code:'DATA_REQUEST_FAILED',operation:'function:readPublishedEngineering',projectId,versionId,
+          http_status:status,detail:'Saved evidence read failed at '+stage+'. Upstream '+(upstream||'unknown')+'. Attempts '+(interrupted?2:1)+'.'});
+      }
       return {
         publication: null,
         status: 'read_failed',
+        upstreamStatus:upstream, stage,
         version: null,
         readState: 'failed',
         httpStatus: error?.response?.status ?? error?.status ?? null,
@@ -184,7 +221,7 @@ export function fetchDurablePublication(
   read.then(result => {
     pendingPublicationReads.delete(read);
     if (result.readState === 'failed') {
-      const cooldown = result.httpStatus === 429 ? 60000 : 10000;
+      const cooldown = (result.httpStatus === 429 || result.upstreamStatus === 429) ? 60000 : 10000;
       failedReadUntil.set(read, Date.now() + cooldown);
     } else if (!engineeringFingerprint && existing && failedReadUntil.has(existing)
         && durablePublicationReads.get(key) === read) {
