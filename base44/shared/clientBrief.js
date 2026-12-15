@@ -47,8 +47,8 @@ export function writeFilter(project) {
     approved_client_brief:project.approved_client_brief===undefined ? {$exists:false} : project.approved_client_brief};
 }
 export function writingBrief(project,body) {
-  const saved=currentBrief(project);
   if(body.without_brief===true) return '';
+  const saved=currentBrief(project);
   if(body.brief_revision!=null && body.brief_revision!==saved.revision) throw Error('STALE');
   // No caller may silently introduce free text via a legacy wizard request.
   // Existing proposal snapshots keep their original text on read and regeneration.

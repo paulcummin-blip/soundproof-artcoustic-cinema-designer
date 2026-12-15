@@ -74,6 +74,7 @@ export default async function(req) {
   let sharedAccess = null;
   let sectionRecords = [];
   let incidentContext = null;
+  let protectNarrative = false;
   let requestProjectId = null;
   let requestAccountId = null;
   let requestId = null;
@@ -86,6 +87,7 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
+    protectNarrative = Boolean(body.client_brief || body.clarification_answers || body.narrative_steer);
     const { request_id, project_id, version_id, account_id, narrative_goal, proposal_type, selected_version_ids, parent_proposal_id, clarification_answers, narrative_steer } = body;
     requestId = request_id || null;
     requestVersionId = selected_version_ids?.[0] || version_id || null;
@@ -165,6 +167,7 @@ export default async function(req) {
     let client_brief;
     try { client_brief = writingBrief(project,body); }
     catch { return Response.json({error:'The Client Brief changed or needs review. Reopen it before generating.'},{status:409}); }
+    protectNarrative ||= Boolean(client_brief);
     // ── Start operation monitoring (fail-open) ──
     await startOperation(base44, {
       operation_id: request_id,
@@ -244,6 +247,8 @@ export default async function(req) {
     //
     // The interpretation is saved with the report and logged, so the story a
     // report was written from can be audited later.
+    // Never copy evidence, writer or provider error text to telemetry.
+    protectNarrative = true;
     let suppliedSnapshots;
     try {
       suppliedSnapshots = await readProposalReportEvidence(entities, project_id,
@@ -255,7 +260,7 @@ export default async function(req) {
       await failOperation(base44, {
         operation_id: request_id,
         error_code: 'EVIDENCE_READ_FAILED',
-        diagnostic_summary: `Evidence read failed: ${String(error?.message || '').slice(0, 150)}`,
+        diagnostic_summary: 'Evidence read failed.',
       });
       return Response.json({ error: error.message }, { status: 409 });
     }
@@ -801,8 +806,8 @@ export default async function(req) {
           operation_id: requestId,
           version_id: requestVersionId,
           runtime_environment: runtimeEnvironment,
-          error_detail: incidentContext?.failureType || 'Unexpected generation failure',
-          component_stack: '',
+          error_detail: protectNarrative ? (incidentContext?.failureType || 'Unexpected generation failure') : String(error?.message || 'Proposal generation failed.').slice(0, 2000),
+          component_stack: protectNarrative ? '' : String(error?.stack || '').slice(0, 6000),
           data_committed: !cleanupSucceeded,
           data_integrity_summary: cleanupSucceeded
             ? 'Proposal and all sections were rolled back. No durable data was committed.'
