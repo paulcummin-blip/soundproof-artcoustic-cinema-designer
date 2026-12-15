@@ -13,6 +13,17 @@
   </head>
   <body>
     <div id="root"></div>
+    <style>
+      #root:not(:empty) + #opening { display:none }
+      #opening { margin:20vh auto; max-width:28rem; padding:1.5rem; font:16px/1.5 system-ui,sans-serif; color:#263641 }
+      #opening a { color:inherit }
+      #opening .slow { visibility:hidden; animation:show-recovery 0s 15s forwards }
+      @keyframes show-recovery { to { visibility:visible } }
+    </style>
+    <main id="opening" role="status">
+      <strong>Opening Sound Proof…</strong>
+      <p class="slow">This is taking longer than usual. You can keep waiting or <a href="">try loading this page again</a>.</p>
+    </main>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
