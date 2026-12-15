@@ -127,51 +127,10 @@ export default function EditingControlBanner() {
     );
   }
 
-  // Status: expired or error — show "editing control lost"
   if (ecState.status === "expired" || ecState.status === "error") {
-    const reason = ecState.status === "expired"
-      ? "Your editing session has expired"
-      : `Editing control error: ${ecState.error || "unknown"}`;
-    return (
-      <div style={{
-        display: "flex", alignItems: "center", gap: 10,
-        padding: "8px 16px",
-        background: RED_BG, borderBottom: `1px solid ${RED_BORDER}`,
-        fontFamily: FONT_BODY, fontSize: 13, color: RED, fontWeight: 500,
-      }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-          <line x1="12" y1="9" x2="12" y2="13" />
-          <line x1="12" y1="17" x2="12.01" y2="17" />
-        </svg>
-        <span>
-          <strong style={{ fontWeight: 700 }}>Editing control lost</strong>
-          {" — "}{reason}. Further edits and saves are prevented. Your unsaved work is preserved.
-        </span>
-      </div>
-    );
+    return <div role="alert" className="p-4">Editing has stopped. Reopen the project to check the saved design.</div>;
   }
-
-  // Status: verifying — temporary renewal failure, not a loss of authority
-  if (ecState.status === "verifying") {
-    return (
-      <div role="status" style={{
-        display: "flex", alignItems: "center", gap: 10,
-        padding: "8px 16px",
-        background: AMBER_BG, borderBottom: `1px solid ${AMBER_BORDER}`,
-        fontFamily: FONT_BODY, fontSize: 13, color: AMBER, fontWeight: 500,
-      }}>
-        <span>
-          <strong style={{ fontWeight: 700 }}>
-            {ecState.saveOutcomeUnverified ? "Save outcome unverified" : "Re-verifying editing control"}
-          </strong>
-          {" — "}{ecState.saveOutcomeUnverified
-            ? "Your work is preserved. Saving is paused until the previous save can be verified."
-            : "Your work is preserved. Saving is paused and will resume automatically once confirmed."}
-        </span>
-      </div>
-    );
-  }
+  if (ecState.status === "verifying") return null;
 
   // Status: acquiring — subtle loading indicator
   if (ecState.status === "acquiring") {
@@ -182,7 +141,7 @@ export default function EditingControlBanner() {
         background: GREEN_BG, borderBottom: `1px solid ${GREEN_BORDER}`,
         fontFamily: FONT_BODY, fontSize: 13, color: GREEN, fontWeight: 500,
       }}>
-        <span>Acquiring editing control…</span>
+        <span>Loading</span>
       </div>
     );
   }

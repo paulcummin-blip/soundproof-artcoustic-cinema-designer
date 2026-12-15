@@ -1,3 +1,4 @@
+import EditingPause from '@/components/roomdesigner/EditingPause';
 import {narrativeIsCurrent} from '@/components/report/projectReport/reportNarrativeCurrent';
 import useReportFailureMonitoring from '@/components/systemHealth/useReportFailureMonitoring';
 /**
@@ -128,7 +129,7 @@ export default function RP22ClientReport() {
   });
   if (generating && editing.designerEntry !== 'ordinary') {
     const accessReady = editing.designerEntry === 'controlled' &&
-      editing.projectId === projectId && editing.status === 'editing' &&
+      editing.projectId === projectId && (editing.status === 'editing' || editing.paused) &&
       editing.session && Number.isInteger(editing.fence) && editing.expiresAt > Date.now();
     if (!accessReady) {
       const pending = editing.designerEntry === 'checking' ||
@@ -137,11 +138,14 @@ export default function RP22ClientReport() {
         ? 'Loading' : <>We couldn’t confirm editing access. <a href="/Projects" className="underline">Return to Projects</a></>}</p>;
     }
   }
-  if (!consumed) return <p role="status">Opening Technical Report…</p>;
+  if (!consumed) return <p role="status">Loading</p>;
   if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent)) {
     return <StoredTechnicalReport key={projectId + ':' + versionId} projectId={projectId} requestedVersionId={versionId} downloadOnOpen={intent.exportPdf} />;
   }
-  return <GenerateClientReport reportIntent={intent} onStored={onStored} />;
+  return <>
+    {editing.paused && <EditingPause control={editing} />}
+    <GenerateClientReport reportIntent={intent} onStored={onStored} />
+  </>;
 }
 
 function GenerateClientReport({ reportIntent, onStored }) {

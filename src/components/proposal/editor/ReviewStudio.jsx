@@ -19,7 +19,7 @@ const ReviewPdf=lazy(()=>import('./ReviewPdf'));
 const hashPdf=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
 
 
-export default function ReviewStudio({proposal:p,shared=false,context,versions,images,records,comparison,comparisonBlock,identity,brief,library,revise}){
+export default function ReviewStudio({proposal:p,shared=false,paused=false,context,versions,images,records,comparison,comparisonBlock,identity,brief,library,revise}){
  const reviewAccess=useCallback(()=>shared?{shared:true,project_id:p.project_id,version_id:p.version_id,
    proposal_id:p.id,...documentEditingFields(p.project_id)}:{},[shared,p.id,p.project_id,p.version_id]);
  const readAction=async args=>(await base44.functions.invoke('readProposalEditLayer',{...args,...reviewAccess()})).data;
@@ -151,8 +151,8 @@ export default function ReviewStudio({proposal:p,shared=false,context,versions,i
      <button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>
      {panel.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
      <details className="text-sm mt-5"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{p.client_brief||'Design alone'}</p></details></>:
-     panel.slot?<EditPhoto item={panel} records={records} save={photo} busy={!!busy} close={close}/>:
-     <EditPassage reviewAccess={reviewAccess} item={panel} layer={layer} onSaved={changed} onClose={close} onDirty={mark} disabled={!!busy||!ready||loading}/>}
+     panel.slot?<EditPhoto item={panel} records={records} save={photo} busy={paused||!!busy} close={close}/>:
+     <EditPassage reviewAccess={reviewAccess} item={panel} layer={layer} onSaved={changed} onClose={close} onDirty={mark} disabled={paused||!!busy||!ready||loading}/>}
    </aside>}
   </div>
   {v&&<ProposalPrintDocument proposal={p} projectName={context.projectName||p.title} dealerName={context.dealerName} projectReference={context.projectReference}

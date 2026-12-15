@@ -1,3 +1,4 @@
+import EditingPause from '@/components/roomdesigner/EditingPause';
 import {useEditingControl} from '@/components/roomdesigner/useEditingControl';
 import ReviewStudio from '@/components/proposal/editor/ReviewStudio';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
@@ -1008,12 +1009,14 @@ export default function ProposalEditor() {
   });
 
   const typeLabel = getProposalTypeLabel(proposal?.proposal_type);
-  const hasReviewLease=reviewLease.projectId===sharedProjectId && reviewLease.status==='editing';
-  if(sharedReview && !hasReviewLease && ['idle','acquiring'].includes(reviewLease.status))
-    return <p role="status" className="p-5 text-sm text-[#555650]">Checking editing access…</p>;
+  const hasReviewLease=reviewLease.projectId===sharedProjectId && (reviewLease.status==='editing' || reviewLease.paused);
+  if(sharedReview && !hasReviewLease)
+    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','syncing'].includes(reviewLease.status)
+      ? 'Loading' : <>Editing has stopped. <a href="/Projects" className="underline">Return to Projects</a></>}</p>;
   if((!shared || (sharedReview && hasReviewLease)) && !archived && !['accepted','issued','sent'].includes(proposal.status) && proposal.metadata?.brief_coverage_required!==undefined) {
     return <ProposalRenderBoundary onReturn={goToProposalCentre}>
-      <ReviewStudio shared={shared} key={proposal.id} proposal={proposal} context={projectContext} versions={proposalVersionNames}
+      {reviewLease.paused && <EditingPause control={reviewLease} />}
+      <ReviewStudio paused={reviewLease.paused} shared={shared} key={proposal.id} proposal={proposal} context={projectContext} versions={proposalVersionNames}
         images={composedImages} records={artcousticRecords} comparison={comparisonTableForDisplay} comparisonBlock={comparisonBlockReason}
         identity={resolveExportIdentity} brief={projectBrief} library={goToProposalCentre} revise={goToRegeneration}/>
     </ProposalRenderBoundary>;

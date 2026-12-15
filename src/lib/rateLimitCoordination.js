@@ -83,7 +83,10 @@ export function createRequestCoordinator({
   }
 
   function run(action, work, { priority = 1, background = false, isCurrent = () => true, deadline = Infinity } = {}) {
-    const entry = { action, work, priority, generation, isCurrent, deadline, giveUp: now() + maxWaitMs };
+    // A renew may wait past the generic queue timeout, never past the
+    // original verified lease. A 22s server hint otherwise exhausts all retries.
+    const giveUp = action === "renew" && Number.isFinite(deadline) ? deadline : now() + maxWaitMs;
+    const entry = { action, work, priority, generation, isCurrent, deadline, giveUp };
     if (!isDeferred(action)) return send(entry);
     if (background) return Promise.resolve(null);
     if (blockedUntil(action) >= entry.giveUp) return Promise.reject(waiting());

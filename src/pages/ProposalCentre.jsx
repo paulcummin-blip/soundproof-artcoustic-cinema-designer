@@ -1,3 +1,4 @@
+import EditingPause from '@/components/roomdesigner/EditingPause';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
 import React, { useState, useEffect } from 'react';
@@ -80,9 +81,9 @@ export default function ProposalCentre() {
   if (!wizardRequested) return <Navigate to={entryProjectId ? libraryPath : '/Projects'} replace />;
   if (!entryProjectId && !regenerateId) return <Navigate to="/Projects" replace />;
 
-  if (shared && openedSharedWizard !== wizardScope) {
-    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','checking','renewing'].includes(editing.status)
-      ? 'Checking editing access…' : 'Open the design and take editing control to continue.'}</p>;
+  if (shared && (openedSharedWizard !== wizardScope || editing.projectId !== entryProjectId || (editing.status !== 'editing' && !editing.paused))) {
+    return <p role="status" className="p-5 text-sm text-[#555650]">{['idle','acquiring','checking','syncing'].includes(editing.status)
+      ? 'Loading' : 'Open the design and take editing control to continue.'}</p>;
   }
 
   const waiting = regenerateReading || (!regenerateId && entryContext.loading);
@@ -90,6 +91,7 @@ export default function ProposalCentre() {
 
   return (
     <div className="min-h-screen bg-[#FBFAF7]">
+      {editing.paused && <EditingPause control={editing} />}
       <div className="max-w-3xl mx-auto px-8 lg:px-0 py-16">
         <button
           onClick={() => navigate(libraryPath)}
@@ -99,7 +101,7 @@ export default function ProposalCentre() {
           Project Library
         </button>
         {failure ? <p role="alert">{failure}</p>
-          : waiting ? <p role="status">Identifying proposal project…</p>
+          : waiting ? <p role="status">Loading</p>
           : <CreateProposalWizard
             key={regenerateFrom?.id || `${entryContext.projectId || ''}|${entryContext.versionId || ''}`}
             initialProjectId={regenerateFrom?.project_id || entryContext.projectId || null}

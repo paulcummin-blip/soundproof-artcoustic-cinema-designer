@@ -129,7 +129,9 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
     };
   }, [projectId, designerIdentity, beforeRelease]);
 
-  if (designerIdentity === undefined) return ecState;
+  const paused = ecState.projectId === String(projectId) && ecState.status === "verifying" &&
+    !!ecState.session && Number.isInteger(ecState.fence) && ecState.expiresAt > Date.now();
+  if (designerIdentity === undefined) return { ...ecState, paused };
   const currentEntry = entry?.pid === String(projectId) && entry.designerIdentity === designerIdentity;
-  return { ...ecState, designerEntry: currentEntry ? entry.kind : "checking" };
+  return { ...ecState, paused, designerEntry: currentEntry ? entry.kind : "checking" };
 }

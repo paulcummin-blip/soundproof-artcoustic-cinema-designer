@@ -1,3 +1,4 @@
+import EditingPause from '@/components/roomdesigner/EditingPause';
 "use client";
 import React, { useState, useMemo, useCallback, useEffect, useRef, Suspense, useSyncExternalStore } from "react";
 import { Ruler, Speaker } from "lucide-react";
@@ -2118,17 +2119,17 @@ function RoomDesignerWithState() {
   }
   if (editingControl.designerEntry !== "ordinary" &&
       !(editingControl.designerEntry === "controlled" && editingControl.projectId === String(projectIdState) &&
-        editingControl.status === "editing")) {
+        (editingControl.status === "editing" || editingControl.paused))) {
     if (editingControl.status === "in_use" && editingControl.projectId === String(projectIdState)) return <EditingControlBanner />;
     if (["acquiring", "syncing"].includes(editingControl.status)) return <div role="status" className="p-4">Loading</div>;
-    if (editingControl.status === "verifying") return <div role="status" className="p-4">Loading</div>;
+
     const message = "We couldn’t confirm access to this project.";
     return <div role="status" className="p-4">{message} <a href="/Projects">Return to Projects</a></div>;
   }
 
   return (
     <>
-      <EditingControlBanner />
+      {editingControl.paused ? <EditingPause control={editingControl} /> : <EditingControlBanner />}
       <SharedProjectReadOnlyBanner />
       <ResetDesignerDialog
         open={showResetConfirm}

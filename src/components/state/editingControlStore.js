@@ -51,7 +51,7 @@ export function subscribeEditingControl(listener) {
 export function clearEditingControl() {
   cancelRenewalRetry();
   clearTimeout(expiryTimer);
-  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", ordinaryOwner: false, holderInfo: null, error: null, saveOutcomeUnverified: false });
+  set({ projectId: null, session: null, fence: null, expiresAt: null, status: "idle", ordinaryOwner: false, holderInfo: null, error: null, saveOutcomeUnverified: false, retriesExhausted: false });
 }
 
 function genSession() {
@@ -81,7 +81,7 @@ async function invokeWithUnavailableRetry(payload, isCurrent) {
 export async function acquireEditingControl(projectId, { beforeEditing, ownerEntry = false } = {}) {
   const session = genSession();
   clearTimeout(expiryTimer);
-  set({ projectId: String(projectId), session, status: "acquiring", ordinaryOwner: ownerEntry, fence: null, expiresAt: null, holderInfo: null, error: null, saveOutcomeUnverified: false });
+  set({ projectId: String(projectId), session, status: "acquiring", ordinaryOwner: ownerEntry, fence: null, expiresAt: null, holderInfo: null, error: null, saveOutcomeUnverified: false, retriesExhausted: false });
   try {
     // Non-mutating probe: never attempt to acquire for a project where the
     // server reports collaborative editing as disabled (separate server switch).
@@ -286,6 +286,7 @@ export async function renewEditingControl(projectId, expectedSession = state.ses
     set({ status: "expired" });
     return { renewed: false, lost: true };
   }
+  if (state.retriesExhausted) set({ retriesExhausted: false });
   const outcome = await runRenewalAttempt(projectId, session, fence, isCurrent);
   if (outcome === "renewed") return { renewed: true };
   if (outcome !== "retry" || !isCurrent()) return { renewed: false, lost: outcome === "lost" };
@@ -302,7 +303,7 @@ function scheduleRenewalRetry(projectId, session, fence, isCurrent, index) {
   }
   renewRetryTimer = setTimeout(async () => {
     renewRetryTimer = null;
-    if (!isCurrent() || state.status !== "verifying") return;
+    if (!isCurrent() || !["syncing","editing","verifying"].includes(state.status)) return;
     const outcome = await runRenewalAttempt(projectId, session, fence, isCurrent);
     if (outcome === "retry" && isCurrent()) scheduleRenewalRetry(projectId, session, fence, isCurrent, index + 1);
   }, RENEW_RETRY_DELAYS_MS[index]);
@@ -503,14 +504,14 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
 export function getEditingControlMessage(ecState) {
   const s = ecState || state;
   switch (s.status) {
-    case "acquiring": return "Acquiring editing control…";
-    case "syncing": return "Loading the latest saved design…";
+    case "acquiring": return "Loading";
+    case "syncing": return "Loading";
     case "in_use": return "Another editor is currently working on this project.";
     case "verifying": return s.saveOutcomeUnverified
-      ? "Saving is paused while the previous save is unverified. Your edits are preserved."
-      : "Re-verifying editing control. Your work is preserved and saving will resume automatically.";
+      ? "Checking your last save…"
+      : "Reconnecting…";
     case "expired": return "Editing control has expired. Reload the project to reacquire editing control.";
-    case "error": return `Editing control error: ${s.error || "unknown"}`;
+    case "error": return "Editing has stopped. Reopen the project to check the saved design.";
     default: return "Editing control is not available.";
   }
 }
