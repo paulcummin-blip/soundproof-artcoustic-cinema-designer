@@ -3,7 +3,7 @@ import {base44} from '@/api/base44Client';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
 import {useAuth} from '@/lib/AuthContext';
 import {isStrictMasterAdmin} from '@/lib/accountAccess';
-import {asBrief, approvedSummary, headings, extractInput} from '../../../base44/shared/clientBrief.js';
+import {asBrief, approvedSummary, headings, extractInput} from '../../../shared/clientBrief.js';
 
 const choices=[
   ['project','Who will use the cinema?',['Family','Couple','Film enthusiast','Friends and entertaining','Individual']],

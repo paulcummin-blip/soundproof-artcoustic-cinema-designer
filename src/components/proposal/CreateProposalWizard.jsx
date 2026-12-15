@@ -17,7 +17,7 @@ import VersionSelectStep from '@/components/proposal/wizard/VersionSelectStep';
 import useCanonicalProjectVersions from '@/components/proposal/wizard/useCanonicalProjectVersions';
 import ClientBriefStep from '@/components/proposal/wizard/ClientBriefStep';
 import { useProjectBrief } from '@/components/projects/ClientBrief';
-import { asBrief } from '../../../base44/shared/clientBrief.js';
+import { asBrief } from '../../../shared/clientBrief.js';
 import ClarificationStep from '@/components/proposal/wizard/ClarificationStep';
 import GenerateStep, { GENERATION_PHASE } from '@/components/proposal/wizard/GenerateStep';
 import { confirmProposalSectionsSaved } from '@/components/proposal/wizard/proposalHandoffAuthority';
