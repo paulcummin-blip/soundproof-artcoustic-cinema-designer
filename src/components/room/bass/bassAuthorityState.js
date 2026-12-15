@@ -331,8 +331,14 @@ export function resolveBassAuthorityState({
     const attemptStatus = matchingAttempt?.status || null;
     // An older in-memory acknowledgement cannot overrule a later negative read.
     if (durable?.status==='stale' && ![ATTEMPT.QUEUED,ATTEMPT.PUBLISHING,ATTEMPT.FAILED].includes(attemptStatus)) {
+      // An exact completed calculation can outlive a stale publication.
+      // Re-solving it may reproduce the same key and never wake the publisher.
+      // The explicit action still requires the complete existing preflight,
+      // saved contract, geometry, live grant, revision and durable readback.
+      const refresh = identityMatches && preflightReady === true && durable.readState === 'success' &&
+        ['design_changed','selection_conflict'].includes(durable.evidenceState);
       return {...withCopy(BASS_AUTHORITY_STATE.READ_UNAVAILABLE),label:'Bass results need updating.',
-        actionLabel:'Update results',retryAssessment:true,attention:true};
+        actionLabel:'Update results',...(refresh ? {retryPublicationOnly:true} : {retryAssessment:true}),attention:true};
     }
     if (durable?.readState!=='failed' && durableWrite?.readStatus!=='unavailable' &&
         (attemptStatus === ATTEMPT.ACKNOWLEDGED || durableMatches)) return withCopy(BASS_AUTHORITY_STATE.CURRENT);

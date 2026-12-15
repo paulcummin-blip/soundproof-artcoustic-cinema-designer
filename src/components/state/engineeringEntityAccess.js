@@ -25,10 +25,16 @@ const WRITE_OPS = new Set(["create", "update", "update_many", "delete_many"]);
 const errorCode = (e) => e?.response?.data?.error ?? e?.data?.error ?? null;
 const isPlacementCache = (entity) => entity === "Stage1PlacementCache" || entity === "Stage2PlacementCache";
 
-async function call(entity, op, projectId, versionId, extra) {
+async function call(entity, op, projectId, versionId, extra, origin) {
   if (!WRITE_OPS.has(op)) return invoke(entity, op, projectId, versionId, extra);
   const placement = isPlacementCache(entity);
   const initial = getEditingControlState();
+  // A verification read can finish after release. Never send its pending
+  // cache update under a different session, or as a direct owner write.
+  if (origin && (initial.projectId !== origin.projectId || initial.status !== "editing" ||
+      initial.session !== origin.session || initial.fence !== origin.fence || initial.expiresAt <= Date.now())) {
+    throw Object.assign(new Error("Editing has stopped."), {name:"AbortError"});
+  }
   if (getSaveMode(projectId, initial) === "blocked") throw new Error("Saving is paused.");
   // An in-flight read begun before a write cannot verify the outcome of that write.
   const invalidate = () => {
@@ -153,6 +159,9 @@ export function readStage2Candidate(projectId, versionId, id, revision, variant)
 }
 
 function sharedEntity(entity, projectId, defaultVersionId) {
+  const control = getEditingControlState();
+  const origin = control.projectId === String(projectId) && control.status === "editing"
+    ? { projectId:control.projectId, session:control.session, fence:control.fence } : null;
   const scopeOf = (obj) => String(obj?.version_id || defaultVersionId || "");
   return {
     // filter(query, sort|{sort,limit}, limit, skip, fields) -> rows (or {items} for the options form)
@@ -168,18 +177,18 @@ function sharedEntity(entity, projectId, defaultVersionId) {
       return options ? { items: data.records } : data.records;
     },
     async create(record) {
-      return (await call(entity, "create", projectId, scopeOf(record), { data: record })).record;
+      return (await call(entity, "create", projectId, scopeOf(record), { data: record }, origin)).record;
     },
     async update(id, record) {
-      return (await call(entity, "update", projectId, scopeOf(record), { id, data: record })).record;
+      return (await call(entity, "update", projectId, scopeOf(record), { id, data: record }, origin)).record;
     },
     // updateMany(match, {$set}) — the match must name the record id; the server
     // only accepts result-bucket $set keys. Returns the entity's {updated} shape.
     async updateMany(query, update) {
-      return (await call(entity, "update_many", projectId, scopeOf(query), { query, update })).result;
+      return (await call(entity, "update_many", projectId, scopeOf(query), { query, update }, origin)).result;
     },
     async deleteMany(query) {
-      return call(entity, "delete_many", projectId, scopeOf(query), { ids: query?.id?.$in || [] });
+      return call(entity, "delete_many", projectId, scopeOf(query), { ids: query?.id?.$in || [] }, origin);
     },
   };
 }

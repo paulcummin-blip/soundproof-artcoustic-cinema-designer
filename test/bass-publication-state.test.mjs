@@ -220,7 +220,9 @@ test('scope preserves exact project/version and dispatches only its registered p
 
 test('read availability and publication outcomes remain distinct from cache writes', () => {
   const readUnavailable = { readStatus: 'unavailable' };
-  assert.equal(resolve({ ...current, durable, durableWrite: readUnavailable }).code, 'current');
+  // An earlier receipt cannot override a subsequent unavailable read.
+  assert.equal(resolve({ ...current, durable, durableWrite: readUnavailable }).code, 'read_unavailable');
+  assert.equal(resolve({ ...current, durable, durableWrite: {readStatus:'verified'} }).code, 'current');
   assert.equal(resolve({ ...current, durableWrite: readUnavailable }).code, 'read_unavailable');
   assert.equal(resolve({ ...current, durable, durableWrite: {
     ...readUnavailable, writeSucceeded: false, writeFailedFingerprint: 'cal:a',
@@ -231,4 +233,14 @@ test('read availability and publication outcomes remain distinct from cache writ
   assert.equal(failedPublication.retryPublicationOnly, true);
   assert.equal(failedPublication.message, 'Engineering publication could not be verified.');
   assert.notEqual(failedPublication.code, 'current');
+});
+
+test('updating an exact verified bass result wakes the guarded publisher only for stale selection', () => {
+  const stale = {...current,preflightReady:true,durable:{status:'stale',readState:'success',evidenceState:'design_changed'}};
+  assert.equal(resolve(stale).retryPublicationOnly,true);
+  assert.notEqual(resolve(stale).code,'current');
+  for (const extra of [{preflightReady:false},{publicationBassFingerprint:'other'},
+      {durable:{...stale.durable,evidenceState:'missing'}},{durable:{...stale.durable,readState:'failed'}}]) {
+    assert.notEqual(resolve({...stale,...extra}).retryPublicationOnly,true);
+  }
 });

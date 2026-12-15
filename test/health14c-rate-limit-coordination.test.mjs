@@ -269,3 +269,24 @@ test('a verified refusal before save admission may retry once on the exact same 
     assert.ok(Date.now()-start>=990);
   } finally { store.clearEditingControl(); }
 });
+
+test('a 25 second holder limit queues the first autosave within the original lease and yields to renewal', async () => {
+  const c=clock(), start=c.now(), events=[];
+  await assert.rejects(c.run('holder',async()=>{throw rate(25)}));
+  const save=c.run('save',async()=>events.push('save'),{priority:0,deadline:start+35000});
+  const renew=c.run('renew',async()=>events.push('renew'),{priority:-1,deadline:start+35000});
+  await c.advance(24999);
+  assert.deepEqual(events,[]);
+  await c.advance(1);
+  await Promise.all([renew,save]);
+  assert.deepEqual(events,['renew','save']);
+});
+test('publication may repeat a refused holder check but never a mutation',async()=>{
+  const {readPublicationHolder}=await import('../src/components/state/pilotRequestCoordination.js');
+  let calls=0;
+  const client={functions:{invoke:async()=>{if (++calls===1) throw rate(1);return {data:{active:true}}}}};
+  const options={isCurrent:()=>true,deadline:Date.now()+5000,priority:1};
+  assert.equal((await readPublicationHolder(client,{action:'holder'},options)).data.active,true);
+  await assert.rejects(readPublicationHolder(client,{action:'save'},options));
+  assert.equal(calls,2);
+});

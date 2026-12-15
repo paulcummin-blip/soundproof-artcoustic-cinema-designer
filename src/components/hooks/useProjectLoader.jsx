@@ -1143,6 +1143,12 @@ appState, // Pass appState directly for setters
       } catch (e) {
         finishSave?.(false, e);
         r.lastError = e?.message || "The version update failed.";
+        // Dispatch was suspended before a write could be admitted. The
+        // existing dirty bucket owns this draft and the next guarded flush.
+        if (r.dirty && (e?.code === "RATE_LIMIT_WAIT" || e?.code === "ACCOUNT_CHECK_PENDING")) {
+          setAutosaveStatus("dirty");
+          return;
+        }
         if (globalThis.__B44_LOGS) console.error("Error during autosave:", e);
         setAutosaveStatus(e?.code === DESIGN_CONFLICT ? "conflict" : "error");
       } finally {

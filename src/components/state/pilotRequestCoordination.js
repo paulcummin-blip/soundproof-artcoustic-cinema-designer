@@ -1,4 +1,4 @@
-import { createRequestCoordinator } from "../../lib/rateLimitCoordination.js";
+import { createRequestCoordinator, retryAfterMs } from "../../lib/rateLimitCoordination.js";
 
 const requests = createRequestCoordinator({ scope: "project_share_reads" });
 
@@ -18,4 +18,18 @@ export function runPilotReopenRetry(reopen, isCurrent) {
 
 export function invokePilotRequest(client, payload, options) {
   return requests.run(payload.action, () => client.functions.invoke("projectSharePilot", payload), options);
+}
+
+// Only this non-mutating preflight may retry, under the same lease.
+// Publication itself must never be replayed on an ambiguous response.
+export async function readPublicationHolder(client, payload, options) {
+  if (payload.action !== "holder") throw new Error("A holder read is required.");
+  try { return await invokePilotRequest(client, payload, options); }
+  catch (error) {
+    const reason = error?.response?.data ?? error?.data;
+    const delay = retryAfterMs(error);
+    if (reason?.rate_limit_scope !== "project_share_reads" || reason.rate_limited !== true ||
+        delay == null || !options.isCurrent() || !(Date.now() + delay < options.deadline)) throw error;
+    return invokePilotRequest(client, payload, options);
+  }
 }

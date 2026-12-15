@@ -70,7 +70,7 @@ import { fetchDurablePublication, refreshEngineeringPublicationReaders } from '@
 import { registerEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
 import { isLegacyP17Publication } from '@/components/utils/rp22/p17BasisStaleness';
 import { statesBassAuthority } from '@/components/engineering/versionedEngineeringAuthority';
-import { invokePilotRequest } from '@/components/state/pilotRequestCoordination';
+import { readPublicationHolder } from '@/components/state/pilotRequestCoordination';
 import { newCorrelationId } from '@/components/state/editingControlDiagnostics';
 import { getEditingControlState } from '@/components/state/editingControlStore';
 import {
@@ -456,9 +456,9 @@ export function useEngineeringPublicationEffect({
               failureKind = OUTCOME.ADMISSION_DENIED;
               throw new Error('Editing control must be verified before publication.');
             }
-            const holder = await invokePilotRequest(base44, {
+            const holder = await readPublicationHolder(base44, {
               action: 'holder', project_id: projectId, correlation_id: newCorrelationId(),
-            }, { isCurrent, deadline: expiresAt, priority: 0 });
+            }, { isCurrent, deadline: expiresAt, priority: 1 });
             if (cancelled) return null;
             if (!isCurrent() || !canRequestSharedPublication(holder?.data, fence)) {
               failureKind = OUTCOME.ADMISSION_DENIED;

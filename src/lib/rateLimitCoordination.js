@@ -62,7 +62,7 @@ export function createRequestCoordinator({
       const entry = queue[i];
       if (!entry.isCurrent() || at >= entry.deadline || at >= entry.giveUp) {
         queue.splice(i--, 1);
-        entry.reject(at >= entry.giveUp ? waiting() : cancelled());
+        entry.reject(at < entry.deadline && at >= entry.giveUp ? waiting() : cancelled());
         continue;
       }
       const until = blockedUntil(entry.action);
@@ -83,12 +83,14 @@ export function createRequestCoordinator({
   }
 
   function run(action, work, { priority = 1, background = false, isCurrent = () => true, deadline = Infinity } = {}) {
-    // A renew may wait past the generic queue timeout, never past the
-    // original verified lease. A 22s server hint otherwise exhausts all retries.
-    const giveUp = action === "renew" && Number.isFinite(deadline) ? deadline : now() + maxWaitMs;
+    // A 25 s read limit was rejecting an unsent autosave at the generic
+    // 15 s ceiling. Bound queued editing work by its original verified lease.
+    const leaseBound = ["renew", "save", "holder"].includes(action) && Number.isFinite(deadline);
+    const giveUp = leaseBound ? deadline : now() + maxWaitMs;
     const entry = { action, work, priority, generation, isCurrent, deadline, giveUp };
     if (!isDeferred(action)) return send(entry);
     if (background) return Promise.resolve(null);
+    if (leaseBound && blockedUntil(action) >= deadline) return Promise.reject(cancelled());
     if (blockedUntil(action) >= entry.giveUp) return Promise.reject(waiting());
     return new Promise((resolve, reject) => {
       queue.push({ ...entry, resolve, reject });

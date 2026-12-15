@@ -19,7 +19,7 @@ const { outputFiles } = await build({
     export { acquireEditingControl, clearEditingControl, getEditingControlState, renewEditingControl } from "@/components/state/editingControlStore";
     export { sameHydratedDesign } from "@/components/state/conditionalDesignSave";
     export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord } from "@/components/state/sharedProjectStore";
-    export { readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
+    export { engineeringEntity, readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
     export { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
     export { saveCompletedPlan, completedPlanFailure } from "@/components/room/bass/optimiserPlan/completedPlanSave";
     export { syncStage1PlacementCache } from "@/components/room/bass/stage1/stage1PlacementPersistence";
@@ -572,4 +572,19 @@ test("a scoped engineering read shares a single retry after an upstream limit", 
   await Promise.all([read(),read(),read()]);
   assert.equal(reads,2);
   assert.ok(Date.now()-start>=990);
+});
+
+test('a delayed cache writer created during shared editing cannot send after release',async()=>{
+  const calls=[];
+  const fixture=app({functions:{invoke:async(_fn,req)=>{
+    calls.push(req.action||req.op);
+    return {data:{acquired:true,fence:1,expiresAt:Date.now()+30000}};
+  }}});
+  fixture.setSharedReadContext('tester','open');
+  fixture.setSharedSummaries([{id:'project',active_version_id:'v'}]);
+  await fixture.acquireEditingControl('project',{controlledEntry:true});
+  const api=fixture.engineeringEntity('ProjectAnalysisCache','project','v');
+  fixture.clearEditingControl();
+  await assert.rejects(api.update('row',{current_fingerprint:'old'}),{name:'AbortError'});
+  assert.deepEqual(calls,['acquire']);
 });

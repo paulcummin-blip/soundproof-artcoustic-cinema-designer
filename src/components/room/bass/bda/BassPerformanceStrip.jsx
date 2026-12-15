@@ -105,7 +105,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   const actions = resolveAssessmentActions({
     stateCode: authorityState.code, stalled, canCalculate, calculating, readOnly, engineeringMode, stalledForMs,
   });
-  const displayState = actions.showRetry && !authorityState.quietVerification
+  const displayState = actions.showRetry && !authorityState.quietVerification && !authorityState.retryPublicationOnly
     ? { ...authorityState, label: "Bass results need updating.", message:null, quietVerification:true,
         retryAssessment:true, actionLabel:'Update results', attention:true }
     : assessmentState;
@@ -215,7 +215,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
         state={displayState}
         onPrimaryAction={displayState.retryAssessment && actions.showRetry && calculate ? () => calculate() : stateAction}
         primaryDisabled={calculating}
-        retry={actions.showRetry && calculate ? { label: RETRY_ASSESSMENT_LABEL, onClick: calculate } : null}
+        retry={actions.showRetry && !authorityState.retryPublicationOnly && calculate ? { label: RETRY_ASSESSMENT_LABEL, onClick: calculate } : null}
       />
 
       {/* Manual diagnostic control: Engineering Mode only. */}

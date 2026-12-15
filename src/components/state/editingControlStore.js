@@ -225,7 +225,7 @@ async function attemptRenewal(projectId, session, fence, isCurrent) {
   try {
     const res = await invokePilotRequest(base44, {
       action: "renew", project_id: String(projectId), session, fence, correlation_id: correlationId,
-    }, { priority: 0, deadline, isCurrent });
+    }, { priority: -1, deadline, isCurrent });
     if (!isCurrent()) return "stale";
     const data = res?.data || {};
     const verdict = validateRenewal(data, session, fence);
@@ -429,7 +429,8 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
   const correlationId = newCorrelationId();
   const saveId = correlationId;
   const { session, fence, expiresAt } = state;
-  const isCurrent = () => state.session === session && state.fence === fence && state.status === "editing";
+  const isCurrent = () => state.session === session && state.fence === fence && state.status === "editing" &&
+    state.projectId === String(projectId) && state.expiresAt > Date.now();
   try {
     const request = {
       action: "save",
@@ -465,6 +466,7 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
     return { saved: false, error: data.error || "Save failed." };
   } catch (err) {
     const data = err?.response?.data ?? err?.data;
+    if (err?.code === "ACCOUNT_CHECK_PENDING") return { saved:false, accountCheckPending:true };
     if (err?.name === "AbortError") {
       return { saved: false, error: "Editing authority changed or expired before saving. Your edits are preserved." };
     }
