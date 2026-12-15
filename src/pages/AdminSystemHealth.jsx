@@ -163,7 +163,7 @@ export default function AdminSystemHealth() {
       <details className="my-4 text-sm">
         <summary>Engineering checks in this tab</summary>
         <p>Recent interruptions and evidence differences, newest first. Times in UTC.</p>
-        {recentEngineeringChecks().map((e,i)=><p key={i}>{e.at} · {e.stage} · {e.result}
+        {recentEngineeringChecks().map((e,i)=><p key={i}>{new Date(e.at).toISOString()} · {e.stage} · {e.result}
           {e.status ? ' · HTTP '+e.status : ''}{e.upstream ? ' · upstream '+e.upstream : ''}
           {e.recovered ? ' · automatic read recovered' : ''}</p>)}
       </details>

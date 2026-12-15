@@ -1,3 +1,4 @@
+import { resolvesSelection } from './publicationSelectionIdentity.js';
 import { documentError, requireDocumentContext, writeSharedReportSnapshot } from './controlledDocumentWrite.js';
 import { reportRowEvidenceState, selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
 import { validateReportEvidence } from './reportEvidenceCompleteness.js';
@@ -10,8 +11,11 @@ export async function requireReportPublication(scope, fingerprint) {
   if (!fingerprint || fingerprint !== version.published_fingerprint) {
     throw documentError(409, 'The engineering publication changed. Reopen the current design.');
   }
-  const cache = await loadCacheRecord({ entities }, project.id, version.id);
+  const cache = await loadCacheRecord({ entities }, project.id, version.id,
+    ['id','account_id','project_id','version_id','current_fingerprint','completed_by_fingerprint','engineering_publications']);
   const publication = findPublication(cache, fingerprint);
+  if (publication?.publication_contract_version>=2 && !resolvesSelection(project,version,cache,publication))
+    throw documentError(409,'Results need updating. Open the design to update them.');
   if (!cacheMatchesSharedIdentity(cache, project, version)
     || !auditEngineeringPublication(publication, {
       expectedFingerprint: fingerprint, project,

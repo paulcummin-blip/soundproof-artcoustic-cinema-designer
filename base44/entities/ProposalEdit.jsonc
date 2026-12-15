@@ -3,6 +3,8 @@
   "type": "object",
   "description": "One saved edit of a generated proposal, kept forever as an immutable record. The designer's copy of the proposal sections lives here; the ProposalGeneration record it edits is never touched, so the frozen evidence pack, the GPT input, the GPT output, the validation result, the report snapshot IDs, the evidence and engineering fingerprints and the record fingerprint all stay exactly as they were generated. Every saved edit appends a new record linked to the generation by generation_id and base_generation_fingerprint, and nothing is ever overwritten or deleted: the schema refuses both. An edit is validated exactly as the GPT draft was, by the same writer contract against the same frozen GPT input, so an edit may change wording and tone but can never change a figure, a Performance Level, a product, a blocked claim or the copy's shape. The validation status is derived from that validation and is never chosen by a caller: only a copy with status 'valid' may be rendered for issue, export, completion or sending. Reverting appends a new edit whose sections are taken from the copy being restored, never from the caller.",
   "properties": {
+    "version_id": { "type": "string" },
+    "document_operation_id": { "type": "string" },
     "edit_id": {
       "type": "string",
       "description": "Stable identifier of this edit, derived from the edit itself (the generation it edits, the copy, how it was made, what it restores, when it was saved and how it validated) so the same edit can never be stored twice."

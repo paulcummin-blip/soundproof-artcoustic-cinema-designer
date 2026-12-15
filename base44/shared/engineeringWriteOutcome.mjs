@@ -7,7 +7,7 @@
 // verifiably present is 'uncertain' and editing stays protected.
 
 export const DOCUMENT_WRITE = 'ControlledDocumentWrite';
-export const DOCUMENT_WRITE_ENTITIES = ['ReportSnapshot', 'ProjectAssetExport', 'Proposal', 'ProposalSection', 'ProposalGeneration'];
+export const DOCUMENT_WRITE_ENTITIES = ['ReportSnapshot', 'ProjectAssetExport', 'Proposal', 'ProposalSection', 'ProposalGeneration', 'ProposalEdit'];
 export const ENGINEERING_WRITE = 'EngineeringCacheWrite';
 export const ENGINEERING_WRITE_ENTITIES = ['ProjectAnalysisCache', 'Stage1PlacementCache', 'Stage2PlacementCache', 'OptimiserRunHistory'];
 

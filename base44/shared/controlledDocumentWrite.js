@@ -75,7 +75,7 @@ export async function writeSharedIssuedDocument({ scope, user, body, record }) {
 
 export async function writeSharedDocument({ scope, user, body, record, previous, entity, type }) {
   const { shared, entities, project, version } = scope;
-  if (!DOCUMENT_WRITE_ENTITIES.includes(entity)) throw documentError(400, 'Unsupported document record.');
+  if (!DOCUMENT_WRITE_ENTITIES.includes(entity) || (entity==='ProposalEdit' && previous)) throw documentError(400, 'Unsupported document record.');
 
   const identity = { project_id: project.id, version_id: version.id, account_id: project.account_id, ...type };
   if (previous && (Object.entries(identity).some(([key, value]) => previous[key] !== value) || !previous.updated_date)) {

@@ -70,7 +70,7 @@ const failedReadUntil = new WeakMap();
 const checks = [];
 export const recentEngineeringChecks = () => checks.slice();
 function noteCheck(result,stage,status,upstream) {
-  checks.unshift({at:new Date().toISOString(),result,stage,status,upstream});
+  checks.unshift({at:Date.now(),result,stage,status,upstream});
   if(checks.length>32)checks.pop();
 }
 function upstreamStatus(error) {
