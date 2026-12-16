@@ -7,6 +7,7 @@ import {
 } from '../../shared/sharedProjectAuthority.js';
 import { editingAuthority } from './editingAuthority.mjs';
 import { saveWithEditingControl } from './saveWithEditingControl.mjs';
+import { resolvesSelection } from '../../shared/publicationSelectionIdentity.js';
 import { establishOutcome } from './pendingOutcome.mjs';
 import { DOCUMENT_WRITE, DOCUMENT_WRITE_ENTITIES, ENGINEERING_WRITE_ENTITIES } from '../../shared/engineeringWriteOutcome.mjs';
 import { quarantineAndRelease } from '../../shared/engineeringCacheQuarantine.js';
@@ -749,6 +750,16 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       const fence = Number.isInteger(body.fence) ? body.fence : null;
 
       const admitted = currentGrant.pending?.plan?.writes;
+      // The card can request proof for only the expired actor's exact publication.
+      // It cannot confirm the design save that may have queued behind it.
+      const pub = admitted?.length === 1 && admitted[0]?.entity === 'EngineeringPublication' &&
+        admitted[0].projectId === pair.projectId && admitted[0].versionId === pair.versionId &&
+        admitted[0].accountId === pair.owner.account && admitted[0].intent?.report_snapshot_digest &&
+        admitted[0].fingerprint && grant.active && !grant.awaiting_selection && !closing &&
+        editingPermitted && !needsDealerConsent && !occupied && currentGrant.pending.actor === actor &&
+        currentGrant.pending.fence === currentGrant.fence && (!currentGrant.holder ||
+          (currentGrant.holder.actor === actor && currentGrant.holder.fence === currentGrant.fence &&
+           Number.isFinite(currentGrant.holder.expiresAt) && currentGrant.holder.expiresAt <= Date.now()));
       const header = admitted?.length === 1 && admitted[0]?.entity === DOCUMENT_WRITE &&
         admitted[0].cacheEntity === 'Proposal' && admitted[0].op === 'create' &&
         admitted[0].projectId === pair.projectId && admitted[0].versionId === pair.versionId &&
@@ -769,8 +780,9 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
             receipt_protocol: 2,
             verification_state: currentGrant.pending.actor !== actor ? 'other' :
               !boundaryReady ? 'boundary' : needsDealerConsent ? 'permission' :
-              !admitted?.length ? 'plan' : !header ? 'protected' : 'eligible',
+              !admitted?.length ? 'plan' : !(header || pub) ? 'protected' : 'eligible',
           } : {}),
+          ...(pub && boundaryReady ? {verify_publication_operation:currentGrant.pending.id} : {}),
           ...(header && boundaryReady ? {verify_proposal_operation:currentGrant.pending.id} : {}),
           ...(editingPermitted && boundaryReady && !live && currentGrant.pending?.actor === actor && isCacheReceiptPlan(currentGrant.pending)
             ? { verify_cache_operation: currentGrant.pending.id } : {}),
@@ -874,6 +886,29 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         // path never acquires, quarantines, or releases an occupied lease.
         if (Object.hasOwn(body, 'save_id')) {
           if (typeof body.save_id !== 'string' || !body.save_id || currentGrant.pending.id !== body.save_id) return reply(409, { error: 'RECOVERY_CONFLICT' });
+          if (pub) {
+            ctx.stage = 'publication_boundary';
+            const fresh = await readEditingRecords(entities, pair);
+            if (!controlledEditingReady(fresh)) return denied();
+            // One fresh scoped selection and the original two stamps and snapshot digest.
+            // No plan replay, cache mutation, quarantine or new authority.
+            const { project, version } = fresh;
+            const readers = outcomeReaders(entities);
+            const cache = await readers.readCache(project.id, version.id);
+            const publication = cache?.engineering_publications?.[admitted[0].fingerprint];
+            if (!cache || cache.account_id !== pair.owner.account ||
+                !resolvesSelection(project,version,cache,publication) ||
+                await establishOutcome(currentGrant.pending, {
+                  readVersion:async () => version, readCache:async () => cache,
+                }) !== 'landed') return reply(409,{error:'OUTCOME_UNCERTAIN'});
+            ctx.stage = 'publication_settle';
+            const cleared = await compareAndSet(entities, currentGrant.id, currentGrant.revision, {
+              ...currentGrant, revision: currentGrant.revision + 1, pending:null, holder:null,
+            }, true, { 'pending.id':body.save_id, fence:currentGrant.fence });
+            if (!cleared) return reply(409,{error:'RECOVERY_CONFLICT'});
+            ctx.recovered = true;
+            return reply(200,{recovered:true});
+          }
           if (header) {
             ctx.stage = 'header_boundary';
             const fresh = await readEditingRecords(entities,pair);
