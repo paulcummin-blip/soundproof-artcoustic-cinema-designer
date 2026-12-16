@@ -30,6 +30,7 @@
         "dynamic_range",
         "timbre_matching",
         "key_performance_highlights",
+        "presented_options",
         "overall_design"
       ]
     },
@@ -84,6 +85,9 @@
                 "type": "string"
               },
               "result": {
+                "type": "string"
+              },
+              "what_the_room_gains": {
                 "type": "string"
               },
               "what_you_hear": {

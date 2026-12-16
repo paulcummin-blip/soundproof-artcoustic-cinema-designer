@@ -28,10 +28,28 @@ const REQUIRED_SECTION_TYPES = ['cover', 'system_design_summary', 'key_performan
  * @param {string} proposalId
  * @returns {Promise<{ok: boolean, reason: string|null, proposal?: Object, sectionCount?: number}>}
  */
-export async function confirmProposalSectionsSaved(proposalId) {
+export async function confirmProposalSectionsSaved(proposalId, shared = null) {
   if (!proposalId) return { ok: false, reason: 'The proposal was not created, so there is nothing to open.' };
 
-  const proposal = await base44.entities.Proposal.get(proposalId).catch(() => null);
+  // A recipient does not own the dealer's Proposal rows. Read the same
+  // scoped, sanitised document as the editor and never fall back to owner reads.
+  let verified;
+  if (shared) {
+    const fail = {ok:false,reason:'We couldn’t confirm the saved proposal. Check the Project Library before trying again.'};
+    if (!shared.projectId || !shared.versionId) return fail;
+    try {
+      verified = (await base44.functions.invoke('readSharedProposalDocument', {
+        project_id:shared.projectId, version_id:shared.versionId, proposal_id:proposalId,
+      }))?.data;
+    } catch { return fail; }
+    const p = verified?.proposal;
+    if (!p || p.id !== proposalId || p.project_id !== shared.projectId || p.version_id !== shared.versionId ||
+        p.selected_version_ids?.length !== 1 || p.selected_version_ids[0] !== shared.versionId ||
+        p.status !== 'generated' || !Array.isArray(verified.sections) || verified.sections.length === 0 ||
+        verified.sections.some(row => row.proposal_id !== proposalId || row.project_id !== shared.projectId ||
+          row.version_id !== shared.versionId || row.account_id !== p.account_id)) return fail;
+  }
+  const proposal = shared ? verified.proposal : await base44.entities.Proposal.get(proposalId).catch(() => null);
   if (!proposal?.id) {
     return { ok: false, reason: 'The generated proposal could not be read back, so the editor was not opened.' };
   }
@@ -42,7 +60,7 @@ export async function confirmProposalSectionsSaved(proposalId) {
     return { ok: false, reason: 'The proposal was saved without its report type, so the editor was not opened.' };
   }
 
-  const sections = asItems(await base44.entities.ProposalSection.filter(
+  const sections = shared ? verified.sections : asItems(await base44.entities.ProposalSection.filter(
     { proposal_id: proposalId },
     { sort: 'order_index', limit: 60 },
   ));

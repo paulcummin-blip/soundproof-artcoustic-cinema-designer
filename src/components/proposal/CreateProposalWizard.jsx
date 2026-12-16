@@ -611,6 +611,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       }
 
       setGenerationPhase(GENERATION_PHASE.WRITING);
+      const sharedGeneration = isSharedProject(selectedProjectId);
       const response = await base44.functions.invoke('generateProposal', {
         request_id: requestId,
         runtime_environment: /preview|sandbox|localhost/.test(window.location.hostname) ? 'preview' : 'production',
@@ -620,7 +621,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         // A regeneration creates a NEW linked revision. The original proposal is
         // never modified.
         parent_proposal_id: parentProposalId,
-        ...(isSharedProject(selectedProjectId)
+        ...(sharedGeneration
           ? { shared: true, ...documentEditingFields(selectedProjectId) }
           : { account_id: proposalOwnerAccount({
               user, master: isStrictMasterAdmin(user), active: accountId,
@@ -648,7 +649,9 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         // The editor reads a proposal and its sections, so it opens only once
         // they are saved — never on the strength of the call returning.
         setGenerationPhase(GENERATION_PHASE.OPENING);
-        const handoff = await confirmProposalSectionsSaved(proposalId);
+        const handoff = sharedGeneration
+          ? await confirmProposalSectionsSaved(proposalId, { projectId:selectedProjectId, versionId:snapshotVersionId })
+          : await confirmProposalSectionsSaved(proposalId);
         if (!handoff.ok) throw new Error(handoff.reason);
         setGenerationPhase(GENERATION_PHASE.READY);
         clearWizardDraft();

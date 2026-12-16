@@ -81,22 +81,30 @@ export async function verifiedLegacyHeader(entities, pending, records, stage = (
 
 // A fresh explicit creation may resume the empty header only if every
 // substantive input is identical and the original operation definitively failed.
-export async function findInterruptedHeader(scope, record) {
+export async function findInterruptedHeader(scope, record, { requireMatch = false } = {}) {
   if (!record?.metadata?.source_identity || record.parent_proposal_id ||
       !['single','system_summary'].includes(record.proposal_type)) return null;
   const {project,version,entities} = scope;
   const rows = await entities.Proposal.filter({project_id:project.id,version_id:version.id,
     account_id:project.account_id,status:'generating',proposal_type:record.proposal_type}, '-created_date', 2);
-  if (!Array.isArray(rows) || rows.length !== 1) return null;
+  const mismatch = () => {
+    if (requireMatch) throw Object.assign(new Error('Check the existing unfinished proposal before starting another.'), {status:409});
+    return null;
+  };
+  if (!Array.isArray(rows)) return mismatch();
+  if (!rows.length) return null;
+  // Never fall through to a second create when a pending single-design
+  // proposal exists but the evidence or the inputs cannot be matched.
+  if (rows.length !== 1) return mismatch();
   const row = rows[0];
   const original = legacyHeader(row,project,version);
-  if (!original) return null;
+  if (!original) return mismatch();
   const compare = async data => {
     const {creation_request_id,document_operation_id,...value} = storedProposalHeader(data);
     const interpretation = value.metadata.project_interpretation;
     if (interpretation) value.metadata.project_interpretation = {...interpretation,generated_at:null};
     return digestOf(value);
   };
-  if (await compare(original) !== await compare(record) || !await failedEmptyHeader(entities,row)) return null;
+  if (await compare(original) !== await compare(record) || !await failedEmptyHeader(entities,row)) return mismatch();
   return row;
 }

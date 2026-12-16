@@ -81,7 +81,7 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
         ...entities.Proposal,
         create: async row => {
           const header = storedProposalHeader(row);
-          const resume = await findInterruptedHeader(scope,header);
+          const resume = await findInterruptedHeader(scope,header,{requireMatch:true});
           unsettledHeader = true;
           const stored = await save('Proposal', header, resume);
           unsettledHeader = false;
