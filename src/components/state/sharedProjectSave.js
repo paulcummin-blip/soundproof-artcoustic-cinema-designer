@@ -88,7 +88,16 @@ export async function saveDesignStateRouted(projectId, baseline, designState, sh
     // saves whose baseline is missing or no longer current.
     const revision = baseline?.version?.updated_date || null;
     observeSaveEvidence(baseline, "dispatched");
-    const result = await saveSharedProject(projectId, changes, revision, baseline?.version?.id);
+    const versionId = baseline?.version?.id;
+    // read_shared is recipient-only. An owner verifies a missing reply through
+    // the same account-scoped reads as opening the design, without cached rows.
+    const readOwnedDesign = isSharedProject(projectId) ? null : async () => {
+      const [project] = await base44.entities.Project.filter({ id: projectId }, "-updated_date", 1);
+      if (!project || project.active_version_id !== versionId) return {};
+      const [version] = await base44.entities.ProjectVersion.filter({ id: versionId, project_id: projectId }, "-updated_date", 1);
+      return { project, version };
+    };
+    const result = await saveSharedProject(projectId, changes, revision, versionId, readOwnedDesign);
     if (!result.saved) {
       if (result.staleRevision || result.conflict || result.inUse) observeSaveEvidence(baseline, "rejected");
       const error = new Error(formatSaveError(result));
