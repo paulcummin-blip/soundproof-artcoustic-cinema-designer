@@ -276,9 +276,9 @@ const AREA_RULES = Object.freeze({
   [PERFORMANCE_AREAS.BASS_EXTENSION]: 'Avoid “useful bass extension” and any similar hedge: a moderate extension is written as the depth it gives the soundtrack, and restrained technical wording is used only where the context genuinely requires it.',
   [PERFORMANCE_AREAS.BASS_OUTPUT]: 'An L4 bass output or depth result is a flagship result and the copy may sound exciting: present it accordingly rather than holding it back.',
   [PERFORMANCE_AREAS.BASS_CONTROL]: 'The response at the reference position is written as control and composure, never as a measurement: it states the quality of the bass the story is already telling, so it qualifies that account rather than becoming a subject of its own. Never quote the tolerance or the decibel figure in client-facing copy.',
-  [PERFORMANCE_AREAS.DYNAMIC_RANGE]: 'Dynamic range is written as capability and headroom, never as loudness alone: the loud end and the quiet end are both stated at the level the result earned.',
-  [PERFORMANCE_AREAS.TIMBRE]: 'Timbre matching is written as tonal consistency. Do not use impact, weight or scale language for a tonal result, at any level.',
-  [PERFORMANCE_AREAS.SPATIAL_RESOLUTION]: 'Spatial resolution is written around precision and immersion: positioning, placement and movement, at the level the result earned.',
+  [PERFORMANCE_AREAS.DYNAMIC_RANGE]: 'Dynamic range is written as the contrast between quiet and demanding moments, never as loudness alone: the output result is stated at the level it earned for the demanding end, and it is never offered as evidence of how finely quiet detail is resolved.',
+  [PERFORMANCE_AREAS.TIMBRE]: 'Timbre matching is written as tonal character: continuity between loudspeakers is the design\'s aim, and consistency across the seats is a separate result written at the level it earned. Do not use impact, weight or scale language for a tonal result, at any level.',
+  [PERFORMANCE_AREAS.SPATIAL_RESOLUTION]: 'Spatial resolution is written around precision and immersion: the positioning, movement and separation of sounds in three dimensions, at the level the result earned.',
 });
 
 /**
