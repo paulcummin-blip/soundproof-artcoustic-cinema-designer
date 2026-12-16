@@ -59,8 +59,12 @@
  * the overlapping film-emphasis and section-responsibility rules are
  * consolidated. No fact, figure, claim ground, word limit or validation rule
  * changed.
+ *
+ * v7 is the cinema terminology refinement (PROPOSAL-05D.1): the physical screen is
+ * called the screen, picture and image describe only what is displayed, and
+ * ordinary prose says seats rather than listening positions. Wording only.
  */
-export const NATURAL_WRITING_STANDARD_VERSION = 6;
+export const NATURAL_WRITING_STANDARD_VERSION = 7;
 
 /** The character the punctuation rule refuses: never written in client copy. */
 export const EM_DASH_CHARACTER = '\u2014';
@@ -119,7 +123,7 @@ export const NATURAL_WRITING_REFERENCE_PASSAGES = Object.freeze([
   'Positioning subwoofers at the front and rear helps manage the room\'s low-frequency behaviour, while providing the depth and impact that make demanding film soundtracks so enjoyable.',
   // Cinemation editorial references: depth, plain explanation and a closing line
   // that states the intent. Wording only; no project fact is to be carried over.
-  'The loudspeaker layout is designed to extend the soundtrack beyond the screen and create a clear sense of space around the audience. Side surrounds carry sound away from the picture, while the overhead speakers add a clear height layer above the listener.',
+  'The loudspeaker layout is designed to extend the soundtrack beyond the screen and create a clear sense of space around the audience. Side surrounds carry sound away from the screen, while the overhead speakers add a clear height layer above the listener.',
   'A voice or an effect should keep the same character as it moves through the room. That consistency helps the soundtrack feel natural and keeps attention on the film rather than the individual speakers.',
   'The subwoofer provides the low-frequency weight that gives the system scale. Deep bass adds body to the score, tension to quieter scenes and greater impact when the soundtrack calls for it.',
   'The aim is simple: clear sound at normal listening levels, with enough reserve for energetic moments to feel open and convincing rather than compressed or strained.',
@@ -200,6 +204,8 @@ export const NATURAL_FILM_EMPHASIS_RULE = 'FILMS FIRST: the default emphasis of 
  * knowledge only: it states no fact or figure, creates no claim and is never a
  * checklist of paragraphs. Every factual safeguard stays where it was.
  */
+export const NATURAL_CINEMA_TERMINOLOGY_RULE = 'CINEMA TERMINOLOGY: use correct cinema terminology throughout the proposal. Refer to the physical screen as the screen, never as the picture or the image. Use picture or image only for what is displayed, such as picture quality, image brightness or the cinematic scale of the projected image. For example: the seats nearest the screen; the loudspeakers behind the acoustically transparent screen; the 130-inch screen provides an immersive cinematic experience. In ordinary client-facing prose, say seats rather than listening positions.';
+
 export const NATURAL_CINEMA_SOUND_KNOWLEDGE_RULE = 'CINEMA SOUND EDITORIAL KNOWLEDGE: understand cinema sound as three pillars, supported by dialogue, bass and picture scale. Spatial resolution is the convincing positioning, movement and separation of sounds throughout three-dimensional space, so that picture and soundtrack feel like one place. Dynamic range is the contrast between quiet and demanding moments in a soundtrack, supported by suitable system capability: output capability serves the demanding end, and it is never evidence that quiet detail is resolved finely. Timbre matching is a voice or an effect keeping the same recognisable tonal character as it moves between loudspeakers, alongside appropriate tonal consistency across the listening positions: consistency from seat to seat is one part of it and is never complete timbre matching on its own. Clear, intelligible dialogue holds the story together, and well-designed bass gives a film its weight and physical impact, but neither is proof of any pillar. A large, well-placed picture adds cinematic scale and draws the audience in. Understand how these work together, and how the verified Technical Report, the approved Client Brief, the Optional Design Notes and the actual design (the speaker groups, their positions, the screen and seating, the products and the bass system) contribute to each. Use that understanding to explain why this particular system is technically well considered, why that matters, and why owning this cinema will be enjoyable. Draw on it selectively: take only the qualities this design genuinely supports and the customer cares about, give each its own reason and scope, and never turn them into a checklist, a fixed set of paragraphs or a pattern repeated from one proposal to the next. Describe picture scale and immersion in a sentence or two of ordinary language, without viewing-angle figures. Write with the knowledgeable, unforced tone of a specialist installer talking to a customer about their own room: plain verbs, specific moments the customer can imagine, no stock enthusiasm, no luxury adjectives and none of the recognisable patterns of machine-written copy such as triplets, balanced contrasts, rhetorical questions or sweeping openers. The evidence boundaries govern what you claim and are never part of what you write: explain what a design choice does, leave out any benefit the Technical Report does not support, and never promise an outcome it does not.';
 
 /**

@@ -147,7 +147,10 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // section, evidence boundaries kept internal, the three cinema sound pillars kept
 // apart, and a natural customer-specific close. No section identity, word limit,
 // claim grounding or validation rule changed.
-const CURRENT = 'proposal-writer-prompt-37';
+// Generation 38 is the PROPOSAL-05D.1 cinema terminology refinement: the screen is
+// the screen, picture and image describe only what is displayed, and seats are
+// preferred to listening positions. Wording only.
+const CURRENT = 'proposal-writer-prompt-38';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

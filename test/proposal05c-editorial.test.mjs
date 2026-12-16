@@ -18,6 +18,7 @@ import {
 } from '../base44/shared/proposalWriter/writerContractSchema.js';
 import {
   NATURAL_WRITING_STANDARD_VERSION, NATURAL_REPETITION_RULE, NATURAL_SECTION_RESPONSIBILITY_RULE,
+  NATURAL_CINEMA_TERMINOLOGY_RULE,
 } from '../base44/shared/proposalWriter/writerNaturalWritingStandard.js';
 
 const BRIEF = 'The family wants a relaxed room for weekend films with the children, with clear dialogue for everyone on the sofa.';
@@ -47,8 +48,8 @@ const sectionRequirement = (key) => {
 };
 
 test('the writer is on the PROPOSAL-05C generation, with the contract unchanged', () => {
-  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-37');
-  assert.equal(NATURAL_WRITING_STANDARD_VERSION, 6);
+  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-38');
+  assert.equal(NATURAL_WRITING_STANDARD_VERSION, 7);
   assert.equal(WRITER_CONTRACT_VERSION, 2);
   const { input } = run({});
   assert.equal(input.prompt_version, WRITER_PROMPT_VERSION);
@@ -123,4 +124,13 @@ test('the engineering validation of a draft is unchanged by the instruction refi
   const bare = validateWriterOutput({ input, output: fixture.output });
   const noted = validateWriterOutput({ input: withNotes.input, output: fixture.output });
   assert.deepEqual(bare.violations, noted.violations);
+});
+
+test('PROPOSAL-05D.1: the screen is the screen, picture and image describe what is displayed, seats are preferred', () => {
+  const { prompt } = run({});
+  assert.equal(NATURAL_CINEMA_TERMINOLOGY_RULE.includes('\u2014'), false);
+  assert.ok(prompt.includes(NATURAL_CINEMA_TERMINOLOGY_RULE));
+  assert.match(NATURAL_CINEMA_TERMINOLOGY_RULE, /Refer to the physical screen as the screen, never as the picture or the image/);
+  assert.match(NATURAL_CINEMA_TERMINOLOGY_RULE, /picture quality, image brightness or the cinematic scale of the projected image/);
+  assert.match(NATURAL_CINEMA_TERMINOLOGY_RULE, /say seats rather than listening positions/);
 });
