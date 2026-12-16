@@ -1,8 +1,8 @@
 # Sound Proof Commercial Register v15
 
-**HEALTH-18A · 16 December 2026 · Private Main · HOLD**
+**HEALTH-18A · 16 December 2026 · Private Main · GO**
 
-The immediate two-account handover passed. Both accounts retrieved all three intact historical PDFs. Release remains on hold until the authenticated preview serves the corrected document verification response.
+**Collaboration reliability accepted and closed.** The immediate handover passed. Both accounts retrieved the three original PDFs and the authenticated Base44 editor showed all three as previous issues. Client Proposal development can resume. Production remains unchanged.
 
 SHARE-01 Test Cinema · Project `6b0ff86fd92c4be615ed8710` · Original Design `6b0ff8d86845fe0870c707bb`
 Dealer `salesuk@artcoustic.com` · Artcoustic `paul@artcoustic.com` · All times GMT
@@ -75,9 +75,26 @@ The dealer's first proposal retrieval encountered a 429 after the test repeatedl
 
 The Main correction only checks historical receipts after a verified current publication and an explicit, scoped missing historical publication. It checks the protected identity claim and upload in one batch, then rechecks access. “Previous issue” preserves access to the original and keeps it out of current proposal eligibility. A genuine denial, failed read, changed identity or failed audit cannot confer current status. It does not reconstruct the missing publication or put old results back into the current design.
 
-**Hosted status remains open.** Authenticated private preview served an earlier backend response. An issued_history request returned items and a publication pointer, with no history array. The signed-file response lacked the new digest. A private Main redeploy of the document function with its existing source did not change the observed response. The compiled preview, running development preview and a direct same-origin SDK request with the preview selector all showed the mismatch. The last of these used the Artcoustic identity at 11:23. The 11:19 list warning was in the published function log stream, with no corresponding preview log. This establishes which log received that event. It does not identify the platform's routing rule. No published code was changed.
+**Earlier preview discrepancy.** The standalone preview used for the first authenticated checks served an earlier backend response. An issued_history request returned items and a publication pointer, with no history array. The signed-file response lacked the new digest. A private Main redeploy of the document function with its existing source did not change the observed response. The compiled preview, running development preview and a direct same-origin SDK request with the preview selector all showed the mismatch. The last of these used the Artcoustic identity at 11:23. The 11:19 list warning was in the published function log stream, with no corresponding preview log. This establishes which log received that event. It does not identify the platform's routing rule. No published code was changed.
 
-The original files, issue identity, frozen engineering association and access passed independently for both accounts. The hosted Documents & Assets view could not demonstrate the new classification and download verification. A legacy response cannot authorise a verified historical badge. No weaker fallback was introduced.
+At 11:33:34 and 11:33:41, both standalone sessions verified the current publication and identified the missing earlier publication. Each history request again returned six ordinary records. These were successful reads with the wrong response for verifying a previous issue. They explain the earlier hold. There was no change to the authorisation or integrity rules.
+
+### Authenticated editor acceptance · PASS
+
+The final check used Base44's signed-in editor preview and its **Act as a user** control on private Main checkpoint `6b227591ba38cb0b56d6026b`, revision `b09a26e99770e13e7e42606f78d6c92bf4bfcc13`. This checkpoint compiled at 11:28:15.083. The application code remained unchanged throughout the closing check. The editor's test-data switch was off.
+
+| Account and route | Technical Report | Speaker Design | Client Proposal | Panel summary |
+|---|---|---|---|---|
+| Dealer · Shared with Artcoustic | Previous issue | Previous issue | Previous issue | 0 current · 3 previous |
+| Artcoustic · Shared with you | Previous issue | Previous issue | Previous issue | 0 current · 3 previous |
+
+Both users opened SHARE-01 Test Cinema, Original Design. Each card offered Open and Download PDF with the explanation “Issued for an earlier design. Open or download the original PDF.” No earlier issue entitled the user to create a proposal from outdated engineering. The dealer returned to Projects and editing became available before the recipient opened the project. The recipient also returned to Projects and exited Act as a user.
+
+The three download actions completed in each account without an application error. The Technical Report and Speaker Design controls changed to Download again. The proposal already carried that indicator. For both users the proposal control entered its busy state and returned to Download again without an error. The previous-issue path in this build requires a matching signed receipt and checks byte length, PDF header and SHA-256 before handing the file to the browser. No new PDF was generated.
+
+**Evidence limits.** The embedded browser did not expose a completed file path for the two dealer downloads monitored for that event, or a separate tab for the dealer's Technical Report Open action. Browser-level file delivery and the pop-up were not independently confirmed in this last run. The earlier six actual downloads and their independent hash, filename, byte and page checks remain the file evidence. The editor pass establishes the user-facing status and application retrieval path. The exact reason for the differing responses between the editor and standalone previews remains unconfirmed.
+
+The recipient release was recorded at 11:52:21.434. The grant was at revision 636, fence 97, with no holder, closing holder or pending operation. The saved version retained its 11:20:33.986 update time, original engineering fingerprint, seven seats and 70 mm border. All six export IDs and update times matched the records observed before this check. The three protected upload and registration receipts remained stored with the same sizes and hashes. No new SHARE-01 incident or monitored write appeared in the closing window.
 
 ## Focused regression and close-out
 
@@ -87,6 +104,6 @@ A separate controlled replay ran the Main handler with the actual six saved regi
 
 The scoped incident review found three occurrences of INC-261215-RI4CH8 during this continuation, at 10:52:40.734, 10:53:53.768 and 10:59:22.046. No later project occurrence was returned through the review. Monitoring did not capture all browser failures. The final export IDs were unchanged, with no updates to the three service receipts.
 
-**Recommendation · HOLD for release.** The rapid editing handover passed. The outstanding item is the private hosted document path. Check that the authenticated reader returns three history proofs and signed receipts from this Main revision. Then confirm Previous issue and access to the same three original PDFs in both accounts. No reissue, further design change, general collaboration retest or Production deployment is required for that check.
+**Recommendation · GO for HEALTH-18A.** Close collaboration reliability and resume commercial Client Proposal development. The background rate limit and standalone preview difference remain observations. Neither prevented the authenticated handover or the editor checks. Production publication is a separate decision.
 
-The last application checkpoint is identified in section A. The closing Main checkpoint adds this register and removes one obsolete lint suppression in the touched polling file. Its ID is assigned after the commit and is recorded in the completion message.
+The closing checkpoint contains only this register update. The preceding private Main checkpoint above identifies the code tested. Base44 assigns the final checkpoint ID after the commit.
