@@ -152,8 +152,9 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   };
 
   return (
+    <div style={{containerType:"inline-size"}}>
     <div
-      className="grid grid-cols-2 sm:grid-cols-4 transition-opacity duration-300"
+      className="grid bass-performance-metrics transition-opacity duration-300"
       style={{
         borderTop: "2px solid #213428",
         borderBottom: "2px solid #213428",
@@ -173,7 +174,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
             <button
               type="button"
               onClick={() => handlePillClick(key)}
-              className={`flex items-center gap-2.5 justify-center rounded-md transition-all duration-150 cursor-pointer select-none
+              className={`flex flex-wrap items-center gap-2.5 justify-center rounded-md transition-all duration-150 cursor-pointer select-none
                 ${isActive
                   ? "bg-[#213428]/8 ring-1 ring-[#213428]/25"
                   : "hover:bg-[#213428]/4"
@@ -232,6 +233,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
           onCalculate={calculate}
         />
       )}
+    </div>
     </div>
   );
 }

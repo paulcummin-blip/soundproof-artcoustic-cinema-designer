@@ -4,6 +4,30 @@ Accepted improvements only, newest first. Each entry states the rationale, the s
 
 To add an entry: give it the next `M-nnn` id, link it from the register lesson(s) it resolves, and list the regression tests.
 
+## M-021 · Recovery must not require a fictitious design change
+
+16 December 2026 · HEALTH-19 · EP-25 · ADI-L028
+
+Restore or assess the installed system without altering products, placement, tuning or access. Offer Update bass performance when automatic recovery stalls. Lifecycle requirement only. No change to acoustics, thresholds or grading. See [HEALTH-19](HEALTH-19.md), test/health19-recovery.test.mjs and test/completed-bass-authority-hydration.test.mjs.
+
+## M-020 · Every processing state must have a resolution
+
+16 December 2026 · HEALTH-19 · EP-24 · ADI-L027
+
+Show progress only for genuine activity. Provide a bounded exit or a permitted action without terminating legitimate work. Lifecycle requirement only. No change to acoustics, thresholds or grading. See [HEALTH-19](HEALTH-19.md), test/health19-recovery.test.mjs and test/completed-bass-authority-hydration.test.mjs.
+
+## M-019 · A pending calculation is not a completed calculation
+
+16 December 2026 · HEALTH-19 · EP-23 · ADI-L026
+
+Keep working identities separate from durable results. A fallback cannot confer authority or export permission on another target. Lifecycle requirement only. No change to acoustics, thresholds or grading. See [HEALTH-19](HEALTH-19.md), test/health19-recovery.test.mjs and test/completed-bass-authority-hydration.test.mjs.
+
+## M-018 · Verified engineering must survive reopening
+
+16 December 2026 · HEALTH-19 · EP-22 · ADI-L025
+
+Reuse verified assessments only for the matching restored inputs and compatible methodology. Honour genuine below-minimum grades. Lifecycle requirement only. No change to acoustics, thresholds or grading. See [HEALTH-19](HEALTH-19.md), test/health19-recovery.test.mjs and test/completed-bass-authority-hydration.test.mjs.
+
 ## M-017 · Editing continuity
 
 **15 December 2026 · HEALTH-18 · EP-21 · ADI-L024**

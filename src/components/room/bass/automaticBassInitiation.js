@@ -41,7 +41,8 @@ export function decideAutomaticBassCalculation(i = {}) {
   if (i.isDragging || i.pointerBusy || (!selectedProduct && !i.userQuiet)) return { run: false, reason: "user_interacting" };
   // Only the proactive recommendation owner may yield. Explicit searches,
   // transfers in progress and unclassified owners retain their existing gate.
-  const yieldPlacement = selectedProduct && String(i.stage2Owner || "").startsWith("bda-rec:");
+  const recovering = i.restoredOutdated === true && i.targetCacheHydrated === true && !i.designChangedThisSession;
+  const yieldPlacement = (selectedProduct || recovering) && String(i.stage2Owner || "").startsWith("bda-rec:");
   if (i.heavyActionRunning || (i.stage2Updating && !yieldPlacement)) return { run: false, reason: "higher_priority_work" };
   // The saved prepared results are still being read: a current saved result
   // must be found before anything is recalculated.

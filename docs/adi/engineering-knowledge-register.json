@@ -15,12 +15,23 @@
       "category": "placement",
       "lesson": "Stage 1 recommended a four-on-one-wall row (x = 1.10, 1.54, 2.86, 3.30 m) whose SUB3-12 cabinets overlap. An unbuildable layout must never be ranked, recommended or illustrated.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" },
-        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-four-vs-two/rerun.mjs"
+        },
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-four-vs-two/compare.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-001"],
-      "regression": ["test/stage1-physical-feasibility.test.mjs", "test/stage1-added-coverage.test.mjs"],
+      "methodology": [
+        "M-001"
+      ],
+      "regression": [
+        "test/stage1-physical-feasibility.test.mjs",
+        "test/stage1-added-coverage.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -30,11 +41,19 @@
       "category": "ranking",
       "lesson": "Stage 1 ranked partly on absolute RSP transfer level, which favours more sources by level alone. Placement is ranked on acoustic utility only; output level and product capability are Stage 2.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-four-vs-two/compare.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-001"],
-      "regression": ["test/stage1-physical-feasibility.test.mjs", "test/stage1-ranking-transitivity-and-placement-defects.test.mjs"],
+      "methodology": [
+        "M-001"
+      ],
+      "regression": [
+        "test/stage1-physical-feasibility.test.mjs",
+        "test/stage1-ranking-transitivity-and-placement-defects.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -44,12 +63,23 @@
       "category": "recommendation",
       "lesson": "FIRST REFERENCE CASE (single room, not a universal rule): in the 4.4 x 6 x 2.4 m, one-row test room, four closely grouped sources produced a level-normalised response within 0.1 dB of two sources, and the recommended four-source arrangement gave no meaningful benefit over the recommended two-source one (P19 +/-2.66 vs +/-2.47 dB; Primary P20 0.91 vs 0.82 dB). Correction (adi-simpler-layout-2): an additional location is preferred only when it improves the worst individual Primary seat or the worst Secondary seat by at least 2 dB (provisional Artcoustic preference, not RP22). An RSP-only improvement never earns a location, and a Secondary improvement never justifies a Primary deterioration of 1 dB or more. Four or more locations remain fully recommendable when they earn their place. The 2 dB threshold is not derived from this one room and must not be read as a general acoustic law.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" },
-        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/compare.mjs" }
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-four-vs-two/rerun.mjs"
+        },
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-four-vs-two/compare.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-004"],
-      "regression": ["test/stage1-simpler-layout-preference.test.mjs", "test/adi07-stage1-presentation.test.mjs"],
+      "methodology": [
+        "M-004"
+      ],
+      "regression": [
+        "test/stage1-simpler-layout-preference.test.mjs",
+        "test/adi07-stage1-presentation.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -59,11 +89,22 @@
       "category": "seating",
       "lesson": "Primary seats are protected as individuals, not only as an average. Secondary seats are assessed but never excluded from evaluation and never override Primary.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/utils/seatPriorityAuthority.js" }
+        {
+          "type": "doc",
+          "ref": "src/components/utils/seatPriorityAuthority.js"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-002"],
-      "regression": ["test/primary-led-dealer-authority.test.mjs", "test/primary-led-methodology.test.mjs", "test/primary-led-benchmark-rooms-bc.test.mjs", "test/primary-seating-guidance.test.mjs", "test/stage1-primary-null-markers.test.mjs"],
+      "methodology": [
+        "M-002"
+      ],
+      "regression": [
+        "test/primary-led-dealer-authority.test.mjs",
+        "test/primary-led-methodology.test.mjs",
+        "test/primary-led-benchmark-rooms-bc.test.mjs",
+        "test/primary-seating-guidance.test.mjs",
+        "test/stage1-primary-null-markers.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -73,11 +114,19 @@
       "category": "recommendation",
       "lesson": "Where a simpler arrangement is in the same or better qualification state and a more complex one adds no meaningful acoustic benefit, the simpler layout is preferred and the dealer is told why in plain, client-friendly language (for example 'ADI recommends 2 subwoofers. Four subwoofers offer no significant acoustic improvement in this room.'), as an acoustic difference and never as a price or quantity judgement. The figures and the 2 dB threshold stay in the detailed acoustic analysis and in the Engineering Review evidence. The preference never moves a tier, never prefers a layout in a worse state, never lets an RSP-only gain or a Secondary gain at the expense of Primary seating justify an additional location, and carries no fixed quantity penalty.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/stage1-four-vs-two/rerun.mjs" }
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-four-vs-two/rerun.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-004"],
-      "regression": ["test/stage1-simpler-layout-preference.test.mjs", "test/adi04-acoustic-ranking-policy.test.mjs"],
+      "methodology": [
+        "M-004"
+      ],
+      "regression": [
+        "test/stage1-simpler-layout-preference.test.mjs",
+        "test/adi04-acoustic-ranking-policy.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -87,11 +136,19 @@
       "category": "presentation",
       "lesson": "The Stage 1 graph marks broad Primary-seat cancellations only (minimum 10 Hz bandwidth, severity at 15 dB, Secondary-only nulls never marked). Narrow numerical dips are ignored, and stored response curves are never altered by marker detection.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/bda/stage1PrimaryNullMarkers.js" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/bda/stage1PrimaryNullMarkers.js"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-003"],
-      "regression": ["test/stage1-primary-null-markers.test.mjs", "test/stage1-response-graph-presentation.test.mjs"],
+      "methodology": [
+        "M-003"
+      ],
+      "regression": [
+        "test/stage1-primary-null-markers.test.mjs",
+        "test/stage1-response-graph-presentation.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -101,7 +158,10 @@
       "category": "governance",
       "lesson": "A mathematically valid but physically implausible result is not acceptable, and an unexpected result does not by itself prove the code wrong. Once a result is plausible, broadly agrees with REW, fits RP22 intent and is credible to a client, it is resolved. Recorded dead ends: a narrow reference band for P18 gave false F3 failures, and extrapolating flat product curves below 20 Hz falsified LF capability.",
       "evidence": [
-        { "type": "doc", "ref": "docs/adi/ADI_ENGINEERING_PRINCIPLES.md" }
+        {
+          "type": "doc",
+          "ref": "docs/adi/ADI_ENGINEERING_PRINCIPLES.md"
+        }
       ],
       "engineering_review_refs": [],
       "methodology": [],
@@ -115,12 +175,23 @@
       "category": "recommendation",
       "lesson": "Three different things are measured and must never be conflated: (1) Primary seat RESPONSE QUALITY, how closely the worst Primary seat's own response follows the target; (2) Primary seat CONSISTENCY, how far the worst Primary seat differs from the RSP (P20); (3) Secondary seating consistency. A Primary seat that coincides with the RSP is 0 dB from it whatever its response looks like, so zero deviation from the RSP does not establish good acoustic response. FIRST REFERENCE CASE (single room, not a universal rule): in 'test 12/12' (4.5 x 6 x 2.4 m, one Primary seat at the RSP, two Secondary seats; Stage 1 fingerprint stage1:v1:99482e238357fd85) the worst Primary seat deviated from the RSP by 0.03 dB with one, two and four sources, yet its own response against the target was +/-4.59 dB (one source), +/-2.02 dB (two) and +/-1.83 dB (four). The simpler-layout preference read only consistency and the RSP-only exclusion, so it recommended one subwoofer and said two and four offered no significant improvement, although the second location improved the Primary seat's response by 2.6 dB (RP22 P19 Level 2 to Level 4). Correction (adi-simpler-layout-3): each seat's own response against the target is computed with the canonical P19 evaluator after the same shared correction, and an additional location may now earn its place through the worst Primary seat's response quality, the worst Primary seat's consistency or the worst Secondary seat's consistency, at the retained provisional 2 dB. An improvement may not be bought with a Primary deterioration of 1 dB or more on another Primary measure. The RSP is still not an independent placement objective. The extra evidence is read only by the preference and the comparison table: no tier, rank, qualification verdict, threshold or RP22 grade changes. A discovery saved before this evidence existed is compared on the measures it carries and is never estimated; it gains the measure when its layout search next runs. Result for the reference case: two subwoofers are recommended (the second earns its place at 2.6 dB), four add 0.2 dB and do not.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/stage1-primary-response/compare.mjs" },
-        { "type": "doc", "ref": "src/components/room/bass/bda/stage1SimplerLayoutPreference.js" }
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-primary-response/compare.mjs"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/bda/stage1SimplerLayoutPreference.js"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-005"],
-      "regression": ["test/stage1-primary-response-quality.test.mjs", "test/stage1-simpler-layout-preference.test.mjs"],
+      "methodology": [
+        "M-005"
+      ],
+      "regression": [
+        "test/stage1-primary-response-quality.test.mjs",
+        "test/stage1-simpler-layout-preference.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -130,13 +201,24 @@
       "category": "optimisation",
       "lesson": "ADI evaluates and uses every physically achievable, acoustically valid adjustment that can meaningfully improve system performance and the applicable RP22 parameters: crossover frequency, high-pass and low-pass slopes, subwoofer delay, gain, polarity, phase and parametric EQ, where supported. They are engineering variables inside the one ADI optimisation, not separate decisions for the designer. 100 Hz stays the initial Artcoustic crossover, and alternatives are limited to what the selected loudspeakers (their minimum crossover) and realistic processor settings (12 or 24 dB/octave, whole-Hz frequencies) allow. Candidates are judged on the combined speaker and subwoofer response, including phase and crossover interaction, with Primary seating response quality and consistency first and every individual Primary seat protected. A change that only improves a numerical score without a credible acoustic benefit is rejected, headroom and product limits are respected, and the worthwhile settings join the single recommended package that the designer accepts through the existing Apply workflow, with no extra approval step or menu. The accepted settings are retained in the engineering evidence so the installer knows exactly what to set. Crossover filtering is never used to improve LFE extension (P18), output capability or any assessment that is not a combined-response measure, and no RP22 definition is changed. IMPLEMENTATION STATE: the joint crossover and electronic integration search already varies frequency, both slopes, delay, gain, phase and polarity together, confirms finalists through the canonical pipeline and applies them as one package. The modelling limits that remain are recorded in ADI-L010.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
-        { "type": "doc", "ref": "src/components/room/bass/combinedSystemResponse.js" },
-        { "type": "doc", "ref": "src/components/room/bass/crossoverAuthority.js" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/combinedSystemResponse.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/crossoverAuthority.js"
+        }
       ],
       "engineering_review_refs": [],
       "methodology": [],
-      "regression": ["test/adi-automatic-optimisation-principle.test.mjs"],
+      "regression": [
+        "test/adi-automatic-optimisation-principle.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -146,10 +228,22 @@
       "category": "optimisation",
       "lesson": "Confirmed by reading the current code, not by measurement. These are refinements, not prerequisites: none of them blocks ADI from using crossover, slopes, delay, gain, polarity, phase and EQ today (see ADI-L011). (1) Ordinary bass assessment is subwoofer-only (assessCombined is false); the combined speaker and subwoofer response is built inside the ADI integration run, so a crossover change does not update every RP22 surface. The search assesses P19 and P20 on it and credits nothing else to crossover. (2) The speaker low-frequency roll-off is a smooth 2nd-order Butterworth at the published low-frequency limit, not a measured response. (3) The combined model has no separate speaker-channel delay variable and uses a fixed broad-band speaker level reference. (4) The search checks subwoofer P14 headroom; there is no frequency-dependent main-speaker headroom model, and a crossover recommendation makes no main-speaker headroom claim. (5) Parametric EQ is not varied inside the crossover search, but it is used: every confirmed finalist runs the canonical EQ pool and EQ safety limits on the combined response before it can be recommended. (6) Processor capability is the 12 and 24 dB/octave Linkwitz-Riley slopes plus each loudspeaker model's minimum crossover, with no per-processor profile. (7) The independent LFE low-pass is not part of the crossover search and stays separate. (8) Finalists are screened and ranked on the P20 seat-to-seat figure of the pre-EQ combined response, so a crossover whose main benefit is a shared RSP peak around 100 Hz (P19) can be ranked below the finalist cut before canonical confirmation sees it. RESOLVED by ADI-L012 (response-quality shortlisting). (9) RESOLVED in this change: the crossover-region wording that said the region is not modelled has been corrected, because the combined crossover integration does model it.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/useAuthoritativeBassResponse.js" },
-        { "type": "doc", "ref": "src/components/room/bass/speakerLfResponseModel.js" },
-        { "type": "doc", "ref": "src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js" },
-        { "type": "doc", "ref": "src/components/utils/spl/comparisonAssumptions.js" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/useAuthoritativeBassResponse.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/speakerLfResponseModel.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/utils/spl/comparisonAssumptions.js"
+        }
       ],
       "engineering_review_refs": [],
       "methodology": [],
@@ -163,12 +257,23 @@
       "category": "optimisation",
       "lesson": "Crossover candidates were screened and shortlisted on seat-to-seat P20 only, so a crossover whose main benefit was a smoother RSP response, such as a reduced peak around 100 Hz, could be ranked out before canonical confirmation. Screening now also carries a cheap RSP response-quality measure (smoothed combined RSP deviation from the house-curve shape, level removed). A candidate with a material (0.25 dB) quality gain and no seat beyond its confirmation protection (Primary 0.5 dB, Secondary 2 dB) is retained: its best start is seeded, one quality parent joins the joint search, and up to three join the confirmation finalists. Full canonical confirmation, parametric EQ, the acceptance gate, headroom and safety limits are unchanged, and the measure is never shown or graded. Validated on a synthetic 100 Hz peak case; not yet measured on a captured real room.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js" },
-        { "type": "doc", "ref": "test/adi-p19-shortlisting.test.mjs" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js"
+        },
+        {
+          "type": "doc",
+          "ref": "test/adi-p19-shortlisting.test.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-006"],
-      "regression": ["test/adi-p19-shortlisting.test.mjs", "test/adi-automatic-optimisation-principle.test.mjs"],
+      "methodology": [
+        "M-006"
+      ],
+      "regression": [
+        "test/adi-p19-shortlisting.test.mjs",
+        "test/adi-automatic-optimisation-principle.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -178,13 +283,27 @@
       "category": "optimisation",
       "lesson": "The response-quality track of ADI-L012 measured peaks only in effect. It now measures the smoothed combined RSP response for both broad peaks and cancellations, plus the deviation inside the crossover region (0.6 to 1.7 times the installed crossover), against the house-curve shape with level removed. A candidate is retained when it materially (0.25 dB) lowers the worst-case deviation, the deepest cancellation or the crossover-region deviation, without deepening a cancellation or breaking a seat protection (Primary 0.5 dB, Secondary 2 dB). Ranking weights cancellation depth and crossover-region deviation extra, so constructive summation through delay, phase, polarity, crossover frequency and slopes is preferred to relying on EQ, which cannot fill a deep cancellation without boosting into it. At least one cancellation-led candidate is kept among the (at most three) quality finalists. The measure is promotion evidence only and is never shown or graded. Every finalist still runs the canonical confirmation: the parametric EQ pool with its boost allowance and EQ safety limits, P19, P20, headroom, physical validation and the Primary-seat protections. Validated on synthetic peak and cancellation cases; not yet measured on a captured real room.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js" },
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
-        { "type": "doc", "ref": "test/adi-p19-shortlisting.test.mjs" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js"
+        },
+        {
+          "type": "doc",
+          "ref": "test/adi-p19-shortlisting.test.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-007"],
-      "regression": ["test/adi-p19-shortlisting.test.mjs", "test/adi-automatic-optimisation-principle.test.mjs"],
+      "methodology": [
+        "M-007"
+      ],
+      "regression": [
+        "test/adi-p19-shortlisting.test.mjs",
+        "test/adi-automatic-optimisation-principle.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -194,14 +313,31 @@
       "category": "optimisation",
       "lesson": "Crossover response-quality screening (ADI-L012, ADI-L013) measured the RSP alone. A candidate could therefore look better because the RSP was smoother while a Primary seat stayed poor or got worse. Screening now takes the same peak, cancellation and crossover-region evidence at every Primary seat, from the per-seat combined responses the screening has already calculated (no further simulation), and each measure is the worse of the RSP and the worst Primary seat. An RSP-only improvement that leaves a Primary seat poor is therefore not retained, a filled cancellation at a Primary seat is retained even when the RSP is already clean, and no Primary seat's worst-case deviation, cancellation depth or crossover-region deviation may worsen by more than 0.5 dB (the existing Primary protection). Mean Primary-seat quality carries a small ranking weight so a gain at a Primary seat that is not the single worst one still orders candidates. Secondary seats are not part of this evidence. The candidate limits, the 0.25 dB materiality threshold, the at most three quality finalists, the canonical confirmation, the EQ boost allowance and safety limits, the acceptance gate and formal RP22 grading are unchanged. Demonstrated on the Room D reference room (headless timing 67 s: 4 s transfer capture, about 3 s screening of 565 candidates including Primary evidence, 53 s canonical confirmation of 14 finalists, about 3.8 s each, which dominates the run; the candidate limits were deliberately left unchanged); not yet measured on a captured real room.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js" },
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
-        { "type": "doc", "ref": "scripts/runElectronicOptimisationRepresentative.mjs" },
-        { "type": "doc", "ref": "test/adi-p19-shortlisting.test.mjs" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverScreeningQuality.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js"
+        },
+        {
+          "type": "doc",
+          "ref": "scripts/runElectronicOptimisationRepresentative.mjs"
+        },
+        {
+          "type": "doc",
+          "ref": "test/adi-p19-shortlisting.test.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-008"],
-      "regression": ["test/adi-p19-shortlisting.test.mjs", "test/adi-automatic-optimisation-principle.test.mjs"],
+      "methodology": [
+        "M-008"
+      ],
+      "regression": [
+        "test/adi-p19-shortlisting.test.mjs",
+        "test/adi-automatic-optimisation-principle.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -211,12 +347,21 @@
       "category": "governance",
       "lesson": "Sound Proof is a predictive design tool, not a substitute for on-site calibration. ADI uses every realistic acoustic adjustment the existing engine supports (crossover frequency, slopes, delay, gain, polarity, phase and parametric EQ) wherever it gives a credible benefit on the combined speaker and subwoofer response. For example, a crossover change that reduces a significant response peak around 100 Hz is considered and used when the combined response supports it. The target is sensible, physically plausible predictions, not perfect replication. Useful improvements are never held back for measured loudspeaker phase data, per-processor profiles or frequency-dependent headroom models. Existing product limits, EQ safety limits, Primary-seat protections and the formal RP22 definitions still apply. Worthwhile adjustments join the one ADI optimisation package without a per-adjustment explanation to the designer, and the settings are retained for commissioning and technical reference.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js" },
-        { "type": "doc", "ref": "src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/improveBassV2/crossoverIntegrationSearch.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/optimiserPlan/crossoverRegionPhaseAuthority.js"
+        }
       ],
       "engineering_review_refs": [],
       "methodology": [],
-      "regression": ["test/adi-automatic-optimisation-principle.test.mjs", "test/phase-crossover-region-lever.test.mjs"],
+      "regression": [
+        "test/adi-automatic-optimisation-principle.test.mjs",
+        "test/phase-crossover-region-lever.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -226,13 +371,27 @@
       "category": "placement",
       "lesson": "The Stage 1 search is a dependable coarse baseline, and it always runs. Whether more calculation is worthwhile is decided by the acoustic evidence it produced: no arrangement meeting the provisional criteria, little seat-consistency margin, a broad Primary-seat cancellation, or substantial differences between the promising arrangements. Only then does ADI explore additional wall positions next to the best arrangements, in bounded waves, refining only the promising ones and stopping when the refined evidence shows no meaningful gain. Good results trigger no additional calculation. A larger room is never a reason for a larger search. Every additional arrangement passes the same physical-feasibility, duplicate and A-prohibition checks, and no scoring, qualification criterion or RP22 grade changes. The count shown to the dealer is the number of genuine, distinct, completed arrangement evaluations; progress is never simulated or estimated.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/stage1-adaptive/compare.mjs" },
-        { "type": "doc", "ref": "docs/adi/adaptive-search-validation.md" },
-        { "type": "doc", "ref": "src/components/room/bass/stage1/stage1AdaptiveSearch.js" }
+        {
+          "type": "experiment",
+          "ref": "experiments/stage1-adaptive/compare.mjs"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/adi/adaptive-search-validation.md"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/stage1/stage1AdaptiveSearch.js"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-009"],
-      "regression": ["test/stage1-adaptive-search.test.mjs", "test/stage1-search-progress.test.mjs"],
+      "methodology": [
+        "M-009"
+      ],
+      "regression": [
+        "test/stage1-adaptive-search.test.mjs",
+        "test/stage1-search-progress.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -242,13 +401,26 @@
       "category": "optimisation",
       "lesson": "After the bass assessment completes, ADI automatically asks whether additional low-frequency absorption on a room surface would worthwhile improve the bass the Primary listeners hear. It reuses the existing product-independent room-transfer simulation and the Stage 1 screening measures (Primary response quality, broad Primary cancellations, Primary seating consistency), with the existing practical thresholds: a gain of 2 dB earns advice and a 1 dB Primary deterioration vetoes it. The search is bounded and staged: front wall, then rear wall, then side walls (as a pair), ceiling and floor only while a broad Primary cancellation of at least the Stage 1 broad-depression depth remains. Only grid levels 0.20 to 0.50 in 0.10 steps above the current coefficient are tried, so the advice is always for additional absorption. The result is a hypothetical, advisory sentence shown beneath the Absorption Coefficients panel; where nothing is worthwhile nothing is shown. The room's coefficients, the saved design, every fingerprint and every formal RP22 rating are unchanged, and an RSP-only gain never earns advice. Absorption advice is not an RP22 requirement and is not a claim of an RP22 improvement. Known limits: absorption changes modal damping through the existing engine's per-axis Q model and is evaluated with the preview physics (image-source reflections off), at the Stage 1 discovery resolution; it is advice about relative improvement, not a predicted treatment specification, area or product.",
       "evidence": [
-        { "type": "experiment", "ref": "experiments/absorption-advice/benchmark.mjs" },
-        { "type": "doc", "ref": "docs/adi/absorption-advice-validation.md" },
-        { "type": "doc", "ref": "src/components/room/bass/absorption/absorptionAdvice.js" }
+        {
+          "type": "experiment",
+          "ref": "experiments/absorption-advice/benchmark.mjs"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/adi/absorption-advice-validation.md"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/absorption/absorptionAdvice.js"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-010"],
-      "regression": ["test/adi-absorption-advice.test.mjs"],
+      "methodology": [
+        "M-010"
+      ],
+      "regression": [
+        "test/adi-absorption-advice.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -258,12 +430,22 @@
       "category": "optimisation",
       "lesson": "ADI's acoustic advice now takes the Artcoustic Abfuser into account from its existing product data and recommendation. (1) Only published octave-band absorption is used: 0.26 at 125 Hz, 0.32 at 250 Hz and 0.85 to 0.95 from 500 Hz. Nothing is published below 125 Hz, so no bass absorption is claimed, extrapolated or invented, and Abfusers are never presented as bass treatment. (2) The included Abfusers (the design's included quantity, the same authority that drives pricing) count in the low-frequency absorption assessment at their net gain only: panel area times the published 125 Hz coefficient minus the covered wall's existing coefficient, never below zero and never added on top of the room absorption already entered. At the 0.30 furnished-room default the net gain is zero, so the assessment is unchanged. (3) Specialist low-frequency absorption (the bass search) is the only advice shown beneath the Absorption Coefficients panel. Abfuser quantity and positioning stay in the acoustic treatment section in Options and the technical drawings; no Abfuser recommendation is shown in Bass Performance. The note that Abfusers absorb strongly only from 500 Hz and do not replace dedicated bass absorption is an Engineering Mode note, not repeated in dealer-facing advice. (4) Further Abfuser recommendation intelligence and visual treatment planning are deferred to V2.0; no product is added, no price or quantity changes, and no recommended treatment is assumed installed. Known limits: the existing methodology derives no mid or high-frequency reverberation time and no RP22 level from treatment (P21 early reflections is the designer's assumed level), so none is claimed or changed; the only reverberation effect modelled is the low-frequency one through the surface coefficients.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/absorption/abfuserTreatmentAdvice.js" },
-        { "type": "doc", "ref": "src/components/utils/adiAbfuserProduct.js" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/absorption/abfuserTreatmentAdvice.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/utils/adiAbfuserProduct.js"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-011"],
-      "regression": ["test/adi-abfuser-treatment-advice.test.mjs"],
+      "methodology": [
+        "M-011"
+      ],
+      "regression": [
+        "test/adi-abfuser-treatment-advice.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -273,12 +455,23 @@
       "category": "lifecycle",
       "lesson": "Stage 1 placement recommendations and the absorption assessment were owned by components that mount and unmount with the workspace view, so switching between Plan and Split could discard or restart them. They are now owned by the Room Designer lifecycle (PersistentBackgroundAnalysis and AbsorptionAdviceBackgroundRunner), independent of which panel is visible. Start of the Stage 1 calculation waits until screen clearance has been resolved and the physics publication state has settled, so that the fingerprint the result is stored under is the final one and the stored result is not invalidated when the view changes. No placement, ranking, qualification, threshold or RP22 grade changed. Browser acceptance: the dealer confirmed the hosted behaviour in the browser (approved 2026-12-13); this entry records that approval, not captured browser logs.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/roomdesigner/PersistentBackgroundAnalysis.jsx" },
-        { "type": "doc", "ref": "src/components/room/bass/absorption/AbsorptionAdviceBackgroundRunner.jsx" }
+        {
+          "type": "doc",
+          "ref": "src/components/roomdesigner/PersistentBackgroundAnalysis.jsx"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/absorption/AbsorptionAdviceBackgroundRunner.jsx"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-012"],
-      "regression": ["test/adi-persistent-background-lifecycle.test.mjs", "test/stage1-product-agnostic-background.test.mjs"],
+      "methodology": [
+        "M-012"
+      ],
+      "regression": [
+        "test/adi-persistent-background-lifecycle.test.mjs",
+        "test/stage1-product-agnostic-background.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -288,14 +481,33 @@
       "category": "recommendation",
       "lesson": "Practical placement judgement (adi-practical-2 evidence) reads the raw 1/3-octave response of every occupied seat, Primary and Secondary. In Room C a 2.2 dB deeper shared depression at 46 Hz vetoed a Primary-seat improvement of about 9 dB at the low-frequency foundation, because any weaker side stopped an earned improvement. A concern now holds an improvement back only when it is defensibly more significant than every benefit it competes with, judged on seat priority (Primary, then the seating as a whole, then Secondary), region (foundation before upper bass), magnitude and octave bandwidth: a partial order, with no score, weighting or new threshold. Where benefits and concerns conflict without a defensible preference, the existing recommendation stands and the concern is stated. The same practical evidence now reaches the ADI Design Advice for an arrangement in a lower suitability state than the recommended one (test 13/12: four subwoofers give materially more consistent low-frequency bass from seat to seat, but show a deeper upper-bass cancellation near 110 Hz at some seats), as observation only. No state, tier, preference, qualification result, threshold or RP22 grade changes; evidence extraction, raw curves, product independence and the Schroeder reference are unchanged. These are provisional Artcoustic diagnostics, not RP22 requirements.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/bda/stage1PracticalJudgement.js" },
-        { "type": "doc", "ref": "src/components/room/bass/bda/stage1PracticalAdvice.js" },
-        { "type": "doc", "ref": "experiments/stage1-practical/report.mjs" },
-        { "type": "doc", "ref": "experiments/stage1-practical/advice1312.mjs" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/bda/stage1PracticalJudgement.js"
+        },
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/bda/stage1PracticalAdvice.js"
+        },
+        {
+          "type": "doc",
+          "ref": "experiments/stage1-practical/report.mjs"
+        },
+        {
+          "type": "doc",
+          "ref": "experiments/stage1-practical/advice1312.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-013"],
-      "regression": ["test/stage1-practical-conflict.test.mjs", "test/stage1-practical-evidence-1312.test.mjs", "test/stage1-simpler-layout-preference.test.mjs", "test/stage1-primary-response-quality.test.mjs"],
+      "methodology": [
+        "M-013"
+      ],
+      "regression": [
+        "test/stage1-practical-conflict.test.mjs",
+        "test/stage1-practical-evidence-1312.test.mjs",
+        "test/stage1-simpler-layout-preference.test.mjs",
+        "test/stage1-primary-response-quality.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -305,12 +517,23 @@
       "category": "recommendation",
       "lesson": "ADI must optimise acoustic performance around the designer's listening priorities, not redefine those priorities to improve the assessment result. The Primary seating guidance ('Optimise your listening area') marked Primary seats whose mean predicted deviation from the RSP exceeded the provisional limit in at least half of the assessed arrangements as 'limiting' and suggested keeping only the rest as Primary. That separates a genuine acoustic improvement from a change to the assessment population: moving a seat to Secondary improves nothing at that seat, it only removes it from the criterion. The ranking also ignored geometry, so in the reported design (Row 1 seat 2 and the symmetrical Row 2 pair, seats 2 and 3) a difference of a fraction of a dB across the limit, or enumeration order, singled out one of two equivalent seats. The advice is removed: the designer's selected Primary seats are intentional requirements, ADI never recommends fewer of them, and nothing is displayed unless an acoustic improvement has been evaluated (the Stage 1 assessment evaluates no seating change, so nothing is displayed). Per-seat evidence is retained for engineering use (primarySeatDiagnostics) and now recognises geometrically mirrored seat pairs, so equivalent seats are never separated. The Primary seating helper, the manual priority controls, the Review Primary seating navigation, the no-Primary-seats prompt, Stage 1 methodology, raw acoustic evidence and RP22 assessment are unchanged.",
       "evidence": [
-        { "type": "doc", "ref": "src/components/room/bass/bda/primarySeatingGuidance.js" },
-        { "type": "doc", "ref": "test/primary-seating-guidance.test.mjs" }
+        {
+          "type": "doc",
+          "ref": "src/components/room/bass/bda/primarySeatingGuidance.js"
+        },
+        {
+          "type": "doc",
+          "ref": "test/primary-seating-guidance.test.mjs"
+        }
       ],
       "engineering_review_refs": [],
-      "methodology": ["M-014"],
-      "regression": ["test/primary-seating-guidance.test.mjs", "test/seat-priority-default-helper.test.mjs"],
+      "methodology": [
+        "M-014"
+      ],
+      "regression": [
+        "test/primary-seating-guidance.test.mjs",
+        "test/seat-priority-default-helper.test.mjs"
+      ],
       "outstanding": null
     },
     {
@@ -427,6 +650,94 @@
         "test/health18-recovery.test.mjs",
         "test/share02r6-renewal-recovery.test.mjs",
         "test/design-context-save-handler.test.mjs"
+      ],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L025",
+      "title": "Verified engineering must survive reopening",
+      "status": "principle",
+      "category": "lifecycle",
+      "lesson": "Reuse verified assessments only for the matching restored inputs and compatible methodology. Honour genuine below-minimum grades.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "docs/adi/HEALTH-19.md"
+        }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [
+        "M-018"
+      ],
+      "regression": [
+        "test/health19-recovery.test.mjs",
+        "test/completed-bass-authority-hydration.test.mjs"
+      ],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L026",
+      "title": "A pending calculation is not a completed calculation",
+      "status": "principle",
+      "category": "lifecycle",
+      "lesson": "Keep working identities separate from durable results. A fallback cannot confer authority or export permission on another target.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "docs/adi/HEALTH-19.md"
+        }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [
+        "M-019"
+      ],
+      "regression": [
+        "test/health19-recovery.test.mjs",
+        "test/completed-bass-authority-hydration.test.mjs"
+      ],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L027",
+      "title": "Every processing state must have a resolution",
+      "status": "principle",
+      "category": "lifecycle",
+      "lesson": "Show progress only for genuine activity. Provide a bounded exit or a permitted action without terminating legitimate work.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "docs/adi/HEALTH-19.md"
+        }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [
+        "M-020"
+      ],
+      "regression": [
+        "test/health19-recovery.test.mjs",
+        "test/completed-bass-authority-hydration.test.mjs"
+      ],
+      "outstanding": null
+    },
+    {
+      "id": "ADI-L028",
+      "title": "Recovery must not require a fictitious design change",
+      "status": "principle",
+      "category": "lifecycle",
+      "lesson": "Restore or assess the installed system without altering products, placement, tuning or access. Offer Update bass performance when automatic recovery stalls.",
+      "evidence": [
+        {
+          "type": "doc",
+          "ref": "docs/adi/HEALTH-19.md"
+        }
+      ],
+      "engineering_review_refs": [],
+      "methodology": [
+        "M-021"
+      ],
+      "regression": [
+        "test/health19-recovery.test.mjs",
+        "test/completed-bass-authority-hydration.test.mjs"
       ],
       "outstanding": null
     }

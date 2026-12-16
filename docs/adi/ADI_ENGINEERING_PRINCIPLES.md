@@ -39,6 +39,10 @@ These come from the permanent Sound Proof development instructions and are not r
 | EP-19 | **Achievable post-EQ prediction.** Preserve one physical correction across all seats and respect source headroom and protected cancellations. The accepted five-design comparison supports the existing prediction. See Commercial Register v11, EQ-01 and EQ-01A, 15 December 2026. Measured correlation and combined crossover checks belong to V2-03. | ADI-L022 |
 | EP-20 | **Saved design and engineering authority.** See the reopening rules below. | ADI-L023 |
 | EP-21 | Temporary infrastructure unavailability must not unnecessarily interrupt the designer's work. Sound Proof must preserve user context and recoverable changes wherever safe, while maintaining authoritative access, editing and engineering protections. | ADI-L024 |
+| EP-22 | **Verified engineering must survive reopening.** Reuse verified assessments only for the matching restored inputs and compatible methodology. Honour genuine below-minimum grades. |
+| EP-23 | **A pending calculation is not a completed calculation.** Keep working identities separate from durable results. A fallback cannot confer authority or export permission on another target. |
+| EP-24 | **Every processing state must have a resolution.** Show progress only for genuine activity. Provide a bounded exit or a permitted action without terminating legitimate work. |
+| EP-25 | **Recovery must not require a fictitious design change.** Restore or assess the installed system without altering products, placement, tuning or access. Offer Update bass performance when automatic recovery stalls. |
 
 ### EP-20 · Reopening and recovery
 
