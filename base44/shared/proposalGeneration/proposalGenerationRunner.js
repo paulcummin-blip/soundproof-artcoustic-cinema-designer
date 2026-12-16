@@ -138,6 +138,7 @@ export async function runProposalCopyGeneration({
   savedInterpretation = null,
   dealerNotes = null,
   clarificationAnswers = null,
+  designRationale = null,
 } = {}) {
   // 1. The flag. Nothing is read and nothing is sent while it is off.
   if (flag?.enabled !== true) {
@@ -231,6 +232,7 @@ export async function runProposalCopyGeneration({
         savedInterpretation,
         dealerNotes: null, // Private section notes must never reach a client writer.
         clarificationAnswers,
+        designRationale,
       }),
       // The designer's narrative steer: soft preferences about what this proposal
       // weighs and what it leaves out, read from the proposal record. They are

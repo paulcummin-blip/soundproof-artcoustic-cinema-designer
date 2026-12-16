@@ -612,6 +612,9 @@ export default async function(req) {
       // writer as design intent for the section each one belongs to. They are never
       // printed as standalone text and never treated as engineering evidence.
       clarificationAnswers: clarificationRecords,
+      // The Optional Design Notes the dealer approved in the wizard (already length and
+      // privacy checked above), handed to the writer directly as professional context.
+      designRationale: rationale,
     });
 
     if (!attempt.ok) {

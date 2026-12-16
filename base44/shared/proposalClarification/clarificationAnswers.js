@@ -144,7 +144,7 @@ export const CLARIFICATION_ANSWER_RULE =
  *
  * @returns {{supplied: boolean, answers: Array, passed_questions: Array<string>, rule: string}}
  */
-export function buildClarificationAnswers({ proposal = null, clarificationAnswers = null } = {}) {
+export function buildClarificationAnswers({ proposal = null, clarificationAnswers = null, designRationale = null } = {}) {
   const supplied = Array.isArray(clarificationAnswers) && clarificationAnswers.length > 0
     ? clarificationAnswers
     : (Array.isArray(proposal?.metadata?.clarification_answers)
@@ -152,7 +152,10 @@ export function buildClarificationAnswers({ proposal = null, clarificationAnswer
       : []);
   const records = Array.isArray(supplied) ? supplied : [];
   // Volunteered intent is separate from both private section notes and the three answers.
-  const note = asText(proposal?.metadata?.design_rationale);
+  // The notes the dealer has just approved in the wizard travel with the request, so the
+  // writer never depends on the stored record echoing them back. A caller that has no
+  // fresh note (a section regeneration) reads the stored note from the proposal.
+  const note = asText(designRationale) || asText(proposal?.metadata?.design_rationale);
   const rationale = note && note.length <= 1500 && !unsafeLine(note) ? note : null;
 
   const answers = records

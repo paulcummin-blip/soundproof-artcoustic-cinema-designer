@@ -569,6 +569,7 @@ export function buildWriterDesignContext({
   savedInterpretation = null,
   dealerNotes = null,
   clarificationAnswers = null,
+  designRationale = null,
 } = {}) {
   // The interpretation as the writer reads it, built ONCE here: the RP22 design
   // context is then selected from the same verified reading the writer is given,
@@ -590,7 +591,7 @@ export function buildWriterDesignContext({
     // for the decisions the frozen evidence records no reason for. Read from the
     // proposal the answers were stored with, or from the caller when the proposal
     // has just been created and its metadata has not been read back yet.
-    clarification_answers: buildClarificationAnswers({ proposal, clarificationAnswers }),
+    clarification_answers: buildClarificationAnswers({ proposal, clarificationAnswers, designRationale }),
     // THE RP22 PROFESSIONAL DESIGN CONTEXT: the established design principles that
     // apply to the versions this proposal covers, read from the frozen pack's own
     // facts. Context for explaining WHY a decision suits this room, never evidence,

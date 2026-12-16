@@ -48,7 +48,25 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
   'base44/shared/proposalWriter/writerPromptBuilder.js': '945794ed1b39be0f5028c96c2184ef00f0e1775f4b5e100cbeb49a359a6ec21c',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
-  'base44/shared/proposalWriter/writerDesignContext.js': '4400bd261e480492142d77ed23115d5d199664eb60f7995026d38696d89bb185',
+  'base44/shared/proposalWriter/writerDesignContext.js': 'd634d26b8ff55839df6014e71ee50c1f31bcd281b58ed079fe94bde439ba0ec0',
+  // The cinema sound editorial knowledge: the opening and overview direction and the
+  // final editorial pass, including how the dealer's Design Notes are read. Hashed so
+  // a draft can always be traced to the exact editorial instructions it was written under.
+  'base44/shared/proposalWriter/cinemaEditorial.js': '73c20aaf917d33a83ad22b288c7159220788abeab7edc89fe007de6dcfca1164',
+  // How the designer's clarification answers and optional Design Notes reach the writer,
+  // and the rule the writer reads them under.
+  'base44/shared/proposalClarification/clarificationAnswers.js': 'a452b0fbd865763069ce3f3056a0132c56af0b518af02a3bcc82b78e5bdf0571',
+  // The approved client brief: how it is checked and worded for the writer.
+  'base44/shared/clientBrief.js': 'cb407c89e9d3808834d1060eb8d42e59dfdcc4b11e0d294b55a48c9956ea4d29',
+  // The shared writing authority and the instruction blocks the prompt composes from it:
+  // client narrative priority, pillar grouping, client benefit intent, absent-feature
+  // framing and the evidence classification of what each part of the pack supports.
+  'base44/shared/soundProofWritingAuthority.js': '8794d51cae2e781cbd3167db63ee50ba697c7ac13c5b8ee747ba57a38c104676',
+  'base44/shared/clientNarrativePriority.js': '60f7082edc68e43be1a4bc31715fc977c79316505c60a8c29b8b3d87064ad394',
+  'base44/shared/narrativePillarGrouping.js': '03b29673b9e733892eed1b25c37443f3cd7f8409505065a0535313904591f198',
+  'base44/shared/rp22ClientBenefitIntent.js': 'bcbacea357935c9bc68da5162c4cade3a93127f4d346487085be11db9b238f90',
+  'base44/shared/proposalWriter/absentFeatureFraming.js': '650fc44e371032c4ab0f116c8cb30dc27ae8fbf43a7ebdf768fa035891e30815',
+  'base44/shared/proposalWriter/writerEvidenceClasses.js': '77010b9220b9771c5c5324a848ce02f47b32d5a1ee128ded29925f8e732259bc',
   'base44/shared/proposalEdit/completeDocumentValidation.js': '5eaeab43e6af2b8792bd400b022e710c1624256b301465e31849850ee863d159',
   'base44/shared/proposalWriter/validatorProvenance.js': '9ed8e45b5803a199edf6d75ddb1c0e225b27ac6a63d1986c4607cdd93be21dd5',
   'base44/shared/proposalEvidence/proposalEvidenceWording.js': 'f9b5c6ceb3063240ab6ba3374c38b96f9abf95dcdb87892510f3815192ef5594',
