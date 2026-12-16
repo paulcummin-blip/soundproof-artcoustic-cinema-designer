@@ -239,6 +239,10 @@
       "format": "date-time",
       "description": "When this attempt was recorded."
     },
+    "generation_author": {
+      "type": "string",
+      "description": "Original author covered by record_fingerprint when a shared write is stored by the service account."
+    },
     "created_by": {
       "type": "string",
       "description": "Name or email of the user who made the attempt."

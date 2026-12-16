@@ -38,3 +38,17 @@ export function generationEntityPayload({ record = null, accountId = null } = {}
 }
 
 export default generationEntityPayload;
+
+// On service writes Base44 owns created_by. Preserve the immutable writer's
+// actual attribution separately and verify both fields, never omit the author
+// from the controlled digest. The header is the server read-back, not request data.
+export function sharedGenerationRow(record,header) {
+  if (!record?.created_by || !header?.created_by) return record;
+  return {...record,generation_author:record.created_by,created_by:header.created_by};
+}
+
+export function readSharedGeneration(row) {
+  if (!row?.generation_author) return row;
+  const {generation_author,...data}=row;
+  return {...data,created_by:generation_author};
+}

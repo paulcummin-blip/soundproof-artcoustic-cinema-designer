@@ -1,3 +1,4 @@
+import { sharedGenerationRow } from './proposalGeneration/proposalGenerationEntity.js';
 import { storedProposalHeader, findInterruptedHeader } from './proposalHeaderReceipt.js';
 import { documentError, requireDocumentContext, resolveDocumentAccess, writeSharedDocument } from './controlledDocumentWrite.js';
 import { selectCanonicalReportSnapshot } from './reportSnapshotCanonical.js';
@@ -57,7 +58,7 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
       const fresh = group || await resolveDocumentAccess(base44, user, body, true, {distinguishReadFailure:true});
       if (!fresh.viaShared || fresh.project.account_id!==identity.account_id ||
           fresh.version.id!==identity.version_id || fresh.project.id!==identity.project_id ||
-          fresh.shared.grant.id!==scope.shared.grant.id) throw documentError(409,'The shared design changed.');
+          fresh.shared.grant.id!==scope.shared.grant.id || fresh.shared.grant.generation!==scope.shared.grant.generation) throw documentError(409,'The shared design changed.');
       await requireReportPublication(fresh, fingerprint);
       // The controlled writer reads context, version and live grant again after admission.
       if (!group) await requireDocumentContext(fresh, contextRevision);
@@ -120,6 +121,12 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
             onVerified:value=>{ recovery=value; }});
           if (recovery?.stalled) {
             // Never take over an operation which progressed while it was being checked.
+            const check=await resolveDocumentAccess(base44,user,body,true,{distinguishReadFailure:true});
+            if (!check.viaShared || check.shared.grant.id!==scope.shared.grant.id ||
+                check.shared.grant.generation!==scope.shared.grant.generation ||
+                check.version.updated_date!==scope.version.updated_date ||
+                check.project.updated_date!==scope.project.updated_date)
+              throw documentError(409,'Check access to the saved design before retrying.');
             const op=recovery.op;
             if (!op.id || !op.updated_date) throw documentError(409,'Check proposal progress before retrying.');
             const claim=await scope.entities.MonitoredOperation.updateMany({...identity,id:op.id,
@@ -150,7 +157,11 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
         },
         update: (id, patch) => update('ProposalSection', id, patch),
       },
-      ProposalGeneration: { create: row => save('ProposalGeneration', row) },
+      ProposalGeneration: { create: row => {
+        if (!admittedProposal || (row.proposal_id || row.draft_proposal_id)!==admittedProposal.id)
+          throw documentError(409,'Check the source proposal before saving its generation.');
+        return save('ProposalGeneration', sharedGenerationRow(row,admittedProposal));
+      } },
     },
   };
 }

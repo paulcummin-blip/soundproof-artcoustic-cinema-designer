@@ -122,7 +122,8 @@ export async function findInterruptedHeader(scope, record, { requireMatch = fals
 // also prevent the monitor recording a failure. Apply the watchdog's confirmed
 // threshold, never its suspicion threshold. Time alone is not a write receipt.
 export async function verifyEmptyGeneration({entities,project,version},row,template,actor) {
-  if (!actor || !row?.id || !row.creation_request_id || !row.document_operation_id ||
+  if (!actor || row?.review_receipts || row?.photo_layout || row?.previous_status ||
+      row?.proposal_date || row?.dealer_notes || !row?.id || !row.creation_request_id || !row.document_operation_id ||
       !row.updated_date || row.status!=='generating' || row.parent_proposal_id ||
       row.project_id!==project.id || row.version_id!==version.id || row.account_id!==project.account_id ||
       project.active_version_id!==version.id || version.project_id!==project.id ||

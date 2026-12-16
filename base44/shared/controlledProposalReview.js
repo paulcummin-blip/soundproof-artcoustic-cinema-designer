@@ -1,3 +1,4 @@
+import {readSharedGeneration} from './proposalGeneration/proposalGenerationEntity.js';
 import {documentError,resolveDocumentAccess,writeSharedDocument} from './controlledDocumentWrite.js';
 import {requireReportPublication} from './saveSharedReportSnapshot.js';
 import {alreadyIssued} from './proposalApproval/documentDecision.js';
@@ -46,6 +47,10 @@ export async function controlledReview(api,user,access,body) {
     const records=rows(page);
     if(!Array.isArray(records)||records.some(row=>row.proposal_id!==id || Object.keys(key).some(k=>row[k]!==key[k])))throw blocked();
     if(entity==='ProposalSection') for(const row of records)sections.set(row.id,row);
+    if(entity==='ProposalGeneration') {
+      const result=records.map(readSharedGeneration);
+      return Array.isArray(page)?result:{...page,items:result};
+    }
     return page;
   }});
   let checked=false;
