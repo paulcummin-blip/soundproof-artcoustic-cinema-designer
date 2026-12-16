@@ -176,6 +176,7 @@ export default async function(req) {
       project_id: requestProjectId,
       version_id: requestVersionId,
       initial_stage: 'preparing_evidence',
+      initiated_by: user.id,
     });
 
     // ── Resolve version IDs ──
@@ -491,6 +492,17 @@ export default async function(req) {
       now: new Date().toISOString(),
     });
 
+    // The exact section layout is known before admission. Shared proposals
+    // write finished sections once, never two rounds of placeholder saves.
+    const sectionDefs = resolveSections(resolvedType);
+    const sectionTemplate = sectionDefs.map((s, i) => ({
+      account_id: effectiveAccountId, section_type:s.type, section_key:s.key,
+      title:resolveSectionTitle(s.type,s.title,resolvedType), body:'',
+      ...(resolvedType === 'comparison' && s.type === HIGHLIGHTS_SECTION_TYPE
+        ? { metadata: comparisonSectionMetadata(comparisonTable) } : {}),
+      dealer_notes:'', order_index:i, is_enabled:true, locked:false,
+    }));
+    sharedAccess?.expectSections(sectionTemplate);
     // ── Create Proposal record ──
     proposal = await entities.Proposal.create({
       project_id,
@@ -556,26 +568,8 @@ export default async function(req) {
       await verifyComparisonPersisted(base44, proposal.id, comparisonTable, versionEvidence);
     }
 
-    // ── Create 10 ProposalSection records ──
-    const sectionDefs = resolveSections(resolvedType);
-    sectionRecords = await entities.ProposalSection.bulkCreate(
-      sectionDefs.map((s, i) => ({
-        proposal_id: proposal.id,
-        account_id: effectiveAccountId,
-        section_type: s.type,
-        section_key: s.key,
-        // A comparison names its own sections: it presents system options and
-        // compares them, so it is never titled as a single system design.
-        title: resolveSectionTitle(s.type, s.title, resolvedType),
-        body: '',
-        ...(resolvedType === 'comparison' && s.type === HIGHLIGHTS_SECTION_TYPE
-          ? { metadata: comparisonSectionMetadata(comparisonTable) } : {}),
-        dealer_notes: '',
-        order_index: i,
-        is_enabled: true,
-        locked: false,
-      }))
-    );
+    const initialSections = sectionTemplate.map(row => ({...row, proposal_id:proposal.id}));
+    sectionRecords = sharedAccess ? initialSections : await entities.ProposalSection.bulkCreate(initialSections);
 
     // ── ONE ATTEMPT BY THE APPROVED WRITER ──
     // The writer is given the frozen evidence pack built from the canonical
@@ -745,25 +739,24 @@ export default async function(req) {
 
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'saving' });
 
-    await Promise.all(sectionRecords.map((section) => {
+    const contentPatch = section => {
       const html = bodyByType.get(section.section_type);
-      // A section with no validated copy is not part of the document. Presented
-      // Options exists only where the project states alternatives, so a project
-      // of ordinary room images never gains an empty options page.
-      if (!html) {
-        if (section.section_type === PRESENTED_OPTIONS_SECTION_TYPE) {
-          return entities.ProposalSection.update(section.id, { is_enabled: false });
-        }
-        return null;
-      }
-      return entities.ProposalSection.update(section.id, {
-        body: html,
+      if (!html) return section.section_type === PRESENTED_OPTIONS_SECTION_TYPE ? {is_enabled:false} : null;
+      return {
+        body:html,
         ...(summaryHighlightRows && section.section_type === HIGHLIGHTS_SECTION_TYPE
-          ? { metadata: { highlight_rows: summaryHighlightRows } }
-          : {}),
-        last_gpt_generated_at: generatedAt,
-      });
-    }));
+          ? {metadata:{highlight_rows:summaryHighlightRows}} : {}),
+        last_gpt_generated_at:generatedAt,
+      };
+    };
+    if (sharedAccess) {
+      sectionRecords = await sharedAccess.saveSections(initialSections, contentPatch);
+    } else {
+      await Promise.all(sectionRecords.map(section => {
+        const patch = contentPatch(section);
+        return patch ? entities.ProposalSection.update(section.id,patch) : null;
+      }));
+    }
 
     if (resolvedType === 'comparison') {
       const highlights = sectionRecords.find(s => s.section_type === HIGHLIGHTS_SECTION_TYPE);

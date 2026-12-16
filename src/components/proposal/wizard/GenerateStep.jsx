@@ -59,7 +59,7 @@ export default function GenerateStep({
     return () => clearTimeout(timer);
   }, [error, phase]);
 
-  if (error) {
+  if (error || phase === GENERATION_PHASE.FAILED) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <h3
@@ -68,7 +68,7 @@ export default function GenerateStep({
         >
           {GENERATION_PHASE.FAILED}
         </h3>
-        <p role="alert" className="text-sm text-[#8A3A3A] mt-3 mb-2 max-w-md">{error}</p>
+        <p role="alert" className="text-sm text-[#8A3A3A] mt-3 mb-2 max-w-md">{error || "ADI could not finish this proposal."}</p>
         <p className="text-sm text-[#8A8477] mb-4 max-w-md">{PHASE_DETAIL[GENERATION_PHASE.FAILED]}</p>
 
         {incidentRecorded && incidentReference && (
