@@ -248,7 +248,7 @@ export const WRITER_CONTRACT_VERSION = 2;
 // natural, customer-specific conclusion. Section identities, every word limit,
 // the claim grounding rule, every factual safeguard and every validation rule
 // are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-38';
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-39';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;

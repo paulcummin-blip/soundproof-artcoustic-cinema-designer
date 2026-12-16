@@ -150,7 +150,10 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // Generation 38 is the PROPOSAL-05D.1 cinema terminology refinement: the screen is
 // the screen, picture and image describe only what is displayed, and seats are
 // preferred to listening positions. Wording only.
-const CURRENT = 'proposal-writer-prompt-38';
+// Generation 39 is the PROPOSAL-05D.2 Technical Report-led refinement: the
+// narrative rests on the engineering purpose of the design and describes the
+// listening area as a whole where the evidence supports it. Wording only.
+const CURRENT = 'proposal-writer-prompt-39';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

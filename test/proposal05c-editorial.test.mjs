@@ -18,7 +18,7 @@ import {
 } from '../base44/shared/proposalWriter/writerContractSchema.js';
 import {
   NATURAL_WRITING_STANDARD_VERSION, NATURAL_REPETITION_RULE, NATURAL_SECTION_RESPONSIBILITY_RULE,
-  NATURAL_CINEMA_TERMINOLOGY_RULE,
+  NATURAL_CINEMA_TERMINOLOGY_RULE, NATURAL_REPORT_LED_RULE,
 } from '../base44/shared/proposalWriter/writerNaturalWritingStandard.js';
 
 const BRIEF = 'The family wants a relaxed room for weekend films with the children, with clear dialogue for everyone on the sofa.';
@@ -48,8 +48,8 @@ const sectionRequirement = (key) => {
 };
 
 test('the writer is on the PROPOSAL-05C generation, with the contract unchanged', () => {
-  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-38');
-  assert.equal(NATURAL_WRITING_STANDARD_VERSION, 7);
+  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-39');
+  assert.equal(NATURAL_WRITING_STANDARD_VERSION, 8);
   assert.equal(WRITER_CONTRACT_VERSION, 2);
   const { input } = run({});
   assert.equal(input.prompt_version, WRITER_PROMPT_VERSION);
@@ -124,6 +124,19 @@ test('the engineering validation of a draft is unchanged by the instruction refi
   const bare = validateWriterOutput({ input, output: fixture.output });
   const noted = validateWriterOutput({ input: withNotes.input, output: fixture.output });
   assert.deepEqual(bare.violations, noted.violations);
+});
+
+test('PROPOSAL-05D.2: the narrative is Technical Report-led and describes the listening area as a whole', () => {
+  const { prompt } = run({});
+  assert.equal(NATURAL_REPORT_LED_RULE.includes('\u2014'), false);
+  assert.ok(prompt.includes(NATURAL_REPORT_LED_RULE));
+  assert.match(NATURAL_REPORT_LED_RULE, /must not replace the professional engineering understanding/);
+  assert.match(NATURAL_REPORT_LED_RULE, /clear dialogue, consistent tonal balance, spatial resolution and dynamic capability throughout the listening area/);
+  assert.match(NATURAL_REPORT_LED_RULE, /Describe the listening area as a whole/);
+  assert.match(NATURAL_REPORT_LED_RULE, /Do not repeatedly separate the front row from the rear, or Primary from Secondary seats/);
+  assert.match(NATURAL_REPORT_LED_RULE, /Never claim uniform performance across all seats unless the evidence supports it/);
+  assert.match(NATURAL_REPORT_LED_RULE, /belong in the Technical Report/);
+  assert.doesNotMatch(prompt, /use its verified share of the seats to show why it deserves attention/);
 });
 
 test('PROPOSAL-05D.1: the screen is the screen, picture and image describe what is displayed, seats are preferred', () => {

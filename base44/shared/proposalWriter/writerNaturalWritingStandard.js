@@ -63,8 +63,14 @@
  * v7 is the cinema terminology refinement (PROPOSAL-05D.1): the physical screen is
  * called the screen, picture and image describe only what is displayed, and
  * ordinary prose says seats rather than listening positions. Wording only.
+ *
+ * v8 is the Technical Report-led refinement (PROPOSAL-05D.2): the narrative rests on
+ * the engineering purpose of the design and describes the listening area as a whole
+ * where the evidence supports it, instead of separating rows or seat priority
+ * groups, and the Client Brief personalises it without replacing that understanding.
+ * Wording only.
  */
-export const NATURAL_WRITING_STANDARD_VERSION = 7;
+export const NATURAL_WRITING_STANDARD_VERSION = 8;
 
 /** The character the punctuation rule refuses: never written in client copy. */
 export const EM_DASH_CHARACTER = '\u2014';
@@ -204,6 +210,14 @@ export const NATURAL_FILM_EMPHASIS_RULE = 'FILMS FIRST: the default emphasis of 
  * knowledge only: it states no fact or figure, creates no claim and is never a
  * checklist of paragraphs. Every factual safeguard stays where it was.
  */
+/**
+ * v8: TECHNICAL REPORT-LED NARRATIVE AND WHOLE-CINEMA PERFORMANCE (PROPOSAL-05D.2).
+ * Editorial direction only: it states no fact or figure and creates no claim. The
+ * Primary and Secondary distinctions, the RP22 assessments and the technical detail
+ * stay in the Technical Report; this rule only governs how the client prose reads.
+ */
+export const NATURAL_REPORT_LED_RULE = 'TECHNICAL REPORT-LED NARRATIVE AND WHOLE-CINEMA PERFORMANCE: the Client Brief personalises the proposal, but it must not replace the professional engineering understanding that underpins it. Treat clear dialogue, consistent tonal balance, spatial resolution and dynamic capability throughout the listening area as fundamental cinema design objectives, whatever wording the brief uses. Use the verified Technical Report evidence to identify which of these objectives this design supports particularly well, and explain that strength. Describe the listening area as a whole wherever the evidence supports doing so. Do not repeatedly separate the front row from the rear, or Primary from Secondary seats, in client-facing prose: discuss an individual seating group only where there is a meaningful design consideration or a material performance difference. Never claim uniform performance across all seats unless the evidence supports it. The Primary and Secondary distinctions, the RP22 assessments and the technical detail belong in the Technical Report, not in the narrative. For example, the intended register is: Clear, intelligible dialogue throughout the cinema is central to the design. The matching front loudspeakers are positioned behind the acoustically transparent screen, allowing dialogue and on-screen effects to originate from the appropriate positions within the image. Use such wording only where the verified evidence states the same facts.';
+
 export const NATURAL_CINEMA_TERMINOLOGY_RULE = 'CINEMA TERMINOLOGY: use correct cinema terminology throughout the proposal. Refer to the physical screen as the screen, never as the picture or the image. Use picture or image only for what is displayed, such as picture quality, image brightness or the cinematic scale of the projected image. For example: the seats nearest the screen; the loudspeakers behind the acoustically transparent screen; the 130-inch screen provides an immersive cinematic experience. In ordinary client-facing prose, say seats rather than listening positions.';
 
 export const NATURAL_CINEMA_SOUND_KNOWLEDGE_RULE = 'CINEMA SOUND EDITORIAL KNOWLEDGE: understand cinema sound as three pillars, supported by dialogue, bass and picture scale. Spatial resolution is the convincing positioning, movement and separation of sounds throughout three-dimensional space, so that picture and soundtrack feel like one place. Dynamic range is the contrast between quiet and demanding moments in a soundtrack, supported by suitable system capability: output capability serves the demanding end, and it is never evidence that quiet detail is resolved finely. Timbre matching is a voice or an effect keeping the same recognisable tonal character as it moves between loudspeakers, alongside appropriate tonal consistency across the listening positions: consistency from seat to seat is one part of it and is never complete timbre matching on its own. Clear, intelligible dialogue holds the story together, and well-designed bass gives a film its weight and physical impact, but neither is proof of any pillar. A large, well-placed picture adds cinematic scale and draws the audience in. Understand how these work together, and how the verified Technical Report, the approved Client Brief, the Optional Design Notes and the actual design (the speaker groups, their positions, the screen and seating, the products and the bass system) contribute to each. Use that understanding to explain why this particular system is technically well considered, why that matters, and why owning this cinema will be enjoyable. Draw on it selectively: take only the qualities this design genuinely supports and the customer cares about, give each its own reason and scope, and never turn them into a checklist, a fixed set of paragraphs or a pattern repeated from one proposal to the next. Describe picture scale and immersion in a sentence or two of ordinary language, without viewing-angle figures. Write with the knowledgeable, unforced tone of a specialist installer talking to a customer about their own room: plain verbs, specific moments the customer can imagine, no stock enthusiasm, no luxury adjectives and none of the recognisable patterns of machine-written copy such as triplets, balanced contrasts, rhetorical questions or sweeping openers. The evidence boundaries govern what you claim and are never part of what you write: explain what a design choice does, leave out any benefit the Technical Report does not support, and never promise an outcome it does not.';
