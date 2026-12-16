@@ -176,3 +176,17 @@ test("stale result retained from target bank after completed-map eviction", () =
   assert.equal(resolved.currentFingerprint, "cal:new-design");
   assert.equal(resolved.status, "stale");
 });
+
+test("HEALTH-19 stale L1 pointer cannot confer authority on an L2 fallback",()=>{
+ const contract=buildAuthoritativeSnapshot();
+ const existing={version:COMPLETED_BASS_CACHE_VERSION,instanceAuthorityVersion:INSTANCE_AUTHORITY_VERSION,
+   metricSchemaVersion:RP22_BASS_METRIC_SCHEMA_VERSION,completedByFingerprint:{[FINGERPRINT]:contract}};
+ for(const status of ['stale','updating','complete']){
+   const row=resolvePersistedBassAuthority('internal',{...existing,status,currentFingerprint:'absent'});
+   assert.equal(row.contract?.job.resultFingerprint,FINGERPRINT);
+   assert.equal(row.authoritative,false);
+   assert.equal(row.exportable,false);
+ }
+ const back=resolvePersistedBassAuthority('internal',{...existing,status:'stale',currentFingerprint:FINGERPRINT});
+ assert.equal(back.authoritative,true);
+});
