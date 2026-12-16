@@ -782,7 +782,11 @@ export default async function(req) {
     // claim rollback merely because the caller did not receive a row.
     const unconfirmed = !proposal?.id && sharedAccess?.headerUnverified?.() === true;
     if (unconfirmed) incidentContext = { ...incidentContext, errorCode: 'PROPOSAL_HEADER_UNVERIFIED' };
-    const cleanupSucceeded = unconfirmed ? false : proposal?.id
+    // An unavailable evidence read produced no writer output. Keep the empty
+    // header discoverable for a verified retry instead of orphaning a draft.
+    const retryEmpty = Boolean(sharedAccess && proposal?.id && !unconfirmed &&
+      incidentContext?.errorCode==='evidence_unavailable');
+    const cleanupSucceeded = unconfirmed || retryEmpty ? false : proposal?.id
       ? sharedAccess
         ? await sharedAccess.entities.Proposal.update(proposal.id, { status: 'draft' }).then(() => false, () => false)
         : await rollbackCreatedProposal(base44, proposal.id, sectionRecords)
@@ -843,8 +847,7 @@ export default async function(req) {
       incident_reference: incidentResult?.reference || null,
       incident_recorded: incidentResult?.recorded === true,
       recovery_available: recoveryAvailable,
-      retry_empty_proposal: Boolean(sharedAccess && proposal?.id && !unconfirmed &&
-        incidentContext?.errorCode==='evidence_unavailable'),
+      retry_empty_proposal: retryEmpty,
     }, { status: error?.status || 500 });
   }
 }

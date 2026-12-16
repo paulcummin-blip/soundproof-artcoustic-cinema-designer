@@ -134,8 +134,10 @@ export async function verifyEmptyGeneration({entities,project,version},row,templ
     operation_type:'proposal_generation'},'-created_date',2);
   if (!Array.isArray(ops) || ops.length!==1) return null;
   const op=ops[0];
-  if (op.proposal_id || op.current_stage!=='preparing_evidence' ||
-      (op.initiated_by && op.initiated_by!==actor) || op.data_committed===true) return null;
+  const refused=op.state==='failed' && op.error_code==='evidence_unavailable' &&
+    op.current_stage==='writing_proposal' && op.initiated_by===actor;
+  if (op.proposal_id || (!refused && op.current_stage!=='preparing_evidence') ||
+      (op.initiated_by && op.initiated_by!==actor) || (op.data_committed===true && !refused)) return null;
   const age=Date.now()-Date.parse(op.last_progress_at || op.started_at);
   const stalled=['running','suspected_stalled'].includes(op.state) &&
     age>=STALL_THRESHOLDS.proposal_generation.confirmed_ms;
@@ -145,6 +147,8 @@ export async function verifyEmptyGeneration({entities,project,version},row,templ
     const found=await entities[name].filter(query,'-created_date',1);
     if (!Array.isArray(found) || found.length) return null;
   }
+  const drafts=await entities.ProposalGeneration.filter({...scope,draft_proposal_id:row.id},'-created_date',1);
+  if (!Array.isArray(drafts) || drafts.length) return null;
   const rows=await entities.ProposalSection.filter(query,'order_index',template.length+1);
   if (!Array.isArray(rows) || (rows.length && rows.length!==template.length)) return null;
   const prior=[];
