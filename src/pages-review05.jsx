@@ -1,3 +1,4 @@
+import {requestPassage,checkPassage} from '../base44/shared/proposalEdit/passageReview.js'
 import DesignNotes from './components/proposal/wizard/DesignNotes'
 import {readWizardDraft,writeWizardDraft,clearWizardDraft} from './components/proposal/wizard/proposalWizardDraft'
 import {unsafeLine,makeBrief,writingBrief} from '../base44/shared/clientBrief.js'
@@ -22,6 +23,15 @@ export default function Review05(){
  const change=text=>{setNote(text);const prev=readWizardDraft();if(prev&&!readWizardDraft(scope))return
  if(!text){clearWizardDraft();return}
  if(!unsafeLine(text)&&text.length<=1500)writeWizardDraft({...scope,selectedVersionIds:[testVersion],step:3,designRationale:text})}
+ const [result,setResult]=useState(null)
+ async function rewrite(){
+ try{const s=mem.get(cases[1][0]).gpt_input
+ const old=out.find(x=>x.key==='C').copy[0].split('\n')[0]
+ const request=requestPassage('personal',old,s.editorial_brief.client_brief,s.evidence_pack.options.map(x=>x.facts),notes[2])
+ const start=Date.now()
+ const r=await base44.integrations.Core.InvokeLLM(request)
+ setResult({old,text:r.text,ms:Date.now()-start,issue:checkPassage(old,r.text)})
+ }catch(e){setResult({error:e.message})}}
  async function extract(){const start=Date.now();try{const r=await base44.functions.invoke('manageClientBrief',{action:'interpret',fictional:true,source:enquiry})
  if(!r.data?.additions)throw Error('No interpretation')
  const approved=writingBrief(makeBrief(r.data.additions),{})
@@ -49,7 +59,8 @@ export default function Review05(){
  setOut(old=>[...old,receipt])
  }setState('Done')}catch(e){setState('Stopped '+String(e.message).slice(0,145))}}
  return <details style={{background:'white',padding:10}}><summary>Private editorial replay</summary><div>Replay status {state}</div>
- {['ABND','N','ABCD','A','B','C','D','KR','K','R'].map(x=><button type="button" style={{padding:8}} key={x} disabled={/Reading|Writing/.test(state)} onClick={()=>run(x)}>Run {x}</button>)}
+ {['ABCD','B','N','KR','K','R'].map(x=><button type="button" style={{padding:8}} key={x} disabled={/Reading|Writing/.test(state)} onClick={()=>run(x)}>Run {x}</button>)}
+ {out.some(x=>x.key==='C')&&<button onClick={rewrite}>Test paragraph</button>}{result&&<p>Rewrite05 {JSON.stringify(result)} EndRewrite</p>}
  <div style={{maxWidth:680,padding:16}}><button onClick={extract}>Interpret fictional enquiry</button>
  {mail&&<p>Mail05 {JSON.stringify(mail)} EndMail</p>}
  <DesignNotes rationale={noteText} noteProblem={unsafeLine(noteText)} onChange={change}/>

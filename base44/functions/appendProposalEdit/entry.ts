@@ -94,7 +94,7 @@ export default async function(req) {
         let replacement=single.text;
         if(body.suggest){
           if(checkPassage(before,before,notes))return Response.json({error:'Review this passage manually before requesting ADI.'},{status:422});
-          const result=await base44.integrations.Core.InvokeLLM(requestPassage(body.suggest,before,generation.gpt_input?.editorial_brief?.client_brief||'',generation.gpt_input?.evidence_pack?.options.map(o=>o.facts)||[]));
+          const result=await base44.integrations.Core.InvokeLLM(requestPassage(body.suggest,before,generation.gpt_input?.editorial_brief?.client_brief||'',generation.gpt_input?.evidence_pack?.options.map(o=>o.facts)||[],generation.gpt_input?.clarification_answers?.design_rationale));
           replacement=result?.text?.trim();
         }
         const issue=checkPassage(before,replacement,notes);
