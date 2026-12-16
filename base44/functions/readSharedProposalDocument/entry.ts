@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { waitUntil } from 'base44:runtime';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
+import { draftSummaries } from '../../shared/sharedProposalDrafts.js';
 import { sharedProposalReadScope } from '../../shared/sharedProposalDocuments.js';
 import { reportDocumentRetrievalFailure } from '../../shared/systemHealth/documentRetrievalIncident.js';
 
@@ -32,6 +33,17 @@ export default async function (request) {
     const resolved = await sharedProposalReadScope(base44, user, body);
     scope = resolved.scope;
     const { entities } = resolved;
+    if (body.action==='list_drafts' && scope.viaShared && !body.proposal_id) {
+      const page=await entities.Proposal.filter({status:{$in:['generated','edited','reviewed','approved']}},
+        {sort:'-updated_date',limit:100});
+      const drafts=draftSummaries(Array.isArray(page)?page:page?.items,scope);
+      const fresh=(await sharedProposalReadScope(base44,user,body)).scope;
+      if (!fresh.viaShared || fresh.shared.grant.id!==scope.shared.grant.id ||
+          fresh.shared.grant.generation!==scope.shared.grant.generation ||
+          fresh.project.account_id!==scope.project.account_id || fresh.version.id!==scope.version.id)
+        return Response.json({error:'Draft access changed.'},{status:403});
+      return Response.json({drafts});
+    }
     if (!scope.viaShared || !body.proposal_id) return Response.json({ error: 'Proposal not found.' }, { status: 404 });
     const proposals = rows(await entities.Proposal.filter({ id: body.proposal_id }, { limit: 2 }));
     if (proposals.length !== 1) {

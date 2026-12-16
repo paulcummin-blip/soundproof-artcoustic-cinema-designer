@@ -1054,6 +1054,11 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         {(step === STEPS.length - 1 || step===3) && generateBlockReason && !briefDirty && (
           <span role="alert" className="self-center text-xs text-[#7A2E10] max-w-md">
             {generateBlockReason}
+            {step===3 && readinessReadError && !briefProblem && (
+              <button type="button" className="ml-2 underline" onClick={retryDocumentReadiness}>
+                Retry document check
+              </button>
+            )}
           </span>
         )}
         {onCancel && (
