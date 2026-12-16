@@ -59,6 +59,7 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
     const pid = projectId ? String(projectId) : null;
     if (!pid || designerIdentity === null) return undefined;
 
+    const opening = new AbortController();
     let cancelled = false;
     let session = null;
     let renewTimer = null;
@@ -101,7 +102,7 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
         const designer = designerIdentity !== undefined;
         const shared = designer
           ? isSharedProject(pid) || (isPilotRecipient(designerUser) && isPilotProject(pid)) ||
-            await confirmOwnerGrant(pid, { requireAnswer: true, ownerAccountId: designerUser.account_id, ownerUser: designerUser,
+            await confirmOwnerGrant(pid, { requireAnswer: true, signal: opening.signal, ownerAccountId: designerUser.account_id, ownerUser: designerUser,
               registeredOwner: pilotProjectIdsForOwner(designerUser).includes(pid) })
           : isSharedEditingProject(pid) || await confirmOwnerGrant(pid);
         if (cancelled) return;
@@ -115,6 +116,7 @@ export function useEditingControl(projectId, { reloadLatest, designerUser, befor
 
     return () => {
       cancelled = true;
+      opening.abort();
       stopRenewal();
       unsubscribe();
       queueTransition(async () => {
