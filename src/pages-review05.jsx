@@ -1,3 +1,10 @@
+import DesignNotes from './components/proposal/wizard/DesignNotes'
+import {readWizardDraft,writeWizardDraft,clearWizardDraft} from './components/proposal/wizard/proposalWizardDraft'
+import {unsafeLine,makeBrief,writingBrief} from '../base44/shared/clientBrief.js'
+const testProject='6b22d6987dc4534c2da598c4',testVersion='6b22d6996609856e70b1c5f4'
+const scope={projectId:testProject,versionId:testVersion}
+const readNote=()=>readWizardDraft(scope)?.designRationale||''
+const enquiry="Hi, quick one after a site visit. They want a proper family cinema for films on Fridays, but most nights it's a drama on TV after the kids have gone up. They keep rewinding to catch the words and don't want the whole house to hear it. Four of them usually take the back row. Seven seats in total. They have an old projector. Can we keep it? The door opens inwards at the back and they want to keep the left passage clear. I wondered about 5.1.2 and a single sub, just my first thought. I haven't measured the ceiling yet. Would a bigger picture work?\nPrivate dealer note: check margin before quoting."
 import React,{useState} from 'react'
 import {base44} from '@/api/base44Client'
 import {buildWriterInput} from '../base44/shared/proposalWriter/writerInputBuilder.js'
@@ -11,6 +18,15 @@ const notes=["","","Important they can follow dialogue at normal listening level
 const mem=new Map()
 export default function Review05(){
  const [state,setState]=useState('Ready'),[out,setOut]=useState([])
+ const [noteText,setNote]=useState(readNote),[mail,setMail]=useState(null)
+ const change=text=>{setNote(text);const prev=readWizardDraft();if(prev&&!readWizardDraft(scope))return
+ if(!text){clearWizardDraft();return}
+ if(!unsafeLine(text)&&text.length<=1500)writeWizardDraft({...scope,selectedVersionIds:[testVersion],step:3,designRationale:text})}
+ async function extract(){const start=Date.now();try{const r=await base44.functions.invoke('manageClientBrief',{action:'interpret',fictional:true,source:enquiry})
+ if(!r.data?.additions)throw Error('No interpretation')
+ const approved=writingBrief(makeBrief(r.data.additions),{})
+ setMail({ms:Date.now()-start,approved,review:r.data.review,writer:buildEditorialBrief({proposal:{client_brief:approved}}).client_brief})
+ }catch(e){setMail({failed:String(e.message).slice(0,100)})}}
  async function run(keys){
  try{for(const key of keys){
  const n=key==='K'?2:key==='R'?0:1
@@ -19,8 +35,8 @@ export default function Review05(){
  if(!mem.has(id))mem.set(id,await base44.entities.ProposalGeneration.get(id))
  const g=mem.get(id),s=g.gpt_input,pack=s.evidence_pack
  if(g.status!=='valid_generated'||pack.options[0].facts.fingerprints.engineering!==fp)throw Error('Invalid fixture')
- const note=notes['ABCD'.indexOf(key)]||''
- const proposal={client_brief:key==='A'?'':s.editorial_brief.client_brief,metadata:{design_rationale:note}}
+ const note=key==='N'?readNote():notes['ABCD'.indexOf(key)]||''
+ if(unsafeLine(note))throw Error('Unsafe note');const proposal={client_brief:key==='A'?'':s.editorial_brief.client_brief,metadata:{design_rationale:note}}
  const input=buildWriterInput({pack,designContext:{...s,editorial_brief:buildEditorialBrief({proposal}),clarification_answers:buildClarificationAnswers({proposal})},narrativeSteer:s.narrative_steer})
  assertWriterInputCarriesNoLiveState(input)
  if((input.clarification_answers.design_rationale||'')!==note||!!input.editorial_brief.client_brief!==(key!=='A'))throw Error('Context mismatch')
@@ -33,6 +49,12 @@ export default function Review05(){
  setOut(old=>[...old,receipt])
  }setState('Done')}catch(e){setState('Stopped '+String(e.message).slice(0,145))}}
  return <details style={{background:'white',padding:10}}><summary>Private editorial replay</summary><div>Replay status {state}</div>
- {['ABCD','A','B','C','D','KR','K','R'].map(x=><button type="button" style={{padding:8}} key={x} disabled={/Reading|Writing/.test(state)} onClick={()=>run(x)}>Run {x}</button>)}
+ {['ABND','N','ABCD','A','B','C','D','KR','K','R'].map(x=><button type="button" style={{padding:8}} key={x} disabled={/Reading|Writing/.test(state)} onClick={()=>run(x)}>Run {x}</button>)}
+ <div style={{maxWidth:680,padding:16}}><button onClick={extract}>Interpret fictional enquiry</button>
+ {mail&&<p>Mail05 {JSON.stringify(mail)} EndMail</p>}
+ <DesignNotes rationale={noteText} noteProblem={unsafeLine(noteText)} onChange={change}/>
+ <button onClick={()=>setNote(readNote())}>Reopen draft</button> · <button onClick={()=>change('')}>Remove test note</button>
+ <p>Saved note length {readNote().length} · Other version {readWizardDraft({...scope,versionId:'alternate'})?.designRationale?.length||0}</p>
+ </div>
  {out.map((x,i)=><p style={{maxWidth:650}} key={i}>Receipt05 {JSON.stringify(x)} End05</p>)}</details>
 }

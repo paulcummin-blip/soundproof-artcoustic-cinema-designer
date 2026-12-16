@@ -1,3 +1,4 @@
+import {opening,overview} from './cinemaEditorial.js';
 /**
  * writerInputBuilder.js (shared)
  * -------------------------------
@@ -214,6 +215,12 @@ export function buildWriterInput({
     { pack, mode },
   );
 
+  if (single && pack.options?.[0]?.facts?.screen?.display_type === 'projector_screen') {
+    for (const entry of sections) {
+      if (entry.section === 'decision_summary') entry.requirement = opening;
+      if (entry.section === 'what_stays_same') entry.requirement = overview;
+    }
+  }
   const core = {
     contract_version: WRITER_CONTRACT_VERSION,
     prompt_version: promptVersion,
