@@ -328,11 +328,11 @@ const codeOf = (err) => (err?.response?.data ?? err?.data)?.error;
 //   { held: true }                     the server still records THIS fence as holder
 //   { held: false, reason }            control is not held under this fence
 //   { unknown: true, accessEnded? }    could not establish it
-async function reconcileHolder(projectId, fence, correlationId, isCurrent) {
+async function reconcileHolder(projectId, fence, correlationId, isCurrent, deadline) {
   try {
     const res = await invokePilotRequest(base44, {
       action: "holder", project_id: String(projectId), correlation_id: correlationId,
-    }, { priority: 0, isCurrent });
+    }, { priority: 0, isCurrent, deadline });
     const data = res?.data || {};
     const h = data.holder || null;
     if (!h) return { held: false, reason: "no_holder" };
@@ -355,12 +355,15 @@ export async function releaseEditingControl(projectId, session = state.session) 
   set({ status: "releasing" });
   cancelRenewalRetry();
   await Promise.allSettled([...inFlightSaves]);
-  const result = await runRelease(projectId, session, fence);
+  // A long service delay must not abandon a still-live fence at the queue's
+  // ordinary 15s limit. Never wait beyond its original verified expiry.
+  const deadline = state.expiresAt > Date.now() ? state.expiresAt : Infinity;
+  const result = await runRelease(projectId, session, fence, deadline);
   if (state.session === session) clearEditingControl();
   return result;
 }
 
-async function runRelease(projectId, session, fence) {
+async function runRelease(projectId, session, fence, deadline) {
   let lastStatus = null;
   const reportedFailures = new Set();
   const isCurrent = () => state.session === session && state.fence === fence && state.status === "releasing";
@@ -369,11 +372,11 @@ async function runRelease(projectId, session, fence) {
     try {
       await invokePilotRequest(base44, {
         action: "release", project_id: String(projectId), session, fence, correlation_id: correlationId,
-      }, { priority: 0, isCurrent });
+      }, { priority: 0, isCurrent, deadline });
       return { released: true };
     } catch (err) {
       lastStatus = statusOf(err);
-      if (!isCurrent() || err?.code === "RATE_LIMIT_WAIT") return { released: false, unresolved: true, status: lastStatus };
+      if (!isCurrent() || err?.code === "RATE_LIMIT_WAIT" || err?.name === "AbortError") return { released: false, unresolved: true, status: lastStatus };
       // An unresolved admitted save is never overridden: the server refuses release.
       if (codeOf(err) === "RECOVERY_REQUIRED") return { released: false, recoveryRequired: true };
       const code = codeOf(err);
@@ -387,7 +390,7 @@ async function runRelease(projectId, session, fence) {
       }
       // The response may have been lost after a successful release, or the request
       // may have been refused: establish the real holder before doing anything else.
-      const holder = await reconcileHolder(projectId, fence, newCorrelationId(), isCurrent);
+      const holder = await reconcileHolder(projectId, fence, newCorrelationId(), isCurrent, deadline);
       if (holder.accessEnded) return { released: false, accessEnded: true };
       if (holder.held === false) {
         return holder.reason === "superseded"

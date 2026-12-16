@@ -290,3 +290,14 @@ test('publication may repeat a refused holder check but never a mutation',async(
   await assert.rejects(readPublicationHolder(client,{action:'save'},options));
   assert.equal(calls,2);
 });
+
+test('HEALTH-18 release and holder can honour a 29s read limit inside the last confirmed lease only', async()=>{
+  for(const action of ['release','holder']){
+    const c=clock(),start=c.now(),sent=[];
+    await assert.rejects(c.run('release',async()=>{throw rate(29)}));
+    await assert.rejects(c.run(action,async()=>assert.fail(),{deadline:start+28000}),{name:'AbortError'});
+    const inside=c.run(action,async()=>sent.push(c.now()),{priority:0,deadline:start+39000});
+    await c.advance(28999);assert.deepEqual(sent,[]);
+    await c.advance(1);await inside;assert.deepEqual(sent,[start+29000]);
+  }
+});

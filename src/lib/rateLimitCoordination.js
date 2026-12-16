@@ -85,7 +85,7 @@ export function createRequestCoordinator({
   function run(action, work, { priority = 1, background = false, isCurrent = () => true, deadline = Infinity } = {}) {
     // A 25 s read limit was rejecting an unsent autosave at the generic
     // 15 s ceiling. Bound queued editing work by its original verified lease.
-    const leaseBound = ["renew", "save", "holder"].includes(action) && Number.isFinite(deadline);
+    const leaseBound = ["renew", "save", "holder", "release"].includes(action) && Number.isFinite(deadline);
     const giveUp = leaseBound ? deadline : now() + maxWaitMs;
     const entry = { action, work, priority, generation, isCurrent, deadline, giveUp };
     if (!isDeferred(action)) return send(entry);
