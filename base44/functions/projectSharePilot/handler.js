@@ -855,7 +855,30 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       if (action === 'renew') {
         ctx.stage = 'renew_transition';
         if (!editSession || fence === null) return denied();
-        const result = await adapters.transition(currentGrant, { action: 'renew', actor, session: editSession, fence, ownerBeforeShare: continuingOwn });
+        const renewal = { action: 'renew', actor, session: editSession, fence, ownerBeforeShare: continuingOwn };
+        let result = await adapters.transition(currentGrant, renewal);
+        // An authorised save can advance the grant between reading it and renewal.
+        // Only retry this non-design transition on the SAME still-live lease. Read
+        // the original project, parties, grant, generation and active flag again.
+        const sameLease = g => g?.fence === fence && g?.holder?.actor === actor &&
+          g.holder.session === editSession && g.holder.fence === fence &&
+          Number.isFinite(g.holder.expiresAt) && g.holder.expiresAt > Date.now();
+        if (result.status === 'conflict' && currentGrant.active && sameLease(currentGrant)) {
+          ctx.stage = 'renew_recheck';
+          const fresh = await one(entities.ProjectSharePilotGrant, {
+            ...scope, id:currentGrant.id, generation:grant.generation, active:true,
+          });
+          if (fresh && !fresh.awaiting_selection && !(fresh.closing_holder?.expiresAt > Date.now()) &&
+              !fresh.holder?.ownerBeforeShare && Number.isSafeInteger(fresh.revision) &&
+              fresh.revision > currentGrant.revision && sameLease(currentGrant) && sameLease(fresh)) {
+            // A pending save still owns its admission. Let it settle and use the
+            // existing bounded renewal checks instead of competing with it.
+            if (fresh.pending) return reply(503, {error:'RENEWAL_DEFERRED'});
+            ctx.stage = 'renew_transition';
+            result = await adapters.transition({ ...grantState(fresh), owner:pair.owner.user }, renewal);
+            if (result.status === 'conflict') return reply(503, {error:'RENEWAL_DEFERRED'});
+          }
+        }
         await annotateTransition(ctx, adapters.readGrant, currentGrant, result, actor, editSession, fence);
         // SHARE-02R6: echo the verified session and fence so the client can validate
         // the returned authority before it restores editing.
