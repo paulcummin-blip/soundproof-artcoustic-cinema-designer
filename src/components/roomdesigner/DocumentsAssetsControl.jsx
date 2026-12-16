@@ -75,6 +75,10 @@ function buildSummary(workflowStatus) {
   else if (hasFailed) text = `${readyCount} of ${total} created · Needs attention`;
   else if (hasOutdated) text = `${readyCount} of ${total} created · Outdated`;
   else if (hasVerificationUnavailable) text = "Check documents";
+  else if (steps.some(s => s?.state === WORKFLOW_STATE.PREVIOUS)) {
+    const previous = steps.filter(s => s?.state === WORKFLOW_STATE.PREVIOUS).length;
+    text = `${readyCount} current · ${previous} previous`;
+  }
 
   return { text, readyCount, total };
 }

@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { WORKFLOW_STATE } from './documentWorkflowStatus';
 
 function StepGlyph({ state, icon: Icon, notAvailable = false }) {
+  if (state === WORKFLOW_STATE.PREVIOUS) return <FileText className="w-3.5 h-3.5" />;
   if (state === WORKFLOW_STATE.READY) return <Check className="w-3.5 h-3.5" style={{ color: '#2E7D4F' }} />;
   if (state === WORKFLOW_STATE.GENERATING) return <Clock className="w-3.5 h-3.5 animate-pulse" style={{ color: '#625143' }} />;
   if (state === WORKFLOW_STATE.FAILED) return <AlertCircle className="w-3.5 h-3.5" style={{ color: '#B23A3A' }} />;
@@ -38,6 +39,7 @@ function badgeClass(state, notAvailable = false) {
     case WORKFLOW_STATE.GENERATING: return 'bg-[#F5F4F0] text-[#625143] border-[#E2DED7]';
     case WORKFLOW_STATE.FAILED: return 'bg-[#FDECEC] text-[#B23A3A] border-[#F5C8C8]';
     case WORKFLOW_STATE.OUTDATED: return 'bg-[#FFF3E0] text-[#B37A2B] border-[#FFE0B2]';
+    case WORKFLOW_STATE.PREVIOUS:
     case WORKFLOW_STATE.VERIFICATION_UNAVAILABLE: return 'bg-[#ECEFF1] text-[#6C7A89] border-[#D7DCE0]';
     case WORKFLOW_STATE.NOT_CREATED:
       return notAvailable
@@ -180,7 +182,7 @@ export default function DocumentCard({
   // indicator), then a separate row beneath it for the Open and Create New /
   // secondary actions. Title and status are never squeezed onto the same
   // line as the buttons.
-  if (isCreated) {
+  if (isCreated || state === WORKFLOW_STATE.PREVIOUS) {
     return (
       <div className="rounded-lg border border-[#E2DED7] bg-white px-3 py-2.5 flex flex-col gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -193,6 +195,9 @@ export default function DocumentCard({
             {stateLabel}
           </div>
         </div>
+        {state === WORKFLOW_STATE.PREVIOUS && (
+          <p className="text-xs text-[#555650]">Issued for an earlier design. Open or download the original PDF.</p>
+        )}
         <div className="flex items-center gap-2 flex-wrap">
           {onOpen && (
             <Button
@@ -208,6 +213,9 @@ export default function DocumentCard({
           )}
           {onDownload && (
             <DownloadButton downloadState={downloadState} onClick={onDownload} />
+          )}
+          {state === WORKFLOW_STATE.PREVIOUS && canAct && (
+            <CreateAction label={actLabel} state={state} primary={false} onAct={onAct} disabled={actDisabled} />
           )}
           {onSecondary && (
             <Button

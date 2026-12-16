@@ -7,7 +7,7 @@ export function issuedReadRecovery(invoke, context) {
   const pending = new Map();
   return function read(body) {
     const original = context();
-    const key = JSON.stringify([original,body.project_id,body.version_id,body.record_id]);
+    const key = JSON.stringify([original,body.project_id,body.version_id,body.record_id,body.purpose]);
     if (pending.has(key)) return pending.get(key);
     const current = () => context() === original;
     const send = () => reads.run('document', () => invoke('readIssuedProjectDocuments',body), {isCurrent:current});

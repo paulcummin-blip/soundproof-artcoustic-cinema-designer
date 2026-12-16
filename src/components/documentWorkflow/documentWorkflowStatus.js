@@ -32,6 +32,7 @@ export const WORKFLOW_STATE = Object.freeze({
   READY: 'ready',
   FAILED: 'failed',
   OUTDATED: 'outdated',
+  PREVIOUS: 'previous',
   /**
    * The system cannot currently establish whether the stored document remains
    * valid — its source fingerprint no longer matches the current design AND no
@@ -50,6 +51,7 @@ export const WORKFLOW_STATE_LABEL = Object.freeze({
   [WORKFLOW_STATE.READY]: 'Ready',
   [WORKFLOW_STATE.FAILED]: 'Failed',
   [WORKFLOW_STATE.OUTDATED]: 'Outdated',
+  [WORKFLOW_STATE.PREVIOUS]: 'Previous issue',
   [WORKFLOW_STATE.VERIFICATION_UNAVAILABLE]: 'Verification unavailable',
 });
 
@@ -83,6 +85,7 @@ export const WORKFLOW_DISPLAY_LABEL = Object.freeze({
   [WORKFLOW_STATE.READY]: 'Created',
   [WORKFLOW_STATE.FAILED]: 'Failed',
   [WORKFLOW_STATE.OUTDATED]: 'Outdated',
+  [WORKFLOW_STATE.PREVIOUS]: 'Previous issue',
   [WORKFLOW_STATE.VERIFICATION_UNAVAILABLE]: 'Verification unavailable',
 });
 
@@ -149,6 +152,7 @@ export function resolveWorkflowStepState({
   engineeringFingerprint = null,
   isGenerating = false,
   generationError = null,
+  verifiedHistory = [],
   equivalence = null,
   freshnessReason = null,
 }) {
@@ -178,6 +182,19 @@ export function resolveWorkflowStepState({
     if (equivalence === EQUIVALENCE.MATERIALLY_CHANGED) {
       return { state: WORKFLOW_STATE.OUTDATED, record: anyExport, freshnessReason };
     }
+    // A receipt authenticates one earlier issue. It says nothing about
+    // equivalence, and never makes the document a current prerequisite.
+    const prior = verifiedHistory.find(item =>
+      item.id === anyExport.id && item.source_record_id === anyExport.source_record_id &&
+      item.document_type === (anyExport.issuedType || anyExport.document_type) &&
+      item.exported_at === anyExport.exported_at &&
+      item.engineering_fingerprint === anyExport.source_fingerprints?.engineeringFingerprint &&
+      item.engineering_fingerprint && engineeringFingerprint &&
+      item.engineering_fingerprint !== engineeringFingerprint &&
+      /^[a-f0-9]{64}$/.test(item.sha256) && Number.isSafeInteger(item.size) && item.size > 4);
+    if (prior) return { state: WORKFLOW_STATE.PREVIOUS, record: { ...anyExport,
+      issuedReceipt: { sha256: prior.sha256, size: prior.size },
+    } };
     return { state: WORKFLOW_STATE.VERIFICATION_UNAVAILABLE, record: anyExport };
   }
   return { state: WORKFLOW_STATE.NOT_CREATED };
@@ -200,12 +217,14 @@ export function resolveWorkflowStatus({
   speakerDesignError = null,
   freshnessReasons = {},
   equivalences = {},
+  verifiedHistory = [],
 }) {
   const technicalReport = resolveWorkflowStepState({
     exports,
     versionId,
     documentType: TECHNICAL_REPORT_TYPE,
     engineeringFingerprint,
+    verifiedHistory,
     equivalence: equivalences[TECHNICAL_REPORT_TYPE] || null,
     freshnessReason: freshnessReasons[TECHNICAL_REPORT_TYPE] || null,
   });
@@ -216,6 +235,7 @@ export function resolveWorkflowStatus({
     engineeringFingerprint,
     isGenerating: speakerDesignGenerating,
     generationError: speakerDesignError,
+    verifiedHistory,
     equivalence: equivalences[SPEAKER_DESIGN_TYPE] || null,
     freshnessReason: freshnessReasons[SPEAKER_DESIGN_TYPE] || null,
   });
@@ -228,12 +248,13 @@ export function resolveWorkflowStatus({
     && record?.preview_status !== 'partial'
     && (!record.selected_version_ids?.length ||
       (record.selected_version_ids.length === 1 && record.selected_version_ids[0] === versionId))
-  ).map((record) => ({ ...record, document_type: 'proposal' }));
+  ).map((record) => ({ ...record, issuedType: record.document_type, document_type: 'proposal' }));
   const clientProposal = resolveWorkflowStepState({
     exports: proposalExports,
     versionId,
     documentType: 'proposal',
     engineeringFingerprint,
+    verifiedHistory,
     equivalence: equivalences.proposal || null,
     freshnessReason: freshnessReasons.proposal || null,
   });

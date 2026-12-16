@@ -7,7 +7,7 @@ import { fetchDurablePublication } from "@/components/engineering/versionedEngin
 
 /** The first fingerprint is the version's current pointer. Remaining keys
  * are immutable historical publications used for document comparison. */
-export async function readPublicationMap(projectId, versionId, fingerprints, { force = false, onCurrentRead } = {}) {
+export async function readPublicationMap(projectId, versionId, fingerprints, { force = false, onCurrentRead, onMissingHistory } = {}) {
   const [current, ...history] = [...new Set((fingerprints || []).filter(Boolean))];
   if (!projectId || !versionId || !current) return null;
   const assertReadable = (result) => {
@@ -37,6 +37,12 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
   const historical = [];
   async function readPrior(fingerprint){
     const saved = await fetchDurablePublication(projectId, versionId, { engineeringFingerprint: fingerprint, force, joinPending: true });
+    // Only a definitive absence is eligible for an issue receipt. An error,
+    // failed audit or scope mismatch must remain a verification failure.
+    if (saved?.readState === 'success' && saved.status === 'stale' &&
+        saved.evidenceState === 'missing' && !saved.publication &&
+        saved.version?.id === versionId && saved.version.published_fingerprint === current &&
+        saved.requestedEngineeringFingerprint === fingerprint) onMissingHistory?.(fingerprint);
     return [fingerprint, saved?.readState === "success" && verified(saved, fingerprint) ? saved.publication : null];
   }
   for(let i=0;i<history.length;i+=2)historical.push(...await Promise.all(history.slice(i,i+2).map(readPrior)));

@@ -287,11 +287,12 @@ export default function DocumentWorkflowPanel({
   // because the operation cannot proceed yet. Retry-verification never creates a
   // document, so it is not held back by system completeness.
   const isCreatable = (state) =>
-    state === WORKFLOW_STATE.NOT_CREATED || state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED;
+    state === WORKFLOW_STATE.NOT_CREATED || state === WORKFLOW_STATE.PREVIOUS || state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED;
   const combinedCheck = trIsVerificationUnavailable && sdIsVerificationUnavailable && cpIsVerificationUnavailable;
   const trCanAct = trIsVerificationUnavailable ? !!onRetryVerification : isCreatable(trState);
   const sdCanAct = sdIsVerificationUnavailable ? !!onRetryVerification : isCreatable(sdState);
-  const cpCanAct = cpIsVerificationUnavailable ? !!onRetryVerification : isCreatable(cpState);
+  const cpCanAct = cpIsVerificationUnavailable ? !!onRetryVerification :
+    isCreatable(cpState) && (cpState !== WORKFLOW_STATE.PREVIOUS || proposalAvailable);
   const trActDisabled = disabled || (!trIsVerificationUnavailable && !creation.canCreate);
   const sdActDisabled = disabled || (!sdIsVerificationUnavailable && !creation.canCreate);
   const cpActDisabled = disabled || (!cpIsVerificationUnavailable && !proposalAvailable);

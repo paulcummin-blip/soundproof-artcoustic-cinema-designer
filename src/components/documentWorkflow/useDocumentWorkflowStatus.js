@@ -1,5 +1,6 @@
 import { subscribeDurablePublication } from '@/components/engineering/versionedEngineeringAuthority';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
+import { readIssuedFile } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { readSharedIssuedDocuments } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 /**
  * useDocumentWorkflowStatus
@@ -159,10 +160,23 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
               byType.set(type,entry.source_fingerprints?.engineeringFingerprint);
             }
             const savedFingerprints = [...byType.values()];
+            const missing = new Set();
             const publications = await readPublicationMap(projectId, version.id, [fingerprint, ...savedFingerprints], { force: tick > 0,
+              onMissingHistory: prior => missing.add(prior),
               onCurrentRead: read => { if (!cancelled) currentPublicationRead.current = read; },
             });
-            if (!cancelled) setAnalysisCache(publications ? { projectId, versionId, engineering_publications: publications } : null);
+            let history = [];
+            if (!cancelled && missing.size) {
+              const { data } = await readIssuedFile({
+                project_id: projectId, version_id: version.id, purpose: 'issued_history',
+              });
+              if (data?.published_fingerprint === fingerprint && Array.isArray(data.history)) {
+                history = data.history.filter(item => missing.has(item?.engineering_fingerprint));
+              }
+            }
+            if (!cancelled) setAnalysisCache(publications ? {
+              projectId, versionId, history, engineering_publications: publications,
+            } : null);
           } catch (error) {
             if (!cancelled) {
               setAnalysisCache(null);
@@ -240,6 +254,8 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
     engineeringFingerprint,
     speakerDesignGenerating,
     speakerDesignError,
+    verifiedHistory: !loading && !verificationError && analysisCache?.projectId === projectId &&
+      analysisCache?.versionId === versionId ? analysisCache.history : [],
     freshnessReasons,
     equivalences,
   });

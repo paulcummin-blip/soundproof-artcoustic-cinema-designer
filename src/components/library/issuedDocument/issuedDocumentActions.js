@@ -25,6 +25,10 @@ export async function resolveIssuedDocumentUrl(record, { expiresIn = 300, onRece
     const result = await readIssuedFile({
       project_id: record.project_id, version_id: record.version_id, record_id: record.id,
     });
+    if (record.issuedReceipt && (record.issuedReceipt.sha256 !== result?.data?.sha256 ||
+        record.issuedReceipt.size !== result?.data?.size)) {
+      throw new Error('The original PDF could not be confirmed. Reopen Documents & Assets.');
+    }
     onReceipt?.({sha256:result?.data?.sha256,size:result?.data?.size});
     return result?.data?.signed_url || null;
   }
@@ -40,13 +44,19 @@ export async function resolveIssuedDocumentUrl(record, { expiresIn = 300, onRece
 
 /** Open the issued document in a new tab. */
 export async function openIssuedDocument(record) {
+  if (record?.issuedReceipt) {
+    const { blob } = await readPdfBytes(record);
+    const objectUrl = URL.createObjectURL(blob);
+    window.open(objectUrl, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    return;
+  }
   const url = await resolveIssuedDocumentUrl(record);
   if (!url) throw new Error(NO_FILE_MESSAGE);
   window.open(url, '_blank', 'noopener');
 }
 
-/** Download the issued document under the exact filename it was exported with. */
-export async function downloadIssuedDocument(record) {
+async function readPdfBytes(record) {
   let receipt;
   const url = await resolveIssuedDocumentUrl(record,{onReceipt:value=>{receipt=value;}});
   if (!url) throw new Error(NO_FILE_MESSAGE);
@@ -55,6 +65,13 @@ export async function downloadIssuedDocument(record) {
   if (!response.ok) throw new Error(NO_FILE_MESSAGE);
   const blob=await response.blob();
   const verified=await verifyIssuedPdf(blob,receipt);
+  if (record.issuedReceipt && !verified) throw new Error(NO_FILE_MESSAGE);
+  return { blob, verified };
+}
+
+/** Download the issued document under the exact filename it was exported with. */
+export async function downloadIssuedDocument(record) {
+  const { blob, verified } = await readPdfBytes(record);
   const objectUrl = URL.createObjectURL(blob);
 
   const anchor = document.createElement('a');
