@@ -16,12 +16,12 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': 'd09b33dae94d1e129f11226ab3fdd8cc1dd880856bee0950be3e617c2947c536',
+  'base44/shared/proposalWriter/writerContractSchema.js': '22e30a7cfe5ff05130b21537e67623fc0835c091419b7fca56f342c90c2de72e',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
   'base44/shared/proposalWriter/writerValidationRegister.js': '634502ab07c0bf1b13cfe0879d1e2ca2e85f0419c94f377b266a977c38c07b96',
-  'base44/shared/proposalWriter/writerInputBuilder.js': '47377f31a9494f70f0deff1da3bc9f0a5124cbabd1c50a196650d4a61c31ea63',
+  'base44/shared/proposalWriter/writerInputBuilder.js': 'c61ab0b819cc0589633b6b7f92fb617bfb38942856d592b23051b11e1b44d9c1',
   // The client narrative register: the story the client is buying, never the
   // mechanism that produces it. It states the instruction the writer reads and the
   // phrasing the narrative sanitizer removes, so a draft can always be traced to the
@@ -46,9 +46,9 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '11ecdbd8ba57a0ece96cfd75f81fd9ebdf32250ee4fe7016f88b4a02efcf6403',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '945794ed1b39be0f5028c96c2184ef00f0e1775f4b5e100cbeb49a359a6ec21c',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
-  'base44/shared/proposalWriter/writerDesignContext.js': 'affbd97cf327a4e569f81d5c59da0bf6565c17423c32a34b0ff58b98e1866912',
+  'base44/shared/proposalWriter/writerDesignContext.js': '4400bd261e480492142d77ed23115d5d199664eb60f7995026d38696d89bb185',
   'base44/shared/proposalEdit/completeDocumentValidation.js': '5eaeab43e6af2b8792bd400b022e710c1624256b301465e31849850ee863d159',
   'base44/shared/proposalWriter/validatorProvenance.js': '9ed8e45b5803a199edf6d75ddb1c0e225b27ac6a63d1986c4607cdd93be21dd5',
   'base44/shared/proposalEvidence/proposalEvidenceWording.js': 'f9b5c6ceb3063240ab6ba3374c38b96f9abf95dcdb87892510f3815192ef5594',
@@ -79,7 +79,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // proposal is written to, and the approved reference passages it shows instead
   // of any example of wording to avoid. Hashed so a draft can always be traced to
   // the standard it was written under.
-  'base44/shared/proposalWriter/writerNaturalWritingStandard.js': '96ca771c8aa860e7105b2436c6a967f519990f4b50da25655d87864d49456f04',
+  'base44/shared/proposalWriter/writerNaturalWritingStandard.js': '1056cc302a922e89ae1d359748eb26bf3a4a6f99805f80d73f201b7f2d0f8f97',
   // The deterministic half of that standard: the punctuation rule, the stock
   // connectives, the mechanical repeated opener and the generic claim phrases.
   'base44/shared/proposalWriter/writerNaturalWritingRules.js': 'e1ea352c89ca451359785e853d46345c2c8b9cb3ec146a98b2946b36f9c99aa5',
@@ -88,7 +88,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // was read under, its applicability, what it does not establish and its safe use.
   // Hashed so a draft can always be traced to the exact professional context, and the
   // exact applicability rule, it was written against.
-  'base44/shared/rp22DesignContext.js': '5e1057e2548fcdb5c8c40f2d961b1004b2d3dd8c13ed4b64fb3b787c2d331661',
+  'base44/shared/rp22DesignContext.js': '9db531023d0170899fba26646ae948daad58d974a4d166a87d4fa806e1abe4c8',
   // The check between a saved interpretation and the frozen evidence, which removes
   // only the statements the evidence actually contradicts.
   'base44/shared/proposalClarification/verifiedInterpretation.js': '86d6c7038393d25b4ee9bdcfedd6202cb7e3e7072409dd070001d32b030caf34',
