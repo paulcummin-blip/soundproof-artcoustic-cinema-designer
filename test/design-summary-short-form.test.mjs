@@ -72,7 +72,7 @@ test('TEST 2 — the Design Summary is briefed to two short paragraphs', () => {
   assert.match(summary.requirement, /two short paragraphs/i);
   assert.match(summary.requirement, /80 to 120 words/);
   // The contract's own long-form brief is gone from this section.
-  assert.doesNotMatch(summary.requirement, /three or four paragraphs/i);
+  assert.doesNotMatch(summary.requirement, /no fixed paragraph count/i);
   assert.doesNotMatch(summary.requirement, /180 to 250 words/);
 });
 
@@ -91,7 +91,7 @@ test('TEST 3 — every other section keeps the contract\'s own brief', () => {
   // A design that is not a TV media room keeps the contract exactly as it is.
   const other = applyDesignSummaryBrief(contract, { pack: packWith({ display: 'projector_screen', bed: 9, overhead: 6 }), mode: 'single' });
   assert.equal(summaryOf(other).word_limit, summaryOf(contract).word_limit);
-  assert.match(summaryOf(other).requirement, /three or four paragraphs/i);
+  assert.match(summaryOf(other).requirement, /no fixed paragraph count/i);
 });
 
 // ── TEST 4 — the limit the draft is validated against is the briefed one ───
