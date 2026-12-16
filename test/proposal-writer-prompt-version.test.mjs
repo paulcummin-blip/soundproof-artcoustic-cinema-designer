@@ -155,7 +155,9 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // listening area as a whole where the evidence supports it. Wording only.
 // Generation 40 is PROPOSAL-05: the permanent governing editorial authority
 // consolidates the earlier overlapping editorial rules. Wording only.
-const CURRENT = 'proposal-writer-prompt-40';
+// Generation 41 retires the closing Appendix Notes: the writer is no longer asked
+// for it and the proposal carries no commentary about its own writing.
+const CURRENT = 'proposal-writer-prompt-41';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

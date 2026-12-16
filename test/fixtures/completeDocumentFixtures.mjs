@@ -25,7 +25,9 @@ export function completeFixture({ alternatives = true, historical = false } = {}
     });
     row.text = sentences.join(' ') || `The accompanying report records this design area (${index + 1}).`;
   });
-  output.sections.find(row => row.section === 'appendix_notes').text = 'See the accompanying Project Report for detailed source evidence.';
+  // The retired closing source note is not part of a new copy.
+  const retiredNote = output.sections.find(row => row.section === 'appendix_notes');
+  if (retiredNote) retiredNote.text = 'See the accompanying Project Report for detailed source evidence.';
   output.sections.find(row => row.section === 'presented_options').text = alternatives ? OPTIONS_COPY : '';
   if (historical) {
     input.contract_version = 1;
@@ -92,7 +94,8 @@ export function legacyCompleteFixture({ alternatives = true, historical = false 
     });
     row.text = sentences.join(' ') || `The accompanying report records this design area (${index + 1}).`;
   });
-  output.sections.find(row => row.section === 'appendix_notes').text = 'See the accompanying Project Report for detailed source evidence.';
+  const retiredNoteHistorical = output.sections.find(row => row.section === 'appendix_notes');
+  if (retiredNoteHistorical) retiredNoteHistorical.text = 'See the accompanying Project Report for detailed source evidence.';
   output.sections.find(row => row.section === 'presented_options').text = alternatives ? OPTIONS_COPY : '';
   if (historical) {
     input.contract_version = 1;

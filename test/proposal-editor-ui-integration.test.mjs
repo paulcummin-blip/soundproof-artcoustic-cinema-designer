@@ -21,6 +21,7 @@ import { proposalIssueGate } from '../base44/shared/proposalEdit/proposalEditHis
 import {
   WRITER_SECTIONS,
   WRITER_SECTION_IDS,
+  ACTIVE_WRITER_SECTION_IDS,
 } from '../base44/shared/proposalWriter/writerContractSchema.js';
 import {
   EDITOR_MODE,
@@ -89,10 +90,14 @@ test('A. a generated proposal opens on the original generated copy', () => {
   assert.deepEqual(layer.blocked_issues, []);
 
   // The contract sections, in the contract's own order and titles.
-  assert.equal(layer.fields.length, WRITER_SECTION_IDS.length);
-  assert.deepEqual(layer.fields.map((field) => field.section), [...WRITER_SECTION_IDS]);
-  assert.deepEqual(layer.fields.map((field) => field.title), WRITER_SECTIONS.map((entry) => entry.title));
-  assert.deepEqual(layer.fields.map((field) => field.word_limit), WRITER_SECTIONS.map((entry) => entry.word_limit));
+  // The editor lists the active sections only: the retired closing source note is
+  // never offered, even when a copy filed under the earlier contract holds it.
+  const activeSections = WRITER_SECTIONS.filter((entry) => ACTIVE_WRITER_SECTION_IDS.includes(entry.section));
+  assert.equal(layer.fields.length, ACTIVE_WRITER_SECTION_IDS.length);
+  assert.deepEqual(layer.fields.map((field) => field.section), [...ACTIVE_WRITER_SECTION_IDS]);
+  assert.equal(layer.fields.some((field) => field.section === 'appendix_notes'), false);
+  assert.deepEqual(layer.fields.map((field) => field.title), activeSections.map((entry) => entry.title));
+  assert.deepEqual(layer.fields.map((field) => field.word_limit), activeSections.map((entry) => entry.word_limit));
 
   // …carrying the generated copy word for word, and the evidence it stands on.
   for (const field of layer.fields) {
@@ -390,7 +395,7 @@ test('H. diagnostics require master admin access and the editor hides audit hist
   assert.equal(serialised.includes(generation.record_fingerprint), false);
   assert.equal(serialised.includes('visual_report_snapshot_ids'), false);
   // The copy and its editable fields are still there: only the audit is withheld.
-  assert.equal(unauthorised.fields.length, WRITER_SECTION_IDS.length);
+  assert.equal(unauthorised.fields.length, ACTIVE_WRITER_SECTION_IDS.length);
   assert.equal(unauthorised.ready, true);
 
   // The audit is served only for authorised master admin diagnostics,

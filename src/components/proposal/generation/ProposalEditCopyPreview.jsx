@@ -21,6 +21,7 @@
 import React, { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { visibleCopySections } from '@/components/proposal/proposalSections';
 import {
   REPORT_FONT_BODY as FONT_BODY,
   REPORT_FONT_HEADING as FONT_HEADING,
@@ -46,7 +47,10 @@ export default function ProposalEditCopyPreview({ layer, proposalId, title = 'Pr
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(null);
 
+  // The full copy is what the export is authorised against; only the sections the
+  // customer is meant to read are ever shown or printed.
   const sections = layer?.export_sections || [];
+  const shown = visibleCopySections(sections);
 
   const handleExport = async () => {
     if (!layer?.ready || readOnly || !proposalId) return;
@@ -118,9 +122,9 @@ export default function ProposalEditCopyPreview({ layer, proposalId, title = 'Pr
       )}
 
       <div style={{ marginTop: 14, background: '#FFFFFF', border: '1px solid #DCDBD6', borderRadius: 8, padding: '18px 20px' }}>
-        {sections.length === 0 ? (
+        {shown.length === 0 ? (
           <p style={{ margin: 0, fontFamily: FONT_BODY, fontSize: 13, color: '#8A8477' }}>No copy to show yet.</p>
-        ) : sections.map((section) => (
+        ) : shown.map((section) => (
           <div key={section.section} style={{ marginBottom: 14 }}>
             <h4 style={{ margin: '0 0 4px', fontFamily: FONT_HEADING, fontSize: 13, fontWeight: 400, color: '#213428' }}>
               {layer.fields?.find((field) => field.section === section.section)?.title || section.section}
@@ -141,7 +145,7 @@ export default function ProposalEditCopyPreview({ layer, proposalId, title = 'Pr
           <p style={{ margin: '0 0 24px', fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#8A8477' }}>
             Sound Proof · Proposal copy
           </p>
-          {sections.map((section) => (
+          {shown.map((section) => (
             <div key={`print-${section.section}`} style={{ marginBottom: 18 }}>
               <h2 style={{ margin: '0 0 6px', fontFamily: FONT_HEADING, fontSize: 15, fontWeight: 400, color: '#213428' }}>
                 {layer.fields?.find((field) => field.section === section.section)?.title || section.section}

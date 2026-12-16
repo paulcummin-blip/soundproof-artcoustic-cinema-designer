@@ -120,7 +120,10 @@ export function validDraft(input) {
   return {
     contract_version: input.contract_version,
     pack_fingerprint: input.evidence_pack.pack_fingerprint,
-    sections: WRITER_SECTIONS.map((spec) => {
+    // The sections the writer was GIVEN: a new input never carries the retired
+    // closing source note, so a valid draft never carries it either.
+    sections: WRITER_SECTIONS.filter((spec) => !Array.isArray(input.section_requirements)
+      || input.section_requirements.some((entry) => entry.section === spec.section)).map((spec) => {
       const claims = (SECTION_CLAIMS[spec.section] || (() => []))(input).filter(Boolean);
       const fresh = claims.filter((claim) => claim.statement && !stated.has(claim.statement));
       for (const claim of fresh) stated.add(claim.statement);

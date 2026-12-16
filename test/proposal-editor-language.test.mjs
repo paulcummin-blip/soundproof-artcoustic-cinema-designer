@@ -33,7 +33,7 @@ import {
 } from '../base44/shared/proposalEdit/proposalEditEditorCopy.js';
 import {
   WRITER_REJECTION,
-  WRITER_SECTION_IDS,
+  ACTIVE_WRITER_SECTION_IDS,
 } from '../base44/shared/proposalWriter/writerContractSchema.js';
 import { MULTI_CABINET_REASONS } from '../base44/shared/proposalWriter/writerMultiCabinetRules.js';
 
@@ -106,7 +106,7 @@ test('TEST 3 — the section identities, order and word limits are the same in b
   const single = editableSectionFields([], 'single');
   const comparison = editableSectionFields([], 'comparison');
 
-  assert.deepEqual(single.map((field) => field.section), [...WRITER_SECTION_IDS]);
+  assert.deepEqual(single.map((field) => field.section), [...ACTIVE_WRITER_SECTION_IDS]);
   assert.deepEqual(single.map((field) => field.section), comparison.map((field) => field.section),
     'the mode changes the label, never the section ID or its place');
   assert.deepEqual(single.map((field) => field.word_limit), comparison.map((field) => field.word_limit));

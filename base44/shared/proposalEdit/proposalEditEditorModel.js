@@ -29,6 +29,7 @@
 
 import {
   WRITER_SECTION_IDS,
+  isRetiredWriterSection,
   writerSectionsForMode,
 } from '../proposalWriter/writerContractSchema.js';
 import { GENERATION_STATUS } from '../proposalGeneration/generationStatuses.js';
@@ -135,8 +136,15 @@ export function composeEditedSections({
 } = {}) {
   const submitted = drafts && typeof drafts === 'object' ? drafts : {};
 
-  return WRITER_SECTION_IDS.map((section) => {
-    const draft = submitted[section];
+  // The sections a copy carries: every active section, plus a retired one only
+  // where the copy being edited already holds it (a draft filed under the earlier
+  // contract, which is validated against the section set it was written under).
+  // A retired section is carried unchanged and is never offered for editing.
+  const carried = (section) => !isRetiredWriterSection(section)
+    || Boolean(textOf(currentSections, section) || textOf(generatedSections, section));
+
+  return WRITER_SECTION_IDS.filter(carried).map((section) => {
+    const draft = isRetiredWriterSection(section) ? undefined : submitted[section];
     const claimIds = new Set([
       ...claimIdsOf(generatedSections, section),
       ...claimIdsOf(currentSections, section),

@@ -66,7 +66,7 @@ import {
 import {
   WRITER_CONTRACT_VERSION,
   WRITER_OUTPUT_MODE,
-  WRITER_SECTION_IDS,
+  ACTIVE_WRITER_SECTION_IDS,
 } from './writerContractSchema.js';
 
 /** The provider the writer is called on. Never named in the browser. */
@@ -194,7 +194,7 @@ export function writerOutputJsonSchema() {
         items: {
           type: 'object',
           properties: {
-            section: { type: 'string', enum: [...WRITER_SECTION_IDS] },
+            section: { type: 'string', enum: [...ACTIVE_WRITER_SECTION_IDS] },
             text: { type: 'string' },
             claim_ids: { type: 'array', items: { type: 'string' } },
           },
@@ -413,7 +413,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     'This proposal is not a design review. Never write that anything needs attention, improvement, calibration, optimisation or further design work, and never suggest a future correction, a recalibration or an optimisation to come.',
     'If the evidence shows something that genuinely undermines the proposed system, describe the design as it stands and claim nothing beyond it. Do not write advice about it, and do not write it up as an improvement plan: the attempt is held for human review instead.',
     ...(!isDesignIntent ? [
-      'Appendix Notes is brief and source-only, not another sales section. Prefer: This proposal is based on the frozen Project Report for this design. Detailed RP22, RP23, product and room evidence is available in the accompanying report. No installation claim, treatment-performance claim or derived-from-engineering-model sentence. Never print internal identifiers, snapshot IDs, file names or page numbers.',
+      'The proposal contains only what an experienced dealer would choose to put in front of the customer. Write no commentary about the source of the writing, the frozen engineering evidence, validation, report generation or any internal process, and add no closing source note, disclaimer or paragraph explaining the document itself. Never print internal identifiers, snapshot IDs, file names or page numbers.',
     ] : []),
     'Keep every paragraph to one to three sentences and every section inside its word limit.',
     'Write to the client in dealer-safe, benefit-led language, with no internal parameter codes and no engineering jargon.',
@@ -471,7 +471,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     `Top-level keys: ${['contract_version', 'pack_fingerprint', 'sections'].join(', ')}.`,
     'contract_version is the input\'s contract_version. pack_fingerprint is the input\'s evidence_pack.pack_fingerprint, copied exactly.',
     'sections holds every section this contract requires, each as { section, text, claim_ids }, with section one of: '
-      + `${WRITER_SECTION_IDS.join(', ')}.`,
+      + `${ACTIVE_WRITER_SECTION_IDS.join(', ')}.`,
     'Return no markdown, no code fences, no commentary and no extra keys.',
   ].join('\n');
 }

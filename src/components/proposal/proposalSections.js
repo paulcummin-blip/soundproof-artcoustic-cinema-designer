@@ -27,6 +27,20 @@ export function isRetiredSectionType(type) {
   return RETIRED_SECTION_TYPES.includes(String(type || ''));
 }
 
+/**
+ * The writer's own sections the document no longer shows. A draft written under
+ * the earlier contract may still hold one; it is kept untouched in the record and
+ * is never listed, previewed or printed. Mirrors RETIRED_WRITER_SECTION_IDS in
+ * base44/shared/proposalWriter/writerContractSchema.js.
+ */
+export const RETIRED_WRITER_SECTIONS = Object.freeze(['appendix_notes']);
+
+/** The copy sections a client or dealer is shown, with retired ones left out. */
+export function visibleCopySections(sections) {
+  return (Array.isArray(sections) ? sections : [])
+    .filter((entry) => !RETIRED_WRITER_SECTIONS.includes(entry?.section));
+}
+
 /** The name a withdrawn section is read back by, where history has to be read. */
 export const RETIRED_SECTION_LABELS = Object.freeze({ appendix: 'Appendix (retired)' });
 

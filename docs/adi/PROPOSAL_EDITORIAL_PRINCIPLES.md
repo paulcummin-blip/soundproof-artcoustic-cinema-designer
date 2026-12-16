@@ -71,6 +71,16 @@ The purpose is to help the dealer sell the recommended system. Explain why the i
 
 Each section has its own editorial purpose. Do not keep re-describing dialogue from the screen, surround and overhead locations, bass impact, tonal consistency or the seating arrangement. The conclusion brings together this cinema's particular strengths and does not repeat the document.
 
+## Permanent requirement: no automatic editorial notes
+
+The proposal contains only material an experienced dealer would intentionally put in front of their customer. It never carries AI commentary about the source of the writing, the frozen engineering evidence, validation, report generation or any internal process, and it never carries filler or a paragraph explaining why other paragraphs exist.
+
+- The closing "Appendix Notes" writer section is retired (`RETIRED_WRITER_SECTION_IDS` in `writerContractSchema.js`). The writer is not asked for it, the output schema does not offer it, the editor does not list it, and the preview, the document and the PDF do not print it. Its heading and its space are gone with it.
+- Nothing replaces it: no alternative boilerplate, disclaimer or explanatory note. The writing rules forbid one.
+- Engineering references, source fingerprints and document provenance are untouched and stay in the records.
+- A copy filed under the earlier contract still reads and re-validates against the section set it was written under, and its stored text is never edited or deleted. It is simply not shown.
+- Intentional dealer-authored notes and genuine technical content are unaffected.
+
 ## Conflicts resolved at PROPOSAL-05
 
 | Earlier instruction | Resolution |

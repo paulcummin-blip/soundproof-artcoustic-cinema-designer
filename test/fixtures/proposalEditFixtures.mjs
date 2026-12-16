@@ -72,15 +72,23 @@ export function toneSections(input) {
   const sentences = decision.text.split(/(?<=[.!?;])\s+/).filter(Boolean);
   if (sentences.length > 1) decision.text = [...sentences].reverse().join(' ');
 
+  // The retired closing source note is no longer part of a new copy, so the tone
+  // edit also reads the closing section's own sentences in the other order.
+  const closing = sections.find((entry) => entry.section === 'overall_design');
+  const closingSentences = closing.text.split(/(?<=[.!?;])\s+/).filter(Boolean);
+  if (closingSentences.length > 1) closing.text = [...closingSentences].reverse().join(' ');
+
   const appendix = sections.find((entry) => entry.section === 'appendix_notes');
-  appendix.text = `${APPENDIX_SHORT} Every figure quoted here comes from those reports.`;
+  if (appendix) appendix.text = `${APPENDIX_SHORT} Every figure quoted here comes from those reports.`;
 
   return sections;
 }
 
-/** A second, different tone edit: one shortened sentence on the appendix. */
+/** A second, different tone edit: the closing section shortened to its first sentence. */
 export function shortenedSections(input) {
-  return withText(input, 'appendix_notes', APPENDIX_SHORT);
+  const closing = sectionsOf(input).find((entry) => entry.section === 'overall_design');
+  const first = closing.text.split(/(?<=[.!?;])\s+/).filter(Boolean)[0] || closing.text;
+  return withText(input, 'overall_design', first);
 }
 
 /**

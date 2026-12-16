@@ -248,7 +248,12 @@ export const WRITER_CONTRACT_VERSION = 2;
 // natural, customer-specific conclusion. Section identities, every word limit,
 // the claim grounding rule, every factual safeguard and every validation rule
 // are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-40';
+// Bumped to 41 for the retirement of the closing Appendix Notes: the writer is no
+// longer asked for it, the output schema no longer offers it, and the proposal
+// carries no commentary about the source of its own writing. A draft filed under
+// the earlier contract still reads and re-validates against the section set it
+// was written under.
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-41';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;
@@ -527,6 +532,28 @@ export const WRITER_SECTIONS = Object.freeze([
 /** The section IDs, in order. */
 export const WRITER_SECTION_IDS = Object.freeze(WRITER_SECTIONS.map((entry) => entry.section));
 
+/**
+ * The writer sections the client-facing proposal no longer carries.
+ *
+ * A proposal contains only what a dealer would choose to put in front of the
+ * customer. The closing source note (`appendix_notes`) was commentary about the
+ * writing itself, so the writer is never asked for it, the editor never lists
+ * it, and no document, preview or PDF prints it. The definition stays in
+ * WRITER_SECTIONS only so a draft filed under the earlier contract still reads
+ * and re-validates exactly as it was written. Nothing replaces it.
+ */
+export const RETIRED_WRITER_SECTION_IDS = Object.freeze(['appendix_notes']);
+
+/** True for a writer section the client-facing proposal does not carry. */
+export function isRetiredWriterSection(sectionId) {
+  return RETIRED_WRITER_SECTION_IDS.includes(sectionId);
+}
+
+/** The sections a new draft carries and the editor lists, in contract order. */
+export const ACTIVE_WRITER_SECTION_IDS = Object.freeze(
+  WRITER_SECTION_IDS.filter((id) => !RETIRED_WRITER_SECTION_IDS.includes(id)),
+);
+
 /** The proposal modes a frozen pack may carry. */
 export const WRITER_PROPOSAL_MODES = Object.freeze(['single', 'comparison']);
 
@@ -545,7 +572,7 @@ export function isSingleOptionPack(mode) {
  */
 export function writerSectionsForMode(mode = 'comparison') {
   const single = isSingleOptionPack(mode);
-  return WRITER_SECTIONS.map((entry) => (single
+  return WRITER_SECTIONS.filter((entry) => !isRetiredWriterSection(entry.section)).map((entry) => (single
     ? {
       ...entry,
       title: entry.title_single || entry.title,
@@ -589,7 +616,9 @@ export function contractSectionsOf(input) {
   const known = listed
     .map((entry) => (entry && typeof entry.section === 'string' ? writerSection(entry.section) : null))
     .filter(Boolean);
-  if (known.length === 0) return WRITER_SECTIONS.map((entry) => ({ ...entry }));
+  if (known.length === 0) {
+    return WRITER_SECTIONS.filter((entry) => !isRetiredWriterSection(entry.section)).map((entry) => ({ ...entry }));
+  }
   return known.map((entry) => {
     const limit = Number(listed.find((row) => row?.section === entry.section)?.word_limit);
     return { ...entry, word_limit: Number.isFinite(limit) ? limit : entry.word_limit };
@@ -666,7 +695,7 @@ export const WRITER_WRITING_RULES = Object.freeze([
   'Never write L1, L2, L3, L4, L4 result or RP22 Level 4 in narrative prose. Never write (OH); write overhead channels. Structured grading tables and pills are not narrative prose.',
   'Tonal consistency across seats supports only tonal character, and it is stated for the speaker group and the seats its own result covers: never broaden it into equal seats, overall experience balance, bass consistency, placement consistency or whole-room balance, and never write it as a match between the screen, surround and overhead loudspeakers.',
   'Use the ranked story as evidence, not as a sentence to read aloud. Translate its meaning into natural client language while retaining its scope, exact facts and claim IDs.',
-  'Keep Appendix Notes brief, factual and source-only: this proposal is based on the frozen Project Report for this design, with detailed RP22, RP23, product and room evidence in the accompanying report. No sales story, acoustic-treatment performance promise or engineering-model explanation.',
+  'Write only what the customer reads. Never include commentary about the source of the writing, the frozen engineering evidence, validation, report generation or how this document was produced, and never add a closing note, disclaimer or explanatory paragraph about the document itself.',
   'Close on what this particular cinema will give this customer, in new words rather than a recap of the strengths already described, and never with generic endings such as treats every seat as a priority, balances high-resolution spatial imaging with authoritative bass performance, high-quality experience for everyone or immersive and consistent experience for the home.',
   'Tell the story, never the mechanism. Never use a channel count as a selling point ("5 discrete channels"), never name a feature or a layer the design does not include ("no overhead channels are specified"), and never explain how a mechanism works: no "reproduce the system\'s low-frequency content", and no account of what nearby walls, reflections or room modes do. Keep an exact boundary distance, a spacing, an angle and any other parameter number out of the Design Summary, the Design Overview, Key Performance Highlights and the closing narrative, where the client is reading a design explanation rather than a measurement. Say what the client hears, and let the evidence support that account rather than become it.',
   'Keep every paragraph to one to three sentences, and keep every section inside its word limit.',
