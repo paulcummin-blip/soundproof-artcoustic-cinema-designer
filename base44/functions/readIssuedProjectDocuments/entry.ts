@@ -30,6 +30,7 @@ export default async function (request) {
         () => resolveDocumentAccess(base44,user,body,false,{ distinguishReadFailure:true }),
         globalThis.Deno?.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')));
     }
+    // Check earlier editions together. This path never signs or regenerates a PDF.
     if (body.purpose === 'issued_history' && !body.record_id) {
       const items = await readIssuedDocumentRecords(scope);
       const history = await verifyIssuedHistory(base44.asServiceRole, scope, items);
