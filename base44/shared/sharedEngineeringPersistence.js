@@ -191,6 +191,15 @@ async function performEngineeringOperation(entities, {
   }
 
   if (op === 'filter') {
+    // The shared publisher already needs the controlled version, room and
+    // live holder. Reuse this request's authorised rows for its read-only check.
+    const probe = body.publication_probe === true && ctx.shared?.project.active_version_id === versionId &&
+      ctx.shared?.pair.recipient.user === session.id;
+    if (probe && (name !== 'ProjectAnalysisCache' || !ctx.shared ||
+        sharedEditingEnabled !== true || ctx.shared.pair.editable !== true ||
+        ctx.shared.project.controlled_save !== true || ctx.shared.version.controlled_save !== true ||
+        !Number.isFinite(Date.parse(ctx.shared.version.updated_date)) ||
+        !Number.isFinite(Date.parse(ctx.shared.project.updated_date)))) return fail(409, 'CONTROLLED_SAVE_NOT_READY');
     const query = { ...identity };
     for (const key of spec.queryKeys) if (str(body?.query?.[key])) query[key] = str(body.query[key]);
     const limit = Math.min(Math.max(Number(body?.limit) || 1, 1), MAX_LIMIT);
@@ -220,7 +229,32 @@ async function performEngineeringOperation(entities, {
       const shaped = shapeRow(row);
       kept.push(metadataOnly ? Object.fromEntries(fields.filter(key => Object.hasOwn(shaped, key)).map(key => [key, shaped[key]])) : spec.evidence ? await unpackPlacement(shaped) : shaped);
     }
+    let publicationCheck;
+    if (probe) {
+      const {project, version, grant} = ctx.shared;
+      const proof = await prerequisite(() => verifyEditingLease(entities,{
+        shared:ctx.shared, actor:session.id, editSession:body.editing_session, fence:body.editing_fence,
+      }));
+      if (proof.status !== 'ok' || proof.grant.pending || proof.grant.revision !== grant.revision ||
+          grant.closing_holder?.expiresAt > Date.now() || grant.awaiting_selection ||
+          kept.some(row => row.project_id !== projectId || row.version_id !== versionId ||
+            (row.account_id && row.account_id !== ctx.accountId))) return fail(409, 'EDITING_CONTROL_REQUIRED');
+      const ds = version.design_state;
+      if (!ds || typeof ds !== 'object' || Array.isArray(ds)) return fail(409,'CONTROLLED_SAVE_NOT_READY');
+      // Return only the geometry already visible to the authorised designer.
+      const {room_width,room_length,room_height} = project;
+      const keys = ['seating_positions','screen_front_plane_m','screen_size','rsp_mode',
+        'designated_rsp_seat_id','manual_rsp_x_m','manual_rsp_y_m'];
+      publicationCheck = {
+        project:{id:projectId,room_width,room_length,room_height},
+        version:{id:versionId,project_id:projectId,controlled_save:true,updated_date:version.updated_date,
+          design_state:Object.fromEntries(keys.filter(k=>Object.hasOwn(ds,k)).map(k=>[k,ds[k]]))},
+        active:true,editing_enabled:true,pending:null,
+        holder:{fence:proof.grant.holder.fence,expiresAt:proof.grant.holder.expiresAt},
+      };
+    }
     return { status: 200, body: {
+      ...(publicationCheck ? {publication_check:publicationCheck} : {}),
       records: kept, withheld: rows.length - kept.length,
       ...(metadataOnly ? { selection_incomplete: eligible.length > limit || rows.length >= fetchLimit } : {}),
     } };

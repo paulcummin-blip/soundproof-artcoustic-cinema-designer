@@ -273,6 +273,10 @@ export function getSharedVersionRecord(versionId) {
 // version is session-only; the server validates it against the exact project.
 const viewVersionByProject = new Map();
 const savedRevisions = new Map();
+export function matchesLatestSave(projectId, versionId, revision) {
+  const savedAt = savedRevisions.get(`${projectId}:${versionId}`);
+  return Number.isFinite(Date.parse(revision)) && (savedAt === undefined || Date.parse(revision) >= savedAt);
+}
 
 export function rememberSharedSaveRevision(projectId, versionId, revision) {
   const savedAt = Date.parse(revision);

@@ -48,7 +48,8 @@ import { useCompletedBassAuthority, isAuthoritativeBassContract, settleCompleted
 import { readBassReconciliationStatus } from '@/components/room/bass/bassReconciliationStatus';
 import { matchesSavedGeometry } from '@/components/engineering/savedGeometryAuthority';
 import { readProjectAnalysisCacheRecord, readProjectRecord, readProjectVersionRecord } from '@/components/state/projectReadCache';
-import { getSharedReadContext, isSharedProject } from '@/components/state/sharedProjectStore';
+import { sharedPublicationProbe } from '@/components/state/engineeringEntityAccess';
+import { getSharedReadContext, isSharedProject, matchesLatestSave } from '@/components/state/sharedProjectStore';
 import { engineeringPublicationPreflight } from '@/components/engineering/engineeringPublicationPreflight';
 import { base44 } from '@/api/base44Client';
 import { ENGINEERING_AUTHORITY_VERSION } from '@/components/proposal/engineeringAuthority';
@@ -421,9 +422,18 @@ export function useEngineeringPublicationEffect({
             readProjectVersionRecord(versionId, { force: true }),
             readProjectRecord(projectId, { force: true }),
           ]);
-          let geometry;
+          let geometry, probe, probeControl;
           if (bassFingerprint) {
-            const [record, parallelGeometry] = await Promise.all([
+            if (sharedProject && isSharedProject(projectId)) {
+              probeControl = getEditingControlState();
+              if (probeControl.projectId !== String(projectId) || probeControl.status !== 'editing' ||
+                  !probeControl.session || !(probeControl.expiresAt > Date.now())) {
+                failureKind = OUTCOME.ADMISSION_DENIED;
+                throw new Error('Editing control must be verified before publication.');
+              }
+              probe = await sharedPublicationProbe(projectId,versionId,probeControl);
+            }
+            const [record, parallelGeometry] = probe ? [probe.record,null] : await Promise.all([
               readProjectAnalysisCacheRecord(projectId, versionId, { force: true, authorityOnly: true }),
               !sharedProject && !isSharedProject(projectId) ? readGeometry() : null,
             ]);
@@ -456,7 +466,11 @@ export function useEngineeringPublicationEffect({
               failureKind = OUTCOME.ADMISSION_DENIED;
               throw new Error('Editing control must be verified before publication.');
             }
-            const holder = await readPublicationHolder(base44, {
+            if (probe?.check && (probeControl.session !== session || probeControl.fence !== fence ||
+                !matchesLatestSave(projectId,versionId,probe.check.version?.updated_date))) {
+              throw new Error('Shared design changed during verification.');
+            }
+            const holder = probe?.check ? {data:probe.check} : await readPublicationHolder(base44, {
               action: 'holder', project_id: projectId, correlation_id: newCorrelationId(),
             }, { isCurrent, deadline: expiresAt, priority: 1 });
             if (cancelled) return null;
@@ -470,7 +484,9 @@ export function useEngineeringPublicationEffect({
           const reportSnapshot = buildReportSnapshot(projectId, versionId, designState);
           // A matching live cache alone cannot certify a saved version. Check
           // the same canonical rows we are about to freeze at the write boundary.
-          const [storedVersion, storedRoom] = geometry && !isSharedProject(projectId) ? geometry : await readGeometry();
+          if (probe && !isSharedProject(projectId)) throw new Error('Project context changed during verification.');
+          const [storedVersion, storedRoom] = probe?.check ? [probe.check.version,probe.check.project] :
+            geometry && !isSharedProject(projectId) ? geometry : await readGeometry();
           if (cancelled) return null;
           if (!storedRoom || !matchesSavedGeometry(projectId, versionId, storedVersion, reportSnapshot, storedRoom)) {
             recordPublicationAttemptGuarded(projectId, versionId, {

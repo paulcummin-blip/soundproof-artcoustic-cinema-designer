@@ -146,6 +146,22 @@ function readEngineeringOnce(entity, op, projectId, versionId, extra, { retain =
   return pending;
 }
 
+// Use the same throttled, scope-checked evidence queue as a fresh bass read.
+// No results retained. An older server can still return the ordinary filter.
+export async function sharedPublicationProbe(projectId, versionId, control) {
+  const context = getSharedReadContext();
+  const result = await readEngineeringOnce("ProjectAnalysisCache", "filter", projectId, versionId, {
+    publication_probe:true, editing_session:control.session, editing_fence:control.fence,
+    sort:"-updated_date", limit:1, fields:["id","project_id","version_id","updated_date","current_fingerprint","completed_by_fingerprint"],
+  });
+  const current = getEditingControlState();
+  if (getSharedReadContext() !== context || current.projectId !== String(projectId) ||
+      current.session !== control.session || current.fence !== control.fence ||
+      current.status !== "editing" || !(current.expiresAt > Date.now()) || !Array.isArray(result.records))
+    throw new Error("Shared evidence verification was interrupted.");
+  return {record:result.records[0], check:result.publication_check};
+}
+
 export function readStage2Candidates(projectId, versionId, fields) {
   return readEngineeringOnce("Stage2PlacementCache", "filter", projectId, versionId, {
     sort: "-updated_date", limit: 5, fields, candidate_metadata: true,
