@@ -50,6 +50,7 @@ export default function ExportedDocumentRow({
 }) {
   const [busy, setBusy] = useState(null);
   const [failure, setFailure] = useState(null);
+  const [verification, setVerification] = useState(null);
   const { user } = useAuth();
   const userId = user?.id || null;
   const { download: downloadIssued } = useIssuedDocumentDownload(userId);
@@ -58,14 +59,17 @@ export default function ExportedDocumentRow({
     setBusy(key);
     setFailure(null);
     try {
-      await action(record);
+      if (key==='download') setVerification(null);
+      const verified=await action(record);
+      if (key==='download' && verified?.sha256)
+        setVerification({...verified,id:record.id,userId});
     } catch (actionError) {
       console.error('[ProjectLibrary] Issued document action failed:', actionError);
       setFailure(actionError?.message || 'This document could not be opened.');
     } finally {
       setBusy(null);
     }
-  }, [record]);
+  }, [record,userId]);
 
   const exportedDate = formatLibraryDate(record.exported_at);
   const current = variant === 'current';
@@ -143,6 +147,8 @@ export default function ExportedDocumentRow({
         </button>
         <button
           type="button"
+          title={verification && verification.id===record.id && verification.userId===userId
+            ? 'Verified PDF · '+verification.size+' bytes · SHA-256 '+verification.sha256 : undefined}
           onClick={() => run(downloadIssued, 'download')}
           disabled={busy !== null}
           className={actionClass}

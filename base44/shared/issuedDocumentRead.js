@@ -15,7 +15,7 @@ export async function readIssuedDocumentRecords(scope, recordId) {
   return items;
 }
 
-export async function signIssuedDocumentRecord(service, scope, recordId) {
+export async function signIssuedDocumentRecord(service, scope, recordId, { withReceipt = false } = {}) {
   const items = await readIssuedDocumentRecords(scope, recordId);
   if (items.length !== 1 || !items[0].file_uri) throw documentError(404, 'Document file not found.');
   const record = items[0];
@@ -31,5 +31,7 @@ export async function signIssuedDocumentRecord(service, scope, recordId) {
     throw documentError(409, 'The stored document upload could not be verified.');
   }
   const url = await service.integrations.Core.CreateFileSignedUrl({ file_uri: record.file_uri, expires_in: 60 });
-  return url.signed_url;
+  if (!withReceipt) return url.signed_url;
+  const receipt = receipts[0].report_upload;
+  return {signed_url:url.signed_url, sha256:receipt.sha256 || null, size:receipt.size ?? null};
 }

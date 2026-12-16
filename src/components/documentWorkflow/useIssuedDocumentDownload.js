@@ -18,8 +18,9 @@ import { markDocumentDownloaded } from './downloadStatusStore';
 export function useIssuedDocumentDownload(userId) {
   const download = useCallback(async (record) => {
     if (!record) return;
-    await downloadIssuedDocument(record);
+    const verified=await downloadIssuedDocument(record);
     if (record.id) markDocumentDownloaded(userId, record.id);
+    return verified;
   }, [userId]);
   return { download };
 }

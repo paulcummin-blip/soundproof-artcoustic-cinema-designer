@@ -8,6 +8,7 @@
  */
 
 import { base44 } from '@/api/base44Client';
+import { verifyIssuedPdf } from './verifyIssuedPdf.js';
 import { issuedReadRecovery } from './issuedReadRecovery.js';
 import { isSharedProject, getSharedReadContext } from '@/components/state/sharedProjectStore';
 
@@ -16,7 +17,7 @@ export const readIssuedFile = issuedReadRecovery((name,body) => base44.functions
 const NO_FILE_MESSAGE = 'This document is no longer available in storage.';
 
 /** A short-lived URL for the stored file, or null when there is none. */
-export async function resolveIssuedDocumentUrl(record, { expiresIn = 300 } = {}) {
+export async function resolveIssuedDocumentUrl(record, { expiresIn = 300, onReceipt } = {}) {
   if (!record) return null;
   if (record.sharedLibraryRecord || isSharedProject(record.project_id) ||
       (record.file_uri && record.document_operation_id && record.id)) {
@@ -24,6 +25,7 @@ export async function resolveIssuedDocumentUrl(record, { expiresIn = 300 } = {})
     const result = await readIssuedFile({
       project_id: record.project_id, version_id: record.version_id, record_id: record.id,
     });
+    onReceipt?.({sha256:result?.data?.sha256,size:result?.data?.size});
     return result?.data?.signed_url || null;
   }
   if (record.file_uri) {
@@ -45,12 +47,15 @@ export async function openIssuedDocument(record) {
 
 /** Download the issued document under the exact filename it was exported with. */
 export async function downloadIssuedDocument(record) {
-  const url = await resolveIssuedDocumentUrl(record);
+  let receipt;
+  const url = await resolveIssuedDocumentUrl(record,{onReceipt:value=>{receipt=value;}});
   if (!url) throw new Error(NO_FILE_MESSAGE);
 
   const response = await fetch(url);
   if (!response.ok) throw new Error(NO_FILE_MESSAGE);
-  const objectUrl = URL.createObjectURL(await response.blob());
+  const blob=await response.blob();
+  const verified=await verifyIssuedPdf(blob,receipt);
+  const objectUrl = URL.createObjectURL(blob);
 
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
@@ -59,4 +64,5 @@ export async function downloadIssuedDocument(record) {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+  return verified;
 }
