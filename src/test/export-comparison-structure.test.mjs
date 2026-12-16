@@ -211,7 +211,8 @@ test('TEST 9 — Step 5 names the reason it cannot generate', () => {
   for (const phase of ['Generating proposal', 'Writing sections', 'Opening editor', 'Generation failed', 'Proposal ready']) {
     assert.ok(step.includes(phase), `the state "${phase}" is shown`);
   }
-  assert.ok(step.includes('Retry Generate Proposal'), 'a failure offers a retry');
+  assert.match(wizard, /<GenerateStep[\s\S]*?onRetry=\{handleGenerate\}/);
+  assert.match(step, /onClick=\{onRetry\}[^>]*>\s*Try Again\s*<\/button>/, 'a failure offers a retry');
   assert.ok(step.includes('onBack'), 'and a way back');
 });
 

@@ -134,8 +134,9 @@ test('TEST 4 — a blocked reason names the version and the exact missing item',
     'no retired report is ever named',
   );
 
-  // The retry the table offers reads the same authority again — nothing else.
-  assert.match(WIZARD, /onRetry=\{readinessError \? retryReadiness : null\}/);
+  // Retry all three document inputs after a read error, without starting generation.
+  assert.match(WIZARD, /onRetry=\{readinessReadError \? retryDocumentReadiness : null\}/);
+  assert.match(WIZARD, /const retryDocumentReadiness = useCallback\(\(\) => \{\s*retryReadiness\(\);\s*retrySnapshot\(\);\s*retryVersions\(\);\s*\}/);
   assert.match(READINESS_HOOK, /return \{ rows, loading, error, retry \}/);
 });
 
