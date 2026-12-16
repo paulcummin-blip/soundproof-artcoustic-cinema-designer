@@ -50,8 +50,17 @@
  * (music only where the brief raises it), and the writer may explain the
  * dealer's recorded professional judgement and what the relevant engineering
  * means for the viewer. Every factual safeguard is unchanged.
+ *
+ * v6 is the final editorial refinement (PROPOSAL-05C): the section jobs are
+ * stated once rather than in four places, the evidence boundaries are kept in the
+ * background and never written into the client copy, the three pillars are
+ * defined so that output capability is never read as quiet-detail resolution and
+ * seat-to-seat tonal consistency is never read as complete timbre matching, and
+ * the overlapping film-emphasis and section-responsibility rules are
+ * consolidated. No fact, figure, claim ground, word limit or validation rule
+ * changed.
  */
-export const NATURAL_WRITING_STANDARD_VERSION = 5;
+export const NATURAL_WRITING_STANDARD_VERSION = 6;
 
 /** The character the punctuation rule refuses: never written in client copy. */
 export const EM_DASH_CHARACTER = '\u2014';
@@ -69,7 +78,7 @@ export const NATURAL_SENTENCE_RULE = 'SENTENCE CRAFT: vary sentence structure an
 export const NATURAL_RECOMMENDATION_RULE = 'DESIGN TEAM\'S OWN JUDGEMENT: where the copy states the design team\'s own view, write we or our, naturally and selectively: "We have prioritised", "Based on our understanding of the brief", "For this room, we believe", "Our approach has been". Never announce a recommendation ("Our recommendation is", "We recommend", "We have carefully designed"), never let we stand in the place of a measured result, a figure or an engineering fact, and never invent a conversation, a meeting, a site visit, a budget or a client wish the brief does not state.';
 
 /** One document, one job per section, and no benefit made twice. */
-export const NATURAL_REPETITION_RULE = 'REPETITION ACROSS THE DOCUMENT: review the proposal as ONE document. The Design Summary and the Design Overview are written as a pair with complementary jobs. The Design Summary is the introduction: it establishes what this cinema is for and the one design idea that matters most in this room, and it may open directly on a significant design decision where that is the most compelling way in; it does not walk through the loudspeaker and subwoofer arrangement. The Design Overview then explains the professional judgement behind how the display, seating, loudspeakers and subwoofers have been arranged, and what that brings to the people watching: it adds reasoning the introduction has not given, and never re-introduces the room, restates the opening point or describes the same arrangement in the same terms. Beyond those two, Why This Specification explains the professional decisions behind it; Spatial Resolution explains directional sound and the immersion; Dynamic Range explains the capability and its significance; Timbre Matching explains tonal consistency; Overall Design closes on the design intent. Never repeatedly describe the same benefit, never carry the same strengths through the document in the same words, and never restate the opening summary at the end. A repeated idea is acceptable only where it adds a genuinely different aspect of the design.';
+export const NATURAL_REPETITION_RULE = 'ONE DOCUMENT, ONE JOB PER SECTION: review the proposal as a single connected document in which every section contributes something the others do not. The Design Summary establishes the customer\'s aspirations and the central design proposition, and may open on a significant design decision; it does not walk through the loudspeaker arrangement. The Design Overview explains the important design decisions and the professional judgement behind them, adding reasoning the summary has not given. Why This Specification explains why these particular products and system capabilities suit this cinema. Spatial Resolution explains the positioning, movement and separation of sounds in a three-dimensional soundfield. Dynamic Range explains the contrast between quiet moments and demanding passages and the capabilities that support it. Timbre Matching explains tonal continuity between the loudspeakers and, separately, tonal consistency across the listening positions. Key Performance Highlights briefly identifies the most significant supported strengths. Overall Design brings the proposal to a natural conclusion that is specific to this customer and cinema, and never restate the opening summary at the end. These are editorial responsibilities, not paragraph structures. A subject may appear in more than one section when it contributes genuinely different information. A repeated idea is acceptable only where it adds a genuinely different aspect of the design, so never restate the same benefit in slightly different language.';
 
 /**
  * MATERIAL PROJECT INTENT FIRST. The brief's explicit objectives are the
