@@ -207,6 +207,7 @@ export function decideAutomaticElectronicRun({
   // A retained result with an interrupted save needs proof, never a new search.
   if (baseline.reuse && retained === "saved") return { run: false, reason: "saved_assessment", key };
   if (baseline.reuse && retained === "verify") return { run: false, reason: "verify_retained_plan", key };
+  if (shared?.assessmentOnly === true) return { run: false, reason: "restored_assessment_only", key };
   // A design calculated in this session is optimised. A restored design keeps
   // its saved optimisation result; only when that optimisation was never
   // completed (none saved, or the saved one belongs to an earlier design) does

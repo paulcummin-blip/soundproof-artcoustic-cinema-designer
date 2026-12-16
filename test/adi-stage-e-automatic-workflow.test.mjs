@@ -111,7 +111,12 @@ test("busy or interacting states defer; a restored design with no saved optimisa
   const kept = decideAutomaticElectronicRun(electronicInput({ shared: withEvidence, electronicMissing: false }));
   assert.equal(kept.run, false);
   assert.equal(kept.reason, "restored_design");
-  // None was ever completed: the same automatic run completes it.
+  const restored = decideAutomaticElectronicRun(electronicInput({
+    shared: { ...withEvidence, assessmentOnly: true }, electronicMissing: true
+  }));
+  assert.equal(restored.run, false);
+  assert.equal(restored.reason, "restored_assessment_only");
+  // A new system without a completed optimisation keeps the existing behaviour.
   const missing = decideAutomaticElectronicRun(electronicInput({ shared: withEvidence, electronicMissing: true }));
   assert.equal(missing.run, true);
   assert.equal(missing.reason, "restored_design_incomplete");

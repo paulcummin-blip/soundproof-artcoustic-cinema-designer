@@ -488,6 +488,7 @@ appState, // Pass appState directly for setters
         projectReference: mergedP?.project_reference || null,
         activeVersionId: mergedP?.active_version_id || null,
         saveBaseline: saveBaselineRef.current,
+        installedBassOnOpen: mergedP?.subwooferInstances?.some?.(sub => sub?.model && sub.enabled !== false) === true,
       });
       // Only enable saving after successful same-project hydration.
       hydrationAuthorityRef.current = markLoaded(hydrationAuthorityRef.current);

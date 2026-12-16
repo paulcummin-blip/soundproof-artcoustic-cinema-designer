@@ -147,6 +147,7 @@ export default function ProjectDesignHydrator({ projectId }) {
             clientName: merged?.client_name || project.client_name || null,
             accountId: project.account_id || null,
             saveBaseline,
+            installedBassOnOpen: merged?.subwooferInstances?.some?.(sub => sub?.model && sub.enabled !== false) === true,
             activeVersionId: project.active_version_id || null,
           });
         }
