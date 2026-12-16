@@ -120,19 +120,35 @@ function readEngineeringOnce(entity, op, projectId, versionId, extra, { retain =
   };
   const discard = () => { if (evidenceReads.get(key)?.promise === pending) evidenceReads.delete(key); };
   const read = () => coordinateEvidenceRead(send, current);
-  // Many consumers share this promise. Only the read can be retried and only
-  // on a verified upstream limit, with its delay and the original scope.
-  const pending = (wait ? wait.then(read) : read()).catch(error => {
+  // One retry per shared promise. A temporary evidence read failure is
+  // recoverable only in this same open design. Never replay a mutation.
+  const editor = getEditingControlState();
+  const pending = (wait ? wait.then(read) : read()).catch(async error => {
     const data = error?.response?.data ?? error?.data;
     const hint = retryAfterMs(error);
-    if (!context.identity || !current() || evidenceReads.get(key)?.promise !== pending ||
-        data?.rate_limited !== true || data.rate_limit_scope !== 'project_share_reads' ||
-        hint == null || hint >= 15000) throw error;
+    const sameRead = () => current() && evidenceReads.get(key)?.promise === pending;
+    if (!context.identity || !sameRead() || hint >= 15000) throw error;
+    const scopedLimit = data?.rate_limited === true && data.rate_limit_scope === 'project_share_reads' && hint != null;
+    const sameEditor = () => {
+      const live = getEditingControlState();
+      return editor.projectId === id && !!editor.session && live.projectId === id &&
+        live.session === editor.session && live.fence === editor.fence &&
+        live.status === 'editing' && live.expiresAt > Date.now();
+    };
+    if (!scopedLimit) {
+      const status = error?.response?.status ?? error?.status;
+      if (!(op === 'read_evidence' || (op === 'filter' && extra?.publication_probe)) ||
+          ![500, 502, 503, 504].includes(status) || data?.rate_limited || !sameEditor()) throw error;
+      // Wait outside the coordinator so renewal, saving and release can proceed.
+      await new Promise(resolve => setTimeout(resolve, Math.max(1200, hint ?? 0)));
+      if (!sameRead() || !sameEditor()) throw error;
+    }
     return coordinateEvidenceRead(async () => {
       const control = getEditingControlState();
-      if (control.projectId === id && control.status === "verifying") throw error; // never hold the coordinator while awaiting a renewal
+      if (control.projectId === id && control.status === "verifying") throw error;
+      if ((!scopedLimit || extra?.publication_probe) && !sameEditor()) throw error;
       return send();
-    }, () => current() && evidenceReads.get(key)?.promise === pending);
+    }, sameRead);
   }).then(result => {
     if (!current()) throw new Error("The evidence access context changed.");
     if (!retain) discard();
