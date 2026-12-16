@@ -18,7 +18,7 @@ const { outputFiles } = await build({
     export { resolveBassAuthorityState } from "@/components/room/bass/bassAuthorityState";
     export { acquireEditingControl, clearEditingControl, getEditingControlState, renewEditingControl } from "@/components/state/editingControlStore";
     export { sameHydratedDesign } from "@/components/state/conditionalDesignSave";
-    export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord } from "@/components/state/sharedProjectStore";
+    export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord, confirmOwnerGrant } from "@/components/state/sharedProjectStore";
     export { engineeringEntity, readStage2Candidates, readStage2Candidate, sharedPublicationProbe } from "@/components/state/engineeringEntityAccess";
     export { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
     export { saveCompletedPlan, completedPlanFailure } from "@/components/room/bass/optimiserPlan/completedPlanSave";
@@ -588,6 +588,34 @@ test('HEALTH-18 one interrupted publication probe or private read recovers only 
       assert.ok(calls.every(req=>req.op === 'read_evidence' || (req.op === 'filter' && req.publication_probe)),scenario);
       if (calls.length===2) assert.deepEqual(calls[1],calls[0]);
     } finally { fixture.clearEditingControl(); }
+  }
+});
+
+test("HEALTH-18 an opening limit is retried once, with no late request on departure or denial", async () => {
+  for (const scenario of ["recover","leave","deny","again"]) {
+    const abort = new AbortController();
+    const calls = [];
+    const fixture = app({functions:{invoke:async(_name,req)=>{
+      calls.push(req.action);
+      if (scenario === "deny") throw {response:{status:403}};
+      if (scenario === "leave") setTimeout(()=>abort.abort(),30);
+      if (calls.length===1 || scenario==="again") throw {response:{status:503,data:{
+        rate_limited:true,rate_limit_scope:"project_share_reads",retry_after:scenario==="leave"?23:1,
+      }}};
+      return {data:{active:true,controlled_entry:true}};
+    }}});
+    fixture.setSharedReadContext('tester','open');
+    const start=Date.now();
+    const check=fixture.confirmOwnerGrant('p',{requireAnswer:true, registeredOwner:true,signal:abort.signal});
+    if (scenario==="recover") assert.equal(await check,"controlled");
+    else await assert.rejects(check);
+    if (scenario==="leave"||scenario==="deny") {
+      assert.deepEqual(calls,["designer_status"]);
+      assert.ok(Date.now()-start<900);
+    } else {
+      assert.deepEqual(calls,["designer_status","designer_status"]);
+      assert.ok(Date.now()-start>=995);
+    }
   }
 });
 
