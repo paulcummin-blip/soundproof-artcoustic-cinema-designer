@@ -3,9 +3,49 @@
   "type": "object",
   "description": "A client-facing design report with frozen per-version comparison evidence.",
   "properties": {
-    "photo_layout": {"type": "string", "rls": {"create": {"user_condition": {"role": "__service_role_only__"}}, "update": {"user_condition": {"role": "__service_role_only__"}}, "write": {"user_condition": {"role": "__service_role_only__"}}}},
-    "review_receipts": {"type": "string", "rls": {"create": {"user_condition": {"role": "__service_role_only__"}}, "update": {"user_condition": {"role": "__service_role_only__"}}, "write": {"user_condition": {"role": "__service_role_only__"}}}},
-    "document_operation_id": { "type": "string" },
+    "photo_layout": {
+      "type": "string",
+      "rls": {
+        "create": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "write": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        }
+      }
+    },
+    "review_receipts": {
+      "type": "string",
+      "rls": {
+        "create": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "write": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        }
+      }
+    },
+    "document_operation_id": {
+      "type": "string"
+    },
     "project_id": {
       "type": "string",
       "description": "ID of the parent Project."
@@ -151,12 +191,23 @@
           "default": "professional",
           "nullable": true
         },
-        "project_brief_revision": {"type":"string","nullable":true},
-        "without_brief": {"type":"boolean","default":false},
+        "project_brief_revision": {
+          "type": "string",
+          "nullable": true
+        },
+        "without_brief": {
+          "type": "boolean",
+          "default": false
+        },
         "brief_coverage_required": {
           "type": "boolean",
           "default": false,
           "description": "True when this proposal was created under the Steering Brief workflow and the editorial coverage gate applies to it. Set at creation time by generateProposal. Existing proposals predating the workflow carry no such flag and are never blocked by the gate. Stored as a declared metadata property so the platform persists it; an undeclared key is stripped at write time."
+        },
+        "design_rationale": {
+          "type": "string",
+          "nullable": true,
+          "description": "The dealer's approved Optional Design Notes for this proposal (at most 1500 characters, privacy-screened before storage). Optional professional context for the writer, section regeneration and contextual ADI rewriting: never engineering evidence, never a client requirement, never mandatory. Absent on proposals created without notes. Stored as a declared metadata property so the platform persists it; an undeclared key is stripped at write time."
         },
         "narrative_steer": {
           "type": "object",
@@ -186,13 +237,23 @@
           }
         },
         "source_identity": {
-          "type": "object", "additionalProperties": true, "nullable": true
+          "type": "object",
+          "additionalProperties": true,
+          "nullable": true
         },
         "report_evidence": {
-          "type": "array", "items": { "type": "object", "additionalProperties": true }
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
         },
         "clarification_answers": {
-          "type": "array", "items": { "type": "object", "additionalProperties": true }
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
         },
         "project_interpretation": {
           "type": "object",

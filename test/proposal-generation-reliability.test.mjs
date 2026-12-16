@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {writingBrief} from '../base44/shared/clientBrief.js';
+import {writingBrief, unsafeLine} from '../base44/shared/clientBrief.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { briefScreenContingency } from '../base44/shared/proposalWriter/writerClausePrecision.js';
@@ -47,7 +47,7 @@ function handlerFor({ recordingFails = false, authFails = false } = {}) {
     },
   };
   const dependencies = {
-    writingBrief,
+    writingBrief, unsafeLine,
     createClientFromRequest: () => client,
     normaliseNarrativeSteer: () => ({ excluded_topics: [] }),
     startOperation: async (_client, details) => captured.starts.push(details),
