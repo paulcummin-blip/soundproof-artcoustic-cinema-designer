@@ -20,7 +20,7 @@ export default function useSharedListState(enabled) {
     });
     return () => { active = false; };
   }, [enabled, epoch]);
-  // The card polling effect consumes one snapshot per completed list.
+  // Poll once for each completed list, then on focus or the normal timer.
   // A holder response re-renders Projects and must not restart that effect.
   const checking = enabled && checkedEpoch !== epoch;
   return useMemo(() => ({ ...state, checking }), [state, checking]);
