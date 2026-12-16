@@ -414,15 +414,15 @@ async function runRelease(projectId, session, fence, deadline) {
 // handles fencing internally.
 const inFlightSaves = new Set();
 
-export function saveSharedProject(projectId, changes, revision, versionId) {
-  const run = saveSharedProjectNow(projectId, changes, revision, versionId);
+export function saveSharedProject(projectId, changes, revision, versionId, readOwnedDesign) {
+  const run = saveSharedProjectNow(projectId, changes, revision, versionId, readOwnedDesign);
   inFlightSaves.add(run);
   const settled = () => inFlightSaves.delete(run);
   run.then(settled, settled);
   return run;
 }
 
-async function saveSharedProjectNow(projectId, changes, revision, versionId) {
+async function saveSharedProjectNow(projectId, changes, revision, versionId, readOwnedDesign) {
   if (state.status === "verifying" && state.projectId === String(projectId)) {
     return { saved: false, verifying: true, error: "Editing control is being re-verified. Your edits are preserved; saving resumes automatically." };
   }
@@ -473,12 +473,15 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
     if (err?.name === "AbortError") {
       return { saved: false, error: "Editing authority changed or expired before saving. Your edits are preserved." };
     }
-    if (hasRateLimit(err)) {
+    const limited = hasRateLimit(err);
+    // A lost response can follow a committed save. Try the same exact receipt
+    // check once, keeping the original writer in flight throughout the read.
+    if (limited || (versionId && revision && isRetryableFailure(err))) {
       if (isCurrent() && data?.write_not_started !== true && err?.code !== "RATE_LIMIT_WAIT") {
-        set({ status: "verifying", saveOutcomeUnverified: true, error: null });
-        const ownsLiveVerification = () => state.projectId === String(projectId)
+        if (limited) set({ status: "verifying", saveOutcomeUnverified: true, error: null });
+        const ownsLiveVerification = limited ? () => state.projectId === String(projectId)
           && state.session === session && state.fence === fence && state.status === "verifying"
-          && state.saveOutcomeUnverified && state.expiresAt > Date.now();
+          && state.saveOutcomeUnverified && state.expiresAt > Date.now() : isCurrent;
         const verify = async (action, fields = {}) => {
           const response = await invokePilotRequest(base44, {
             action, project_id: String(projectId), correlation_id: newCorrelationId(), ...fields,
@@ -489,18 +492,18 @@ async function saveSharedProjectNow(projectId, changes, revision, versionId) {
           const result = await reconcileSharedSave({
             projectId: String(projectId), versionId, fence, saveId, revision, sharedFields: changes?.shared_fields,
             isCurrent: ownsLiveVerification,
-            readDesign: () => verify("read_shared"),
+            readDesign: readOwnedDesign || (() => verify("read_shared")),
             readHolder: () => verify("holder"),
             settle: async () => (await verify("settle", { session, fence, save_id: saveId })).settled === true,
           });
           if (result && ownsLiveVerification()) {
-            set({ status: "editing", saveOutcomeUnverified: false, error: null, retriesExhausted: false });
+            if (limited) set({ status: "editing", saveOutcomeUnverified: false, error: null, retriesExhausted: false });
             return result;
           }
-        } catch { /* Leave writes paused when the save outcome cannot be established. */ }
-        return { saved: false, verifying: true, error: "The save outcome is unverified. Your edits are preserved." };
+        } catch { /* An unavailable receipt never proves success. */ }
+        if (limited) return { saved: false, verifying: true, error: "The save outcome is unverified. Your edits are preserved." };
       }
-      return { saved: false, rateLimited: true, error: "The service is rate limited. Your edits are preserved." };
+      if (limited) return { saved: false, rateLimited: true, error: "The service is rate limited. Your edits are preserved." };
     }
     reportEditingFailure({
       action: "save", stage: "save_request", correlationId,
