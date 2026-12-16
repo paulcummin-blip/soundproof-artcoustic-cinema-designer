@@ -11,7 +11,7 @@ import ProjectAssetsSection from "@/components/projectAssets/ProjectAssetsSectio
 import ShareControl from "@/components/projects/ShareControl";
 import SharedProjectBadge from "@/components/projects/SharedProjectBadge";
 import DealerOriginBanner from "@/components/projects/DealerOriginBanner";
-import { getProjectEditingAvailable } from "@/components/state/projectEditingStatusStore";
+import { getProjectEditingAvailable, recheckEditingAvailable } from "@/components/state/projectEditingStatusStore";
 import { isGrantActive, subscribeGrantActive, getGrantActiveVersion } from "@/components/state/sharedProjectStore";
 import ProjectEditingStatusNotice from "@/components/projects/ProjectEditingStatusNotice";
 
@@ -475,6 +475,7 @@ export default function ProjectCardPrototype({
             collisions={collisions}
             readOnly={isSharedRecipient}
             blocked={inUse || reconciling}
+            checkAvailability={inUse && editingAvailable === true ? recheckEditingAvailable : null}
           />
 
           {reconciling && (
@@ -488,7 +489,7 @@ export default function ProjectCardPrototype({
           )}
           {inUse && (
             <ProjectEditingStatusNotice locked title="Project in use"
-              detail={`${holderName} is currently working on this design.`} />
+              detail={editingAvailable === true ? `Select Open to check whether ${holderName} has finished.` : `${holderName} is currently working on this design.`} />
           )}
 
         </div>

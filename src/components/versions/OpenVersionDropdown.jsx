@@ -61,8 +61,17 @@ export default function OpenVersionDropdown({
   readOnly = false,
   // Both participants wait until the current designer has left.
   blocked = false,
+  checkAvailability = null,
 }) {
   const noCreate = readOnly;
+  const checking = useRef(null);
+  const [checkState, setCheckState] = useState("idle");
+  const canRecheck = blocked && !!checkAvailability;
+  const busy = checkState === "checking";
+  useLayoutEffect(() => {
+    setCheckState("idle");
+    return () => { checking.current = null; };
+  }, [projectId, activeVersionId, readOnly, loading, checkAvailability]);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -175,9 +184,18 @@ export default function OpenVersionDropdown({
     }
   };
 
-  const handleMainClick = () => {
-    if (loading || blocked) return;
-    navigateToDesigner();
+  const handleMainClick = async () => {
+    if (loading || checking.current || (blocked && !canRecheck)) return;
+    if (!blocked) return navigateToDesigner();
+    const request = {};
+    checking.current = request;
+    const current = () => checking.current === request;
+    setCheckState("checking");
+    const clear = await checkAvailability(projectId, current).catch(() => false);
+    if (!current()) return;
+    checking.current = null;
+    setCheckState(clear ? "idle" : "unavailable");
+    if (clear) navigateToDesigner();
   };
 
   const handleArrowClick = () => {
@@ -187,21 +205,21 @@ export default function OpenVersionDropdown({
 
   return (
     <div ref={dropdownRef} className="relative inline-block text-left w-full">
-      <div className="w-full flex items-stretch rounded-md overflow-hidden" style={{ background: blocked ? "#F3F3F2" : buttonColor }}>
+      <div className="w-full flex items-stretch rounded-md overflow-hidden" style={{ background: blocked && !canRecheck ? "#F3F3F2" : buttonColor }}>
         {/* Main button — opens the active version immediately */}
         <button
           onClick={handleMainClick}
-          disabled={loading || blocked}
+          disabled={loading || busy || (blocked && !canRecheck)}
           className="flex-1 flex items-center px-3 py-2 text-sm font-medium transition-all duration-200 disabled:opacity-50 hover:brightness-110"
           style={{
-            color: blocked ? "#8B8378" : BRAND.btnText,
-            cursor: blocked ? "not-allowed" : undefined,
+            color: blocked && !canRecheck ? "#8B8378" : BRAND.btnText,
+            cursor: busy ? "wait" : blocked && !canRecheck ? "not-allowed" : undefined,
             fontFamily: "Didact Gothic, sans-serif",
             letterSpacing: "0.02em",
           }}
-          title={loading ? "Loading versions…" : "Open the current version"}
+          title={loading ? "Loading versions…" : canRecheck ? "Check availability and open" : "Open the current version"}
         >
-          <span>{loading ? "Loading…" : "Open"}</span>
+          <span>{loading ? "Loading…" : busy ? "Checking…" : "Open"}</span>
         </button>
 
         {/* Divider between main button and arrow */}
@@ -226,6 +244,9 @@ export default function OpenVersionDropdown({
         </button>
       </div>
 
+      {canRecheck && checkState === "unavailable" && (
+        <div role="status" className="mt-1 text-xs">Editing is still unavailable. Try again shortly.</div>
+      )}
       {open && !blocked && !loading && menuPos && createPortal(
         <div
           ref={menuRef}

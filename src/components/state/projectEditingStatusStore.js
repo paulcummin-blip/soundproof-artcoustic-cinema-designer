@@ -52,6 +52,25 @@ function setAvailable(projectId, value) {
   listeners.forEach((l) => l());
 }
 
+// A card may still show the other participant until the next 25 s poll.
+// An explicit Open can read once now, without taking over or recovering a save.
+// The designer still performs the authoritative acquisition and version read.
+export async function recheckEditingAvailable(projectId, isCurrent) {
+  const generation = pendingHolders;
+  const valid = () => generation === pendingHolders && isCurrent();
+  try {
+    const response = await invokePilotRequest(base44, {
+      action: "holder", project_id: String(projectId), correlation_id: newCorrelationId(),
+    }, { priority: 0, isCurrent: valid });
+    const data = response?.data;
+    return valid() && data?.active === true && data.editing_enabled === true &&
+      data.unresolved_save === false && data.holder_role === null &&
+      data.holder === null && data.pending === null;
+  } catch {
+    return false;
+  }
+}
+
 function fetchHolder(projectId, pending) {
   const id = String(projectId);
   if (pending.has(id)) return pending.get(id);

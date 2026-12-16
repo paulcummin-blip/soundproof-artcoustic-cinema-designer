@@ -94,3 +94,26 @@ test('holder updates do not restart card checks, a new list still does',async()=
   await act(async()=>{root.update(React.createElement(Probe))});
   assert.equal(checks,2);root.unmount();
 });
+
+test('stale Open uses one fresh read and never overrides a lock, pending work or changed identity',async()=>{
+  const {base44}=await import('../src/test/mocks/base44ClientMock.mjs');
+  const {recheckEditingAvailable,resetProjectEditingStatus}=await import('../src/components/state/projectEditingStatusStore.js');
+  const invoke=base44.functions.invoke;
+  const clear={active:true,editing_enabled:true,holder:null,holder_role:null,pending:null,unresolved_save:false};
+  const calls=[];
+  try {
+    let data=clear;
+    base44.functions.invoke=async(name,payload)=>{calls.push([name,payload.action,payload.project_id]);return {data}};
+    const read=()=>recheckEditingAvailable('p',()=>true);
+    assert.equal(await read(),true);assert.deepEqual(calls,[['projectSharePilot','holder','p']]);
+    for(const patch of [{holder:{}},{holder_role:'recipient'},{holder_role:'owner'},{active:false},
+      {unresolved_save:true},{pending:{}},{editing_enabled:false},{holder:undefined}]){
+      data={...clear,...patch};assert.equal(await read(),false);
+    }
+    data=clear;assert.equal(await recheckEditingAvailable('p',()=>false),false);
+    base44.functions.invoke=async()=>{resetProjectEditingStatus();return {data}};
+    assert.equal(await read(),false);
+    base44.functions.invoke=async()=>{throw new Error('unavailable')};
+    assert.equal(await read(),false);
+  } finally {base44.functions.invoke=invoke;resetProjectEditingStatus()}
+});
