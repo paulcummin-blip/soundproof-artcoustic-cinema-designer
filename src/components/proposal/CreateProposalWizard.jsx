@@ -662,7 +662,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     } catch (err) {
       console.error('Generation failed',err?.response?.status);
       const errorData = err?.response?.data;
-      if (errorData?.cleanup_succeeded === true) {
+      if (errorData?.cleanup_succeeded === true || errorData?.retry_empty_proposal === true) {
         creationRequestIdRef.current = null;
       }
       setGenerationPhase(GENERATION_PHASE.FAILED);

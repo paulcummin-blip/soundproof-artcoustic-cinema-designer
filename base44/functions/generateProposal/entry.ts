@@ -843,6 +843,8 @@ export default async function(req) {
       incident_reference: incidentResult?.reference || null,
       incident_recorded: incidentResult?.recorded === true,
       recovery_available: recoveryAvailable,
+      retry_empty_proposal: Boolean(sharedAccess && proposal?.id && !unconfirmed &&
+        incidentContext?.errorCode==='evidence_unavailable'),
     }, { status: error?.status || 500 });
   }
 }

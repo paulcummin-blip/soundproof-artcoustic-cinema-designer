@@ -50,11 +50,17 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
   let contextRevision = await requireDocumentContext(scope, report.context_revision ?? report.payload?.design_intent?.context_revision);
   let writes = Promise.resolve();
   let unsettledHeader = false;
-  function save(entity, record, prior = null) {
+  let template, recovery;
+  let admittedProposal;
+  function save(entity, record, prior = null, group = null) {
     const next = writes.then(async () => {
-      const fresh = await resolveDocumentAccess(base44, user, body, true);
+      const fresh = group || await resolveDocumentAccess(base44, user, body, true, {distinguishReadFailure:true});
+      if (!fresh.viaShared || fresh.project.account_id!==identity.account_id ||
+          fresh.version.id!==identity.version_id || fresh.project.id!==identity.project_id ||
+          fresh.shared.grant.id!==scope.shared.grant.id) throw documentError(409,'The shared design changed.');
       await requireReportPublication(fresh, fingerprint);
-      await requireDocumentContext(fresh, contextRevision);
+      // The controlled writer reads context, version and live grant again after admission.
+      if (!group) await requireDocumentContext(fresh, contextRevision);
       if (prior && !prior.id) throw documentError(409, 'The proposal record could not be verified.');
       return writeSharedDocument({ scope: fresh, user, body: { ...body, context_revision: contextRevision }, record, previous: prior, entity, type: {} });
     });
@@ -71,6 +77,35 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
     return save(entity, patch, rows[0]);
   }
   return {
+    expectSections: rows => { template = rows; },
+    async saveSections(rows, patchFor) {
+      // Exactly one validated, server-defined set in this invocation. No scope
+      // crosses a writer call or survives into another request. Each mutation
+      // still has independent grant admission, live lease, context, version,
+      // publication, conditional update and read-back settlement.
+      if (!admittedProposal || !template || rows.length!==template.length ||
+          rows.some((r,i)=>r.proposal_id!==admittedProposal.id || r.section_type!==template[i].section_type ||
+             r.order_index!==i || r.account_id!==identity.account_id)) throw documentError(409,'Check the proposal sections.');
+      const fresh=await resolveDocumentAccess(base44,user,body,true,{distinguishReadFailure:true});
+      await requireDocumentContext(fresh,contextRevision);
+      const live=items(await fresh.entities.Proposal.filter({...identity,id:admittedProposal.id},'-updated_date',2));
+      if (live.length!==1 || live[0].status!=='generating' ||
+          live[0].document_operation_id!==admittedProposal.document_operation_id ||
+          live[0].updated_date!==admittedProposal.updated_date) throw documentError(409,'The proposal changed during writing.');
+      const stored=[];
+      for (let i=0;i<rows.length;i++) {
+        const section=rows[i], previous=recovery?.prior[i], patch=patchFor(section);
+        if (previous && !patch) stored.push(previous);
+        else stored.push(await save('ProposalSection',previous?patch:{...section,...patch},previous,fresh));
+      }
+      const check=await fresh.entities.ProposalSection.filter({...identity,proposal_id:admittedProposal.id},'order_index',rows.length+1);
+      if (!Array.isArray(check) || check.length!==rows.length || stored.some((record,i)=>!check.some(
+          row=>row.id===record.id && row.document_operation_id===record.document_operation_id &&
+          row.updated_date===record.updated_date && row.order_index===i && row.section_type===template[i].section_type))) {
+        throw documentError(409,'The saved sections changed. Check the proposal before continuing.');
+      }
+      return stored;
+    },
     headerUnverified: () => unsettledHeader,
     confirmContextRevision: value => {
       if (value !== contextRevision) throw documentError(409, 'Design Context changed before proposal generation.');
@@ -81,10 +116,23 @@ export async function sharedProposalGenerationAccess(base44, user, body) {
         ...entities.Proposal,
         create: async row => {
           const header = storedProposalHeader(row);
-          const resume = await findInterruptedHeader(scope,header,{requireMatch:true});
+          const resume = await findInterruptedHeader(scope,header,{requireMatch:true,template,actor:user.id,
+            onVerified:value=>{ recovery=value; }});
+          if (recovery?.stalled) {
+            // Never take over an operation which progressed while it was being checked.
+            const op=recovery.op;
+            if (!op.id || !op.updated_date) throw documentError(409,'Check proposal progress before retrying.');
+            const claim=await scope.entities.MonitoredOperation.updateMany({...identity,id:op.id,
+              operation_id:resume.creation_request_id,operation_type:'proposal_generation',state:op.state,
+              current_stage:'preparing_evidence',updated_date:op.updated_date},{$set:{
+              state:'failed',error_code:'OPERATION_STALLED',completed_at:new Date().toISOString(),
+              diagnostic_summary:'Confirmed stall before writing. Empty sections and no generation verified on retry.'}});
+            if (claim?.updated!==1) throw documentError(409,'Check proposal progress before retrying.');
+          }
           unsettledHeader = true;
           const stored = await save('Proposal', header, resume);
           unsettledHeader = false;
+          admittedProposal=stored;
           proposalIds.add(stored.id);
           return stored;
         },
