@@ -33,19 +33,19 @@ cat <<'CHECK'
     } else if(mode==='one-pass') {
       await access.saveSections(rows,edits);
     } else {
-      const versionTime=version.updated_date,holder=fixtureGrant.holder,rev=context.updated_date;
+      const versionTime=version.updated_date,holder=fixtureGrant.holder,rev=context.updated_at;
       const initialCreate=db.ProposalSection.create;
       db.ProposalSection.create=async row=>{
         const stored=await initialCreate(row);
         if(mode==='revoked') fixtureGrant.active=false;
         if(mode==='expired') fixtureGrant.holder={...holder,expiresAt:0};
-        if(mode==='changed-context') context.updated_date='2026-12-13T01:00:00.000Z';
+        if(mode==='changed-context') context.updated_at='2026-12-13T01:00:00.000Z';
         if(mode==='changed-version') version.updated_date='2026-12-13T01:00:00.000Z';
         return stored;
       };
       await assert.rejects(access.saveSections(rows,edits),e=>[403,409].includes(e.status),mode);
       assert.equal(db.ProposalSection.rows.filter(r=>r.proposal_id===p.id).length,1);
-      fixtureGrant.active=true;fixtureGrant.holder=holder;context.updated_date=rev;version.updated_date=versionTime;
+      fixtureGrant.active=true;fixtureGrant.holder=holder;context.updated_at=rev;version.updated_date=versionTime;
       db.ProposalSection.create=initialCreate;
       assert.equal(fixtureGrant.pending,null);console.log('Protected:',mode);
       continue;
