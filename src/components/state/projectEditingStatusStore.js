@@ -174,7 +174,6 @@ export function useProjectEditingStatus(projectIds, scope, waitForRelease, list 
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("focus", onWake);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, scope, waitForRelease, list]);
 }
 
