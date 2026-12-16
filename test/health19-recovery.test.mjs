@@ -37,3 +37,8 @@ test('unavailable is never missing, previous identity cannot authorise recovery'
  assert.ok(confirmedOutdated(v,'a'));assert.ok(!confirmedOutdated(v,'b'));
  assert.ok(!confirmedOutdated({...v,readStatus:'unavailable'},'a'));
 });
+test('confirmed recovery may precede background placement but never a foreground search',()=>{
+ const ready={...i,stage2Updating:true,stage2Owner:'bda-rec:fixture'};
+ assert.equal(decide(ready).run,true);
+ for(const block of [{stage2Owner:'explicit'},{heavyActionRunning:true},{targetCacheHydrated:false},{userQuiet:false},{restoredOutdated:false},{cachedContract:true},{calculationInProgress:true}]) assert.equal(decide({...ready,...block}).run,false);
+});
