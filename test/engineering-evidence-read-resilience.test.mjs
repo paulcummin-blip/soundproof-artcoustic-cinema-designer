@@ -19,7 +19,7 @@ const { outputFiles } = await build({
     export { acquireEditingControl, clearEditingControl, getEditingControlState, renewEditingControl } from "@/components/state/editingControlStore";
     export { sameHydratedDesign } from "@/components/state/conditionalDesignSave";
     export { setSharedReadContext, setSharedViewVersion, setSharedSummaries, getSharedVersionRecord } from "@/components/state/sharedProjectStore";
-    export { engineeringEntity, readStage2Candidates, readStage2Candidate } from "@/components/state/engineeringEntityAccess";
+    export { engineeringEntity, readStage2Candidates, readStage2Candidate, sharedPublicationProbe } from "@/components/state/engineeringEntityAccess";
     export { readProjectRecord, readProjectVersionRecord } from "@/components/state/projectReadCache";
     export { saveCompletedPlan, completedPlanFailure } from "@/components/room/bass/optimiserPlan/completedPlanSave";
     export { syncStage1PlacementCache } from "@/components/room/bass/stage1/stage1PlacementPersistence";
@@ -560,6 +560,37 @@ test("shared missing snapshot stops after one projected check and never continue
   assert.equal(await publish(),false);
   assert.equal(queries.length,1);
 });
+test('HEALTH-18 one interrupted publication probe or private read recovers only for the same editor', async () => {
+  for (const scenario of ['probe', 'evidence', 'denied', 'released', 'repeat', 'long-delay', 'changed-user']) {
+    const calls = [];
+    const fixture = app({functions:{invoke:async (_name, request)=>{
+      if (request.action === 'acquire') return {data:{acquired:true,fence:7,expiresAt:Date.now()+60000}};
+      calls.push(request);
+      if (calls.length === 1 || scenario === 'repeat') {
+        if (scenario === 'released') setTimeout(()=>fixture.clearEditingControl(), 50);
+        if (scenario === 'changed-user') setTimeout(()=>fixture.setSharedReadContext('different','open'), 50);
+        throw {response:{status:scenario === 'denied' ? 403 : scenario === 'probe' ? 500 : 503,
+          data:scenario === 'long-delay' ? {retry_after:90} : {}}};
+      }
+      return {data:{records:[{id:'matched'}]}};
+    }}});
+    fixture.setSharedReadContext('tester','open');
+    fixture.setSharedSummaries([{id:'project',active_version_id:'v'}]);
+    try {
+      await fixture.acquireEditingControl('project',{controlledEntry:true});
+      const read = () => scenario === 'evidence'
+        ? fixture.readStage2Candidate('project','v','row','r1','canonical')
+        : fixture.sharedPublicationProbe('project','v',fixture.getEditingControlState());
+      const results = await Promise.allSettled([read(),read()]);
+      const recovers = ['probe','evidence'].includes(scenario);
+      assert.equal(calls.length,recovers || scenario === 'repeat' ? 2 : 1,scenario);
+      assert.ok(results.every(r=>r.status===(recovers?'fulfilled':'rejected')),scenario);
+      assert.ok(calls.every(req=>req.op === 'read_evidence' || (req.op === 'filter' && req.publication_probe)),scenario);
+      if (calls.length===2) assert.deepEqual(calls[1],calls[0]);
+    } finally { fixture.clearEditingControl(); }
+  }
+});
+
 test("a scoped engineering read shares a single retry after an upstream limit", async () => {
   let reads=0;
   const fixture=app({functions:{invoke:async ()=>{
