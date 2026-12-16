@@ -930,6 +930,7 @@ appState, // Pass appState directly for setters
       // completed while this autosave was in flight and already incremented it.
       const myToken = r.saveToken;
       let finishSave;
+      let attemptedBaseline;
 
       try {
         // The payload and its destination are one capture, before any await.
@@ -949,6 +950,12 @@ appState, // Pass appState directly for setters
 
         // If nothing really changed since last commit, clear dirty and stop
         if (sig === r.lastSavedSig) {
+          // A lost acknowledgement can leave storage ahead of this signature.
+          const unresolved = saveBaselineRef.current?.unconfirmedDesignStatus;
+          if (unresolved) {
+            setAutosaveStatus(unresolved);
+            return;
+          }
           r.dirty = false;
           setAutosaveStatus("saved");
           r.inFlight = false;
@@ -1033,6 +1040,7 @@ appState, // Pass appState directly for setters
             throw new Error("The edited version changed during save.");
           }
         };
+        attemptedBaseline = baseline;
         const autoSaveMode = getSaveMode(effectiveProjectId);
         if (autoSaveMode === "server") {
           // SHARE-02B: route through the server's authorised save operation.
@@ -1076,6 +1084,7 @@ appState, // Pass appState directly for setters
           }
         }
 
+        delete baseline.unconfirmedDesignStatus;
         finishSave?.(true);
         // If the project switched while we were awaiting, our write is stale —
         // do not stamp state for a different project.
@@ -1150,7 +1159,9 @@ appState, // Pass appState directly for setters
           return;
         }
         if (globalThis.__B44_LOGS) console.error("Error during autosave:", e);
-        setAutosaveStatus(e?.code === DESIGN_CONFLICT ? "conflict" : "error");
+        const failureStatus = e?.code === DESIGN_CONFLICT ? "conflict" : "error";
+        if (attemptedBaseline) attemptedBaseline.unconfirmedDesignStatus = failureStatus;
+        setAutosaveStatus(failureStatus);
       } finally {
         r.inFlight = false;
       }
@@ -1187,10 +1198,13 @@ appState, // Pass appState directly for setters
     const resumed = paused && paused.project === effectiveProjectId && paused.version === activeVersionIdRef.current &&
       paused.generation === loadGenerationRef.current && paused.session === electronicEditingControl.session &&
       paused.fence === electronicEditingControl.fence && electronicEditingControl.status === "editing";
-    if (currentSig === r.lastSavedSig) {
-      // Already in sync — no need to queue anything
-      if (!r.inFlight) setAutosaveStatus("saved");
-      r.dirty = false;
+    // Reverting an edit cancels a queued change only before dispatch. Once
+    // the write is in flight the revert is itself the latest edit to save.
+    if (currentSig === r.lastSavedSig && !r.inFlight) {
+      r.lastQueuedSig = currentSig;
+      const unresolved = saveBaselineRef.current?.unconfirmedDesignStatus;
+      r.dirty = !!unresolved;
+      setAutosaveStatus(unresolved || "saved");
     } else if (currentSig !== r.lastQueuedSig || (resumed && !r.inFlight)) {
       // Payload has changed AND differs from what is already queued — reschedule
       r.dirty = true;
@@ -1649,6 +1663,7 @@ appState, // Pass appState directly for setters
     }
     rMS.inFlight = true;
     let finishSave;
+    let attemptedBaseline;
 
     try {
       const savedVersionId = activeVersionIdRef.current;
@@ -1739,6 +1754,7 @@ appState, // Pass appState directly for setters
             throw new Error("The edited version changed during save.");
           }
         };
+        attemptedBaseline = baseline;
         if (saveMode === "server") {
           // SHARE-02B: route through the server's authorised save operation.
           // The server fences internally; skip assertDesignUnchanged.
@@ -1780,6 +1796,7 @@ appState, // Pass appState directly for setters
           }
         }
 
+        delete baseline.unconfirmedDesignStatus;
         finishSave?.(true);
         // If the project switched while we were awaiting, do not stamp state.
         if (loadGenerationRef.current !== myGeneration) {
@@ -1857,7 +1874,9 @@ appState, // Pass appState directly for setters
     } catch (e) {
       finishSave?.(false, e);
       rMS.lastError = e?.message;
-      setAutosaveStatus(e?.code === DESIGN_CONFLICT ? "conflict" : "error");
+      const failureStatus = e?.code === DESIGN_CONFLICT ? "conflict" : "error";
+      if (attemptedBaseline) attemptedBaseline.unconfirmedDesignStatus = failureStatus;
+      setAutosaveStatus(failureStatus);
       if (globalThis.__B44_LOGS) console.error("Error during manual save:", e);
       return { success: false, error: e.message || String(e) };
     } finally {
