@@ -143,7 +143,11 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // and keep the P12 screen-stage difference distinct from P13/P16 using "screen
 // stage" (two words) rather than a hyphenated form. No section identity, word
 // limit, figure, level, product, claim-grounding or validation rule changed.
-const CURRENT = 'proposal-writer-prompt-36';
+// Generation 37 is the PROPOSAL-05C editorial refinement: one distinct purpose per
+// section, evidence boundaries kept internal, the three cinema sound pillars kept
+// apart, and a natural customer-specific close. No section identity, word limit,
+// claim grounding or validation rule changed.
+const CURRENT = 'proposal-writer-prompt-37';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

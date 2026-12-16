@@ -16,7 +16,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': '22e30a7cfe5ff05130b21537e67623fc0835c091419b7fca56f342c90c2de72e',
+  'base44/shared/proposalWriter/writerContractSchema.js': '9dbd68b5ca54ce37008aab8e547630a536c1c61bf7d6617db6ed24daf78827cd',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
@@ -32,7 +32,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // the shared strength statements are composed from and the rules the writer is
   // held to, so a draft can always be traced to the exact language authority it was
   // written under.
-  'base44/shared/performanceLanguageAuthority.js': '0e815b1800fb1e7dc4eb1f56b7b7024ab6ed410ee84b4b61ebe2f7ac8cae56d2',
+  'base44/shared/performanceLanguageAuthority.js': 'fd2905a6b6774d8e10ac681f1dae05f6e51eed845d310622ebc037bd0c9f5191',
   // The narrative steer: the designer's three-state preference over the topics ADI
   // offers. It carries the rule the writer reads — a preference is an ingredient,
   // never a section plan — so a draft can always be traced to the exact steer it was
@@ -46,7 +46,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '945794ed1b39be0f5028c96c2184ef00f0e1775f4b5e100cbeb49a359a6ec21c',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '0a90629797fc488129f40f2929dd25170a5af7a0e3bc4e0aa5c696df60383d46',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': 'd634d26b8ff55839df6014e71ee50c1f31bcd281b58ed079fe94bde439ba0ec0',
   // The cinema sound editorial knowledge: the opening and overview direction and the
@@ -97,7 +97,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // proposal is written to, and the approved reference passages it shows instead
   // of any example of wording to avoid. Hashed so a draft can always be traced to
   // the standard it was written under.
-  'base44/shared/proposalWriter/writerNaturalWritingStandard.js': '1056cc302a922e89ae1d359748eb26bf3a4a6f99805f80d73f201b7f2d0f8f97',
+  'base44/shared/proposalWriter/writerNaturalWritingStandard.js': 'c4604e61d8a4c62595043708565c9ccf4c5fa65867992a9c02b4db5ac5dea8bf',
   // The deterministic half of that standard: the punctuation rule, the stock
   // connectives, the mechanical repeated opener and the generic claim phrases.
   'base44/shared/proposalWriter/writerNaturalWritingRules.js': 'e1ea352c89ca451359785e853d46345c2c8b9cb3ec146a98b2946b36f9c99aa5',
