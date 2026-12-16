@@ -57,3 +57,17 @@ test('a closed browser needs no active UI for the scheduled worker; only an auth
   }
   assert.equal(entry.count(),1);
 });
+
+test('fresh available card makes no duplicate read, pending card verifies, later poll sees a new holder', async () => {
+  const {store,calls}=await loadStore([
+    {editing_enabled:true,unresolved_save:true,verify_publication_operation:'publication'},
+    {recovered:true},{editing_enabled:true},{editing_enabled:true,holder_role:'owner'}]);
+  const ids=store.initialCardReads(['available','pending'],{availableCards:['available']});
+  assert.deepEqual(ids,['pending']);
+  assert.equal(store.getProjectEditingAvailable('available'),true);
+  await store.refreshEditingStatus(ids);
+  assert.equal(calls[1].save_id,'publication');
+  assert.ok(calls.every(c=>c.project_id==='pending'));
+  await store.refreshEditingStatus(['available']);
+  assert.equal(store.getProjectEditingHolder('available'),'owner');
+});
