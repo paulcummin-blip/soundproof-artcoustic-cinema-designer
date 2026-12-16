@@ -7,6 +7,7 @@ import {readSharePilotConfiguration} from './base44/shared/pilotShareFlag.js';
 db.SystemConfig=table([{share_pilot_enabled:true}]);
 for(const name of ['Project','ProjectVersion']) db[name].rows.forEach(r=>r.controlled_save=true);
 import {performSharedEngineeringOperation} from './base44/shared/sharedEngineeringPersistence.js';
+{
 const project = row('Project','pD2'), version = row('ProjectVersion','vD2');
 project.notes='private';project.room_width=5;
 Object.assign(version.design_state,{unrelated_field:'private',seating_positions:[{id:'s1',x:2,y:3,z:1}]});
@@ -51,5 +52,6 @@ for(const [obj,key,value] of [[g.holder,'expiresAt',0],[g.holder,'session','othe
  obj[key]=old;
 }
 console.log('PASS: scoped publication read, control, expiry, pending, account, revocation, privacy');
+}
 BEND
 ) | node --input-type=module
