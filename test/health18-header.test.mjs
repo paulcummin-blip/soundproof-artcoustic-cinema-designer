@@ -30,14 +30,17 @@ async function setup(){
       assert.equal(u.$set.pending,null);assert.equal(u.$set.holder,null);count++;return {updated:1};
     }}};
   const run=(actor='recipient')=>settleLandedPendingCacheWrite(entities,{actor,records:{version,project},grantId:'grant',now:()=>30});
-  const resume=()=>findInterruptedHeader({project,version,entities},storedProposalHeader(data));
+  const resume=options=>findInterruptedHeader({project,version,entities},storedProposalHeader(data),options);
   return {run,resume,version,row,data,pending,grant,ops,sections,count:()=>count};
 }
 test('same actor can settle a proven failed header only after expiry, then reuse just that empty row',async()=>{
   const f=await setup();
   assert.equal((await f.run()).status,'settled');assert.equal(f.count(),1);
   assert.equal((await f.resume()).id,'row');
+  assert.equal((await f.resume({requireMatch:true})).id,'row');
   f.data.client_brief='different';assert.equal(await f.resume(),null);
+  await assert.rejects(f.resume({requireMatch:true}),e=>e.status===409);
+  assert.equal(f.row.status,'generating');
   const h=storedProposalHeader(f.data);
   assert.deepEqual(h.metadata.clarification_answers,[]);assert.equal(h.metadata.word_count,'standard');
   assert.equal(h.metadata.report_evidence[0].project_report_snapshot_id,'snap');
