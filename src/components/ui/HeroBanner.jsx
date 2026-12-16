@@ -150,9 +150,10 @@ export default function DealerHero() {
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
         canvas.width = 60;
         canvas.height = 60;
+        // The brightness sample needs pixels immediately. Avoid stalling navigation on GPU readback.
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
         ctx.drawImage(img, 0, 0, 60, 60);
         const data = ctx.getImageData(0, 0, 60, 60).data;
         let sum = 0;
