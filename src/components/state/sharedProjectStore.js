@@ -15,6 +15,7 @@
 import { base44 } from "@/api/base44Client";
 import { newCorrelationId } from "@/components/state/correlationId";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
+import { retryAfterMs } from "@/lib/rateLimitCoordination";
 
 // --- Pilot participant identity (mirrors the backend handler) ---
 // Each pair binds a project, owner and recipient. Pair 0 is the existing
@@ -127,12 +128,40 @@ export function isSharedEditingProject(projectId) {
 // STEP-2: the owner side learns its grant state from the server (the existing
 // `status` action) before opening the designer, so a full reload behaves the same
 // as navigating from the Projects page. Never grants anything by itself.
-export async function confirmOwnerGrant(projectId, { requireAnswer = false, ownerAccountId = null, registeredOwner = false, ownerUser = null } = {}) {
+export async function confirmOwnerGrant(projectId, { requireAnswer = false, ownerAccountId = null, registeredOwner = false, ownerUser = null, signal } = {}) {
   const id = String(projectId);
   if (!requireAnswer && isGrantActive(id)) return true;
   if (!(ownerUser ? isShareEnabledDealer(ownerUser) : ownerMayShare()) && !registeredOwner) return false;
   try {
-    const res = await invokePilotRequest(base44, { action: requireAnswer ? "designer_status" : "status", project_id: id, correlation_id: newCorrelationId() }, { priority: 0 });
+    const context = readContext;
+    const isCurrent = () => !signal?.aborted && (!requireAnswer || readContext === context);
+    const read = () => invokePilotRequest(base44, {
+      action: requireAnswer ? "designer_status" : "status", project_id: id, correlation_id: newCorrelationId(),
+    }, { priority: 0, isCurrent });
+    let res;
+    try {
+      res = await read();
+    } catch (error) {
+      // No lease exists yet. A rate-limited opening check may outlast the
+      // ordinary queue. Wait once outside it and cancel on navigation.
+      const data = error?.response?.data ?? error?.data;
+      const delay = retryAfterMs(error);
+      if (!requireAnswer || !isCurrent() || ![429, 503].includes(httpStatus(error)) ||
+          data?.rate_limited !== true || data.rate_limit_scope !== "project_share_reads" ||
+          delay == null || delay > 60000) throw error;
+      await new Promise(resolve => {
+        const finish = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, delay);
+        signal?.addEventListener("abort", finish, { once:true });
+      });
+      if (!isCurrent()) throw error;
+      res = await read();
+    }
+    if (!isCurrent()) throw new Error("Project selection changed.");
     if (requireAnswer && typeof res?.data?.active !== "boolean") throw new Error("Sharing status unavailable.");
     const active = res?.data?.active === true;
     setGrantActiveProject(id, active);
