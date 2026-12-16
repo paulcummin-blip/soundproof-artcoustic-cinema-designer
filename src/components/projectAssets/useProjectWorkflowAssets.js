@@ -16,6 +16,8 @@
  * captured at read time still matches the live projectId.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getSharedReadContext, isSharedProject } from '@/components/state/sharedProjectStore';
+import { readSharedLibrary } from '@/components/library/issuedDocument/sharedIssuedDocuments';
 import { base44 } from '@/api/base44Client';
 import { subscribeIssuedExportStored } from '@/components/library/issuedExportSignal';
 import {
@@ -88,7 +90,17 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true, eag
     setError(null);
     let resultData = null;
     let caughtError = null;
+    const shared=isSharedProject(currentProjectId);
+    const context=getSharedReadContext();
     try {
+      if (shared) {
+        const {exportPage,versionPage}=await readSharedLibrary(currentProjectId);
+        if (exportPage.some(x=>!x.sharedLibraryRecord || x.project_id!==currentProjectId ||
+          !versionPage.some(v=>v.id===x.version_id && v.project_id===currentProjectId)))
+          throw Error('Check the shared project.');
+        // Only granted, issued documents. Never request private dealer images.
+        resultData={exportPage,versionPage,imagePage:[]};
+      } else {
       const [exportPage, imagePage, versionPage] = await Promise.all([
         base44.entities.ProjectAssetExport.filter(
           { project_id: currentProjectId },
@@ -101,16 +113,21 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true, eag
         ),
       ]);
       resultData = { exportPage, imagePage, versionPage };
+      }
     } catch (err) {
       caughtError = err;
     }
     const { shouldCommit, pendingRefresh } = onReadEnd(refreshStateRef.current, { projectId: currentProjectId, generation });
     if (shouldCommit) {
+      if (shared!==isSharedProject(currentProjectId) || context!==getSharedReadContext()) {
+        resultData=null;
+        caughtError=Error('The active project changed.');
+      }
       if (resultData) {
         const expItems = asItems(resultData.exportPage);
         const imgItems = asItems(resultData.imagePage);
         const verItems = asItems(resultData.versionPage);
-        writeAssetsCache(currentProjectId, { exports: expItems, images: imgItems, versions: verItems });
+        if (!shared) writeAssetsCache(currentProjectId, { exports: expItems, images: imgItems, versions: verItems });
         setExports(expItems);
         setImages(imgItems);
         setVersions(verItems);
@@ -145,6 +162,7 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true, eag
       setCountLoaded(false);
       return;
     }
+    if (isSharedProject(currentProjectId)) return;
     const { shouldRun, generation } = requestCount(refreshStateRef.current, { projectId: currentProjectId });
     if (!shouldRun) return;
     try {
@@ -193,7 +211,7 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true, eag
   useEffect(() => {
     if (eagerCounts) refreshCounts();
     if (enabled) {
-      const cached = projectId ? readAssetsCache(projectId) : null;
+      const cached = projectId && !isSharedProject(projectId) ? readAssetsCache(projectId) : null;
       if (cached) {
         setExports(cached.exports);
         setImages(cached.images);

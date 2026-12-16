@@ -60,7 +60,7 @@ async function fetchBlob(url) {
  * @param {Array}  params.versions — ProjectVersion records
  * @returns {Promise<{ok: boolean, skipped: Array, downloaded: number}>}
  */
-export async function downloadProjectAssetsZip({ projectName, exports = [], images = [], versions = [], project = null } = {}) {
+export async function downloadProjectAssetsZip({ projectName, exports = [], images = [], versions = [], project = null, signShared = null } = {}) {
   const zip = new JSZip();
   const rootName = sanitizeName(projectName);
   const root = zip.folder(rootName);
@@ -98,7 +98,9 @@ export async function downloadProjectAssetsZip({ projectName, exports = [], imag
       skipped.push({ filename: record?.filename || record?.title || 'unknown', reason: 'no stored file' });
       continue;
     }
-    const url = await resolveFileUrl(record);
+    const url = record.sharedLibraryRecord
+      ? await signShared?.(record).catch(()=>null)
+      : await resolveFileUrl(record);
     if (!url) {
       skipped.push({ filename: record?.filename || record?.title || 'unknown', reason: 'could not sign file' });
       continue;

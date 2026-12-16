@@ -23,6 +23,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, ExternalLink, FileText, Image as ImageIcon, Package, Loader2 } from 'lucide-react';
 import { useProjectWorkflowAssets } from './useProjectWorkflowAssets';
+import { isSharedProject, subscribeSharedProjects } from '@/components/state/sharedProjectStore';
 import { downloadProjectAssetsZip } from './downloadProjectAssetsZip';
 import { resolveIssuedDocumentUrl } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { ISSUED_DOCUMENT_LABEL, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
@@ -169,7 +170,7 @@ function renderSortedAssetRows({ exportRecords, imageRecords, versionNameById, p
           rowTitle={fullTimestamp}
           onOpen={openSingle(record)}
           onDownload={downloadSingle(record, 'document.pdf', fname)}
-          deleteButton={
+          deleteButton={!record.sharedLibraryRecord &&
             <AssetDeleteButton
               record={record}
               kind="export"
@@ -205,7 +206,12 @@ function renderSortedAssetRows({ exportRecords, imageRecords, versionNameById, p
   });
 }
 
-export default function ProjectAssetsSection({ projectId, projectName, compact = false, alwaysLoad = false, defaultOpen = false, project = null }) {
+export default function ProjectAssetsSection(props) {
+  const shared=React.useSyncExternalStore(subscribeSharedProjects,()=>isSharedProject(props.projectId));
+  return <ScopedProjectAssets key={String(props.projectId)+':'+shared} {...props}/>;
+}
+
+function ScopedProjectAssets({ projectId, projectName, compact = false, alwaysLoad = false, defaultOpen = false, project = null }) {
   const [open, setOpen] = useState(defaultOpen);
   const [zipping, setZipping] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -266,7 +272,7 @@ export default function ProjectAssetsSection({ projectId, projectName, compact =
     if (zipping || totalAssets === 0) return;
     setZipping(true);
     try {
-      await downloadProjectAssetsZip({ projectName, exports, images, versions, project });
+      await downloadProjectAssetsZip({ projectName, exports, images, versions, project, signShared:resolveIssuedDocumentUrl });
     } catch (err) {
       console.error('[ProjectAssetsSection] ZIP failed:', err);
       alert('Could not build the asset ZIP. Please try again.');
