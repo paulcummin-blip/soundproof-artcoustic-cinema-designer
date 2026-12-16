@@ -2177,7 +2177,7 @@ function RoomDesignerWithState() {
 
       <RoomDesignerHeader
         loadState={loadState}
-        autosaveStatus={autosaveStatus}
+        autosaveStatus={editingControl.paused && editingControl.saveOutcomeUnverified ? "verifying" : autosaveStatus}
         reloadProject={reloadProject}
         projectIdState={projectIdState}
         activeProjectId={activeProjectId}
