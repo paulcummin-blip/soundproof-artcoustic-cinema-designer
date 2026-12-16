@@ -153,7 +153,9 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // Generation 39 is the PROPOSAL-05D.2 Technical Report-led refinement: the
 // narrative rests on the engineering purpose of the design and describes the
 // listening area as a whole where the evidence supports it. Wording only.
-const CURRENT = 'proposal-writer-prompt-39';
+// Generation 40 is PROPOSAL-05: the permanent governing editorial authority
+// consolidates the earlier overlapping editorial rules. Wording only.
+const CURRENT = 'proposal-writer-prompt-40';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

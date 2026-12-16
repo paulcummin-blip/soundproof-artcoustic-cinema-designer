@@ -14,7 +14,7 @@ import { buildWriterInput } from '../base44/shared/proposalWriter/writerInputBui
 import { buildWriterPrompt } from '../base44/shared/proposalWriter/writerPromptBuilder.js';
 import { validateWriterOutput } from '../base44/shared/proposalWriter/writerOutputValidator.js';
 import { VALIDATOR_SOURCE_MANIFEST } from '../base44/shared/proposalWriter/validatorSourceManifest.js';
-import { NATURAL_CINEMA_SOUND_KNOWLEDGE_RULE } from '../base44/shared/proposalWriter/writerNaturalWritingStandard.js';
+import { NATURAL_EDITORIAL_AUTHORITY } from '../base44/shared/proposalWriter/writerNaturalWritingStandard.js';
 
 const BRIEF = 'The family wants a relaxed room for weekend films with the children, with clear dialogue for everyone on the sofa.';
 const NOTES = 'We kept the sofa back from the screen so the whole family shares one picture.';
@@ -85,7 +85,7 @@ test('existing clarification answers remain available alongside the notes', () =
 
 test('cinema sound editorial knowledge and the Design Notes reading remain in the prompt', () => {
   const { prompt } = run({ notes: NOTES });
-  assert.ok(prompt.includes(NATURAL_CINEMA_SOUND_KNOWLEDGE_RULE.slice(0, 60)));
+  assert.ok(prompt.includes(NATURAL_EDITORIAL_AUTHORITY.slice(0, 60)));
   assert.match(prompt, /Treat clarification_answers\.design_rationale as reported professional intent only/);
   assert.ok(prompt.includes('kept the sofa back'));
 });

@@ -16,7 +16,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': '4c901de4c69e8945c901f8f9ed1ef56baae73a788814fe88c5cd62e95085fe68',
+  'base44/shared/proposalWriter/writerContractSchema.js': '98de7f2cd7d4dd06d2badc6059cd4e6f2d1778c653a954998f7cdb6cf9769039',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
@@ -46,13 +46,13 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '323e3cbc6213f14ce49b9e7a7013ad3e5d87e33022bad203b0ec5d4c04e541f0',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '1d43014ab428484b356091637312b4dd3b117fcfa265ce44ed08fe134368cebe',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': 'd634d26b8ff55839df6014e71ee50c1f31bcd281b58ed079fe94bde439ba0ec0',
   // The cinema sound editorial knowledge: the opening and overview direction and the
   // final editorial pass, including how the dealer's Design Notes are read. Hashed so
   // a draft can always be traced to the exact editorial instructions it was written under.
-  'base44/shared/proposalWriter/cinemaEditorial.js': '79da296704567e1f6ab0193d12a4050e0381204d2fe1dccf4a427633fa00826e',
+  'base44/shared/proposalWriter/cinemaEditorial.js': '800ae042edbf938c29aa4d795dd6d137c3fe50545848277411c9ae1d14062f82',
   // How the designer's clarification answers and optional Design Notes reach the writer,
   // and the rule the writer reads them under.
   'base44/shared/proposalClarification/clarificationAnswers.js': 'a452b0fbd865763069ce3f3056a0132c56af0b518af02a3bcc82b78e5bdf0571',
@@ -61,7 +61,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // The shared writing authority and the instruction blocks the prompt composes from it:
   // client narrative priority, pillar grouping, client benefit intent, absent-feature
   // framing and the evidence classification of what each part of the pack supports.
-  'base44/shared/soundProofWritingAuthority.js': '8794d51cae2e781cbd3167db63ee50ba697c7ac13c5b8ee747ba57a38c104676',
+  'base44/shared/soundProofWritingAuthority.js': '84245e74938c50755ecdd635fd2eaac97cebf93fa05f25ba21b4d30b2313e0fa',
   'base44/shared/clientNarrativePriority.js': '60f7082edc68e43be1a4bc31715fc977c79316505c60a8c29b8b3d87064ad394',
   'base44/shared/narrativePillarGrouping.js': '03b29673b9e733892eed1b25c37443f3cd7f8409505065a0535313904591f198',
   'base44/shared/rp22ClientBenefitIntent.js': 'bcbacea357935c9bc68da5162c4cade3a93127f4d346487085be11db9b238f90',
@@ -97,7 +97,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // proposal is written to, and the approved reference passages it shows instead
   // of any example of wording to avoid. Hashed so a draft can always be traced to
   // the standard it was written under.
-  'base44/shared/proposalWriter/writerNaturalWritingStandard.js': 'e5d5659b59874d34c65bf8e20baa4e16b7779622338095a2c7fa4ebf7d3b55f0',
+  'base44/shared/proposalWriter/writerNaturalWritingStandard.js': '8ddd8f27cf3563147976c0f1cbc80d9e575a5afeb3749f20c665038ddb9a13a6',
   // The deterministic half of that standard: the punctuation rule, the stock
   // connectives, the mechanical repeated opener and the generic claim phrases.
   'base44/shared/proposalWriter/writerNaturalWritingRules.js': 'e1ea352c89ca451359785e853d46345c2c8b9cb3ec146a98b2946b36f9c99aa5',
