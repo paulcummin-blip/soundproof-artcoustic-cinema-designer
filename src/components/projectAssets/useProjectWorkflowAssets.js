@@ -119,7 +119,7 @@ export function useProjectWorkflowAssets({ projectId = null, enabled = true, eag
     }
     const { shouldCommit, pendingRefresh } = onReadEnd(refreshStateRef.current, { projectId: currentProjectId, generation });
     if (shouldCommit) {
-      if (shared!==isSharedProject(currentProjectId) || context!==getSharedReadContext()) {
+      if (shared!==isSharedProject(currentProjectId) || (shared && context!==getSharedReadContext())) {
         resultData=null;
         caughtError=Error('The active project changed.');
       }
