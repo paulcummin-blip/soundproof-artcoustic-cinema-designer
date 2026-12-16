@@ -10,7 +10,7 @@ import { REPORT_UPDATE_PARAM } from "@/components/report/reportActionIntent";
 
 import DocumentsAssetsControl from "@/components/roomdesigner/DocumentsAssetsControl";
 import DownloadsMenu from "@/components/roomdesigner/DownloadsMenu";
-import { isSharedProject } from "@/components/state/sharedProjectStore";
+import { isGrantActive, isSharedProject } from "@/components/state/sharedProjectStore";
 import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { useDocumentWorkflowStatus } from "@/components/documentWorkflow/useDocumentWorkflowStatus";
@@ -96,10 +96,12 @@ export default function RoomDesignerHeader({
   // the interface — legacy projects use the same panel, populated from their
   // existing stored records without migration or regeneration.
   // Avoid starting historical report and proposal verification while a
-  // recipient is acquiring control. Load on first expansion in this version.
+  // shared editor is acquiring control. Load on first expansion in this version.
   const documentScope = JSON.stringify([effectiveProjectId, reportVersionId]);
   const [requestedScope, requestDocuments] = React.useState(null);
-  const deferred = !!effectiveProjectId && isSharedProject(effectiveProjectId) && requestedScope !== documentScope;
+  const deferred = !!effectiveProjectId && (isSharedProject(effectiveProjectId) ||
+    isGrantActive(effectiveProjectId) || activeVersionRecord?.controlled_save === true) &&
+    requestedScope !== documentScope;
   const onExpand = React.useCallback(() => requestDocuments(documentScope), [documentScope]);
   const workflowStatus = useDocumentWorkflowStatus({
     projectId: deferred ? null : effectiveProjectId,

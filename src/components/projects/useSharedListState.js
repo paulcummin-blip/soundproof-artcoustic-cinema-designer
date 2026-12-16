@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSharedListState, loadSharedSummaries, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 
 import { waitForDepartingEditingRelease } from "@/components/roomdesigner/useEditingControl";
@@ -20,5 +20,8 @@ export default function useSharedListState(enabled) {
     });
     return () => { active = false; };
   }, [enabled, epoch]);
-  return { ...state, checking: enabled && checkedEpoch !== epoch };
+  // The card polling effect consumes one snapshot per completed list.
+  // A holder response re-renders Projects and must not restart that effect.
+  const checking = enabled && checkedEpoch !== epoch;
+  return useMemo(() => ({ ...state, checking }), [state, checking]);
 }
