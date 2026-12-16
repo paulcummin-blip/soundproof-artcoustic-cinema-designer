@@ -33,3 +33,17 @@ test('Empty, private and oversized notes cannot enter a rewrite',()=>{
 test('Updated or removed design notes are read from the current request only',()=>{
  for(const text of ['One aim','A second aim',''])assert.equal(buildClarificationAnswers({proposal:{metadata:{design_rationale:text}}}).design_rationale||'',text)
 })
+import {finalReading} from '../base44/shared/proposalWriter/cinemaEditorial.js'
+test('focus uses verified row counts, never a conflicting number typed in a note',()=>{
+ const x={...input,clarification_answers:{design_rationale:'Five in the back row'}}
+ assert.match(finalReading(x),/Back row seat count = 2. Total = 3/)
+ assert.doesNotMatch(finalReading(x),/Five/)
+ assert.doesNotMatch(finalReading(input),/Back row seat count/)
+})
+test('do not suggest a physical comparison when widths are inconsistent',()=>{
+ const f=structuredClone(input)
+ Object.assign(f.evidence_pack.options[0].facts,{seating:{row_count:1,seat_count:1,per_seat:[{row:1}]},room:{width_m:3.6},screen:{viewable_width_cm:380}})
+ assert.doesNotMatch(finalReading(f),/clear picture width/)
+ f.evidence_pack.options[0].facts.screen.viewable_width_cm=304.8
+ assert.match(finalReading(f),/304.8 cm/)
+})

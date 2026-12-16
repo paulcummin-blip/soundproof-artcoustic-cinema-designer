@@ -27,3 +27,31 @@ export function cinemaReading(input) {
     "Before returning, remove every sentence that merely locates equipment or repeats an idea. A number earns its place only if it explains this decision. Keep the experience of watching central."
   ].filter(Boolean).join("\n")
 }
+
+// Give the two sales sections a specific editorial task after the technical
+// guidance. Keep scope-qualified measurements for the evidence sections.
+export function finalReading(input){
+ const f=input.evidence_pack.options[0].facts
+ const seats=f.seating?.per_seat||[]
+ const rows=new Map()
+ for(const s of seats)if(Number.isInteger(s.row))rows.set(s.row,(rows.get(s.row)||0)+1)
+ const count=seats.length && seats.length===f.seating?.seat_count &&
+   rows.size===f.seating?.row_count && [...rows.values()].reduce((a,b)=>a+b,0)===seats.length
+ const back=count&&rows.size>1?rows.get(Math.max(...rows.keys())):null
+ const customer=input.editorial_brief?.client_brief||''
+ const reason=input.clarification_answers?.design_rationale||''
+ const focus=[]
+ if(back&&/back row|rear row|both rows/i.test(customer+' '+reason))
+  focus.push("Anchor the opening in the people who use the room. State the actual share of seats in the back row in ordinary words. Back row seat count = "+back+". Total = "+seats.length+". Relate this to their stated use or the installer’s explanation. Never infer that a row is a priority group.")
+ if(count&&rows.size===1&&Number.isFinite(f.room?.width_m)&&Number.isFinite(f.screen?.viewable_width_cm)&&f.screen.viewable_width_cm>0 && f.room.width_m*100>f.screen.viewable_width_cm)
+  focus.push("Give the actual room width ("+f.room.width_m+" metres) and clear picture width ("+f.screen.viewable_width_cm+" cm) in the opening if admitted by the evidence. These are physical dimensions, not an angle or a diagonal. Explain what makes that picture possible and why it matters for the stated use.")
+ if(f.system?.channel_layout?.bed_channels>=9 && f.system?.channel_layout?.overhead_channels>=4)
+  focus.push("Show how a specific sound can be placed and move from the picture towards the seats using the actual speaker groups. Connect the scale of the soundtrack to the output available at the listening distance. Respect bass variation. Follow the customer's priorities.")
+ return [
+   "FINAL EDIT OF THE OPENING TWO SECTIONS ONLY. Do this before returning your JSON, keeping all validation, exclusions and factual constraints.",
+   ...focus,
+   "Give each section a different job. In decision_summary spend roughly 45 to 70 words on what we recommend here and why. In what_stays_same spend roughly 75 to 110 words explaining another aspect of that judgement through the experience of watching. Stop when you have explained it. No headings. Use the active voice. Never use the word decision in the copy.",
+   "Keep formal claims about measured spread, primary and secondary seat groups, output, grade, scope and consistency in the later evidence sections. In these first two sections explain what a supported physical choice does. If a claim demands a long qualification, choose a different fact. Do not claim an outcome and then disclaim it. No assurances about identical seats. Do not hide any material limitation.",
+   "Remove stock comparisons between the quiet and loud parts of a film. Remove abstract words such as enveloping, assessed listening positions, projection-led, tonal character, substantial presence, supported strengths and design intent from these two passages. Give a reason to care about the speakers. Use concrete verbs and normal contractions. Would the installer say it this way at the kitchen table?"
+ ].join("\n")
+}

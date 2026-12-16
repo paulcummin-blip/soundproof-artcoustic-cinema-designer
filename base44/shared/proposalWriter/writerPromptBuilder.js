@@ -1,4 +1,4 @@
-import {cinemaReading,opening,overview} from './cinemaEditorial.js';
+import {cinemaReading,opening,overview,finalReading} from './cinemaEditorial.js';
 /**
  * writerPromptBuilder.js (shared)
  * --------------------------------
@@ -456,6 +456,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
       correction.block,
       '',
     ] : []),
+    ...(cinema && !correction?.needed && !briefRevision?.needed ? [finalReading(input)] : []),
     '=== WHAT TO RETURN ===',
     `Return one JSON object only, matching the output schema in the input exactly (${WRITER_OUTPUT_MODE}).`,
     `Top-level keys: ${['contract_version', 'pack_fingerprint', 'sections'].join(', ')}.`,

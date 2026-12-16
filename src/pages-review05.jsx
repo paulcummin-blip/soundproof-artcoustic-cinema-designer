@@ -59,7 +59,7 @@ export default function Review05(){
  setOut(old=>[...old,receipt])
  }setState('Done')}catch(e){setState('Stopped '+String(e.message).slice(0,145))}}
  return <details style={{background:'white',padding:10}}><summary>Private editorial replay</summary><div>Replay status {state}</div>
- {['ABCD','B','N','KR','K','R'].map(x=><button type="button" style={{padding:8}} key={x} disabled={/Reading|Writing/.test(state)} onClick={()=>run(x)}>Run {x}</button>)}
+ {['ABCDKRB','ABCD','B','N','KR','K','R'].map(x=><button type="button" style={{padding:8}} key={x} disabled={/Reading|Writing/.test(state)} onClick={()=>run(x)}>Run {x}</button>)}
  {out.some(x=>x.key==='C')&&<button onClick={rewrite}>Test paragraph</button>}{result&&<p>Rewrite05 {JSON.stringify(result)} EndRewrite</p>}
  <div style={{maxWidth:680,padding:16}}><button onClick={extract}>Interpret fictional enquiry</button>
  {mail&&<p>Mail05 {JSON.stringify(mail)} EndMail</p>}

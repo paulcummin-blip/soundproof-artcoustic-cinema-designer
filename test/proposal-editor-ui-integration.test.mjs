@@ -88,8 +88,8 @@ test('A. a generated proposal opens on the original generated copy', () => {
   assert.equal(layer.blocking_edit, null);
   assert.deepEqual(layer.blocked_issues, []);
 
-  // The nine contract sections, in the contract's own order and titles.
-  assert.equal(layer.fields.length, 9);
+  // The contract sections, in the contract's own order and titles.
+  assert.equal(layer.fields.length, WRITER_SECTION_IDS.length);
   assert.deepEqual(layer.fields.map((field) => field.section), [...WRITER_SECTION_IDS]);
   assert.deepEqual(layer.fields.map((field) => field.title), WRITER_SECTIONS.map((entry) => entry.title));
   assert.deepEqual(layer.fields.map((field) => field.word_limit), WRITER_SECTIONS.map((entry) => entry.word_limit));
@@ -101,7 +101,7 @@ test('A. a generated proposal opens on the original generated copy', () => {
     assert.deepEqual(field.claim_ids, generated.claim_ids);
     assert.equal(field.present, true);
   }
-  assert.equal(layer.export_sections.length, 9);
+  assert.equal(layer.export_sections.length, WRITER_SECTION_IDS.length);
 });
 
 /* ── B. Save valid edit ───────────────────────────────────────────────────── */
@@ -173,7 +173,7 @@ test('C. an invalid edit is retained, reported and blocks issue and export', () 
 
   // The last good copy is still shown, so it can be read and reverted to.
   assert.equal(layer.copy.source, 'generated');
-  assert.equal(layer.export_sections.length, 9);
+  assert.equal(layer.export_sections.length, WRITER_SECTION_IDS.length);
 });
 
 /* ── D. Revert ────────────────────────────────────────────────────────────── */
@@ -344,7 +344,7 @@ test('G. a proposal with no generation history opens as a legacy/manual proposal
 
 /* ── H. Audit visibility ──────────────────────────────────────────────────── */
 
-test('H. editors and admins may inspect the history; the model hides it from everyone else', () => {
+test('H. diagnostics require master admin access and the editor hides audit history', () => {
   const { generation, edits, input } = editWorld();
   const start = editorLayer({ generationRecords: [generation] });
   const record = edits.appendEdit({
@@ -390,20 +390,23 @@ test('H. editors and admins may inspect the history; the model hides it from eve
   assert.equal(serialised.includes(generation.record_fingerprint), false);
   assert.equal(serialised.includes('visual_report_snapshot_ids'), false);
   // The copy and its editable fields are still there: only the audit is withheld.
-  assert.equal(unauthorised.fields.length, 9);
+  assert.equal(unauthorised.fields.length, WRITER_SECTION_IDS.length);
   assert.equal(unauthorised.ready, true);
 
-  // The audit is served only to an authorised editor, and is mounted only in the
-  // editor — never on a client-facing page.
+  // The audit is served only for authorised master admin diagnostics,
+  // outside the editor and all client-facing pages.
   const layerFunction = readFileSync(new URL('../base44/functions/readProposalEditLayer/entry.ts', import.meta.url), 'utf8');
   assert.ok(/resolveAccountAccess/.test(layerFunction));
   assert.ok(/canViewAudit/.test(layerFunction));
-  assert.ok(/soundProof/.test(layerFunction));
+  assert.ok(layerFunction.includes('const canViewAudit = !control && accessContext?.allowed === true && accessContext.isMasterAdmin === true;'));
+  assert.ok(layerFunction.includes('can_view_audit:false'));
 
   const editorPage = readFileSync(new URL('../src/pages/ProposalEditor.jsx', import.meta.url), 'utf8');
   assert.ok(/ProposalGenerationPanel/.test(editorPage));
   const panel = readFileSync(new URL('../src/components/proposal/generation/ProposalGenerationPanel.jsx', import.meta.url), 'utf8');
-  assert.ok(/ProposalEditAuditPanel/.test(panel));
+  assert.doesNotMatch(panel,/ProposalEditAuditPanel/);
+  const diagnostics = readFileSync(new URL('../src/pages/AdminProposalDiagnostics.jsx',import.meta.url),'utf8');
+  assert.match(diagnostics,/ProposalEditAuditPanel/);
   const clientReport = readFileSync(new URL('../src/pages/RP22ClientReport.jsx', import.meta.url), 'utf8');
   assert.equal(/ProposalEdit|ProposalGeneration/.test(clientReport), false);
 });
