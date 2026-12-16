@@ -462,6 +462,8 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
       recipientPairs.push(...viewOnlyPairs.values());
 
       const projects = [];
+      // Display only. No holder identity, session or proof is passed to Designer.
+      const availableCards = [];
       const ownerAccounts = new Map();
       for (const pair of recipientPairs) {
         const scope = scopeFor(pair);
@@ -480,8 +482,14 @@ async function handlePilotCore(request, { enabled, pilotConfiguration, authentic
         const current = await one(entities.ProjectSharePilotGrant, { ...scope, id: grant.id, generation: grant.generation, active: true });
         if (!current) continue;
         projects.push(await buildSummary(entities, pair, project, version, ownerAccount));
+        // We already checked both participants, active version and final grant.
+        // Ambiguous, occupied, legacy or pending cards keep their full holder read.
+        if (sharedEditingEnabled === true && pair.editable === true &&
+            pairGrants.length === 1 && !current.holder && !current.closing_holder &&
+            !current.pending && !current.awaiting_selection && controlledEditingReady({project,version}) &&
+            (!pair.legacyViewingGrant || isExplicitGrant(current))) availableCards.push(project.id);
       }
-      return reply(200, { projects });
+      return reply(200, { projects, ...(availableCards.length ? {available_cards:availableCards} : {}) });
     }
 
     // All other actions require a project_id matching a pilot pair.

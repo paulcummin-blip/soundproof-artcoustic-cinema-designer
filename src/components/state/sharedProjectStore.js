@@ -395,7 +395,7 @@ const LIST_RETRY_DELAYS_MS = [500, 1500];
 const LIST_DENIED_STATUSES = new Set([401, 403, 404]);
 
 function setListState(next) {
-  listState = { ...listState, ...next, projects: heldSummaries() };
+  listState = { ...listState, availableCards: [], ...next, projects: heldSummaries() };
   emit();
 }
 
@@ -418,7 +418,9 @@ async function runListLoad(epoch) {
         return heldSummaries();
       }
       setSharedSummaries(projects);
-      setListState({ status: "ok", stale: false, correlationId });
+      const cardIds = new Set(Array.isArray(res.data.available_cards) ? res.data.available_cards : []);
+      setListState({ status: "ok", stale: false, correlationId,
+        availableCards: projects.map(p => p?.id).filter(id => id && cardIds.has(id)) });
       return projects;
     } catch (err) {
       if (epoch !== listEpoch) return;

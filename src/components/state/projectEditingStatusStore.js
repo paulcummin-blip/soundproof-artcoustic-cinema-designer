@@ -6,7 +6,7 @@
 // Projects page is mounted and the tab is visible, with backoff on any failure
 // (including 429). No new endpoints, no entity subscriptions.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
 import { newCorrelationId } from "@/components/state/correlationId";
 import { invokePilotRequest } from "@/components/state/pilotRequestCoordination";
@@ -97,7 +97,20 @@ export async function refreshEditingStatus(projectIds, isCurrent = () => true) {
 }
 
 // Subscribes to holder changes and keeps them fresh while mounted and visible.
-export function useProjectEditingStatus(projectIds, scope, waitForRelease) {
+// Only the initial paint of this exact list can consume its card status.
+// Later polls and focus events still re-read every holder.
+export function initialCardReads(projectIds, list) {
+  const verified = new Set(list?.availableCards || []);
+  return projectIds.filter(id => {
+    if (!verified.has(id)) return true;
+    setAvailable(id, true);
+    setHolder(id, null);
+    return false;
+  });
+}
+
+export function useProjectEditingStatus(projectIds, scope, waitForRelease, list = null) {
+  const consumed = useRef(null);
   useSyncExternalStore(subscribe, () => version, () => version);
   const key = projectIds.join("|");
 
@@ -114,14 +127,17 @@ export function useProjectEditingStatus(projectIds, scope, waitForRelease) {
       clearTimeout(timer);
       timer = setTimeout(tick, delay);
     };
-    const tick = async () => {
+    const tick = async (initial = false) => {
       if (stopped || running) return;
       if (!visible()) { schedule(); return; }
       running = true;
       try {
         await waitForRelease();
         if (stopped || !visible()) return;
-        const ok = await refreshEditingStatus(projectIds, () => !stopped && visible());
+        const first = initial && list && consumed.current !== list && !list.stale;
+        if (list) consumed.current = list;
+        const ids = first ? initialCardReads(projectIds, list) : projectIds;
+        const ok = await refreshEditingStatus(ids, () => !stopped && visible());
         delay = ok ? BASE_INTERVAL_MS : Math.min(delay * 2, MAX_INTERVAL_MS);
       } finally {
         running = false;
@@ -130,7 +146,7 @@ export function useProjectEditingStatus(projectIds, scope, waitForRelease) {
     };
     const onWake = () => { if (visible()) { clearTimeout(timer); tick(); } };
 
-    tick();
+    tick(true);
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", onWake);
     return () => {
@@ -140,7 +156,7 @@ export function useProjectEditingStatus(projectIds, scope, waitForRelease) {
       window.removeEventListener("focus", onWake);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, scope, waitForRelease]);
+  }, [key, scope, waitForRelease, list]);
 }
 
 export function resetProjectEditingStatus() {

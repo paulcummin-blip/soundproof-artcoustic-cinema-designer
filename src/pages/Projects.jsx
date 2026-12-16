@@ -214,10 +214,11 @@ export default function ProjectsPage() {
   const editingStatusIds = [
     ...pilotProjectIdsForOwner(user).filter((id) => isGrantActive(id)),
     ...projects.filter((p) => isPilotOwnerProject(user, p.id, p.account_id) && (isGrantActive(p.id) || getProjectEditingHolder(p.id))).map((p) => p.id),
-    ...(sharedProjects || []).map((s) => s.id).filter(Boolean),
+    ...(sharedListState.checking ? [] : sharedProjects || []).map((s) => s.id).filter(Boolean),
   ];
   const editingStatusScope = user?.id ? JSON.stringify([user.id, user.account_id ?? null]) : null;
-  useProjectEditingStatus([...new Set(editingStatusIds)], editingStatusScope, waitForDepartingEditingRelease);
+  useProjectEditingStatus([...new Set(editingStatusIds)], editingStatusScope, waitForDepartingEditingRelease,
+    !sharedListState.checking && sharedListState.status === "ok" ? sharedListState : null);
   // Master-Admin-only account filter. Null = show all accounts. A non-null
   // value is either a real account_id, or the ADMIN_OWNED sentinel for
   // admin-owned projects (no account_id), so the two states are distinct.
