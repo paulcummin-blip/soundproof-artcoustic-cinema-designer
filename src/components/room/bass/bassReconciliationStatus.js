@@ -64,7 +64,11 @@ const scopeKey = (projectId, versionId) =>
 export function publishBassReconciliationStatus(projectId, versionId, patch) {
   const key = scopeKey(projectId, versionId);
   if (key === "free::free") return null;
-  const next = { ...(statusByKey.get(key) || {}), ...patch, updatedAtMs: Date.now() };
+  const previous = statusByKey.get(key) || {};
+  // Guard observations for a new identity must not inherit a previous miss.
+  const reset = patch.cacheKey && previous.cacheKey !== patch.cacheKey
+    ? { matched:null, reason:null, matchSource:null, matchedFingerprint:null, recoveryOutcome:null, recoveryDispatchAt:null, recoveryKey:null } : {};
+  const next = { ...previous, ...reset, ...patch, updatedAtMs: Date.now() };
   statusByKey.set(key, next);
   listeners.forEach((listener) => listener());
   if (typeof window !== "undefined") {

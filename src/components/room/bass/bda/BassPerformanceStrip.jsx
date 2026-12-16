@@ -105,7 +105,11 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   const actions = resolveAssessmentActions({
     stateCode: authorityState.code, stalled, canCalculate, calculating, readOnly, engineeringMode, stalledForMs,
   });
-  const displayState = actions.showRetry && !authorityState.quietVerification && !authorityState.retryPublicationOnly
+  const waitingForControl = (readOnly || shared?.editingBlocked) && !calculating &&
+    [BASS_AUTHORITY_STATE.UPDATE_REQUIRED, BASS_AUTHORITY_STATE.NEEDS_CALCULATION, BASS_AUTHORITY_STATE.PREVIEW_ONLY].includes(authorityState.code);
+  const displayState = waitingForControl
+    ? { ...authorityState, quietVerification:true, label: readOnly ? "Ask the project editor to update bass performance." : "Take editing control to update bass performance.", actionLabel:null }
+    : actions.showRetry && !authorityState.quietVerification && !authorityState.retryPublicationOnly
     ? { ...authorityState, label: "We couldn’t restore the saved bass results.", message:null, quietVerification:true,
         retryAssessment:true, actionLabel:'Update bass performance', attention:true }
     : assessmentState;
@@ -213,7 +217,7 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
 
       <BassAuthorityStateBar
         state={displayState}
-        onPrimaryAction={displayState.retryAssessment && actions.showRetry && calculate ? () => calculate() : stateAction}
+        onPrimaryAction={displayState.retryAssessment && actions.showRetry && calculate ? () => calculate({ assessmentOnly: true }) : stateAction}
         primaryDisabled={calculating}
         retry={actions.showRetry && !authorityState.retryPublicationOnly && calculate ? { label: RETRY_ASSESSMENT_LABEL, onClick: calculate } : null}
       />

@@ -18,7 +18,7 @@ import { useOptimiseWorkflowState } from "./optimiseWorkflow/optimiseWorkflowSto
 import { createDiagToken, recordDiagStage } from "./bassDiagTokenTrace";
 import { computeBaseDesignFingerprint, buildP14TargetKey, buildP14TargetCombinations } from "./p14TargetDefinitions";
 import { useBassAuthorityReconciliation } from "./useBassAuthorityReconciliation";
-import { useRestoredOutdatedVerdict, useBassReadState } from "./bassReconciliationStatus";
+import { useRestoredOutdatedVerdict, useBassReadState, publishBassReconciliationStatus } from "./bassReconciliationStatus";
 import { useTargetCacheEntry, useTargetCacheProgress, useTargetBankIdentity, clearTargetCacheForDesign, hydrateTargetCache, setTargetCacheEntry, flushTargetCachePersistence, useRestoreLock, clearRestoreLock, getRestoreLock, getTargetBankSnapshot } from "./p14TargetCache";
 import { resolveBankIdentityCoherence, resolveLifecycleWithBankIdentity, shouldProtectBankFromSeed } from "./bankIdentityCoherence";
 import { resolveRestoredAuthorityRebuild } from "./bda/restoreRecoveryAuthority";
@@ -1001,6 +1001,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     }
     if (timingTraceRef.current) timingTraceRef.current.mark("optimiserStartMs");
     dispatchedManualRequestRef.current = manualAnalysisRequest.id;
+    if (manualAnalysisRequest.assessmentOnly) publishBassReconciliationStatus(scopeId, versionId, { recoveryDispatchAt: Date.now(), recoveryKey: cacheKey });
     const requestResult = controller.requestManual({
       fingerprint: cacheKey,
       payload,
@@ -2315,6 +2316,18 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
   const hasCurrentResult = hasCurrentBassResult(completedBassAuthority, cacheKey);
   const hasPublishedCurrentDesign = completedBassAuthority?.authorityStatus === BASS_AUTHORITY_STATUS.AUTHORITATIVE
     && completedBassAuthority?.contract?.job?.resultFingerprint === cacheKey;
+  // One scalar transition per outcome, in the existing in-memory diagnostic record.
+  useEffect(() => {
+    if (!isProjectHydrationReady || !cacheKey || !versionId || !scopeId) return;
+    const outcome = restorationUnavailable ? "read-unavailable" : hasPublishedCurrentDesign ? "matched"
+      : calculationInProgress ? "assessing" : assessmentStalled ? "recovery-available"
+      : restoredOutdated ? "reassessment-required" : null;
+    if (outcome) publishBassReconciliationStatus(scopeId, versionId, {
+      recoveryOutcome: outcome, recoveryIdentity: cacheKey, recoveryObservedAt: Date.now(),
+      recoveryPublishedBass: engineeringPublication?.bassFingerprint || null,
+    });
+  }, [scopeId, versionId, cacheKey, isProjectHydrationReady, hasPublishedCurrentDesign,
+    restorationUnavailable, calculationInProgress, assessmentStalled, restoredOutdated, engineeringPublication?.bassFingerprint]);
   // Stage B: arm the existing P14 sweep once the selected result is current.
   useAutomaticSweepArming({
     scopeId, versionId, baseDesignFingerprint, canCalculate, hasPublishedCurrentDesign,
@@ -2570,6 +2583,6 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
         captureEligible,
         captureEligibilityDebug,
       };
-  const value = scopeRef.current.replace({ scopeId, versionId, baseDesignFingerprint, targetKey, engineeringPublication, contract: effectiveContract, lifecycle, selectedPriorityMode, optimisationResult: effectiveOptimisationResult, fingerprint: calibrationFingerprint, cacheKey, payload, inputsValid, detailedStatus: effectiveDetailedStatus, detailedError: lifecycle.errorMessage, onPriorityChange: null, onCalculate, onRetry, onCancel, onClearTerminal, canCalculate, assessmentStalled, editingBlocked: getSaveMode(scopeId, editingControl) === "blocked", calculationInProgress, calculationPhaseLabel, calculationOutcome, bassLifecycleState, terminalMessage, hasCurrentResult, authoritative: sharedAuthoritative, completedBassAuthority: effectiveBassAuthority, seatingPositions, p19SeatAuthority, p14FamilyProgress: targetFamilyProgress, bankIdentityCoherent: bankIdentityCoherence.coherent, bankBaseDesignFingerprint: targetBankIdentity.baseDesignFingerprint, placementPreviewActive, placementPreviewResult, roomPreviewActive, roomPreviewExclusive, roomPreviewResult, roomPreviewUpdating, onRoomPreviewSelection });
+  const value = scopeRef.current.replace({ scopeId, versionId, baseDesignFingerprint, targetKey, engineeringPublication, contract: effectiveContract, lifecycle, selectedPriorityMode, optimisationResult: effectiveOptimisationResult, fingerprint: calibrationFingerprint, cacheKey, payload, inputsValid, detailedStatus: effectiveDetailedStatus, detailedError: lifecycle.errorMessage, onPriorityChange: null, onCalculate, onRetry, onCancel, onClearTerminal, canCalculate, assessmentStalled, calculationInProgress, editingBlocked: getSaveMode(scopeId, editingControl) === "blocked", calculationPhaseLabel, calculationOutcome, bassLifecycleState, terminalMessage, hasCurrentResult, authoritative: sharedAuthoritative, completedBassAuthority: effectiveBassAuthority, seatingPositions, p19SeatAuthority, p14FamilyProgress: targetFamilyProgress, bankIdentityCoherent: bankIdentityCoherence.coherent, bankBaseDesignFingerprint: targetBankIdentity.baseDesignFingerprint, placementPreviewActive, placementPreviewResult, roomPreviewActive, roomPreviewExclusive, roomPreviewResult, roomPreviewUpdating, onRoomPreviewSelection });
   return <BassResultsProvider value={value}>{children}</BassResultsProvider>;
 }
