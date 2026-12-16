@@ -297,7 +297,7 @@ export function describeFingerprintDifferences(liveDigest, storedDigest, { limit
 export function findSavedContractForFingerprint({ completedByFingerprint = null, bankTargets = null, fingerprint = null } = {}) {
   if (!fingerprint) return { contract: null, source: null, targetKey: null };
   const completed = completedByFingerprint?.[fingerprint];
-  if (completed) {
+  if (completed?.job?.resultFingerprint === fingerprint) {
     return { contract: completed, source: IDENTITY_MATCH_SOURCE.COMPLETED, targetKey: null };
   }
   for (const [targetKey, entry] of Object.entries(bankTargets || {})) {

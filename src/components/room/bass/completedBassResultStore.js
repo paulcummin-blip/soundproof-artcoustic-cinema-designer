@@ -771,7 +771,10 @@ export async function reconcileBassAuthorityWithPersisted(projectId, versionId, 
   if (!fingerprint) return { matched: false, fingerprint: null, source: null, reason: "missing-rebuilt-identity" };
 
   const current = memoryByProject.get(key);
-  if (current?.authoritative && current?.contract && current?.currentFingerprint === fingerprint) {
+  if (current?.authoritative && current.authorityStatus === BASS_AUTHORITY_STATUS.AUTHORITATIVE
+      && current.currentFingerprint === fingerprint && current.contract?.job?.resultFingerprint === fingerprint
+      && current.contract.graphPayload?.postEqRspCurve?.length
+      && (!requestedP14Identity || bassContractMatchesRequestedP14(current.contract, requestedP14Identity))) {
     return { matched: true, fingerprint, source: "memory", reason: null, contract: current.contract };
   }
 

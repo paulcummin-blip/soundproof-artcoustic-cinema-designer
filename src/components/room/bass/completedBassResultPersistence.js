@@ -645,7 +645,8 @@ export function resolvePersistedBassAuthority(projectId, persisted, { bankTarget
     )
   );
 
-  const snapshotCurrent = currentFingerprint ? validSnapshots[currentFingerprint] || null : null;
+  const snapshotCurrent = currentFingerprint && validSnapshots[currentFingerprint]?.job?.resultFingerprint === currentFingerprint
+    ? validSnapshots[currentFingerprint] : null;
   // Bank rescue — consult target_cache.targets before declaring anything stale.
   // The completed-snapshot map is capped, but the P14 target bank in the SAME
   // cache record holds every verified contract for this design. A persisted
@@ -728,8 +729,9 @@ export function resolvePersistedBassAuthority(projectId, persisted, { bankTarget
     authoritySource: contract === bankCurrent ? "target_cache" : (snapshotCurrent ? "completed_by_fingerprint" : null),
     contract: structurallyComplete ? contract : null,
     structurallyComplete,
-    authoritative,
-    exportable,
+    // A valid historical fallback does not verify the requested result.
+    authoritative: isCurrentAuthority && authoritative,
+    exportable: isCurrentAuthority && exportable,
     publicationRejectionReason,
   };
 }
