@@ -1,3 +1,4 @@
+import { verifyIssuedHistory } from '../../shared/issuedHistory.js';
 import { upstreamFailure } from '../../shared/sharePilotDiagnostics.js';
 import { sharedReadiness } from '../../shared/sharedProposalReadiness.js';
 import { readIssuedDocumentRecords, signIssuedDocumentRecord } from '../../shared/issuedDocumentRead.js';
@@ -28,6 +29,17 @@ export default async function (request) {
       return Response.json(await sharedReadiness(scope,
         () => resolveDocumentAccess(base44,user,body,false,{ distinguishReadFailure:true }),
         globalThis.Deno?.env.get('SOUND_PROOF_SHARED_EDITING_ENABLED')));
+    }
+    if (body.purpose === 'issued_history' && !body.record_id) {
+      const items = await readIssuedDocumentRecords(scope);
+      const history = await verifyIssuedHistory(base44.asServiceRole, scope, items);
+      const fresh = await resolveDocumentAccess(base44, user, body, false, { distinguishReadFailure: true });
+      if (fresh.project.id !== scope.project.id || fresh.project.account_id !== scope.project.account_id ||
+          fresh.version.id !== scope.version.id || fresh.version.updated_date !== scope.version.updated_date ||
+          fresh.version.published_fingerprint !== scope.version.published_fingerprint) {
+        return Response.json({ error: 'Design changed during verification.' }, { status: 409 });
+      }
+      return Response.json({ history, published_fingerprint: fresh.version.published_fingerprint });
     }
     const result = body.record_id
       ? await signIssuedDocumentRecord(base44.asServiceRole, scope, body.record_id, {withReceipt:true})

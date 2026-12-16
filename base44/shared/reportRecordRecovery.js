@@ -12,6 +12,16 @@ const stable = value => JSON.stringify(value && typeof value === 'object'
     : Object.fromEntries(Object.keys(value).sort().map(k => [k, JSON.parse(stable(value[k]))]))
   : value ?? null);
 
+async function reportRecordHash(row) {
+  const identity = stable(row);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity)))].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// Claims cover the issue payload, before storage adds its own fields.
+export function storedReportHash(record) {
+  return reportRecordHash(Object.fromEntries(fields.map(key => [key, record[key]])));
+}
+
 export async function reconcileReportRecord({ operations, operation, caller, body, receipt, now, documentType = 'project' }) {
   const row = body.row;
   if (!row || Object.keys(row).some(key => !fields.includes(key)) ||
@@ -21,8 +31,7 @@ export async function reconcileReportRecord({ operations, operation, caller, bod
       (documentType === 'project' && !row.source_record_id) || !row.source_fingerprints?.engineeringFingerprint ||
       !row.filename || !Number.isFinite(Date.parse(row.exported_at))) throw fail('INVALID_REPORT_RECORD_IDENTITY');
   if (receipt?.state !== 'stored' || receipt.file_uri !== row.file_uri) throw fail('REPORT_UPLOAD_RECEIPT_REQUIRED');
-  const identity = stable(row);
-  const identityHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const identityHash = await reportRecordHash(row);
   const readClaim = async () => {
     const found = rows(await operations.filter({ id: operation.id }, '-created_date', 1));
     if (found.length !== 1) throw fail('REPORT_OPERATION_UNAVAILABLE');
