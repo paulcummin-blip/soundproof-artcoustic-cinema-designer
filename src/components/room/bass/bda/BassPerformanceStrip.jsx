@@ -95,22 +95,22 @@ export default function BassPerformanceStrip({ placementPreviewActive = false, r
   // it offer one discreet Retry Assessment, after a short grace so a normal
   // hand-over between automatic steps never flashes it.
   const { engineeringMode } = useEngineeringMode();
-  const stalled = shared?.assessmentStalled === true;
+  const stalled = shared?.assessmentStalled === true && !calculating && canCalculate;
   const [stalledForMs, setStalledForMs] = useState(0);
   useEffect(() => {
     if (!stalled) { setStalledForMs(0); return undefined; }
     const timer = setTimeout(() => setStalledForMs(RETRY_ASSESSMENT_GRACE_MS), RETRY_ASSESSMENT_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [stalled]);
+  }, [stalled, shared?.scopeId, shared?.versionId, shared?.baseDesignFingerprint, shared?.targetKey]);
   const actions = resolveAssessmentActions({
     stateCode: authorityState.code, stalled, canCalculate, calculating, readOnly, engineeringMode, stalledForMs,
   });
   const displayState = actions.showRetry && !authorityState.quietVerification && !authorityState.retryPublicationOnly
-    ? { ...authorityState, label: "Bass results need updating.", message:null, quietVerification:true,
-        retryAssessment:true, actionLabel:'Update results', attention:true }
+    ? { ...authorityState, label: "We couldn’t restore the saved bass results.", message:null, quietVerification:true,
+        retryAssessment:true, actionLabel:'Update bass performance', attention:true }
     : assessmentState;
 
-  const active = shared.calculationInProgress || shared.bassLifecycleState === "stale_needs_recalculation";
+  const active = shared.calculationInProgress;
   useEffect(() => {
     if (!active) return undefined;
     const timer = setInterval(() => setClock(Date.now()), 1000);

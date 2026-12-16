@@ -329,7 +329,7 @@ export function markBassAuthorityUpdating(projectId, versionId, currentFingerpri
   });
 }
 
-export function markBassAuthorityStale(projectId, versionId, currentFingerprint, { persist = true } = {}) {
+export function markBassAuthorityStale(projectId, versionId, currentFingerprint) {
   assertNotAuthoritativeReadOnly('markBassAuthorityStale', 'mark-bass-stale');
   const key = projectKey(projectId, versionId);
   const previous = memoryByProject.get(key) || emptyAuthority(projectId, versionId);
@@ -354,7 +354,7 @@ export function markBassAuthorityStale(projectId, versionId, currentFingerprint,
     authoritative: false,
     exportable: false,
   });
-  if (persist) syncStaleBassAuthority(projectId, versionId, currentFingerprint || null);
+  // Invalidation belongs to this session. A pending key is never durable evidence.
   return next;
 }
 
@@ -514,87 +514,15 @@ export function syncCachedCompactBassAuthority(projectId, versionId, compactCont
   return durable;
 }
 
-export function syncStaleBassAuthority(projectId, versionId, currentFingerprint) {
-  assertNotAuthoritativeReadOnly('syncStaleBassAuthority', 'sync-db-stale');
-  const key = projectKey(projectId, versionId);
-  if (key === "free::free" || !currentFingerprint) return Promise.resolve(null);
-  const signature = `stale:${currentFingerprint}`;
-  if (syncSignatures.get(key) === signature) return writeQueues.get(key) || Promise.resolve(null);
-  syncSignatures.set(key, signature);
-  const dbFilter = bassDbFilter(projectId, versionId);
-
-  const queued = (writeQueues.get(key) || Promise.resolve()).then(async () => {
-    try {
-      // FIX 4: Check the live in-memory authority BEFORE writing stale state
-      // to DB. If the authority has moved on (e.g. via publishCachedCompactBassContract
-      // during a Restore Previous Design), skip the stale DB write entirely.
-      // This prevents a stale DB state from overwriting a restored authoritative
-      // state, which would cause hydration after refresh to load STALE.
-      const liveBefore = memoryByProject.get(key);
-      if (liveBefore?.authorityStatus !== BASS_AUTHORITY_STATUS.STALE
-        || liveBefore?.currentFingerprint !== currentFingerprint) {
-        return liveBefore || null;
-      }
-
-      const record = await readProjectAnalysisCacheRecord(projectId, versionId);
-      const existing = record ? {
-        version: record.completed_cache_version,
-        instanceAuthorityVersion: record.instance_authority_version,
-        metricSchemaVersion: record.metric_schema_version,
-        currentFingerprint: record.current_fingerprint,
-        status: record.status,
-        completedByFingerprint: record.completed_by_fingerprint,
-      } : null;
-      const persisted = {
-        ...buildPersistedBassAuthority(existing, currentFingerprint, null, false),
-        status: "stale",
-      };
-      const payload = {
-        ...dbFilter,
-        completed_cache_version: COMPLETED_BASS_CACHE_VERSION,
-        instance_authority_version: INSTANCE_AUTHORITY_VERSION,
-        metric_schema_version: RP22_BASS_METRIC_SCHEMA_VERSION,
-        current_fingerprint: persisted.currentFingerprint,
-        status: persisted.status,
-        completed_by_fingerprint: persisted.completedByFingerprint,
-      };
-
-      // FIX 4: Re-check the live authority AFTER the async DB read. If the
-      // authority changed during the await (e.g. a restore published an
-      // authoritative contract), skip the stale DB write.
-      const liveAfterRead = memoryByProject.get(key);
-      if (liveAfterRead?.authorityStatus !== BASS_AUTHORITY_STATUS.STALE
-        || liveAfterRead?.currentFingerprint !== currentFingerprint) {
-        return liveAfterRead || null;
-      }
-
-      // Coalesced write (see queueBassAuthorityWrite): a stale mark is often
-      // re-synced while the design is still settling, and every one of those
-      // used to be an entity write.
-      queueBassAuthorityWrite(key, signature, record, payload).then(saved => { if (!saved) syncSignatures.delete(key); });
-
-      const live = memoryByProject.get(key);
-      if (
-        live?.authorityStatus === BASS_AUTHORITY_STATUS.STALE
-        && live?.currentFingerprint === currentFingerprint
-      ) {
-        return setMemory(projectId, versionId, resolvePersistedBassAuthority(key, persisted, { bankTargets: parseTargetCacheBank(record?.target_cache).targets }));
-      }
-      return live || null;
-    } catch (e) {
-      return memoryByProject.get(key) || null;
-    }
-  });
-  writeQueues.set(key, queued);
-  return queued;
-}
-
 export function syncPersistentBassAuthority(projectId, versionId, currentFingerprint, contract) {
   assertNotAuthoritativeReadOnly('syncPersistentBassAuthority', 'sync-db-persistent');
   const key = projectKey(projectId, versionId);
   if (key === "free::free") return Promise.resolve(null);
   const isAlreadyCompact = contract && !contract.finalOptimisedBassResponse && contract.graphPayload;
   const completed = isAlreadyCompact ? contract : compactCompletedBassContract(contract);
+  if (!currentFingerprint || completed?.job?.resultFingerprint !== currentFingerprint
+      || !isAuthoritativeBassContract(completed) || !completed.graphPayload?.postEqRspCurve?.length)
+    return Promise.resolve(null);
   const signature = `${currentFingerprint || ""}|${canonicalSavedValue(completed)}`;
   if (syncSignatures.get(key) === signature) return writeQueues.get(key) || Promise.resolve(null);
   syncSignatures.set(key, signature);

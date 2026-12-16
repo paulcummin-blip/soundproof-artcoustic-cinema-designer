@@ -73,8 +73,8 @@ export const BASS_AUTHORITY_COPY = Object.freeze({
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.PREVIEW_ONLY]: {
-    label: "Updating bass performance",
-    message: "Showing a preview. ADI will update the bass performance for the current design.",
+    label: "Room preview",
+    message: null,
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.NEEDS_CALCULATION]: {
@@ -89,8 +89,8 @@ export const BASS_AUTHORITY_COPY = Object.freeze({
     actionLabel: null,
   },
   [BASS_AUTHORITY_STATE.UPDATE_REQUIRED]: {
-    label: "Updating bass performance",
-    message: "Your design has changed. ADI is updating the bass performance; the previous result is shown until it completes.",
+    label: "Bass performance pending",
+    message: null,
     actionLabel: null,
   },
   // The completed result is saved and its publication is being written. This is

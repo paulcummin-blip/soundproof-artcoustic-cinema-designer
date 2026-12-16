@@ -52,6 +52,7 @@ export function useAutomaticBassCalculation(p) {
 
   useEffect(() => {
     if (!isProjectHydrationReady || !targetKey || !canCalculate) return;
+    if (selectionBlocked && !designChangedThisSession) return;
     if (restorationUnavailable && !designChangedThisSession && productEdit?.current!==cacheKey) return;
     // A cached selection can supersede a running calculation without
     // ever queuing a replacement. Release its attempt before the cache exit.
@@ -93,7 +94,7 @@ export function useAutomaticBassCalculation(p) {
       targetCacheHydrated, restoredOutdated,
     });
     if ((!armedRun || productChanged) && !decision.run) return;
-    const result = onCalculate();
+    const result = onCalculate({ assessmentOnly: !designChangedThisSession && !productChanged && restoredOutdated });
     if (result?.action === "queued") autoCalculatedKeyRef.current = autoKey;
   }, [targetSweepArmed, isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest,
     calculationInProgress, cachedContract, completedContractMatches, hasPublishedContract,
@@ -108,6 +109,7 @@ export function useAutomaticBassCalculation(p) {
   const assessmentStalled = resolveAssessmentStalled({
     isProjectHydrationReady, targetKey, canCalculate, manualAnalysisRequest, calculationInProgress,
     cachedContract, completedContractMatches,
+    restoredOutdated, targetCacheHydrated, restorationUnavailable, equivalentInFlight, selectionBlocked,
     autoAttemptedForIdentity: !!targetKey && autoCalculatedKeyRef.current === `${targetKey}|${baseDesignFingerprint}`,
   });
 
@@ -128,10 +130,10 @@ export function useAutomaticSweepArming(p) {
   const userQuiet = useUserQuiet();
 
   useEffect(() => {
-    if (calculationInProgress || (hasPublishedCurrentDesign && designChangedThisSession)) {
+    if ((calculationInProgress && !manualAnalysisRequest?.assessmentOnly) || (hasPublishedCurrentDesign && designChangedThisSession)) {
       markSessionBaseDesign(scopeId, versionId, baseDesignFingerprint);
     }
-  }, [scopeId, versionId, baseDesignFingerprint, calculationInProgress, hasPublishedCurrentDesign, designChangedThisSession]);
+  }, [scopeId, versionId, baseDesignFingerprint, calculationInProgress, manualAnalysisRequest?.assessmentOnly, hasPublishedCurrentDesign, designChangedThisSession]);
 
   useEffect(() => {
     if (decideSweepArming({

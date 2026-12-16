@@ -149,7 +149,7 @@ export function useBassAuthorityReconciliation({
       cacheKeyBuilt: !!cacheKey,
       cacheKey,
       baseDesignFingerprint,
-      ...(blocked ? { ran: false, reason: blocked, authorityStatusBefore: authorityStatus, authorityStatusAfter: authorityStatus } : {}),
+      ...(blocked ? { ran: false, blockedReason: blocked, authorityStatusBefore: authorityStatus, authorityStatusAfter: authorityStatus } : {}),
     });
   }, [scopeId, versionId, projectHydrationReady, authorityHydrationSettled, identityEligible, identityReadiness, inputsValid, cacheKey, baseDesignFingerprint, fingerprints, targetKey, manualRequestActive, calculationInProgress, authorityStatus]);
 
@@ -166,7 +166,7 @@ export function useBassAuthorityReconciliation({
     // fingerprint alone. An unresolved "free" scope is rejected here too, so the
     // async read inside the store never runs for a scope it would have to refuse.
     if (!scopeId || scopeId === "free" || !versionId || versionId === "free") return;
-    const scopeKey=JSON.stringify([scopeId,versionId,cacheKey]);
+    const scopeKey=JSON.stringify([scopeId,versionId,cacheKey,digest]);
     if(readState==='unavailable'){reconciliationScope.current=null;return;}
     if(reconciliationScope.current===scopeKey)return;
     reconciliationScope.current=scopeKey;
@@ -184,7 +184,7 @@ export function useBassAuthorityReconciliation({
       matched: null,
       matchSource: null,
       ran: true,
-      reason: "reconciling",
+      reason: "reconciling", blockedReason: null,
       writeAttempted: false,
       writeSucceeded: null,
       differences: null,

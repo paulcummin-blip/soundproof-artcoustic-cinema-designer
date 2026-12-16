@@ -22,8 +22,8 @@ export const RETRY_ASSESSMENT_LABEL = "Retry Assessment";
  * attempt for this design + objective already finished without producing a
  * current result (a genuine failure or a deliberate cancellation).
  *
- * An outdated saved result is NOT a stall: it is an expected design state that
- * the automatic workflow refreshes by itself, so it never offers Retry.
+ * A confirmed miss can also be stranded before queue admission. The grace
+ * period only reveals a control. It never cancels an active calculation.
  * Transient waits (designer interacting, higher priority work, a restoration
  * still being verified) are not stalled either.
  */
@@ -31,12 +31,14 @@ export function resolveAssessmentStalled(i = {}) {
   if (!i.isProjectHydrationReady || !i.targetKey || !i.canCalculate) return false;
   if (i.manualAnalysisRequest || i.calculationInProgress) return false;
   if (i.cachedContract || i.completedContractMatches) return false;
-  return !!i.autoAttemptedForIdentity;
+  if (i.restorationUnavailable || i.targetCacheHydrated === false || i.selectionBlocked || i.equivalentInFlight) return false;
+  return !!i.autoAttemptedForIdentity || !!i.restoredOutdated;
 }
 
 const OUTDATED = new Set([
   BASS_AUTHORITY_STATE.NEEDS_CALCULATION,
   BASS_AUTHORITY_STATE.UPDATE_REQUIRED,
+  BASS_AUTHORITY_STATE.PREVIEW_ONLY,
 ]);
 
 /**
