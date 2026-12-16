@@ -25,6 +25,7 @@ export function useProposalPreparation({
   proposalType = null,
   selectedVersionIds = [],
   clientBrief = '',
+  designRationale = '',
   // The designer's narrative steer: the topics they prefer and the topics they
   // have asked to keep out of the client-facing narrative. Kept with the draft
   // exactly as the brief is, so a resume returns it unchanged.
@@ -63,11 +64,12 @@ export function useProposalPreparation({
     proposalType,
     selectedVersionIds,
     clientBrief,
+    designRationale,
     narrativeSteer: steer,
     clarificationAnswers,
     step,
     pendingGenerate,
-  }), [projectId, proposalType, selectedVersionIds, clientBrief, steer, clarificationAnswers, step]);
+  }), [projectId, proposalType, selectedVersionIds, clientBrief, designRationale, steer, clarificationAnswers, step]);
 
   // The designer's progress is kept for the moment they step away to their design.
   // Never written without a project, and never for a regeneration.

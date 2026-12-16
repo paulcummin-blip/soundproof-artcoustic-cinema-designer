@@ -1,4 +1,4 @@
-import { writingBrief } from '../../shared/clientBrief.js';
+import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';
 import { sharedProposalGenerationAccess } from '../../shared/sharedProposalDocuments.js';
 import { contextRevision } from '../../shared/designContext/designContextPersistence.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
@@ -87,8 +87,12 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    protectNarrative = Boolean(body.client_brief || body.clarification_answers || body.narrative_steer);
+    protectNarrative = Boolean(body.design_rationale || body.client_brief || body.clarification_answers || body.narrative_steer);
     const { request_id, project_id, version_id, account_id, narrative_goal, proposal_type, selected_version_ids, parent_proposal_id, clarification_answers, narrative_steer } = body;
+    const rationale = typeof body.design_rationale === 'string' ? body.design_rationale.trim() : '';
+    if (rationale.length > 1500 || unsafeLine(rationale)) {
+      return Response.json({ error: 'Review the design notes before generating.' }, { status: 400 });
+    }
     requestId = request_id || null;
     requestVersionId = selected_version_ids?.[0] || version_id || null;
     runtimeEnvironment = body.runtime_environment === 'preview'
@@ -534,6 +538,7 @@ export default async function(req) {
         // the client until its copy meaningfully addresses the designer's brief.
         // Existing proposals predate this flag and are never blocked by it.
         brief_coverage_required: Boolean(client_brief),
+        ...(rationale ? { design_rationale: rationale } : {}),
         project_brief_revision: body.brief_revision ?? null,
         without_brief: body.without_brief === true,
         project_interpretation: primaryInterpretation,

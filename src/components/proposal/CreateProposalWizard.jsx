@@ -17,7 +17,7 @@ import VersionSelectStep from '@/components/proposal/wizard/VersionSelectStep';
 import useCanonicalProjectVersions from '@/components/proposal/wizard/useCanonicalProjectVersions';
 import ClientBriefStep from '@/components/proposal/wizard/ClientBriefStep';
 import { useProjectBrief } from '@/components/projects/ClientBrief';
-import { asBrief } from '../../../shared/clientBrief.js';
+import { asBrief, unsafeLine } from '../../../shared/clientBrief.js';
 import ClarificationStep from '@/components/proposal/wizard/ClarificationStep';
 import GenerateStep, { GENERATION_PHASE } from '@/components/proposal/wizard/GenerateStep';
 import { confirmProposalSectionsSaved } from '@/components/proposal/wizard/proposalHandoffAuthority';
@@ -120,8 +120,17 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const [omitBrief, setOmitBrief] = useState(false);
   const approved = briefStore.record;
   const clientBrief = omitBrief || !approved?.summary ? '' : asBrief(approved.summary);
-  const briefProblem = briefDirty ? 'Save your brief or discard changes before continuing.'
-    : !omitBrief && (!approved || approved.error) ? 'Review the Client Brief or continue without one.' : '';
+  // Keep the rationale tied to this proposal and the exact designs selected.
+  const scopeKey = JSON.stringify([selectedProjectId, ...selectedVersionIds]);
+  const [note, setNote] = useState(() => ({
+    scope: scopeKey,
+    text: regenerateFrom?.metadata?.design_rationale || restoredDraft?.designRationale || '',
+  }));
+  const rationale = note.scope === scopeKey ? note.text : '';
+  const noteProblem = rationale.length > 1500 ? 'Shorten your design notes to 1,500 characters.'
+    : unsafeLine(rationale) ? 'Remove contact details, prices or private instructions from your design notes.' : '';
+  const briefProblem = noteProblem || (briefDirty ? 'Save your brief or discard changes before continuing.'
+    : !omitBrief && (!approved || approved.error) ? 'Review the Client Brief or continue without one.' : '');
   // ── ADI clarifications ──
   // The questions ADI asks about a design decision the evidence records no reason
   // for, and the designer's own answers to them. The answers are held SEPARATELY
@@ -351,6 +360,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     projectId: selectedProjectId,
     proposalType,
     selectedVersionIds,
+    designRationale: noteProblem ? '' : rationale,
     clientBrief: '', // restored from server, never store correspondence
     clarificationAnswers,
     step,
@@ -631,6 +641,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         narrative_goal: 'luxury_cinema',
         brief_revision: approved?.revision,
         without_brief: omitBrief,
+        ...(rationale.trim() ? { design_rationale: rationale.trim() } : {}),
         // The designer's own answers to ADI's clarification questions. They are
         // stored with the proposal and handed to the writer as design intent for
         // the sections they belong to — never printed as standalone text.
@@ -929,6 +940,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
       {/* Step 3 — Client Brief & Narrative Focus */}
       {step === 3 && (
+        <>
         <ClientBriefStep
           value={clientBrief}
           store={briefStore}
@@ -945,11 +957,25 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
           existingClarifications={existingClarifications}
           onClarifications={setClarifications}
         />
+        <section className="mt-6 border-t border-[#e5e3dd] pt-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="design-rationale" className="text-base font-semibold tracking-tight text-[#1b1a1a]">Design notes</label>
+            <span className="text-xs text-[#686863]">Optional</span>
+          </div>
+          <p id="design-hint" className="mt-1 text-sm text-[#545953]">What influenced your design?</p>
+          <textarea id="design-rationale" rows={3} value={rationale}
+            aria-describedby="design-hint design-use" aria-invalid={!!noteProblem}
+            placeholder="We turned the room round to give the projector more throw and make better use of the space behind the seats."
+            onChange={event => setNote({ scope: scopeKey, text: event.target.value })}
+            className="mt-3 block w-full resize-y rounded-xl border border-[#dadbd6] bg-[#fafaf8] px-4 py-3 text-base leading-relaxed text-[#1b1a1a] placeholder:text-[#797a74] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#315340] [field-sizing:content] min-h-24 max-h-72"/>
+          <p id="design-use" className="mt-2 text-xs leading-5 text-[#545953]">ADI uses these notes to explain your choices in this proposal. Leave out private details and pricing.</p>
+        </section>
+        </>
       )}
 
       {/* Step 4 — Clarifications */}
       {(step === 4 || (step===3 && (openQuestions.length>0 || confirmations.length>0))) && (
-        <details open={step===4} className="mt-5 border-t py-3 text-sm"><summary className="cursor-pointer text-[#213428]">Add design details · optional</summary>
+        <details open={step===4} className="mt-5 border-t py-3 text-sm"><summary className="cursor-pointer text-[#213428]">Questions from ADI · optional</summary>
         <ClarificationStep
           questions={openQuestions}
           confirmations={confirmations}
@@ -996,6 +1022,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
               label="Client Brief"
               value={clientBrief ? `${clientBrief.slice(0, 60)}${clientBrief.length > 60 ? '…' : ''}` : '—'}
             />
+            {rationale.trim() && <ReviewRow label="Design notes" value={rationale.trim()} />}
             <ReviewRow
               label="Clarifications"
               value={clarificationSummary}
