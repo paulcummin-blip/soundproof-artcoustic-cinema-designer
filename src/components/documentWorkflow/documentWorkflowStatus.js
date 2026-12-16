@@ -52,7 +52,7 @@ export const WORKFLOW_STATE_LABEL = Object.freeze({
   [WORKFLOW_STATE.FAILED]: 'Failed',
   [WORKFLOW_STATE.OUTDATED]: 'Outdated',
   [WORKFLOW_STATE.PREVIOUS]: 'Previous issue',
-  [WORKFLOW_STATE.VERIFICATION_UNAVAILABLE]: 'Verification unavailable',
+  [WORKFLOW_STATE.VERIFICATION_UNAVAILABLE]: 'Results need updating',
 });
 
 /**
@@ -86,7 +86,7 @@ export const WORKFLOW_DISPLAY_LABEL = Object.freeze({
   [WORKFLOW_STATE.FAILED]: 'Failed',
   [WORKFLOW_STATE.OUTDATED]: 'Outdated',
   [WORKFLOW_STATE.PREVIOUS]: 'Previous issue',
-  [WORKFLOW_STATE.VERIFICATION_UNAVAILABLE]: 'Verification unavailable',
+  [WORKFLOW_STATE.VERIFICATION_UNAVAILABLE]: 'Results need updating',
 });
 
 /** Label shown when a step's prerequisites are not satisfied. */

@@ -158,6 +158,7 @@ export default function DocumentCard({
   onDownload = null,
   downloadState = 'idle',
   verifying = false,
+  verifyingLabel = null,
 }) {
   // Loading evidence is not a failed verification. Keep existing files usable,
   // but do not offer generation or restart the verification while it is pending.
@@ -167,7 +168,7 @@ export default function DocumentCard({
         <div className="flex items-center gap-2 text-[11px]">
           <span className="font-semibold uppercase flex-1">{number} {label}</span>
           <span className="inline-flex items-center gap-1 text-[#625143]">
-            <RefreshCw className="w-3.5 h-3.5 animate-spin" />Checking sources…
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />{verifyingLabel || 'Checking results…'}
           </span>
         </div>
         {onOpen && <Button type="button" size="sm" variant="outline" onClick={onOpen}>{openLabel}</Button>}
@@ -256,12 +257,12 @@ export default function DocumentCard({
       )}
       {state === WORKFLOW_STATE.OUTDATED && (
         <p className="text-[10px] text-[#B37A2B] leading-snug">
-          {reason || 'Document source could not be verified.'}
+          {reason || 'Results need updating.'}
         </p>
       )}
       {state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
         <p className="text-[10px] text-[#6C7A89] leading-snug">
-          {reason || 'Source could not be verified. Retry to re-check without regenerating.'}
+          {reason || 'Results need updating.'}
         </p>
       )}
       {onOpen && (state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED || state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE) && (

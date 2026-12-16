@@ -102,6 +102,8 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   const [verificationError, setVerificationError] = useState(null);
   const readInFlight = useRef(false);
   const currentPublicationRead = useRef(null);
+  // True once a first read for this project has settled: later reads are re-checks.
+  const checkedOnce = useRef(false);
 
   // Read stored exports, the version's published fingerprint, and the
   // ProjectAnalysisCache record whose engineering_publications map holds the
@@ -109,6 +111,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   useEffect(() => {
     if (!projectId) {
       readInFlight.current = false;
+      checkedOnce.current = false;
       setVerificationError(null);
       setExports([]);
       setEngineeringFingerprint(null);
@@ -205,6 +208,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
         if (!cancelled) {
           readInFlight.current = false;
           currentPublicationRead.current = null;
+          checkedOnce.current = true;
           setSettledRead({ projectId, versionId, tick });
         }
       }
@@ -314,7 +318,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
   const currentIssueFingerprint = !loading && !verificationError &&
     analysisCache?.projectId === projectId && analysisCache.versionId === versionId &&
     analysisCache.engineering_publications?.[engineeringFingerprint] ? engineeringFingerprint : null;
-  return { loading, retry, verificationError, designChanged:verificationError==='DESIGN_CHANGED', currentIssueFingerprint, ...resolvedStatus };
+  return { loading, checked: checkedOnce.current, retry, verificationError, designChanged:verificationError==='DESIGN_CHANGED', currentIssueFingerprint, ...resolvedStatus };
 }
 
 export default useDocumentWorkflowStatus;
