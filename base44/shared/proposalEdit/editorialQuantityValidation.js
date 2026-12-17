@@ -182,6 +182,7 @@ const SUB = '(?:sub-?woofers?|subs)';
 const SIDE = '(front|rear|back)';
 const POSITIONED = '(?:(?:positioned|placed|located|installed|mounted|sited|situated)\\s+)?';
 const AT = '(?:at|to|in|on|along)\\s+the';
+const JOIN = '(?:,\\s*(?:and\\s+)?|and|&|\\+)';
 const SUB_ADJ = '(?:front|rear|rears|back|dedicated|matching|identical|additional|further|extra|new|artcoustic|large|compact|[a-z]+\\d[\\w-]*)';
 const SEAT_NOUN = '(?:seats?|seating\\s+(?:positions?|places?|spaces?))';
 const SEAT_ADJ = '(?:cinema|recliner|reclining|lounge|sofa|individual|dedicated|comfortable|luxury|luxurious|plush|leather|identical|matching|premium|theatre|theater|armchair|fixed|separate|bespoke|total)';
@@ -193,8 +194,8 @@ const CAPS = '(?=\\s*(?:seats?|recliners?|chairs?|sofas?|places|positions)\\b|\\
 const rx = (source) => new RegExp(source, 'gi');
 
 const CLAIM_PATTERNS = Object.freeze({
-  subPairSides: rx(`${LB}\\b(${QTY})\\s+${SIDE}\\s*(?:,|and|&|\\+)\\s*(?:then\\s+)?(${QTY})\\s+${SIDE}\\b(?:\\s+(?:\\w+\\s+){0,2}?${SUB}\\b)?`),
-  subPairAt: rx(`${LB}\\b(${QTY})\\s+(?:${SUB}\\s+)?${POSITIONED}${AT}\\s+${SIDE}\\b(?:\\s+of\\s+the\\s+room)?\\s*(?:,|and|&|\\+)\\s*(?:with\\s+)?(${QTY})\\s+(?:${SUB}\\s+)?${POSITIONED}${AT}\\s+${SIDE}\\b`),
+  subPairSides: rx(`${LB}\\b(${QTY})\\s+${SIDE}\\s*${JOIN}\\s*(?:then\\s+)?(${QTY})\\s+${SIDE}\\b(\\s+(?:\\w+\\s+){0,2}?${SUB}\\b)?`),
+  subPairAt: rx(`${LB}\\b(${QTY})\\s+(?:${SUB}\\s+)?${POSITIONED}${AT}\\s+${SIDE}\\b(?:\\s+of\\s+the\\s+room)?\\s*${JOIN}\\s*(?:with\\s+)?(${QTY})\\s+(?:${SUB}\\s+)?${POSITIONED}${AT}\\s+${SIDE}\\b`),
   sub: rx(`${LB}\\b(${QTY})\\s+((?:${SUB_ADJ}\\s+){0,3})${SUB}\\b`),
   seat: rx(`${LB}\\b(${QTY})\\s+((?:${SEAT_ADJ}\\s+){0,2})${SEAT_NOUN}\\b`),
   seatHyphen: rx(`${LB}\\b(${QTY})-seat(?:er)?s?\\b`),
@@ -247,6 +248,7 @@ function rowIndex(word, rowCount) {
   return ['back', 'rear', 'last'].includes(value) && rowCount ? rowCount : null;
 }
 
+const SEATS_IN_GENERAL = /\b(?:between|any|among|from|than|per|either|neither|of)\s+(?:the\s+)?$/i;
 const SUB_NOUN_ONLY = new RegExp(SUB, 'i');
 const OTHER_GROUP = /\b(?:surrounds?|overheads?|ceiling|wides?|height)\b/i;
 
@@ -315,7 +317,17 @@ function claimsIn(text) {
     take(match, { kind: 'group', group, quantity: quantityOf(match[1]) });
   }
 
-  return claims.filter((claim) => (claim.pair ? claim.pair.every((part) => part.scope && part.quantity !== null) : claim.quantity !== null));
+  return claims.filter((claim) => {
+    if (claim.pair) return claim.pair.every((part) => part.scope && part.quantity !== null);
+    if (claim.kind === 'rowsOf') return claim.rows !== null && claim.each !== null;
+    if (claim.quantity === null) return false;
+    // "from one seat to the next" and "between two seats" describe seats in general,
+    // not how many the design has.
+    if (['seats', 'rowSeats'].includes(claim.kind)) {
+      return claim.quantity > 1 && !SEATS_IN_GENERAL.test(text.slice(Math.max(0, claim.start - 14), claim.start));
+    }
+    return true;
+  });
 }
 
 /* ── Judging a claim ───────────────────────────────────────────────────────── */
@@ -344,7 +356,7 @@ function judgeGroup(spec, group, quantity) {
   const stated = spec.groups[group];
   if (!stated) return unknown;
   if (stated.share) {
-    return quantity >= 1 && quantity <= stated.total ? ok : fail(`specifies ${plural(stated.total, stated.label)} in that row`);
+    return quantity >= 1 && quantity <= stated.total ? ok : fail(`specifies ${plural(stated.total, 'loudspeaker')} for the surrounds and wides together`);
   }
   if (quantity === stated.total || (stated.also || []).includes(quantity)) return ok;
   return fail(`specifies ${plural(stated.total, stated.label)}`);
@@ -365,7 +377,7 @@ function judgeSeating(spec, claim) {
     if (seat.perRow) {
       return seat.perRow.every((count) => count === claim.each)
         ? ok
-        : fail(`specifies ${plural(seat.total, 'seat')} in ${plural(seat.rows, 'row')}, not ${plural(claim.rows, 'row')} of ${say(claim.each)}`);
+        : fail(`specifies ${plural(seat.total, 'seat')} in ${plural(seat.rows, 'row')}`);
     }
     if (seat.total !== null && seat.total !== claim.rows * claim.each) {
       return fail(`specifies ${plural(seat.total, 'seat')} in ${plural(seat.rows ?? claim.rows, 'row')}`);
@@ -404,6 +416,7 @@ function sentenceOptions(span, specs) {
 /** The statement a claim makes, as written, for the plain explanation. */
 function stated(claim) {
   if (claim.pair) return claim.pair.map((part) => `${say(part.quantity)} ${part.scope}`).join(' and ');
+  if (claim.kind === 'rowsOf') return `${plural(claim.rows, 'row')} of ${say(claim.each)}`;
   return say(claim.quantity);
 }
 
