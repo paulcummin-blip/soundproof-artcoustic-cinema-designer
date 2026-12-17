@@ -284,7 +284,7 @@ function testEmailSubject() {
     'Production subject without account',
   );
 
-  // Reminder suffix
+  // Recurring-incident suffix (HEALTH-21A: no longer labelled a reminder)
   const subject3 = buildEmailSubject({
     environment: 'preview',
     severity: 'high',
@@ -292,7 +292,8 @@ function testEmailSubject() {
     failure_mechanism: 'ENTITY_RATE_LIMIT_429',
     action: 'send_reminder',
   });
-  assert.ok(subject3.includes('(reminder)'), 'Reminder action adds (reminder) suffix');
+  assert.ok(subject3.includes('(recurring incident, new occurrence)'), 'Recurring action adds recurring-incident suffix');
+  assert.ok(!subject3.includes('reminder'), 'Subject no longer says reminder');
 
   // Escalation suffix
   const subject4 = buildEmailSubject({

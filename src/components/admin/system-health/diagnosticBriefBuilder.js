@@ -54,7 +54,7 @@ function describeExpected(errorCode, component) {
   return expectations[code] || 'The operation should complete successfully.';
 }
 
-function describeActual(incident) {
+function describeActual(incident, presentation = null) {
   const parts = [];
   parts.push(`Error code: ${safe(incident.error_code)}`);
   if (incident.runtime_environment) parts.push(`Environment: ${incident.runtime_environment}`);
@@ -64,14 +64,49 @@ function describeActual(incident) {
   if (incident.stage_failed) {
     parts.push(`Stopped at stage: ${incident.stage_failed}`);
   }
-  if (incident.cause_classification === 'confirmed') {
-    parts.push(`Cause: Confirmed — ${incident.cause_summary || 'see diagnostic summary'}`);
-  } else if (incident.cause_classification === 'suspected') {
-    parts.push(`Cause: Suspected — ${incident.cause_summary || 'see diagnostic summary'}`);
+  const d = presentation?.diagnostics;
+  if (d) {
+    parts.push(`Failure: ${d.failure.label}. ${d.failure.text}`);
+    parts.push(`Root cause: ${d.rootCause.label}. ${d.rootCause.text}`);
   } else {
-    parts.push(`Cause: Unknown — ${incident.cause_summary || 'the cause has not been determined'}`);
+    // Without the verified status, the stored label only records that a failure was
+    // classified from its error code; it is not a confirmed root cause.
+    parts.push(`Stored cause classification: ${incident.cause_classification || 'unknown'} (root cause not verified in this brief). ${incident.cause_summary || ''}`.trim());
   }
   return parts.join('\n');
+}
+
+function describeHistory(incident, presentation) {
+  const h = presentation?.history;
+  const lines = [
+    `Incident reference: ${safe(incident.incident_reference)}`,
+    `First detected: ${formatTime(incident.first_detected_at)}`,
+    `Latest occurrence: ${formatTime(h?.latestOccurrenceAt || incident.last_detected_at)}`,
+    `Total occurrences (all projects): ${safe(h?.total ?? incident.occurrence_count, '1')}`,
+  ];
+  if (h) {
+    lines.push(`Affected projects: ${h.affectedProjects}${h.complete ? '' : ' or more'}`);
+    if (h.unattributed != null) lines.push(`Occurrences without project attribution: ${h.unattributed}`);
+  }
+  return lines;
+}
+
+function describeCurrent(presentation) {
+  const o = presentation?.current;
+  if (!o) return ['The occurrence record could not be read.'];
+  return [
+    `Occurred: ${formatTime(o.timestamp)}`,
+    `Environment: ${safe(o.runtime_environment)}`,
+    `Project: ${safe(o.project_name, 'Name not resolved')} (${safe(o.project_id, 'no project attributed')})`,
+    `Version: ${safe(o.version_name, 'Name not resolved')} (${safe(o.version_id, 'no version attributed')})`,
+    `Occurrences on this project: ${o.project_id ? `${presentation.history?.currentProjectOccurrences ?? 0} of ${presentation.history?.total ?? 'unknown'}` : 'not applicable'}`,
+    `Account: ${safe(o.account_name, 'Name not resolved')} (${safe(o.account_id, 'none')})`,
+    'Acting user: not recorded',
+    `Component / operation: ${safe(o.component)} / ${safe(o.operation)}`,
+    `Frontend build: ${safe(o.frontend_build_id, 'Not recorded')}`,
+    `Backend release: ${safe(o.backend_release_id, 'Not recorded')}`,
+    `Diagnostic message: ${safe(o.diagnostic_summary, 'None recorded')}`,
+  ];
 }
 
 function describeDelta(incident) {
@@ -133,7 +168,7 @@ function describeDataIntegrity(incident) {
  * @param {Object} identity — { dealerName, projectName, clientName }
  * @returns {string} plain-text brief suitable for ChatGPT
  */
-export function buildDiagnosticBrief(incident, identity = {}) {
+export function buildDiagnosticBrief(incident, identity = {}, presentation = null) {
   const ref = safe(incident.incident_reference);
   const dealerName = identity.dealerName || incident.dealer_name || incident.account_name || 'Unknown';
   const projectName = identity.projectName || incident.project_name || 'Unknown';
@@ -153,7 +188,13 @@ export function buildDiagnosticBrief(incident, identity = {}) {
   lines.push(describeExpected(incident.error_code, incident.component));
   lines.push('');
   lines.push(`ACTUAL`);
-  lines.push(describeActual(incident));
+  lines.push(describeActual(incident, presentation));
+  lines.push('');
+  lines.push(`INCIDENT HISTORY (cumulative, all projects)`);
+  lines.push(...describeHistory(incident, presentation));
+  lines.push('');
+  lines.push(`CURRENT OCCURRENCE (this event only)`);
+  lines.push(...describeCurrent(presentation));
   lines.push('');
   lines.push(`DELTA`);
   lines.push(describeDelta(incident));
@@ -173,11 +214,11 @@ export function buildDiagnosticBrief(incident, identity = {}) {
   lines.push(`Stage timeline:`);
   lines.push(formatTimeline(incident.stage_timeline));
   lines.push('');
-  lines.push(`Cause classification: ${safe(incident.cause_classification)}`);
+  lines.push(`Stored cause classification: ${safe(incident.cause_classification)}`);
   if (incident.cause_summary) {
     lines.push(`Cause summary: ${incident.cause_summary}`);
   }
-  lines.push(`Occurrences: ${safe(incident.occurrence_count, '1')}`);
+  lines.push(`Total occurrences in incident (all projects): ${safe(incident.occurrence_count, '1')}`);
   if (incident.proposal_generation_id) {
     lines.push(`Proposal generation audit ID: ${incident.proposal_generation_id}`);
   }
@@ -188,7 +229,7 @@ export function buildDiagnosticBrief(incident, identity = {}) {
   lines.push(`DATA INTEGRITY`);
   lines.push(describeDataIntegrity(incident));
   lines.push('');
-  lines.push(`DEALER IMPACT`);
+  lines.push(`DEALER IMPACT (first occurrence identity)`);
   lines.push(`Account: ${safe(incident.account_name)} (${safe(incident.account_id)})`);
   lines.push(`Dealer: ${dealerName}`);
   lines.push(`Project ID: ${safe(incident.project_id)}`);
@@ -199,12 +240,12 @@ export function buildDiagnosticBrief(incident, identity = {}) {
   if (incident.component_stack) lines.push(`Stack: ${incident.component_stack}`);
   lines.push(`Project: ${projectName}${clientName}`);
   lines.push(`User blocked: ${incident.user_blocked === true ? 'Yes' : incident.user_blocked === false ? 'No' : 'Unknown'}`);
-  lines.push(`Workaround available: ${incident.workaround_available === true ? 'Yes' : incident.workaround_available === false ? 'No' : 'Unknown'}`);
+  lines.push(`Recovery action offered (not proven to work): ${incident.workaround_available === true ? 'Yes' : incident.workaround_available === false ? 'No' : 'Unknown'}`);
   lines.push(`Dealer contacted: ${incident.dealer_contacted ? 'Yes' : 'No'}`);
   lines.push('');
   lines.push(`RECOVERY`);
   lines.push(`Recovery attempted: ${incident.recovery_attempted ? 'Yes' : 'No'}`);
-  lines.push(`Recovery successful: ${incident.recovery_successful ? 'Yes' : 'No'}`);
+  lines.push(`Recovery demonstrated: ${incident.recovery_attempted && incident.recovery_successful ? 'Yes' : 'No'}`);
   if (incident.recovery_summary) {
     lines.push(`Recovery summary: ${incident.recovery_summary}`);
   }

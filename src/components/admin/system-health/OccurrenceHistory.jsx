@@ -29,6 +29,7 @@ export default function OccurrenceHistory() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState(null);
+  const [focusId, setFocusId] = useState(null);
   const [opening, setOpening] = useState(false);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function OccurrenceHistory() {
     setError('');
     try {
       setDetail(await base44.entities.SystemHealthIncident.get(row.incident_id));
+      setFocusId(row.id);
     } catch {
       setError('Could not open the linked incident.');
     } finally {
@@ -112,7 +114,7 @@ export default function OccurrenceHistory() {
           <button type="button" disabled={result.page * result.pageSize >= result.total} className="underline disabled:opacity-40" onClick={() => setRequest({ ...request, page: result.page + 1 })}>Next</button>
         </nav>}
       </>}
-      {detail && <IncidentDetailDrawer incident={detail} onClose={() => setDetail(null)}
+      {detail && <IncidentDetailDrawer incident={detail} focusOccurrenceId={focusId} onClose={() => { setDetail(null); setFocusId(null); }}
         onUpdated={() => { setDetail(null); setRefresh(value => value + 1); }} />}
     </section>
   );

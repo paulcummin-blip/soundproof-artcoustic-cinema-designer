@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import IncidentStatusBadge, { NotificationStatusBadge, SeverityBadge } from './IncidentStatusBadge';
 import { buildDiagnosticBrief } from './diagnosticBriefBuilder';
+import IncidentHistoryPanels from './IncidentHistoryPanels';
 
 const BRAND = {
   text: '#1B1A1A',
@@ -26,7 +27,19 @@ function formatTime(iso) {
 
 const STATUS_OPTIONS = ['open', 'investigating', 'resolved', 'dismissed'];
 
-export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
+export default function IncidentDetailDrawer({ incident, onClose, onUpdated, focusOccurrenceId = null }) {
+  // HEALTH-21A: incident history and one occurrence, read separately from the group.
+  const [view, setView] = useState({ loading: true, data: null, failed: false });
+  useEffect(() => {
+    if (!incident?.id) return undefined;
+    let cancelled = false;
+    setView({ loading: true, data: null, failed: false });
+    base44.functions.invoke('manageSystemHealthIncident', {
+      action: 'incident_history', incident_id: incident.id, occurrence_id: focusOccurrenceId || undefined,
+    }).then((res) => { if (!cancelled) setView({ loading: false, data: res.data, failed: false }); })
+      .catch(() => { if (!cancelled) setView({ loading: false, data: null, failed: true }); });
+    return () => { cancelled = true; };
+  }, [incident?.id, focusOccurrenceId]);
   const [updating, setUpdating] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState(null);
@@ -101,7 +114,7 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
   };
 
   const copyBrief = () => {
-    const brief = buildDiagnosticBrief(incident, identity);
+    const brief = buildDiagnosticBrief(incident, identity, view.data);
     try {
       navigator.clipboard.writeText(brief);
       setCopied(true);
@@ -170,11 +183,14 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
     }
   };
 
+  const diagnostics = view.data?.diagnostics || null;
+  const history = view.data?.history || null;
+  const occ = view.data?.current || null;
   const recoveryText = incident.recovery_attempted
     ? (incident.recovery_successful
-      ? '✓ Automatic recovery succeeded.'
-      : '✗ Automatic recovery attempted but failed.')
-    : 'No automatic recovery was attempted.';
+      ? '✓ Recovery demonstrated: automatic recovery succeeded.'
+      : '✗ Automatic recovery attempted but did not succeed.')
+    : 'No automatic recovery was attempted. Successful recovery has not been demonstrated.';
 
   return (
     <div style={{
@@ -211,20 +227,12 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
           <SeverityBadge severity={incident.severity} />
           <IncidentStatusBadge status={incident.incident_status} />
           <NotificationStatusBadge status={incident.notification_status} />
-          {incident.cause_classification && (
+          {diagnostics && (
             <span style={{
               padding: '3px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-              background: incident.cause_classification === 'confirmed' ? '#FBEAEA'
-                : incident.cause_classification === 'suspected' ? '#FFF4E0'
-                : '#F5F4F0',
-              color: incident.cause_classification === 'confirmed' ? '#B23A3A'
-                : incident.cause_classification === 'suspected' ? '#625143'
-                : '#737373',
-              border: `1px solid ${incident.cause_classification === 'confirmed' ? '#B23A3A'
-                : incident.cause_classification === 'suspected' ? '#625143'
-                : BRAND.border}`,
+              background: '#F5F4F0', color: '#3E4349', border: `1px solid ${BRAND.border}`,
             }}>
-              Cause: {incident.cause_classification}
+              Root cause: {diagnostics.rootCause.label.toLowerCase()}
             </span>
           )}
         </div>
@@ -244,13 +252,16 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
         </button>
 
         {/* Details */}
+        <IncidentHistoryPanels incident={incident} view={view} />
+        {view.failed && (
+          <div style={{ marginBottom: 20, fontSize: 12, color: '#B23A3A' }}>
+            Incident history could not be loaded. Details below describe the first occurrence only.
+          </div>
+        )}
         <div style={{ display: 'grid', gap: 12, marginBottom: 20 }}>
-          <DetailRow label="Error code" value={incident.error_code?.replace(/_/g, ' ') || '—'} />
-          <DetailRow label="First detected" value={formatTime(incident.first_detected_at)} />
-          <DetailRow label="Last detected" value={formatTime(incident.last_detected_at)} />
-          <DetailRow label="Occurrences" value={String(incident.occurrence_count || 1)} />
+          <DetailRow label="Error code (first)" value={incident.error_code?.replace(/_/g, ' ') || '—'} />
           <DetailRow
-            label="Dealer"
+            label="Dealer (first)"
             value={identity.loading
               ? 'Resolving…'
               : identity.dealerName
@@ -258,7 +269,7 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
                 : (incident.account_id || '—')}
           />
           <DetailRow
-            label="Project"
+            label="Project (first)"
             value={identity.loading
               ? 'Resolving…'
               : identity.projectName
@@ -272,7 +283,7 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
         {/* Diagnostic summary */}
         <div style={{ marginBottom: 20 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: BRAND.subtext, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-            Diagnostic summary
+            First occurrence: diagnostic summary
           </div>
           <div style={{
             fontSize: 12, color: BRAND.text, background: '#F5F4F0',
@@ -328,20 +339,20 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
         )}
 
         {/* Cause classification */}
-        {incident.cause_summary && (
+        {diagnostics && (
           <div style={{ marginBottom: 20 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: BRAND.subtext, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-              Cause
+              Diagnostic status
             </div>
             <div style={{
               fontSize: 12, color: BRAND.text, background: '#F5F4F0',
               padding: 12, borderRadius: 8, border: `1px solid ${BRAND.border}`,
-              lineHeight: 1.5,
+              lineHeight: 1.5, display: 'grid', gap: 6,
             }}>
-              <div style={{ marginBottom: 4 }}>
-                <strong>Classification:</strong> {incident.cause_classification || 'unknown'}
-              </div>
-              {incident.cause_summary}
+              <div><strong>Failure:</strong> {diagnostics.failure.label}. {diagnostics.failure.text}</div>
+              <div><strong>Root cause:</strong> {diagnostics.rootCause.label}. {diagnostics.rootCause.text}</div>
+              <div><strong>Recovery action:</strong> {diagnostics.recoveryAction.label}. {diagnostics.recoveryAction.text}</div>
+              <div><strong>Recovery:</strong> {diagnostics.recoveryDemonstrated.label}. {diagnostics.recoveryDemonstrated.text}</div>
             </div>
           </div>
         )}
@@ -360,7 +371,7 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
               <strong>User blocked:</strong> {incident.user_blocked === true ? 'Yes' : incident.user_blocked === false ? 'No' : 'Unknown'}
             </div>
             <div style={{ marginBottom: 6 }}>
-              <strong>Workaround:</strong> {incident.workaround_available === true ? 'Available' : incident.workaround_available === false ? 'None' : 'Unknown'}
+              <strong>Recovery action:</strong> {incident.workaround_available === true ? 'Offered (not proven to work)' : incident.workaround_available === false ? 'None' : 'Unknown'}
             </div>
             <div style={{ marginBottom: 8 }}>
               <strong>Dealer contacted:</strong> {incident.dealer_contacted ? 'Yes' : 'No'}
@@ -406,7 +417,7 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated }) {
                   opacity: contactUpdating ? 0.6 : 1, fontFamily: 'inherit',
                 }}
               >
-                {incident.workaround_available === true ? '✓ Workaround' : 'Set workaround'}
+                {incident.workaround_available === true ? '✓ Recovery action offered' : 'Set recovery action'}
               </button>
             </div>
           </div>

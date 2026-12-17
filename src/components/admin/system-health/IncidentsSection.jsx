@@ -183,10 +183,10 @@ export default function IncidentsSection() {
               <div>Reference</div>
               <div>Operation</div>
               <div>Severity</div>
-              <div>Count</div>
+              <div>Total occurrences</div>
               <div>Status</div>
               <div>Notify</div>
-              <div>Last detected</div>
+              <div>Latest occurrence</div>
             </div>
             {/* Rows */}
             {filtered.map((incident) => (
@@ -204,10 +204,13 @@ export default function IncidentsSection() {
                 onMouseEnter={(e) => { e.currentTarget.style.background = BRAND.hover; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
               >
-                <div style={{ fontWeight: 600, fontSize: 11 }}>{incident.incident_reference}</div>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 11 }}>{incident.incident_reference}</div>
+                  <div style={{ fontSize: 10, color: BRAND.subtext, marginTop: 2 }}>First {formatTime(incident.first_detected_at)}</div>
+                </div>
                 <div style={{ fontSize: 12 }}>
                   <div style={{ fontWeight: 600 }}>{incident.operation || '—'}</div>
-                  <div style={{fontSize:11,marginTop:3}}>{[incident.account_name,incident.project_name,incident.client_name,incident.version_name].filter(Boolean).join(' · ') || (incident.test_run_id ? 'Administrator test' : 'Open for identity details')}</div>
+                  <div style={{fontSize:11,marginTop:3}}>{[incident.account_name,incident.project_name,incident.client_name,incident.version_name].filter(Boolean).join(' · ') ? `First occurrence: ${[incident.account_name,incident.project_name,incident.client_name,incident.version_name].filter(Boolean).join(' · ')}` : (incident.test_run_id ? 'Administrator test' : 'Open for identity details')}</div>
                   <div style={{ fontSize: 10, color: BRAND.subtext, marginTop: 2 }}>
                     {incident.error_code?.replace(/_/g, ' ') || '—'}
                   </div>
