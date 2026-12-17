@@ -5,7 +5,9 @@ import { contractSectionsOf } from '../proposalWriter/writerContractSchema.js';
 import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { multiCabinetChannelViolations } from '../proposalWriter/writerMultiCabinetRules.js';
 import { validationRegisterPhrase } from '../proposalWriter/writerValidationRegister.js';
-import { buildEditedDraft } from './proposalEditCopy.js';
+import { buildEditedDraft, generatedCopy } from './proposalEditCopy.js';
+import { changedSectionIds, documentCopyViolations, liveCopySections } from './editorialEditValidation.js';
+import { isRetiredWriterSection } from '../proposalWriter/writerContractSchema.js';
 import { composeWriterSectionBodies } from '../proposalWriter/writerSectionMapping.js';
 import { proposalEvidenceFingerprint } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { resolveReportLayout } from '../highChannelDensityRule.js';
@@ -46,6 +48,7 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
   if (input) {
     const required = contractSectionsOf(input);
     for (const def of required) {
+      if (isRetiredWriterSection(def.section)) continue; // a withdrawn section is never required
       if (def.section === 'presented_options' && !optionsRequired) continue;
       const entry = copy.find(row => row.section === def.section);
       if (!entry || !entry.text?.trim()) reject('required_section_missing', `Required copy is missing: ${def.section}`);
@@ -53,8 +56,15 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
     // New contracts run the complete claim validator. Historical drafts retain
     // their recorded validation, not today's prose rules.
     if (Number(input.contract_version) >= 2 && copy.length) {
-      const validation = validateWriterOutput({ input, output: buildEditedDraft({ generation, editedSections: copy }) });
-      errors.push(...(validation.violations || []));
+      // A retired section (Appendix Notes) is not part of the document, and the
+      // style rules are not applied to wording a dealer wrote: that wording was
+      // held to the factual rules when it was saved. Engineering facts still apply.
+      const validation = validateWriterOutput({ input, output: buildEditedDraft({ generation, editedSections: liveCopySections(copy) }) });
+      errors.push(...documentCopyViolations({
+        violations: validation.violations || [],
+        copy,
+        generatedSections: generatedCopy(generation) || [],
+      }));
     } else if (generation?.validation_result?.valid !== true) {
       reject('historical_validation_missing', 'The original recorded validation is required.');
     }
@@ -155,11 +165,20 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
   // Validate the very bodies returned to BOTH Editor and PDF, after mapping,
   // ordering, preparation, enablement and private-note filtering, not merely the
   // provider's response.
+  const dealerChanged = changedSectionIds(copy, generatedCopy(generation) || []);
+  const dealerAuthoredTypes = new Set(mapped.bodies
+    .filter(body => (body.writer_sections || []).some(id => dealerChanged.has(id)))
+    .map(body => body.section_type));
   const publishedRows = published.filter(section => section.is_enabled !== false)
-    .map(section => ({ section: section.section_type, text: plain(section.body) }));
+    .map(section => ({
+      section: section.section_type,
+      text: plain(section.body),
+      dealerAuthored: Boolean(section.last_user_edited_at) || dealerAuthoredTypes.has(section.section_type),
+    }));
   errors.push(...multiCabinetChannelViolations({ input, sections: publishedRows }));
   if (input?.editorial_rules?.validation_register) {
     for (const row of [...publishedRows, ...publishedAssetText.map(text => ({ section: null, text: plain(text) }))]) {
+      if (row.dealerAuthored) continue; // the dealer's own wording is not held to ADI's register
       const register = validationRegisterPhrase(row.text);
       if (register) errors.push({ code: 'validation_register', section: row.section, detail: register.rule });
     }
