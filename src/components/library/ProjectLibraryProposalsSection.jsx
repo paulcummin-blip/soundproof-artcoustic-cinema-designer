@@ -17,6 +17,7 @@ import React from 'react';
 import { Presentation } from 'lucide-react';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 import ExportedDocumentRow from './ExportedDocumentRow';
+import { sortNewestFirst } from './libraryFormat';
 import LibraryArchiveSection from './LibraryArchiveSection';
 import { describeDocumentVersions } from './libraryVersionLabels';
 import {
@@ -43,7 +44,9 @@ export default function ProjectLibraryProposalsSection({
 
   // Grouped by the proposal they were issued from, newest group first.
   const groups = [];
-  proposalExports.forEach((entry) => {
+  // Newest document first: groups follow their newest PDF, rows follow their own
+  // creation time.
+  sortNewestFirst(proposalExports).forEach((entry) => {
     const key = entry.record.source_record_id || entry.record.title || entry.record.id;
     let group = groups.find((candidate) => candidate.key === key);
     if (!group) {

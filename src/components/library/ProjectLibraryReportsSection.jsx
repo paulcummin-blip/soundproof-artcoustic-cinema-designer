@@ -49,7 +49,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileText } from 'lucide-react';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
-import { reportTypeLabel } from '@/components/report/reportSnapshotAuthority';
+import { shortDocumentTitle } from './libraryDocumentTitle';
+import { documentCreatedAt, sortNewestFirst } from './libraryFormat';
 import {
   PROPOSAL_SOURCE_REPORT,
   PROPOSAL_SOURCE_REPORT_ROUTE,
@@ -259,7 +260,25 @@ export default function ProjectLibraryReportsSection({
 
         const currentFiles = judged
           .filter((entry) => isCurrent(entry) && !statedByLiveRow.has(entry.record.document_type));
-        const archivedFiles = judged.filter((entry) => !isCurrent(entry));
+        const archivedFiles = sortNewestFirst(judged.filter((entry) => !isCurrent(entry)));
+
+        // The version's current documents — the live report row beside the other
+        // current files (the Speaker Design schedule and any file the design
+        // still matches) — newest first by their own creation time. A report not
+        // yet generated has no date and stays on top as the prompt to create it.
+        const liveItems = REPORT_TYPES.map((reportType) => ({
+          kind: 'live', reportType, report: liveByType.get(reportType) || null,
+        }));
+        const issuedItems = currentFiles.map((entry) => ({ kind: 'issued', entry }));
+        const timeOf = (item) => new Date(
+          item.kind === 'issued' ? documentCreatedAt(item.entry.record) : item.report?.generatedAt,
+        ).getTime() || 0;
+        const currentItems = [...liveItems, ...issuedItems].sort((a, b) => {
+          const missingA = a.kind === 'live' && !a.report;
+          const missingB = b.kind === 'live' && !b.report;
+          if (missingA !== missingB) return missingA ? -1 : 1;
+          return timeOf(b) - timeOf(a);
+        });
 
         return (
           <section key={version.id} data-library-version={version.id}>
@@ -282,8 +301,21 @@ export default function ProjectLibraryReportsSection({
               {CURRENT_FILES_HELPER}
             </p>
             <div className="flex flex-col">
-              {REPORT_TYPES.map((reportType) => {
-                const report = liveByType.get(reportType) || null;
+              {currentItems.map((item) => {
+                if (item.kind === 'issued') {
+                  const { record, state } = item.entry;
+                  return (
+                    <ExportedDocumentRow
+                      key={record.id}
+                      record={record}
+                      variant="current"
+                      explanation={currentFileExplanation(record.document_type)}
+                      statusState={state.state}
+                      statusLabel={state.label}
+                    />
+                  );
+                }
+                const { reportType, report } = item;
                 // The row's state IS the version's readiness cell for this
                 // report type — the same evidence the banner reads.
                 const cell = readinessRowByVersion.get(version.id)?.cells?.[reportType] || null;
@@ -292,8 +324,7 @@ export default function ProjectLibraryReportsSection({
                 return (
                   <LiveReportRow
                     key={reportType}
-                    reportLabel={reportTypeLabel(reportType)}
-                    versionText={versionNameById.get(version.id) || null}
+                    reportLabel={shortDocumentTitle({ document_type: reportType })}
                     generatedAt={report?.generatedAt}
                     generatedBy={report?.generatedBy}
                     statusState={state}
@@ -309,22 +340,6 @@ export default function ProjectLibraryReportsSection({
                   />
                 );
               })}
-
-              {/* The version's other current files, beside the report: the
-                  Current Speaker Design schedule that is exported with the
-                  report, and any other file the design still matches. Primary
-                  cards, on the version they belong to. */}
-              {currentFiles.map(({ record, state }) => (
-                <ExportedDocumentRow
-                  key={record.id}
-                  record={record}
-                  variant="current"
-                  explanation={currentFileExplanation(record.document_type)}
-                  versionText={versionNameById.get(version.id) || null}
-                  statusState={state.state}
-                  statusLabel={state.label}
-                />
-              ))}
             </div>
 
             {/* This version's archived documents, behind one folded heading: the
@@ -338,7 +353,6 @@ export default function ProjectLibraryReportsSection({
                 <ExportedDocumentRow
                   record={record}
                   variant="archived"
-                  versionText={versionNameById.get(version.id) || null}
                   statusState={state.state}
                   statusLabel={state.label}
                   superseded={superseded}

@@ -68,9 +68,10 @@ describe('ExportedDocumentRow layout', () => {
 
   it('preserves the metadata line, the wrapping filename and the page count', () => {
     assert.ok(source.includes('break-words'), 'long filenames wrap in place');
-    assert.ok(source.includes('issuedDocumentLabel(record.document_type)'), 'report type kept');
+    assert.ok(source.includes('shortDocumentTitle(record)'), 'short document title used');
+    assert.ok(source.includes('title={record.filename}'), 'full filename kept on the row');
     assert.ok(source.includes('{versionText && <span>{versionText}</span>}'), 'version kept');
-    assert.ok(source.includes('Exported {exportedDate}'), 'exported date kept');
+    assert.ok(source.includes('formatLibraryDateTime(documentCreatedAt(record))'), 'creation date and time kept');
     assert.ok(source.includes('`${record.page_count} pages`'), 'page count kept');
   });
 
