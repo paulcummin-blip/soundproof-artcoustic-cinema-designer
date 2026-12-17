@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { STALL_THRESHOLDS, stallSeverity, operationInitialStage } from '../../shared/systemHealth/operationMonitor.js';
+import { checkDealerSyncs } from '../../shared/systemHealth/dealerSyncHealth.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
 import { isDocumentIssued } from '../../shared/systemHealth/collaborationFailurePolicy.js';
 import { actingUserIdentity, ACTING_USER_SOURCE } from '../../shared/systemHealth/actingUserIdentity.js';
@@ -119,6 +120,12 @@ export default async function(req) {
     }
 
     // Base44 sign-ins that never produced a Sound Proof entry. Bounded reads, fail-open.
+    try {
+      results.dealer_syncs = await checkDealerSyncs(base44, now, recordSystemIncident);
+    } catch (e) {
+      results.errors++;
+      results.dealer_sync_error = String(e?.message || 'Dealer run history unavailable').slice(0,300);
+    }
     const signIns = await reconcilePlatformAuthEvents(base44);
 
     return Response.json({ success: true, ...results, sign_ins: signIns });
