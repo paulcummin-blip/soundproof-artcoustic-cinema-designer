@@ -23,21 +23,21 @@ const {
 // ═══════════════════════════════════════════════════════════════════
 
 function testMechanismNormalization() {
-  // HTTP 429 maps to ENTITY_RATE_LIMIT_429 regardless of error code
+  // HTTP 429 maps to DATA_RATE_LIMIT_429 regardless of error code
   assert.strictEqual(
     normalizeFailureMechanism({ error_code: 'DATA_REQUEST_FAILED', http_status: 429 }),
-    'ENTITY_RATE_LIMIT_429',
-    '429 with DATA_REQUEST_FAILED → ENTITY_RATE_LIMIT_429',
+    'DATA_RATE_LIMIT_429',
+    '429 with DATA_REQUEST_FAILED → DATA_RATE_LIMIT_429',
   );
   assert.strictEqual(
     normalizeFailureMechanism({ error_code: 'PROJECT_LOAD_FAILED', http_status: 429 }),
-    'ENTITY_RATE_LIMIT_429',
-    '429 with PROJECT_LOAD_FAILED → ENTITY_RATE_LIMIT_429 (consequential grouping)',
+    'DATA_RATE_LIMIT_429',
+    '429 with PROJECT_LOAD_FAILED → DATA_RATE_LIMIT_429 (consequential grouping)',
   );
   assert.strictEqual(
     normalizeFailureMechanism({ error_code: 'UNHANDLED_ERROR', http_status: 429 }),
-    'ENTITY_RATE_LIMIT_429',
-    '429 with any error code → ENTITY_RATE_LIMIT_429',
+    'DATA_RATE_LIMIT_429',
+    '429 with any error code → DATA_RATE_LIMIT_429',
   );
 
   // Non-429: error code is the mechanism
@@ -315,6 +315,9 @@ function testEmailSubject() {
   assert.ok(subject5.includes('(recurrence)'), 'Recurrence action adds suffix');
 
   // Description mapping
+  assert.strictEqual(buildEmailDescription({ failure_mechanism: 'DATA_RATE_LIMIT_429' }), 'API rate limit exceeded');
+  assert.strictEqual(buildEmailDescription({ failure_mechanism: 'AUTH_RATE_LIMIT_429' }), 'Authentication API rate limit exceeded');
+  // Historical incident records keep their label under the previous mechanism name.
   assert.strictEqual(buildEmailDescription({ failure_mechanism: 'ENTITY_RATE_LIMIT_429' }), 'API rate limit exceeded');
   assert.strictEqual(buildEmailDescription({ failure_mechanism: 'AUTHENTICATION_CONTEXT_FAILED' }), 'Authentication failure');
   assert.strictEqual(buildEmailDescription({ error_code: 'DRAFT_REJECTED' }), 'Proposal draft rejected');
@@ -363,7 +366,7 @@ function testEightRelatedFailures() {
 
   assert.strictEqual(keys.size, 1, '8 related failures across different operations/pages/projects → 1 group key');
   assert.strictEqual(mechanisms.size, 1, 'All 8 failures share the same mechanism');
-  assert.strictEqual([...mechanisms][0], 'ENTITY_RATE_LIMIT_429', 'Mechanism is ENTITY_RATE_LIMIT_429');
+  assert.strictEqual([...mechanisms][0], 'DATA_RATE_LIMIT_429', 'Mechanism is DATA_RATE_LIMIT_429');
 
   // Consequential project-opening failure also groups with the 429
   const projectLoadKey = computeNotificationGroupKey({

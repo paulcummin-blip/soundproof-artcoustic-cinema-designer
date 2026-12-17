@@ -55,6 +55,10 @@ function section(title, note, rows) {
  */
 export function buildEmailDescription({ failure_mechanism, error_code, component }) {
   const descriptions = {
+    // DATA_/AUTH_RATE_LIMIT_429 are the current mechanism identifiers. The previous
+    // ENTITY_RATE_LIMIT_429 name stays so historical incident records keep their label.
+    DATA_RATE_LIMIT_429: 'API rate limit exceeded',
+    AUTH_RATE_LIMIT_429: 'Authentication API rate limit exceeded',
     ENTITY_RATE_LIMIT_429: 'API rate limit exceeded',
     AUTHENTICATION_CONTEXT_FAILED: 'Authentication failure',
     DATA_REQUEST_FAILED: 'Data request failed',
