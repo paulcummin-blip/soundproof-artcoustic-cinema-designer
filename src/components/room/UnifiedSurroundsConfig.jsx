@@ -10,6 +10,10 @@ import { getCanonicalRole, rolesForLayout } from "@/components/utils/surroundRol
 import { timeNowMs } from "@/components/utils/timeNow";
 import SurroundsSelector from '../speakers/SurroundsSelector';
 import AcousticCentreHeightField from './surrounds/AcousticCentreHeightField';
+import LoudspeakerGroupLayout from './loudspeakerGroups/LoudspeakerGroupLayout';
+import AcousticCentreDisclosure from './loudspeakerGroups/AcousticCentreDisclosure';
+import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
+import { formatHeightM } from '@/components/utils/acoustics/acousticCentreBand';
 import { groupForSurroundRole } from './surrounds/surroundAcousticCentreAuthority';
 import { useSpeakerSelection, setSpeakerSelection } from '@/components/state/speakerSelectionStore';
 
@@ -46,7 +50,12 @@ export default function UnifiedSurroundsConfig({
   onExtraSurroundCountChange,
   allowExtraSurrounds,
   acousticCentre,
+  performance = null,
+  groupOptions = null,
+  placementControls = null,
 }) {
+  // Heights are stated in the project's measurement unit.
+  useMeasurementUnit();
   const dimsSafe = React.useMemo(() => {
     const src = dimensions || {};
     return {
@@ -367,87 +376,99 @@ export default function UnifiedSurroundsConfig({
   const rearChoices = useMemo(() => rearModels.map((model) => ({ value: model.key, label: model.label })), [rearModels]);
   const wideChoices = useMemo(() => wideModels.map((model) => ({ value: model.key, label: model.label })), [wideModels]);
 
-  return (
-    <div className="space-y-3 p-2">
-      <SurroundsSelector
-        layout={dolbyPreset}
-        choices={surroundChoices}
-        sideChoices={sideChoices}
-        rearChoices={rearChoices}
-        wideChoices={wideChoices}
-        value={surroundConfig.value}
-        override={surroundConfig.override}
-        onChange={handleSurroundModelChange}
-        activeRoles={activeRoles}
-        disabled={disabled}
-        extraSurroundCount={safeExtraSurroundCount}
-        onExtraSurroundCountChange={safeOnExtraSurroundCountChange}
-        allowExtraSurrounds={safeAllowExtraSurrounds}
-      />
+  const selectorProps = {
+    layout: dolbyPreset,
+    choices: surroundChoices,
+    sideChoices,
+    rearChoices,
+    wideChoices,
+    value: surroundConfig.value,
+    override: surroundConfig.override,
+    onChange: handleSurroundModelChange,
+    activeRoles,
+    disabled,
+    extraSurroundCount: safeExtraSurroundCount,
+    onExtraSurroundCountChange: safeOnExtraSurroundCountChange,
+    allowExtraSurrounds: safeAllowExtraSurrounds,
+  };
 
-      {/* Acoustic centre heights — read from, and written to, the speakers
-          themselves, so the panel and the drawing can never disagree. */}
-      {(canSides || canRears || canWides) && (
-        <div className="mt-3 border-t border-[#E6E4DD] pt-3 space-y-3">
-          {/* One quiet heading, and the one fact that is not self-evident in a
-              tooltip. Nothing else is explained. */}
-          <div
-            className="text-xs font-medium text-[#3E4349]"
-            title="Measured from the finished floor to the acoustic centre of the cabinet."
-          >
-            Acoustic Centre Height
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {canSides && (
-              <AcousticCentreHeightField
-                group="side"
-                lightRoles={rolesForGroup('side')}
-                onEngage={() => engageGroup('side')}
-                label="Side Surround Height"
-                valueM={acousticCentre?.groups?.side?.valueM}
-                mixed={acousticCentre?.groups?.side?.mixed}
-                defaultM={acousticCentre?.defaults?.sideM}
-                minM={acousticCentre?.groups?.side?.minM}
-                maxM={acousticCentre?.groups?.side?.maxM}
-                disabled={disabled}
-                onChange={(valueM) => acousticCentre?.onChange?.('side', valueM)}
-              />
-            )}
-
-            {canRears && (
-              <AcousticCentreHeightField
-                group="rear"
-                lightRoles={rolesForGroup('rear')}
-                onEngage={() => engageGroup('rear')}
-                label="Rear Surround Height"
-                valueM={acousticCentre?.groups?.rear?.valueM}
-                mixed={acousticCentre?.groups?.rear?.mixed}
-                defaultM={acousticCentre?.defaults?.rearM}
-                minM={acousticCentre?.groups?.rear?.minM}
-                maxM={acousticCentre?.groups?.rear?.maxM}
-                disabled={disabled}
-                onChange={(valueM) => acousticCentre?.onChange?.('rear', valueM)}
-              />
-            )}
-
-            {canWides && (
-              <AcousticCentreHeightField
-                group="wide"
-                lightRoles={rolesForGroup('wide')}
-                onEngage={() => engageGroup('wide')}
-                label="Front Wide Height"
-                valueM={acousticCentre?.groups?.wide?.valueM}
-                mixed={acousticCentre?.groups?.wide?.mixed}
-                defaultM={acousticCentre?.defaults?.wideM}
-                minM={acousticCentre?.groups?.wide?.minM}
-                maxM={acousticCentre?.groups?.wide?.maxM}
-                disabled={disabled}
-                onChange={(valueM) => acousticCentre?.onChange?.('wide', valueM)}
-              />
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+  const heightSummary = summariseSurroundHeights(
+    [
+      canSides && { label: 'Side', group: acousticCentre?.groups?.side, defaultM: acousticCentre?.defaults?.sideM },
+      canRears && { label: 'Rear', group: acousticCentre?.groups?.rear, defaultM: acousticCentre?.defaults?.rearM },
+      canWides && { label: 'Wide', group: acousticCentre?.groups?.wide, defaultM: acousticCentre?.defaults?.wideM },
+    ].filter(Boolean),
   );
+
+  const heightField = (group, label, defaultKey) => (
+    <AcousticCentreHeightField
+      group={group}
+      lightRoles={rolesForGroup(group)}
+      onEngage={() => engageGroup(group)}
+      label={label}
+      valueM={acousticCentre?.groups?.[group]?.valueM}
+      mixed={acousticCentre?.groups?.[group]?.mixed}
+      defaultM={acousticCentre?.defaults?.[defaultKey]}
+      minM={acousticCentre?.groups?.[group]?.minM}
+      maxM={acousticCentre?.groups?.[group]?.maxM}
+      disabled={disabled}
+      onChange={(valueM) => acousticCentre?.onChange?.(group, valueM)}
+    />
+  );
+
+  return (
+    <LoudspeakerGroupLayout
+      left={(
+        <>
+          <SurroundsSelector {...selectorProps} section="model" />
+          {performance}
+        </>
+      )}
+      right={(
+        <>
+          {groupOptions}
+          <SurroundsSelector {...selectorProps} section="config" />
+
+          {/* Acoustic centre heights — read from, and written to, the speakers
+              themselves, so the panel and the drawing can never disagree. */}
+          {(canSides || canRears || canWides) && (
+            <AcousticCentreDisclosure
+              heightText={heightSummary.text}
+              modeText={heightSummary.adjusted ? 'Adjusted' : 'Automatic'}
+              attention={heightSummary.adjusted}
+              openSignal={selection.source === 'drawing' && selectedGroup ? (selection.token || 1) : null}
+              titleHint="Measured from the finished floor to the acoustic centre of the cabinet."
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {canSides && heightField('side', 'Side Surround Height', 'sideM')}
+                {canRears && heightField('rear', 'Rear Surround Height', 'rearM')}
+                {canWides && heightField('wide', 'Front Wide Height', 'wideM')}
+              </div>
+            </AcousticCentreDisclosure>
+          )}
+
+          {placementControls}
+        </>
+      )}
+    />
+  );
+}
+
+/** Compact summary of the group heights: presentation only. */
+function summariseSurroundHeights(entries) {
+  const parts = [];
+  let adjusted = false;
+  for (const { label, group, defaultM } of entries) {
+    const value = Number(group?.valueM);
+    const base = Number(defaultM);
+    if (group?.mixed) {
+      parts.push(`${label} mixed`);
+      adjusted = true;
+      continue;
+    }
+    if (!Number.isFinite(value)) continue;
+    parts.push(`${label} ${formatHeightM(value)}`);
+    if (Number.isFinite(base) && Math.abs(value - base) > 0.005) adjusted = true;
+  }
+  return { text: parts.join(' · '), adjusted };
 }
