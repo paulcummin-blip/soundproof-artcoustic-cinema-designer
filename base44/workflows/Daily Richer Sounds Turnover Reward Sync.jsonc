@@ -32,7 +32,7 @@
           "with": {
             "function_name": "syncUkTurnoverRewards",
             "args": {
-              "dry_run": true,
+              "dry_run": false,
               "stream": "richer_sounds",
               "calendar_year": "${ now | strftime(\"%Y\") | tonumber }"
             }
