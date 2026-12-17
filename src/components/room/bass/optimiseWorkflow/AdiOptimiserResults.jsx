@@ -406,7 +406,7 @@ function physicalChangesNotRequired(planView) {
     && isPhysicalChangeNotRequired(physicalGateCode("seating", planView));
 }
 
-function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows }) {
+function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows, candidateNotApplied = false }) {
   if (isPlanPersistenceFailure(planView?.failure?.status)) {
     return "Assessment retained. Saving this result has not yet been verified.";
   }
@@ -473,8 +473,9 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
     const descs = applied.slice(0, 2).map(describeAppliedLever).filter(Boolean);
     parts.push(`Electronic optimisation applied${descs.length ? `: ${descs.join("; ")}` : "."}`);
   } else {
-    // Nothing useful to adjust: existing settings are retained.
-    parts.push(ADI_COPY.NO_FURTHER_IMPROVEMENTS);
+    // A rejected candidate is neither an applied optimisation nor proof that no
+    // improvement exists: say only that nothing changed.
+    parts.push(candidateNotApplied ? ADI_COPY.CANDIDATE_NOT_APPLIED : ADI_COPY.NO_FURTHER_IMPROVEMENTS);
   }
   if (identified.length > 0) {
     parts.push(`${identified.length} improvement${identified.length === 1 ? "" : "s"} available for review${dismissedCount > 0 ? ` (${dismissedCount} dismissed)` : ""}.`);
@@ -688,6 +689,7 @@ export default function AdiOptimiserResults({
   previousAssessment = false,
   completionReceipt,
   terminalChanges,
+  candidateNotApplied = false,
   projectId,
   versionId,
   currentDesignFingerprint,
@@ -732,7 +734,7 @@ export default function AdiOptimiserResults({
   );
   const appliedRows = terminalChanges && !previousAssessment && !planView?.runSpent && !planView?.appliedVerified && !planView?.undoneVerified
     && !planView?.appliedPending && !planView?.appliedIncomplete ? terminalChanges : null;
-  const summary = buildSummary({ planView, dismissedCount, completionReceipt, appliedRows });
+  const summary = buildSummary({ planView, dismissedCount, completionReceipt, appliedRows, candidateNotApplied });
 
   // ── Verified-apply header ──
   // After a verified application, show "ADI optimisation complete" with the

@@ -16,6 +16,7 @@ export const ADI_COPY = Object.freeze({
   OPTIMISING: "Optimising bass performance\u2026",
   OPTIMISATION_COMPLETED: "Electronic optimisation completed.",
   NO_FURTHER_IMPROVEMENTS: "No further electronic improvements identified.",
+  CANDIDATE_NOT_APPLIED: "Electronic changes were not applied. Existing settings retained.",
   NO_CHANGES_RECOMMENDED: "No changes recommended.",
   ASSESSMENT_FAILED: "Bass assessment could not be completed.",
 });

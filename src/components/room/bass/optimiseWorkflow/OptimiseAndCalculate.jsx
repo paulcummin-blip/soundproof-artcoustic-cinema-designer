@@ -56,6 +56,7 @@ import {
   setPublishing,
   setComplete,
   setWorkflowError,
+  setCompleteCandidateNotApplied,
   setCancelled,
   resetWorkflow,
   setRecoveryComplete,
@@ -1227,7 +1228,27 @@ export default function OptimiseAndCalculate({
           expectedEffectiveTuning:clone(candidate.appliedTuning.map(t=>({...t,phaseControlDeg:t.phaseControlDeg??t.phaseAdjust}))),
           beforeLevels:resultLevels(baseline),changes:changedSettings(prepared.before,prepared),
         };
-        const verifiedReceipt = await performElectronicUpdate(receipt);
+        let verifiedReceipt;
+        try {
+          verifiedReceipt = await performElectronicUpdate(receipt);
+        } catch (applyError) {
+          // HEALTH-20: a candidate that failed canonical verification and was rolled back
+          // (prior settings re-verified) leaves the verified baseline standing. Complete the
+          // run without applying anything and keep the genuine failure in the diagnostic
+          // record. Every other failure keeps the established recovery path.
+          if (applyError?.electronicVerification !== "failed" || applyError?.electronicRollback !== "restored") throw applyError;
+          if (verifyDiagnosticsRef.current) trace.verifyDiagnostics = verifyDiagnosticsRef.current;
+          if (restoringDiagnosticsRef.current) trace.restoringDiagnostics = restoringDiagnosticsRef.current;
+          trace.candidateVerification = "failed_not_applied";
+          recordIssue("electronic-verification", "Electronic candidate failed canonical verification and was rolled back.", "candidate_verification_failed");
+          logRunHistory({
+            terminalStatus: "evaluation_incomplete",
+            publicationStatus: "not_attempted",
+            publicationError: applyError.message,
+          }).catch(() => null);
+          setCompleteCandidateNotApplied(projectId, versionId, recommendations);
+          return;
+        }
         calibrationApplied = true;
         const postApplyDesignFingerprint = sharedRef.current?.cacheKey || null;
         const postApplyResultFingerprint = sharedRef.current?.completedBassAuthority?.contract?.job?.resultFingerprint
@@ -1904,6 +1925,7 @@ export default function OptimiseAndCalculate({
         <AdiOptimiserResults
           previousAssessment={previousResultOnly(retainedResult, isError, isTimedOut)}
           planView={planView}
+          candidateNotApplied={workflowState.candidateNotApplied === true}
           terminalChanges={verifiedElectronicChanges(savedJointPlan, appState?.splConfig?.bassAdiReceipt, {
             projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
           })}

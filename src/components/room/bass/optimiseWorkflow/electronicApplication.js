@@ -170,7 +170,11 @@ export async function executeElectronicTransaction({before,after,receipt,persist
     ensure();
     verified=await verify(after);
     ensure();
-    if(!verified?.ok)throw new Error("Canonical recalculation did not reproduce the confirmed candidate.");
+    if(!verified?.ok){
+      // HEALTH-20: tag a verification mismatch so the caller can tell it from an
+      // exception thrown while verifying. The message and rollback are unchanged.
+      throw Object.assign(new Error("Canonical recalculation did not reproduce the confirmed candidate."),{electronicVerification:"failed"});
+    }
     const finalReceipt={...receipt,status:"verified",verifiedAt:new Date().toISOString(),resultFingerprint:verified.fingerprint,integrationIdentity:verified.integrationIdentity || null,afterLevels:verified.levels};
     await persist(after,finalReceipt);
     ensure();
@@ -187,7 +191,10 @@ export async function executeElectronicTransaction({before,after,receipt,persist
         await persist(before,failed);
         if(!settingsEqual(await readback(),before))throw new Error("Restoration requires attention; prior settings are retained in the ADI receipt.");
         commit(before,failed);
-        await verify(before,true).catch(()=>null);
+        const restoredCheck=await verify(before,true).catch(()=>null);
+        // HEALTH-20: the candidate was rejected, nothing electronic remains applied and
+        // the prior settings were re-verified by the canonical recalculation.
+        if(error?.electronicVerification==="failed" && restoredCheck?.ok===true)error.electronicRollback="restored";
       }
     }
     throw error;

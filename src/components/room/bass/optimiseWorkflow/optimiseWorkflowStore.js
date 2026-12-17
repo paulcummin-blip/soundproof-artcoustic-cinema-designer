@@ -37,6 +37,9 @@ function emptyState(projectId, versionId) {
     // would recreate the defect). Null for genuine pre-completion errors and
     // after a real reset or successful recovery.
     failurePhase: null,
+    // HEALTH-20: an electronic candidate failed canonical verification, was rolled
+    // back and the verified baseline stands. The run is complete; nothing was applied.
+    candidateNotApplied: false,
   };
 }
 
@@ -69,6 +72,7 @@ export function startWorkflow(projectId, versionId) {
     recommendations: null,
     noImprovementsFound: false,
     failurePhase: null,
+    candidateNotApplied: false,
   });
 }
 
@@ -95,6 +99,25 @@ export function setComplete(projectId, versionId, autoApplied, recommendations, 
     autoApplied,
     recommendations,
     noImprovementsFound: noImprovementsFound === true,
+  });
+}
+
+/**
+ * HEALTH-20: the run is complete, but its electronic candidate failed canonical
+ * verification and was rolled back. The verified baseline is retained, so this is
+ * not an error and not a "no improvement" result.
+ */
+export function setCompleteCandidateNotApplied(projectId, versionId, recommendations) {
+  return publish(projectId, versionId, {
+    status: "complete",
+    completedAtMs: Date.now(),
+    autoApplied: { phase: false, delay: false, gain: false, calibration: null },
+    recommendations,
+    noImprovementsFound: false,
+    candidateNotApplied: true,
+    error: null,
+    failurePhase: null,
+    failureKind: null,
   });
 }
 
