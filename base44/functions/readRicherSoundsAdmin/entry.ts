@@ -1,4 +1,4 @@
-import { rsCommercialReleaseOpen, rsCommercialReleaseMessage } from '../../shared/richerSoundsCommercialRelease.js';
+import { rsCreditAllocationOpen, rsCommercialReleaseMessage } from '../../shared/richerSoundsCommercialRelease.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   resolveRicherSoundsAdminContext,
@@ -34,8 +34,8 @@ export default async function(req) {
     return Response.json({
       ...data,
       commercialRelease: {
-        open: rsCommercialReleaseOpen,
-        message: rsCommercialReleaseOpen ? null : rsCommercialReleaseMessage,
+        open: rsCreditAllocationOpen,
+        message: rsCreditAllocationOpen ? null : rsCommercialReleaseMessage,
       },
       actor: {
         is_master_admin: ctx.isMasterAdmin,
