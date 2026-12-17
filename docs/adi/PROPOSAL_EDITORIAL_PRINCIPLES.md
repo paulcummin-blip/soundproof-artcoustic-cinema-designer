@@ -81,6 +81,47 @@ The proposal contains only material an experienced dealer would intentionally pu
 - A copy filed under the earlier contract still reads and re-validates against the section set it was written under, and its stored text is never edited or deleted. It is simply not shown.
 - Intentional dealer-authored notes and genuine technical content are unaffected.
 
+## Permanent requirement: ADI delivers the work, never a commentary on it
+
+ADI writes the finished work of an experienced cinema designer. A sentence that comments on how, why or from what the copy was produced is omitted. It is never softened or rephrased, and nothing replaces it. This applies to the Client Proposal and to the Technical Report's written intent alike.
+
+**One authority.** The rule lives once, in `base44/shared/noAiCommentaryAuthority.js`. It holds the rule text, a detector that recognises commentary by what a sentence is doing rather than by a list of banned phrases, and the omission. The root `shared/` and `src/shared/` copies only re-export it. The rule text is part of `soundProofWritingAuthority.js`, so every writer prompt carries it exactly once. The file is hashed in the validator source manifest.
+
+**What counts as commentary.** Eight kinds, each a structural reading of the sentence:
+
+| Kind | What the sentence does |
+|---|---|
+| Generation process | Says the copy was written, generated or prepared by ADI, AI, software or a language model |
+| Source or instruction | Says what the copy was written from or as instructed (frozen evidence, the supplied pack, the writing rules) |
+| Internal state | Refers to fingerprints, claim identifiers, claim boundaries or the application's own state |
+| Validation boundary | Refers to validation, or to what the writer may or may not say |
+| Writing task | Reads its own task, or defends what the document deliberately does not say |
+| Inclusion rationale | Explains why something was included or left out of the document |
+| Editorial note | Notes, disclaimers and "for completeness" explanations of the document itself |
+| Generic filler | Greetings, sign-offs and announcements of what a section says |
+
+**Where it applies, all through the one authority:**
+
+| Stage | How |
+|---|---|
+| Initial generation | The writer is told to omit it. The validator refuses commentary as a wording-only rejection, which earns the one automatic correction. The draft is then cleaned by the narrative sanitiser. |
+| Section regeneration | The same prompt, validator and sanitiser. |
+| Contextual ADI rewriting | The rewrite prompt carries the rule, and a rewrite that carries commentary is refused (`ai_commentary`). |
+| Technical Report intent | The Design Intent writing authority carries the same rule. |
+| Editable draft, approval preview and final PDF | All three prepare a stored body through the same preparation (`prepareSectionBody` in the browser, `preparePublishedSectionBody` on the server), so the copy a dealer edits, approves and prints is one copy. |
+
+**What is never removed.** The detector reads sentences by function, so these stay:
+
+- Genuine engineering limitations that matter to the reader, such as a seat where bass is stronger or a design that includes no acoustic treatment.
+- Stated technical assumptions, such as an assumed background noise floor, and references to the Technical Report or an RP22 parameter.
+- Professional explanations of a design decision, including what the client asked for.
+- Predictions described as predictions, and the recommendation to calibrate.
+- Anything a dealer wrote. Copy in a section the dealer has edited (`last_user_edited_at` is set) is published exactly as written and is never read as commentary. The detector reads generated copy only.
+
+**What is never changed.** Stored records are never rewritten by this rule: it acts on the way to the page, and on generation. Documents already issued, with their stored text, fingerprints and PDFs, are untouched. Figures, levels, products, results, claim grounding, evidence, the visual design, layouts, branding, typography and the editing controls are unchanged.
+
+**Tests.** `test/no-ai-commentary-authority.test.mjs` covers the rule text, each kind, the genuine-content protections, the validator, the shared clean-up, the preview and PDF preparation, the ADI rewrite, the manifest, and the dealer-authored exception.
+
 ## Conflicts resolved at PROPOSAL-05
 
 | Earlier instruction | Resolution |

@@ -1126,6 +1126,7 @@ export default function ProposalEditor() {
                 html={prepareSectionBody(section.body, {
                   title: section.title,
                   sectionType: section.section_type,
+                  dealerAuthored: Boolean(section.last_user_edited_at),
                   // The editor preview shows the same copy the PDF prints.
                   highChannel: isHighChannelDesign(proposal?.engineering_snapshot),
                 })}

@@ -48,6 +48,7 @@ export function preparedPageSections({ sections = [], highChannel = false, propo
     body: preparePublishedSectionBody(section?.body, {
       title: section?.title,
       sectionType: section?.section_type,
+      dealerAuthored: Boolean(section?.last_user_edited_at),
       highChannel,
       proposalType,
     }),

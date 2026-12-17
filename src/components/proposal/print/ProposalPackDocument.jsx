@@ -264,6 +264,7 @@ export default function ProposalPackDocument({
   const roomImagesLead = prepareSectionBody(byType.get('room_images')?.body, {
     title: byType.get('room_images')?.title || '',
     sectionType: 'room_images',
+    dealerAuthored: Boolean(byType.get('room_images')?.last_user_edited_at),
     proseOnly: true,
     highChannel,
     proposalType: reportType,
@@ -460,6 +461,7 @@ export default function ProposalPackDocument({
       const body = prepareSectionBody(section.body, {
         title,
         sectionType: section.section_type,
+        dealerAuthored: Boolean(section.last_user_edited_at),
         // The printed page is prose only outside the single evidence table: a
         // highlight list inside a section is repetition of that table.
         proseOnly: true,

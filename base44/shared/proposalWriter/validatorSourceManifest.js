@@ -71,7 +71,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/rp22ClientBenefitIntent.js': 'bcbacea357935c9bc68da5162c4cade3a93127f4d346487085be11db9b238f90',
   'base44/shared/proposalWriter/absentFeatureFraming.js': '650fc44e371032c4ab0f116c8cb30dc27ae8fbf43a7ebdf768fa035891e30815',
   'base44/shared/proposalWriter/writerEvidenceClasses.js': '77010b9220b9771c5c5324a848ce02f47b32d5a1ee128ded29925f8e732259bc',
-  'base44/shared/proposalEdit/completeDocumentValidation.js': '5eaeab43e6af2b8792bd400b022e710c1624256b301465e31849850ee863d159',
+  'base44/shared/proposalEdit/completeDocumentValidation.js': 'f95d9aed2a8ebcec27da70f1d3d23b42b0ea0dff149b4fcf010b59902bf14737',
   'base44/shared/proposalWriter/validatorProvenance.js': '9ed8e45b5803a199edf6d75ddb1c0e225b27ac6a63d1986c4607cdd93be21dd5',
   'base44/shared/proposalEvidence/proposalEvidenceWording.js': 'f9b5c6ceb3063240ab6ba3374c38b96f9abf95dcdb87892510f3815192ef5594',
   'base44/shared/proposalEvidence/evidencePackSchema.js': '2b25a3401a24a65944a441741b47e8ca5fff25271bb7d364c8b834ed04303631',

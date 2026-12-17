@@ -128,6 +128,7 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
       body: preparePublishedSectionBody(section.body, {
         title: section.title,
         sectionType: section.section_type,
+        dealerAuthored: Boolean(section.last_user_edited_at),
         highChannel: highChannelDensity,
         proposalType: proposal?.proposal_type,
       }),

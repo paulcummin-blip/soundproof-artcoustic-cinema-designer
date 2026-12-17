@@ -257,7 +257,8 @@ export function stripHighChannelUpgradeCopy(html) {
  * @returns {string}
  */
 export function preparePublishedSectionBody(html, section = {}) {
-  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(removeAiCommentary(html)), section.title);
+  // Wording the dealer wrote or edited is theirs: commentary removal reads generated copy only.
+  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(section.dealerAuthored ? html : removeAiCommentary(html)), section.title);
   const cleaned = section.highChannel ? stripHighChannelUpgradeCopy(deduped) : deduped;
   if (section.sectionType === 'key_performance_highlights') {
     // The calculated table is the only table in this section: a list or table

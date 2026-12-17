@@ -175,7 +175,7 @@ test('the preview and the PDF prepare a stored body without commentary, and the 
   // is a build-time alias, so its wiring is asserted from the source).
   const browserHalf = readFileSync('src/components/proposal/sectionBodyAuthority.js', 'utf8');
   assert.match(browserHalf, /from '@\/shared\/noAiCommentaryAuthority'/);
-  assert.match(browserHalf, /nameRoomConsistently\(removeAiCommentary\(html\)\)/);
+  assert.match(browserHalf, /section\.dealerAuthored \? html : removeAiCommentary\(html\)/);
   assert.equal(preparePublishedSectionBody(stored, { sectionType: 'overall_design', title: 'Overall Design' }), expected);
   assert.deepEqual(requiredPublishedSentences({ approvedHtml: stored, sectionType: 'overall_design', title: 'Overall Design' }), ['the room is calm.'.replace('.', '')]);
   assert.match(stored, /For completeness/);

@@ -138,7 +138,8 @@ export function prepareSectionBody(html, section = {}) {
   // A stored body that still carries commentary on the work (how it was written,
   // what it was written from) never reaches the page: the sentence is omitted on
   // the way to the preview and the PDF, and the stored record is never rewritten.
-  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(removeAiCommentary(html)), section.title);
+  // Wording the dealer wrote or edited is theirs and is never read as commentary.
+  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(section.dealerAuthored ? html : removeAiCommentary(html)), section.title);
   // A high-channel-count design never carries an added-speaker or spacing
   // upgrade, whatever an older stored body still says: the copy is cleaned on the
   // way to the page and the stored record is never rewritten.
