@@ -27,8 +27,13 @@ export default function OverheadChannelSelector({
   onUseFrontGlobalChange,
   onUseMidGlobalChange,
   onUseRearGlobalChange,
-  disabled
+  disabled,
+  // 'model' = the global model field only, 'config' = the individual controls,
+  // 'all' = both (the original single-column arrangement).
+  section = 'all'
 }) {
+  const showModelSection = section !== 'config';
+  const showConfigSection = section !== 'model';
   const [showIndividualOverheads, setShowIndividualOverheads] = useState(false);
   const { options: overheadModels } = useProductRoleOptions(PRODUCT_ROLES.OVERHEAD);
 
@@ -65,6 +70,7 @@ export default function OverheadChannelSelector({
 
   return (
     <div className="space-y-4">
+      {showModelSection && (
       <div className="space-y-2">
         <ModelSelectLabel>Overhead Model (All)</ModelSelectLabel>
         <Select
@@ -88,15 +94,15 @@ export default function OverheadChannelSelector({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-[#625143]">Applies to all overheads unless overridden.</p>
-        
-        {!isOff && (
+      </div>
+      )}
+
+      {showConfigSection && !isOff && (
+      <div className="space-y-2">
           <button
             type="button"
             onClick={() => setShowIndividualOverheads(v => !v)}
             style={{
-              marginTop: 4,
-              marginBottom: 8,
               padding: 0,
               border: "none",
               background: "none",
@@ -109,10 +115,10 @@ export default function OverheadChannelSelector({
           >
             {showIndividualOverheads ? "Hide individual control" : "Individual Control"}
           </button>
-        )}
       </div>
+      )}
 
-      {showIndividualOverheads && !isOff && (
+      {showConfigSection && showIndividualOverheads && !isOff && (
         <>
           <div className="border-t border-[#E5E5E5]" />
 

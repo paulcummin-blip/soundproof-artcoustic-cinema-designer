@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import LoudspeakerGroupLayout from '@/components/room/loudspeakerGroups/LoudspeakerGroupLayout';
+import AmplifierPowerField from '@/components/room/loudspeakerGroups/AmplifierPowerField';
+import Rp22ResultControl from '@/components/room/loudspeakerGroups/Rp22ResultControl';
 import { CollapsiblePanel } from '@/components/ui/CollapsiblePanel';
 import { useAppState } from '@/components/AppStateProvider';
 import OverheadChannelSelector from '@/components/speakers/OverheadChannelSelector';
 import OverheadSplStrip from '@/components/speakers/OverheadSplStrip';
-import RP22LabelledLevelPill from '@/components/ui/RP22LabelledLevelPill';
 import { getMlpSeat } from "@/components/utils/spl/centralSplEngine";
 import { getTargetOverheadIds } from '@/components/room/utils/dolbyHelpers';
 import { assignModelsForRoles, resolveOverheadModelForRole } from '@/components/room/utils/speakerAssignmentAuthority';
@@ -114,7 +113,10 @@ export default function OverheadChannelsPanel({
 
   if (overheadCount === 0) return null;
 
-  const p13Pill = (() => {
+  const isMinimumMode = splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode;
+
+  // Same assessment as before: the worst displayed overhead SPL at the RSP.
+  const p13 = (() => {
     if (!allSeatSplMetrics) return null;
     const mlpMetrics = allSeatSplMetrics.get("mlp");
     const seatMetrics = mlpMetrics || (mlpSeat ? allSeatSplMetrics.get(mlpSeat.id) : null);
@@ -123,123 +125,84 @@ export default function OverheadChannelsPanel({
       .map(s => s?.value).filter(v => Number.isFinite(v)).map(v => Math.ceil(v));
     if (overheadTileSplDb.length === 0) return null;
     const pillBasisDb = Math.min(...overheadTileSplDb);
-    const isMinimumMode = splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode;
     const thresholds = isMinimumMode ? P13_THRESHOLDS_MIN : P13_THRESHOLDS_REC;
-    const level = computeRP22Level(pillBasisDb, thresholds);
-    return <RP22LabelledLevelPill level={level} label="RP22 P13 (Overheads)" />;
+    return { level: computeRP22Level(pillBasisDb, thresholds) };
   })();
+
+  const selectorProps = {
+    overheadCount,
+    globalModel: overheadGlobalModel,
+    onGlobalModelChange: handleGlobalModelChange,
+    frontOverride: overheadFrontOverride,
+    midOverride: overheadMidOverride,
+    rearOverride: overheadRearOverride,
+    onFrontOverrideChange: handleFrontOverrideChange,
+    onMidOverrideChange: handleMidOverrideChange,
+    onRearOverrideChange: handleRearOverrideChange,
+    useFrontGlobal,
+    useMidGlobal,
+    useRearGlobal,
+    onUseFrontGlobalChange: handleUseFrontGlobalChange,
+    onUseMidGlobalChange: handleUseMidGlobalChange,
+    onUseRearGlobalChange: handleUseRearGlobalChange,
+    disabled,
+  };
+
+  const handlePowerChange = (e) => {
+    const newValue = e.target.value;
+    if (newValue !== '' && !/^\d+$/.test(newValue)) return;
+    setOverheadsPowerInputValue(newValue);
+    if (newValue === '') return;
+    const val = parseInt(newValue, 10);
+    if (Number.isFinite(val) && val >= 1 && val <= 5000) {
+      updateGlobalSpl?.({ overheadsW: val });
+    }
+  };
+
+  const handlePowerBlur = (e) => {
+    const val = parseInt(e.target.value, 10);
+    if (!Number.isFinite(val) || val < 1 || val > 5000) {
+      setOverheadsPowerInputValue(String(splConfig?.overheadsW || 100));
+    } else {
+      const clamped = Math.max(1, Math.min(5000, val));
+      setOverheadsPowerInputValue(String(clamped));
+      if (clamped !== (splConfig?.overheadsW || 100)) {
+        updateGlobalSpl?.({ overheadsW: clamped });
+      }
+    }
+  };
 
   return (
     <CollapsiblePanel title="Overhead Channels" defaultOpen={false}>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Left column: configuration and mounting */}
-        <div className="space-y-3">
-          <OverheadChannelSelector
-            overheadCount={overheadCount}
-            globalModel={overheadGlobalModel}
-            onGlobalModelChange={handleGlobalModelChange}
-            frontOverride={overheadFrontOverride}
-            midOverride={overheadMidOverride}
-            rearOverride={overheadRearOverride}
-            onFrontOverrideChange={handleFrontOverrideChange}
-            onMidOverrideChange={handleMidOverrideChange}
-            onRearOverrideChange={handleRearOverrideChange}
-            useFrontGlobal={useFrontGlobal}
-            useMidGlobal={useMidGlobal}
-            useRearGlobal={useRearGlobal}
-            onUseFrontGlobalChange={handleUseFrontGlobalChange}
-            onUseMidGlobalChange={handleUseMidGlobalChange}
-            onUseRearGlobalChange={handleUseRearGlobalChange}
-            disabled={disabled}
-          />
-        </div>
-
-        {/* Right column: performance */}
-        <div className="space-y-3">
-          <div>
+      <LoudspeakerGroupLayout
+        left={(
+          <>
+            <OverheadChannelSelector {...selectorProps} section="model" />
             <OverheadSplStrip
               allSeatSplMetrics={allSeatSplMetrics}
               mlpSeat={mlpSeat}
               dolbyLayout={effectivePreset}
             />
-          </div>
-
-          {/* Amplifier Power (Overheads) */}
-          <div className="space-y-2 mt-4">
-            <Label className="text-xs text-[#625143]">Amplifier Power (Overheads)</Label>
-            <div className="relative">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={overheadsPowerInputValue}
-                onChange={(e) => {
-                  const newValue = e.target.value;
-                  if (newValue !== '' && !/^\d+$/.test(newValue)) return;
-                  setOverheadsPowerInputValue(newValue);
-                  if (newValue === '') return;
-                  const val = parseInt(newValue, 10);
-                  if (Number.isFinite(val) && val >= 1 && val <= 5000) {
-                    updateGlobalSpl?.({ overheadsW: val });
-                  }
-                }}
-                onBlur={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  if (!Number.isFinite(val) || val < 1 || val > 5000) {
-                    setOverheadsPowerInputValue(String(splConfig?.overheadsW || 100));
-                  } else {
-                    const clamped = Math.max(1, Math.min(5000, val));
-                    setOverheadsPowerInputValue(String(clamped));
-                    if (clamped !== (splConfig?.overheadsW || 100)) {
-                      updateGlobalSpl?.({ overheadsW: clamped });
-                    }
-                  }
-                }}
-                disabled={disabled}
-                className="pr-8"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#625143] pointer-events-none">W</span>
-            </div>
-          </div>
-
-          {/* P13 Mode toggle (matching Surrounds structure) */}
-          <div className="space-y-2 mt-4">
-            <Label className="text-xs text-[#625143]">Parameter 13. Non-screen speakers SPL capability at RSP</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode ? 'default' : 'outline'}
-                className={
-                  splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode
-                    ? 'flex-1 bg-[#213428] text-white hover:bg-[#213428]/90'
-                    : 'flex-1 border-[#DCDBD6] text-[#3E4349] hover:bg-[#F8F8F7]'
-                }
-                onClick={() => updateGlobalSpl?.({ p13Mode: 'minimum' })}
-                disabled={disabled}
-              >
-                Minimum
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={splConfig?.p13Mode === 'recommended' ? 'default' : 'outline'}
-                className={
-                  splConfig?.p13Mode === 'recommended'
-                    ? 'flex-1 bg-[#213428] text-white hover:bg-[#213428]/90'
-                    : 'flex-1 border-[#DCDBD6] text-[#3E4349] hover:bg-[#F8F8F7]'
-                }
-                onClick={() => updateGlobalSpl?.({ p13Mode: 'recommended' })}
-                disabled={disabled}
-              >
-                Recommended
-              </Button>
-            </div>
-          </div>
-
-          {p13Pill}
-        </div>
-      </div>
+            <AmplifierPowerField
+              label="Amplifier Power"
+              value={overheadsPowerInputValue}
+              onChange={handlePowerChange}
+              onBlur={handlePowerBlur}
+              disabled={disabled}
+            />
+            <Rp22ResultControl
+              parameterLabel="Parameter 13. Non-screen speakers SPL capability at RSP"
+              mode={isMinimumMode ? 'minimum' : 'recommended'}
+              onModeChange={(mode) => updateGlobalSpl?.({ p13Mode: mode })}
+              pillLabel="RP22 P13 (Overheads)"
+              level={p13?.level}
+              showPill={!!p13}
+              disabled={disabled}
+            />
+          </>
+        )}
+        right={<OverheadChannelSelector {...selectorProps} section="config" />}
+      />
     </CollapsiblePanel>
   );
 }

@@ -16,23 +16,31 @@
 
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
 
-export default function RP22LabelledLevelPill({ label, level }) {
+// The loudspeaker-group panels ask for slightly more presence: a larger pill and
+// label, with the same colours, border and grading terminology.
+const PROMINENT_PILL_STYLE = { height: 32, fontSize: "14px", padding: "0 14px", minWidth: "52px" };
+
+export default function RP22LabelledLevelPill({ label, level, prominent = false }) {
   return (
     <div
       style={{
-        marginTop: 12,
+        marginTop: prominent ? 0 : 12,
         display: "flex",
         alignItems: "center",
-        gap: 8,
+        gap: prominent ? 10 : 8,
         flexWrap: "wrap",
+        ...(prominent ? { padding: "6px 0" } : null),
       }}
     >
       {label ? (
-        <span style={{ fontSize: 13, fontWeight: 600, color: "#3E4349" }}>
+        <span style={{ fontSize: prominent ? 14 : 13, fontWeight: 600, color: "#3E4349" }}>
           {label}
         </span>
       ) : null}
-      <RP22GradingPill level={level == null ? "FAIL" : level} />
+      <RP22GradingPill
+        level={level == null ? "FAIL" : level}
+        style={prominent ? PROMINENT_PILL_STYLE : undefined}
+      />
     </div>
   );
 }

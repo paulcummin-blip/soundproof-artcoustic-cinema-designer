@@ -17,8 +17,13 @@ export default function SurroundsSelector({
   disabled,
   extraSurroundCount,
   onExtraSurroundCountChange,
-  allowExtraSurrounds
+  allowExtraSurrounds,
+  // 'model' = the global model field only, 'config' = extra surrounds and the
+  // individual controls, 'all' = both (the original single-column arrangement).
+  section = 'all'
 }) {
+  const showModelSection = section !== 'config';
+  const showConfigSection = section !== 'model';
   const filteredSideChoices = sideChoices || choices;
   const filteredRearChoices = rearChoices || choices;
   const filteredWideChoices = wideChoices || choices;
@@ -68,7 +73,7 @@ export default function SurroundsSelector({
 
   return (
     <div className="space-y-4">
-      {/* Global/Master selector */}
+      {showModelSection && (
       <div className="space-y-2">
         <Label className="text-sm font-medium text-[#3E4349]">Surround Model (All)</Label>
         <Select
@@ -101,12 +106,15 @@ export default function SurroundsSelector({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-[#625143]">Applies to all surrounds unless overridden.</p>
+      </div>
+      )}
 
+      {showConfigSection && (
+      <div className="space-y-2">
         {/* Extra Surrounds - ONLY SHOW for 9.x.x layouts */}
         {allowExtraSurrounds && (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, marginBottom: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ fontWeight: 600, fontSize: 14 }}>Extra Surrounds</div>
               
               <div style={{ width: 150 }}>
@@ -142,8 +150,6 @@ export default function SurroundsSelector({
           type="button"
           onClick={() => setShowSurroundOverrides(v => !v)}
           style={{
-            marginTop: 16,
-            marginBottom: 8,
             padding: 0,
             border: "none",
             background: "none",
@@ -157,8 +163,9 @@ export default function SurroundsSelector({
           {showSurroundOverrides ? "Hide individual control" : "Individual Control"}
         </button>
       </div>
+      )}
 
-      {showSurroundOverrides && (
+      {showConfigSection && showSurroundOverrides && (
         <>
           <div className="border-t border-[#E5E5E5]" />
 

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Volume2 } from 'lucide-react';
 import { formatDb } from '@/components/utils/formatDb';
+import SplCardGrid from '@/components/room/loudspeakerGroups/SplCardGrid';
 
 /**
  * Displays SPL @ RSP for overhead speakers.
@@ -104,9 +105,7 @@ export default function OverheadSplStrip({ allSeatSplMetrics, mlpSeat, dolbyLayo
   }
 
   return (
-    <div className="space-y-2">
-      <div className="text-xs font-medium text-[#625143] mb-2">SPL @ RSP</div>
-      <div className="grid grid-cols-3 gap-2">
+    <SplCardGrid>
         {groups.map(group => {
           const splValue = groupSplValues[group.key];
           const hasValue = Number.isFinite(splValue);
@@ -127,7 +126,6 @@ export default function OverheadSplStrip({ allSeatSplMetrics, mlpSeat, dolbyLayo
             </Card>
           );
         })}
-      </div>
-    </div>
+    </SplCardGrid>
   );
 }

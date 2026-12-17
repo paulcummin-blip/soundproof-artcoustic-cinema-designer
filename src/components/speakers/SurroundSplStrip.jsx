@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Volume2 } from 'lucide-react';
 import { formatDb } from '@/components/utils/formatDb';
-import MedianAngleReset from './MedianAngleReset';
+import SplCardGrid from '@/components/room/loudspeakerGroups/SplCardGrid';
 
 
 /**
@@ -108,17 +108,7 @@ export default function SurroundSplStrip({
   }
 
   return (
-    <div className="space-y-2">
-      <MedianAngleReset
-        placedSpeakers={placedSpeakers}
-        mlpPoint={mlpPoint}
-        roomDims={roomDims}
-        setSpeakers={setSpeakers}
-        disabled={disabled}
-        frontWideOverlay={frontWideOverlay}
-      />
-      <div className="text-xs font-medium text-[#625143] mb-2">SPL @ RSP</div>
-      <div className="grid grid-cols-3 gap-2">
+    <SplCardGrid>
         {groups.map(group => {
           const splValue = groupSplValues[group.key];
           const hasValue = Number.isFinite(splValue);
@@ -132,7 +122,7 @@ export default function SurroundSplStrip({
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-3 pb-3">
-                <div className="text-lg font-bold" style={{ color: '#1B1A1A' }}>
+                <div className="text-lg font-bold break-words" style={{ color: '#1B1A1A' }}>
                   {hasValue ? formatDb(splValue) : 'Not Calculated'}
                 </div>
 
@@ -140,7 +130,6 @@ export default function SurroundSplStrip({
             </Card>
           );
         })}
-      </div>
-    </div>
+    </SplCardGrid>
   );
 }
