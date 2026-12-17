@@ -26,6 +26,8 @@
  * early can never produce a false completion state.
  */
 
+import { hasPdfCreationFailure } from './reportFailureStage';
+
 export const REPORT_EXPORT_STEPS = Object.freeze([
   'Preparing report',
   'Creating PDF',
@@ -51,14 +53,15 @@ const STAGE_TO_STEP = {
  * @param {string} params.publicationStatus          — idle|storing|complete|incomplete
  * @returns {{ activeStep: number, status: 'preparing'|'creating'|'saving'|'ready'|'failed' }}
  */
-export function resolveReportExportStage({ progress, publicationStatus }) {
+export function resolveReportExportStage({ progress, publicationStatus, failures = null }) {
   if (publicationStatus === 'complete') {
     return { activeStep: 3, status: 'ready' };
   }
   if (publicationStatus === 'incomplete') {
-    // A storage failure happens during the Saving step; the step is shown as
-    // active-but-failed rather than completed.
-    return { activeStep: 2, status: 'failed' };
+    // A failure is placed at the step that actually failed: a PDF that could not
+    // be created fails at Creating PDF, a storage failure at Saving. Either is
+    // shown as active-but-failed rather than completed.
+    return { activeStep: hasPdfCreationFailure(failures) ? 1 : 2, status: 'failed' };
   }
   if (publicationStatus === 'storage_pending') {
     // A typed pending outcome (upload or record acknowledgement still pending)

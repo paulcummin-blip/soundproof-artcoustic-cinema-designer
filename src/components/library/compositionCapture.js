@@ -49,6 +49,13 @@ import { pageMeasurement } from '@/components/proposal/export/composition/propos
 import { proposalPageInventory, sameProposalBoundaries } from '@/components/proposal/export/composition/proposalCompositionInventory';
 import { elementLabel, elementIdentifier, unitIdentityOf } from '@/components/proposal/export/composition/paginationFailureDiagnostics';
 import { applyPrintHeaderLogoSizing } from '@/components/report/printHeaderLogoSizing';
+import {
+  PRESENTATION_RESET_CSS,
+  captureGeometryRecord,
+  measurePageLayoutMm,
+  normaliseCapturePresentation,
+  pageFitFailures,
+} from './captureGeometry';
 
 const MM_PER_INCH = 25.4;
 const CSS_PX_PER_INCH = 96;
@@ -153,6 +160,7 @@ const CAPTURE_OVERRIDES = `
   /* html2canvas mounts its clone iframe as a body child. The proposal print
      rule hides body children; hiding this iframe collapses every page to zero. */
   body.proposal-export-mode > iframe.html2canvas-container { display: block !important; }
+  ${PRESENTATION_RESET_CSS}
 `;
 
 function createCaptureFrame(documentHtml, frameWidthMm = CONTENT_WIDTH_MM) {
@@ -314,11 +322,6 @@ function collectPageFrames(scope, pageSelector) {
   });
 }
 
-function pageSizeMm(element) {
-  const rect = element.getBoundingClientRect();
-  return { widthMm: rect.width / MM_TO_PX, heightMm: rect.height / MM_TO_PX };
-}
-
 function round1(value) {
   return Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
 }
@@ -416,6 +419,14 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
 
     const scope = frame.contentDocument;
     centreCapturedRp22Labels(scope);
+    // A report is captured at its canonical, unscaled print geometry. Screen
+    // presentation scaling (zoom, a preview transform) on the document, body or
+    // report wrappers is cleared in this capture document only, before anything is
+    // measured, so a correctly composed page is never read as oversized. Page
+    // frames and their contents are never touched. Proposal packs are unchanged.
+    const presentation = scope.querySelector('.proposal-print-portal')
+      ? null
+      : normaliseCapturePresentation(scope, pageSelector);
     if (bodyClass === 'client-report-printing') await inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true });
     onProgress({ stage: 'readiness', message: 'Capture image references ready.' });
 
@@ -481,14 +492,20 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     if(proposalRoot)frameProposalPhotos(proposalRoot);
     const pages = collected;
 
-    pages.forEach((page, index) => {
-      const { widthMm, heightMm } = pageSizeMm(page);
-      if (widthMm > paper.widthMm + FIT_TOLERANCE_MM || heightMm > paper.heightMm + FIT_TOLERANCE_MM) {
-        throw new Error(
-          `Page ${index + 1} does not fit the printed page area (measured ${Math.round(widthMm)}×${Math.round(heightMm)}mm on a ${paper.widthMm}×${paper.heightMm}mm sheet).`,
-        );
-      }
-    });
+    // Judged by the page's LAYOUT size at the unchanged tolerance: genuinely
+    // oversized content is still rejected, unintended scaling never is.
+    const pageSizes = pages.map((page, index) => ({ page: index + 1, ...measurePageLayoutMm(page) }));
+    const oversized = pageFitFailures(pageSizes, paper, FIT_TOLERANCE_MM)[0] || null;
+    if (oversized) {
+      const error = new Error(
+        `Page ${oversized.page} does not fit the printed page area (measured ${Math.round(oversized.widthMm)}×${Math.round(oversized.heightMm)}mm on a ${paper.widthMm}×${paper.heightMm}mm sheet).`,
+      );
+      error.captureDiagnostics = {
+        operation: 'page_size_overflow',
+        geometry: captureGeometryRecord({ normalisation: presentation, sizes: pageSizes, paper }),
+      };
+      throw error;
+    }
 
     // A gradient painted on a box that measures nothing has a zero-length
     // gradient line, which html2canvas turns into a non-finite colour stop and
@@ -670,6 +687,10 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         // tolerance the paper itself is judged by: stored, and said so.
         pageFit: pageFit && pageFit.tolerated.length > 0
           ? { toleranceMm: pageFit.toleranceMm, tolerated: pageFit.tolerated }
+          : null,
+        // Present only when screen scaling had to be cleared from the capture document.
+        geometry: presentation && presentation.cleared > 0
+          ? captureGeometryRecord({ normalisation: presentation, sizes: pageSizes, paper })
           : null,
       },
     };

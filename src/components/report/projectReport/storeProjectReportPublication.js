@@ -74,7 +74,9 @@ async function storeReportDocument({ identity, snapshot, onProgress }) {
     // pending upload or record acknowledgement is not a refusal — the same
     // receipt is checked on retry, never a second upload or duplicate asset.
     const pending = error?.code === 'UPLOAD_ACK_PENDING' || error?.code === 'RECORD_ACK_PENDING';
-    return { ok: false, error: message, pending, code: error?.code || null };
+    // The step that failed travels with the failure, so a PDF that could not be
+    // created is never reported or retried as a storage problem.
+    return { ok: false, error: message, pending, code: error?.code || null, stage: asExportStorageError(error)?.stage || null };
   }
 }
 
@@ -191,7 +193,7 @@ export async function storeProjectReportPublication({
 
   const stored = results.filter((r) => r.ok).map((r) => r.key);
   const pending = results.filter((r) => !r.ok && r.pending).map((r) => ({ key: r.key, error: r.error, code: r.code || null }));
-  const failed = results.filter((r) => !r.ok && !r.pending).map((r) => ({ key: r.key, error: r.error }));
+  const failed = results.filter((r) => !r.ok && !r.pending).map((r) => ({ key: r.key, error: r.error, stage: r.stage || null }));
 
   // Tell the readiness table a report source has been written, so the Proposal
   // Centre re-reads and shows the stored document as Current without a reload.
@@ -232,10 +234,13 @@ export async function retryPublicationDocument({
     const held = peekPendingExport(key);
     if ((held?.blob || held?.fileUri || held?.uploadOperation || held?.uploadStarted) && held.issued?.versionId === reportIdentity.versionId) {
       const result = await retryIssuedExportStorage(key, { onProgress });
-      return { ok: result.ok, error: result.ok ? undefined : result.reason, pending: result.pending || false, code: result.code || null };
+      // A held PDF exists, so whatever fails here is a storage step, never PDF creation.
+      return { ok: result.ok, error: result.ok ? undefined : result.reason, pending: result.pending || false, code: result.code || null, stage: result.ok ? null : 'storage_upload' };
       }
+      // Nothing is held: the PDF is created again from the SAME held composition
+      // of the existing saved report. No report is regenerated or re-saved.
       const result = await storeReportDocument({ identity: reportIdentity, snapshot: reportSnapshot, onProgress });
-      return { ok: result.ok, error: result.error, pending: result.pending || false, code: result.code || null };
+      return { ok: result.ok, error: result.error, pending: result.pending || false, code: result.code || null, stage: result.stage || null };
   }
   if (key === PUBLICATION_DOCUMENT.SPEAKER_DESIGN) {
     if (!speakerDesignParams?.groups?.length || !speakerDesignParams?.projectId) {

@@ -44,6 +44,7 @@ import {
   PUBLICATION_DOCUMENT,
 } from "@/components/report/projectReport/storeProjectReportPublication";
 import { ensureReportRegistration } from './reportOperationRegistration';
+import { monitorFailureFor } from './reportFailureStage';
 import { base44 } from "@/api/base44Client";
 
 // Version metadata is optional — only present when the project has a saved
@@ -347,7 +348,8 @@ export function useClientReportPdfExport({
       } else if (outcome.failed.length > 0) {
         setPublication({ status: "incomplete", failed: outcome.failed });
         setError(outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.');
-        reportOperation('fail', { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Document storage incomplete.', document_kind: documentKindFor(outcome.failed[0]?.key) });
+        // A PDF that could not be created is a generation failure, not a storage one.
+        reportOperation('fail', monitorFailureFor(outcome.failed[0], documentKindFor(outcome.failed[0]?.key)));
       } else {
         setPublication({ status: "incomplete", failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: 'The Technical Report was not stored.' }] });
         setError('The Technical Report was not stored. Retry storage.');
@@ -480,7 +482,10 @@ export function useClientReportPdfExport({
         last.reportIdentity?.projectId !== issuedDocument.projectId ||
         last.reportIdentity?.versionId !== issuedDocument.versionId ||
         last.reportIdentity?.issueFingerprint !== issuedDocument.issueFingerprint) {
-      setError('Reopen the matching saved report before retrying storage.');
+      // One message: the failure card states it, beside its single retry.
+      const reopen = 'Reopen the matching saved report before retrying storage.';
+      setError(reopen);
+      setPublication((prev) => ({ ...prev, failed: prev.failed.map((entry) => entry.key === documentKey ? { ...entry, error: reopen } : entry) }));
       return;
     }
     printingRef.current = true;
@@ -527,14 +532,17 @@ export function useClientReportPdfExport({
       }));
     } else {
       setError(result.error || 'Report recovery failed. Retry the incomplete document.');
-      reportOperation('fail', { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.', document_kind: documentKindFor(documentKey) });
+      const generation = monitorFailureFor({ stage: result.stage }, documentKindFor(documentKey));
+      reportOperation('fail', generation.failure_stage
+        ? generation
+        : { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.', document_kind: documentKindFor(documentKey) });
       setPublication((prev) => ({
         status: "incomplete",
         failed: prev.failed.some((entry) => entry.key === documentKey)
           ? prev.failed.map((entry) => entry.key === documentKey
-            ? { key: documentKey, error: result.error }
+            ? { key: documentKey, error: result.error, stage: result.stage || null }
             : entry)
-          : [...prev.failed, { key: documentKey, error: result.error }],
+          : [...prev.failed, { key: documentKey, error: result.error, stage: result.stage || null }],
       }));
     }
     exportTimingsRef.current?.report();

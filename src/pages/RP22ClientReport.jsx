@@ -937,11 +937,16 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // The retry/recovery action for a failed generation, by failure kind. ADI
   // failure reuses the existing ADI retry; an authority/export failure reuses
   // the existing read/export retry.
+  // An export failure is stated, and retried, in ONE place: the export progress
+  // panel, which knows the failed document and the step that failed. The header
+  // button, the failed-state panel and the inline message do not repeat it.
+  const panelOwnsExportFailure = !!exportError && !adiFailed && !authorityReadFailed
+    && publication.status === 'incomplete' && publication.failed.length > 0;
   const failedRetry = adiFailed
     ? retryAutoIntent
     : authorityReadFailed
       ? authority.retry
-      : exportError
+      : exportError && !panelOwnsExportFailure
         ? () => retryMissing(publication.failed[0]?.key || 'project_report')
         : undefined;
   const failedReason = adiFailed
@@ -1217,7 +1222,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
             }}
           >
             <Download className="w-4 h-4 mr-2" style={{ color: "#FFFFFF", flexShrink: 0 }} />
-            {generationFailed ? (failedRetry ? 'Retry report' : 'Report unavailable')
+            {generationFailed ? (failedRetry ? 'Retry report' : panelOwnsExportFailure ? 'Report not stored' : 'Report unavailable')
               : exporting ? 'Storing report…' : publication.status === 'complete' ? 'Report stored'
               : adiRunning ? 'Writing project summary…' : 'Preparing Project Report…'}
           </Button>
@@ -1319,7 +1324,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
           }}>
             Open a project from the Room Designer to view its Project Report.
           </div>
-        ) : generationFailed ? (
+        ) : generationFailed && panelOwnsExportFailure ? null : generationFailed ? (
           <div className="client-report-screen-only">
             <ReportStatePanel
               state={REPORT_STATE.FAILED}
@@ -1407,20 +1412,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
             getSpeakerVisibility={appState?.getSpeakerVisibility || null}
             readinessKey={isometricReadinessKey}
           />
-        )}
-        {exportError && (
-          <div className="client-report-screen-only" style={{
-            marginTop: 16,
-            padding: "12px 16px",
-            background: "#F1F0EE",
-            borderRadius: 8,
-            color: "#4A230F",
-            fontSize: 13,
-            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
-            border: "1px solid #4A230F40",
-          }}>
-            {exportError}
-          </div>
         )}
       </div>
 

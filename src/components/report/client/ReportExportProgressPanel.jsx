@@ -35,6 +35,7 @@ import {
   resolveReportExportStage,
   REPORT_EXPORT_STEPS,
 } from './reportExportStage';
+import { hasPdfCreationFailure, retryLabelForFailure } from './reportFailureStage';
 
 const PRIMARY = '#213428';
 const PRIMARY_DARK = '#1B1A1A';
@@ -54,6 +55,7 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
   const { activeStep, status } = resolveReportExportStage({
     progress,
     publicationStatus: publication?.status || 'idle',
+    failures: publication?.failed,
   });
 
   const failed = status === 'failed';
@@ -61,7 +63,13 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
   const storagePending = publication?.status === 'storage_pending';
   const working = !failed && !ready;
 
-  const captureIncomplete = ['readiness', 'capture', 'assemble'].includes(progress?.stage || 'readiness');
+  // The failure's own stage decides; the last progress stage is only the fallback
+  // for a failure that carried none.
+  const failures = Array.isArray(publication?.failed) ? publication.failed : [];
+  const stageKnown = failures.some((failure) => failure?.stage);
+  const captureIncomplete = stageKnown
+    ? hasPdfCreationFailure(failures)
+    : ['readiness', 'capture', 'assemble'].includes(progress?.stage || 'readiness');
   const heading = failed
     ? (captureIncomplete ? 'PDF creation could not be completed' : 'Storage could not be completed')
     : ready
@@ -185,7 +193,7 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {captureIncomplete ? 'Retry PDF creation' : 'Retry storage'}
+                  {failure.stage ? retryLabelForFailure(failure) : (captureIncomplete ? 'Retry PDF creation' : 'Retry storage')}
                 </Button>
               )}
             </div>
