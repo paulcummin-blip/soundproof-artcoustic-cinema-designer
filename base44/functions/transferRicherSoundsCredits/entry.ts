@@ -1,4 +1,4 @@
-import { rsCommercialReleaseOpen, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
+import { rsCreditAllocationOpen, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { resolveRicherSoundsAdminContext, RICHER_SOUNDS_DEALER_GROUP } from '../../shared/richerSoundsAdminAuthority.js';
 import { getCapacityLedgerEntries } from '../../shared/capacityAuthority.js';
@@ -68,7 +68,7 @@ export default async function(req) {
     if (!user) return fail('UNAUTHENTICATED', 401);
     const ctx = await resolveRicherSoundsAdminContext(client, user);
     if (!ctx.allowed) return fail(ctx.reason || 'FORBIDDEN', 403);
-    if (!rsCommercialReleaseOpen) return rsCommercialReleaseBlocked();
+    if (!rsCreditAllocationOpen) return rsCommercialReleaseBlocked();
     const body = await req.json();
     const operationId = String(body.request_id ?? '').toLowerCase();
     const amount = body.amount;
