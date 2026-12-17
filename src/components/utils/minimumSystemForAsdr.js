@@ -13,6 +13,7 @@ import { isIntegratedLcrSpeaker } from '../../../shared/channelArchitecture.js';
 import { getCanonicalRole } from '@/components/utils/surroundRoleMap';
 import { isCentreCabinetRole, hasInstalledModel } from '@/components/utils/frontStageModeAuthority';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
+import { allEnabledSubwoofersHaveModels } from '@/components/utils/subwooferDrawingAuthority';
 
 const LCR_ROLES = new Set(['FL', 'FC', 'FR']);
 const SURROUND_ROLES = new Set(['SL', 'SR', 'SBL', 'SBR', 'LW', 'RW']);
@@ -60,7 +61,9 @@ export function hasMinimumSystemForAsdr(placedSpeakers, appState) {
 
   const subs = Array.isArray(appState?.subwoofers) ? appState.subwoofers : [];
   const instances = Array.isArray(appState?.subwooferInstances) ? appState.subwooferInstances : [];
-  const hasSub = subs.length > 0 || instances.some((i) => i && i.enabled !== false);
+  // A recommended layout without selected products is an incomplete bass
+  // design: ASDR waits until every installed subwoofer is a selected model.
+  const hasSub = allEnabledSubwoofersHaveModels(instances.length > 0 ? instances : subs);
 
   return hasLcr && hasSurround && hasSub;
 }

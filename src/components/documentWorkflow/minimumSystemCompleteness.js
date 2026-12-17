@@ -53,9 +53,12 @@ export function resolveMinimumSystem({
 
   const instances = Array.isArray(subwooferInstances) ? subwooferInstances : [];
   const legacy = Array.isArray(subwoofers) ? subwoofers : [];
-  const hasSubwoofer = instances.length > 0
-    ? instances.some((item) => item && item.enabled !== false && hasInstalledModel(item.model))
-    : legacy.some((item) => item && hasInstalledModel(item.model));
+  // The bass design is complete only when EVERY installed subwoofer is a
+  // selected product — the same rule the bass assessment applies before it runs.
+  const installedSubs = (instances.length > 0 ? instances : legacy)
+    .filter((item) => item && item.enabled !== false);
+  const hasSubwoofer = installedSubs.length > 0
+    && installedSubs.every((item) => hasInstalledModel(item.model));
 
   const hasRoom = positive(roomDims?.widthM) && positive(roomDims?.lengthM) && positive(roomDims?.heightM);
   const hasSeating = (Array.isArray(seatingPositions) ? seatingPositions : [])

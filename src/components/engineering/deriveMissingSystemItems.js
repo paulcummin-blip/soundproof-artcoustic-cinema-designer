@@ -20,6 +20,7 @@ import { rolesForLayout } from '@/components/utils/surroundRoleMap';
 import { isCentreCabinetRole, hasInstalledModel } from '@/components/utils/frontStageModeAuthority';
 import { isIntegratedLcrSpeaker } from '../../../shared/channelArchitecture.js';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
+import { allEnabledSubwoofersHaveModels } from '@/components/utils/subwooferDrawingAuthority';
 
 const LCR_ROLES = new Set(['FL', 'FC', 'FR']);
 const SURROUND_ROLES = new Set(['SL', 'SR', 'SBL', 'SBR', 'LW', 'RW']);
@@ -73,7 +74,8 @@ export function deriveMissingSystemItems({
 
   const subs = Array.isArray(subwoofers) ? subwoofers : [];
   const instances = Array.isArray(subwooferInstances) ? subwooferInstances : [];
-  const hasSub = subs.length > 0 || instances.some((i) => i && i.enabled !== false);
+  const installedSubs = (instances.length > 0 ? instances : subs).filter((i) => i && i.enabled !== false);
+  const hasSub = allEnabledSubwoofersHaveModels(installedSubs);
 
   const requiresOverheads = [...required].some((r) => OVERHEAD_ROLES.has(r));
 
@@ -81,6 +83,6 @@ export function deriveMissingSystemItems({
   if (!hasLcr) missing.push('front left, centre and right speakers');
   if (!hasSurround) missing.push('surround speakers');
   if (requiresOverheads && !hasOverhead) missing.push('overhead speaker models');
-  if (!hasSub) missing.push('subwoofer system');
+  if (!hasSub) missing.push(installedSubs.length > 0 ? 'subwoofer models' : 'subwoofer system');
   return missing;
 }

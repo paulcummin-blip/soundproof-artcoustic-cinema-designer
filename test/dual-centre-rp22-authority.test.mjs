@@ -83,7 +83,7 @@ test('centre card consumes shared FC instead of independently adding allowance',
 });
 
 import { hasMinimumSystemForAsdr } from '@/components/utils/minimumSystemForAsdr';
-const bassState = {subwooferInstances:[{id:'sub',enabled:true}]};
+const bassState = {subwooferInstances:[{id:'sub',enabled:true,model:'SUB2-12'}]};
 test('complete dual-centre stage passes the existing minimum-system handoff gate',()=>{
  assert.equal(hasMinimumSystemForAsdr([...unchanged,...pair],bassState),true);
 });
