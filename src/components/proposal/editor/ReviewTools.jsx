@@ -13,6 +13,8 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
  const [error,setError]=useState('');
  const [saved,setSaved]=useState(false);
  const [manual,setManual]=useState(false);
+ const [asking,setAsking]=useState(false);
+ const [instruction,setInstruction]=useState('');
  const ref=useRef(null);
  const pending=text.trim()!==item.before.trim();
  const current=useRef(false);
@@ -22,10 +24,10 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
    current.current=true;setError('');setWorking(mode);setSaved(false);
    try{
     const {data}=await base44.functions.invoke('appendProposalEdit',{...reviewAccess?.(),generation_id:layer.generation.generation_id,revision:layer.document_revision,
-      passage:{section:item.section,index:item.index,before:item.before,text},suggest:mode==='save'?null:mode});
+      passage:{section:item.section,index:item.index,before:item.before,text},suggest:mode==='save'?null:mode,...(mode==='instruct'?{instruction}:{})});
     if(mode!=='save'){
       if(!data.text||data.text===item.before)throw Error('ADI did not suggest a change. The original wording is safe.');
-      setSuggest(data.text);
+      setSuggest(data.text);setAsking(false);
     }else{
       if(!data.valid)throw Error('The edit was not verified.');
       setSaved(true);setSuggest('');await onSaved({...item,before:text.trim(),undo:item.before});
@@ -50,7 +52,12 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
    <fieldset disabled={!!working||disabled} className="space-y-4">
    {pending?<div className="flex gap-2"><button disabled={!text.trim()} className={action04} onClick={()=>send('save')}>Save now</button>
    <button className={soft04} onClick={()=>change(item.before)}>Discard</button></div>:
-   <><div className="flex gap-2 flex-wrap">{Object.entries({short:'Shorten',personal:'Make more personal',technical:'More technical',rewrite:'Rewrite'}).map(([mode,label])=><button key={mode} className={soft04} onClick={()=>send(mode)}>{label}</button>)}</div>
+   <><div className="flex gap-2 flex-wrap">{Object.entries({improve:'Improve wording',short:'Shorten',technical:'More technical'}).map(([mode,label])=><button key={mode} className={soft04} onClick={()=>send(mode)}>{label}</button>)}
+    <button className={soft04} aria-expanded={asking} onClick={()=>setAsking(v=>!v)}>Rewrite with instructions</button></div>
+    {asking&&<div className="flex gap-2 items-center"><input aria-label="Instructions for ADI" autoFocus maxLength={500} value={instruction} placeholder="What would you like to change?"
+      onChange={e=>{setInstruction(e.target.value);setError('');}} onKeyDown={e=>{if(e.key==='Enter'&&instruction.trim())send('instruct');}}
+      className="flex-1 bg-white text-sm px-3 py-2 rounded-lg border focus:outline-[#354b3b]"/>
+     <button disabled={!instruction.trim()} className={action04} onClick={()=>send('instruct')}>Rewrite</button></div>}
     <div className="flex gap-2 flex-wrap">{item.undo&&<button className={soft04} onClick={()=>change(item.undo)}>Undo</button>}
     {item.original&&item.original!==item.before&&<button className={soft04} onClick={()=>change(item.original)}>Restore original</button>}</div>
     <button className={action04} onClick={onClose}>Done</button></>}
