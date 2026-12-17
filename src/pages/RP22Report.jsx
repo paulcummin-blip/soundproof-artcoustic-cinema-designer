@@ -58,6 +58,8 @@ import useFrozenReportBass from '@/components/report/useFrozenReportBass';
 import frozenPublicationProject from '@/components/report/frozenPublicationProject';
 import TechnicalReportDrawings from '@/components/report/technical/TechnicalReportDrawings';
 import IsometricReportPage from '@/components/report/isometric/IsometricReportPage';
+import IsometricPreparationNotice from '@/components/report/isometric/IsometricPreparationNotice';
+import useIsometricPreparation from '@/components/report/isometric/useIsometricPreparation';
 import { TechnicalDesignSettings } from '@/components/report/technical/TechnicalInstalledCalibration';
 import BassCalculationsPage from '@/components/report/bassCalculations/BassCalculationsPage';
 import {
@@ -301,6 +303,17 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
         () => isometricReportReady(isometricReadinessKey),
         () => false,
     );
+    // The same bounded illustration recovery the Project Report uses (shared
+    // store and hook): automatic recovery, immediate WebGL recognition, one
+    // System Health occurrence and one Retry image action. An embedded report
+    // leaves the notice and the retry to the document that hosts it.
+    const illustration = useIsometricPreparation({
+        readinessKey: isometricReadinessKey,
+        active: !embed && !reportHydrating && !!explicitProjectId && reportReadyProjectId === explicitProjectId,
+        projectId: explicitProjectId,
+        versionId: reportVersionId,
+    });
+    const isometricCaptureFailed = !embed && illustration.failed;
     const projectIdMatch = !!explicitProjectId
         && !!reportVersionId
         && String(completedBassAuthority?.projectId || "") === `${explicitProjectId}::${reportVersionId}`;
@@ -1199,6 +1212,12 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                 />
             </div>
 
+            {/* The one illustration notice and the one Retry image action: the
+                same wording and behaviour as the Project Report. */}
+            {isometricCaptureFailed && !isPrinting && (
+                <IsometricPreparationNotice message={illustration.message} onRetry={illustration.retry} className="screen-only" />
+            )}
+
             {/* Assessment gate — the report says the design is not assessed, so
                 the PDF export is disabled and the reason is stated plainly. */}
             {!designAssessmentComplete && (
@@ -1296,7 +1315,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                         setPlanSpeakerDimsImageDataUrl={setPlanSpeakerDimsImageDataUrl}
                         setIsPrinting={setIsPrinting}
                         exportDisabled={!reportAuthority.geometryVerified || !savedReport.resolved || !filenameIdentity.ready || reportHydrating || (explicitProjectId && reportReadyProjectId !== explicitProjectId) || authorityReportPending || bassReportPending || bassRestoreFailed || reportDataIncomplete || recommendationsPending || !designAssessmentComplete || !isometricReportImageReady}
-                        exportDisabledMessage={!reportAuthority.geometryVerified ? "Verify the saved room and seating before printing" : reportDataIncomplete ? reportDataIncompleteReason : (!designAssessmentComplete ? "Complete assessment to export PDF" : (authorityReportPending ? "Engineering summary loading" : (recommendationsPending ? "Recommendations evaluating" : "Report loading")))}
+                        exportDisabledMessage={!reportAuthority.geometryVerified ? "Verify the saved room and seating before printing" : reportDataIncomplete ? reportDataIncompleteReason : (!designAssessmentComplete ? "Complete assessment to export PDF" : (authorityReportPending ? "Engineering summary loading" : (recommendationsPending ? "Recommendations evaluating" : (isometricCaptureFailed ? "Illustration needed" : "Report loading"))))}
                         lcrAngleInfo={(() => {
                             // Compute LCR angles exactly as Plan View does:
                             // lcrAimMode === 'angled' → compute yaw from speaker position to MLP
