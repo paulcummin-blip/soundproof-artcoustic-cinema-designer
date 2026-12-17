@@ -28,7 +28,7 @@ import { ExternalLink, FileDown, FilePlus2, History, RefreshCw } from 'lucide-re
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 import LibraryStatusLabel from './LibraryStatusLabel';
 import { LIVE_REPORT_STATE, REPORT_ROW_ACTION } from './librarySourceStatus';
-import { formatLibraryDate } from './libraryFormat';
+import { formatLibraryDateTime } from './libraryFormat';
 
 const ACTION_CLASS = 'flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-[#213428] hover:text-[#3E4349] disabled:opacity-50';
 
@@ -48,7 +48,7 @@ export default function LiveReportRow({
   onExportPdf,
   onGenerate,
 }) {
-  const generatedDate = formatLibraryDate(generatedAt);
+  const generatedDate = formatLibraryDateTime(generatedAt);
   const updateNeeded = statusState === LIVE_REPORT_STATE.UPDATE_NEEDED;
   const current = statusState === LIVE_REPORT_STATE.CURRENT;
 
@@ -83,7 +83,7 @@ export default function LiveReportRow({
 
         <div className="mt-1 text-xs text-[#8A8477] flex flex-wrap gap-x-3 gap-y-1">
           {hasReport ? (
-            generatedDate ? <span>Created {generatedDate}</span> : <span>Created</span>
+            generatedDate ? <span className="text-[#3E4349]" data-document-created>{generatedDate}</span> : null
           ) : (
             <span>Not generated for this version</span>
           )}

@@ -25,11 +25,11 @@ import { Download, ExternalLink, FileText, Loader2 } from 'lucide-react';
 import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 import LibraryStatusLabel from './LibraryStatusLabel';
 import { LIBRARY_SOURCE_STATE } from './librarySourceStatus';
-import { issuedDocumentLabel } from '@/components/library/issuedDocument/issuedDocumentTypes';
+import { shortDocumentTitle } from './libraryDocumentTitle';
 import { openIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { useAuth } from '@/lib/AuthContext';
 import { useIssuedDocumentDownload } from '@/components/documentWorkflow/useIssuedDocumentDownload';
-import { formatLibraryDate } from './libraryFormat';
+import { documentCreatedAt, formatLibraryDateTime } from './libraryFormat';
 
 /** A current file: white, bordered and lifted — the primary treatment. */
 const CARD_CURRENT = 'mb-3 rounded-lg border border-[#DCDBD6] bg-white px-4 py-3.5 shadow-sm';
@@ -71,9 +71,9 @@ export default function ExportedDocumentRow({
     }
   }, [record,userId]);
 
-  const exportedDate = formatLibraryDate(record.exported_at);
+  const exportedDate = formatLibraryDateTime(documentCreatedAt(record));
   const current = variant === 'current';
-  const documentLabel = issuedDocumentLabel(record.document_type);
+  const documentLabel = shortDocumentTitle(record);
   const actionClass = current ? ACTION_CURRENT : ACTION_ARCHIVED;
 
   return (
@@ -86,20 +86,15 @@ export default function ExportedDocumentRow({
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <FileText className={`w-4 h-4 mt-0.5 shrink-0 ${current ? 'text-[#213428]' : 'text-[#8A8477]'}`} />
         <div className="min-w-0">
-          {/* A current file states what it IS — its own document name — with the
-              stored file named beneath it. An archived file is the stored file,
-              so that is what heads it. */}
-          {current && (
-            <div className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: REPORT_FONT_BODY }}>
-              {documentLabel}
-            </div>
-          )}
+          {/* Listed by its short document name. The complete stored filename stays
+              on the record (download, identification) and on hover. */}
           <div
-            className={`${current ? 'mt-0.5 text-xs text-[#8A8477]' : 'text-sm text-[#3E4349]'} break-words`}
+            className={`${current ? 'text-[15px] font-semibold text-[#1B1A1A]' : 'text-sm text-[#3E4349]'} break-words`}
             style={{ fontFamily: REPORT_FONT_BODY }}
             title={record.filename}
+            data-document-filename={record.filename}
           >
-            {record.filename}
+            {documentLabel}
           </div>
           {current && explanation && (
             <p className="mt-1 text-xs text-[#3E4349]" style={{ fontFamily: REPORT_FONT_BODY }}>
@@ -107,9 +102,8 @@ export default function ExportedDocumentRow({
             </p>
           )}
           <div className="mt-1 text-xs text-[#8A8477] flex flex-wrap gap-x-3 gap-y-1">
-            {!current && <span>{documentLabel}</span>}
+            {exportedDate && <span className="text-[#3E4349]" data-document-created>{exportedDate}</span>}
             {versionText && <span>{versionText}</span>}
-            {exportedDate && <span>Exported {exportedDate}</span>}
             <span>{record.page_count ? `${record.page_count} pages` : 'PDF'}</span>
             {/* The document is stored and openable whatever this says: a copy kept
                 without page images carries the PDF and no preview of it. */}
