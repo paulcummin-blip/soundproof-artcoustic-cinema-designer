@@ -178,14 +178,14 @@ test('An old version-only entry resolves its actual project; mismatched links fa
 
 test('Snapshot exception releases preparing state and exposes a recoverable error', async () => {
   let writes=0;const f=await exportFixture(async()=>{writes++;},true);
-  await f.flow.handleExport({storeOnly:true});
+  await f.flow.handleExport();
   assert.equal(writes,0);assert.equal(f.values[0],false);assert.equal(f.values[2].status,'incomplete');
   assert.match(f.values[1],/Snapshot unavailable/);
 });
 test('Retry exceptions leave storing state and successful retry clears old error',async()=>{
   let attempt=0;
   const f=await exportFixture(async()=>({complete:false,failed:[{key:'project_report',error:'lost ack'}]}),false,async()=>{if(attempt++===0)throw Error('read failed');return {ok:true};});
-  await f.flow.handleExport({storeOnly:true});
+  await f.flow.handleExport();
   await f.flow.retryMissing('project_report');assert.equal(f.values[2].status,'incomplete');
   assert.match(f.values[2].failed[0].error,/read failed/);
   await f.flow.retryMissing('project_report');assert.equal(f.values[2].status,'complete');assert.equal(f.values[1],null);
@@ -267,4 +267,87 @@ test('retryPublicationDocument preserves the pending flag from retryIssuedExport
   assert.equal(result.ok,false);
   assert.equal(result.pending,true);
   assert.equal(result.code,'RECORD_ACK_PENDING');
+});
+
+// ── One authoritative PDF: retrieval returns the registered file, byte for byte ──
+const PDF_BYTES = new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x37,0x0a,0x00,0xff,0x10,0x80,0x7f,0x25,0x25,0x45,0x4f,0x46]);
+const sha256Hex = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+async function retrievalFixture({ stored = PDF_BYTES, sharedRead = null } = {}) {
+  const downloads = []; const requests = []; let fetched = 0;
+  const anchor = { click() { downloads.push({ href: anchor.href, name: anchor.download }); }, remove() {} };
+  const objectBlobs = new Map();
+  const { verifyIssuedPdf } = await import('../src/components/library/issuedDocument/verifyIssuedPdf.js');
+  const mod = await loadModule('src/components/library/issuedDocument/issuedDocumentActions.js', {
+    '@/api/base44Client': { base44: {
+      integrations: { Core: { CreateFileSignedUrl: async args => { requests.push(args); return { signed_url: 'https://signed.example/' + args.file_uri }; } } },
+      functions: { invoke: async () => ({}) } } },
+    './verifyIssuedPdf.js': { verifyIssuedPdf },
+    './issuedReadRecovery.js': { issuedReadRecovery: () => async body => { requests.push(body); return sharedRead; } },
+    '@/components/state/sharedProjectStore': { isSharedProject: id => id === 'shared-project', getSharedReadContext: () => 'ctx' },
+  }, {
+    fetch: async () => { fetched++; return { ok: true, blob: async () => new Blob([stored], { type: 'application/pdf' }) }; },
+    URL: { createObjectURL: blob => { const url = 'blob:' + objectBlobs.size; objectBlobs.set(url, blob); return url; }, revokeObjectURL() {} },
+    document: { createElement: () => anchor, body: { appendChild() {} } },
+  });
+  return { mod, downloads, requests, objectBlobs, fetched: () => fetched };
+}
+const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer());
+
+test('Download PDF returns the exact registered file, byte for byte, under its registered name', async () => {
+  const f = await retrievalFixture();
+  const record = { id: 'r1', project_id: 'p1', version_id: 'v1', file_uri: 'private/report.pdf', filename: 'Sound Proof Technical Report - Audit.pdf' };
+  await f.mod.downloadIssuedDocument(record);
+  assert.equal(f.downloads.length, 1);
+  assert.equal(f.downloads[0].name, record.filename);
+  assert.deepEqual(f.requests.map(r => r.file_uri), ['private/report.pdf'], 'the registered private file is the only source');
+  assert.deepEqual(await bytesOf(f.objectBlobs.get(f.downloads[0].href)), PDF_BYTES);
+  assert.equal(f.fetched(), 1);
+});
+
+test('With an upload receipt the downloaded bytes must match the verified digest, otherwise nothing is saved', async () => {
+  const sharedRead = { data: { signed_url: 'https://signed.example/shared.pdf', sha256: await sha256Hex(PDF_BYTES), size: PDF_BYTES.length } };
+  const record = { id: 'r2', project_id: 'p1', version_id: 'v1', file_uri: 'private/report.pdf', document_operation_id: 'op1', filename: 'Report.pdf',
+    issuedReceipt: { sha256: sharedRead.data.sha256, size: PDF_BYTES.length } };
+  const ok = await retrievalFixture({ sharedRead });
+  assert.ok(await ok.mod.downloadIssuedDocument(record), 'verified');
+  assert.deepEqual(await bytesOf(ok.objectBlobs.get(ok.downloads[0].href)), PDF_BYTES);
+  // A single altered byte in storage is refused before the browser receives it.
+  const altered = Uint8Array.from(PDF_BYTES); altered[10] ^= 1;
+  const bad = await retrievalFixture({ stored: altered, sharedRead });
+  await assert.rejects(() => bad.mod.downloadIssuedDocument(record), /did not match the issued PDF/);
+  assert.equal(bad.downloads.length, 0);
+});
+
+test('Shared-account retrieval still uses the authorised server read and refuses a disagreeing receipt', async () => {
+  const digest = await sha256Hex(PDF_BYTES);
+  const record = { id: 'r3', project_id: 'shared-project', version_id: 'v1', filename: 'Shared.pdf', issuedReceipt: { sha256: digest, size: PDF_BYTES.length } };
+  const good = await retrievalFixture({ sharedRead: { data: { signed_url: 'https://signed.example/s.pdf', sha256: digest, size: PDF_BYTES.length } } });
+  await good.mod.downloadIssuedDocument(record);
+  assert.deepEqual(JSON.parse(JSON.stringify(good.requests)), [{ project_id: 'shared-project', version_id: 'v1', record_id: 'r3' }], 'only the authorised server read is used');
+  const mismatch = await retrievalFixture({ sharedRead: { data: { signed_url: 'https://signed.example/s.pdf', sha256: 'f'.repeat(64), size: PDF_BYTES.length } } });
+  await assert.rejects(() => mismatch.mod.downloadIssuedDocument(record), /could not be confirmed/);
+  assert.equal(mismatch.fetched(), 0, 'no file is fetched once the receipt disagrees');
+  const unscoped = await retrievalFixture();
+  assert.equal(await unscoped.mod.resolveIssuedDocumentUrl({ id: 'r4', project_id: 'shared-project' }), null, 'a record with no version is never resolved');
+});
+
+test('The upload receipt must match the completed PDF before a record may exist', async () => {
+  const { assertUploadReceipt } = await import('../src/components/library/issuedDocument/reportUploadReceipt.js');
+  const entry = { uploadSha256: 'a'.repeat(64), uploadSize: 100 };
+  assert.ok(assertUploadReceipt({ state: 'stored', file_uri: 'private/x.pdf', sha256: entry.uploadSha256, size: 100 }, entry));
+  for (const receipt of [{ state: 'stored', file_uri: 'p', sha256: 'b'.repeat(64), size: 100 }, { state: 'stored', file_uri: 'p', sha256: entry.uploadSha256, size: 99 },
+    { state: 'uploading' }, { state: 'stored', sha256: entry.uploadSha256, size: 100 }])
+    assert.throws(() => assertUploadReceipt(receipt, entry));
+});
+
+test('Reopening a saved project reads the stored report and never mounts the generator', () => {
+  const page = read('src/pages/RP22ClientReport.jsx');
+  const router = page.slice(page.indexOf('export default function RP22ClientReport()'), page.indexOf('function GenerateClientReport('));
+  // Generation needs an explicit create/update/regenerate intent; everything else is a stored-file read.
+  assert.match(router, /completed \|\| !\(intent\.autoStore \|\| intent\.updateReport \|\| intent\.regenerateIntent\)/);
+  assert.ok(router.indexOf('<StoredTechnicalReport') < router.indexOf('<GenerateClientReport'));
+  assert.match(router, /downloadOnOpen=\{intent\.exportPdf\}/);
+  const stored = read('src/components/report/client/StoredTechnicalReport.jsx');
+  for (const forbidden of [/useClientReportPdfExport/, /storeProjectReportPublication/, /snapshotIssuedComposition/, /generat/i]) assert.doesNotMatch(stored, forbidden, String(forbidden));
+  assert.match(stored, /downloadIssued\(record\)/);
 });
