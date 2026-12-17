@@ -80,11 +80,17 @@
     },
     "frontend_build_id": {
       "type": "string",
-      "nullable": true
+      "nullable": true,
+      "description": "Frontend build artifact id (a random per-build UUID) of the build that started the operation. Written once at start for report exports. Null = unknown."
     },
     "backend_release_id": {
       "type": "string",
       "nullable": true
+    },
+    "source_revision": {
+      "type": "string",
+      "nullable": true,
+      "description": "Full git source revision of the build that started the operation, only when the build exposed a verified one. Separate from frontend_build_id. Null = unknown."
     },
     "operation_id": {
       "type": "string",

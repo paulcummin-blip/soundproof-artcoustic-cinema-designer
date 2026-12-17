@@ -10,6 +10,7 @@ import {
   actorEvidence, classifyDocumentFailure, isDocumentIssued, safeDocumentKind,
 } from './collaborationFailurePolicy.js';
 import { recordCollaborationIncident } from './collaborationIncident.js';
+import { actingUserIdentity, ACTING_USER_SOURCE } from './actingUserIdentity.js';
 
 // Fixed browser codes -> the failing stage. Anything else is not a document failure.
 export const DOCUMENT_STAGE_FOR_CODE = Object.freeze({
@@ -22,18 +23,23 @@ export const DOCUMENT_STAGE_FOR_CODE = Object.freeze({
 const OPERATION_ID = /^[a-zA-Z0-9:_-]{8,160}$/;
 const rows = (page) => (Array.isArray(page) ? page : page?.items || []);
 
-/** True when the durable receipts show this exact document is stored and registered. */
-export async function documentAlreadyIssued(service, { operationId, projectId }) {
-  if (!OPERATION_ID.test(String(operationId || '')) || !projectId) return false;
+/** The stored operation record for this export, or null when it cannot be read. */
+export async function readExportOperation(service, { operationId, projectId }) {
+  if (!OPERATION_ID.test(String(operationId || '')) || !projectId) return null;
   try {
     const found = rows(await service.entities.MonitoredOperation.filter(
       { operation_id: operationId, operation_type: 'report_export', project_id: projectId }, '-started_at', 1,
     ));
-    return isDocumentIssued(found[0]);
+    return found[0] || null;
   } catch {
-    // Unreadable receipts never prove issuance; the failure is still reported.
-    return false;
+    return null;
   }
+}
+
+/** True when the durable receipts show this exact document is stored and registered. */
+export async function documentAlreadyIssued(service, { operationId, projectId }) {
+  // Unreadable receipts never prove issuance; the failure is still reported.
+  return isDocumentIssued(await readExportOperation(service, { operationId, projectId }));
 }
 
 // The browser and the server can both report the one failed upload of the same export
@@ -68,6 +74,8 @@ export async function recordClientDocumentFailure(client, user, {
   if (body.asset_record_created === true || await documentAlreadyIssued(client.asServiceRole, { operationId: body.operation_id, projectId })) {
     return { recorded: false, reason: 'already_issued' };
   }
+  // The identity stored when the operation started wins over anything the browser repeats now.
+  const stored = await readExportOperation(client.asServiceRole, { operationId: body.operation_id, projectId });
   const classification = await joinOpenDocumentIncident(client, body.operation_id, classifyDocumentFailure({
     kind: safeDocumentKind(body.document_kind) || 'client_proposal',
     stage,
@@ -80,6 +88,10 @@ export async function recordClientDocumentFailure(client, user, {
     classification, component: 'document_issuance', operation: String(body.operation || 'document-issue').slice(0, 100),
     actor, projectId, versionId, stage, environment,
     operationId: OPERATION_ID.test(String(body.operation_id || '')) ? body.operation_id : null,
+    frontendBuildId: stored?.frontend_build_id || body.frontend_build_id || null,
+    sourceRevision: stored?.source_revision || null,
+    // Only the authenticated session names the acting user; body.user_id and the like are never read.
+    actingUser: actingUserIdentity({ userId: user?.id, accountId: user?.account_id, role: user?.role, source: ACTING_USER_SOURCE.SESSION }),
     groupingScope: `document_issuance:${classification.error_code}`,
     detail,
   });

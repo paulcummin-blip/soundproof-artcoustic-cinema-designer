@@ -1,5 +1,7 @@
 import {recordSystemIncident} from "./incidentRecorder.js";
 import {reportDocumentOperationFailure} from "./documentFailureIncident.js";
+import {backendReleaseIdentity, safeReleaseIdentity, safeSourceRevision} from "./releaseIdentity.js";
+import {actingUserIdentity, ACTING_USER_SOURCE} from "./actingUserIdentity.js";
 /**
  * operationMonitor.js (shared)
  * ----------------------------
@@ -106,6 +108,11 @@ export async function startOperation(serviceClient, {
   initial_stage = 'started',
   initiated_by = null,
   test_run_id = null,
+  // HEALTH-21B.1: the build artifact that started the operation, captured once here and
+  // never rewritten, so a retry from another build cannot replace the originating identity.
+  // Anything that is not a recognised identity is stored as unknown (null).
+  frontend_build_id = null,
+  source_revision = null,
 }) {
   try {
     const now = new Date().toISOString();
@@ -113,6 +120,9 @@ export async function startOperation(serviceClient, {
       operation_id,
       operation_type,
       initiated_by,
+      frontend_build_id: safeReleaseIdentity(frontend_build_id),
+      source_revision: safeSourceRevision(source_revision),
+      backend_release_id: backendReleaseIdentity(),
       account_id,
       project_id,
       version_id,
@@ -242,6 +252,8 @@ export async function failOperation(serviceClient, {
         severity:stallSeverity(record.operation_type, operationInitialStage(record)) === 'low' ? 'low' : 'high',
         account_id:record.account_id,project_id:record.project_id,version_id:record.version_id,
         diagnostic_summary:diagnostic_summary || 'The monitored operation failed.',
+        frontend_build_id:record.frontend_build_id || null,source_revision:record.source_revision || null,
+        acting_user:actingUserIdentity({userId:record.initiated_by,source:ACTING_USER_SOURCE.OPERATION_INITIATOR}),
         operation_id,stage_failed:record.current_stage,stage_timeline:record.stage_timeline,
         data_committed,data_integrity_summary,
       });

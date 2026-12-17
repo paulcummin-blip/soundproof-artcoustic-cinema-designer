@@ -10,6 +10,7 @@ import {
 } from './collaborationFailurePolicy.js';
 import { recordCollaborationIncident } from './collaborationIncident.js';
 import { joinOpenDocumentIncident } from './documentClientIncident.js';
+import { actingUserIdentity, ACTING_USER_SOURCE } from './actingUserIdentity.js';
 
 /**
  * @param record   the stored MonitoredOperation (service-role read; verified evidence)
@@ -34,6 +35,14 @@ export async function reportDocumentOperationFailure(serviceClient, record, { er
     classification, component: 'document_issuance', operation: record.operation_type, actor,
     projectId: record.project_id, versionId: record.version_id, stage,
     operationId: record.operation_id,
+    // The artifact identity stored when the operation started, carried unchanged through
+    // retry, reconciliation and registration. The acting user comes from the authenticated
+    // session when this runs inside one, otherwise from the initiator the backend stored.
+    frontendBuildId: record.frontend_build_id || null,
+    sourceRevision: record.source_revision || null,
+    actingUser: document.actingUserId
+      ? actingUserIdentity({ userId: document.actingUserId, accountId: document.actingAccountId, role: document.actingRole, source: ACTING_USER_SOURCE.SESSION })
+      : actingUserIdentity({ userId: record.initiated_by, source: ACTING_USER_SOURCE.OPERATION_INITIATOR }),
     groupingScope: `document_issuance:${classification.error_code}`,
     detail: errorCode ? `client_code=${String(errorCode).slice(0, 60)}` : null,
     extra: summary ? `Reported: ${String(summary).slice(0, 160)}` : null,

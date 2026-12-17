@@ -4,10 +4,29 @@ import { defineConfig } from 'vite'
 import { build } from 'esbuild'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+
+// The source revision is exposed ONLY when the build runs inside a git checkout whose
+// working tree is clean, so the revision genuinely describes the code being built. A missing
+// git, a dirty tree or anything unexpected leaves it null (unknown). It is never derived
+// from the random per-build artifact id and never guessed.
+function verifiedSourceRevision() {
+  try {
+    const git = (...args) => execFileSync('git', args, { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const revision = git('rev-parse', 'HEAD');
+    if (!/^[0-9a-f]{40}$/.test(revision)) return null;
+    return git('status', '--porcelain') === '' ? revision : null;
+  } catch {
+    return null;
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
-  define: { __SOUND_PROOF_BUILD_ID__: JSON.stringify(command === "build" ? randomUUID() : null) },
+  define: {
+    __SOUND_PROOF_BUILD_ID__: JSON.stringify(command === "build" ? randomUUID() : null),
+    __SOUND_PROOF_SOURCE_REVISION__: JSON.stringify(command === "build" ? verifiedSourceRevision() : null),
+  },
   // Worker entry points use type: "module". jsPDF's optional imports
   // require an ES output for split chunks in the release build.
   worker: { format: "es" },

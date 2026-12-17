@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { STALL_THRESHOLDS, stallSeverity, operationInitialStage } from '../../shared/systemHealth/operationMonitor.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
 import { isDocumentIssued } from '../../shared/systemHealth/collaborationFailurePolicy.js';
+import { actingUserIdentity, ACTING_USER_SOURCE } from '../../shared/systemHealth/actingUserIdentity.js';
 import { reconcilePlatformAuthEvents } from '../../shared/systemHealth/accessJourney.js';
 
 /**
@@ -74,6 +75,9 @@ export default async function(req) {
               version_id: op.version_id || null,
               diagnostic_summary: diagnostic,
               operation_id: op.operation_id,
+              frontend_build_id: op.frontend_build_id || null,
+              source_revision: op.source_revision || null,
+              acting_user: actingUserIdentity({ userId: op.initiated_by, source: ACTING_USER_SOURCE.OPERATION_INITIATOR }),
               operation_started_at: op.started_at || null,
               operation_last_progress_at: op.last_progress_at || null,
               stage_failed: op.current_stage || null,

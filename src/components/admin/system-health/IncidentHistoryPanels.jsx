@@ -69,10 +69,14 @@ export default function IncidentHistoryPanels({ incident, view }) {
             <Row label="Version" value={occ.version_id ? `${show(occ.version_name, 'Name not resolved')} [${occ.version_id}]` : 'No version attributed'} />
             <Row label="This project" value={occ.project_id && history ? `${history.currentProjectOccurrences ?? 0} of ${history.total} in this incident` : 'Not applicable'} />
             <Row label="Account" value={occ.account_id ? `${show(occ.account_name, 'Name not resolved')} [${occ.account_id}]` : 'No account attributed'} />
-            <Row label="Acting user" value="Not recorded (occurrence records hold no user)" />
+            <Row label="Acting user" value={occ.acting_user?.user_id
+              ? `${occ.acting_user.user_id} (${occ.acting_user.source === 'operation_initiator' ? 'operation initiator' : 'authenticated session'}${occ.acting_user.role ? `, ${occ.acting_user.role}` : ''})`
+              : 'Not recorded (older occurrence or no verified user)'} />
+            <Row label="Acting account" value={occ.acting_user?.account_id ? occ.acting_user.account_id : 'Unknown'} />
             <Row label="Component / operation" value={`${show(occ.component)} / ${show(occ.operation)}`} />
             <Row label="Error code" value={`${show(occ.error_code)}${occ.http_status ? ` (HTTP ${occ.http_status})` : ''}`} />
             <Row label="Frontend build" value={show(occ.frontend_build_id)} />
+            <Row label="Source revision" value={show(occ.source_revision)} />
             <Row label="Backend release" value={show(occ.backend_release_id)} />
             <Row label="Diagnostic message" value={`${show(occ.diagnostic_summary, 'None recorded')}${occ.error_detail ? ` ${occ.error_detail}` : ''}`} />
           </>

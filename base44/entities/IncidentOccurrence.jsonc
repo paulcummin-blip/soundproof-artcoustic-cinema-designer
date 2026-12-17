@@ -3,8 +3,44 @@
   "type": "object",
   "description": "Append-only per-failure occurrence record for the Sound Proof System Health system. One record per individual failure detection, preserving the full diagnostic evidence (timestamp, operation, page, environment, account, project, version, error details, severity, user impact). Never updated except to link to its notification group. Never deleted except for test-run cleanup. Linked to its SystemHealthIncident notification group via notification_group_key and incident_id. Created by trusted backend functions via the service role; read by administrators only.",
   "properties": {
-    "frontend_build_id": { "type": "string", "nullable": true },
-    "backend_release_id": { "type": "string", "nullable": true },
+    "frontend_build_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "backend_release_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "source_revision": {
+      "type": "string",
+      "nullable": true,
+      "description": "Full git source revision of the build that started the operation. Distinct from frontend_build_id (a random per-build artifact UUID). Null = unknown; never inferred or copied from another identity."
+    },
+    "acting_user": {
+      "type": "object",
+      "nullable": true,
+      "description": "Verified acting-user identity, derived by the backend from the authenticated session (source authenticated_session) or from the initiator the backend stored when the operation started (source operation_initiator). Never taken from browser input. account_id here is the ACTING account; the originating dealer account stays in the occurrence's own account_id. Null on records created before this field and wherever the backend held no verified user.",
+      "properties": {
+        "user_id": {
+          "type": "string"
+        },
+        "account_id": {
+          "type": "string",
+          "nullable": true
+        },
+        "role": {
+          "type": "string",
+          "nullable": true
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "authenticated_session",
+            "operation_initiator"
+          ]
+        }
+      }
+    },
     "occurrence_id": {
       "type": "string",
       "description": "Unique occurrence identifier (UUID). Generated at creation time."
@@ -66,7 +102,7 @@
     "account_id": {
       "type": "string",
       "nullable": true,
-      "description": "The affected dealer account ID, when available. Null for internal/admin operations."
+      "description": "The affected (originating) dealer account ID, when available. Null for internal/admin operations."
     },
     "project_id": {
       "type": "string",

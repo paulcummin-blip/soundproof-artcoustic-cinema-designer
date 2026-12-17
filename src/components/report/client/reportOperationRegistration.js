@@ -1,4 +1,10 @@
+/* global __SOUND_PROOF_BUILD_ID__, __SOUND_PROOF_SOURCE_REVISION__ */
 import { boundedExportRead } from '../../library/issuedDocument/issuedExportDurability.js';
+
+// The identity of the build that is initiating this export. Both are injected at build
+// time; where a value was not available it is null and the backend stores it as unknown.
+export const frontendArtifactId = typeof __SOUND_PROOF_BUILD_ID__ === 'string' ? __SOUND_PROOF_BUILD_ID__ : null;
+export const sourceRevisionId = typeof __SOUND_PROOF_SOURCE_REVISION__ === 'string' ? __SOUND_PROOF_SOURCE_REVISION__ : null;
 const refusalStatuses = new Set([400, 401, 403, 404, 413, 415, 422, 429]);
 const registeredStates = new Set(['unprepared', 'ready', 'refused', 'uploading', 'unknown', 'stored']);
 
@@ -21,7 +27,8 @@ export async function ensureReportRegistration({ attempt, invoke, projectId, ver
     attempt.requested=true;
     attempt.outcome='pending';
     const request=Promise.resolve().then(()=>invoke({action:'start',operation_id:attempt.operationId,
-      operation_type:'report_export',project_id:projectId,version_id:versionId,initial_stage:'readiness'}));
+      operation_type:'report_export',project_id:projectId,version_id:versionId,initial_stage:'readiness',
+      frontend_build_id:frontendArtifactId,source_revision:sourceRevisionId}));
     attempt.start=request;
     request.then(response=>{
       attempt.result=response?.data;

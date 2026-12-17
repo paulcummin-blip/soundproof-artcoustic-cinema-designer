@@ -114,6 +114,10 @@ export default async function(req) {
           operation_id: body.operation_id,
           operation_type: body.operation_type,
           initiated_by:user.id,
+          // Artifact identity of the browser build that started the operation. It is an identity
+          // label only (sanitised in startOperation); it never grants anything or names a user.
+          frontend_build_id: body.frontend_build_id || null,
+          source_revision: body.source_revision || null,
           account_id: body.account_id || null,
           project_id: body.project_id || null,
           version_id: body.version_id || null,
@@ -144,7 +148,7 @@ export default async function(req) {
           // Verified identity comes from the session; the kind and stage are validated against fixed lists.
           document: {
             kind: body.document_kind, stage: body.failure_stage, permissionRefused: body.permission_refused === true,
-            actingAccountId: user.account_id || null, actingUserId: user.id,
+            actingAccountId: user.account_id || null, actingUserId: user.id, actingRole: user.role || null,
           },
         }));
 

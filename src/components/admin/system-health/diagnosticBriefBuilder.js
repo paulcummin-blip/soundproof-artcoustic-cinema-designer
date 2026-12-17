@@ -101,9 +101,10 @@ function describeCurrent(presentation) {
     `Version: ${safe(o.version_name, 'Name not resolved')} (${safe(o.version_id, 'no version attributed')})`,
     `Occurrences on this project: ${o.project_id ? `${presentation.history?.currentProjectOccurrences ?? 0} of ${presentation.history?.total ?? 'unknown'}` : 'not applicable'}`,
     `Account: ${safe(o.account_name, 'Name not resolved')} (${safe(o.account_id, 'none')})`,
-    'Acting user: not recorded',
+    `Acting user: ${o.acting_user?.user_id ? `${o.acting_user.user_id} (${o.acting_user.source === 'operation_initiator' ? 'operation initiator' : 'authenticated session'}; acting account ${safe(o.acting_user.account_id, 'unknown')})` : 'not recorded'}`,
     `Component / operation: ${safe(o.component)} / ${safe(o.operation)}`,
     `Frontend build: ${safe(o.frontend_build_id, 'Not recorded')}`,
+    `Source revision: ${safe(o.source_revision, 'Not recorded')}`,
     `Backend release: ${safe(o.backend_release_id, 'Not recorded')}`,
     `Diagnostic message: ${safe(o.diagnostic_summary, 'None recorded')}`,
   ];

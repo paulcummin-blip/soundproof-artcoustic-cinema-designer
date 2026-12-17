@@ -100,6 +100,12 @@ export default async function(req) {
           workaround_available: focus.workaround_available ?? null,
           cause_classification: focus.cause_classification || null, cause_summary: focus.cause_summary || null,
           frontend_build_id: focus.frontend_build_id || null, backend_release_id: focus.backend_release_id || null,
+          source_revision: focus.source_revision || null,
+          // Older records carry no acting user; they stay readable and show as not recorded.
+          acting_user: focus.acting_user && typeof focus.acting_user === 'object' ? {
+            user_id: focus.acting_user.user_id || null, account_id: focus.acting_user.account_id || null,
+            role: focus.acting_user.role || null, source: focus.acting_user.source || null,
+          } : null,
         };
       }
       const diagnostics = describeDiagnosticStatus({

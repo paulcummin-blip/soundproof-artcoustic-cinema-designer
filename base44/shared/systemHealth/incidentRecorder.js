@@ -1,4 +1,5 @@
-import { backendReleaseIdentity, safeReleaseIdentity } from './releaseIdentity.js';
+import { backendReleaseIdentity, safeReleaseIdentity, safeSourceRevision } from './releaseIdentity.js';
+import { sanitiseActingUser } from './actingUserIdentity.js';
 /**
  * incidentRecorder.js (shared)
  * ----------------------------
@@ -188,6 +189,8 @@ async function recordIncidentOccurrence(serviceClient, details) {
     data_committed = null,
     data_integrity_summary = null,
     grouping_scope = null, frontend_build_id = null,
+    // HEALTH-21B.1: separate from the artifact UUID; both stay null when unknown.
+    source_revision = null, acting_user = null,
     // A new occurrence after a recorded recovery means the recovery no longer
     // describes the current state of the group. Only collaboration reporting sets it.
     recovery_reset = false,
@@ -212,6 +215,8 @@ async function recordIncidentOccurrence(serviceClient, details) {
     const createdOccurrence = await serviceClient.asServiceRole.entities.IncidentOccurrence.create({
       occurrence_id: occurrenceId,
       frontend_build_id: safeReleaseIdentity(frontend_build_id),
+      source_revision: safeSourceRevision(source_revision),
+      acting_user: sanitiseActingUser(acting_user),
       backend_release_id: backendReleaseIdentity(),
       notification_group_key: groupKey,
       incident_id: null,
@@ -527,6 +532,7 @@ export async function recordSystemIncident(serviceClient, details) {
     version_id = null, page_path = null,
     error_detail = null, component_stack = null,
     runtime_environment = null, http_status = null, frontend_build_id = null,
+    source_revision = null, acting_user = null,
     recovery_reset = false,
   } = details;
 
@@ -554,7 +560,7 @@ export async function recordSystemIncident(serviceClient, details) {
     operation_started_at, operation_last_progress_at,
     stage_failed, stage_timeline,
     data_committed, data_integrity_summary,
-    grouping_scope, frontend_build_id, recovery_reset,
+    grouping_scope, frontend_build_id, source_revision, acting_user, recovery_reset,
   });
 }
 
