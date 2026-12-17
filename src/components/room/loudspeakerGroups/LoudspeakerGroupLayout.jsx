@@ -13,7 +13,7 @@ import React from 'react';
  */
 export default function LoudspeakerGroupLayout({ left, right }) {
   return (
-    <div className="loudspeaker-group p-2">
+    <div className="loudspeaker-group">
       <div className="loudspeaker-group-grid">
         <div className="loudspeaker-group-col" data-column="performance">{left}</div>
         <div className="loudspeaker-group-col" data-column="configuration">{right}</div>
