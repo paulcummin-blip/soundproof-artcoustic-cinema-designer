@@ -27,18 +27,19 @@
     },
     "do": [
       {
-        "sync_turnover": {
+        "sync_0": {
           "call": "invoke_backend_function",
           "with": {
             "function_name": "syncUkTurnoverRewards",
             "args": {
-              "dry_run": false,
-              "calendar_year": "${ now | strftime(\"%Y\") | tonumber }"
+              "dry_run": true,
+              "calendar_year": "${ now | strftime(\"%Y\") | tonumber }",
+              "batch": 0
             }
           },
           "then": "end",
           "x-base44": {
-            "title": "Reconcile Lovable Professional Project entitlements",
+            "title": "Reconcile dealer batch 1",
             "description": "Reconcile the minimal Lovable entitlement contract into the append-only ledger"
           }
         }
