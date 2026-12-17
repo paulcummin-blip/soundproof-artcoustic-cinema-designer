@@ -39,6 +39,7 @@ export function useSeatHoverLogic({
   officialP19Result,
   perSeatP19Results,
   perSeatP20Results,
+  liveGeometry = null,
 }) {
   // Project measurement unit: tooltip read-outs rebuild when it changes.
   const { unit } = useMeasurementUnit();
@@ -193,6 +194,7 @@ export function useSeatHoverLogic({
     officialP19Result,
     perSeatP19Results,
     perSeatP20Results,
+    liveGeometry,
   });
 
   // HUD cache writes — MUST be in an effect (never inside useMemo/render)

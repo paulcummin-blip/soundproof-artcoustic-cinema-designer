@@ -30,6 +30,9 @@ export function useTooltipData({
   officialP19Result,
   perSeatP19Results,
   perSeatP20Results,
+  // Live drag preview (null when no loudspeaker is being dragged): the geometric
+  // angles follow the dragged position; other acoustic results wait for release.
+  liveGeometry = null,
 }) {
   return useMemo(() => {
     if (!effectiveHoveredSeat) return null;
@@ -113,7 +116,12 @@ export function useTooltipData({
       officialP19Result,
       perSeatP19Results,
       perSeatP20Results,
+      liveGeometry,
     };
+
+    // The live preview is never cached and never read from the cache: it belongs
+    // to a position that is not yet the design's own.
+    if (liveGeometry) return buildSeatHudSnapshot(snapshotArgs) || null;
 
     if (isPinnedSeat) {
       try {
@@ -156,5 +164,6 @@ export function useTooltipData({
     officialP19Result,
     perSeatP19Results,
     perSeatP20Results,
+    liveGeometry,
   ]);
 }

@@ -42,7 +42,8 @@ import { getAimingYawDeg, getPlanAimDeg, getYawForObject } from "@/components/ro
 import { resolveProjectorPosition } from "@/components/room/rv/utils/resolveProjectorPosition";
 import { skylightRectM } from "@/components/room/rv/utils/skylightGeometry";
 import { arcPathForBand } from "@/components/room/rv/utils/arcPathForBand";
-import { buildLiveSpeakerPositionMap, applyLiveSpeakerPositions } from "@/components/room/rv/utils/liveSpeakerPositions";
+import { applyLiveSpeakerPositions } from "@/components/room/rv/utils/liveSpeakerPositions";
+import { useLiveSpeakerPositionMap, useLiveGeometryInput } from "@/components/room/rv/hooks/useLiveSpeakerGeometry";
 import { useProjectorThrowWarning } from "@/components/room/rv/hooks/useProjectorThrowWarning";
 import { useMlpCalculation } from "@/components/room/rv/hooks/useMlpCalculation";
 import { useSpeakersByRole } from "@/components/room/rv/hooks/useSpeakersByRole";
@@ -1329,10 +1330,9 @@ const byId = useEntitiesById({
   // effective position for every consumer (speaker visual, angle lines and
   // labels, pinned seat HUD, P5 / RP23 preview). Committed state is only
   // written on pointer-up, so no autosave or recalculation fires during drag.
-  const liveSpeakerPositions = useMemo(
-    () => buildLiveSpeakerPositionMap(draftSpeakersRef.current, dragType === 'speaker'),
-    [dragType, speakerDragTick]
-  );
+  const liveSpeakerPositions = useLiveSpeakerPositionMap({
+    draftSpeakersRef, dragType, speakerDragTick, placedSpeakers, getCanonicalRole,
+  });
 
   const effectivePlacedSpeakers = useMemo(
     () => applyLiveSpeakerPositions(placedSpeakers, liveSpeakerPositions),
@@ -1341,6 +1341,12 @@ const byId = useEntitiesById({
 
   // Memo: speakers that are actually rendered as icons (single source of truth for overlays/metrics)
   const visiblePlanSpeakers = useVisiblePlanSpeakers({ placedSpeakers: effectivePlacedSpeakers, getCanonicalRole, getSpeakerVisibility, appState, dolbyLayout });
+
+  // The seat HUD reads the geometric angles from the temporary drag position;
+  // null (and no extra work) whenever nothing is being dragged.
+  const liveGeometry = useLiveGeometryInput({
+    liveSpeakerPositions, visiblePlanSpeakers, getCanonicalRole, getSpeakerModelMeta, mlp, lcrAimAngled, widthM,
+  });
 
   // Live Impact consumes the already-computed Room Designer authority passed
   // through analysisResult. Re-running the complete RP22 engine here duplicated
@@ -1695,6 +1701,7 @@ const byId = useEntitiesById({
     officialP19Result: currentP19Result,
     perSeatP19Results: [], // P19 is RSP-only — no per-seat P19 results.
     perSeatP20Results: currentP20Results,
+    liveGeometry,
   });
 
   // Seat click mode — one authority, shared with the Plan View toolbar control.

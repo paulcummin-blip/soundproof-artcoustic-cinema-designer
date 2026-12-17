@@ -20,6 +20,7 @@ import { rp23DisplayAngleDeg, rp23LevelForAngleDeg } from '@/components/utils/vi
 import { RP22_SEAT_PARAMETERS, createEmptySeatRp22Metrics } from '@/components/utils/rp22ParameterPresentation';
 import { attachAuthoritativeP19ToSeatSnapshot, attachAuthoritativeP20ToSeatSnapshot } from '@/components/room/seatHudPresentation';
 import { countDistinctOverheadRows, SINGLE_OVERHEAD_ROW_REASON } from '@/components/utils/rp22/overheadLayerAuthority';
+import { applyLiveGeometryToSnapshot } from '@/components/utils/liveSeatGeometry';
 
 // Helper for safe number extraction
 const finite = (v, fallback) => {
@@ -135,6 +136,9 @@ export function buildSeatHudSnapshot({
   officialP19Result = null,
   perSeatP19Results = [],
   perSeatP20Results = [],
+  // Live drag preview: { speakers, getCanonicalRole, getSpeakerModelMeta, mlp, lcrAimMode, roomCenterX }.
+  // Null when no loudspeaker is being dragged.
+  liveGeometry = null,
 }) {
   if (!seat) return null;
 
@@ -583,6 +587,10 @@ export function buildSeatHudSnapshot({
 
   // Legacy bridge
   data.p1NearestM = data.rp22.p1.valueM;
+
+  // A loudspeaker is being dragged: the geometric angles are read from the live
+  // position and every other acoustic result waits for the released position.
+  if (liveGeometry) applyLiveGeometryToSnapshot(data, { seat: { ...seat, x: seatX, y: seatY, z: seatZ }, live: liveGeometry });
 
   const isRspPosition = Number.isFinite(mlp?.x) && Number.isFinite(mlp?.y)
     && Math.hypot(seatX - mlp.x, seatY - mlp.y) <= 0.05;

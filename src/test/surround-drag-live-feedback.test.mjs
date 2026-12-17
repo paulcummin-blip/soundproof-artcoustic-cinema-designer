@@ -75,7 +75,10 @@ describe('TEST 3: one source shared by the HUD and the canvas', () => {
   const room = read('components/room/RoomVisualisation.jsx');
 
   test('Room Designer builds the single live lookup from the speaker draft', () => {
-    assert.match(room, /buildLiveSpeakerPositionMap\(draftSpeakersRef\.current, dragType === 'speaker'\)/);
+    // The lookup is now built by the live-geometry hook, from the same draft ref
+    // (and, for a Side Elevation drag, from the position that gesture publishes).
+    assert.match(room, /useLiveSpeakerPositionMap\(\{\s*draftSpeakersRef, dragType, speakerDragTick/);
+    assert.match(read('components/room/rv/hooks/useLiveSpeakerGeometry.js'), /buildLiveSpeakerPositionMap\(draftSpeakersRef\.current, dragType === "speaker"\)/);
     assert.match(room, /const effectivePlacedSpeakers = useMemo\(\s*\(\) => applyLiveSpeakerPositions\(placedSpeakers, liveSpeakerPositions\)/);
   });
 
