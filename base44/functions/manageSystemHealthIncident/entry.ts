@@ -3,6 +3,8 @@ import { occurrenceFilter, queryOccurrences } from '../../shared/systemHealth/oc
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { summariseJourneys } from '../../shared/systemHealth/accessJourney.js';
+import { readIncidentOccurrenceRows, summariseOccurrenceHistory, describeDiagnosticStatus } from '../../shared/systemHealth/incidentPresentation.js';
+import { resolveIncidentIdentity } from '../../shared/systemHealth/incidentIdentityResolver.js';
 
 /**
  * Admin-only incident management for the Sound Proof System Health area.
@@ -12,6 +14,7 @@ import { summariseJourneys } from '../../shared/systemHealth/accessJourney.js';
  *                   resolved, dismissed). Recovery success is tracked separately
  *                   on the incident record and is not changed here.
  *   add_note      — append an admin investigation note to the incident.
+ *   incident_history — read-only incident history and one occurrence (HEALTH-21A).
  *
  * Only master admins may call this function. The incident's diagnostic summary
  * and references are never modified — only the status and notes.
@@ -65,6 +68,50 @@ export default async function(req) {
 
     if (!incident_id) {
       return Response.json({ error: 'incident_id required.' }, { status: 400 });
+    }
+
+    if (action === 'incident_history') {
+      // HEALTH-21A: read-only. Incident history (cumulative) and one occurrence
+      // (the selected one, else the latest), kept separate. Nothing is written.
+      const incident = await base44.asServiceRole.entities.SystemHealthIncident.get(incident_id).catch(() => null);
+      if (!incident?.id) return Response.json({ error: 'Incident not found.' }, { status: 404 });
+      const entity = base44.asServiceRole.entities.IncidentOccurrence;
+      const { rows, truncated } = await readIncidentOccurrenceRows(entity, { incident_id });
+      let focus = null;
+      const focusId = typeof body.occurrence_id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(body.occurrence_id) ? body.occurrence_id : null;
+      const focusRow = (focusId && rows.find((r) => r.id === focusId)) || null;
+      const target = focusRow ? focusRow.id : summariseOccurrenceHistory({ rows, counter: 0, truncated }).latestOccurrenceId;
+      if (target) focus = await entity.get(target).catch(() => null);
+      const history = summariseOccurrenceHistory({ rows, truncated, counter: incident.occurrence_count, currentProjectId: focus?.project_id || null });
+      let current = null;
+      if (focus) {
+        const identity = await resolveIncidentIdentity(base44, { account_id: focus.account_id, project_id: focus.project_id, version_id: focus.version_id });
+        current = {
+          occurrence_id: focus.id, selected: Boolean(focusRow), timestamp: focus.timestamp,
+          runtime_environment: focus.runtime_environment, component: focus.component, operation: focus.operation,
+          error_code: focus.error_code, http_status: focus.http_status ?? null, severity: focus.severity,
+          account_id: focus.account_id || null, account_name: focus.account_name || identity.accountName || null,
+          dealer_name: focus.dealer_name || identity.dealerName || null,
+          project_id: focus.project_id || null, project_name: focus.project_name || identity.projectName || null,
+          client_name: focus.client_name || identity.clientName || null,
+          version_id: focus.version_id || null, version_name: identity.versionName || null,
+          page_path: focus.page_path || null, diagnostic_summary: focus.diagnostic_summary || '',
+          error_detail: focus.error_detail || null, user_blocked: focus.user_blocked ?? null,
+          workaround_available: focus.workaround_available ?? null,
+          cause_classification: focus.cause_classification || null, cause_summary: focus.cause_summary || null,
+          frontend_build_id: focus.frontend_build_id || null, backend_release_id: focus.backend_release_id || null,
+        };
+      }
+      const diagnostics = describeDiagnosticStatus({
+        error_code: current?.error_code || incident.error_code, http_status: current?.http_status ?? incident.http_status,
+        stage_failed: current ? null : incident.stage_failed,
+        cause_classification: current?.cause_classification ?? incident.cause_classification,
+        cause_summary: current?.cause_summary ?? incident.cause_summary,
+        workaround_available: current ? current.workaround_available : incident.workaround_available,
+        recovery_attempted: incident.recovery_attempted === true, recovery_successful: incident.recovery_successful === true,
+        recovery_summary: incident.recovery_summary || null,
+      });
+      return Response.json({ history, current, diagnostics });
     }
 
     if (action === 'update_status') {
