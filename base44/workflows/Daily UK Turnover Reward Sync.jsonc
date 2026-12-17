@@ -1,6 +1,6 @@
 {
-  "name": "Daily UK Turnover Reward Sync",
-  "description": "At 03:00 Europe/London, reconcile Lovable's minimal annual entitlement contract into Sound Proof's append-only Professional Project ledger. Missing thresholds are credited once; reduced entitlement creates explicit reversals; re-earned thresholds create explicit reinstatements. Invalid, duplicate, unavailable, or unsupported source data fails closed without commercial writes.",
+  "name": "Daily Partner Turnover Reward Sync",
+  "description": "Partner turnover and Professional Project credits at 03:00 Europe/London. Check the Portal import receipt and complete dealer roster.",
   "trigger": {
     "condition": null,
     "config": {
@@ -21,25 +21,25 @@
   "definition": {
     "document": {
       "dsl": "1.0.0",
-      "name": "daily_uk_turnover_sync",
+      "name": "daily_partner_turnover_sync",
       "version": "1.0",
       "namespace": "base44"
     },
     "do": [
       {
-        "sync_0": {
+        "sync_turnover": {
           "call": "invoke_backend_function",
           "with": {
             "function_name": "syncUkTurnoverRewards",
             "args": {
               "dry_run": true,
-              "calendar_year": "${ now | strftime(\"%Y\") | tonumber }",
-              "batch": 0
+              "stream": "partner",
+              "calendar_year": "${ now | strftime(\"%Y\") | tonumber }"
             }
           },
           "then": "end",
           "x-base44": {
-            "title": "Reconcile dealer batch 1",
+            "title": "Partner turnover and project credits",
             "description": "Reconcile the minimal Lovable entitlement contract into the append-only ledger"
           }
         }
