@@ -434,7 +434,7 @@ export default function UnifiedSurroundsConfig({
           {(canSides || canRears || canWides) && (
             <AcousticCentreDisclosure
               heightText={heightSummary.text}
-              modeText={heightSummary.adjusted ? 'Adjusted' : 'Automatic'}
+              modeText={heightSummary.adjusted ? 'Manual' : 'Automatic'}
               attention={heightSummary.adjusted}
               openSignal={selection.source === 'drawing' && selectedGroup ? (selection.token || 1) : null}
               titleHint="Measured from the finished floor to the acoustic centre of the cabinet."

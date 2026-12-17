@@ -27,6 +27,12 @@ export default function AcousticCentreDisclosure({
   const [userOpen, setUserOpen] = useState(null);
   const open = userOpen === null ? !!attention : userOpen;
 
+  // Once attention has opened the section it stays open, so switching a manual
+  // override off never collapses the control the designer is using.
+  useEffect(() => {
+    if (attention) setUserOpen((current) => (current === null ? true : current));
+  }, [attention]);
+
   // A request from elsewhere (a speaker picked in the drawing) opens the section.
   useEffect(() => {
     if (openSignal) setUserOpen(true);
