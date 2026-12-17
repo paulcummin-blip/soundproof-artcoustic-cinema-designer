@@ -58,6 +58,9 @@ export default async function syncUkTurnoverRewards(req) {
     }
 
     const dryRun = body.dry_run === true;
+    const stream = body.stream;
+    const groups = {partner:'PREMIUM_PARTNER', trade:'OTHER_DEALER', richer_sounds:'RICHER_SOUNDS'};
+    if (!Object.hasOwn(groups, stream)) return Response.json({error:'Select partner, trade or richer_sounds'}, {status:400});
     const calendarYear = Number(body.calendar_year) || new Date().getFullYear();
     if (!Number.isInteger(calendarYear) || calendarYear < 2020 || calendarYear > 2100) {
       return Response.json({ status: "INVALID_YEAR" }, { status: 400 });
@@ -91,6 +94,7 @@ export default async function syncUkTurnoverRewards(req) {
     const startedAt = new Date().toISOString();
     const syncRun = await base44.asServiceRole.entities.TurnoverRewardSyncRun.create({
       started_at: startedAt,
+      dealer_stream: stream,
       calendar_year: calendarYear,
       contract_version: CONTRACT_VERSION,
       status: dryRun ? "DRY_RUN" : "RUNNING",
@@ -256,17 +260,33 @@ export default async function syncUkTurnoverRewards(req) {
     const errors = [];
     const dealerResults = [];
 
-    // Keep scheduled calls bounded. Process the complete RS roster together.
-    const batch = body.batch;
-    const individual = contract.dealers.filter(d => !rsAccountIds.has(linksByDealerId.get(d.dealer_account_id)?.account_id));
-    if (batch === 'group') {
-      contract.dealers = contract.dealers.filter(d => rsAccountIds.has(linksByDealerId.get(d.dealer_account_id)?.account_id));
-    } else if (Number.isInteger(batch) && batch >= 0 && batch < 8) {
-      contract.dealers = individual.filter((_, index) => index % 8 === batch);
-    } else if (batch !== undefined) {
-      throw new Error('Invalid turnover batch');
+    const roster = await base44.asServiceRole.entities.Account.filter({dealer_group:groups[stream]}, 'name', 1000);
+    if (!Array.isArray(roster) || !roster.length || roster.length >= 1000) throw new Error(stream+' account roster unavailable or incomplete');
+    const expected = new Set(roster.map(a => a.id));
+    // The internal Artcoustic profile is not a trading dealer.
+    for (const l of allLinks) if (l.partner_user_id === '75531da0-1dcd-40f9-b6dd-1d88f8005605') expected.delete(l.account_id);
+    const unknown = contract.dealers.filter(d => !linksByDealerId.get(d.dealer_account_id)?.account_id);
+    contract.dealers = contract.dealers.filter(d => expected.has(linksByDealerId.get(d.dealer_account_id)?.account_id));
+    if (!expected.size || contract.dealers.length !== expected.size) {
+      throw new Error(stream+' incomplete dealer feed: '+contract.dealers.length+' of '+expected.size+' accounts. Check Portal import, dealer IDs and active links.');
     }
-    for (const dealerEntitlement of contract.dealers) {
+    if (unknown.length && stream === 'trade') {
+      dealersUnmatched += unknown.length;
+      errors.push(unknown.length+' Portal identities have no Sound Proof account link. Verify the dealer directory.');
+    }
+    const receipts = new Set(contract.dealers.map(row => row.turnover_source_updated_at));
+    const importTime = contract.dealers[0].turnover_source_updated_at;
+    if (!importTime || receipts.size !== 1 || !Number.isFinite(Date.parse(importTime))) throw new Error(stream+' Portal import failed or incomplete: no consistent successful workbook receipt. Check '+stream+' import log.');
+    await updateSyncRun(base44, syncRunId, {import_finished_at:importTime, dealers_received:contract.dealers.length});
+    const age = Date.now()-Date.parse(importTime);
+    if (age >= 48*3600000 || age < -300000) throw new Error(stream+' Portal import timestamp stale or invalid: '+importTime);
+    if (stream === 'richer_sounds' && !rsMasterAccountId) throw new Error('Richer Sounds account 93 is not verified');
+    // Each worker holds at most one dealer lock. Drain all workers before finalising the run.
+    const queue = [...contract.dealers];
+    const worker = async () => {
+      while (queue.length) {
+        const dealerEntitlement = queue.shift();
+        try {
       const dealerId = dealerEntitlement.dealer_account_id;
       const link = linksByDealerId.get(dealerId);
       if (!link?.account_id) {
@@ -527,6 +547,14 @@ export default async function syncUkTurnoverRewards(req) {
       }
     }
 
+        catch (err) {
+          errorCount++;
+          errors.push('Dealer '+dealerEntitlement.dealer_account_id+': '+summarizeError(err));
+        }
+      }
+    };
+    await Promise.all(Array.from({length:5}, () => worker()));
+
     // RS-01 collective turnover reconciliation: award the collective Richer Sounds
     // turnover reward to Custom Install - 93 only. No individual RS store
     // receives a UK_TURNOVER_REWARD entry. The Portal puts the inclusive
@@ -536,7 +564,7 @@ export default async function syncUkTurnoverRewards(req) {
       && collectiveTurnoverByDealer.every(row => row.ts === group.ts)
       && collectiveTurnoverByDealer.length === rsAccountIds.size
       && collectiveTurnoverByDealer.every(({ turnover }) => Number.isFinite(turnover));
-    if (rsCreditAllocationOpen && !Number.isInteger(batch) && rsAccountIds.size && !completeRsTurnover) {
+    if (rsCreditAllocationOpen && stream === 'richer_sounds' && rsAccountIds.size && !completeRsTurnover) {
       errorCount += 1;
       errors.push('RS_COLLECTIVE_TURNOVER_UNVERIFIED: existing entitlement left unchanged');
     }
@@ -725,7 +753,7 @@ export default async function syncUkTurnoverRewards(req) {
       finished_at: finishedAt,
       source_last_updated: contract.calculated_at,
       status: finalStatus,
-      dealers_received: contract.dealers.length,
+      dealers_received: contract.dealers.length + dealersUnmatched,
       dealers_matched: dealersMatched,
       dealers_unmatched: dealersUnmatched,
       dealers_updated: dealersUpdated,
