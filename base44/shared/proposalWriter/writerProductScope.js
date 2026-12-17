@@ -96,7 +96,7 @@ function quantitiesIn(value, names) {
 }
 
 /** The names a version names an option by: its saved report name, and its short form. */
-function optionAliases(option) {
+export function optionAliases(option) {
   const name = typeof option?.version_name === 'string' ? option.version_name.trim() : '';
   if (name.length === 0) return [];
   const short = name.replace(/\s+versions?$/i, '').trim();
@@ -188,7 +188,7 @@ export function packProductAuthority(pack) {
 }
 
 /** The sentence a position falls inside, with its own offset. */
-function sentenceSpans(text) {
+export function sentenceSpans(text) {
   const spans = [];
   let cursor = 0;
   for (let index = 0; index < text.length; index += 1) {
@@ -220,7 +220,7 @@ function mentionWindow(text, end) {
  * that option. The alternative is read within the mention's own clause: a mark
  * that ends the alternative before the mention leaves the mention outside it.
  */
-function isRejectedAlternative({ span, start }) {
+export function isRejectedAlternative({ span, start }) {
   const local = start - span.start;
   if (local <= 0) return false;
   const before = span.text.slice(0, local);

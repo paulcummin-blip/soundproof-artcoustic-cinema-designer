@@ -142,6 +142,11 @@ export function sectionLabel(section, mode = 'comparison') {
  * writer filed it against.
  */
 export function plainIssue(entry, mode = 'comparison') {
+  // A product finding states which product the design specifies, in its own words.
+  if (typeof entry?.explanation === 'string' && entry.explanation) {
+    const where = sectionLabel(entry?.section, mode);
+    return where ? `${where}: ${entry.explanation}` : entry.explanation;
+  }
   const code = entry?.code;
   const centreChannel = code === WRITER_REJECTION.MULTI_CABINET_CHANNEL;
   const sentence = centreChannel

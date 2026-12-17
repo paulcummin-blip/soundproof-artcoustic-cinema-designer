@@ -35,6 +35,7 @@ import { WRITER_REJECTION, isRetiredWriterSection } from '../proposalWriter/writ
 import { MULTI_CABINET_REASONS } from '../proposalWriter/writerMultiCabinetRules.js';
 import { packVocabulary } from '../proposalWriter/writerVocabulary.js';
 import { plainIssue, sectionLabel } from './proposalEditEditorCopy.js';
+import { editorialProductViolations, productToken } from './editorialProductValidation.js';
 
 /** Who wrote the changed wording, and so which rules it is held to. */
 export const EDIT_VALIDATION_MODE = Object.freeze({
@@ -114,6 +115,10 @@ function draftFor(input, sections) {
   };
 }
 
+/** Whether a writer rejection is about a named product, its role or its quantity. */
+const isProductDetail = (entry) => /^(?:product_|unselected)/.test(String(entry?.detail || ''))
+  || entry?.code === WRITER_REJECTION.UNSELECTED_PRODUCT;
+
 const keyOf = (entry) => `${entry.code}|${entry.section ?? ''}|${entry.detail ?? ''}`;
 
 /**
@@ -143,17 +148,31 @@ export function validateEditorialChange({
   const edited = validateWriterOutput({ input: frozen, output: draftFor(frozen, editedSections) });
   const changed = changedSectionIds(editedSections, baseSections);
 
+  // The product, role and quantity the wording states are read against the
+  // specified system whatever the name's punctuation (PROPOSAL-05D.1R.3). Where
+  // that finds the discrepancy the writer validator also reports, it is reported
+  // once, in the plain words that name the correct specified product.
+  const pack = frozen.evidence_pack ?? null;
+  const productFindings = editorialProductViolations({ pack, sections: liveCopySections(editedSections), only: changed });
+  const covered = new Set(productFindings.map((entry) => `${entry.section}|${productToken(entry.token)}`));
+  const writerViolations = list(edited.violations).filter((entry) => !(
+    isProductDetail(entry) && covered.has(`${entry.section}|${productToken(String(entry.detail).split(':').pop())}`)
+  ));
+
   // What the copy being changed already carried is allowed, one for one.
   const allowance = new Map();
   if (list(baseSections).length > 0) {
     const base = validateWriterOutput({ input: frozen, output: draftFor(frozen, baseSections) });
-    for (const entry of list(base.violations).filter(relevant)) {
+    for (const entry of [
+      ...list(base.violations),
+      ...editorialProductViolations({ pack, sections: liveCopySections(baseSections) }),
+    ].filter(relevant)) {
       allowance.set(keyOf(entry), (allowance.get(keyOf(entry)) || 0) + 1);
     }
   }
 
   const violations = [];
-  for (const entry of list(edited.violations)) {
+  for (const entry of [...writerViolations, ...productFindings]) {
     if (!relevant(entry)) continue;
     if (isRetiredWriterSection(entry.section)) continue;
     if (entry.section && !changed.has(entry.section)) continue;
@@ -191,6 +210,19 @@ export function documentCopyViolations({ violations = [], copy = [], generatedSe
   });
 }
 
+/**
+ * The product discrepancies the document's DEALER-CHANGED sections state, read at
+ * issue and export against the frozen specification. Sections still exactly as
+ * generated were validated when they were written and are not re-read here.
+ */
+export function documentProductViolations({ pack = null, copy = [], generatedSections = [] } = {}) {
+  return editorialProductViolations({
+    pack,
+    sections: liveCopySections(copy),
+    only: changedSectionIds(copy, generatedSections),
+  });
+}
+
 /** The copy as the document validator reads it: live sections only. */
 export function liveCopySections(copy) {
   return list(copy).filter((entry) => !isRetiredWriterSection(entry?.section));
@@ -205,6 +237,8 @@ const afterColon = (detail) => String(detail || '').split(':').slice(1).join(':'
 
 /** One conflict, said as concisely as it can be, naming what conflicts. */
 function messageFor(entry, vocabulary) {
+  // A product finding already carries its own words, naming the specified product.
+  if (typeof entry.explanation === 'string' && entry.explanation) return entry.explanation;
   const detail = String(entry.detail || '');
   const token = detail.split(':').pop();
   switch (entry.code) {

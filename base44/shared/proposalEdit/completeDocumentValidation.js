@@ -6,7 +6,8 @@ import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js
 import { multiCabinetChannelViolations } from '../proposalWriter/writerMultiCabinetRules.js';
 import { validationRegisterPhrase } from '../proposalWriter/writerValidationRegister.js';
 import { buildEditedDraft, generatedCopy } from './proposalEditCopy.js';
-import { changedSectionIds, documentCopyViolations, liveCopySections } from './editorialEditValidation.js';
+import { changedSectionIds, documentCopyViolations, documentProductViolations, liveCopySections } from './editorialEditValidation.js';
+import { editorialProductViolations } from './editorialProductValidation.js';
 import { isRetiredWriterSection } from '../proposalWriter/writerContractSchema.js';
 import { composeWriterSectionBodies } from '../proposalWriter/writerSectionMapping.js';
 import { proposalEvidenceFingerprint } from '../proposalEvidence/proposalEvidenceBuilder.js';
@@ -62,6 +63,13 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
       const validation = validateWriterOutput({ input, output: buildEditedDraft({ generation, editedSections: liveCopySections(copy) }) });
       errors.push(...documentCopyViolations({
         violations: validation.violations || [],
+        copy,
+        generatedSections: generatedCopy(generation) || [],
+      }));
+      // The product, role and quantity a dealer's own wording states are read against
+      // the frozen specification at issue as well as when the wording was saved.
+      errors.push(...documentProductViolations({
+        pack: input.evidence_pack,
         copy,
         generatedSections: generatedCopy(generation) || [],
       }));
@@ -176,6 +184,12 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
       dealerAuthored: Boolean(section.last_user_edited_at) || dealerAuthoredTypes.has(section.section_type),
     }));
   errors.push(...multiCabinetChannelViolations({ input, sections: publishedRows }));
+  // The wording the client will read: the dealer's own sections are held to the
+  // specified system, exactly as when they were saved.
+  errors.push(...editorialProductViolations({
+    pack: input?.evidence_pack,
+    sections: publishedRows.filter(row => row.dealerAuthored),
+  }));
   if (input?.editorial_rules?.validation_register) {
     for (const row of [...publishedRows, ...publishedAssetText.map(text => ({ section: null, text: plain(text) }))]) {
       if (row.dealerAuthored) continue; // the dealer's own wording is not held to ADI's register
