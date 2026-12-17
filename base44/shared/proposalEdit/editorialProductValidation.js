@@ -31,6 +31,7 @@
 import { findProductMatches } from '../proposalProductCatalogue.js';
 import { WRITER_REJECTION, isRetiredWriterSection } from '../proposalWriter/writerContractSchema.js';
 import { isRejectedAlternative, optionAliases, sentenceSpans } from '../proposalWriter/writerProductScope.js';
+import { editorialQuantityViolations } from './editorialQuantityValidation.js';
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -332,6 +333,16 @@ export const productToken = (value) => String(value || '').toUpperCase().replace
  * @returns {Array<Object>} writer-shaped violations, each with a plain `explanation`
  */
 export function editorialProductViolations({ pack = null, sections = [], only = null } = {}) {
+  const products = productViolations({ pack, sections, only });
+  // PROPOSAL-05D.5: a quantity is also judged where no model is named. A sentence
+  // already refused for its product is not reported a second time for its quantity.
+  const refused = new Set(products.map((finding) => `${finding.section}|${finding.sentence}`));
+  const quantities = editorialQuantityViolations({ pack, sections, only })
+    .filter((finding) => !refused.has(`${finding.section}|${finding.sentence}`));
+  return [...products, ...quantities];
+}
+
+function productViolations({ pack = null, sections = [], only = null } = {}) {
   const specs = packSpecifiedSystem(pack);
   // Nothing to hold the wording to: no option states a recognisable product.
   if (specs.length === 0 || specs.every((spec) => spec.byProduct.size === 0)) return [];

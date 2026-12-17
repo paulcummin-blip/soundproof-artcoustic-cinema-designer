@@ -186,7 +186,7 @@ const JOIN = '(?:,\\s*(?:and\\s+)?|and|&|\\+)';
 const SUB_ADJ = '(?:front|rear|rears|back|dedicated|matching|identical|additional|further|extra|new|artcoustic|large|compact|[a-z]+\\d[\\w-]*)';
 const SEAT_NOUN = '(?:seats?|seating\\s+(?:positions?|places?|spaces?))';
 const SEAT_ADJ = '(?:cinema|recliner|reclining|lounge|sofa|individual|dedicated|comfortable|luxury|luxurious|plush|leather|identical|matching|premium|theatre|theater|armchair|fixed|separate|bespoke|total)';
-const GROUP_ADJ = '(?:matching|identical|dedicated|artcoustic|additional|further|extra|new|discrete|individual|[a-z]+\\d[\\w-]*)';
+const GROUP_ADJ = '(?:matching|matched|identical|dedicated|artcoustic|additional|further|extra|new|discrete|individual|bespoke|hidden|in-wall|[a-z]+\\d[\\w-]*)';
 const ROW_WORD = '(front|first|second|third|fourth|fifth|back|rear|last)';
 const ROW_NUMBER = '(\\d{1,2}|one|two|three|four|five)';
 const CAPS = '(?=\\s*(?:seats?|recliners?|chairs?|sofas?|places|positions)\\b|\\s*(?:[,.;:]|$)|\\s+(?:and|with|while|which)\\b)';
@@ -207,6 +207,24 @@ const CLAIM_PATTERNS = Object.freeze({
   numberedRowHas: rx(`\\brow\\s+${ROW_NUMBER}\\s+(?:has|holds|contains|seats|accommodates|comprises|offers)\\s+(?:(?:a\\s+total\\s+of|just|only)\\s+)?(${QTY})\\b${CAPS}`),
   group: rx(`${LB}\\b(${QTY})\\s+((?:${GROUP_ADJ}\\s+){0,3})(?:(?:(side|rear|back)\\s+)?(surround\\s+(?:loudspeakers?|speakers?|channels?)|surrounds)|((?:front|screen)\\s+(?:stage\\s+)?(?:loudspeakers?|speakers?|channels?|cabinets?)|lcr\\s+(?:loudspeakers?|speakers?|channels?))|((?:overhead|height|ceiling)\\s+(?:loudspeakers?|speakers?|channels?)|overheads)|((?:front\\s+)?wides|wide\\s+(?:loudspeakers?|speakers?|channels?)))\\b`),
 });
+
+/** A count of loudspeakers that names no group itself ("five loudspeakers"). */
+const GENERIC_GROUP = rx(`${LB}\\b(${QTY})\\s+((?:${GROUP_ADJ}\\s+){0,3})(?:loudspeakers?|speakers?)\\b`);
+
+/** The channel group a clause is about, where it names exactly one. */
+const GROUP_CONTEXT = Object.freeze([
+  ['screen', /\b(?:front\s+stage|front\s+wall|front\s+loudspeakers?|screen|lcr|soundstage|left[\s,/&-]*(?:and\s+)?(?:centre|center))\b/i],
+  ['surround', /\bsurrounds?\b/i],
+  ['overhead', /\b(?:overheads?|ceiling|height\s+(?:channels?|loudspeakers?|speakers?)|atmos)\b/i],
+  ['wide', /\bwides?\b/i],
+]);
+function contextGroup(text, start) {
+  let from = 0;
+  for (const match of text.slice(0, start).matchAll(/[,;:.]/g)) from = match.index + 1;
+  const clause = text.slice(from, start);
+  const families = GROUP_CONTEXT.filter(([, pattern]) => pattern.test(clause)).map(([group]) => group);
+  return families.length === 1 ? families[0] : null;
+}
 
 const TRAILING = Object.freeze({
   bothSides: new RegExp(`^[^.;]{0,30}?\\b${AT}\\s+(?:front|rear|back)\\b[^.;,]{0,12}?\\b(?:and|&|/)\\s+(?:the\\s+)?(?:rear|front|back)\\b`, 'i'),
@@ -316,11 +334,17 @@ function claimsIn(text) {
     const group = match[4] ? 'surround' : match[5] ? 'screen' : match[6] ? 'overhead' : 'wide';
     take(match, { kind: 'group', group, quantity: quantityOf(match[1]) });
   }
+  for (const match of [...text.matchAll(new RegExp(GENERIC_GROUP.source, 'gi'))].filter((m) => free(m.index))) {
+    const group = contextGroup(text, match.index);
+    if (group) take(match, { kind: 'group', group, quantity: quantityOf(match[1]) });
+  }
 
   return claims.filter((claim) => {
     if (claim.pair) return claim.pair.every((part) => part.scope && part.quantity !== null);
     if (claim.kind === 'rowsOf') return claim.rows !== null && claim.each !== null;
     if (claim.quantity === null) return false;
+    // The tail of a model written with a space ("Evolve 4 2 loudspeakers") is not a count.
+    if (/\d[\s-]*$/.test(text.slice(Math.max(0, claim.start - 4), claim.start))) return false;
     // "from one seat to the next" and "between two seats" describe seats in general,
     // not how many the design has.
     if (['seats', 'rowSeats'].includes(claim.kind)) {
