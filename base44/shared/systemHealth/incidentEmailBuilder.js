@@ -3,13 +3,17 @@
  * ---------------------------------
  * Email subject and HTML body builder for System Health alert notifications.
  *
- * Extracted from incidentRecorder.js to keep the recorder focused on the
- * recording flow. The email branding (Sound Proof / Artcoustic) and design
- * are preserved exactly as before; only the subject line format and a few
- * body fields (environment, occurrence count, notification type) are new.
+ * HEALTH-21A: the body separates three things that were previously blended:
+ *   1. Incident history     - cumulative for the whole incident group.
+ *   2. Current occurrence   - only the event that triggered this email.
+ *   3. Diagnostic status    - failure recorded, root cause, recovery action
+ *                             offered, recovery demonstrated (kept apart).
+ * The group's total occurrences are never shown as the current project's.
  *
  * Pure: no React, no SDK, no runtime-specific APIs (except Date).
  */
+
+import { describeDiagnosticStatus, notificationHeading, notificationIntro } from './incidentPresentation.js';
 
 const AMP = '\x26amp;';
 const LT = '\x26lt;';
@@ -17,6 +21,34 @@ const GT = '\x26gt;';
 const QUOT = '\x26quot;';
 const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': AMP, '<': LT, '>': GT, '"': QUOT, "'": '&#39;' }[c]));
+
+const LABEL_STYLE = 'padding:4px 12px 4px 0;color:#625143;width:150px;font-weight:600;vertical-align:top;';
+const VALUE_STYLE = 'padding:4px 0;color:#1B1A1A;';
+
+function fmtUtc(iso) {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+}
+
+function row(key, label, value, style = VALUE_STYLE) {
+  const text = value == null || value === '' ? 'Not recorded' : String(value);
+  return `<tr data-field="${key}"><td style="${LABEL_STYLE}">${escapeHtml(label)}:</td><td style="${style}">${escapeHtml(text)}</td></tr>`;
+}
+
+function section(title, note, rows) {
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 18px;">
+                      <tr>
+                        <td style="background-color:#F3F0EB;border-radius:8px;padding:16px 20px;border:1px solid #DCDBD6;">
+                          <div style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:13px;font-weight:700;color:#213428;margin:0 0 2px;">${escapeHtml(title)}</div>
+                          <div style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:12px;color:#625143;margin:0 0 8px;">${escapeHtml(note)}</div>
+                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:14px;color:#1B1A1A;">
+                            ${rows.join('\n                            ')}
+                          </table>
+                        </td>
+                      </tr>
+                    </table>`;
+}
 
 /**
  * Build a human-readable description for the email subject line.
@@ -64,16 +96,81 @@ export function buildEmailSubject({ environment, severity, accountName, failure_
   parts.push(description);
   const base = parts.join(' | ');
 
-  if (action === 'send_reminder') return `${base} (reminder)`;
+  if (action === 'send_reminder') return `${base} (recurring incident, new occurrence)`;
   if (action === 'send_escalation') return `${base} (escalated to critical)`;
   if (action === 'send_new_account') return `${base} (new account affected)`;
   if (action === 'send_recurrence') return `${base} (recurrence)`;
   return base;
 }
 
+function historyRows({ reference, firstDetectedAt, current, history, occurrenceCount }) {
+  const projects = history
+    ? `${history.affectedProjects}${history.complete ? '' : ' or more'}`
+    : 'Not available';
+  const unattributed = history && history.unattributed != null ? String(history.unattributed) : 'Not available';
+  return [
+    row('incident_reference', 'Incident reference', reference),
+    row('first_detected', 'First detected', fmtUtc(firstDetectedAt)),
+    row('latest_occurrence', 'Latest occurrence', fmtUtc(current?.occurredAt)),
+    row('total_occurrences', 'Total occurrences', history ? history.total : occurrenceCount),
+    row('affected_projects', 'Affected projects', projects),
+    row('unattributed_occurrences', 'No project attribution', unattributed),
+  ];
+}
+
+function currentRows({ environment, operation, component, identity, current, history, isTest }) {
+  const accountName = identity?.accountName || (isTest ? 'Administrator test' : null);
+  const account = current?.accountId
+    ? `${accountName || 'Name not resolved'} (${current.accountId})`
+    : accountName;
+  const projectName = identity?.projectName || (isTest ? 'No project selected for this test' : null);
+  const project = current?.projectId
+    ? `${projectName || 'Name not resolved'}${identity?.clientName ? ` (${identity.clientName})` : ''} [${current.projectId}]`
+    : (projectName || 'No project attributed to this occurrence');
+  const version = current?.versionId
+    ? `${identity?.versionName || 'Name not resolved'} [${current.versionId}]`
+    : 'No design version attributed to this occurrence';
+  let projectOccurrences;
+  if (!current?.projectId) projectOccurrences = 'Not applicable (no project attributed)';
+  else if (history) projectOccurrences = `${history.currentProjectOccurrences ?? 0} of ${history.total} in this incident`;
+  else projectOccurrences = 'Not available';
+  const envLabel = environment === 'preview' ? 'PREVIEW' : 'PRODUCTION';
+  return [
+    row('occurred_at', 'Occurred', fmtUtc(current?.occurredAt)),
+    row('environment', 'Environment', envLabel),
+    row('account', 'Account', account),
+    row('acting_user', 'Acting user', 'Not recorded (occurrence records hold no user)'),
+    row('dealer', 'Dealer', identity?.dealerName),
+    row('project', 'Project', project),
+    row('project_reference', 'Reference', identity?.projectReference || 'Not applicable'),
+    row('version', 'Version', version),
+    row('project_occurrences', 'This project', projectOccurrences),
+    row('component', 'Component', component),
+    row('operation', 'Operation', operation),
+    row('error_code', 'Error code', current?.errorCode),
+    row('frontend_build', 'Frontend build', current?.frontendBuildId),
+    row('backend_release', 'Backend release', current?.backendReleaseId),
+  ];
+}
+
+function diagnosticRows(diagnostics, user_blocked) {
+  const blocked = user_blocked === true ? 'Yes, the user cannot proceed without a fix' : user_blocked === false ? 'No, the user can retry' : 'Unknown';
+  return [
+    row('failure_recorded', 'Failure', `${diagnostics.failure.label}. ${diagnostics.failure.text}`),
+    row('root_cause', 'Root cause', `${diagnostics.rootCause.label}. ${diagnostics.rootCause.text}`),
+    row('recovery_action', 'Recovery action', `${diagnostics.recoveryAction.label}. ${diagnostics.recoveryAction.text}`),
+    row('recovery_demonstrated', 'Recovery', `${diagnostics.recoveryDemonstrated.label}. ${diagnostics.recoveryDemonstrated.text}`),
+    row('user_blocked', 'User blocked', blocked),
+  ];
+}
+
 /**
  * Build the HTML body for the alert email. Uses the Sound Proof brand colors.
  * Never includes proposal text, client names or credentials.
+ *
+ * New optional inputs (HEALTH-21A): firstDetectedAt, history (from
+ * summariseOccurrenceHistory), current (this occurrence), diagnostics (from
+ * describeDiagnosticStatus). Without them the email states what is unavailable.
  */
 export function buildAlertEmailHtml({
   reference,
@@ -88,32 +185,44 @@ export function buildAlertEmailHtml({
   environment,
   occurrenceCount,
   action,
+  firstDetectedAt = null,
+  history = null,
+  current = null,
+  diagnostics = null,
 }) {
-  reference = escapeHtml(reference);
-  component = escapeHtml(component);
-  operation = escapeHtml(operation);
-  diagnosticSummary = escapeHtml(diagnosticSummary);
-  identity = Object.fromEntries(Object.entries(identity || {}).map(([k, v]) => [k, v == null ? null : escapeHtml(v)]));
+  const refText = escapeHtml(reference);
+  const summaryText = escapeHtml(diagnosticSummary);
   const isTest = operation === 'controlled_alert_test';
   const severityLabel = severity.charAt(0).toUpperCase() + severity.slice(1);
   const severityColor = severity === 'critical' ? '#B23A3A' : severity === 'high' ? '#625143' : '#3E4349';
   const envLabel = environment === 'preview' ? 'PREVIEW' : 'PRODUCTION';
   const incidentUrl = `https://soundproofcinemadesigner.com/admin/system-health?incident=${encodeURIComponent(reference)}`;
-  const dealerName = identity?.dealerName || (isTest ? 'Administrator test' : 'Not resolved — see account ID');
-  const projectName = identity?.projectName || (isTest ? 'No project selected for this test' : 'No project context available');
-  const clientName = identity?.clientName || null;
-  const projectDisplay = clientName ? `${projectName} (${clientName})` : projectName;
-  const blockedLabel = user_blocked === true ? 'Yes — user cannot proceed without a fix' : user_blocked === false ? 'No — user can retry' : 'Unknown';
-  const workaroundLabel = workaround_available === true ? 'Yes — retry is available' : workaround_available === false ? 'No workaround available' : 'Unknown';
-  const causeLabel = cause_classification === 'confirmed' ? 'Confirmed' : cause_classification === 'suspected' ? 'Suspected' : 'Unknown';
-  const occLabel = occurrenceCount != null ? String(occurrenceCount) : '1';
-  const actionLabel = action === 'send_initial' ? 'Initial alert' : action === 'send_reminder' ? '24-hour reminder' : action === 'send_escalation' ? 'Severity escalation' : action === 'send_new_account' ? 'New account affected' : action === 'send_recurrence' ? 'Recurrence after resolution' : 'Alert';
+  const heading = isTest ? 'Controlled test alert' : notificationHeading(action);
+  const diag = diagnostics || describeDiagnosticStatus({
+    error_code: current?.errorCode || null, http_status: current?.httpStatus || null,
+    stage_failed: current?.stageFailed || null, cause_classification, workaround_available,
+  });
+  const historyBlock = section(
+    'Incident history',
+    'Cumulative for the whole incident, across all projects. These counts do not belong to the current project.',
+    historyRows({ reference, firstDetectedAt, current, history, occurrenceCount }),
+  );
+  const currentBlock = section(
+    'Current occurrence',
+    'Only the event that triggered this email.',
+    currentRows({ environment, operation, component, identity, current, history, isTest }),
+  );
+  const diagnosticBlock = section(
+    'Diagnostic status',
+    'Failure, root cause, recovery action and demonstrated recovery are stated separately.',
+    diagnosticRows(diag, user_blocked),
+  );
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sound Proof Incident ${reference}</title>
+  <title>Sound Proof Incident ${refText}</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 0; }
@@ -157,41 +266,23 @@ export function buildAlertEmailHtml({
               <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border:1px solid #DCDBD6;border-radius:8px;background-color:#FFFFFF;">
                 <tr>
                   <td class="content-card" style="padding:40px;">
-                    <h1 style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:22px;font-weight:700;color:#213428;margin:0 0 6px;line-height:1.25;text-align:center;">
-                      ${isTest ? 'System Health — Test Alert' : 'System Health Incident'}
+                    <h1 data-field="heading" style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:22px;font-weight:700;color:#213428;margin:0 0 6px;line-height:1.25;text-align:center;">
+                      ${escapeHtml(heading)}
                     </h1>
                     <p style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:14px;font-weight:600;color:#625143;margin:0 0 24px;text-align:center;letter-spacing:0.02em;">
-                      ${reference} — ${envLabel} — ${actionLabel}
+                      ${refText} · ${envLabel} · <span style="color:${severityColor};">${severityLabel}</span>
                     </p>
                     <p style="color:#1B1A1A;font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:15px;margin:0 0 20px;line-height:1.5;font-weight:400;">
-                      ${isTest ? 'This is a controlled alert delivery test. No dealer failure occurred.' : 'A user-experience failure has been recorded in Sound Proof for administrator review.'}
+                      ${isTest ? 'This is a controlled alert delivery test. No dealer failure occurred.' : escapeHtml(notificationIntro(action))}
                     </p>
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-                      <tr>
-                        <td style="background-color:#F3F0EB;border-radius:8px;padding:18px 22px;border:1px solid #DCDBD6;">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:14px;color:#1B1A1A;">
-                            <tr><td style="padding:4px 0;color:#625143;width:110px;font-weight:600;">Environment:</td><td style="padding:4px 0;color:#1B1A1A;font-weight:700;">${envLabel}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Component:</td><td style="padding:4px 0;color:#1B1A1A;">${component}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Operation:</td><td style="padding:4px 0;color:#1B1A1A;">${operation}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Severity:</td><td style="padding:4px 0;color:${severityColor};font-weight:700;">${severityLabel}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Occurrences:</td><td style="padding:4px 0;color:#1B1A1A;">${occLabel}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Account:</td><td style="padding:4px 0;">${identity?.accountName || (isTest ? 'Administrator test' : 'Not resolved — see account ID')}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Dealer:</td><td style="padding:4px 0;color:#1B1A1A;">${dealerName}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Project:</td><td style="padding:4px 0;color:#1B1A1A;">${projectDisplay}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Reference:</td><td style="padding:4px 0;">${identity?.projectReference || 'Not applicable'}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Version:</td><td style="padding:4px 0;">${identity?.versionName || 'No design version selected'}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Cause:</td><td style="padding:4px 0;color:#1B1A1A;">${causeLabel}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">User blocked:</td><td style="padding:4px 0;color:#1B1A1A;">${blockedLabel}</td></tr>
-                            <tr><td style="padding:4px 0;color:#625143;font-weight:600;">Workaround:</td><td style="padding:4px 0;color:#1B1A1A;">${workaroundLabel}</td></tr>
-                          </table>
-                        </td>
-                      </tr>
-                    </table>
+                    ${historyBlock}
+                    ${currentBlock}
+                    ${diagnosticBlock}
                     <p style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:13px;font-weight:700;color:#213428;margin:0 0 8px;">
-                      Diagnostic summary
+                      Diagnostic message (this occurrence)
                     </p>
-                    <p style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:13px;color:#1B1A1A;background:#F3F0EB;padding:14px 16px;border-radius:8px;border:1px solid #DCDBD6;margin:0 0 24px;line-height:1.5;">
-                      ${diagnosticSummary}
+                    <p data-field="diagnostic_message" style="font-family:'Didact Gothic','Century Gothic',Arial,sans-serif;font-size:13px;color:#1B1A1A;background:#F3F0EB;padding:14px 16px;border-radius:8px;border:1px solid #DCDBD6;margin:0 0 24px;line-height:1.5;">
+                      ${summaryText}
                     </p>
                     <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:8px 0 28px;">
                       <tr>
