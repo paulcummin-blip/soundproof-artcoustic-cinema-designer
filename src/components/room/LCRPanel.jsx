@@ -10,7 +10,11 @@ import { getSpeakerModelMeta, normaliseModelKey } from '@/components/models/spea
 import { useProductRoleOptions } from '@/components/products/useProductMaster';
 import { PRODUCT_ROLES } from '@/components/products/productMaster';
 import { resolveModelOption } from '@/components/products/modelOptionResolver';
-import RP22LabelledLevelPill from '@/components/ui/RP22LabelledLevelPill';
+import LoudspeakerGroupLayout from '@/components/room/loudspeakerGroups/LoudspeakerGroupLayout';
+import SplCardGrid from '@/components/room/loudspeakerGroups/SplCardGrid';
+import AmplifierPowerField from '@/components/room/loudspeakerGroups/AmplifierPowerField';
+import Rp22ResultControl from '@/components/room/loudspeakerGroups/Rp22ResultControl';
+import AcousticCentreDisclosure from '@/components/room/loudspeakerGroups/AcousticCentreDisclosure';
 import { getCanonicalRole } from '@/components/utils/surroundRoleMap';
 import { yawDegToMLP } from '@/components/room/utils/speakerHelpers';
 import {
@@ -55,6 +59,13 @@ import {
   normaliseFrontStageMode,
 } from '@/components/utils/frontStageModeAuthority';
 import { resolveCanonicalRsp } from '@/components/room/placement/initialSpeakerPlacement';
+
+// Existing guidance statuses, summarised when the height section is collapsed.
+const HEIGHT_STATUS = {
+  ideal: { label: 'Ideal', color: '#2d7a4f' },
+  below: { label: 'Below range', color: '#b45309' },
+  above: { label: 'Above range', color: '#b45309' },
+};
 
 const P12_THRESHOLDS_REC = { L1: 102, L2: 105, L3: 108, L4: 111 };
 const P12_THRESHOLDS_MIN = { L1: 99, L2: 102, L3: 105, L4: 108 };
@@ -720,45 +731,134 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     applyFrontStage(lcrModel, nextMode, modelLabel);
   }, [soundbarOptions, applyFrontStage, lcrModel, frontStageMode]);
   
-  return (
-    <div className="p-2">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* ── Left column: configuration and height ── */}
-        <div className="space-y-3">
-          {/* LCR Model + Front Stage — side by side on desktop, stack on narrow screens */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="lcr-model" className="text-[#3E4349] font-medium">LCR Model</Label>
-              <Select value={lcrModel || undefined} onValueChange={(val) => { if (val === '__none__') onClearLcrModel(); else onChooseModel(val); }} disabled={disabled}>
-                <SelectTrigger id="lcr-model" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
-                  <span className="text-2xl font-semibold" style={{ color: '#213428' }}>
-                    {frontStageMode === 'integrated_lcr' ? '-' : (lcrModel ? (getSpeakerModelMeta(lcrModel)?.label || lcrModel) : 'Select LCR model')}
-                  </span>
-                </SelectTrigger>
-                <SelectContent className="bg-white border-[#DCDBD6]">
-                  {lcrModel && <SelectItem value="__none__" className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#9B9890' }}>— Clear selection —</SelectItem>}
-                  {standardLcrOptions.map(model => (
-                    <SelectItem key={model.key} value={model.label} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{model.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+  // Collapsed summary of the acoustic centre height: the same values and the
+  // same assessment the expanded guidance shows. Presentation only.
+  const heightIsManual = frontStageMode === 'center_only'
+    ? (lcrHeightManual || lcrLRHeightManual)
+    : lcrHeightManual;
+  const heightStatus = activeHeightGuidance?.isValid ? HEIGHT_STATUS[activeHeightGuidance.status] : null;
+  const heightNeedsAttention = heightIsManual
+    || (!!heightStatus && activeHeightGuidance.status !== 'ideal');
 
-            <div className="space-y-1">
-              <Label htmlFor="front-stage-mode" className="text-[#3E4349] font-medium">Front Stage</Label>
-              <Select value={frontStageMode} onValueChange={onChooseFrontStageMode} disabled={disabled}>
-                <SelectTrigger id="front-stage-mode" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
-                  <span className="text-base font-semibold" style={{ color: '#213428' }}>
-                    {FRONT_STAGE_MODE_LABELS[frontStageMode] || FRONT_STAGE_MODE_LABELS[FRONT_STAGE_STANDARD]}
-                  </span>
-                </SelectTrigger>
-                <SelectContent className="bg-white border-[#DCDBD6]">
-                  {FRONT_STAGE_MODE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+  const modelSelection = (
+    <>
+      <div className="space-y-1">
+        <Label htmlFor="lcr-model" className="text-[#3E4349] font-medium">LCR Model</Label>
+        <Select value={lcrModel || undefined} onValueChange={(val) => { if (val === '__none__') onClearLcrModel(); else onChooseModel(val); }} disabled={disabled}>
+          <SelectTrigger id="lcr-model" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
+            <span className="text-2xl font-semibold" style={{ color: '#213428' }}>
+              {frontStageMode === 'integrated_lcr' ? '-' : (lcrModel ? (getSpeakerModelMeta(lcrModel)?.label || lcrModel) : 'Select LCR model')}
+            </span>
+          </SelectTrigger>
+          <SelectContent className="bg-white border-[#DCDBD6]">
+            {lcrModel && <SelectItem value="__none__" className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#9B9890' }}>— Clear selection —</SelectItem>}
+            {standardLcrOptions.map(model => (
+              <SelectItem key={model.key} value={model.label} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{model.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {frontStageMode !== 'standard' && frontStageMode !== FRONT_STAGE_DUAL_CENTRE && (
+        <div className="space-y-1">
+          <Label htmlFor="front-stage-soundbar" className="text-[#3E4349] font-medium">Soundbar Model</Label>
+          <Select value={soundbarModel || undefined} onValueChange={onChooseSoundbarModel} disabled={disabled}>
+            <SelectTrigger id="front-stage-soundbar" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
+              <span className="text-base font-semibold" style={{ color: '#213428' }}>
+                {soundbarModel ? (getSpeakerModelMeta(soundbarModel)?.label || soundbarModel) : 'Select soundbar model'}
+              </span>
+            </SelectTrigger>
+            <SelectContent className="bg-white border-[#DCDBD6]">
+              {soundbarOptions
+                .filter((model) => frontStageMode === 'center_only'
+                  ? CENTER_ONLY_SOUNDBAR_LABELS.includes(model.label)
+                  : INTEGRATED_LCR_SOUNDBAR_LABELS.includes(model.label)
+                )
+                .map(model => (
+                  <SelectItem key={model.key} value={model.label} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{model.label}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {frontStageMode === FRONT_STAGE_DUAL_CENTRE && (
+        <div className="space-y-1">
+          <Label htmlFor="dual-centre-model" className="text-[#3E4349] font-medium">Centre Model (two cabinets)</Label>
+          <Select value={centreModel || undefined} onValueChange={onChooseCentreModel} disabled={disabled}>
+            <SelectTrigger id="dual-centre-model" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
+              <span className="text-base font-semibold" style={{ color: '#213428' }}>
+                {centreModel || 'Select centre model'}
+              </span>
+            </SelectTrigger>
+            <SelectContent className="bg-white border-[#DCDBD6]">
+              {centreOptions.map(model => (
+                <SelectItem key={model.key} value={model.label} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{model.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {needsSeriesParallelWarning(centreModel) && (
+            <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Wire series/parallel</p>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <LoudspeakerGroupLayout
+      left={(
+        <>
+          {modelSelection}
+
+          <SplCardGrid>
+            {lcrRoles.map((role) => (
+              <LcrSplCard
+                key={role}
+                role={role}
+                label={role === 'FL' ? 'Left' : role === 'FC' ? 'Center' : 'Right'}
+                allSeatSplMetrics={allSeatSplMetrics}
+                integratedLcrMode={derivedFrontStageMode === 'integrated_lcr'}
+                dualCentre={role === 'FC' && derivedFrontStageMode === FRONT_STAGE_DUAL_CENTRE}
+              />
+            ))}
+          </SplCardGrid>
+
+          <AmplifierPowerField
+            label="Amplifier Power"
+            value={lcrPowerInputValue}
+            onChange={handleLcrPowerChange}
+            onBlur={handleLcrPowerBlur}
+            disabled={disabled}
+          />
+
+          <Rp22ResultControl
+            parameterLabel="Parameter 12. Screen speakers SPL capability at RSP"
+            mode={p12ActiveMode}
+            onModeChange={(mode) => appState?.setP12Mode?.(mode)}
+            pillLabel="RP22 P12"
+            level={p12Computed?.level}
+            showPill={!!p12Computed}
+            disabled={disabled}
+          />
+        </>
+      )}
+      right={(
+        <>
+          <div className="space-y-1">
+            <Label htmlFor="front-stage-mode" className="text-[#3E4349] font-medium">Front Stage</Label>
+            <Select value={frontStageMode} onValueChange={onChooseFrontStageMode} disabled={disabled}>
+              <SelectTrigger id="front-stage-mode" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
+                <span className="text-base font-semibold" style={{ color: '#213428' }}>
+                  {FRONT_STAGE_MODE_LABELS[frontStageMode] || FRONT_STAGE_MODE_LABELS[FRONT_STAGE_STANDARD]}
+                </span>
+              </SelectTrigger>
+              <SelectContent className="bg-white border-[#DCDBD6]">
+                {FRONT_STAGE_MODE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Speaker high-pass — the same project crossover shown in the Subwoofers panel and Bass Response */}
@@ -774,66 +874,22 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
             />
           </div>
 
-          {frontStageMode !== 'standard' && frontStageMode !== FRONT_STAGE_DUAL_CENTRE && (
-            <div className="space-y-1">
-              <Label htmlFor="front-stage-soundbar" className="text-[#3E4349] font-medium">Soundbar Model</Label>
-              <Select value={soundbarModel || undefined} onValueChange={onChooseSoundbarModel} disabled={disabled}>
-                <SelectTrigger id="front-stage-soundbar" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
-                  <span className="text-base font-semibold" style={{ color: '#213428' }}>
-                    {soundbarModel ? (getSpeakerModelMeta(soundbarModel)?.label || soundbarModel) : 'Select soundbar model'}
-                  </span>
-                </SelectTrigger>
-                <SelectContent className="bg-white border-[#DCDBD6]">
-                  {soundbarOptions
-                    .filter((model) => frontStageMode === 'center_only'
-                      ? CENTER_ONLY_SOUNDBAR_LABELS.includes(model.label)
-                      : INTEGRATED_LCR_SOUNDBAR_LABELS.includes(model.label)
-                    )
-                    .map(model => (
-                      <SelectItem key={model.key} value={model.label} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{model.label}</SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
           {frontStageMode === FRONT_STAGE_DUAL_CENTRE && (
             <div className="space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="dual-centre-model" className="text-[#3E4349] font-medium">Centre Model (two cabinets)</Label>
-                  <Select value={centreModel || undefined} onValueChange={onChooseCentreModel} disabled={disabled}>
-                    <SelectTrigger id="dual-centre-model" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
-                      <span className="text-base font-semibold" style={{ color: '#213428' }}>
-                        {centreModel || 'Select centre model'}
-                      </span>
-                    </SelectTrigger>
-                    <SelectContent className="bg-white border-[#DCDBD6]">
-                      {centreOptions.map(model => (
-                        <SelectItem key={model.key} value={model.label} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{model.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {needsSeriesParallelWarning(centreModel) && (
-                    <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Wire series/parallel</p>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="dual-centre-orientation" className="text-[#3E4349] font-medium">Centre Cabinet Orientation</Label>
-                  <Select value={centreOrientation} onValueChange={onChooseCentreOrientation} disabled={disabled}>
-                    <SelectTrigger id="dual-centre-orientation" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
-                      <span className="text-base font-semibold" style={{ color: '#213428' }}>
-                        {CABINET_ORIENTATION_OPTIONS.find(opt => opt.value === centreOrientation)?.label || 'Horizontal'}
-                      </span>
-                    </SelectTrigger>
-                    <SelectContent className="bg-white border-[#DCDBD6]">
-                      {CABINET_ORIENTATION_OPTIONS.map(option => (
-                        <SelectItem key={option.value} value={option.value} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{option.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-1">
+                <Label htmlFor="dual-centre-orientation" className="text-[#3E4349] font-medium">Centre Cabinet Orientation</Label>
+                <Select value={centreOrientation} onValueChange={onChooseCentreOrientation} disabled={disabled}>
+                  <SelectTrigger id="dual-centre-orientation" className="w-full h-10 px-3 py-2 bg-white border border-[#DCDBD6] rounded-md hover:border-[#213428] focus:border-[#213428] focus:ring-1 focus:ring-[#213428] focus:outline-none">
+                    <span className="text-base font-semibold" style={{ color: '#213428' }}>
+                      {CABINET_ORIENTATION_OPTIONS.find(opt => opt.value === centreOrientation)?.label || 'Horizontal'}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent className="bg-white border-[#DCDBD6]">
+                    {CABINET_ORIENTATION_OPTIONS.map(option => (
+                      <SelectItem key={option.value} value={option.value} className="hover:bg-[#F8F8F7] focus:bg-[#F1F0EE]" style={{ color: '#213428' }}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Aiming — the pair's own installation preference. Each cabinet is
@@ -878,104 +934,25 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
               : <>Centre Angle: <span className="font-medium text-[#625143]">{Math.round(centreChannelAngleDeg)}°</span></>}
           </p>
 
-          {/* SPL @ RSP */}
-          <div>
-            <Label className="text-xs text-[#625143] mb-2 block">SPL @ RSP</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {lcrRoles.map((role) => (
-                <LcrSplCard
-                  key={role}
-                  role={role}
-                  label={role === 'FL' ? 'Left' : role === 'FC' ? 'Center' : 'Right'}
-                  allSeatSplMetrics={allSeatSplMetrics}
-                  integratedLcrMode={derivedFrontStageMode === 'integrated_lcr'}
-                  dualCentre={role === 'FC' && derivedFrontStageMode === FRONT_STAGE_DUAL_CENTRE}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Amplifier Power */}
-          <div className="space-y-2">
-            <Label className="text-xs text-[#625143]">Amplifier Power (LCR)</Label>
-            <div className="relative">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={lcrPowerInputValue}
-                onChange={handleLcrPowerChange}
-                onBlur={handleLcrPowerBlur}
+          {/* ── Acoustic Centre Height — collapsed to a one-line summary while
+              automatic positioning is operating normally ── */}
+          <AcousticCentreDisclosure
+            heightText={formatHeightM(Number(lcrHeightInputValue))}
+            modeText={heightIsManual ? 'Manual' : 'Automatic'}
+            statusText={heightStatus?.label || null}
+            statusColor={heightStatus?.color}
+            attention={heightNeedsAttention}
+          >
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] text-[#625143]">Manual override</span>
+              <Switch
+                checked={lcrHeightManual}
+                onCheckedChange={onToggleLcrHeightManual}
                 disabled={disabled}
-                className="pr-8"
               />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#625143] pointer-events-none">
-                W
-              </span>
             </div>
-          </div>
-
-          {/* RP22 P12 */}
-          <div className="space-y-2">
-            <Label className="text-xs text-[#625143]">Parameter 12. Screen speakers SPL capability at RSP</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={p12ActiveMode === 'minimum' ? 'default' : 'outline'}
-                className={
-                  p12ActiveMode === 'minimum'
-                    ? 'flex-1 bg-[#213428] text-white hover:bg-[#213428]/90'
-                    : 'flex-1 border-[#DCDBD6] text-[#3E4349] hover:bg-[#F8F8F7]'
-                }
-                onClick={() => appState?.setP12Mode?.('minimum')}
-                disabled={disabled}
-              >
-                Minimum
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={p12ActiveMode === P12_MODE_RECOMMENDED ? 'default' : 'outline'}
-                className={
-                  p12ActiveMode === P12_MODE_RECOMMENDED
-                    ? 'flex-1 bg-[#213428] text-white hover:bg-[#213428]/90'
-                    : 'flex-1 border-[#DCDBD6] text-[#3E4349] hover:bg-[#F8F8F7]'
-                }
-                onClick={() => appState?.setP12Mode?.(P12_MODE_RECOMMENDED)}
-                disabled={disabled}
-              >
-                Recommended
-              </Button>
-            </div>
-            {p12Computed && (
-              <RP22LabelledLevelPill
-                level={p12Computed.level}
-                label="RP22 P12"
-              />
-            )}
-          </div>
-        </div>
-
-        {/* ── Right column: Acoustic Centre Height ── */}
-        <div className="space-y-3">
-          {/* ── Acoustic Centre Height — compact card ── */}
-          <div className="rounded-lg border border-[#DCDBD6] bg-[#F8F8F7]">
-            {/* Header: title left, manual override toggle right */}
-            <div className="flex items-center justify-between px-4 pt-3 pb-2 gap-3">
-              <div className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#625143]">Acoustic Centre Height</div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-[#625143]">Manual override</span>
-                <Switch
-                  checked={lcrHeightManual}
-                  onCheckedChange={onToggleLcrHeightManual}
-                  disabled={disabled}
-                />
-              </div>
-            </div>
-            {/* Content */}
-            <div className="px-4 pb-3 space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <Label className="text-xs text-[#625143]">
                   {frontStageMode === 'center_only'
                     ? 'Centre soundbar height (to middle of speaker)'
@@ -983,16 +960,16 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                       ? 'Centre speakers height from floor (to middle of speaker)'
                       : 'LCR height from floor (to middle of speaker)'}
                 </Label>
-                <span className="text-[11px] text-[#625143]">
+                <span className="text-[11px] text-[#625143] whitespace-nowrap">
                   {lcrHeightManual ? 'Manual' : `Auto: ${formatHeightM(recommendedLcrHeightM)}`}
                 </span>
               </div>
               {frontStageMode === 'center_only' ? (
                 <div className="space-y-3">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <Label className="text-[11px] text-[#625143]">Left / Right height from floor (to middle of speaker)</Label>
-                      <span className="text-[11px] text-[#625143]">
+                      <span className="text-[11px] text-[#625143] whitespace-nowrap">
                         {lcrLRHeightManual ? 'Manual' : `Auto: ${formatHeightM(tvVerticalCentreM)}`}
                       </span>
                     </div>
@@ -1073,9 +1050,9 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                 <LcrAcousticCentreGuidanceCard guidance={activeHeightGuidance} />
               )}
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          </AcousticCentreDisclosure>
+        </>
+      )}
+    />
   );
 }

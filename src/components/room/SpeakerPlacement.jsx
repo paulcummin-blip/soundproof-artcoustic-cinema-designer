@@ -36,6 +36,9 @@ import { ensureAtmosOverheads, getTargetOverheadIds, resolveInheritedOverheadMod
 import { getMlpSeat } from "@/components/utils/spl/centralSplEngine";
 import SurroundSplStrip from '@/components/speakers/SurroundSplStrip';
 import LCRPanel from './LCRPanel';
+import AmplifierPowerField from './loudspeakerGroups/AmplifierPowerField';
+import Rp22ResultControl from './loudspeakerGroups/Rp22ResultControl';
+import MedianAngleReset from '@/components/speakers/MedianAngleReset';
 import { p2LevelForFormat } from '@/components/utils/p2ChannelAuthority';
 
 const P13_THRESHOLDS_REC = { L1: 99, L2: 102, L3: 105, L4: 108 };
@@ -1534,30 +1537,6 @@ function SpeakerPlacementImpl(props) {
         isOpen={surroundsPanelOpen}
         onToggle={() => setSurroundsPanelOpen((open) => !open)}
       >
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Left column: configuration and mounting */}
-        <div className="space-y-3">
-        {!isNineBed && is7xBed && ( 
-          <div className="mb-4 p-3 rounded-lg border border-[#E6E4DD] bg-[#F8F8F7]">
-            <div className="flex items-center justify-between">
-              <div>
-                <Label className="text-sm font-medium text-[#1B1A1A]">Use Front Wides instead of Rear Surrounds</Label>
-                <p className="text-xs text-[#625143] mt-1">Toggles the 7-bed layer between SBL/SBR and LW/RW.</p>
-              </div>
-              <Switch
-                checked={useWides} 
-                onCheckedChange={(v) => {
-                  if (onSevenBedLayoutTypeChange) {
-                    markLayoutIntent();
-                    onSevenBedLayoutTypeChange(v ? "wides" : "rears");
-                  }
-                }}
-                disabled={disabled}
-              />
-            </div>
-          </div>
-        )}
-
         <MemoizedUnifiedSurroundsConfig
           placedSpeakers={placedSpeakers}
           setSpeakers={setSpeakers}
@@ -1590,43 +1569,57 @@ function SpeakerPlacementImpl(props) {
             defaults: acousticCentreDefaults,
             onChange: handleAcousticCentreChange,
           }}
-        />
-        </div>
+          groupOptions={!isNineBed && is7xBed ? (
+            <div className="p-3 rounded-lg border border-[#E6E4DD] bg-[#F8F8F7]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label className="text-sm font-medium text-[#1B1A1A]">Use Front Wides instead of Rear Surrounds</Label>
+                  <p className="text-xs text-[#625143] mt-1">Toggles the 7-bed layer between SBL/SBR and LW/RW.</p>
+                </div>
+                <Switch
+                  checked={useWides}
+                  onCheckedChange={(v) => {
+                    if (onSevenBedLayoutTypeChange) {
+                      markLayoutIntent();
+                      onSevenBedLayoutTypeChange(v ? "wides" : "rears");
+                    }
+                  }}
+                  disabled={disabled}
+                />
+              </div>
+            </div>
+          ) : null}
+          placementControls={mlpSeat ? (
+            <MedianAngleReset
+              placedSpeakers={placedSpeakers}
+              mlpPoint={mlpPoint}
+              roomDims={effectiveDims}
+              setSpeakers={setSpeakers}
+              disabled={disabled}
+              frontWideOverlay={props.frontWideOverlay}
+            />
+          ) : null}
+          performance={(
+            <>
+              <SurroundSplStrip
+                allSeatSplMetrics={allSeatSplMetrics}
+                mlpSeat={mlpSeat}
+                dolbyLayout={effectivePreset}
+                sevenBedLayoutType={sevenBedLayoutType}
+              />
 
-        {/* Right column: performance */}
-        <div className="space-y-3">
-        <div>
-          <SurroundSplStrip
-            allSeatSplMetrics={allSeatSplMetrics}
-            mlpSeat={mlpSeat}
-            dolbyLayout={effectivePreset}
-            placedSpeakers={placedSpeakers}
-            mlpPoint={mlpPoint}
-            roomDims={effectiveDims}
-            setSpeakers={setSpeakers}
-            disabled={disabled}
-            frontWideOverlay={props.frontWideOverlay}
-            sevenBedLayoutType={sevenBedLayoutType}
-          />
-
-          {/* Amplifier Power (Surrounds) */}
-          <div className="space-y-2 mt-4">
-            <Label className="text-xs text-[#625143]">Amplifier Power (Surrounds)</Label>
-            <div className="relative">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
+              <AmplifierPowerField
+                label="Amplifier Power"
                 value={surroundsPowerInputValue}
                 onChange={(e) => {
                   const newValue = e.target.value;
                   // Allow only digits while typing
                   if (newValue !== '' && !/^\d+$/.test(newValue)) return;
-                  
+
                   setSurroundsPowerInputValue(newValue);
-                  
+
                   if (newValue === '') return;
-                  
+
                   const val = parseInt(newValue, 10);
                   if (Number.isFinite(val) && val >= 1 && val <= 5000) {
                     updateGlobalSpl?.({ surroundsW: val });
@@ -1646,85 +1639,38 @@ function SpeakerPlacementImpl(props) {
                   }
                 }}
                 disabled={disabled}
-                className="pr-8"
               />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#625143] pointer-events-none">
-                W
-              </span>
-            </div>
-          </div>
 
-          {/* P13 Mode toggle (independent from P12) */}
-          <div className="space-y-2 mt-4">
-            <Label className="text-xs text-[#625143]">Parameter 13. Non-screen speakers SPL capability at RSP</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode ? 'default' : 'outline'}
-                className={
-                  splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode
-                    ? 'flex-1 bg-[#213428] text-white hover:bg-[#213428]/90'
-                    : 'flex-1 border-[#DCDBD6] text-[#3E4349] hover:bg-[#F8F8F7]'
-                }
-                onClick={() => updateGlobalSpl?.({ p13Mode: 'minimum' })}
-                disabled={disabled}
-              >
-                Minimum
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={splConfig?.p13Mode === 'recommended' ? 'default' : 'outline'}
-                className={
-                  splConfig?.p13Mode === 'recommended'
-                    ? 'flex-1 bg-[#213428] text-white hover:bg-[#213428]/90'
-                    : 'flex-1 border-[#DCDBD6] text-[#3E4349] hover:bg-[#F8F8F7]'
-                }
-                onClick={() => updateGlobalSpl?.({ p13Mode: 'recommended' })}
-                disabled={disabled}
-              >
-                Recommended
-              </Button>
-            </div>
-          </div>
-          
-          {(() => {
-            // Compute worst-case Surround SPL for P13 using the exact tile values
-            if (!allSeatSplMetrics) return null;
-
-            // Use synthetic "mlp" entry (green dot), fallback to mlpSeat
-            const mlpMetrics = allSeatSplMetrics.get("mlp");
-            const seatMetrics = mlpMetrics || (mlpSeat ? allSeatSplMetrics.get(mlpSeat.id) : null);
-
-            if (!seatMetrics?.spl?.surrounds) return null;
-
-            // Get the same ceiled values shown in SurroundSplStrip tiles (formatDb ceils)
-            const surroundTileSplDb = Object.values(seatMetrics.spl.surrounds)
-              .map(s => s?.value)
-              .filter(v => Number.isFinite(v))
-              .map(v => Math.ceil(v)); // formatDb uses Math.ceil
-
-            if (surroundTileSplDb.length === 0) return null;
-
-            const pillBasisDb = Math.min(...surroundTileSplDb);
-            
-            // Use P13-specific mode (independent from P12) — splConfig already destructured at top of component
-            const isMinimumMode = splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode;
-            const thresholds = isMinimumMode ? P13_THRESHOLDS_MIN : P13_THRESHOLDS_REC;
-            
-            const level = computeRP22Level(pillBasisDb, thresholds);
-
-            return (
-              <RP22LabelledLevelPill
-                level={level}
-                label="RP22 P13 (Surrounds)"
-              />
-            );
-          })()}
-        </div>
-        </div>
-        </div>
+              {(() => {
+                // P13 mode (independent from P12) and the worst-case surround SPL,
+                // using the exact tile values shown in SurroundSplStrip.
+                const isMinimumMode = splConfig?.p13Mode === 'minimum' || !splConfig?.p13Mode;
+                const mlpMetrics = allSeatSplMetrics?.get("mlp");
+                const seatMetrics = mlpMetrics || (mlpSeat ? allSeatSplMetrics?.get(mlpSeat.id) : null);
+                const surroundTileSplDb = seatMetrics?.spl?.surrounds
+                  ? Object.values(seatMetrics.spl.surrounds)
+                      .map(s => s?.value)
+                      .filter(v => Number.isFinite(v))
+                      .map(v => Math.ceil(v)) // formatDb uses Math.ceil
+                  : [];
+                const hasLevel = surroundTileSplDb.length > 0;
+                const thresholds = isMinimumMode ? P13_THRESHOLDS_MIN : P13_THRESHOLDS_REC;
+                const level = hasLevel ? computeRP22Level(Math.min(...surroundTileSplDb), thresholds) : null;
+                return (
+                  <Rp22ResultControl
+                    parameterLabel="Parameter 13. Non-screen speakers SPL capability at RSP"
+                    mode={isMinimumMode ? 'minimum' : 'recommended'}
+                    onModeChange={(mode) => updateGlobalSpl?.({ p13Mode: mode })}
+                    pillLabel="RP22 P13 (Surrounds)"
+                    level={level}
+                    showPill={hasLevel}
+                    disabled={disabled}
+                  />
+                );
+              })()}
+            </>
+          )}
+        />
       </CollapsiblePanel>
 
       <OverheadChannelsPanel
