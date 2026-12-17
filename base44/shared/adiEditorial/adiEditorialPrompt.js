@@ -54,7 +54,7 @@ function contractBlock(contract) {
   ];
 }
 
-const RULE = 'Never say or imply that this copy was written by AI. ADI is Sound Proof\'s own editorial intelligence.';
+const RULE = 'Never say or imply that this copy was written by AI, and add no commentary on the work. ADI is Sound Proof\'s own editorial intelligence.';
 
 /** The copy to improve, stated as the pass is asked to see it. */
 function copyBlock({ mode, selectionText, currentText }) {

@@ -12,6 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { writer12Fixture } from './fixtures/proposalWriter12Fixtures.mjs';
+import { NO_AI_COMMENTARY_RULE } from '../base44/shared/noAiCommentaryAuthority.js';
 import { buildWriterInput } from '../base44/shared/proposalWriter/writerInputBuilder.js';
 import { buildWriterPrompt, writerOutputJsonSchema } from '../base44/shared/proposalWriter/writerPromptBuilder.js';
 import {
@@ -37,9 +38,11 @@ test('the writer is never asked for Appendix Notes', () => {
   assert.doesNotMatch(prompt, /accompanying report/);
 });
 
-test('the writing rules forbid commentary about the source of the writing, and offer no replacement boilerplate', () => {
+test('the permanent no-commentary rule governs the writer, and nothing replaces the retired note', () => {
   const rules = WRITER_WRITING_RULES.join('\n');
-  assert.match(rules, /Never include commentary about the source of the writing, the frozen engineering evidence, validation, report generation or how this document was produced/);
+  const prompt = buildWriterPrompt({ input: freshInput() });
+  assert.equal(prompt.split(NO_AI_COMMENTARY_RULE).length - 1, 1);
+  assert.doesNotMatch(rules, /commentary about the source of the writing/);
   assert.doesNotMatch(rules, /Appendix Notes/);
   assert.doesNotMatch(rules, /accompanying report/);
 });

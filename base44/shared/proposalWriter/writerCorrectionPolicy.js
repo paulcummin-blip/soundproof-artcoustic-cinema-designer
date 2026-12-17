@@ -64,6 +64,10 @@ export const WORDING_CORRECTION_ELIGIBLE_REJECTIONS = Object.freeze([
   // correction that introduces an engineering violation is refused, never
   // accepted.
   WRITER_REJECTION.VERIFICATION_DISCLAIMER,
+  // AI_COMMENTARY is wording-only: the sentence comments on the work rather than
+  // stating anything about the design, so the correction omits it. It never
+  // touches a figure, a level, a product, a scope or a result.
+  WRITER_REJECTION.AI_COMMENTARY,
 ]);
 
 /** The reason recorded when a correction is attempted. */

@@ -23,6 +23,7 @@
  */
 
 import { stripHighChannelUpgradeCopy } from '@/components/proposal/highChannelLayoutAuthority';
+import { removeAiCommentary } from '@/shared/noAiCommentaryAuthority';
 
 const LEADING_HEADING = /^\s*<h([1-4])[^>]*>([\s\S]*?)<\/h\1>\s*/i;
 const ANY_TAG = /<[^>]*>/g;
@@ -134,7 +135,10 @@ const PROSE_ONLY_SECTIONS = new Set([
 ]);
 
 export function prepareSectionBody(html, section = {}) {
-  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(html), section.title);
+  // A stored body that still carries commentary on the work (how it was written,
+  // what it was written from) never reaches the page: the sentence is omitted on
+  // the way to the preview and the PDF, and the stored record is never rewritten.
+  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(removeAiCommentary(html)), section.title);
   // A high-channel-count design never carries an added-speaker or spacing
   // upgrade, whatever an older stored body still says: the copy is cleaned on the
   // way to the page and the stored record is never rewritten.

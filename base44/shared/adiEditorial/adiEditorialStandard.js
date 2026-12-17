@@ -25,6 +25,7 @@
  */
 
 import { ADI_NARRATIVE_EMPHASIS } from '../clientNarrativePriority.js';
+import { aiCommentarySentences, NO_AI_COMMENTARY_RULE } from '../noAiCommentaryAuthority.js';
 
 /** The whole-section action, exactly as it is shown. */
 export const ADI_IMPROVE_LABEL = 'Improve wording with ADI';
@@ -121,7 +122,10 @@ export const ADI_EDITORIAL_STANDARD = [
   '  - "not just X, but Y"',
   '  - repeated superlatives, or vague claims',
   '',
+  NO_AI_COMMENTARY_RULE,
+  '',
   'FINAL CUT — perform this deletion pass before returning the copy:',
+  '  - delete any sentence that comments on the work itself, and do not rephrase it',
   '  - remove lifestyle or audience labels such as shared, family, social or entertaining unless the copy contains a specific recorded client priority for them',
   '  - remove repeated intent labels such as reference-style; state the project relationship once instead',
   '  - remove contrastive tails such as "rather than loud playback alone" when the preceding sentence already makes the point',
@@ -166,6 +170,14 @@ export const ADI_WEAK_EDITORIAL_PHRASES = Object.freeze([
 export function checkAdiEditorialQuality(value) {
   const copy = String(value || '');
   const lower = copy.toLocaleLowerCase('en-GB');
+  // THE NO AI COMMENTARY RULE: a rewrite that comments on the work is refused,
+  // and a source that already does is cut by the pass (noAiCommentaryAuthority.js).
+  const commentary = aiCommentarySentences(copy).map((entry) => ({
+    code: 'ai_commentary',
+    category: 'editorial quality',
+    matched_substring: entry.sentence,
+    detail: `Omit the sentence “${entry.sentence}” entirely: it comments on the work (${entry.rule.split('_').join(' ')}) instead of delivering it. Do not rephrase it.`,
+  }));
   const violations = ADI_WEAK_EDITORIAL_PHRASES.reduce((found, phrase) => {
     const index = lower.indexOf(phrase.toLocaleLowerCase('en-GB'));
     if (index < 0) return found;
@@ -177,7 +189,7 @@ export function checkAdiEditorialQuality(value) {
       detail: `Remove or rewrite the weak phrase “${matched}” without changing the supported engineering meaning.`,
     });
     return found;
-  }, []);
+  }, commentary);
   return { ok: violations.length === 0, violations };
 }
 

@@ -253,7 +253,15 @@ export const WRITER_CONTRACT_VERSION = 2;
 // carries no commentary about the source of its own writing. A draft filed under
 // the earlier contract still reads and re-validates against the section set it
 // was written under.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-41';
+// Bumped to 42 for the permanent No AI Commentary rule: one authority, composed
+// into the shared writing authority, replaces the per-phrase source-commentary
+// wording, and the validator refuses a sentence that comments on the work (how it
+// was generated, what it was written from, internal validation, what the writer
+// may say, why content was included or left out) as a wording-only rejection. It
+// applies to the Client Proposal and to the Technical Report's written intent
+// alike. Section identities, word limits, claim grounding and every engineering
+// safeguard are unchanged.
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-42';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;
@@ -339,6 +347,16 @@ export const WRITER_REJECTION = Object.freeze({
    * untouched, and a predicted result is still never described as a measured one.
    */
   VERIFICATION_DISCLAIMER: 'verification_disclaimer',
+  /**
+   * Commentary on the work itself: a sentence about how or why the document was
+   * generated, the sources or instructions it was written from, internal
+   * validation or claim boundaries, what the writer may or may not say, why
+   * content was included or left out, or generic introductory or closing filler.
+   * The document delivers the work and never comments on it, so this is never
+   * written. Wording only: the safeguards it refers to are untouched. See
+   * noAiCommentaryAuthority.js.
+   */
+  AI_COMMENTARY: 'ai_commentary',
   /**
    * The software-report register: the copy reports fields rather than talking to
    * a client ("assessed for", "this parameter", "performance result", "this
@@ -695,7 +713,6 @@ export const WRITER_WRITING_RULES = Object.freeze([
   'Never write L1, L2, L3, L4, L4 result or RP22 Level 4 in narrative prose. Never write (OH); write overhead channels. Structured grading tables and pills are not narrative prose.',
   'Tonal consistency across seats supports only tonal character, and it is stated for the speaker group and the seats its own result covers: never broaden it into equal seats, overall experience balance, bass consistency, placement consistency or whole-room balance, and never write it as a match between the screen, surround and overhead loudspeakers.',
   'Use the ranked story as evidence, not as a sentence to read aloud. Translate its meaning into natural client language while retaining its scope, exact facts and claim IDs.',
-  'Write only what the customer reads. Never include commentary about the source of the writing, the frozen engineering evidence, validation, report generation or how this document was produced, and never add a closing note, disclaimer or explanatory paragraph about the document itself.',
   'Close on what this particular cinema will give this customer, in new words rather than a recap of the strengths already described, and never with generic endings such as treats every seat as a priority, balances high-resolution spatial imaging with authoritative bass performance, high-quality experience for everyone or immersive and consistent experience for the home.',
   'Tell the story, never the mechanism. Never use a channel count as a selling point ("5 discrete channels"), never name a feature or a layer the design does not include ("no overhead channels are specified"), and never explain how a mechanism works: no "reproduce the system\'s low-frequency content", and no account of what nearby walls, reflections or room modes do. Keep an exact boundary distance, a spacing, an angle and any other parameter number out of the Design Summary, the Design Overview, Key Performance Highlights and the closing narrative, where the client is reading a design explanation rather than a measurement. Say what the client hears, and let the evidence support that account rather than become it.',
   'Keep every paragraph to one to three sentences, and keep every section inside its word limit.',

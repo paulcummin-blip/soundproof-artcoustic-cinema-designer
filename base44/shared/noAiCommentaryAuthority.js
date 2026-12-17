@@ -145,7 +145,7 @@ export function aiCommentarySentences(copy) {
   };
   const source = String(copy || '');
   if (!/<\/?[a-z][\s\S]*>/i.test(source)) {
-    readBlock(source);
+    source.split('\n').forEach(readBlock);
     return found;
   }
   let matched = false;
@@ -177,7 +177,15 @@ export function removeAiCommentary(copy) {
     .join('')
     .trim();
 
-  if (!/<\/?[a-z][\s\S]*>/i.test(source)) return clean(source);
+  if (!/<\/?[a-z][\s\S]*>/i.test(source)) {
+    // Prose is read line by line so a heading or a list marker never joins the
+    // sentence after it; a line left empty by the removal goes with it.
+    return source.split('\n')
+      .map((line) => (aiCommentarySentences(line).length > 0 ? { line: clean(line), changed: true } : { line, changed: false }))
+      .filter((entry) => !(entry.changed && entry.line.length === 0))
+      .map((entry) => entry.line)
+      .join('\n');
+  }
 
   const rewritten = source.replace(BLOCK, (whole, tag, attrs, inner) => {
     if (inner.replace(TAGS, '').trim().length === 0) return whole;

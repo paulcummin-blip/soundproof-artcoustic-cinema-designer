@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { readOnlyAccountEntities, resolveAccountAccessReadOnly } from '../../shared/accountAccessReadOnly.js';
 import { buildSingleSummaryPrompt, buildComparisonSummaryPrompt } from '../../shared/aiSummaryPromptBuilder.js';
+import { removeAiCommentary } from '../../shared/noAiCommentaryAuthority.js';
 
 /**
  * generateAiSummary — server-side AI Client Summary generation.
@@ -96,7 +97,8 @@ export default async function(req) {
       : (llmResponse?.text || llmResponse?.content || String(llmResponse || ''));
 
     return Response.json({
-      summaryText,
+      // The summary delivers the work and never comments on it.
+      summaryText: removeAiCommentary(summaryText),
       model,
       timestamp: new Date().toISOString(),
     });

@@ -27,6 +27,7 @@
 import { CLIENT_FACING_CALIBRATION_LANGUAGE } from './clientFacingCalibrationLanguage.js';
 import { clientBenefitIntentLines } from './rp22ClientBenefitIntent.js';
 import { absentFeatureFramingRule } from './proposalWriter/absentFeatureFraming.js';
+import { NO_AI_COMMENTARY_RULE } from './noAiCommentaryAuthority.js';
 // THE CLIENT NARRATIVE PRIORITY: experience first, then the design that supports
 // it, then the engineering evidence beneath it. One priority, shared by the
 // proposal and the report, and stated once here rather than restated per section.
@@ -85,6 +86,11 @@ export const SOUND_PROOF_WRITING_AUTHORITY = [
   '- Write naturally, like an experienced designer.',
   '- Not like software, not like AI, not like marketing, and not like a consultant.',
   '- Never try to impress the reader. Help them understand the project.',
+  '',
+  // THE PERMANENT NO AI COMMENTARY RULE, stated once for every writing surface
+  // that reads this authority: the proposal, the Design Intent, the section
+  // regeneration, the report contract and the client summary.
+  NO_AI_COMMENTARY_RULE,
   '',
   'AUDIENCE',
   '- The reader is a homeowner, an architect, an interior designer or an installer.',

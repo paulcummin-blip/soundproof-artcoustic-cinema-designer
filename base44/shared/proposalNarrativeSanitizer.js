@@ -54,6 +54,7 @@ import { stripExcludedParameterSentences } from './clientFacingParameterAuthorit
 import { p17TradeoffSentences } from './p17TradeoffAuthority.js';
 import { removeAbsentFeatureFraming } from './proposalWriter/absentFeatureFraming.js';
 import { removeParameterCommentary } from './clientNarrativeRegister.js';
+import { removeAiCommentary } from './noAiCommentaryAuthority.js';
 
 const TABLE_BLOCK = /<table\b[\s\S]*?<\/table>/gi;
 const TABLE_TAG = /<\/?(?:table|thead|tbody|tfoot|tr|th|td|caption|colgroup|col)\b[^>]*>/gi;
@@ -333,7 +334,11 @@ export function sanitizeNarrativeHtml(html, options = {}) {
   // selling point, a mechanism explained, a boundary distance quoted or a seating
   // arrangement lectured is parameter commentary, and this copy is a
   // recommendation to a client rather than a measurement.
-  return removeParameterCommentary(withoutAbsentFeatures);
+  const withoutParameterCommentary = removeParameterCommentary(withoutAbsentFeatures);
+  // And it delivers the work without commenting on it: a sentence about how the
+  // copy was generated, what it was written from or why it says what it says is
+  // omitted, never rephrased (noAiCommentaryAuthority.js).
+  return removeAiCommentary(withoutParameterCommentary);
 }
 
 export default sanitizeNarrativeHtml;

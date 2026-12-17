@@ -8,6 +8,7 @@ import { absoluteGuarantee, isPrincipleRationale } from './writerPrincipleRegist
 import { frontStageScopeViolations } from './writerFrontStageRules.js';
 import { designStageCommentary } from './writerDesignStageRules.js';
 import { verificationDisclaimer } from './writerVerificationDisclaimerRules.js';
+import { aiCommentary } from '../noAiCommentaryAuthority.js';
 import { validationRegisterPhrase } from './writerValidationRegister.js';
 import { briefScreenContingency, framingContrastGrounded, independentClauses, supportedChangeClause } from './writerClausePrecision.js';
 import {
@@ -138,6 +139,13 @@ export function scanProse({ input, vocabulary, section, text, claims = [], claim
     if (register) {
       context = { text, sentence, match: register.match, ruleId: `validation_register:${register.rule}` };
       report(WRITER_REJECTION.VALIDATION_REGISTER, { section, detail: register.rule });
+    }
+    // THE NO AI COMMENTARY RULE: the document delivers the work and never comments
+    // on it. Read on the sentence as written; see noAiCommentaryAuthority.js.
+    const commentary = aiCommentary(sentence);
+    if (commentary) {
+      context = { text, sentence, match: commentary.match, ruleId: `ai_commentary:${commentary.rule}` };
+      report(WRITER_REJECTION.AI_COMMENTARY, { section, detail: `ai_commentary:${commentary.rule}` });
     }
     const checks = [
       [internalLevelLanguage(named), WRITER_REJECTION.INTERNAL_LEVEL_LANGUAGE, 'narrative_level_language'],

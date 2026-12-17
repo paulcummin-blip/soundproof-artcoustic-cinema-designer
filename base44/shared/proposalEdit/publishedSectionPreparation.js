@@ -22,8 +22,15 @@
  * from each other); the browser renders the SAME prepared content this module
  * prepares and checks.
  *
+ * Commentary on the work itself (how the copy was written, what it was written
+ * from) is omitted on the same way to the page, by the one no-commentary
+ * authority (../noAiCommentaryAuthority.js), which the browser reaches through
+ * its own adapter. The stored record is never rewritten.
+ *
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
+
+import { removeAiCommentary } from '../noAiCommentaryAuthority.js';
 
 // ── Headings ────────────────────────────────────────────────────────────────
 
@@ -250,7 +257,7 @@ export function stripHighChannelUpgradeCopy(html) {
  * @returns {string}
  */
 export function preparePublishedSectionBody(html, section = {}) {
-  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(html), section.title);
+  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(removeAiCommentary(html)), section.title);
   const cleaned = section.highChannel ? stripHighChannelUpgradeCopy(deduped) : deduped;
   if (section.sectionType === 'key_performance_highlights') {
     // The calculated table is the only table in this section: a list or table
@@ -277,7 +284,7 @@ export function preparePublishedSectionBody(html, section = {}) {
  * paragraph is required to survive to the published page.
  */
 function permittedPreparation(html, section = {}) {
-  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(html), section.title);
+  const deduped = stripDuplicateLeadingHeading(nameRoomConsistently(removeAiCommentary(html)), section.title);
   if (section.sectionType === 'key_performance_highlights') return stripListAndTableBlocks(deduped);
   if (section.proseOnly && PROSE_ONLY_SECTIONS.has(section.sectionType)) {
     const isComparisonSummary = section.proposalType === 'comparison'

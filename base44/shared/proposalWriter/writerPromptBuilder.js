@@ -413,7 +413,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     'This proposal is not a design review. Never write that anything needs attention, improvement, calibration, optimisation or further design work, and never suggest a future correction, a recalibration or an optimisation to come.',
     'If the evidence shows something that genuinely undermines the proposed system, describe the design as it stands and claim nothing beyond it. Do not write advice about it, and do not write it up as an improvement plan: the attempt is held for human review instead.',
     ...(!isDesignIntent ? [
-      'The proposal contains only what an experienced dealer would choose to put in front of the customer. Write no commentary about the source of the writing, the frozen engineering evidence, validation, report generation or any internal process, and add no closing source note, disclaimer or paragraph explaining the document itself. Never print internal identifiers, snapshot IDs, file names or page numbers.',
+      'The proposal contains only what an experienced dealer would choose to put in front of the customer. Never print internal identifiers, snapshot IDs, file names or page numbers.',
     ] : []),
     'Keep every paragraph to one to three sentences and every section inside its word limit.',
     'Write to the client in dealer-safe, benefit-led language, with no internal parameter codes and no engineering jargon.',
