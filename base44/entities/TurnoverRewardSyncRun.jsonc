@@ -117,6 +117,21 @@
       "type": "boolean",
       "default": false,
       "description": "True when the run validated and planned actions without writing CapacityLedger or TurnoverMilestone."
+    },
+    "dealer_stream": {
+      "type": "string",
+      "enum": [
+        "partner",
+        "trade",
+        "richer_sounds"
+      ],
+      "description": "Independent scheduled import and reconciliation stream."
+    },
+    "import_finished_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "Last successful Portal workbook import for the stream."
     }
   },
   "required": [
