@@ -56,6 +56,8 @@ export default async function(req) {
     // Do not copy request, provider details, exception text or source into telemetry.
     if(e?.status===403||e?.status===404) return fail(403,'NO_ACCESS');
     if(e?.status===409) return fail(409,'STALE');
-    return fail(e?.message==='INVALID'?400:503,'BRIEF_UNAVAILABLE');
+    // A rejected brief names only the heading and a fixed reason code, never the text.
+    if(e?.message==='INVALID') return Response.json({code:'BRIEF_UNAVAILABLE',field:e.field,reason:e.reason},{status:400});
+    return fail(503,'BRIEF_UNAVAILABLE');
   }
 }

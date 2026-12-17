@@ -3,7 +3,7 @@ import {base44} from '@/api/base44Client';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
 import {useAuth} from '@/lib/AuthContext';
 import {isStrictMasterAdmin} from '@/lib/accountAccess';
-import {asBrief, approvedSummary, headings, extractInput} from '../../../shared/clientBrief.js';
+import {asBrief, approvedSummary, headings, extractInput, describeRejection} from '../../../shared/clientBrief.js';
 
 const choices=[
   ['project','Who will use the cinema?',['Family','Couple','Film enthusiast','Friends and entertaining','Individual']],
@@ -77,7 +77,10 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
       if(!result.review && asBrief(existing)===asBrief(next)){setSource("");return say('No new client details found. Your brief is unchanged.');}
       edit(next);showReview(result.review||'');setSource('');
       say(asBrief(existing)?'New points are appended below your wording. Check the changes before saving.':'Check the summary and edit anything you wish.');
-    }catch{fail('Couldn’t interpret these notes. Check for private details or use the manual options. Nothing was saved.');}
+    }catch(e){
+      const detail=e?.field?e:e?.response?.data;
+      fail(detail?.field&&detail?.reason?describeRejection(detail.field,detail.reason)+' Nothing was saved.':'Couldn’t interpret these notes. Check for private details or use the manual options. Nothing was saved.');
+    }
     finally{working('');}
   }
   async function save(){
@@ -88,7 +91,8 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
       saved(result);reset();say(onStage?'Brief ready to save with the new project.':'Client Brief saved.');
     }catch(e){
       const status=e?.response?.status??e?.status;
-      fail(e?.message==='INVALID'?'Remove private details, links or instructions. Keep each heading within 1,200 characters.':
+      const detail=e?.field?e:e?.response?.data;
+      fail(e?.message==='INVALID'||detail?.reason?describeRejection(detail?.field,detail?.reason):
         status===409?'The brief changed elsewhere. Copy your edits before reloading the saved brief.':
         status===403?'Editing control is required. Reopen the project with editing access.':'Save not verified. Your edits are still here. Try again.');
     }finally{working('');}

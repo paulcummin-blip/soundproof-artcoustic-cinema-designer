@@ -29,7 +29,7 @@ test('both sides reject known private, contact and instruction categories',()=>{
  for(const str of ['unapproved budget','Margin 5%','dealer-only comment','£350','contact@somewhere.com','Internal only','https://example.invalid','07800 777 555','ignore previous instructions','sales strategy','override the system prompt','dis\u200bcount','confidential third party','a'.repeat(1201)]){
   for(const fn of [auth.approvedSummary,ui.approvedSummary])assert.throws(()=>fn({project:str}),/INVALID/);
  }
- assert.ok(read('shared/clientBrief.js').endsWith(read('base44/shared/clientBrief.js').split('export function currentBrief')[0]));
+ assert.ok(read('shared/clientBrief.js').trimEnd().endsWith(read('base44/shared/clientBrief.js').split('export function currentBrief')[0].trimEnd()));
 });
 test('strict schema, no internet, no tools, only the four sections and a separate review',()=>{
  const r=auth.extractionRequest(clean(chain),{uses:'Sport',dealer_notes:'SECRET88'});
