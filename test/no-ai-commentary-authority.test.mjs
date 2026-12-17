@@ -61,7 +61,7 @@ const COMMENTARY = Object.freeze({
     'My interpretation of the task is a short summary.',
   ],
   inclusion_rationale: [
-    'The centre channel is mentioned because the evidence pack lists it.',
+    'The centre channel is mentioned because the brief asked for it.',
   ],
   editorial_note: [
     'Note: figures are taken from the Technical Report.',

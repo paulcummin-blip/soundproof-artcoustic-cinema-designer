@@ -1,7 +1,7 @@
 /** SHA-256 of the bundled validator sources; regenerated with every rules edit. */
 export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerOutputValidator.js': '9abc142f30279dc77f186b95d430b6f13916997492e19f8b086f11bedca0284c',
-  'base44/shared/proposalWriter/writerProseScanner.js': '341f6e039708f6c356f15169d62d1425a19cd898eeac1ca66a4691e9265f2a38',
+  'base44/shared/proposalWriter/writerProseScanner.js': 'abdeda88ed2c735854421be7155732afc25a5cd2f1dfdd739046f3554b0e7c22',
   'base44/shared/proposalWriter/writerOutputTextRules.js': 'ab466312229102216109229586a07a9e6401820ba3a548f726ee6c5c2618ed74',
   // The established-principle register: which sentences are design reasoning (an
   // established principle, or the designer's recorded intention) rather than a claim
@@ -16,7 +16,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': '52baf824e5e4b284f09521e7a4bb5658e4a7e29e01e8ea27ce4b3d44f70c594a',
+  'base44/shared/proposalWriter/writerContractSchema.js': '893c0a2fe0b0ea81471e2340add9be67962d3368c5194fb57dd60ae16b45e246',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
@@ -46,7 +46,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': 'b5ce27da84085c710194aaeac58bdd70afaeec27ea4a9782c5de6d38a3210298',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '168dfa135376d3d932dfe88070f5c380ba1b8d5c9cff74ac285721446a58929f',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': 'd634d26b8ff55839df6014e71ee50c1f31bcd281b58ed079fe94bde439ba0ec0',
   // The cinema sound editorial knowledge: the opening and overview direction and the
@@ -61,7 +61,11 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // The shared writing authority and the instruction blocks the prompt composes from it:
   // client narrative priority, pillar grouping, client benefit intent, absent-feature
   // framing and the evidence classification of what each part of the pack supports.
-  'base44/shared/soundProofWritingAuthority.js': '84245e74938c50755ecdd635fd2eaac97cebf93fa05f25ba21b4d30b2313e0fa',
+  // The permanent no-commentary rule: the one rule text, detector and omission read
+  // by the writer, section regeneration, ADI rewriting, report intent and every
+  // client-facing surface.
+  'base44/shared/noAiCommentaryAuthority.js': '669d569618c612ce99397fc6a70d19efcaa4fd2d6332dc7aa6af6bb6b9fc224e',
+  'base44/shared/soundProofWritingAuthority.js': '7274bfc84980bd841f55ca7b1b0b509fb7678328066fe5f20b64f5e6dcdd1a7e',
   'base44/shared/clientNarrativePriority.js': '60f7082edc68e43be1a4bc31715fc977c79316505c60a8c29b8b3d87064ad394',
   'base44/shared/narrativePillarGrouping.js': '03b29673b9e733892eed1b25c37443f3cd7f8409505065a0535313904591f198',
   'base44/shared/rp22ClientBenefitIntent.js': 'bcbacea357935c9bc68da5162c4cade3a93127f4d346487085be11db9b238f90',
