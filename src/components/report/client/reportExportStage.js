@@ -26,7 +26,7 @@
  * early can never produce a false completion state.
  */
 
-import { hasPdfCreationFailure } from './reportFailureStage';
+import { hasPdfCreationFailure } from './reportFailureStage.js';
 
 export const REPORT_EXPORT_STEPS = Object.freeze([
   'Preparing report',
