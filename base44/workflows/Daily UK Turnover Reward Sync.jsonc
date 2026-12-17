@@ -1,11 +1,13 @@
 {
+  "name": "Daily UK Turnover Reward Sync",
+  "description": "At 03:00 Europe/London, reconcile Lovable's minimal annual entitlement contract into Sound Proof's append-only Professional Project ledger. Missing thresholds are credited once; reduced entitlement creates explicit reversals; re-earned thresholds create explicit reinstatements. Invalid, duplicate, unavailable, or unsupported source data fails closed without commercial writes.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 2 * * *",
+      "cron_expression": "0 3 * * *",
       "one_time_date": null,
       "timezone": "Europe/London",
       "interval_value": null,
@@ -16,7 +18,6 @@
       "ends_after_count": null
     }
   },
-  "name": "Daily UK Turnover Reward Sync",
   "definition": {
     "document": {
       "dsl": "1.0.0",
@@ -43,6 +44,5 @@
         }
       }
     ]
-  },
-  "description": "At 02:00 Europe/London, reconcile Lovable's minimal annual entitlement contract into Sound Proof's append-only Professional Project ledger. Missing thresholds are credited once; reduced entitlement creates explicit reversals; re-earned thresholds create explicit reinstatements. Invalid, duplicate, unavailable, or unsupported source data fails closed without commercial writes."
+  }
 }
