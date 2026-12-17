@@ -104,12 +104,17 @@ function testAutoPrintRequiresExplicitProjectId() {
 
   const assertions = [
     {
-      name: 'autoPrint effect checks !explicitProjectId and sets error',
-      pass: src.includes('if (!explicitProjectId)') && src.includes('setReportProjectError("Project could not be resolved for Technical Report.")'),
+      // REPORT-03D.4: autoPrint is retired. A legacy autoPrint=1 link is redirected
+      // to the authoritative route before the page mounts, so no print can start
+      // from this page, with or without a project id.
+      name: 'autoPrint=1 is redirected to the authoritative route and no auto-print effect remains',
+      pass: src.includes('<Navigate replace to={authoritativeTechnicalReportUrl(params, { download: true })} />')
+        && !src.includes('Auto-printing from Design Review')
+        && src.includes('const autoPrintRequested = false;'),
     },
     {
       name: 'reportProjectError renders error screen',
-      pass: src.includes('if (!embed && reportProjectError)') && src.includes('{reportProjectError}') && src.includes('Project could not be resolved'),
+      pass: src.includes('if (!embed && reportProjectError)') && src.includes('{reportProjectError}'),
     },
   ];
 
@@ -156,8 +161,12 @@ function testNavigationEntryPointsPassProjectId() {
 
   const assertions = [
     {
-      name: 'DesignReviewActions passes projectId in RP22Report navigation',
-      pass: /navigate\(buildReportPairingUrl\(\{\s*route: REPORT_ROUTE\.TECHNICAL,\s*projectId,\s*versionId,[^}]+autoPrint: '1'/.test(designReviewActions),
+      // REPORT-03D.4: the Technical Report action carries the explicit project and
+      // version into the one authoritative workflow.
+      name: 'DesignReviewActions passes projectId and versionId to the authoritative Technical Report action',
+      pass: /<DesignReviewTechnicalReportButton[\s\S]{0,80}projectId=\{projectId\}[\s\S]{0,40}versionId=\{versionId\}/.test(designReviewActions)
+        && !designReviewActions.includes('REPORT_ROUTE.TECHNICAL')
+        && /buildReportRendererUrl\(\{\s*projectId,\s*versionId,/.test(readFile('src/components/designreview/DesignReviewTechnicalReportButton.jsx')),
     },
     {
       name: 'DesignReviewActions guards against null projectId',

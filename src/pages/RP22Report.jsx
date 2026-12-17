@@ -1,6 +1,7 @@
 import useReportFailureMonitoring from '@/components/systemHealth/useReportFailureMonitoring';
 import React, { useEffect, useState, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { authoritativeTechnicalReportUrl } from '@/components/report/technical/technicalReportIssuance';
 import { frozenReportAppState } from '@/components/report/frozenReportAppState';
 import { systemFormat } from '@/shared/systemFormat';
 import { useAppState } from '../components/AppStateProvider';
@@ -123,7 +124,7 @@ import { useCompletedBassAuthority } from '@/components/room/bass/completedBassR
 import { setAuthoritativeReadOnlyMode } from '@/components/state/authoritativeReadOnlyMode';
 import { useAutoPrintReadinessInstrumentation, logAutoPrintBlock } from '@/components/report/useAutoPrintReadinessInstrumentation';
 import useReportBlockPagination from '@/components/report/useReportBlockPagination';
-import { REPORT_UPDATE_PARAM, useReportActionIntent } from '@/components/report/reportActionIntent';
+import { REPORT_AUTOPRINT_PARAM, REPORT_UPDATE_PARAM, useReportActionIntent } from '@/components/report/reportActionIntent';
 
 /**
  * Whether a plan-drawing capture exists. A capture is either an image string or
@@ -550,61 +551,18 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
         publishPlanDrawingReadiness({ pending: !ready, ready });
     }, [embed, planImageDataUrl, planDimsImageDataUrl, planSpeakerDimsImageDataUrl]);
 
-    // autoPrint: when navigated from Design Review with ?autoPrint=1, auto-trigger
-    // the print pipeline once the report is hydrated and ready.
-    // An embedded document never auto-prints: the merged document owns its own
-    // export, and a second print would open a second print window.
-    const autoPrintRequested = !embed && searchParams.get("autoPrint") === "1";
+    // REPORT-03D.4: the autoPrint print-and-store pipeline is retired. A link
+    // carrying autoPrint=1 is redirected by the RP22Report wrapper to the
+    // authoritative Technical Report route before this component mounts, so no
+    // auto-print can start here. The embedded document owns its own export.
+    const autoPrintRequested = false;
     const autoPrintTriggeredRef = React.useRef(false);
 
     // Preparation screen: when autoPrint=1 is present, suppress the full interactive
     // Technical Report UI and show a neutral white preparation screen until the
     // existing readiness conditions are satisfied and window.print() opens.
     const isAutoPrintPreparing = autoPrintRequested && !autoPrintDone;
-    useEffect(() => {
-        if (!autoPrintRequested || autoPrintTriggeredRef.current) {
-            if (!autoPrintRequested) logAutoPrintBlock('autoPrintRequested = false', 383);
-            if (autoPrintTriggeredRef.current) logAutoPrintBlock('autoPrintTriggered already true', 383);
-            return;
-        }
-        // FIX 3: autoPrint requires an explicit project ID. Never fall back
-        // to a globally active project. A failed PDF is preferable to a PDF
-        // for the wrong client.
-        if (!explicitProjectId) {
-            logAutoPrintBlock('explicitProjectId missing', 388);
-            setReportProjectError("Project could not be resolved for Technical Report.");
-            return;
-        }
-        if (!reportAuthority.geometryVerified || !savedReport.resolved) {
-            if (savedReport.resolved && !reportAuthority.loading && reportAuthority.publication) {
-                setAutoPrintDone(true);
-                setExportStatus("Print blocked. Verify the saved room and seating first.");
-            }
-            return;
-        }
-        if (!filenameIdentity.ready || reportHydrating || reportReadyProjectId !== explicitProjectId) {
-            logAutoPrintBlock(reportHydrating ? 'reportHydrating = true' : 'reportReadyProjectId mismatch', 391);
-            return;
-        }
-        if (authorityReportPending || bassReportPending || bassRestoreFailed || reportDataIncomplete) {
-            logAutoPrintBlock(
-                bassRestoreFailed ? 'saved bass authority restore failed' : (bassReportPending ? 'saved bass authority hydrating' : (reportDataIncomplete ? 'engineering assessment incomplete' : 'engineeringSummary unavailable')),
-                395,
-            );
-            return;
-        }
-        if (isPrinting) {
-            logAutoPrintBlock('isPrinting already true', 396);
-            return;
-        }
-        autoPrintTriggeredRef.current = true;
-        setExportStatus("Auto-printing from Design Review…");
-        setHasPrintedOnce(false);
-        setPlanImageDataUrl(null);
-        setPlanDimsImageDataUrl(null);
-        setPlanSpeakerDimsImageDataUrl(null);
-        setIsPrinting(true);
-    }, [autoPrintRequested, reportHydrating, explicitProjectId, reportReadyProjectId, isPrinting, authorityReportPending, bassReportPending, bassRestoreFailed, reportDataIncomplete, filenameIdentity.ready, reportAuthority.geometryVerified, reportAuthority.loading, reportAuthority.publication, savedReport.resolved]);
+
 
     // Mark printReady when all captures are done
     useEffect(() => {
@@ -1304,6 +1262,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                         screenMeta={technicalFirstPageMeta}
                         printWindowRef={printWindowRef}
                         onPrintFallback={reportAuthority.geometryVerified && savedReport.resolved ? printTechnicalReport : undefined}
+                        onExportPdf={() => navigate(authoritativeTechnicalReportUrl(window.location.search, { download: true }))}
                         resolveScreenMetricsSnapshot={resolveScreenMetricsSnapshot}
                         setScreenMetricsForPrint={setScreenMetricsForPrint}
                         setScreenMetricsStatus={setScreenMetricsStatus}
@@ -1615,6 +1574,13 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
 }
 
 export default function RP22Report() {
+    // REPORT-03D.4: autoPrint=1 is retired. A legacy link never starts a browser
+    // print or a second storage attempt; it leads to the authoritative report
+    // route, which retrieves the current registered PDF only.
+    const [params] = useSearchParams();
+    if (params.get(REPORT_AUTOPRINT_PARAM) === '1') {
+        return <Navigate replace to={authoritativeTechnicalReportUrl(params, { download: true })} />;
+    }
     return <RP22ReportInner />;
 }
 

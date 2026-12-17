@@ -29,11 +29,10 @@ import { useNavigate } from 'react-router-dom';
 import React from 'react';
 import { FileText, Speaker, Presentation, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { REPORT_ROUTE } from '@/components/report/reportLibraryContext';
+import { buildReportRendererUrl } from '@/components/report/technical/technicalReportIssuance';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { ensureSpeakerDesignForVersion } from '@/components/report/speakerDesign/ensureSpeakerDesignForVersion';
 import { openIssuedDocument, downloadIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
-import { REPORT_AUTOPRINT_PARAM, REPORT_UPDATE_PARAM, REPORT_AUTOSTORE_PARAM, REPORT_REGENERATE_INTENT_PARAM } from '@/components/report/reportActionIntent';
 import { useDesignContextReview } from '@/components/adi/designContext/useDesignContextReview';
 import { useAuth } from '@/lib/AuthContext';
 import { WORKFLOW_STATE, WORKFLOW_STEP, resolveStepDisplayLabel, NOT_AVAILABLE_LABEL } from './documentWorkflowStatus';
@@ -189,23 +188,14 @@ export default function DocumentWorkflowPanel({
 
   const navigateToReportRenderer = (options = {}) => {
     if (disabled || !projectId || !versionId) return;
-    const params = new URLSearchParams();
-    params.set('projectId', projectId);
-    if (versionId) params.set('versionId', versionId);
-    if (isSharedProject(projectId)) params.set('shared', '1');
-    if (options.updateReport) params.set(REPORT_UPDATE_PARAM, '1');
-    if (options.autoPrint) params.set(REPORT_AUTOPRINT_PARAM, '1');
-    if (options.autoStore) params.set(REPORT_AUTOSTORE_PARAM, '1');
-    if (options.regenerateIntent) params.set(REPORT_REGENERATE_INTENT_PARAM, '1');
-    if (options.contextRevision) params.set('ctxRev', options.contextRevision);
-    // Carry temporary skip exclusions from this panel's review so the report
-    // page does not re-ask skipped questions and excludes their previously
-    // saved answers from this generation only.
-    if (Array.isArray(options.skipQuestionIds) && options.skipQuestionIds.length > 0) {
-      params.set('skipCtx', options.skipQuestionIds.join(','));
-    }
-    const destination = `${REPORT_ROUTE.VISUAL}?${params.toString()}`;
-    navigate(destination);
+    // The shared builder also carries the temporary skip exclusions from this
+    // panel's review, so the report page does not re-ask skipped questions.
+    navigate(buildReportRendererUrl({
+      projectId,
+      versionId,
+      shared: isSharedProject(projectId),
+      ...options,
+    }));
   };
 
   const handleTechnicalReportAct = async () => {

@@ -57,6 +57,9 @@ export default function ReportHeader({
     // stalled-export fallback below — goes through it, so no path can fall back
     // to naming the file after the browser tab.
     onPrintFallback = null,
+    // The authoritative Technical Report route. When provided it replaces the
+    // browser print export entirely.
+    onExportPdf = null,
     // The on-screen cover states the same identity line as the printed first
     // page — project, client, design version and project reference — composed by
     // the caller from the one shared metadata builder. The screen can therefore
@@ -123,6 +126,10 @@ export default function ReportHeader({
 
     const handleExportPDF = () => {
         if (exportDisabled || exportGuardRef.current.active) return;
+        // REPORT-03D.4: the Technical Report PDF is issued only by the
+        // authoritative workflow. When the page supplies that route, this button
+        // never starts the browser print pipeline.
+        if (onExportPdf) { onExportPdf(); return; }
         exportGuardRef.current = { active: true, startedAt: Date.now() };
 
         // Open the app-owned print window NOW, synchronously on the click, while

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { readProjectRecord } from '@/components/state/projectReadCache';
 import useDocumentWorkflowStatus from '@/components/documentWorkflow/useDocumentWorkflowStatus';
-import { WORKFLOW_STATE_LABEL } from '@/components/documentWorkflow/documentWorkflowStatus';
+import { WORKFLOW_STATE, WORKFLOW_STATE_LABEL } from '@/components/documentWorkflow/documentWorkflowStatus';
 import { downloadIssuedDocument, openIssuedDocument, resolveIssuedDocumentUrl } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { Button } from '@/components/ui/button';
 import BackToProjectLibraryLink from '@/components/report/BackToProjectLibraryLink';
@@ -62,13 +62,16 @@ export default function StoredTechnicalReport({ projectId, requestedVersionId, d
   };
   const downloaded = useRef(false);
   useEffect(() => {
-    if (!downloadOnOpen || downloaded.current || !record || status.loading) return;
+    // Only the CURRENT registered report is ever retrieved on open. An outdated,
+    // previous or unverified document is never handed over as the current design.
+    if (!downloadOnOpen || downloaded.current || !record || status.loading
+      || status.technicalReport?.state !== WORKFLOW_STATE.READY) return;
     downloaded.current = true;
     (async () => {
       try { await downloadIssued(record); }
       catch (error) { setFileError(error?.message || 'The saved PDF could not be retrieved. Retry retrieval.'); }
     })();
-  }, [downloadOnOpen, record?.id, status.loading, downloadIssued]);
+  }, [downloadOnOpen, record?.id, status.loading, status.technicalReport?.state, downloadIssued]);
   const pending = !identityError && (!version || status.loading);
   return <main style={{ padding: 24, fontFamily: 'Didact Gothic, sans-serif' }}>
     <h1>Technical Report</h1>

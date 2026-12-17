@@ -315,7 +315,7 @@ export default function DesignReviewPage() {
           justifyContent: "flex-end",
           marginBottom: 16,
         }}>
-          <DesignReviewActions projectId={projectId} versionId={activeVersionId} />
+          <DesignReviewActions projectId={projectId} versionId={activeVersionId} priceData={priceData} />
         </div>
 
         {/* Project Summary card */}

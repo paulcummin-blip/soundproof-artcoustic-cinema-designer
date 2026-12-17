@@ -152,8 +152,10 @@ test('the Design Review carries the context between the two reports', () => {
   // Both hops — back to the report, and the Technical PDF — go through the shared
   // pairing authority for the version the Design Review was opened for.
   expect(REVIEW_ACTIONS).toMatch(/route: REPORT_ROUTE\.VISUAL/);
-  expect(REVIEW_ACTIONS).toMatch(/route: REPORT_ROUTE\.TECHNICAL/);
-  expect(REVIEW_ACTIONS).toMatch(/extraParams: \{ autoPrint: '1' \}/);
+  // REPORT-03D.4: the Technical PDF action is the authoritative workflow for the
+  // same project and version, never the legacy autoPrint route.
+  expect(REVIEW_ACTIONS).toMatch(/<DesignReviewTechnicalReportButton[\s\S]{0,80}projectId=\{projectId\}[\s\S]{0,40}versionId=\{versionId\}/);
+  expect(REVIEW_ACTIONS).not.toMatch(/REPORT_ROUTE\.TECHNICAL|autoPrint/);
   expect(REVIEW_ACTIONS).toMatch(/proposalContext: currentProposalContext\(\)/);
 });
 

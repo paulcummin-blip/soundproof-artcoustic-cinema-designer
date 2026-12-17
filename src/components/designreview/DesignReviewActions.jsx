@@ -7,8 +7,9 @@
  * review opened for one version only ever leads to that version's surfaces:
  *   1. Back to Project / Back to Project Library → the surface the review came from
  *   2. Visual Report    → navigate to RP22ClientReport, same project and version
- *   3. Download Technical Report (PDF) → navigate to /RP22Report?…&autoPrint=1
- *      (RP22Report owns the print/capture pipeline — no logic duplicated)
+ *   3. Technical Report (PDF) → the ONE authoritative Technical Report workflow
+ *      (REPORT-03D.4): retrieves the current registered PDF, or enters the normal
+ *      creation workflow. No browser print, no second storage implementation.
  *   4. Download CAD Overlay → uses standalone generateSVG/generateDXF utilities
  *      with live room data from useAppState (no second engine mount)
  */
@@ -16,7 +17,8 @@
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppState } from "@/components/AppStateProvider";
-import { ArrowLeft, Eye, FileText, Download } from "lucide-react";
+import { ArrowLeft, Eye, Download } from "lucide-react";
+import DesignReviewTechnicalReportButton from "@/components/designreview/DesignReviewTechnicalReportButton";
 import { generateSVG, generateDXF, downloadTextFile } from "@/components/utils/cadExport";
 import BackToProposalLink from "@/components/report/BackToProposalLink";
 import BackToProjectLibraryLink from "@/components/report/BackToProjectLibraryLink";
@@ -44,7 +46,7 @@ const BTN_BASE = {
   transition: "background 0.15s",
 };
 
-export default function DesignReviewActions({ projectId, versionId = null }) {
+export default function DesignReviewActions({ projectId, versionId = null, priceData = null }) {
   const navigate = useNavigate();
   const app = useAppState();
   const [showCadMenu, setShowCadMenu] = useState(false);
@@ -71,20 +73,6 @@ export default function DesignReviewActions({ projectId, versionId = null }) {
       versionId,
       libraryContext: currentLibraryContext(),
       proposalContext: currentProposalContext(),
-    }));
-  };
-
-  const handleTechnicalPdf = () => {
-    if (!projectId) return;
-    // RP22Report owns the full print/capture pipeline — autoPrint triggers it,
-    // for this same version and no other.
-    navigate(buildReportPairingUrl({
-      route: REPORT_ROUTE.TECHNICAL,
-      projectId,
-      versionId,
-      libraryContext: currentLibraryContext(),
-      proposalContext: currentProposalContext(),
-      extraParams: { autoPrint: '1' },
     }));
   };
 
@@ -156,19 +144,12 @@ export default function DesignReviewActions({ projectId, versionId = null }) {
         Project Report
       </button>
 
-      <button
-        onClick={handleTechnicalPdf}
-        disabled={!projectId}
-        style={{
-          ...BTN_BASE,
-          borderColor: "#625143",
-          color: "#625143",
-          opacity: projectId ? 1 : 0.5,
-        }}
-      >
-        <FileText style={{ width: 16, height: 16, color: "#625143" }} />
-        Download Technical Report (PDF)
-      </button>
+      <DesignReviewTechnicalReportButton
+        projectId={projectId}
+        versionId={versionId}
+        priceData={priceData}
+        style={{ ...BTN_BASE, borderColor: "#625143", color: "#625143" }}
+      />
 
       <div style={{ position: "relative" }}>
         <button
