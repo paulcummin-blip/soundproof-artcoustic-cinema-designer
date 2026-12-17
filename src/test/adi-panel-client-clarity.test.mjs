@@ -183,7 +183,7 @@ describe("the calibration claim is evidence-backed", () => {
 
   it("asks for the re-test when the evidence is missing", () => {
     expect(CALIBRATION_EVIDENCE_MISSING_MESSAGE).toMatch(/was not retained for this run/i);
-    expect(CALIBRATION_EVIDENCE_MISSING_MESSAGE).toMatch(/Re-run calibration/i);
+    expect(CALIBRATION_EVIDENCE_MISSING_MESSAGE).toMatch(/Calibration evidence was not retained/i);
     expect(CALIBRATION_EVIDENCE_MISSING_MESSAGE).toMatch(/delay, gain and polarity/i);
     // It states what was kept, never that the system failed or that a lever was
     // left unevaluated.

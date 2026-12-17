@@ -37,7 +37,7 @@ export const NON_ACTIONABLE_ELECTRONIC_REASON =
 
 /** The winning candidate's change was lost before it was persisted. */
 export const WINNING_CHANGE_NOT_RETAINED_REASON =
-  "The winning candidate's change was not retained with this run, so it cannot be shown or applied. Re-run the Optimisation Plan.";
+  "The winning candidate's change was not retained with this run, so it cannot be shown or applied.";
 
 /** Evaluated changes existed, but none cleared the materiality gate. */
 export const NO_MATERIAL_CHANGE_REASON =

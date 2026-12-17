@@ -56,11 +56,11 @@ export const PLACEMENT_UNDONE_MESSAGE = "Placement undone";
  * tested-lever ledger and the plan's own notes all read this constant.
  */
 export const PLACEMENT_MOVE_NOT_RETAINED =
-  "ADI found that subwoofer placement may improve the result, but the saved run does not contain the exact move. Re-run Bass Optimiser to generate a placement recommendation.";
+  "ADI found that subwoofer placement may improve the result, but the saved run does not contain the exact move, so no placement recommendation is available from it.";
 
 /** The same copy when the design itself has moved on since the evaluation. */
 export const PLACEMENT_PREVIOUS_FOUND_STALE =
-  "Previous result found a possible improvement. Re-run ADI on the current design before applying any change. The design has changed since that evaluation.";
+  "An earlier evaluation found a possible improvement. ADI assesses the current design automatically before any change is applied. The design has changed since that evaluation.";
 
 /**
  * The copy when the evaluation's own baseline is not the P20 the design measures
@@ -68,7 +68,7 @@ export const PLACEMENT_PREVIOUS_FOUND_STALE =
  * different current result, so it is stated as that run's evidence.
  */
 export const PLACEMENT_BASELINE_MISMATCH =
-  "This evaluation compared its candidate with the result it measured when it ran, which is not the result the design measures now. Re-run ADI on the current design before applying any change.";
+  "This evaluation compared its candidate with the result it measured when it ran, which is not the result the design measures now. ADI assesses the current design automatically before any change is applied.";
 
 /** A subwoofer may not leave the wall it is mounted on by more than this. */
 const WALL_TOLERANCE_M = 0.15;

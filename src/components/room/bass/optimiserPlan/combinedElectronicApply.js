@@ -16,13 +16,13 @@ export const COMBINED_ELECTRONIC_APPLY_BLOCK_MESSAGE = Object.freeze({
   [COMBINED_ELECTRONIC_APPLY_BLOCK.INCOMPLETE]:
     "The confirmed configuration is incomplete — missing crossover or tuning settings prevent a complete apply.",
   [COMBINED_ELECTRONIC_APPLY_BLOCK.IDENTITY_MISMATCH]:
-    "The installed subwoofers no longer match the configuration ADI confirmed. Re-run the Optimisation Plan.",
+    "The installed subwoofers no longer match the configuration ADI confirmed.",
   [COMBINED_ELECTRONIC_APPLY_BLOCK.NO_CROSSOVER]:
     "The confirmed crossover configuration is missing — a partial apply is not permitted.",
   [COMBINED_ELECTRONIC_APPLY_BLOCK.NO_TUNING]:
     "The confirmed per-source tuning is missing — a partial apply is not permitted.",
   [COMBINED_ELECTRONIC_APPLY_BLOCK.STALE_FINGERPRINT]:
-    "This optimisation result belongs to an earlier design state. Re-run the Optimisation Plan before applying.",
+    "This optimisation result belongs to an earlier design state.",
   [COMBINED_ELECTRONIC_APPLY_BLOCK.BAD_TUNING]:
     "The confirmed tuning contains duplicate IDs, non-finite values, or missing fields — it cannot be applied safely.",
   [COMBINED_ELECTRONIC_APPLY_BLOCK.BAD_CROSSOVER]:
@@ -40,7 +40,7 @@ export function buildCombinedElectronicApply(){
   // Legacy lever consumers commit only instances. They must never execute half
   // of a combined change; the mounted ADI workflow owns the full transaction.
   return {ok:false,code:COMBINED_ELECTRONIC_APPLY_BLOCK.INCOMPLETE,
-    reason:"Run ADI to apply and verify the complete electronic configuration."};
+    reason:"ADI applies and verifies the complete electronic configuration as a single change."};
 }
 export function buildCombinedElectronicUndo(){
   return {ok:false,code:COMBINED_ELECTRONIC_APPLY_BLOCK.INCOMPLETE,

@@ -50,7 +50,7 @@ const EVALUATED_STATUS = new Set([
  * to evaluate this lever"). The checked list states what the evaluation found;
  * the action belongs to the panel's own control, not beside a family name.
  */
-const GUIDANCE_OUTCOME = /^(re-run|run the bass optimiser|previous result found|tried only|compare subwoofer models)/i;
+const GUIDANCE_OUTCOME = /^(re-run|run the bass optimiser|previous result found|an earlier evaluation found|not included in this saved result|tried only|compare subwoofer models)/i;
 
 /** One short outcome phrase, or null when the row carries none to state. */
 function checkedOutcome(row) {

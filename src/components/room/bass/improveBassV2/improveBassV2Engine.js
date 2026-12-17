@@ -943,7 +943,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
           const checked = current && validateCandidateForRun(current, validationContext);
           if (!checked?.valid || integrated.responseBasis !== "combined-lcr-sub") {
             return { status: "blocked", code: "ADI_INTEGRATION_BASELINE_UNAVAILABLE",
-              error: "ADI could not verify the current speaker/subwoofer integration. Your saved subwoofer results are unchanged. Check the crossover settings and run ADI again.",
+              error: "ADI could not verify the current speaker/subwoofer integration. Your saved subwoofer results are unchanged. Check the crossover settings.",
               baselineParity: buildPersistedBaselineParity(baselineParity), snapshot };
           }
           existingAuthority = checked.result;

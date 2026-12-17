@@ -16,7 +16,8 @@ import { resolveAbsorptionAdvice } from "@/components/room/bass/optimiserPlan/ab
 test("pursuit steps are candidate-specific and state what the application cannot do", () => {
   const placement = buildCalculatedImprovementPursuit({ kindLabel: "Subwoofer placement", change: "Front-left sub moved 0.4 m towards the centre", tuningChanges: [] });
   assert.match(placement[0], /Move the subwoofer position in the System Designer room plan: Front-left sub moved 0.4 m towards the centre\./);
-  assert.ok(placement.some((s) => /run ADI again/i.test(s)));
+  assert.ok(placement.some((s) => /ADI then assesses the design as changed/i.test(s)));
+  assert.ok(!placement.some((s) => /run ADI again/i.test(s)), "no manual re-run instruction");
 
   const seating = buildCalculatedImprovementPursuit({ kindLabel: "Seating position", change: "Row 2 moved 0.3 m forward", tuningChanges: [] });
   assert.match(seating[0], /Move the seat position/);

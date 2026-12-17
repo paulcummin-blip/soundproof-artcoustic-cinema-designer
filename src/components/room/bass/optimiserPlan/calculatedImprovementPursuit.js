@@ -25,7 +25,7 @@ export const PURSUIT_NO_TUNING_LIMITATION =
 export const PURSUIT_TOGETHER =
   "Make every listed change together: the calculated result applies to the full set only.";
 export const PURSUIT_CONFIRM =
-  "Then run ADI again to confirm the result for the design as changed.";
+  "ADI then assesses the design as changed to confirm the result.";
 
 function movementStep(option) {
   const kind = option.kindLabel;

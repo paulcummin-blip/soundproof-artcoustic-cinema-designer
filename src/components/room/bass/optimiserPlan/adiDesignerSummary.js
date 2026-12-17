@@ -89,7 +89,7 @@ export const ADI_ENGINEER_DETAILS_TITLE = "Technical details";
 export const ADI_ACTION_NONE = "—";
 
 export const ADI_STALE_COPY = Object.freeze({
-  MESSAGE: "Previous result found a possible improvement. Re-run ADI on the current design before applying any change.",
+  MESSAGE: "An earlier evaluation found a possible improvement. ADI assesses the current design automatically before any change is applied.",
   INSTRUCTION: "The design has changed since that evaluation.",
   PREVIOUS_LABEL: "Previous best result:",
 });
@@ -619,14 +619,14 @@ export function resolveApplyPermission({ planView, presentation, recommendedLeve
   if (currentP20?.runBaselineDiffers) {
     return {
       allowed: false,
-      reason: "This evaluation was measured against a different current result — run the Bass Optimiser before applying any change.",
+      reason: "This evaluation was measured against a different current result. ADI assesses the current design automatically before any change can be applied.",
     };
   }
   if (presentation?.showApply !== true) {
     return { allowed: false, reason: "There is nothing safe to apply in the current optimisation state." };
   }
   if (planView?.status !== "current" && planView?.status !== undefined && String(planView?.status) !== "current") {
-    return { allowed: false, reason: "This optimisation result belongs to an earlier design state — re-run ADI before applying any change." };
+    return { allowed: false, reason: "This optimisation result belongs to an earlier design state. ADI assesses the current design automatically before any change can be applied." };
   }
   if (planView?.individualEffectsEvaluated !== true) {
     return { allowed: false, reason: "No lever was evaluated on its own, so no change can be applied independently." };

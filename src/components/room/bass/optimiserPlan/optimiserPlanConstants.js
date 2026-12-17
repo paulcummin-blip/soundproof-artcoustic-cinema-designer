@@ -71,15 +71,15 @@ export const OPTIMISER_EVIDENCE_STATUS_LABEL = Object.freeze({
 
 /** Recorded against polarity: its value comes from the combined candidate only. */
 export const POLARITY_NOT_EVALUATED_REASON =
-  "No polarity-only evaluation exists — the polarity value comes from the combined candidate. Re-run the optimiser with polarity isolated before applying it.";
+  "No polarity-only evaluation exists — the polarity value comes from the combined candidate, so it cannot be applied on its own.";
 
 /** Shown when this version has no evaluated optimiser evidence at all (prose only). */
 export const NO_EVALUATED_OPTIMISER_CHANGES =
-  "No evaluated optimiser changes were found. Re-run the optimiser.";
+  "No evaluated optimiser changes were found.";
 
 /** Shown when saved evidence is missing its schema version or predates the current one. */
 export const OPTIMISER_EVIDENCE_UNAVAILABLE =
-  "The saved optimiser evidence could not be read — re-run the optimiser.";
+  "The saved optimiser evidence could not be read.";
 
 /** The lever set in scope for the Optimisation Plan. */
 export const OPTIMISER_LEVER = Object.freeze({

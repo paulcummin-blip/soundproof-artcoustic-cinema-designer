@@ -139,7 +139,7 @@ export const ADI_OPTIMISER_COPY = Object.freeze({
   NO_PLAN:
     "No evaluated optimiser plan is saved for this design yet.",
   STALE:
-    "The saved optimiser plan belongs to an earlier design state. Re-run the optimiser before applying any changes.",
+    "The saved optimiser plan belongs to an earlier design state.",
   LEVER_DATA:
     "The optimiser has identified the limiting issue, but the saved evidence does not yet contain enough lever-level data to apply changes safely.",
   PLAN_AVAILABLE:

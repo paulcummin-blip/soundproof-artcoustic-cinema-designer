@@ -282,8 +282,8 @@ export default function useRunOptimisationPlan({
         const reason = userCancel
           ? "Optimisation cancelled by the user before completion."
           : (stopReason
-            ? `The optimisation stopped before it could complete (${stopReason}). Re-run the Optimisation Plan.`
-            : "The optimisation stopped before it could complete. Re-run the Optimisation Plan.");
+            ? `The optimisation stopped before it could complete (${stopReason}). Use Retry Assessment.`
+            : "The optimisation stopped before it could complete. Use Retry Assessment.");
         saveRunFailure(reason, { terminalOutcome: "evaluation_incomplete" });
         logRunHistory({
           terminalStatus: userCancel ? "cancelled" : "evaluation_incomplete",
@@ -294,7 +294,7 @@ export default function useRunOptimisationPlan({
         return;
       }
       if (result.status === "error" || result.status === "stale") {
-        const reason = result.error || "The optimiser could not complete. Re-run the Optimisation Plan.";
+        const reason = result.error || "The optimiser could not complete. Use Retry Assessment.";
         saveRunFailure(reason, { baselineParity: result.baselineParity || null });
         logRunHistory({
           terminalStatus: "failed",
@@ -403,7 +403,7 @@ export default function useRunOptimisationPlan({
       });
 
       if (!persistedPlan && !runEvidence) {
-        const reason = "The optimiser returned no usable result for this design. Re-run the Optimisation Plan.";
+        const reason = "The optimiser returned no usable result for this design. Use Retry Assessment.";
         // The evaluated result could not be saved: the one failure the optimiser
         // still owns, and the only one that may state itself as a failed run.
         saveRunFailure(reason);
@@ -535,7 +535,7 @@ export default function useRunOptimisationPlan({
         fingerprintsPublished: recommendationPublication.fingerprints,
       }).catch(() => null);
     } catch (err) {
-      const reason = err?.message || "The optimiser could not complete. Re-run the Optimisation Plan.";
+      const reason = err?.message || "The optimiser could not complete. Use Retry Assessment.";
       if (optimiserCompleted) {
         // ── PUBLICATION FAILURE, NOT OPTIMISER FAILURE ──
         // The plan was saved and the run is terminal. The error is from the

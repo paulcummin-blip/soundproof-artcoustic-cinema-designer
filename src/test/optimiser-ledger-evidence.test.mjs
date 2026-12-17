@@ -247,9 +247,11 @@ test('a measured improvement states the value and the one action that offers it'
     p14DeltaDb: null,
   });
   assert.equal(row.status, ADI_ROW_STATUS.TESTED);
-  // The mandated sentence comes first, verbatim; the measured value follows it.
-  assert.match(row.outcome, /^Previous result found a possible improvement\. Re-run ADI on the current design before applying any change\./,
-    'the mandated copy is stated verbatim');
+  // The sentence comes first, verbatim; the measured value follows it. ADI assesses
+  // automatically, so the dealer is never told to run it again.
+  assert.match(row.outcome, /^An earlier evaluation found a possible improvement\. ADI assesses the current design automatically before any change is applied\./,
+    'the agreed copy is stated verbatim');
+  assert.doesNotMatch(row.outcome, /re-run|run ADI/i, 'no manual re-run instruction');
   assert.match(row.outcome, /P20 better by 3 dB/, 'in whole numbers, never overstated');
   assert.equal(row.actionText, null, 'the placement panel carries the re-run, not the row');
   assert.ok(!BANNED_COPY.test(`${row.status} ${row.outcome} ${row.actionText || ''}`), 'no banned copy');

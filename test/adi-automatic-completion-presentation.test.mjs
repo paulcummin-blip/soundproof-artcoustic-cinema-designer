@@ -86,7 +86,8 @@ test("dealer wording matches the agreed copy", () => {
   assert.equal(ADI_COPY.UPDATING, "Updating bass performance\u2026");
   assert.equal(ADI_COPY.OPTIMISING, "Optimising bass performance\u2026");
   assert.equal(ADI_COPY.OPTIMISATION_COMPLETED, "Electronic optimisation completed.");
-  assert.equal(ADI_COPY.NO_FURTHER_IMPROVEMENTS, "No further electronic improvements identified.");
+  assert.equal(ADI_COPY.NO_FURTHER_IMPROVEMENTS, "No meaningful electronic improvement identified. Existing settings retained.");
+  assert.equal(ADI_COPY.CANDIDATE_NOT_APPLIED, "A proposed electronic adjustment could not be verified, so it was not applied. Existing settings retained.");
   assert.equal(ADI_COPY.NO_CHANGES_RECOMMENDED, "No changes recommended.");
   assert.equal(ADI_COPY.ASSESSMENT_FAILED, "Bass assessment could not be completed.");
   const first = resolveBassAuthorityState({ calculationInProgress: true });

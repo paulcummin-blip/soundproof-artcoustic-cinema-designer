@@ -58,11 +58,10 @@ import { resolveAdiLeverStatus } from "./adiLeverStatusAuthority.js";
  */
 export const ADI_ROW_ACTION = Object.freeze({
   /**
-   * The ONE action that makes a previously measured improvement available again.
-   * Never "Re-run to apply": the designer is asked to re-evaluate the design,
-   * not told that a found improvement is simply unavailable.
+   * ADI assesses and optimises automatically, so a dealer is never given a manual
+   * run to perform: the action column carries no instruction for these rows.
    */
-  RERUN_ADI: "Bass Optimiser",
+  RERUN_ADI: null,
 });
 
 /**
@@ -119,9 +118,9 @@ export const ADI_ROW_OUTCOME = Object.freeze({
    * improvement is never withheld, never called "not offered", and never left
    * for the designer to guess at.
    */
-  PREVIOUS_FOUND: "Previous result found a possible improvement. Re-run ADI on the current design before applying any change.",
+  PREVIOUS_FOUND: "An earlier evaluation found a possible improvement. ADI assesses the current design automatically before any change is applied.",
   /** The same rule when the design itself has moved on since the evaluation. */
-  PREVIOUS_FOUND_STALE: "Previous result found a possible improvement. Re-run ADI on the current design before applying any change. The design has changed since that evaluation.",
+  PREVIOUS_FOUND_STALE: "An earlier evaluation found a possible improvement. ADI assesses the current design automatically before any change is applied. The design has changed since that evaluation.",
   /**
    * Gain is a valid lever on any front/rear group layout. A saved run that kept
    * no gain attempt is stated plainly with the single action that evaluates it —
@@ -129,7 +128,7 @@ export const ADI_ROW_OUTCOME = Object.freeze({
    * in this run".
    */
   GAIN_NOT_EVALUATED:
-    "Gain groups are adjustable on this design, but this saved run did not evaluate them. Run the Bass Optimiser to test gain.",
+    "Gain groups are adjustable on this design, but this saved result did not include them.",
   /** Only where the engine genuinely cannot adjust gain (one source, symmetric pair). */
   GAIN_NOT_ADJUSTABLE: "Gain cannot be adjusted for this layout.",
   /** Stated for a movement outside the practical, wall-based placement envelope. */
@@ -140,7 +139,7 @@ export const ADI_ROW_OUTCOME = Object.freeze({
   /** Stated for the subwoofer model / quantity family. */
   COMPARE_SEPARATELY: "Compare subwoofer models separately",
   /** Stated for a supported lever this saved run kept no evidence of searching. */
-  NOT_SEARCHED_IN_RUN: "Re-run the Bass Optimiser to evaluate this lever",
+  NOT_SEARCHED_IN_RUN: "Not included in this saved result",
   /** Stated for seating the run did not need to search. */
   SEATING_LAST_RESORT:
     "Tried only when the practical options cannot resolve the issue",

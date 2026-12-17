@@ -66,7 +66,7 @@ function savedBaselineParity(plan) {
 /** Why a lever's Apply is withheld when parity does not hold. */
 function parityBlockedReason(parity) {
   return parity?.message
-    || "This optimiser result was saved before baseline parity was recorded. Re-run the optimiser from the completed bass calculation before applying any change.";
+    || "This optimiser result was saved before baseline parity was recorded, so no change can be applied from it.";
 }
 
 /**
@@ -399,7 +399,7 @@ export function resolveOptimiserPlanStatus({
   // lever's Undo stays available (the existing undo logic handles it), but no
   // new lever can be applied from this run.
   const runSpent = provenance.hasAppliedRecord;
-  const SPENT_REASON = "This run's recommendations have been applied. Re-run ADI to apply further changes.";
+  const SPENT_REASON = "This run's recommendations have been applied.";
   if (runSpent) {
     for (const lever of levers) {
       if (lever.canApply) {

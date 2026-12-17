@@ -82,7 +82,7 @@ export const COMBINED_NO_CANDIDATE_REASON =
 
 /** The mandated copy when the run kept no calibration evidence to read. */
 export const CALIBRATION_EVIDENCE_MISSING_MESSAGE =
-  "Calibration evidence was not retained for this run. Re-run calibration to evaluate delay, gain and polarity.";
+  "Calibration evidence was not retained for this result, so delay, gain and polarity are not shown.";
 
 /**
  * The same fact stated once more inside Engineer details, where the reader is

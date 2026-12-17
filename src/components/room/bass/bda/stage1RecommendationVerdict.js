@@ -21,7 +21,7 @@ import { rankAcousticEvidence } from "./stage1AcousticRanking";
 import { resolveSimplerLayoutPreference } from "./stage1SimplerLayoutPreference";
 import { resolvePracticalNotes } from "./stage1PracticalAdvice";
 
-const LEGACY_REASON = "This saved discovery has no acoustic qualification evidence. Re-run the layout search.";
+const LEGACY_REASON = "This saved discovery has no acoustic qualification evidence.";
 
 export function buildRecommendationVerdict(result, finalist, evidenceKey, ready) {
   const q = finalist?.qualification;

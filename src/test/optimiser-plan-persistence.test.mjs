@@ -370,7 +370,7 @@ check('TEST 14 — unreadable evidence is reported, never reinterpreted', () => 
 
   const absent = resolveOptimiserPlanStatus({ plan: null });
   assert.equal(absent.status, OPTIMISER_PLAN_STATUS.ABSENT);
-  assert.equal(absent.evidenceMessage, 'No evaluated optimiser changes were found. Re-run the optimiser.');
+  assert.equal(absent.evidenceMessage, 'No evaluated optimiser changes were found.');
 });
 
 // Coverage ends here: every check above is a test.

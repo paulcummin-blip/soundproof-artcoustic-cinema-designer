@@ -51,7 +51,7 @@ export const LEVER_APPLY_BLOCK_MESSAGE = Object.freeze({
   [LEVER_APPLY_BLOCK.NO_PLAN]:
     "No evaluated optimiser plan is saved for this design yet.",
   [LEVER_APPLY_BLOCK.PLAN_NOT_CURRENT]:
-    "This optimiser result belongs to an earlier design state. Re-run the Optimisation Plan before applying any change.",
+    "This optimiser result belongs to an earlier design state.",
   [LEVER_APPLY_BLOCK.UNKNOWN_LEVER]:
     "This lever cannot be applied on its own.",
   [LEVER_APPLY_BLOCK.NOT_EVALUATED]: INDIVIDUAL_EFFECT_NOT_EVALUATED,

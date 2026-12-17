@@ -834,8 +834,8 @@ export default function OptimiseAndCalculate({
         const reason = userCancel
           ? "Optimisation cancelled by the user before completion."
           : (stopReason
-            ? `The optimisation stopped before it could complete (${stopReason}). Re-run the Optimisation Plan.`
-            : "The optimisation stopped before it could complete. Re-run the Optimisation Plan.");
+            ? `The optimisation stopped before it could complete (${stopReason}). Use Retry Assessment.`
+            : "The optimisation stopped before it could complete. Use Retry Assessment.");
         logRunHistory({
           terminalStatus: userCancel ? "cancelled" : "evaluation_incomplete",
           publicationStatus: "not_attempted",
@@ -1444,7 +1444,7 @@ export default function OptimiseAndCalculate({
       const originalError = completed?.failure?.message || workflowState.error;
       try {
         if (!completed?.run?.runId) {
-          throw Object.assign(new Error("The completed plan has no run identity. Re-run the Optimisation Plan."),
+          throw Object.assign(new Error("The completed plan has no run identity. Use Retry Assessment."),
             { persistenceOutcome: OUTCOME.ADMISSION_DENIED });
         }
         // Do NOT unconditionally clear the failure flag, and do NOT infer
