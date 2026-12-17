@@ -38,8 +38,9 @@ import BassPerformanceSummary from "@/components/room/bass/bda/BassPerformanceSu
 import useProgressiveSections from "@/components/room/bass/bda/useProgressiveSections";
 import {
   SECTION, SECTION_STATE, resolveSectionStates, describeLayout, describeSelection,
-  describeOptimisation, isOptimisationApplied,
+  describeOptimisation, isOptimisationApplied, productsSelected,
 } from "@/components/room/bass/bda/progressiveWorkflow";
+import ModelsRequiredNotice from "@/components/room/bass/bda/ModelsRequiredNotice";
 import { useOptimiserPlanView } from "@/components/room/bass/optimiserPlan/useOptimiserPlanView";
 import BassPerformanceStrip from "@/components/room/bass/bda/BassPerformanceStrip";
 import P20SeatStrip from "@/components/room/bass/bda/P20SeatStrip";
@@ -253,6 +254,9 @@ export default function BassDesignAssistant({
   // A subwoofer arrangement exists: the design has a layout, so the dependent
   // sections unlock and the live room response becomes available.
   const layoutChosen = hasSubwoofers;
+  // Product-specific performance (P14/P18/P19/P20, optimisation) belongs to a
+  // complete system: every installed subwoofer must be a selected product.
+  const productsReady = productsSelected(subwooferInstances);
 
   // ── Progressive workflow: Layout → Selection → Performance ──
   // Three sequential sections. ADI optimisation is not a separate step and has
@@ -450,10 +454,16 @@ export default function BassDesignAssistant({
                 )}
                 {/* Authoritative P14/P18/P19/P20 performance result strip.
                     Placement preview subdues ONLY the result indicators. */}
-                <BassPerformanceStrip placementPreviewActive={isPlacementPreview} readOnly={readOnly} />
-                {/* P20 individual seat-consistency results — directly below the
-                    strip: the headline and its seat grades are one presentation. */}
-                <P20SeatStrip />
+                {productsReady ? (
+                  <>
+                    <BassPerformanceStrip placementPreviewActive={isPlacementPreview} readOnly={readOnly} />
+                    {/* P20 individual seat-consistency results — directly below the
+                        strip: the headline and its seat grades are one presentation. */}
+                    <P20SeatStrip />
+                  </>
+                ) : (
+                  <ModelsRequiredNotice />
+                )}
                 {/* The live Room Response graph — visual authority for every
                     RP22 result. Contains the RSP / All Seats / individual
                     response selector, and Graph Options for additional curves
@@ -479,7 +489,7 @@ export default function BassDesignAssistant({
                 integration: available on demand, beneath the graph. ADI runs
                 automatically; this surface reports progress, the achievable
                 result and any recovery action. */}
-            <OptimiseAndCalculate
+            {productsReady && <OptimiseAndCalculate
               roomDims={roomDims || appState?.roomDims}
               seatingPositions={seatingPositions}
               subwooferInstances={subwooferInstances}
@@ -494,7 +504,7 @@ export default function BassDesignAssistant({
               disabled={disabled}
               readOnly={readOnly}
               hasResults={hasResults}
-            />
+            />}
           </div>
         )}
       </ProgressiveSection>

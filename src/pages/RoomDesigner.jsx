@@ -46,6 +46,7 @@ import { computeSeatHudMetrics } from "@/components/utils/computeSeatHudMetrics"
 import { rolesForLayout } from "@/components/utils/surroundRoleMap";
 import { deriveSubwoofersFromCfg } from "@/components/utils/deriveSubwoofersFromCfg";
 import { bassInputAdapter } from "@/components/utils/subwooferInstanceMigration";
+import { drawableSubwoofers } from "@/components/utils/subwooferDrawingAuthority";
 import { safeCanon, mergePreserveOverheads, cloneRoleWithModel, speakersEqual, preserveSurroundModels } from "@/components/room/utils/speakerHelpers";
 import { DOLBY_PRESETS, seedSpeakersFromPreset, getTargetOverheadIds, ensureAtmosOverheads } from "@/components/room/utils/dolbyHelpers";
 import { getModelDimsM } from "@/components/roomdesigner/utils/getModelDimsM";
@@ -962,8 +963,11 @@ function RoomDesignerWithState() {
       rearOrientation: appState?.rearSubsCfg?.orientation ?? null,
     });
     return {
-      frontSubsForRendering: adapted.filter(s => s?.group === 'front'),
-      rearSubsForRendering: adapted.filter(s => s?.group === 'rear'),
+      // A cabinet is drawn only once its actual product (and so its real
+      // dimensions) is known; an arrangement without models keeps its quantity
+      // and positions but draws nothing.
+      frontSubsForRendering: drawableSubwoofers(adapted.filter(s => s?.group === 'front')),
+      rearSubsForRendering: drawableSubwoofers(adapted.filter(s => s?.group === 'rear')),
     };
   }, [appState?.subwooferInstances, appState?.frontSubsCfg?.orientation, appState?.rearSubsCfg?.orientation]);
 

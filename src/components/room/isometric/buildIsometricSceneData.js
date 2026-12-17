@@ -27,6 +27,7 @@ import { resolveSpeakerYaw } from "@/components/utils/speakerAimResolver";
 import { isCentreCabinetRole, resolveCentreCabinetFootprintM } from "@/components/utils/frontStageModeAuthority";
 import { resolveSoundbarCabinetLengthMm } from "@/components/models/speakers/soundbarCabinetVariant";
 import { bassInputAdapter } from "@/components/utils/subwooferInstanceMigration";
+import { drawableSubwoofers } from "@/components/utils/subwooferDrawingAuthority";
 import { storedSubwooferBottomM, subwooferCentreZM } from "@/components/utils/subwooferDrawingHeight";
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 
@@ -176,7 +177,7 @@ export function buildSubwooferMeshData({ appState, stableDimensions }) {
     rearOrientation: appState?.rearSubsCfg?.orientation ?? null,
   });
   const out = [];
-  for (const s of adapted) {
+  for (const s of drawableSubwoofers(adapted)) {
     if (!s || s.enabled === false) continue;
     const meta = getSpeakerModelMeta(s?.model, s?.orientation) || {};
     const widthM = Number.isFinite(meta?.widthM) && meta.widthM > 0 ? meta.widthM : 0.50;

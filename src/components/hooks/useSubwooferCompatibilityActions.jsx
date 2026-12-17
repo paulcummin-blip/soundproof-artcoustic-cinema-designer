@@ -24,7 +24,6 @@
 
 import { useCallback, useMemo, useRef } from "react";
 import {
-  applyModelChange,
   applyCountChange,
   applyBottomHeightChange,
   applyPlacementPreset,
@@ -37,6 +36,8 @@ import {
   MIGRATION_STATE,
 } from "@/components/utils/subwooferInstanceCompatibility";
 import { subwooferModelKey } from "@/components/utils/subwooferDisplayLabel";
+import { resolveGroupModelDisplay } from "@/components/utils/subwooferDrawingAuthority";
+import { applyGroupModelSelection } from "@/components/utils/subwooferModelSelection";
 import { neutraliseSubwooferTuning } from "@/components/utils/subwooferNeutralTuning";
 import { resetOptimiserPlanAuthority } from "@/components/room/bass/optimiserPlan/optimiserPlanStore.js";
 import { resetAppliedCalibrationAuthority } from "@/components/room/bass/appliedCalibrationAuthority/appliedCalibrationAuthorityStore.js";
@@ -83,17 +84,13 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
   const frontModelDisplay = useMemo(() => {
     const enabled = instances.filter((i) => i?.legacyGroup === "front" && i.enabled !== false);
     if (enabled.length === 0) return subwooferModelKey(frontSubsCfg?.model) || null;
-    const models = new Set(enabled.map((i) => subwooferModelKey(i.model)).filter(Boolean));
-    if (models.size === 1) return [...models][0];
-    return "__mixed__";
+    return resolveGroupModelDisplay(enabled);
   }, [instances, frontSubsCfg]);
 
   const rearModelDisplay = useMemo(() => {
     const enabled = instances.filter((i) => i?.legacyGroup === "rear" && i.enabled !== false);
     if (enabled.length === 0) return subwooferModelKey(rearSubsCfg?.model) || null;
-    const models = new Set(enabled.map((i) => subwooferModelKey(i.model)).filter(Boolean));
-    if (models.size === 1) return [...models][0];
-    return "__mixed__";
+    return resolveGroupModelDisplay(enabled);
   }, [instances, rearSubsCfg]);
 
   // --- Quantity derived from enabled canonical instances ---
@@ -158,7 +155,7 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
   // uses it. "__mixed__" is never saved as a product model.
   const setFrontSubModel = useCallback((model) => {
     if (!hasCanonical) return;
-    const next = applyModelChange(instances, "front", model, appState?.roomDims, frontSubsCfg?.orientation);
+    const next = applyGroupModelSelection(instances, "front", model, appState?.roomDims, frontSubsCfg?.orientation);
     const enabledFront = next.filter((i) => i?.legacyGroup === "front" && i.enabled !== false);
     const overrides = enabledFront.length === 0 ? { front: { model } } : undefined;
     commitInstances(next, overrides);
@@ -166,7 +163,7 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
 
   const setRearSubModel = useCallback((model) => {
     if (!hasCanonical) return;
-    const next = applyModelChange(instances, "rear", model, appState?.roomDims, rearSubsCfg?.orientation);
+    const next = applyGroupModelSelection(instances, "rear", model, appState?.roomDims, rearSubsCfg?.orientation);
     const enabledRear = next.filter((i) => i?.legacyGroup === "rear" && i.enabled !== false);
     const overrides = enabledRear.length === 0 ? { rear: { model } } : undefined;
     commitInstances(next, overrides);

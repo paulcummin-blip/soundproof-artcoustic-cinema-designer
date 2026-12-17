@@ -115,7 +115,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
                     <ModelValueText muted={!compat.frontModelDisplay}>
                       {compat.frontModelDisplay
                         ? (compat.frontModelDisplay === "__mixed__" ? "Mixed" : subwooferDisplayLabel(compat.frontModelDisplay))
-                        : "Select subwoofer model"}
+                        : "Select model"}
                     </ModelValueText>
                   </ModelSelectTrigger>
                   <SelectContent>
@@ -251,7 +251,7 @@ export default function SubwooferPanel({ appState, disabled, frontSubsCfg, rearS
                     <ModelValueText muted={!compat.rearModelDisplay}>
                       {compat.rearModelDisplay
                         ? (compat.rearModelDisplay === "__mixed__" ? "Mixed" : subwooferDisplayLabel(compat.rearModelDisplay))
-                        : "Select subwoofer model"}
+                        : "Select model"}
                     </ModelValueText>
                   </ModelSelectTrigger>
                   <SelectContent>

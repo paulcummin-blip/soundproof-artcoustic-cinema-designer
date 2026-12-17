@@ -1,6 +1,6 @@
 import { getProjectHydration } from "@/components/state/projectHydrationStore";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useAppState } from "@/components/AppStateProvider";
+import { useAppState } from "@/components/AppStateProvider"; import { allEnabledSubwoofersHaveModels } from "@/components/utils/subwooferDrawingAuthority";
 import { getSaveMode } from "@/components/state/sharedProjectSave";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { selectCandidateFromPool } from "@/components/utils/bassOperatingEnvelopeOptimiser";
@@ -649,7 +649,7 @@ export default function BassBackgroundAnalysisOwner({ children, scopeId = "free"
     && !!fingerprints?.geometry
     && !!cacheKey
     && !!targetKey
-    && sources.length > 0
+    && sources.length > 0 && allEnabledSubwoofersHaveModels(appState?.subwoofers) /* full assessment needs selected products */
     && seatingPositions.length > 0;
 
   const lastSettledBassInput = useRef(null);
