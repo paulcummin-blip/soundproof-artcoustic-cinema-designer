@@ -1,4 +1,4 @@
-import { rsCommercialReleaseOpen } from '../../shared/richerSoundsCommercialRelease.js';
+import { rsCreditAllocationOpen } from '../../shared/richerSoundsCommercialRelease.js';
 import { hasPendingStoreCharge, rsCentralPosition } from '../../shared/rsAllocationLedger.js';
 import { getCapacityLedgerEntries } from '../../shared/capacityAuthority.js';
 import { acquireCreationLock, releaseCreationLock } from '../../shared/projectCreationLock.js';
@@ -198,7 +198,7 @@ export default async function syncUkTurnoverRewards(req) {
     // RS-01 collective turnover: Richer Sounds accounts are rewarded collectively
     // at the Custom Install - 93 master account, never individually. Resolve 93
     // and the set of RS account ids here so the per-dealer loop can short-circuit
-    // RS stores into a collective sum. A failed master resolution yields an empty
+    // RS stores for completeness. Account 93 already contains the group total. A failed master resolution yields an empty
     // set, so RS stores are simply skipped (no reward) rather than rewarded
     // individually — fail closed for the collective programme.
     const rsMaster = await resolveRicherSoundsMasterAccount(base44.asServiceRole);
@@ -256,6 +256,16 @@ export default async function syncUkTurnoverRewards(req) {
     const errors = [];
     const dealerResults = [];
 
+    // Keep scheduled calls bounded. Process the complete RS roster together.
+    const batch = body.batch;
+    const individual = contract.dealers.filter(d => !rsAccountIds.has(linksByDealerId.get(d.dealer_account_id)?.account_id));
+    if (batch === 'group') {
+      contract.dealers = contract.dealers.filter(d => rsAccountIds.has(linksByDealerId.get(d.dealer_account_id)?.account_id));
+    } else if (Number.isInteger(batch) && batch >= 0 && batch < 8) {
+      contract.dealers = individual.filter((_, index) => index % 8 === batch);
+    } else if (batch !== undefined) {
+      throw new Error('Invalid turnover batch');
+    }
     for (const dealerEntitlement of contract.dealers) {
       const dealerId = dealerEntitlement.dealer_account_id;
       const link = linksByDealerId.get(dealerId);
@@ -273,10 +283,10 @@ export default async function syncUkTurnoverRewards(req) {
       const accountId = link.account_id;
 
       // RS-01: Richer Sounds accounts are rewarded collectively at 93, never
-      // individually. Record this store's turnover for the collective sum, append
+      // individually. Record this store's turnover for completeness, append
       // a display-only TurnoverRecord snapshot, and skip per-store reconciliation.
       if (rsAccountIds.has(accountId)) {
-        if (!rsCommercialReleaseOpen) {
+        if (!rsCreditAllocationOpen) {
           dealerResults.push({
             dealer_account_id: dealerId,
             sound_proof_account_id: accountId,
@@ -519,19 +529,19 @@ export default async function syncUkTurnoverRewards(req) {
 
     // RS-01 collective turnover reconciliation: award the collective Richer Sounds
     // turnover reward to Custom Install - 93 only. No individual RS store
-    // receives a UK_TURNOVER_REWARD entry. The collective sum of all RS stores'
-    // turnover (including 93 itself) is mapped to contiguous £10,000 milestones
-    // and reconciled against 93's ledger with collective idempotency keys.
-    const completeRsTurnover = rsMasterAccountId
+    // receives a UK_TURNOVER_REWARD entry. The Portal puts the inclusive
+    // group total on 93. Branch figures are informational, never additive.
+    const group = collectiveTurnoverByDealer.find(row => row.accountId === rsMasterAccountId);
+    const completeRsTurnover = group && group.ts
+      && collectiveTurnoverByDealer.every(row => row.ts === group.ts)
       && collectiveTurnoverByDealer.length === rsAccountIds.size
       && collectiveTurnoverByDealer.every(({ turnover }) => Number.isFinite(turnover));
-    if (rsCommercialReleaseOpen && rsAccountIds.size && !completeRsTurnover) {
+    if (rsCreditAllocationOpen && !Number.isInteger(batch) && rsAccountIds.size && !completeRsTurnover) {
       errorCount += 1;
       errors.push('RS_COLLECTIVE_TURNOVER_UNVERIFIED: existing entitlement left unchanged');
     }
-    if (rsCommercialReleaseOpen && completeRsTurnover && collectiveTurnoverByDealer.length > 0) {
-      const collectiveSum = collectiveTurnoverByDealer.reduce(
-        (n, d) => n + (Number(d.turnover) || 0), 0);
+    if (rsCreditAllocationOpen && completeRsTurnover && collectiveTurnoverByDealer.length > 0) {
+      const collectiveSum = group.turnover;
       const step = TURNOVER_REWARD_RULE.thresholdStepGbp;
       const earnedThresholds = [];
       for (let t = step; t <= Math.floor(collectiveSum / step) * step; t += step) {
@@ -573,7 +583,12 @@ export default async function syncUkTurnoverRewards(req) {
             if (marker && marker.source_ref?.verified_entitlement !== verifiedEntitlement) {
               throw new Error('RS_COLLECTIVE_SNAPSHOT_CONFLICT');
             }
-            if (!dryRun && !marker) {
+            const lastVerified = masterLedger.some(entry =>
+              entry.source_ref?.reward_program === 'UK_TURNOVER_REWARD_COLLECTIVE_RS'
+              && entry.source_ref?.calendar_year === calendarYear
+              && entry.source_ref?.verified_entitlement === verifiedEntitlement
+              && Date.parse(entry.source_ref.entitlement_calculated_at) === latestCollectiveTime);
+            if (!dryRun && !marker && !lastVerified) {
               collectiveSafeToRelease = false;
               const record = await collectiveService.entities.CapacityLedger.create({
                 account_id: rsMasterAccountId, transaction_type: 'REVERSAL', delta: 0,
