@@ -30,7 +30,9 @@ import { ISSUED_DOCUMENT_LABEL, ISSUED_DOCUMENT_TYPE } from '@/components/librar
 import { standardFilenameForExportRecord } from './standardAssetFilename';
 import AssetDeleteButton from './AssetDeleteButton';
 import { assetFetchPolicy } from './projectAssetsSessionCache';
-import { formatAssetDate, formatAssetTimestamp, sortAssetsByCreatedDesc } from './assetTimestamp';
+import { formatAssetTimestamp, sortAssetsByCreatedDesc } from './assetTimestamp';
+import { shortDocumentTitle } from '@/components/library/libraryDocumentTitle';
+import { documentCreatedAt, formatLibraryDateTime } from '@/components/library/libraryFormat';
 
 /** Human-friendly label for a document type, falling back to the raw value. */
 function documentTypeLabel(documentType) {
@@ -120,7 +122,7 @@ function AssetRow({ icon: Icon, name, sub, onOpen, onDownload, canOpen = true, d
         className="flex-1 min-w-0 text-left disabled:cursor-default"
         title={canOpen ? `Open ${name}` : name}
       >
-        <span className={`block text-xs font-medium text-[#1B1A1A] truncate ${canOpen ? 'hover:underline' : ''}`} title={name}>{name}</span>
+        <span className={`block text-xs font-medium text-[#1B1A1A] truncate ${canOpen ? 'hover:underline' : ''}`} title={rowTitle || name}>{name}</span>
         {sub && <span className="block text-[10px] text-[#8B8378] truncate" title={rowTitle || sub}>{sub}</span>}
       </button>
       <button
@@ -159,15 +161,15 @@ function renderSortedAssetRows({ exportRecords, imageRecords, versionNameById, p
   return entries.map(({ record, kind }) => {
     const fullTimestamp = formatAssetTimestamp(record?.created_date);
     if (kind === 'export') {
-      const dateStr = formatAssetDate(record?.created_date);
+      const dateStr = formatLibraryDateTime(documentCreatedAt(record));
       const fname = standardFilenameForExportRecord(record, project, versionNameById);
       return (
         <AssetRow
           key={record.id}
           icon={FileText}
-          name={fname}
-          sub={`${documentTypeLabel(record.document_type)}${record.rendering === 'text_vector' ? ' · Text-only fallback — regenerate for designed PDF' : ''}${dateStr ? ' · ' + dateStr : ''}`}
-          rowTitle={fullTimestamp}
+          name={shortDocumentTitle(record)}
+          sub={`${dateStr || ''}${record.rendering === 'text_vector' ? `${dateStr ? ' · ' : ''}Text-only fallback — regenerate for designed PDF` : ''}` || null}
+          rowTitle={fname}
           onOpen={openSingle(record)}
           onDownload={downloadSingle(record, 'document.pdf', fname)}
           deleteButton={!record.sharedLibraryRecord &&

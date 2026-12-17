@@ -16,6 +16,8 @@
  *                           top of its group.
  */
 
+import { compareNewestFirst } from '@/components/library/libraryFormat';
+
 const DATE_OPTIONS = { day: '2-digit', month: 'short', year: 'numeric' };
 const TIME_OPTIONS = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
 
@@ -54,9 +56,8 @@ export function sortAssetsByCreatedDesc(exportRecords = [], imageRecords = []) {
   for (const record of imageRecords) {
     if (record?.file_url) entries.push({ record, kind: 'image' });
   }
-  return entries.sort((a, b) => {
-    const ta = a.record?.created_date ? new Date(a.record.created_date).getTime() : 0;
-    const tb = b.record?.created_date ? new Date(b.record.created_date).getTime() : 0;
-    return tb - ta;
-  });
+  // Issued documents are ordered by their own issuance time (exported_at, with
+  // created_date for legacy records); images by created_date. The full
+  // timestamp decides, so same-day documents keep their true order.
+  return entries.sort(compareNewestFirst);
 }
