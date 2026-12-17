@@ -1,0 +1,49 @@
+{
+  "name": "Daily Trade Turnover Reward Sync",
+  "description": "Trade turnover and Professional Project credits at 03:00 Europe/London. Check the Portal import receipt and complete dealer roster.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 3 * * *",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "daily_trade_turnover_sync",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "sync_turnover": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncUkTurnoverRewards",
+            "args": {
+              "dry_run": true,
+              "stream": "trade",
+              "calendar_year": "${ now | strftime(\"%Y\") | tonumber }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Trade turnover and project credits",
+            "description": "Reconcile the minimal Lovable entitlement contract into the append-only ledger"
+          }
+        }
+      }
+    ]
+  }
+}
