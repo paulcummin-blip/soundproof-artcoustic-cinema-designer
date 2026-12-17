@@ -15,7 +15,9 @@ import { backendReleaseIdentity, safeReleaseIdentity } from './releaseIdentity.j
  *   3. Atomically updates the group (occurrence count, highest severity,
  *      affected production accounts).
  *   4. Determines whether an email notification should be sent (initial,
- *      escalation, new account, recurrence, 24-hour reminder, or skip).
+ *      escalation, new account, recurrence, recurring-incident new occurrence
+ *      after 24 hours, or skip). The email keeps incident history (cumulative)
+ *      apart from the current occurrence (HEALTH-21A).
  *   5. Atomically claims the notification via conditional updateMany so
  *      concurrent occurrences cannot send duplicate emails.
  *   6. Sends the alert email (fail-open: a failure never blocks the response).
@@ -41,6 +43,7 @@ import {
 } from './notificationRules.js';
 import { buildAlertEmailHtml, buildEmailSubject } from './incidentEmailBuilder.js';
 import { resolveIncidentIdentity, readAlertConfig } from './incidentIdentityResolver.js';
+import { readIncidentOccurrenceRows, summariseOccurrenceHistory, describeDiagnosticStatus } from './incidentPresentation.js';
 
 const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
 const ALERT_SEVERITIES = new Set(['critical', 'high']);
@@ -96,6 +99,7 @@ async function sendAlertNotification(serviceClient, params) {
     reference, component, operation, severity, diagnosticSummary, identity,
     user_blocked, workaround_available, cause_classification,
     environment, failure_mechanism, error_code, action, occurrenceCount,
+    firstDetectedAt, history, current, diagnostics,
   } = params;
 
   const config = await readAlertConfig(serviceClient);
@@ -113,6 +117,7 @@ async function sendAlertNotification(serviceClient, params) {
     reference, component, operation, severity, diagnosticSummary, identity,
     user_blocked, workaround_available, cause_classification,
     environment, occurrenceCount, action,
+    firstDetectedAt, history, current, diagnostics,
   });
 
   let lastError = null;
@@ -387,7 +392,34 @@ async function recordIncidentOccurrence(serviceClient, details) {
     };
   }
 
-  // 9. Send the alert email (fail-open).
+  // 9. Build the incident history and current-occurrence context for the email
+  // (HEALTH-21A). Read only after the claim is won, so skipped occurrences cost
+  // nothing. Fail-open: when it cannot be read the email says so.
+  let history = null;
+  try {
+    const { rows, truncated } = await readIncidentOccurrenceRows(
+      serviceClient.asServiceRole.entities.IncidentOccurrence, { incident_id: group.id });
+    // The link in step 5b is best-effort; make sure this occurrence is counted once.
+    if (!rows.some((r) => r.id === occurrenceRecordId)) {
+      rows.push({ id: occurrenceRecordId, project_id: project_id || null, version_id: version_id || null, timestamp: nowIso });
+    }
+    history = summariseOccurrenceHistory({ rows, truncated, counter: currentGroup.occurrence_count, currentProjectId: project_id || null });
+  } catch (err) {
+    console.error(`[incidentRecorder] could not read incident history: ${err?.message || err}`);
+  }
+  const current = {
+    occurredAt: nowIso, errorCode: error_code, httpStatus: http_status || null, stageFailed: stage_failed || null,
+    accountId: account_id || null, projectId: project_id || null, versionId: version_id || null,
+    frontendBuildId: safeReleaseIdentity(frontend_build_id), backendReleaseId: backendReleaseIdentity(),
+  };
+  const diagnostics = describeDiagnosticStatus({
+    error_code, http_status, stage_failed, cause_classification, cause_summary, workaround_available,
+    recovery_attempted: currentGroup.recovery_attempted === true,
+    recovery_successful: currentGroup.recovery_successful === true,
+    recovery_summary: currentGroup.recovery_summary || null,
+  });
+
+  // 10. Send the alert email (fail-open).
   const notificationResult = await sendAlertNotification(serviceClient, {
     reference: group.incident_reference,
     component, operation, severity,
@@ -396,9 +428,11 @@ async function recordIncidentOccurrence(serviceClient, details) {
     user_blocked, workaround_available, cause_classification,
     environment: env, failure_mechanism: failureMechanism, error_code, action,
     occurrenceCount: currentGroup.occurrence_count || 1,
+    firstDetectedAt: currentGroup.first_detected_at || group.first_detected_at || null,
+    history, current, diagnostics,
   });
 
-  // 10. Update notification status. Release claim on failure.
+  // 11. Update notification status. Release claim on failure.
   if (notificationResult.status === 'sent') {
     await serviceClient.asServiceRole.entities.SystemHealthIncident.updateMany(
       { id: group.id },
