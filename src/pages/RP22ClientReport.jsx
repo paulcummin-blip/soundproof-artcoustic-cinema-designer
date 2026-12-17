@@ -76,12 +76,11 @@ import useFrozenReportBass from '@/components/report/useFrozenReportBass';
 import {
   subscribeIsometricReportReady,
   isometricReportReady,
-  isometricReportStatus,
-  isometricReportError,
-  requestIsometricRetry,
   clearIsometricReportReadiness,
 } from '@/components/report/isometric/isometricReportReadinessStore';
 import IsometricReportImage from '@/components/report/isometric/IsometricReportImage';
+import IsometricPreparationNotice from '@/components/report/isometric/IsometricPreparationNotice';
+import useIsometricPreparation from '@/components/report/isometric/useIsometricPreparation';
 import ReportSnapshotBanner from "@/components/report/ReportSnapshotBanner";
 import ReportUpdatingNotice from "@/components/report/ReportUpdatingNotice";
 import ReportGateDiagnosticsPanel from "@/components/report/ReportGateDiagnosticsPanel";
@@ -210,23 +209,20 @@ function GenerateClientReport({ reportIntent, onStored }) {
     () => isometricReportReady(isometricReadinessKey),
     () => false,
   );
-  // Isometric capture failure: when the report-only WebGL render throws, the
-  // store carries the error so the UI can show it and offer Retry instead of
-  // spinning on "PDF not ready" forever.
-  const isometricCaptureStatus = useSyncExternalStore(
-    subscribeIsometricReportReady,
-    () => isometricReportStatus(isometricReadinessKey),
-    () => 'pending',
-  );
-  const isometricCaptureError = useSyncExternalStore(
-    subscribeIsometricReportReady,
-    () => isometricReportError(isometricReadinessKey),
-    () => null,
-  );
-  const isometricCaptureFailed = isometricCaptureStatus === 'failed';
-  const handleRetryIsometric = useCallback(() => {
-    requestIsometricRetry(isometricReadinessKey);
-  }, [isometricReadinessKey]);
+  // Bounded illustration preparation: it always resolves to ready, recovering
+  // automatically, or a failure with one Retry image action. A failure is reported
+  // to System Health once, as report illustration preparation, and never blocks
+  // the saved report, the verified engineering or the registered Speaker Design.
+  // `illustrationActive` is declared with the readiness below, once it is known.
+  const [illustrationActive, setIllustrationActive] = React.useState(false);
+  const illustration = useIsometricPreparation({
+    readinessKey: isometricReadinessKey,
+    active: illustrationActive,
+    projectId,
+    versionId: authority.versionId || null,
+  });
+  const isometricCaptureFailed = illustration.failed;
+  const handleRetryIsometric = illustration.retry;
   // Clear isometric readiness when the project or version changes, so a stale
   // image from a previous project is never reused.
   React.useEffect(() => {
@@ -890,6 +886,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
       : readinessBase;
 
   const reportReady = readiness.state === REPORT_STATE.READY;
+  // The illustration is prepared as soon as the report data is ready: the clock that
+  // bounds it starts then.
+  React.useEffect(() => { setIllustrationActive(reportReady); }, [reportReady]);
   // ── Unified report loading overlay ──────────────────────────────────────
   // One continuous loading experience replaces the detailed preparation
   // checklist and the separate late ADI banner. The report stays hidden until
@@ -1223,38 +1222,10 @@ function GenerateClientReport({ reportIntent, onStored }) {
             <Download className="w-4 h-4 mr-2" style={{ color: "#FFFFFF", flexShrink: 0 }} />
             {generationFailed ? (failedRetry ? 'Retry report' : panelOwnsExportFailure ? 'Report not stored' : 'Report unavailable')
               : exporting ? 'Storing report…' : publication.status === 'complete' ? 'Report stored'
+              : isometricCaptureFailed ? 'Illustration needed'
               : adiRunning ? 'Writing project summary…' : 'Preparing Project Report…'}
           </Button>
         </div>
-        {reportReady && isometricCaptureFailed && !exporting && (
-          <div className="client-report-screen-only" style={{
-            padding: "8px 32px",
-            fontSize: 12,
-            color: "#4A230F",
-            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            flexWrap: "wrap",
-          }}>
-            <span>Isometric image could not be generated: {isometricCaptureError}</span>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleRetryIsometric}
-              style={{
-                fontFamily: "Didact Gothic, Century Gothic, sans-serif",
-                backgroundColor: "#213428",
-                border: "1px solid #213428",
-                color: "#FFFFFF",
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-              }}
-            >
-              Retry Image
-            </Button>
-          </div>
-        )}
         {reportReady && !exportIntegrity.ready && !exporting && !isometricCaptureFailed && (
           <div className="client-report-screen-only" style={{
             padding: "4px 32px 0",
@@ -1267,6 +1238,12 @@ function GenerateClientReport({ reportIntent, onStored }) {
           </div>
         )}
       </div>
+
+      {/* The one illustration notice and the one Retry image action. It does not
+          wait for the rest of the report to be ready, and states no internal error. */}
+      {isometricCaptureFailed && !exporting && (
+        <IsometricPreparationNotice message={illustration.message} onRetry={handleRetryIsometric} />
+      )}
 
       {publication.status !== 'idle' && (
         <ReportExportProgressPanel

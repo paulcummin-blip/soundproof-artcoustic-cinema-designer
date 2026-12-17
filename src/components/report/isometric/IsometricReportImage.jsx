@@ -16,8 +16,14 @@
 //
 // CAPTURE DIAGNOSTICS: each lifecycle stage is logged to the console with the
 // readinessKey prefix so an admin can trace a stuck capture in the browser DevTools
-// console. A failed capture sets the store's failure state (not just ready=false)
-// so the UI can show the error and offer Retry instead of spinning indefinitely.
+// console.
+//
+// BOUNDED PREPARATION: a failed attempt never leaves the report preparing. A
+// temporary failure is retried automatically a bounded number of times
+// ('recovering'); an unsupported browser (no WebGL) is confirmed once up front and
+// is never asked to create a context again; every other failure is terminal and
+// offers the dealer one Retry image action. Only ONE instance prepares the image
+// at a time, so a failure is one attempt, not several.
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
@@ -35,12 +41,21 @@ import { buildHeadMesh } from "@/components/room/isometric/buildHeadMesh";
 import { computeReportIsometricCamera } from "./reportIsometricFraming";
 import {
   setIsometricReportReady,
-  setIsometricReportFailed,
   setIsometricReportDataUrl,
   isometricRetryNonce,
   isometricReportStatus,
   subscribeIsometricReportReady,
+  bumpIsometricAutoRetry,
+  claimIsometricPreparation,
+  releaseIsometricPreparation,
+  isometricPreparationOwner,
+  ISOMETRIC_FAILURE,
 } from "./isometricReportReadinessStore";
+import {
+  illustrationError,
+  probeWebGlSupport,
+  settleIllustrationAttemptFailure,
+} from "./isometricPreparation";
 
 const RENDER_WIDTH = 1200;
 const RENDER_HEIGHT = 1600;
@@ -110,6 +125,17 @@ export default function IsometricReportImage({
     () => 0,
   );
 
+  // One instance prepares the image. A second instance (the display page) leaves
+  // it to the claimant, and takes over only when the claimant lets go.
+  const ownerRef = useRef(null);
+  if (!ownerRef.current) ownerRef.current = `iso-${Math.random().toString(36).slice(2)}`;
+  const claimant = useSyncExternalStore(
+    subscribeIsometricReportReady,
+    () => isometricPreparationOwner(readinessKey),
+    () => null,
+  );
+  const claimedByOther = !!claimant && claimant !== ownerRef.current;
+
   // Render-generation guard: each effect run gets a unique generation number.
   // A stale cleanup only clears readiness if it is STILL the current generation,
   // so an obsolete cleanup can never wipe a newer successful capture.
@@ -120,12 +146,26 @@ export default function IsometricReportImage({
     let disposed = false;
     let renderer = null;
     let scene = null;
+    let recoveryTimer = null;
+    const owner = ownerRef.current;
 
     // If a standalone capture has already produced an image for this key, skip
     // the re-capture — the display page reads the dataUrl from the store.
-    if (skipIfReady && isometricReportStatus(readinessKey) === 'ready') {
+    const storedStatus = isometricReportStatus(readinessKey);
+    if (skipIfReady && storedStatus === 'ready') {
       // eslint-disable-next-line no-console
       console.info(LOG_PREFIX, readinessKey, "skipped — store already ready");
+      return () => {};
+    }
+    // A terminal failure stands until the dealer retries: a remount or a design
+    // re-render never asks the browser for another WebGL context.
+    if (readinessKey && storedStatus === 'failed') {
+      // eslint-disable-next-line no-console
+      console.info(LOG_PREFIX, readinessKey, "skipped — preparation failed, awaiting retry");
+      return () => {};
+    }
+    // Another instance is already preparing this image.
+    if (readinessKey && (claimedByOther || !claimIsometricPreparation(readinessKey, owner))) {
       return () => {};
     }
 
@@ -155,12 +195,7 @@ export default function IsometricReportImage({
       if (!sceneData?.roomDims) {
         // eslint-disable-next-line no-console
         console.warn(LOG_PREFIX, readinessKey, "no roomDims in scene data — capture aborted");
-        if (!disposed) {
-          setDataUrl(null);
-          onReadyRef.current?.(null);
-          setIsometricReportFailed(readinessKey, "Room dimensions are not available for the isometric render.");
-        }
-        return () => {};
+        throw illustrationError(ISOMETRIC_FAILURE.SCENE_UNAVAILABLE, "Room dimensions are not available for the isometric render.");
       }
 
       // eslint-disable-next-line no-console
@@ -204,12 +239,7 @@ export default function IsometricReportImage({
       if (bbox.isEmpty()) {
         // eslint-disable-next-line no-console
         console.warn(LOG_PREFIX, readinessKey, "bounding box is empty — capture aborted");
-        if (!disposed) {
-          setDataUrl(null);
-          onReadyRef.current?.(null);
-          setIsometricReportFailed(readinessKey, "The isometric scene has no visible geometry.");
-        }
-        return () => {};
+        throw illustrationError(ISOMETRIC_FAILURE.SCENE_UNAVAILABLE, "The isometric scene has no visible geometry.");
       }
 
       const aspect = RENDER_WIDTH / RENDER_HEIGHT;
@@ -225,7 +255,11 @@ export default function IsometricReportImage({
       // eslint-disable-next-line no-console
       console.info(LOG_PREFIX, readinessKey, "camera computed", { bbox: { min: bbox.min, max: bbox.max } });
 
-      // Stage 4: create WebGL renderer
+      // Stage 4: confirm WebGL exists, then create the renderer. An unsupported
+      // browser fails here, once, without constructing a renderer.
+      if (!probeWebGlSupport()) {
+        throw illustrationError(ISOMETRIC_FAILURE.WEBGL_UNAVAILABLE, "WebGL is not available in this browser.");
+      }
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1);
       renderer.setSize(RENDER_WIDTH, RENDER_HEIGHT, false);
@@ -238,6 +272,11 @@ export default function IsometricReportImage({
 
       // eslint-disable-next-line no-console
       console.info(LOG_PREFIX, readinessKey, "render completed");
+
+      // A context lost mid-render produces a blank image: treat it as temporary.
+      if (renderer.getContext?.()?.isContextLost?.()) {
+        throw illustrationError(ISOMETRIC_FAILURE.CONTEXT_LOST, "The WebGL context was lost during rendering.");
+      }
 
       // Stage 6: capture to PNG
       const url = renderer.domElement.toDataURL("image/png");
@@ -267,12 +306,17 @@ export default function IsometricReportImage({
       if (!disposed && renderGenRef.current === gen) {
         setDataUrl(null);
         onReadyRef.current?.(null);
-        setIsometricReportFailed(readinessKey, err);
+        const next = settleIllustrationAttemptFailure(readinessKey, err);
+        if (next.outcome === 'recovering') {
+          recoveryTimer = setTimeout(() => bumpIsometricAutoRetry(readinessKey), next.delayMs);
+        }
       }
     }
 
     return () => {
       disposed = true;
+      if (recoveryTimer) clearTimeout(recoveryTimer);
+      releaseIsometricPreparation(readinessKey, owner);
       if (renderer) {
         try { renderer.dispose(); } catch { /* already gone */ }
       }
@@ -287,7 +331,7 @@ export default function IsometricReportImage({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [designKey, readinessKey, retryNonce]);
+  }, [designKey, readinessKey, retryNonce, claimedByOther]);
 
   // The off-screen mount is only used to host the data-URL <img> for the parent;
   // the WebGL canvas is never appended to the DOM.

@@ -320,7 +320,9 @@ export function classifyEngineeringWriteFailure({ replaceable = false, errorCode
 // ---------------------------------------------------------------------------
 
 export const DOCUMENT_KINDS = ['technical_report', 'speaker_design', 'client_proposal'];
-export const DOCUMENT_FAILURE_STAGES = ['generation', 'upload', 'storage_uncertain', 'library_registration'];
+// 'illustration_preparation' is the step BEFORE the PDF export begins: the report's 3D
+// illustration could not be prepared. It is neither PDF capture, upload nor storage.
+export const DOCUMENT_FAILURE_STAGES = ['generation', 'illustration_preparation', 'upload', 'storage_uncertain', 'library_registration'];
 const KIND_LABEL = { technical_report: 'Technical Report', speaker_design: 'Speaker Design', client_proposal: 'Client Proposal' };
 
 export const safeDocumentKind = (value) => (DOCUMENT_KINDS.includes(value) ? value : null);
@@ -348,11 +350,25 @@ export function deriveDocumentStage(operation, errorCode) {
  * Classify a failed document issuance. `issued` (file and Library record both stored)
  * means the document is retrievable: nothing failed, nothing is reported.
  */
-export function classifyDocumentFailure({ kind = null, stage = 'upload', issued = false, permissionRefused = false } = {}) {
+export function classifyDocumentFailure({ kind = null, stage = 'upload', issued = false, permissionRefused = false, reason = null } = {}) {
   if (issued) return { genuine: false, category: 'already_issued', record: false, severity: 'low' };
   const label = KIND_LABEL[kind] || 'Document';
   const common = { genuine: true, record: true, document_label: label };
   switch (stage) {
+    case 'illustration_preparation': {
+      // A browser without hardware-accelerated 3D graphics is a dealer-side limitation, not a
+      // Sound Proof fault: it is recorded for the administrator but does not alert by email.
+      const unsupported = reason === 'webgl_unavailable';
+      return { ...common, category: 'illustration_preparation_failed', severity: unsupported ? 'medium' : 'high',
+        error_code: 'DOCUMENT_ILLUSTRATION_FAILED',
+        user_blocked: true, workaround_available: true, data_committed: false, cause_classification: 'confirmed',
+        cause_summary: unsupported
+          ? `The ${label} 3D illustration could not be prepared because the browser has no hardware-accelerated 3D graphics (WebGL). No export was started and nothing was stored.`
+          : `The ${label} 3D illustration could not be prepared (${String(reason || 'unspecified').replace(/[^a-z_]/g, '').slice(0, 40) || 'unspecified'}). No export was started and nothing was stored.`,
+        workaround_text: unsupported
+          ? 'Open the report in a browser with hardware-accelerated 3D graphics, then retry the image.'
+          : 'Retry the image. The saved report, engineering and Speaker Design are unchanged.' };
+    }
     case 'generation':
       return { ...common, category: 'generation_failed', severity: 'high', error_code: 'DOCUMENT_GENERATION_FAILED',
         user_blocked: true, workaround_available: true, data_committed: false, cause_classification: 'confirmed',

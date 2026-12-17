@@ -20,6 +20,7 @@ export const CLIENT_FAILURES = Object.freeze({
  REPORT_SAVED_EVIDENCE_REJECTED: 'A report rejected previously saved engineering evidence.',
  REPORT_EVIDENCE_READ_FAILED: 'Saved report evidence could not be read.',
  DOCUMENT_GENERATION_FAILED: 'An issued document could not be generated.',
+ DOCUMENT_ILLUSTRATION_FAILED: 'The report illustration could not be prepared before the document export began.',
  DOCUMENT_UPLOAD_FAILED: 'An issued document could not be uploaded to private storage.',
  DOCUMENT_STORAGE_UNCERTAIN: 'Storage of an issued document could not be confirmed.',
  LIBRARY_REGISTRATION_FAILED: 'An issued document was stored but its Project Library record was not created.',

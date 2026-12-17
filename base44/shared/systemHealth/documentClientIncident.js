@@ -15,6 +15,7 @@ import { actingUserIdentity, ACTING_USER_SOURCE } from './actingUserIdentity.js'
 // Fixed browser codes -> the failing stage. Anything else is not a document failure.
 export const DOCUMENT_STAGE_FOR_CODE = Object.freeze({
   DOCUMENT_GENERATION_FAILED: 'generation',
+  DOCUMENT_ILLUSTRATION_FAILED: 'illustration_preparation',
   DOCUMENT_UPLOAD_FAILED: 'upload',
   DOCUMENT_STORAGE_UNCERTAIN: 'storage_uncertain',
   LIBRARY_REGISTRATION_FAILED: 'library_registration',
@@ -80,6 +81,7 @@ export async function recordClientDocumentFailure(client, user, {
     kind: safeDocumentKind(body.document_kind) || 'client_proposal',
     stage,
     permissionRefused: body.classification === 'permission',
+    reason: stage === 'illustration_preparation' ? body.classification : null,
   }));
   const actor = actorEvidence({
     originatingAccountId, actingAccountId: user?.account_id, actingUserId: user?.id,
