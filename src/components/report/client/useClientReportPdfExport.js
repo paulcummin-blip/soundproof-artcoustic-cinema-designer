@@ -3,38 +3,29 @@ import { documentEditingFields } from '@/components/state/documentEditingAuthori
 /**
  * useClientReportPdfExport
  * ------------------------
- * Export lifecycle hook for the Visual Report PDF.
+ * Issuance lifecycle for the Technical Report PDF.
  *
- * The export prints from a top-level window the app owns (see
- * `@/components/report/reportPrintWindow`), opened on the shared report
- * filename. That is what names the saved PDF after the report —
- * "Sound Proof Project Report - [Project] - [Version]" — instead of the host
- * tab the app happens to be running in. When the browser refuses the window
- * (a pop-up blocker), the export falls back to printing in place with the
- * report title applied to the app and host documents.
+ * There is ONE authoritative PDF. It is captured from the report's own print
+ * composition, assembled, uploaded to private storage, verified byte for byte,
+ * and registered in the Project Library. Only after all of that has been
+ * confirmed does the publication read "complete" (Report ready).
  *
- * The SVG scales via CSS to fill the drawing region — no JS transform, no
- * html2canvas, no jsPDF, no raster screenshots.
+ * This hook never renders a second copy of the report for the browser. It opens
+ * no print window and no print dialogue, and it offers no download: once the
+ * document is registered the dealer retrieves that exact stored PDF from the
+ * Project Library (StoredTechnicalReport / Documents & Assets), and any later
+ * printing uses that same file.
+ *
+ * Recovery (REPORT-03B) is unchanged and never regenerates or duplicates:
+ *   - PDF creation failed      → retry creates the PDF from the held snapshot
+ *   - storage failed           → retry stores the held PDF
+ *   - outcome uncertain        → retry reconciles the existing upload / record
+ *   - registered               → the existing stored PDF is retrieved
  */
 
-import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from "react";
+import { useState, useCallback, useRef, useSyncExternalStore } from "react";
 import { buildProjectReportTitle } from "@/components/report/reportPdfTitle";
-import {
-  applyPrintDocumentTitle,
-  restorePrintDocumentTitle,
-} from "@/components/report/printDocumentTitle";
-import {
-  findReportPrintNode,
-  openReportPrintWindow,
-  printReportInWindow,
-  closeReportPrintWindow,
-} from "@/components/report/reportPrintWindow";
-import { applyPrintHeaderLogoSizing } from "@/components/report/printHeaderLogoSizing";
-import {
-  PRINT_NOT_READY_MESSAGE,
-  describePrintReadinessFailure,
-  preparePrintDocument,
-} from "@/components/report/printReadiness";
+import { findReportPrintNode } from "@/components/report/reportPrintWindow";
 import {
   snapshotIssuedComposition,
 } from "@/components/library/issuedDocument/recordIssuedExport";
@@ -53,13 +44,8 @@ import { base44 } from "@/api/base44Client";
 /** Names the failing document for System Health: fixed kinds only, never document content. */
 const documentKindFor = (key) => (key === PUBLICATION_DOCUMENT.SPEAKER_DESIGN ? 'speaker_design' : 'technical_report');
 
-const PRINT_TIMEOUT_MS = 60000;
-/** The report's own root, printed into the app-owned window. */
+/** The report's own root: the composition the capture pipeline takes the PDF from. */
 const PRINT_NODE_SELECTOR = ".client-report-root";
-/** Print mode class the Visual Report stylesheet is written against. */
-const PRINT_BODY_CLASS = "client-report-printing";
-/** The report root paints a light page backdrop on screen; print on white. */
-const PRINT_WINDOW_CSS = "@media print {\n    .client-report-root { background: #FFFFFF !important; min-height: 0 !important; }\n  }";
 
 /**
  * Lightweight diagnostic timings for one export. Records elapsed milliseconds
@@ -82,32 +68,9 @@ function createExportTimings() {
   };
 }
 
-function decodeLogo(url) {
-  return new Promise((resolve) => {
-    if (!url || typeof Image === "undefined") {
-      resolve(false);
-      return;
-    }
-    const img = new Image();
-    img.onload = () => {
-      if (typeof img.decode === "function") {
-        img
-          .decode()
-          .then(() => resolve(true))
-          .catch(() => resolve(true));
-      } else {
-        resolve(true);
-      }
-    };
-    img.onerror = () => resolve(false);
-    img.src = url;
-  });
-}
-
 export function useClientReportPdfExport({
   activePageCount,
   projectName,
-  logoUrl,
   versionNumber,
   versionName,
   // Dealer, client name and project reference are optional filename segments:
@@ -115,8 +78,8 @@ export function useClientReportPdfExport({
   dealerName = null,
   clientName = null,
   projectReference = null,
-  // The issued PDF must be stored and registered before the print/download
-  // workflow proceeds. A browser download alone is not document creation.
+  // The issued PDF is stored, verified and registered before the report is
+  // treated as ready. A browser download alone is not document creation.
   issuedDocument = null,
   // The version's Current Speaker Design, when this report carries one. Exporting
   // the report exports the schedule with it, against the SAME version, so the
@@ -127,10 +90,11 @@ export function useClientReportPdfExport({
   const [error, setError] = useState(null);
   // The publication state: both the Project Report PDF and the companion
   // Speaker Design PDF must land before the publication is treated as complete.
-  //   idle       — no export has run yet
-  //   storing    — capture, upload and record creation are in flight
-  //   complete   — both documents are stored
-  //   incomplete — one or both documents failed; retry stores only the missing one
+  //   idle            — no export has run yet
+  //   storing         — capture, upload, verification and registration in flight
+  //   storage_pending — an acknowledgement is still outstanding (recoverable)
+  //   complete        — both documents are stored, verified and registered
+  //   incomplete      — one or both documents failed; retry resumes only that one
   const [publication, setPublication] = useState({
     status: "idle",
     failed: [],
@@ -171,13 +135,7 @@ export function useClientReportPdfExport({
       reportOperation('progress', { stage: progress.stage });
     }
   }, [reportOperation]);
-  const printingRef = useRef(false);
-  const cleanupTimeoutRef = useRef(null);
-  // The last export's store-only flag, held so a targeted retry re-stores without
-  // opening a browser print dialogue when the original export was store-only.
-  const storeOnlyRef = useRef(false);
-  // The app-owned window the report is printed from, when one could be opened.
-  const printWindowRef = useRef(null);
+  const busyRef = useRef(false);
   // The export action itself, held stably so a failed Library storage can offer
   // "Retry export and store" against this very export.
   const retryExportRef = useRef(null);
@@ -186,36 +144,15 @@ export function useClientReportPdfExport({
   // regenerating the one that succeeded or re-running the whole export.
   const lastExportRef = useRef(null);
   const cleanup = useCallback(() => {
-    if (printingRef.current) {
-      printingRef.current = false;
+    if (busyRef.current) {
+      busyRef.current = false;
       setExporting(false);
-    }
-    if (typeof document !== "undefined") {
-      document.body.classList.remove(PRINT_BODY_CLASS);
-    }
-    restorePrintDocumentTitle();
-    if (cleanupTimeoutRef.current) {
-      clearTimeout(cleanupTimeoutRef.current);
-      cleanupTimeoutRef.current = null;
     }
   }, []);
 
-  useEffect(() => {
-    const handler = () => cleanup();
-    window.addEventListener("afterprint", handler);
-    return () => {
-      window.removeEventListener("afterprint", handler);
-      if (cleanupTimeoutRef.current) clearTimeout(cleanupTimeoutRef.current);
-      closeReportPrintWindow(printWindowRef.current);
-      printWindowRef.current = null;
-    };
-  }, [cleanup]);
-
-  const handleExport = useCallback(async ({ storeOnly = false } = {}) => {
-    if (exporting || printingRef.current || publication.status === 'storing') return;
+  const handleExport = useCallback(async () => {
+    if (exporting || busyRef.current || publication.status === 'storing') return;
     if (activePageCount === 0) return;
-
-    storeOnlyRef.current = storeOnly;
 
     const registrationKey = [issuedDocument?.projectId, issuedDocument?.versionId].join('|');
     if (!registrationRef.current || registrationRef.current.key !== registrationKey || registrationRef.current.confirmed) {
@@ -233,21 +170,7 @@ export function useClientReportPdfExport({
     exportTimingsRef.current = createExportTimings();
     exportTimingsRef.current.mark('start', 'Export started');
 
-    // Open the app-owned print window FIRST, synchronously, while the browser
-    // still treats this as a user gesture. The window is opened on the report
-    // filename, so the saved PDF is named by the report itself.
-    // In store-only mode the browser print dialogue is never opened: the PDF
-    // is captured, validated and stored through the issued-document pipeline
-    // without invoking window.print().
-    if (!storeOnly) {
-      printWindowRef.current = openReportPrintWindow(title);
-      exportTimingsRef.current.mark(
-        printWindowRef.current ? 'print_window_opened' : 'print_window_blocked',
-        printWindowRef.current ? 'App-owned print window opened' : 'Print window blocked — in-place fallback',
-      );
-    }
-
-    printingRef.current = true;
+    busyRef.current = true;
     setExporting(true);
     setError(null);
 
@@ -258,80 +181,73 @@ export function useClientReportPdfExport({
     // publication reads incomplete and a targeted retry re-stores only the
     // document that failed — never the one that succeeded.
     try {
-    if (issuedDocument?.documentType === 'project') {
-      updateProgress({ stage: 'registration', message: 'Confirming report storage registration…' });
-      await ensureReportRegistration({ attempt: registrationRef.current,
-        invoke: body => base44.functions.invoke('manageMonitoredOperation', { ...body, ...documentEditingFields(issuedDocument.projectId) }),
-        projectId: issuedDocument.projectId, versionId: issuedDocument.versionId,
-      });
-    } else {
-      reportOperation('start', { operation_type: 'report_export',
-        account_id: issuedDocument?.accountId || null, project_id: issuedDocument?.projectId || null,
-        version_id: issuedDocument?.versionId || null, initial_stage: 'readiness' });
-    }
-    updateProgress({ stage: 'readiness', message: 'Preparing the completed report pages…' });
-    if (issuedDocument?.documentType === 'project') {
-      verifyTechnicalAppendix(findReportPrintNode(PRINT_NODE_SELECTOR), issuedDocument);
-    }
-    const reportSnapshot = issuedDocument?.documentType
-      ? snapshotIssuedComposition(issuedDocument.documentType)
-      : null;
-    const reportIdentity = issuedDocument?.documentType
-      ? {
-          ...issuedDocument,
-          uploadOperationId: operationIdRef.current,
-          recordRecoveryVersion: 1,
-          filename: title,
-          // A storage failure that could not be retried from the held PDF can
-          // re-run this export, and says so on the button that does it.
-          // A store-only export's retry also stays store-only, so a failed
-          // automatic store never opens a browser print dialogue on retry.
-          retryExport: () => retryExportRef.current?.({ storeOnly: storeOnlyRef.current }),
-        }
-      : null;
-    const speakerDesignParams = (speakerDesignCompanion?.groups?.length > 0 && issuedDocument?.projectId)
-      ? {
-          groups: speakerDesignCompanion.groups,
-          layout: speakerDesignCompanion.layout || null,
-          projectName,
-          // The dealer segment is the same one the report itself is named with, so
-          // the schedule's own download and this stored copy cannot disagree.
-          dealerName,
-          clientName,
-          projectReference,
-          versionName,
-          versionNumber,
-          projectId: issuedDocument.projectId,
-          versionId: issuedDocument.versionId || null,
-          accountId: issuedDocument.accountId || null,
-          resolveSource: issuedDocument.resolveSource || null,
-          exportedBy: issuedDocument.exportedBy || null,
-        }
-      : null;
+      if (issuedDocument?.documentType === 'project') {
+        updateProgress({ stage: 'registration', message: 'Confirming report storage registration…' });
+        await ensureReportRegistration({ attempt: registrationRef.current,
+          invoke: body => base44.functions.invoke('manageMonitoredOperation', { ...body, ...documentEditingFields(issuedDocument.projectId) }),
+          projectId: issuedDocument.projectId, versionId: issuedDocument.versionId,
+        });
+      } else {
+        reportOperation('start', { operation_type: 'report_export',
+          account_id: issuedDocument?.accountId || null, project_id: issuedDocument?.projectId || null,
+          version_id: issuedDocument?.versionId || null, initial_stage: 'readiness' });
+      }
+      updateProgress({ stage: 'readiness', message: 'Preparing the completed report pages…' });
+      if (issuedDocument?.documentType === 'project') {
+        verifyTechnicalAppendix(findReportPrintNode(PRINT_NODE_SELECTOR), issuedDocument);
+      }
+      const reportSnapshot = issuedDocument?.documentType
+        ? snapshotIssuedComposition(issuedDocument.documentType)
+        : null;
+      const reportIdentity = issuedDocument?.documentType
+        ? {
+            ...issuedDocument,
+            uploadOperationId: operationIdRef.current,
+            recordRecoveryVersion: 1,
+            filename: title,
+            // A storage failure that could not be retried from the held PDF can
+            // re-run this export, and says so on the button that does it.
+            retryExport: () => retryExportRef.current?.(),
+          }
+        : null;
+      const speakerDesignParams = (speakerDesignCompanion?.groups?.length > 0 && issuedDocument?.projectId)
+        ? {
+            groups: speakerDesignCompanion.groups,
+            layout: speakerDesignCompanion.layout || null,
+            projectName,
+            // The dealer segment is the same one the report itself is named with, so
+            // the schedule's own download and this stored copy cannot disagree.
+            dealerName,
+            clientName,
+            projectReference,
+            versionName,
+            versionNumber,
+            projectId: issuedDocument.projectId,
+            versionId: issuedDocument.versionId || null,
+            accountId: issuedDocument.accountId || null,
+            resolveSource: issuedDocument.resolveSource || null,
+            exportedBy: issuedDocument.exportedBy || null,
+          }
+        : null;
 
-    lastExportRef.current = { reportIdentity, reportSnapshot, speakerDesignParams };
-    setPublication({ status: "storing", failed: [] });
+      lastExportRef.current = { reportIdentity, reportSnapshot, speakerDesignParams };
+      setPublication({ status: "storing", failed: [] });
 
-    // Store both documents before opening the print dialog. The shell was opened
-    // synchronously above to retain the user's gesture, but a browser download
-    // must never get ahead of durable creation and asset registration.
-    const publicationPromise = storeProjectReportPublication({
-      reportIdentity,
-      reportSnapshot,
-      speakerDesignParams,
-      onProgress: updateProgress,
-      projectId: issuedDocument?.projectId || null,
-      versionId: issuedDocument?.versionId || null,
-    }).catch((error) => ({
-      stored: [],
-      failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: error?.message || 'The Technical Report could not be stored.' }],
-      complete: false,
-    }));
+      // The report is ready only when the PDF has been created, stored, verified
+      // and registered. Nothing is printed or offered for download before then.
+      const outcome = await storeProjectReportPublication({
+        reportIdentity,
+        reportSnapshot,
+        speakerDesignParams,
+        onProgress: updateProgress,
+        projectId: issuedDocument?.projectId || null,
+        versionId: issuedDocument?.versionId || null,
+      }).catch((storeError) => ({
+        stored: [],
+        failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: storeError?.message || 'The Technical Report could not be stored.' }],
+        complete: false,
+      }));
 
-    // Handle the storage outcome — for store-only exports this is awaited; for
-    // browser-print exports it runs in parallel so the print dialog opens
-    // without waiting for page rasterisation, upload and verification.
-    const handleStorageOutcome = (outcome) => {
       exportTimingsRef.current?.mark('storage_result', outcome.complete ? 'complete' : outcome.storagePending ? 'storage_pending' : 'incomplete');
       if (outcome.complete) {
         setPublication({ status: "complete", failed: [] });
@@ -355,119 +271,18 @@ export function useClientReportPdfExport({
         setError('The Technical Report was not stored. Retry storage.');
         reportOperation('fail', { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Technical Report not stored.', document_kind: 'technical_report' });
       }
-    };
-
-    // Store-only mode: await storage completion; no browser print dialogue.
-    if (storeOnly) {
-      const outcome = await publicationPromise;
-      handleStorageOutcome(outcome);
       exportTimingsRef.current?.report();
       cleanup();
-      return;
-    }
-
-    // Non-store-only: handle the storage outcome asynchronously while the
-    // browser print proceeds in parallel. The print is never delayed by
-    // storage, and a storage failure is reported without aborting the print.
-    publicationPromise.then((outcome) => {
-      handleStorageOutcome(outcome);
-      exportTimingsRef.current?.report();
-    });
-
-    try {
-      // 1. Wait for fonts
-      if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
-      }
-      exportTimingsRef.current?.mark('fonts_ready', 'Fonts ready');
-
-      // 2. Wait for logo to decode — abort if the required logo fails to load
-      const logoReady = await decodeLogo(logoUrl);
-      if (!logoReady) {
-        setError("PDF preparation failed because the Sound Proof logo could not be loaded. Please try again.");
-        closeReportPrintWindow(printWindowRef.current);
-        printWindowRef.current = null;
-        cleanup();
-        return;
-      }
-
-      // 3. Print from the app-owned window. Nothing about the report's layout
-      // changes: the same stylesheets and the same print composition are used.
-      if (printWindowRef.current) {
-        // The window's own document is prepared by the shared readiness
-        // authority, and the print dialogue opens only when it reports ready.
-        const result = await printReportInWindow(printWindowRef.current, {
-          title,
-          node: findReportPrintNode(PRINT_NODE_SELECTOR),
-          bodyClass: PRINT_BODY_CLASS,
-          extraCss: PRINT_WINDOW_CSS,
-          // Size the Sound Proof logo to the ADI strapline in the print window's
-          // own document, after fonts load, so the logo and strapline are 1:1 in
-          // the downloaded PDF. No-op when the composition has no print header.
-          prepareComposition: applyPrintHeaderLogoSizing,
-          onDone: cleanup,
-        });
-        if (result.printed) {
-          exportTimingsRef.current?.mark('print_dialog', 'Print dialog opened (app-owned window)');
-          printWindowRef.current = null;
-          return;
-        }
-        closeReportPrintWindow(printWindowRef.current);
-        printWindowRef.current = null;
-        if (result.reason !== 'window_unavailable') {
-          // The report did not become ready: nothing was printed.
-          setError(result.message || PRINT_NOT_READY_MESSAGE);
-          cleanup();
-          return;
-        }
-      }
-
-      // 4. Fallback: print in place, with the report title applied to the app
-      // document and the host tab alike — prepared by the SAME readiness
-      // authority, never after a bare animation-frame delay.
-      document.body.classList.add(PRINT_BODY_CLASS);
-      applyPrintDocumentTitle(title);
-
-      const readiness = await preparePrintDocument({
-        doc: document,
-        root: findReportPrintNode(PRINT_NODE_SELECTOR),
-      });
-      if (!readiness.ready) {
-        document.body.classList.remove(PRINT_BODY_CLASS);
-        setError(describePrintReadinessFailure(readiness));
-        cleanup();
-        return;
-      }
-
-      // 5. Set timeout fallback (in case afterprint doesn't fire)
-      cleanupTimeoutRef.current = setTimeout(() => {
-        cleanup();
-      }, PRINT_TIMEOUT_MS);
-
-      // 6. Trigger print
-      exportTimingsRef.current?.mark('print_dialog', 'Print dialog opened (in-place fallback)');
-      window.print();
-    } catch (err) {
-      setError("PDF preparation failed. Please try again.");
-      reportOperation('fail', { error_code: 'PRINT_PREPARATION_FAILED', diagnostic_summary: 'Print preparation failed.', document_kind: 'technical_report', failure_stage: 'generation' });
-      closeReportPrintWindow(printWindowRef.current);
-      printWindowRef.current = null;
-      exportTimingsRef.current?.mark('print_error', 'Print preparation failed');
-      exportTimingsRef.current?.report();
-      cleanup();
-    }
     } catch (failure) {
       const message = failure?.message || 'Report preparation failed. Retry storage.';
       setError(message);
       setPublication({ status: 'incomplete', failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: message }] });
       reportOperation('fail', { error_code: 'EXPORT_FAILED', diagnostic_summary: 'Report preparation failed.', document_kind: 'technical_report', failure_stage: 'generation' });
-      closeReportPrintWindow(printWindowRef.current);
-      printWindowRef.current = null;
       exportTimingsRef.current?.mark('export_error', message);
       exportTimingsRef.current?.report();
       cleanup();
     }
-  }, [exporting, publication.status, activePageCount, projectName, logoUrl, dealerName, clientName, projectReference, versionNumber, versionName, issuedDocument, speakerDesignCompanion, cleanup]);
+  }, [exporting, publication.status, activePageCount, projectName, dealerName, clientName, projectReference, versionNumber, versionName, issuedDocument, speakerDesignCompanion, cleanup]);
 
   retryExportRef.current = handleExport;
 
@@ -475,9 +290,9 @@ export function useClientReportPdfExport({
   // SAME saved authority, without regenerating the one that succeeded or
   // re-running the whole export.
   const retryMissing = useCallback(async (documentKey) => {
-    if (printingRef.current) return;
+    if (busyRef.current) return;
     const last = lastExportRef.current;
-    if (!last) return retryExportRef.current?.({ storeOnly: storeOnlyRef.current });
+    if (!last) return retryExportRef.current?.();
     if (!activePageCount || !issuedDocument?.issueFingerprint ||
         last.reportIdentity?.projectId !== issuedDocument.projectId ||
         last.reportIdentity?.versionId !== issuedDocument.versionId ||
@@ -488,7 +303,7 @@ export function useClientReportPdfExport({
       setPublication((prev) => ({ ...prev, failed: prev.failed.map((entry) => entry.key === documentKey ? { ...entry, error: reopen } : entry) }));
       return;
     }
-    printingRef.current = true;
+    busyRef.current = true;
     setExporting(true);
     operationIdRef.current = last.reportIdentity?.uploadOperationId || operationIdRef.current;
     exportTimingsRef.current = createExportTimings();

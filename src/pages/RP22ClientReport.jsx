@@ -827,7 +827,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
     // other identity segment: the filename never depends on the report's frozen
     // presentation object, which does not carry the project's identity fields.
     projectName: filenameIdentity.projectName || projectDetails?.name,
-    logoUrl: LOGO_URL,
     versionNumber,
     versionName,
     // The exported filename names every populated project identity field —
@@ -918,12 +917,12 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // Every export entry point must wait for both the narrative and drawings.
   // Downloads are handled by StoredTechnicalReport only after durable storage.
 
-  // Store-only export: captures, validates and stores the PDF through the
-  // existing issued-document pipeline without opening a browser print
-  // dialogue. Used by the Create Technical Report action's autoStore intent.
+  // The one issuance path: captures, validates, stores, verifies and registers
+  // the PDF through the existing issued-document pipeline. No browser print
+  // dialogue is ever opened here: the dealer retrieves the stored PDF.
   const handleStoreOnly = useCallback(() => {
     if (!reportFullyReady || !exportIntegrity.ready || publication.status === 'storing') return;
-    return rawHandleExport({ storeOnly: true });
+    return rawHandleExport();
   }, [reportFullyReady, exportIntegrity.ready, publication.status, rawHandleExport]);
   const generationFailed = readiness.state === REPORT_STATE.FAILED || adiFailed;
   // The overlay stage: "writing" once ADI is generating; "building" otherwise.

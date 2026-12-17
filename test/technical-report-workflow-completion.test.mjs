@@ -24,55 +24,85 @@ async function loadModule(path, mocks, globals = {}) {
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 async function exportFixture(store, snapshotFailure = false, retry = async () => ({ok:true})) {
   const values = [];
-  let prints = 0, closes = 0;
+  // Sentinels: the Technical Report workflow must never open a window or a print dialogue.
+  let prints = 0, opens = 0, snapshots = 0;
   const mocks = {
     react: { useState: value => { const i = values.length; values.push(value); return [value, next => { values[i] = typeof next === 'function' ? next(values[i]) : next; }]; },
-      useSyncExternalStore: (subscribe,getSnapshot) => getSnapshot(), useCallback: fn => fn, useRef: value => ({current:value}), useEffect() {} },
+      useSyncExternalStore: (subscribe,getSnapshot) => getSnapshot(), useCallback: fn => fn, useRef: value => ({current:value}) },
     '@/components/report/reportPdfTitle': { buildProjectReportTitle: () => 'Sound Proof Technical Report - Audit - Original Design' },
-    '@/components/report/printDocumentTitle': { applyPrintDocumentTitle() {}, restorePrintDocumentTitle() {} },
-    '@/components/report/reportPrintWindow': { findReportPrintNode: () => ({}), openReportPrintWindow: () => ({}),
-      printReportInWindow: async () => { prints++; return { printed:true }; }, closeReportPrintWindow: () => { closes++; } },
-    '@/components/report/printReadiness': { PRINT_NOT_READY_MESSAGE:'Not ready', describePrintReadinessFailure: () => 'Not ready', preparePrintDocument: async () => ({ready:true}) },
-    '@/components/library/issuedDocument/recordIssuedExport': { snapshotIssuedComposition: () => { if(snapshotFailure) throw Error('Snapshot unavailable'); return {nodeHtml:'<div>Audit</div>'}; } },
+    '@/components/report/reportPrintWindow': { findReportPrintNode: () => ({}) },
+    '@/components/library/issuedDocument/recordIssuedExport': { snapshotIssuedComposition: () => { snapshots++; if(snapshotFailure) throw Error('Snapshot unavailable'); return {nodeHtml:'<div>Audit</div>', n:snapshots}; } },
     '@/components/report/projectReport/storeProjectReportPublication': { storeProjectReportPublication: store, retryPublicationDocument: retry, PUBLICATION_DOCUMENT: {PROJECT_REPORT:'project_report',SPEAKER_DESIGN:'speaker_design'} },
-    // Dependencies the hook gained after this harness was written (REPORT-03B harness refresh).
     './verifyTechnicalAppendix': { verifyTechnicalAppendix() {} },
     '@/components/state/documentEditingAuthority': { documentEditingFields: () => ({}) },
-    '@/components/report/printHeaderLogoSizing': { applyPrintHeaderLogoSizing() {} },
     './reportOperationRegistration': { ensureReportRegistration: async () => {} },
     './reportFailureStage': { monitorFailureFor },
     '@/api/base44Client': { base44: { functions: { invoke: async () => ({}) } } },
   };
   const mod = await loadModule('src/components/report/client/useClientReportPdfExport.js', mocks, {
-    window: { addEventListener() {}, removeEventListener() {} }, document: {body:{classList:{remove(){},add(){}}}},
+    window: { print() { prints++; }, open() { opens++; return {}; }, addEventListener() {}, removeEventListener() {} },
+    document: { body:{classList:{remove(){},add(){}}}, fonts:{ready:Promise.resolve()} },
     crypto: { randomUUID: () => 'op-fictional-0001' },
-    Image: class { set src(value) { queueMicrotask(() => this.onload()); } },
   });
-  const flow = mod.useClientReportPdfExport({activePageCount:1, projectName:'Audit',logoUrl:'logo',issuedDocument:{projectId:'p1',versionId:'v1',documentType:'project',issueFingerprint:'fp1'}});
-  return {flow, values, prints:()=>prints, closes:()=>closes};
+  const flow = mod.useClientReportPdfExport({activePageCount:1, projectName:'Audit',issuedDocument:{projectId:'p1',versionId:'v1',documentType:'project',issueFingerprint:'fp1'}});
+  return {flow, values, prints:()=>prints, opens:()=>opens, snapshots:()=>snapshots};
 }
-test('Print/download cannot precede durable storage; exact project/version reaches storage', async () => {
+const neverPrinted = f => { assert.equal(f.prints(),0,'no print dialogue'); assert.equal(f.opens(),0,'no print window'); };
+
+test('Pending storage never prints or offers download; only verified storage makes the report ready', async () => {
   const pending = deferred(); let input;
   const f = await exportFixture(params => { input=params; return pending.promise; });
   const run=f.flow.handleExport(); let settled=false; run.then(()=>{settled=true;});
   await new Promise(r=>setImmediate(r));
-  assert.equal(f.prints(),0); assert.equal(settled,false);
-  assert.equal(f.values[2].status,'storing');
+  neverPrinted(f); assert.equal(settled,false);
+  assert.equal(f.values[2].status,'storing'); assert.notEqual(f.values[2].status,'complete');
   assert.equal(input.projectId,'p1'); assert.equal(input.versionId,'v1');
   pending.resolve({complete:true,failed:[],stored:['project_report']});
-  await run; assert.equal(f.prints(),1); assert.equal(f.values[2].status,'complete');
+  await run; assert.equal(f.values[2].status,'complete'); assert.equal(f.values[0],false);
+  // Even after verified storage the hook issues no second, browser-rendered document.
+  neverPrinted(f);
 });
-test('Storage rejection preserves actionable failure and never opens print', async () => {
+test('Storage rejection never qualifies as Report ready and never prints', async () => {
   const f=await exportFixture(async()=>{throw new Error('Asset registration refused');});
   await f.flow.handleExport();
-  assert.equal(f.prints(),0); assert.equal(f.closes(),1);
+  neverPrinted(f);
   assert.equal(f.values[2].status,'incomplete');
   assert.match(f.values[2].failed[0].error,/registration refused/);
   assert.equal(f.values[0],false);
 });
-test('Reported partial storage failure never counts as creation', async () => {
+test('Reported partial storage failure never counts as creation and stays recoverable', async () => {
   const f=await exportFixture(async()=>({complete:false,stored:['speaker_design'],failed:[{key:'project_report',error:'Upload failed'}]}));
-  await f.flow.handleExport(); assert.equal(f.prints(),0); assert.equal(f.values[2].status,'incomplete');
+  await f.flow.handleExport(); neverPrinted(f);
+  assert.equal(f.values[2].status,'incomplete');
+  assert.deepEqual(f.values[2].failed.map(x=>x.key),['project_report']);
+  assert.equal(f.values[0],false, 'the dealer can act again');
+});
+test('An unconfirmed registration outcome is storage-pending, not ready, and is never printed', async () => {
+  const f=await exportFixture(async()=>({complete:false,storagePending:true,failed:[],pending:[{key:'project_report',error:'Asset save acknowledgement is still pending.',code:'RECORD_ACK_PENDING'}]}));
+  await f.flow.handleExport(); neverPrinted(f);
+  assert.equal(f.values[2].status,'storage_pending'); assert.equal(f.values[1],null);
+});
+test('PDF creation failure retries from the existing snapshot; uncertain outcome reconciles; neither re-runs the export', async () => {
+  let stores=0, storeInput, retryInputs=[]; const outcomes=[{ok:false,error:'Capture failed',stage:'capture'},{ok:false,pending:true,error:'still pending'},{ok:true}];
+  const f=await exportFixture(async params=>{stores++;storeInput=params;return {complete:false,failed:[{key:'project_report',error:'Capture failed',stage:'capture'}]};},false,async args=>{retryInputs.push(args);return outcomes.shift();});
+  await f.flow.handleExport();
+  assert.equal(f.values[2].status,'incomplete'); assert.equal(f.snapshots(),1);
+  await f.flow.retryMissing('project_report');            // capture fails again
+  assert.equal(f.values[2].status,'incomplete');
+  await f.flow.retryMissing('project_report');            // outcome uncertain: reconcile
+  assert.equal(f.values[2].status,'storage_pending');
+  await f.flow.retryMissing('project_report');            // confirmed
+  assert.equal(f.values[2].status,'complete'); assert.equal(f.values[1],null);
+  assert.equal(stores,1,'the export itself is never re-run'); assert.equal(f.snapshots(),1,'the composition is never re-captured from the page');
+  assert.ok(retryInputs.length===3 && retryInputs.every(a=>a.reportSnapshot===storeInput.reportSnapshot && a.reportIdentity===storeInput.reportIdentity),'every retry reuses the same snapshot and identity');
+  neverPrinted(f);
+});
+test('The Technical Report hook contains no browser print or second-document path', () => {
+  const source = read('src/components/report/client/useClientReportPdfExport.js').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'');
+  for (const forbidden of [/window\.print/, /openReportPrintWindow/, /printReportInWindow/, /closeReportPrintWindow/, /applyPrintDocumentTitle/, /preparePrintDocument/, /window\.open/, /storeOnly/])
+    assert.doesNotMatch(source, forbidden, String(forbidden));
+  const page = read('src/pages/RP22ClientReport.jsx');
+  assert.doesNotMatch(page, /storeOnly/); assert.doesNotMatch(page, /window\.print/);
 });
 test('A companion without a Technical Report composition cannot complete publication', async () => {
   let calls=0;

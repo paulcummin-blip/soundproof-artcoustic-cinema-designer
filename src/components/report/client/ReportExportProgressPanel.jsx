@@ -16,9 +16,9 @@
  *   ready     — verified PDF successfully stored (publication complete)
  *
  * "Report ready" appears only once publication.status === 'complete', which is
- * set AFTER the stored PDF is verified — so a browser print dialog opening
- * early can never produce a false completion state. A storage failure shows
- * the reason and the existing Retry storage action.
+ * set AFTER the stored PDF is verified and registered. No browser print dialogue
+ * or download exists before that point. A storage failure shows the reason and
+ * the existing Retry action.
  *
  * The raw per-page "Capturing report page X of Y…" message never appears here:
  * the panel reads only the stage field, never the message. Page counts and

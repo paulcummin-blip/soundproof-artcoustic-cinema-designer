@@ -11,7 +11,7 @@
  * invents a percentage, a timer or a stage that the pipeline did not produce.
  *
  * Pipeline stage vocabulary (only those that reach the progress store):
- *   readiness   — print document, fonts and logo preparation  → Preparing report
+ *   readiness   — report composition and asset preparation    → Preparing report
  *   capture     — page rasterisation                          → Creating PDF
  *   assemble    — PDF assembly                                → Creating PDF
  *   upload      — upload to private storage                    → Saving to Project Library
@@ -22,8 +22,8 @@
  *                  publication.status === 'complete', which is set AFTER verification)
  *
  * The "Report ready" step is gated on publication.status === 'complete' rather
- * than the raw 'complete' progress stage, so the browser print dialog opening
- * early can never produce a false completion state.
+ * than the raw 'complete' progress stage, so a progress stage can never produce
+ * a false completion state before the PDF is stored, verified and registered.
  */
 
 import { hasPdfCreationFailure } from './reportFailureStage.js';
