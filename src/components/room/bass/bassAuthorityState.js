@@ -68,7 +68,7 @@ export const BASS_AUTHORITY_COPY = Object.freeze({
   // ADI Stage E: the assessment is automatic. These states describe what ADI
   // is doing; none of them asks the designer to start a calculation.
   [BASS_AUTHORITY_STATE.CALCULATING]: {
-    label: "Calculating bass performance",
+    label: "Calculating bass performance\u2026",
     message: "ADI is calculating the achievable bass performance for your cinema. You can continue designing while this assessment completes.",
     actionLabel: null,
   },
@@ -260,7 +260,7 @@ export function resolveBassAuthorityState({
     const updating = !!completedBassAuthority?.contract?.job?.resultFingerprint;
     return {
       ...withCopy(BASS_AUTHORITY_STATE.CALCULATING),
-      ...(updating ? { label: "Updating bass performance" } : {}),
+      ...(updating ? { label: "Updating bass performance\u2026" } : {}),
     };
   }
 

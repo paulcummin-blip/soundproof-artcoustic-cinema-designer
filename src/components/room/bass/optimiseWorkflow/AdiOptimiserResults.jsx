@@ -38,6 +38,9 @@ import {
   p14DbText,
 } from "../optimiserPlan/optimiserWholeNumberDb.js";
 import {
+  ADI_COPY, physicalReasonNote, isPhysicalChangeNotRequired, isPhysicalChangeUnassessable,
+} from "./adiDealerCopy.js";
+import {
   isRecommendationDismissed,
   dismissRecommendation,
   restoreRecommendation,
@@ -95,13 +98,15 @@ const TONE = {
 };
 
 // A category-specific reason, read only from saved diagnostics. Never invented.
-function reasonFor(catKey, planView) {
+// Saved gate reason codes (e.g. no-material-limitation) are never shown as is.
+function physicalGateCode(catKey, planView) {
   const gate = planView?.hierarchyGateDiagnostics || null;
-  if (catKey === "placement") {
-    return gate?.placementExclusionReason || null;
-  }
-  if (catKey === "seating") {
-    return gate?.seatingExclusionReason || null;
+  return (catKey === "placement" ? gate?.placementExclusionReason : gate?.seatingExclusionReason) || null;
+}
+
+function reasonFor(catKey, planView) {
+  if (catKey === "placement" || catKey === "seating") {
+    return physicalReasonNote(physicalGateCode(catKey, planView));
   }
   const issue = planView?.firstEvaluationIssue;
   if (issue && (issue.stage === catKey || (catKey === "crossover" && issue.stage === "combined"))) {
@@ -152,7 +157,7 @@ function resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning }) 
       key: "analysed_historical",
       label: "Analysed — historical",
       tone: "analysed",
-      note: "Run spent — original analysis retained. Re-run ADI to evaluate new changes.",
+      note: "Run spent — original analysis retained.",
     };
   }
   if (lever && (lever.verdict === OPTIMISER_LEVER_VERDICT.RECOMMENDED
@@ -180,6 +185,17 @@ function resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning }) 
   if (cs === "failed") return { key: "failed", label: "Failed", tone: "failed", note: reasonFor(cat.key, planView) };
   if (cs === "incomplete") return { key: "incomplete", label: "Incomplete", tone: "incomplete", note: reasonFor(cat.key, planView) };
   if (cs === "skipped" || cs === "not_applicable" || cs === "not_run") {
+    // A physical change the existing methodology did not call for is a result,
+    // not a gap: say so, and keep it apart from one that could not be assessed.
+    if (cat.group === "physical") {
+      const code = physicalGateCode(cat.key, planView);
+      if (isPhysicalChangeNotRequired(code)) {
+        return { key: "not_required", label: "No changes recommended", tone: "analysed", note: physicalReasonNote(code) };
+      }
+      if (isPhysicalChangeUnassessable(code)) {
+        return { key: "not_assessed", label: "Could not be assessed", tone: "unavailable", note: physicalReasonNote(code) };
+      }
+    }
     // Seating that a run never reached (gate closed, or the run stopped before
     // the seating search) is "Not tested" — matching the live checklist's
     // wording, and distinct from a category that was genuinely unavailable.
@@ -383,6 +399,13 @@ function describeAppliedLever(lever) {
   return null;
 }
 
+// Both physical searches were assessed and found unnecessary by the existing
+// methodology (every applicable RP22 parameter already performs at L2 or better).
+function physicalChangesNotRequired(planView) {
+  return isPhysicalChangeNotRequired(physicalGateCode("placement", planView))
+    && isPhysicalChangeNotRequired(physicalGateCode("seating", planView));
+}
+
 function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows }) {
   if (isPlanPersistenceFailure(planView?.failure?.status)) {
     return "Assessment retained. Saving this result has not yet been verified.";
@@ -426,7 +449,7 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
   const combined = (planView?.levers || []).find((l) => l.key === OPTIMISER_LEVER.COMBINED_ELECTRONIC);
 
   if (planView?.runSpent) {
-    return "Run spent — original analysis retained. Re-run ADI to evaluate new changes.";
+    return "Run spent — original analysis retained.";
   }
 
   // The separate applyValidatedSimulation path can apply and verify a
@@ -441,7 +464,7 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
 
   const parts = [];
   if (appliedRows) {
-    parts.push("Electronic optimisation applied and verified.");
+    parts.push(ADI_COPY.OPTIMISATION_COMPLETED);
     for (const { key, leverKey } of CATEGORIES) {
       const idx = leverKey && appliedRows[key] ? identified.findIndex(l => l.key === leverKey) : -1;
       if (idx >= 0) identified.splice(idx, 1);
@@ -450,10 +473,13 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
     const descs = applied.slice(0, 2).map(describeAppliedLever).filter(Boolean);
     parts.push(`Electronic optimisation applied${descs.length ? `: ${descs.join("; ")}` : "."}`);
   } else {
-    parts.push(completionReceipt ? "This pass made no further electronic changes. Existing settings are retained." : "Electronic optimisation completed.");
+    // Nothing useful to adjust: existing settings are retained.
+    parts.push(ADI_COPY.NO_FURTHER_IMPROVEMENTS);
   }
   if (identified.length > 0) {
     parts.push(`${identified.length} improvement${identified.length === 1 ? "" : "s"} available for review${dismissedCount > 0 ? ` (${dismissedCount} dismissed)` : ""}.`);
+  } else if (physicalChangesNotRequired(planView)) {
+    parts.push(ADI_COPY.NO_CHANGES_RECOMMENDED);
   }
   return parts.join(" ");
 }
@@ -646,9 +672,6 @@ function CategoryRow({
               <X className="h-3 w-3" /> Dismiss
             </button>
           )}
-          {cat.key === "crossover" && isIdentified && !isApplied && (
-            <span className="text-[11px] text-[#8A7B6A]">Re-run ADI to apply the combined electronic change.</span>
-          )}
           {canApply === false && directApplySupported && isIdentified && lever?.applyBlockedReason && (
             <span className="text-[11px] text-[#8A7B6A]">{lever.applyBlockedReason}</span>
           )}
@@ -669,7 +692,9 @@ export default function AdiOptimiserResults({
   versionId,
   currentDesignFingerprint,
   onRunAgain,
-  runAgainLabel = "Run ADI Bass Optimisation",
+  // The optimisation is automatic. The only action offered is the recovery
+  // label the parent supplies when the assessment genuinely failed.
+  runAgainLabel = null,
   readOnly = false,
   saveBusy = false,
   handleApplyLever,
@@ -897,7 +922,7 @@ export default function AdiOptimiserResults({
       </div>
 
       {/* Run again */}
-      {onRunAgain && <button
+      {onRunAgain && runAgainLabel && <button
         type="button"
         onClick={onRunAgain}
         disabled={saveBusy}

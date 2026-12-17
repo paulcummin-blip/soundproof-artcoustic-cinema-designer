@@ -25,6 +25,7 @@
 
 import React from "react";
 import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { ADI_COPY } from "./adiDealerCopy.js";
 
 // Stage checklist in the designer-facing presentation order. Each entry maps
 // to a v2State stageVerdict key (see improveBassV2StageMapping STAGE_KEYS).
@@ -112,21 +113,15 @@ function StageIcon({ state }) {
 }
 
 // ── Heading ──
-function resolveHeading({ workflowPhase, stageDisplay, calculationPhaseLabel }) {
-  if (workflowPhase === "calculating") {
-    return calculationPhaseLabel || "Preparing current design\u2026";
-  }
+// Dealer wording: one calm line per phase (see adiDealerCopy). The per-stage
+// checklist below still shows which adjustment is being assessed.
+function resolveHeading({ workflowPhase, updating }) {
+  if (workflowPhase === "calculating") return updating ? ADI_COPY.UPDATING : ADI_COPY.CALCULATING;
   if (workflowPhase === "applying") return "Applying improvements\u2026";
-  if (workflowPhase === "recalculating") return "Recalculating bass performance\u2026";
-  if (workflowPhase === "publishing") return "Publishing results\u2026";
-  if (workflowPhase === "complete") return "Analysis complete";
-  // workflowPhase === "optimising" — follow the engine's active stage
-  const activeKey = stageDisplay?.activeStageKey || null;
-  if (activeKey === "sub_positions") return "Analysing placement options\u2026";
-  if (activeKey === "seating_positions") return "Analysing seating options\u2026";
-  if (activeKey === "combining_best" || activeKey === "confirming_finalists") return "Comparing results\u2026";
-  // phase_polarity, delays, gain, or no active stage yet during optimising
-  return "Analysing electronic adjustments\u2026";
+  if (workflowPhase === "recalculating") return "Verifying bass performance\u2026";
+  if (workflowPhase === "publishing") return "Saving results\u2026";
+  if (workflowPhase === "complete") return ADI_COPY.OPTIMISATION_COMPLETED;
+  return ADI_COPY.OPTIMISING;
 }
 
 // ── Final summary ──
@@ -144,12 +139,10 @@ function FinalSummary({ receipt, recommendations, autoApplied }) {
     const labels = changes.map((c) => c.label).filter(Boolean);
     lines.push({
       tone: "applied",
-      text: `Electronic optimisation applied and verified${labels.length ? `: ${labels.join(", ")}` : "."}`,
+      text: `${ADI_COPY.OPTIMISATION_COMPLETED}${labels.length ? ` ${labels.join(", ")}.` : ""}`,
     });
-  } else if (electronicNoChange) {
-    lines.push({ tone: "neutral", text: "No electronic changes were needed — the current settings are already optimal." });
-  } else if (electronicNotApplied) {
-    lines.push({ tone: "neutral", text: "No validated electronic changes were applied. Tested candidates did not meet the safety thresholds." });
+  } else if (electronicNoChange || electronicNotApplied) {
+    lines.push({ tone: "neutral", text: ADI_COPY.NO_FURTHER_IMPROVEMENTS });
   }
 
   if (physicalIdentified) {
@@ -163,7 +156,7 @@ function FinalSummary({ receipt, recommendations, autoApplied }) {
   }
 
   if (designUnchanged) {
-    lines.push({ tone: "neutral", text: "Current design remains unchanged. No improvement or physical alternative was identified." });
+    lines.push({ tone: "neutral", text: ADI_COPY.NO_CHANGES_RECOMMENDED });
   }
 
   if (lines.length === 0) return null;
@@ -198,12 +191,13 @@ export default function AdiOptimiserProgress({
   receipt = null,
   recommendations = null,
   autoApplied = null,
+  updating = false,
 }) {
   // The checklist is rendered during a run AND after completion, so completed
   // stages stay visible with their outcomes. When no run has happened yet the
   // block is not drawn at all.
   const showChecklist = isCalculating || isComplete;
-  const heading = resolveHeading({ workflowPhase, stageDisplay, calculationPhaseLabel });
+  const heading = resolveHeading({ workflowPhase, updating });
   const v2Complete = v2State?.status === "complete";
   // Seating may still be evaluated by the coordinated search while the run is
   // in progress, even if the standalone search was skipped. This flag keeps

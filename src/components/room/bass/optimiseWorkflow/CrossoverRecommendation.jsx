@@ -204,7 +204,7 @@ export default function CrossoverRecommendation({
     if (pending || !receiptState?.ownsPanel || (!restore && !receiptState.canApply) || typeof write !== "function" || typeof commitInstances !== "function") return;
     const current=live.current;
     if (!restore && record.baselineCacheKey!==current.shared?.cacheKey) {
-      setError("The design has changed. Re-run ADI before applying this recommendation.");return;
+      setError("The design has changed. ADI is reassessing it, so this recommendation can no longer be applied.");return;
     }
     setApplying(true);setError(null);
     onOperationChange?.({projectId,versionId,candidateId:record.candidateId,baselineCacheKey:record.baselineCacheKey,kind:restore?"restore":"apply"});
@@ -383,7 +383,7 @@ export default function CrossoverRecommendation({
             </div>
             <div className="text-[11px] text-[#625143] leading-relaxed">
               The design has changed since the bass optimisation was applied, so the verified result
-              no longer matches. Re-run ADI against the current design, or restore the previous settings.
+              no longer matches. ADI reassesses the current design automatically, or you can restore the previous settings.
             </div>
           </div>
         </div>

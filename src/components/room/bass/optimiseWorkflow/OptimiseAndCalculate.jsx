@@ -138,6 +138,7 @@ import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 import { assessmentFailureStatus, previousResultOnly } from "./assessmentFailureStatus.js";
 import { electronicRecoveryNeeded, isExpectedOptimiserStop, EXPECTED_OPTIMISER_STOP, RETRY_ASSESSMENT_LABEL } from "../automaticAssessmentStatus.js";
 import AdiAssessmentRetryLink from "./AdiAssessmentRetryLink.jsx";
+import { ADI_COPY } from "./adiDealerCopy.js";
 import { useUserQuiet } from "@/components/state/useUserQuiet.js";
 import { useIsDragActive } from "@/components/state/userInteractionStore.js";
 import { useOptimiserPlanView } from "../optimiserPlan/useOptimiserPlanView.js";
@@ -321,7 +322,7 @@ export default function OptimiseAndCalculate({
     // commit. (Mirrors handlePhysicalRecalculate's fingerprint-advancement wait.)
     const preCommitKeyRef={current:sharedRef.current?.cacheKey||null};
     return withElectronicPersistence(projectId,versionId,async io=>{
-      if(!settingsEqual(await io.readback(),before))throw new Error("The saved starting settings changed. Run ADI again.");
+      if(!settingsEqual(await io.readback(),before))throw new Error("The saved starting settings changed. Use Retry Assessment.");
       const guard=()=>{
         const live=liveElectronicRef.current;
         if(!io.current() || live.projectId!==projectId || live.versionId!==versionId || phaseRef.current==="cancelled")return false;
@@ -1721,19 +1722,6 @@ export default function OptimiseAndCalculate({
   }, [projectId, versionId, handleRecoveryRetry, recoveryBusy, workflowState.failurePhase,
     bassActionDisabled, hasCanonicalInstances, readOnly]);
 
-  // Explicit fresh ADI run on the unchanged design — the existing fresh-run
-  // workflow (reset terminal state, then start). Distinct from Retry: it does
-  // not re-attempt the failed save and never auto-applies the retained plan's
-  // evidence. The retained plan stays in the authority and run history until a
-  // new run completes and supersedes it. Available without altering a design
-  // input or discarding retained evidence.
-  const handleRunFreshAdi = useCallback(() => {
-    if (recoveryBusy || readOnly) return;
-    if (bassActionDisabled || !hasCanonicalInstances) return;
-    handleResetRef.current();
-    setTimeout(() => handleStartRef.current({ manual: true }), 50);
-  }, [recoveryBusy, readOnly, bassActionDisabled, hasCanonicalInstances]);
-
   useEffect(() => {
     if (!registerRecalculate) return;
     registerRecalculate(handleCalculateOnly);
@@ -1870,7 +1858,7 @@ export default function OptimiseAndCalculate({
       {adiIntegrationNeedsReview(appState?.splConfig?.bassAdiReceipt, shared?.authoritative?.integrationIdentity) && !adiWorkflowRunning && (
         <p className="rounded-lg border border-[#E5E5E5] bg-[#F8F8F8] p-3 text-[12px] text-[#3E4349]" role="status">
           Speaker or crossover settings have changed since ADI checked their integration.
-          Run ADI again to review the integration. Your subwoofer assessment remains available.
+          Your subwoofer assessment remains available.
         </p>
       )}
 
@@ -1880,7 +1868,7 @@ export default function OptimiseAndCalculate({
              • idle (or after a completed run) → one prominent button only;
              • running → the progress checklist replaces the button;
              • error/cancelled/timed-out → the dedicated state blocks below.
-           No "What ADI did" heading, explanatory text, "Run ADI again" link or
+           No "What ADI did" heading, explanatory text, run link or
            technical diagnostics are rendered from this section. Saved
            optimisation evidence and recommendations remain in their own
            existing result areas; nothing is deleted or altered. */}
@@ -1901,7 +1889,7 @@ export default function OptimiseAndCalculate({
             className="w-full rounded-lg bg-[#213428] px-4 py-3 text-[13px] font-semibold text-white transition-opacity hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2"
           >
             <Sparkles className="h-4 w-4" />
-            {planStale ? "Recheck Bass Performance" : "Run ADI Bass Optimisation"}
+            Engineering Mode: {planStale ? "recheck" : "run"} optimisation
           </button>
         ) : electronicRecovery ? (
           <AdiAssessmentRetryLink
@@ -1925,8 +1913,8 @@ export default function OptimiseAndCalculate({
           projectId={projectId}
           versionId={versionId}
           currentDesignFingerprint={shared?.cacheKey || null}
-          onRunAgain={readOnly || isCancelledState ? null : runCalibrationAutoApply}
-          runAgainLabel={recoveryBusy ? "Retrying save…" : isPlanPersistenceFailure(savedJointPlan?.failure?.status) ? "Save ADI Result" : undefined}
+          onRunAgain={readOnly || isCancelledState || !isPlanPersistenceFailure(savedJointPlan?.failure?.status) ? null : runCalibrationAutoApply}
+          runAgainLabel={recoveryBusy ? "Retrying…" : RETRY_ASSESSMENT_LABEL}
           saveBusy={recoveryBusy}
           readOnly={readOnly || isCancelledState}
           handleApplyLever={readOnly || isCancelledState ? null : handleApplyLever}
@@ -1953,6 +1941,7 @@ export default function OptimiseAndCalculate({
           receipt={appState?.splConfig?.bassAdiReceipt}
           recommendations={workflowState.recommendations}
           autoApplied={workflowState.autoApplied}
+          updating={!!shared?.completedBassAuthority?.contract?.job?.resultFingerprint}
         />
       )}
 
@@ -1969,7 +1958,7 @@ export default function OptimiseAndCalculate({
 
 
 
-      {/* The "What ADI did" panel (heading, "Run ADI again" link, explanatory
+      {/* The "What ADI did" panel (heading, run link, explanatory
           text, technical diagnostics) is no longer rendered from this section.
           Saved optimisation evidence and recommendations remain in their own
           existing result areas elsewhere in the Room Designer; nothing here is
@@ -1984,11 +1973,11 @@ export default function OptimiseAndCalculate({
           <div className="flex items-center gap-2">
             <AlertCircle className={awaitingSave ? "h-4 w-4 text-[#4A230F]" : "h-4 w-4 text-red-700"} />
             <span className={awaitingSave ? "text-[12px] font-semibold text-[#4A230F]" : "text-[12px] font-semibold text-red-800"}>
-              {workflowState.failurePhase === "plan-save" ? planPersistenceTitle(workflowState.failureKind) : failureDisplay.title}
+              {workflowState.failurePhase === "plan-save" ? planPersistenceTitle(workflowState.failureKind) : ADI_COPY.ASSESSMENT_FAILED}
             </span>
           </div>
           <p className={awaitingSave ? "mt-1 text-[10px] leading-relaxed text-[#4A230F]" : "mt-1 text-[10px] leading-relaxed text-red-700"}>
-            {previousDesignSaveFailed ? "The retained plan belongs to an earlier design. Run ADI for the current design." : workflowState.error}
+            {previousDesignSaveFailed ? "The saved assessment belongs to an earlier design." : workflowState.error}
           </p>
           <button
             type="button"
@@ -1997,19 +1986,8 @@ export default function OptimiseAndCalculate({
             className={awaitingSave ? "mt-2 inline-flex items-center gap-1.5 text-[11px] text-[#4A230F] underline underline-offset-2 disabled:opacity-50" : "mt-2 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"}
           >
             {recoveryBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-            {recoveryBusy ? "Retrying…" : previousDesignSaveFailed ? "Run ADI Bass Optimisation" : workflowState.failurePhase === "plan-save" ? "Save ADI Result" : RETRY_ASSESSMENT_LABEL}
+            {recoveryBusy ? "Retrying…" : RETRY_ASSESSMENT_LABEL}
           </button>
-          {workflowState.failurePhase === "plan-save" && !previousDesignSaveFailed && !readOnly && (
-            <button
-              type="button"
-              onClick={handleRunFreshAdi}
-              disabled={recoveryBusy || bassActionDisabled}
-              className="mt-1 ml-3 inline-flex items-center gap-1.5 text-[11px] text-red-700 underline underline-offset-2 disabled:opacity-50"
-            >
-              <Sparkles className="w-3 h-3" />
-              Run ADI Bass Optimisation
-            </button>
-          )}
         </div>
       )}
 

@@ -33,12 +33,12 @@ test("no normal status asks the designer to calculate, and the wording is automa
 
 test("an existing result being recomputed is 'Updating', a first result is 'Calculating'", () => {
   const first = resolveBassAuthorityState({ calculationInProgress: true });
-  assert.equal(first.label, "Calculating bass performance");
+  assert.equal(first.label, "Calculating bass performance\u2026");
   const updating = resolveBassAuthorityState({
     calculationInProgress: true,
     completedBassAuthority: { contract: { job: { resultFingerprint: "cal:a" } } },
   });
-  assert.equal(updating.label, "Updating bass performance");
+  assert.equal(updating.label, "Updating bass performance\u2026");
   assert.equal(updating.actionLabel, null);
 });
 
