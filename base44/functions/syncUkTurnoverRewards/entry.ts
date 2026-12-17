@@ -159,18 +159,8 @@ export default async function syncUkTurnoverRewards(req) {
       }, { status: 422 });
     }
 
-    const [allLinks, allMilestones, existingTurnoverRecords] = await Promise.all([
-      base44.asServiceRole.entities.ExternalAccountLink.filter({
-        source_system: SOURCE_SYSTEM,
-        active: true,
-      }),
-      base44.asServiceRole.entities.TurnoverMilestone.filter({
-        calendar_year: calendarYear,
-      }),
-      base44.asServiceRole.entities.TurnoverRecord.filter({
-        calendar_year: calendarYear,
-      }),
-    ]);
+    const allLinks = await base44.asServiceRole.entities.ExternalAccountLink.filter({source_system:SOURCE_SYSTEM,active:true},'id',1000);
+    if (!Array.isArray(allLinks) || allLinks.length>=1000) throw new Error('Dealer links incomplete');
 
     const linksByDealerId = new Map();
     const linksByAccountId = new Map();
@@ -220,30 +210,6 @@ export default async function syncUkTurnoverRewards(req) {
         .some(amount => amount === null || (typeof amount === "string" && amount.trim() === "")))
       .map(dealer => String(dealer.dealer_account_id).trim().toLowerCase()));
 
-    const milestonesByAccount = new Map();
-    for (const milestone of Array.isArray(allMilestones) ? allMilestones : []) {
-      if (!milestonesByAccount.has(milestone.account_id)) {
-        milestonesByAccount.set(milestone.account_id, []);
-      }
-      milestonesByAccount.get(milestone.account_id).push(milestone);
-    }
-
-    // Dedup keys for turnover snapshots: (account_id, source_last_updated).
-    // A new snapshot is appended only when the source timestamp differs from
-    // every existing record for that account+year — historical records are
-    // never overwritten.
-    // Dedup keys for turnover snapshots: (account_id, source_last_updated).
-    // A new snapshot is appended only when the source timestamp differs from
-    // every existing record for that account+year — historical records are
-    // never overwritten. Null (Unknown) source timestamps are normalised to a
-    // stable sentinel so a repeated null-timestamp payload does not append a
-    // duplicate record on every sync.
-    const NULL_TS_SENTINEL = "\u0000UNKNOWN";
-    const normaliseTsKey = (ts) => (ts ? String(ts) : NULL_TS_SENTINEL);
-    const existingTurnoverKeys = new Set();
-    for (const r of Array.isArray(existingTurnoverRecords) ? existingTurnoverRecords : []) {
-      existingTurnoverKeys.add(`${r.account_id}|${normaliseTsKey(r.source_last_updated)}`);
-    }
 
     let dealersMatched = 0;
     let dealersUnmatched = 0;
@@ -281,6 +247,38 @@ export default async function syncUkTurnoverRewards(req) {
     const age = Date.now()-Date.parse(importTime);
     if (age >= 48*3600000 || age < -300000) throw new Error(stream+' Portal import timestamp stale or invalid: '+importTime);
     if (stream === 'richer_sounds' && !rsMasterAccountId) throw new Error('Richer Sounds account 93 is not verified');
+    const svc = base44.asServiceRole;
+    const byAccount = new Map();
+    if(stream !== 'richer_sounds') {
+      for(let skip=0; ;skip+=200) {
+        const entries=await svc.entities.CapacityLedger.filter({account_id:{$in:[...expected]}},'id',200,skip);
+        if (!Array.isArray(entries)) throw new Error('Ledger unavailable');
+        for(const row of entries) {
+          if(!byAccount.has(row.account_id)) byAccount.set(row.account_id,[]);
+          byAccount.get(row.account_id).push(row);
+        }
+        if(entries.length<200) break;
+        if(skip>=50000) throw new Error('Ledger pagination incomplete');
+      }
+    }
+    if(!dryRun) {
+      const receiptQuery={calendar_year:calendarYear,source_last_updated:importTime,account_id:{$in:[...expected]}};
+      const snapshots=await svc.entities.TurnoverRecord.filter(receiptQuery,'id',1000);
+      if (!Array.isArray(snapshots)) throw new Error('Turnover history unavailable');
+      const prior=new Set(snapshots.map(x=>x.account_id));
+      const pending=contract.dealers.map(d=>{
+        const l=linksByDealerId.get(d.dealer_account_id);
+        if(!Number.isFinite(d.current_turnover_gbp)||unknownCollectiveAmounts.has(d.dealer_account_id)) throw new Error('Missing turnover amount');
+        return {account_id:l.account_id,external_account_link_id:l.id,calendar_year:calendarYear,
+          eligible_turnover_gbp:d.current_turnover_gbp,source_currency:'GBP',source_turnover:d.current_turnover_gbp,
+          source_system:SOURCE_SYSTEM,source_last_updated:importTime,sync_date:new Date().toISOString()};
+      }).filter(row=>!prior.has(row.account_id));
+      for(let i=0;i<pending.length;i+=50) await svc.entities.TurnoverRecord.bulkCreate(pending.slice(i,i+50));
+      turnoverSnapshotsAppended=pending.length;
+      const verified=await svc.entities.TurnoverRecord.filter(receiptQuery,'id',1000);
+      const amounts=new Map(verified.map(r=>[r.account_id,r.eligible_turnover_gbp]));
+      if(verified.length!==expected.size || contract.dealers.some(d=>amounts.get(linksByDealerId.get(d.dealer_account_id).account_id)!==d.current_turnover_gbp)) throw new Error('Turnover snapshot verification failed');
+    }
     // Each worker holds at most one dealer lock. Drain all workers before finalising the run.
     const queue = [...contract.dealers];
     const worker = async () => {
@@ -323,30 +321,7 @@ export default async function syncUkTurnoverRewards(req) {
           ts: dealerEntitlement.turnover_source_updated_at ?? null,
           linkId: link.id,
         });
-        if (!dryRun && turnover !== undefined) {
-          const turnoverKey = `${accountId}|${normaliseTsKey(dealerEntitlement.turnover_source_updated_at)}`;
-          if (!existingTurnoverKeys.has(turnoverKey)) {
-            const currentSnapshots = await base44.asServiceRole.entities.TurnoverRecord.filter({
-              account_id: accountId, calendar_year: calendarYear,
-              source_last_updated: dealerEntitlement.turnover_source_updated_at ?? null,
-            }, "-created_date", 1);
-            if (!currentSnapshots?.length) {
-              await base44.asServiceRole.entities.TurnoverRecord.create({
-                account_id: accountId,
-                external_account_link_id: link.id,
-                calendar_year: calendarYear,
-                eligible_turnover_gbp: turnover,
-                source_currency: "GBP",
-                source_turnover: turnover,
-                source_system: SOURCE_SYSTEM,
-                source_last_updated: dealerEntitlement.turnover_source_updated_at,
-                sync_date: new Date().toISOString(),
-              });
-              existingTurnoverKeys.add(turnoverKey);
-              turnoverSnapshotsAppended += 1;
-            }
-          }
-        }
+
         dealerResults.push({
           dealer_account_id: dealerId,
           sound_proof_account_id: accountId,
@@ -359,6 +334,15 @@ export default async function syncUkTurnoverRewards(req) {
       // Query per account so app-wide ledger growth cannot truncate old threshold
       // events and accidentally make a previously credited threshold look missing.
       const service = base44.asServiceRole;
+      // A bulk read may skip unchanged entitlements only. Re-read inside
+      // the account lock before any ledger action.
+      const preview = buildThresholdReconciliationPlan({accountId,calendarYear,
+        earnedThresholds:dealerEntitlement.earned_thresholds_gbp,ledgerEntries:byAccount.get(accountId)||[]});
+      if (!preview.length) {
+        dealersReconciled++;
+        dealerResults.push({dealer_account_id:dealerId,sound_proof_account_id:accountId,match_status:'MATCHED',planned_actions:[]});
+        continue;
+      }
       const lock = dryRun ? null : await acquireCreationLock(service, accountId);
       if (!dryRun && !lock.acquired) {
         errorCount += 1;
@@ -512,28 +496,6 @@ export default async function syncUkTurnoverRewards(req) {
       // Append a turnover snapshot for the dealer's current annual figure.
       // A new TurnoverRecord is created only when the source timestamp differs
       // from every existing record for this account+year — preserving history.
-      if (!dryRun && dealerEntitlement.current_turnover_gbp !== undefined) {
-        const turnoverKey = `${accountId}|${normaliseTsKey(dealerEntitlement.turnover_source_updated_at)}`;
-        const currentSnapshots = await service.entities.TurnoverRecord.filter({
-          account_id: accountId, calendar_year: calendarYear,
-          source_last_updated: dealerEntitlement.turnover_source_updated_at ?? null,
-        }, '-created_date', 1);
-        if (!currentSnapshots?.length) {
-          await base44.asServiceRole.entities.TurnoverRecord.create({
-            account_id: accountId,
-            external_account_link_id: link.id,
-            calendar_year: calendarYear,
-            eligible_turnover_gbp: dealerEntitlement.current_turnover_gbp,
-            source_currency: "GBP",
-            source_turnover: dealerEntitlement.current_turnover_gbp,
-            source_system: SOURCE_SYSTEM,
-            source_last_updated: dealerEntitlement.turnover_source_updated_at,
-            sync_date: new Date().toISOString(),
-          });
-          existingTurnoverKeys.add(turnoverKey);
-          turnoverSnapshotsAppended += 1;
-        }
-      }
 
       dealerResults.push({
         dealer_account_id: dealerId,
