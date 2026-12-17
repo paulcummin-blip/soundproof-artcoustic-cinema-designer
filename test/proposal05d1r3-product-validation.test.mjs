@@ -24,26 +24,28 @@ import { validateCompleteDocument } from '../base44/shared/proposalEdit/complete
 import { createGenerationHistory } from '../base44/shared/proposalGeneration/proposalGenerationRepository.js';
 import { EDIT_BY, EDIT_AT_FIRST, sectionsOf } from './fixtures/proposalEditFixtures.mjs';
 import { attempt, evidenceFor } from './fixtures/proposalGenerationFixtures.mjs';
-import { LEVELS_ONE, VALUES_ONE, option } from './fixtures/proposalEvidenceFixtures.mjs';
+import { twoOptions } from './fixtures/proposalEvidenceFixtures.mjs';
 import { completeFixture } from './fixtures/completeDocumentFixtures.mjs';
 
-/** A design whose front stage is three EVOLVE 4-2 and whose surrounds are four EVOLVE 3-1. */
+/** Two designs whose front stage is three EVOLVE 4-2 and whose surrounds are four EVOLVE 3-1. */
 function evolveVersions() {
-  const version = option('a', { levels: LEVELS_ONE, values: VALUES_ONE, subwoofers: 'SUB3-12 x 2' });
-  const products = version.snapshot.system.products_selected;
-  products.lcr = ['EVOLVE 4-2 x 3'];
-  products.surrounds = ['EVOLVE 3-1 x 4'];
-  products.rows = [
-    { key: 'lcr', area: 'LCR', value: 'EVOLVE 4-2 x 3' },
-    { key: 'surrounds', area: 'Surrounds / wides', value: 'EVOLVE 3-1 x 4' },
-    { key: 'overheads', area: 'Overheads', value: 'Q8-2 x 6' },
-    { key: 'subwoofers', area: 'Subwoofers', value: 'SUB3-12 x 2' },
-  ];
-  version.snapshot.system.product_roles = [
-    { role: 'lcr', role_description: 'LCR', model_label: 'EVOLVE 4-2' },
-    { role: 'surrounds', role_description: 'Surrounds', model_label: 'EVOLVE 3-1' },
-  ];
-  return [version];
+  const specify = (version) => {
+    const products = version.snapshot.system.products_selected;
+    products.lcr = ['EVOLVE 4-2 x 3'];
+    products.surrounds = ['EVOLVE 3-1 x 4'];
+    products.rows = [
+      { key: 'lcr', area: 'LCR', value: 'EVOLVE 4-2 x 3' },
+      { key: 'surrounds', area: 'Surrounds / wides', value: 'EVOLVE 3-1 x 4' },
+      { key: 'overheads', area: 'Overheads', value: 'Q8-2 x 6' },
+      { key: 'subwoofers', area: 'Subwoofers', value: 'SUB3-12 x 2' },
+    ];
+    version.snapshot.system.product_roles = [
+      { role: 'lcr', role_description: 'LCR', model_label: 'EVOLVE 4-2' },
+      { role: 'surrounds', role_description: 'Surrounds', model_label: 'EVOLVE 3-1' },
+    ];
+    return version;
+  };
+  return twoOptions().map(specify);
 }
 
 function evolveWorld() {

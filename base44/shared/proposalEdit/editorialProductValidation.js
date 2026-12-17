@@ -202,20 +202,41 @@ export function packSpecifiedSystem(pack) {
 
 /* ── Reading a mention ─────────────────────────────────────────────────────── */
 
-/** The role a mention is used for: the nearest role word in its own sentence. */
+/** Words that end one product's clause and begin the next one's. */
+const CLAUSE_BREAK = /\b(?:and|while|whereas|plus|with|but|then|also)\b|[,;]/i;
+
+/**
+ * The role a mention is used for: the nearest role word in its own sentence that
+ * belongs to it. A role word standing between two product names belongs to the
+ * one it is not separated from by a clause break ("EVOLVE 4-2 across the front
+ * and four EVOLVE 3-1 around the room": "front" belongs to the first).
+ */
 function mentionRole(span, local, localEnd, mentions) {
-  const own = mentions.filter((m) => m.start >= span.start && m.start < span.start + span.text.length);
-  const before = own.filter((m) => m.end - span.start <= local).map((m) => m.end - span.start);
-  const after = own.filter((m) => m.start - span.start >= localEnd).map((m) => m.start - span.start);
-  const floor = before.length ? Math.max(...before) : 0;
-  const ceiling = after.length ? Math.min(...after) : span.text.length;
+  const own = mentions
+    .filter((m) => m.start >= span.start && m.start < span.start + span.text.length)
+    .map((m) => ({ start: m.start - span.start, end: m.end - span.start }));
+  const overlaps = (hit) => own.some((m) => hit.index < m.end && hit.end > m.start);
+  const isThis = (m) => Boolean(m) && m.start === local && m.end === localEnd;
 
   let best = null;
   for (const hit of roleHits(span.text)) {
-    let distance = null;
-    if (hit.end <= local && hit.index >= floor) distance = local - hit.end;
-    else if (hit.index >= localEnd && hit.end <= ceiling) distance = hit.index - localEnd;
-    if (distance === null || distance > ROLE_REACH) continue;
+    if (overlaps(hit)) continue;
+    const prev = own.filter((m) => m.end <= hit.index).sort((x, y) => y.end - x.end)[0] || null;
+    const next = own.filter((m) => m.start >= hit.end).sort((x, y) => x.start - y.start)[0] || null;
+    const afterThis = isThis(prev);
+    const beforeThis = isThis(next);
+    if (!afterThis && !beforeThis) continue;
+
+    if (prev && next) {
+      let owner;
+      if (CLAUSE_BREAK.test(span.text.slice(hit.end, next.start))) owner = prev;
+      else if (CLAUSE_BREAK.test(span.text.slice(prev.end, hit.index))) owner = next;
+      else owner = hit.index - prev.end <= next.start - hit.end ? prev : next;
+      if (!isThis(owner)) continue;
+    }
+
+    const distance = afterThis ? hit.index - localEnd : local - hit.end;
+    if (distance > ROLE_REACH) continue;
     if (!best || distance < best.distance) best = { family: hit.family, distance };
   }
   return best ? best.family : null;
