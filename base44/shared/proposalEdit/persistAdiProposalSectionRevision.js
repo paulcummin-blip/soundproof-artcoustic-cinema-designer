@@ -8,6 +8,7 @@ import {
   resolveEditorLayer,
 } from './proposalEditEditorModel.js';
 import { EDIT_VALIDATION_STATUS } from './editStatuses.js';
+import { EDIT_VALIDATION_MODE } from './editorialEditValidation.js';
 import { applyProposalRevision } from './proposalRevisionHandoff.js';
 import { writerDraftsFromProposalSectionBody } from '../proposalWriter/writerSectionMapping.js';
 
@@ -94,6 +95,10 @@ export async function persistAdiProposalSectionRevision({
     editedSections,
     editedBy: editorName(user),
     editedAt: now,
+    // ADI's wording is held to the complete current writing authority, but only
+    // where it changed the copy: the surrounding historical draft, and any section
+    // the document has since retired, are not re-judged against today's rules.
+    judge: { mode: EDIT_VALIDATION_MODE.FULL, baseSections: current.export_sections },
   });
 
   if (record.validation_status !== EDIT_VALIDATION_STATUS.VALID) {

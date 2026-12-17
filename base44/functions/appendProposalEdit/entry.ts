@@ -13,6 +13,12 @@ import {
   resolveEditorLayer,
 } from '../../shared/proposalEdit/proposalEditEditorModel.js';
 import { plainIssues } from '../../shared/proposalEdit/proposalEditEditorCopy.js';
+import { validateEditedCopy } from '../../shared/proposalEdit/proposalEditCopy.js';
+import {
+  EDIT_VALIDATION_MODE,
+  conflictSummary,
+  explainEditConflicts,
+} from '../../shared/proposalEdit/editorialEditValidation.js';
 import { EDIT_SOURCE, EDIT_SOURCES, EDIT_VALIDATION_STATUS } from '../../shared/proposalEdit/editStatuses.js';
 import { applyProposalRevision } from '../../shared/proposalEdit/proposalRevisionHandoff.js';
 
@@ -97,11 +103,23 @@ export default async function(req) {
           const result=await base44.integrations.Core.InvokeLLM(requestPassage(body.suggest,before,generation.gpt_input?.editorial_brief?.client_brief||'',generation.gpt_input?.evidence_pack?.options.map(o=>o.facts)||[],generation.gpt_input?.clarification_answers?.design_rationale));
           replacement=result?.text?.trim();
         }
-        const issue=checkPassage(before,replacement,notes);
+        const issue=checkPassage(before,replacement,notes,{introducesNothing:Boolean(body.suggest)});
         if(issue)return Response.json({error:issue},{status:422});
-        if(body.suggest){if(control)await control.current();return Response.json({text:replacement});}
         parts[single.index]=replacement.trim();
         scopedDrafts={[single.section]:parts.join('\n\n')};
+        if(body.suggest){
+          // ADI's suggestion is held to the complete current writing authority, on the
+          // changed paragraph only. Accepting it afterwards is a save under the same
+          // factual rules as any dealer edit, so it cannot fail on the older draft.
+          const proposed=composeEditedSections({generatedSections:generatedSectionsOf(generation),currentSections:live.export_sections||[],drafts:scopedDrafts});
+          const checked=validateEditedCopy({generation,editedSections:proposed,validation:{mode:EDIT_VALIDATION_MODE.FULL,baseSections:live.export_sections||[]}});
+          if(!checked.valid){
+            const conflicts=explainEditConflicts({violations:checked.violations,generation,proposalMode:frozenProposalMode(generation)});
+            return Response.json({error:`ADI's suggestion was not used. ${conflictSummary(conflicts)}`,issues:conflicts},{status:422});
+          }
+          if(control)await control.current();
+          return Response.json({text:replacement});
+        }
 
       }
     }else if(single)return Response.json({error:'A saved proposal is required.'},{status:409});
@@ -135,11 +153,14 @@ export default async function(req) {
           drafts:scopedDrafts,
         });
 
+        // A dealer's wording is judged for factual accuracy and document structure,
+        // not against the writer's own style contract, and only where it changed.
         record = history.appendEdit({
           generationId: generation_id,
           editedSections,
           editedBy,
           editedAt,
+          judge: { mode: EDIT_VALIDATION_MODE.DEALER, baseSections: currentCopy.export_sections || [] },
         });
       }
     } catch (writeError) {
@@ -149,8 +170,8 @@ export default async function(req) {
     }
 
     if(single&&record.validation_status!==EDIT_VALIDATION_STATUS.VALID){
-      const issues=plainIssues(record.validation_errors,frozenProposalMode(generation));
-      return Response.json({error:issues[0]?.message||issues[0]?.reason||'This change conflicts with the verified design. Review the passage.',issues},{status:422});
+      const conflicts=explainEditConflicts({violations:record.validation_errors,generation,proposalMode:frozenProposalMode(generation)});
+      return Response.json({error:conflictSummary(conflicts),issues:conflicts},{status:422});
     }
     const created = await records.ProposalEdit.create(
       editEntityPayload({ record, accountId: generation.account_id ?? null }),

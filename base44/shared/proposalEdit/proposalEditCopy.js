@@ -24,6 +24,7 @@ import { jsonClone } from '../proposalGeneration/proposalGenerationRecord.js';
 import { violation } from '../proposalWriter/writerContractSchema.js';
 import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { EDIT_RULE_REJECTION } from './editStatuses.js';
+import { validateEditorialChange } from './editorialEditValidation.js';
 
 /**
  * The copy a valid generation produced: the sections of its frozen GPT output,
@@ -102,11 +103,21 @@ export function groundingRemovals({ generation = null, editedSections = null } =
  * @param {Array<Object>} input.editedSections — the designer's copy
  * @returns {Object} a validateWriterOutput result, plus any edit-layer rejection
  */
-export function validateEditedCopy({ generation = null, editedSections = null } = {}) {
-  const result = validateWriterOutput({
-    input: generation?.gpt_input ?? null,
-    output: buildEditedDraft({ generation, editedSections }),
-  });
+export function validateEditedCopy({ generation = null, editedSections = null, validation = null } = {}) {
+  // PROPOSAL-05D.1R.1: a caller that supplies the copy being changed has the change
+  // judged for what it ADDS, by who wrote it (see editorialEditValidation.js). With
+  // no such context the complete writer contract applies, exactly as before.
+  const result = validation
+    ? validateEditorialChange({
+      generation,
+      editedSections,
+      baseSections: validation.baseSections,
+      mode: validation.mode,
+    })
+    : validateWriterOutput({
+      input: generation?.gpt_input ?? null,
+      output: buildEditedDraft({ generation, editedSections }),
+    });
 
   const removed = groundingRemovals({ generation, editedSections });
   if (removed.length === 0) return result;

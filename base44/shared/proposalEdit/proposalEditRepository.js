@@ -44,6 +44,7 @@ import {
 } from './proposalEditHistory.js';
 import { buildEditRecord } from './proposalEditRecord.js';
 import { EDIT_SOURCE, EDIT_VALIDATION_STATUS } from './editStatuses.js';
+import { EDIT_VALIDATION_MODE } from './editorialEditValidation.js';
 
 /**
  * Create an edit history for one or more generations.
@@ -97,8 +98,9 @@ export function createEditHistory({ records = [], generations = [] } = {}) {
     editSource,
     baseEditId,
     editId,
+    judge = null,
   }) {
-    const validation = validateEditedCopy({ generation, editedSections });
+    const validation = validateEditedCopy({ generation, editedSections, validation: judge });
 
     const chain = editsForGeneration(written, generation.generation_id);
     const number = chain.reduce((highest, record) => Math.max(highest, Number(record.edit_number) || 0), 0) + 1;
@@ -152,6 +154,7 @@ export function createEditHistory({ records = [], generations = [] } = {}) {
       editedAt = null,
       createdAt = null,
       editId = null,
+      judge = null,
     } = {}) {
       return append({
         generation: baseGeneration(generationId),
@@ -162,6 +165,7 @@ export function createEditHistory({ records = [], generations = [] } = {}) {
         editSource: EDIT_SOURCE.MANUAL,
         baseEditId: null,
         editId,
+        judge,
       });
     },
 
@@ -221,6 +225,9 @@ export function createEditHistory({ records = [], generations = [] } = {}) {
         editSource: EDIT_SOURCE.REVERT,
         baseEditId,
         editId,
+        // A revert restores a copy that already passed validation, so it adds no
+        // wording of its own for the editorial rules to judge.
+        judge: { mode: EDIT_VALIDATION_MODE.DEALER, baseSections: sections },
       });
     },
 
