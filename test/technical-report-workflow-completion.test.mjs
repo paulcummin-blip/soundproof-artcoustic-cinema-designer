@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { boundedExportRead } from '../src/components/library/issuedDocument/issuedExportDurability.js';
 import { readWizardDraft, writeWizardDraft, clearWizardDraft } from '../src/components/proposal/wizard/proposalWizardDraft.js';
 import { resolveWorkflowStatus } from '../src/components/documentWorkflow/documentWorkflowStatus.js';
+import { monitorFailureFor } from '../src/components/report/client/reportFailureStage.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 async function loadModule(path, mocks, globals = {}) {
@@ -33,13 +34,21 @@ async function exportFixture(store, snapshotFailure = false, retry = async () =>
       printReportInWindow: async () => { prints++; return { printed:true }; }, closeReportPrintWindow: () => { closes++; } },
     '@/components/report/printReadiness': { PRINT_NOT_READY_MESSAGE:'Not ready', describePrintReadinessFailure: () => 'Not ready', preparePrintDocument: async () => ({ready:true}) },
     '@/components/library/issuedDocument/recordIssuedExport': { snapshotIssuedComposition: () => { if(snapshotFailure) throw Error('Snapshot unavailable'); return {nodeHtml:'<div>Audit</div>'}; } },
-    '@/components/report/projectReport/storeProjectReportPublication': { storeProjectReportPublication: store, retryPublicationDocument: retry, PUBLICATION_DOCUMENT: {PROJECT_REPORT:'project_report',SPEAKER_DESIGN:'speaker_design'} }
+    '@/components/report/projectReport/storeProjectReportPublication': { storeProjectReportPublication: store, retryPublicationDocument: retry, PUBLICATION_DOCUMENT: {PROJECT_REPORT:'project_report',SPEAKER_DESIGN:'speaker_design'} },
+    // Dependencies the hook gained after this harness was written (REPORT-03B harness refresh).
+    './verifyTechnicalAppendix': { verifyTechnicalAppendix() {} },
+    '@/components/state/documentEditingAuthority': { documentEditingFields: () => ({}) },
+    '@/components/report/printHeaderLogoSizing': { applyPrintHeaderLogoSizing() {} },
+    './reportOperationRegistration': { ensureReportRegistration: async () => {} },
+    './reportFailureStage': { monitorFailureFor },
+    '@/api/base44Client': { base44: { functions: { invoke: async () => ({}) } } },
   };
   const mod = await loadModule('src/components/report/client/useClientReportPdfExport.js', mocks, {
-    window: {}, document: {body:{classList:{remove(){},add(){}}}},
+    window: { addEventListener() {}, removeEventListener() {} }, document: {body:{classList:{remove(){},add(){}}}},
+    crypto: { randomUUID: () => 'op-fictional-0001' },
     Image: class { set src(value) { queueMicrotask(() => this.onload()); } },
   });
-  const flow = mod.useClientReportPdfExport({activePageCount:1, projectName:'Audit',logoUrl:'logo',issuedDocument:{projectId:'p1',versionId:'v1',documentType:'project'}});
+  const flow = mod.useClientReportPdfExport({activePageCount:1, projectName:'Audit',logoUrl:'logo',issuedDocument:{projectId:'p1',versionId:'v1',documentType:'project',issueFingerprint:'fp1'}});
   return {flow, values, prints:()=>prints, closes:()=>closes};
 }
 test('Print/download cannot precede durable storage; exact project/version reaches storage', async () => {
@@ -126,6 +135,8 @@ test('An old version-only entry resolves its actual project; mismatched links fa
     let resolved;
     const mod=await loadModule('src/components/proposal/wizard/useProposalEntryContext.js', {
       react:{useState:()=>[null,x=>{resolved=x;}],useEffect:fn=>fn()},
+      '@/components/state/sharedProjectStore':{isSharedProject:()=>false},
+      '@/components/library/issuedDocument/sharedIssuedDocuments':{readSharedDocumentDesign:async()=>null},
       '@/api/base44Client':{base44:{entities:{ProjectVersion:{filter:async()=>[{id:'v1',project_id:'doran'}]}}}}
     });
     mod.default(projectId,'v1');await new Promise(r=>setImmediate(r));

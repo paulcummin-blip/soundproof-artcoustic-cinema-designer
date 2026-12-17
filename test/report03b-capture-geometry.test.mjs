@@ -46,6 +46,22 @@ test('genuine content overflow is still rejected, with or without scaling, at th
   assert.equal(pageFitFailures(sizesOf([frame(186, 276.5, SCALING)]), PAPER, TOLERANCE_MM).length, 1, 'overflow under scaling is still overflow');
 });
 
+test('a normally rendered report (no presentation scaling) is accepted page for page', () => {
+  const pages = [frame(186, 273), frame(186, 272.4), frame(185.6, 273)];
+  assert.ok(pages.every((page) => Math.abs(presentationScaleOf(page).x - 1) < 0.001));
+  assert.deepEqual(pageFitFailures(sizesOf(pages), PAPER, TOLERANCE_MM), []);
+});
+
+test('alternative rendering scales neither reject a correct page nor excuse a genuine overflow', () => {
+  for (const scale of [0.5, 0.85, 1, 1.1, 1.25, 1.5, 2, 2.5]) {
+    const good = measurePageLayoutMm(frame(186, 273, scale));
+    assert.ok(Math.abs(good.widthMm - 186) < 0.2 && Math.abs(good.heightMm - 273) < 0.2, `layout size is scale-independent at ${scale}x`);
+    assert.deepEqual(pageFitFailures(sizesOf([frame(186, 273, scale)]), PAPER, TOLERANCE_MM), [], `a correct page passes at ${scale}x`);
+    assert.equal(pageFitFailures(sizesOf([frame(186, 276.5, scale)]), PAPER, TOLERANCE_MM).length, 1, `overflow is caught at ${scale}x`);
+    assert.equal(pageFitFailures(sizesOf([frame(189, 273, scale)]), PAPER, TOLERANCE_MM).length, 1, `width overflow is caught at ${scale}x`);
+  }
+});
+
 // A small element tree with computed and inline styles, in the shape the module reads.
 function tree() {
   const neutral = () => ({ zoom: '1', transform: 'none', scale: 'none', translate: 'none', rotate: 'none' });
