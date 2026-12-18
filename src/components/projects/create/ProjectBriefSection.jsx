@@ -73,9 +73,6 @@ export default function ProjectBriefSection({
               <button type="button" className={link} onClick={() => setEditing(false)}>Hide</button>
             )}
           </div>
-          <p className="text-xs text-[#545953]">
-            Nothing is created, saved or charged until you choose Create Project. The original text is kept with the project for your team.
-          </p>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCDBD6] bg-[#faf9f6] px-3 py-2 text-sm">
