@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import React, { useMemo, useSyncExternalStore } from "react";
+import { formatVerifiedElectronicRows } from "./formatVerifiedElectronicRows.js";
 import AdiSeatingAlternatives from "../optimiserPlan/AdiSeatingAlternatives.jsx";
 import { shouldShowSeatingAlternatives } from "../optimiserPlan/coordinatedPhysicalAlternativePresentation.js";
 import { Sparkles, Loader2, Check, Undo2, X, RotateCcw } from "lucide-react";
@@ -210,13 +211,13 @@ function resolveCategoryStatus({ cat, lever, calibLever, planView, isRunning }) 
 // ── Change formatters (read only from retained evidence) ──
 
 function formatDelayChange(c) {
-  return `${c.label || "Subwoofer"}: delay ${fmt(c.fromMs, 1)} ms → ${fmt(c.toMs, 1)} ms`;
+  return `${c.label || "Subwoofer"}: ${fmt(c.toMs, 1)} ms`;
 }
 function formatGainChange(c) {
-  return `${c.label || "Subwoofer"}: gain ${fmt(c.fromDb, 1)} dB → ${fmt(c.toDb, 1)} dB`;
+  return `${c.label || "Subwoofer"}: ${fmt(c.toDb, 1)} dB`;
 }
 function formatPolarityChange(c) {
-  return `${c.label || "Subwoofer"}: polarity ${c.fromLabel || "—"} → ${c.toLabel || "—"}`;
+  return `${c.label || "Subwoofer"}: polarity ${c.toLabel || "—"}`;
 }
 function formatPlacementChange(c) {
   const mm = c.distanceMm != null ? activeLengthMm(c.distanceMm) : "move";
@@ -274,9 +275,9 @@ function formatSeatingChangesGrouped(changes) {
 function formatCombinedRow(row) {
   if (!row?.changed) return null;
   const parts = [];
-  if (num(row.fromDelayMs) !== num(row.toDelayMs)) parts.push(`delay ${fmt(row.fromDelayMs, 1)} → ${fmt(row.toDelayMs, 1)} ms`);
-  if (num(row.fromGainDb) !== num(row.toGainDb)) parts.push(`gain ${fmt(row.fromGainDb, 1)} → ${fmt(row.toGainDb, 1)} dB`);
-  if (row.fromPolarity !== row.toPolarity) parts.push(`polarity ${row.fromLabel || ""} → ${row.toLabel || ""}`);
+  if (num(row.fromDelayMs) !== num(row.toDelayMs)) parts.push(`delay ${fmt(row.toDelayMs, 1)} ms`);
+  if (num(row.fromGainDb) !== num(row.toGainDb)) parts.push(`gain ${fmt(row.toGainDb, 1)} dB`);
+  if (row.fromPolarity !== row.toPolarity) parts.push(`polarity ${row.toLabel || ""}`);
   return parts.length ? { label: row.label || row.subId, text: parts.join(" · ") } : null;
 }
 function formatCrossoverChange(lever) {
@@ -285,7 +286,7 @@ function formatCrossoverChange(lever) {
   if (!before || !after) return null;
   const fB = num(before.frequencyHz);
   const fA = num(after.frequencyHz);
-  if (fB != null && fA != null && fB !== fA) return `Crossover frequency ${fB} Hz → ${fA} Hz`;
+  if (fB != null && fA != null && fB !== fA) return `Crossover frequency: ${fA} Hz`;
   return null;
 }
 
@@ -488,7 +489,7 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
 // ── Category row ──
 
 function CategoryRow({
-  cat, status, lever, calibLever, planView,
+  cat, status, lever, calibLever, planView, electronicReceipt,
   projectId, versionId, fingerprint,
   onApply, onUndo, onDismiss, onRestore, applyBusy, readOnly,
 }) {
@@ -521,7 +522,7 @@ function CategoryRow({
 
   let adjustmentLines = [];
   if (status.savedChanges) {
-    adjustmentLines = status.savedChanges.map(({ label, from, to }) => label + "  " + from + " → " + to);
+    adjustmentLines = formatVerifiedElectronicRows(status.savedChanges, electronicReceipt);
   } else if ((isIdentified || isApplied || isUndone || isHistorical) && lever) {
     if (cat.key === "crossover") {
       const rows = (Array.isArray(lever.tuning) ? lever.tuning : [])
@@ -689,6 +690,7 @@ export default function AdiOptimiserResults({
   previousAssessment = false,
   completionReceipt,
   terminalChanges,
+  electronicReceipt,
   candidateNotApplied = false,
   projectId,
   versionId,
@@ -908,6 +910,7 @@ export default function AdiOptimiserResults({
                 lever={lever}
                 calibLever={calibLever}
                 planView={planView}
+                electronicReceipt={electronicReceipt}
                 projectId={projectId}
                 versionId={versionId}
                 fingerprint={fingerprint}
