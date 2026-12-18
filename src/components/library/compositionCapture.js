@@ -1,3 +1,5 @@
+import { reportFontCSS, reportFontSource } from './reportCaptureFont.js';
+import { checkReportFrame, setReportPaper, preserveReportDrawingStyles, prepareReportClone } from './reportRasterFidelity.js';
 import { beginReportRetry } from './reportRetry.js';
 import { startReportAssembly } from './reportAssembly.js';
 import { appendReportPage } from './appendReportPage.js';
@@ -398,7 +400,11 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
   const styles = completedStyles ?? captureStylesMarkup();
   // The frame is laid out at the paper width the composition prints at, so a
   // frame measures as it does on paper instead of reflowing to a narrower box.
-  const frame = createCaptureFrame(captureDocumentHtml({ nodeHtml, bodyClass, styles }), paper.widthMm);
+  const isReport = bodyClass === 'client-report-printing';
+  const frame = createCaptureFrame(captureDocumentHtml({
+    nodeHtml, bodyClass, styles: isReport ? styles + '\n' + reportFontCSS : styles,
+  }), paper.widthMm);
+  let localFace;
 
   // Installed for the duration of this capture only, and always restored.
   let gradientGuard = null;
@@ -412,13 +418,21 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
   signal.addEventListener('abort', cleanup, { once: true });
 
   try {
+    if (isReport) {
+      setReportPaper(frame.contentDocument, paper.widthMm);
+      // html2canvas paints text on a host canvas, outside the print frame.
+      if (typeof FontFace !== 'undefined' && document.fonts) {
+        localFace = await new FontFace('Didact Gothic', reportFontSource).load();
+        document.fonts.add(localFace);
+      }
+    }
     onProgress({ stage: 'readiness', message: 'Waiting for report fonts and images…' });
     await waitForFrameAssets(frame);
     onProgress({ stage: 'readiness', message: 'Report fonts and images ready.' });
     signal.throwIfAborted();
 
     const scope = frame.contentDocument;
-    centreCapturedRp22Labels(scope);
+
     // A report is captured at its canonical, unscaled print geometry. Screen
     // presentation scaling (zoom, a preview transform) on the document, body or
     // report wrappers is cleared in this capture document only, before anything is
@@ -427,6 +441,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const presentation = scope.querySelector('.proposal-print-portal')
       ? null
       : normaliseCapturePresentation(scope, pageSelector);
+    centreCapturedRp22Labels(scope);
     if (bodyClass === 'client-report-printing') await inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true });
     onProgress({ stage: 'readiness', message: 'Capture image references ready.' });
 
@@ -532,6 +547,12 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // A page that measures nothing paints nothing, so it is left out.
     const pageContainer = proposalRoot || pages[0]?.parentElement || scope.body || null;
     const viewport = captureViewport(frame, pages);
+    const authored = isReport ? preserveReportDrawingStyles(scope) : null;
+    const prepareClone = isReport ? (doc) => prepareReportClone(doc, paper.widthMm, authored) : null;
+    if (isReport) {
+      viewport.width = Math.round(paper.widthMm * MM_TO_PX);
+      for (const page of pages) checkReportFrame(page);
+    }
     let preparedPage;
     if (proposalRoot || bodyClass === 'client-report-printing') {
       // html2canvas measures text with an inline baseline probe. Exclude just
@@ -545,7 +566,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       if (!proposalRoot && pages.length >= 3) {
         try {
           const { prepareReportPages } = await import('./preparedReportRaster.js');
-          preparedPage = await prepareReportPages(scope, pages, viewport);
+          preparedPage = await prepareReportPages(scope, pages, viewport, prepareClone, checkReportFrame);
         } catch (error) {
           console.warn('Using independent report page capture', error.message);
         }
@@ -580,6 +601,10 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
           pageNumber: index + 1,
           pageSelector,
           preparedPage,
+          onclone: prepareClone ? (doc, copy) => {
+            prepareClone(doc);
+            checkReportFrame(copy, page);
+          } : undefined,
           scale,
           windowWidth: viewport.width,
           windowHeight: viewport.height,
@@ -597,6 +622,12 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       },
       rasterAll: (unresolvedIndices) => rasteriseCompositionPages(pageContainer, pages, {
         unresolvedIndices,
+        onclone: prepareClone ? (doc) => {
+          prepareClone(doc);
+          const copies = collectPageFrames(doc, pageSelector);
+          if (copies.length !== pages.length) throw new Error('Report recovery page count changed');
+          copies.forEach((copy, index) => checkReportFrame(copy, pages[index]));
+        } : undefined,
         scale: scaleOf(pageContainer || pages[0]),
         windowWidth: viewport.width,
         windowHeight: viewport.height,
@@ -695,6 +726,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       },
     };
   } finally {
+    if (localFace) document.fonts.delete(localFace);
     hostProbe?.remove();
     assembly?.cancel();
     signal.removeEventListener('abort', cleanup);

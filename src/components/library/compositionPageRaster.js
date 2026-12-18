@@ -106,10 +106,10 @@ export function unrelatedReportBranch(element, node) {
 }
 
 /** One page rasterised on its own. Throws a pageCaptureFailure when it cannot be. */
-export function rasterisePage(element, { pageNumber, scale, windowWidth, windowHeight, preparedPage, pageSelector = null }) {
+export function rasterisePage(element, { pageNumber, scale, windowWidth, windowHeight, preparedPage, onclone, pageSelector = null }) {
   const combinedReport = pageSelector && element.closest?.('.client-report-root');
   return capturePagePng(element, pageNumber, {
-    preparedPage,
+    preparedPage, onclone,
     backgroundColor: '#FFFFFF',
     scale,
     useCORS: true,
@@ -129,11 +129,12 @@ export function rasterisePage(element, { pageNumber, scale, windowWidth, windowH
 }
 
 /** Paint the original composition and recover only the requested page rectangles. */
-export async function rasteriseCompositionPages(container, pages, { unresolvedIndices, scale, windowWidth, windowHeight }) {
+export async function rasteriseCompositionPages(container, pages, { unresolvedIndices, scale, windowWidth, windowHeight, onclone }) {
   const recovered = new Array(pages.length).fill(null);
   if (!container || unresolvedIndices.length === 0) return recovered;
 
   const { canvas } = await capturePagePng(container, 1, {
+    onclone,
     backgroundColor: '#FFFFFF',
     scale,
     useCORS: true,
