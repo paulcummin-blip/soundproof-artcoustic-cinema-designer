@@ -11,7 +11,10 @@ import {
   attemptRecovery,
 } from '@/components/projects/create/correspondenceRecovery';
 import OriginalCorrespondence from '@/components/projects/OriginalCorrespondence';
-import SavedInstallerComments from '@/components/projects/SavedInstallerComments';
+import EditInstallerComments from '@/components/projects/EditInstallerComments';
+import InstallerCommentsField from '@/components/projects/InstallerCommentsField';
+import PrivateTeamNotes from '@/components/projects/PrivateTeamNotes';
+import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import {
   Dialog,
   DialogContent,
@@ -22,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { Project } from "@/entities/Project";
 import { base44 } from "@/api/base44Client";
 import { useNavigate } from "react-router-dom";
@@ -103,11 +105,14 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   const [correspondence,setCorrespondence]=useState("");
   const [briefSummary,setBriefSummary]=useState({});
   const [installerComments,setInstallerComments]=useState("");
+  // Edit Project: the saved Installer's Comments and the text currently in the field.
+  const NO_COMMENTS={loaded:false,saved:"",draft:""};
+  const [commentsEdit,setCommentsEdit]=useState(NO_COMMENTS);
   // Where each room dimension came from: 'adi' (extracted) or 'manual' (typed by the dealer).
   const [dimSources,setDimSources]=useState({});
   const [dimEvidence,setDimEvidence]=useState({});
   useEffect(()=>{
-    setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");
+    setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);
     setDimSources({});setDimEvidence({});
     // An answer still on its way from ADI belongs to the session that asked for it.
     preparation.cancel();
@@ -248,12 +253,28 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         // target SPL, amplifier power) are never resubmitted.
         const { payload, hasChanges } = buildProjectEditPayload(originalFormData, formData);
         const unitChanged = unit !== originalUnit;
-        if (!hasChanges && !unitChanged) {
+        const commentsChanged = commentsEdit.loaded && commentsEdit.draft.trim() !== commentsEdit.saved.trim();
+        if (!hasChanges && !unitChanged && !commentsChanged) {
           // Nothing changed — close without a write.
           onOpenChange(false);
           return;
         }
         setIsSaving(true);
+        // Installer's Comments are saved first, through the project's own access-checked
+        // action, so a refusal leaves every other detail untouched and the form open.
+        if (commentsChanged) {
+          try {
+            await invokeBrief({
+              action: 'save_installer_comments',
+              project_id: editProject.id,
+              version_id: editProject.active_version_id || undefined,
+              installer_comments: commentsEdit.draft,
+              ...documentEditingFields(editProject.id),
+            });
+          } catch {
+            throw new Error("Installer's Comments could not be saved. Nothing else was changed. Please try again.");
+          }
+        }
         let updated = null;
         if (hasChanges) {
           try {
@@ -372,12 +393,14 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-white border-[#DCDBD6] text-[#1B1A1A] max-w-3xl overflow-y-auto max-h-[90vh]">
-        <DialogHeader>
+      {/* The header and footer stay in place; only the middle scrolls. */}
+      <DialogContent className="bg-white border-[#DCDBD6] text-[#1B1A1A] max-w-3xl flex flex-col gap-0 p-0 overflow-hidden max-h-[90dvh]">
+        <DialogHeader className="shrink-0 px-6 pt-6 pb-3 pr-12">
           <DialogTitle className="text-xl font-bold font-header">{isEditMode ? "Edit Cinema Project" : "Create New Cinema Project"}</DialogTitle>
         </DialogHeader>
         
         {createStatus && createStatus !== 'SUBMITTING' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <CreateProjectStatusPanel
             status={createStatus}
             onPurchaseProjects={() => {
@@ -393,8 +416,10 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               onOpenChange(false);
             }}
           />
+          </div>
         ) : (
-        <form onSubmit={handleSubmit} className="space-y-6 font-body">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col font-body">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-2">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
               <Label className="text-[#3E4349]">Project Name *</Label>
@@ -430,13 +455,8 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
 
           {isEditMode ? (
             <>
-              <details className="border-y border-[#deddd6] py-3">
-                <summary className="cursor-pointer text-[#213428] font-medium">Client Brief · optional</summary>
-                <div className="mt-4">
-                  <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id} onDirty={setBriefDirty}/>
-                </div>
-              </details>
-              <SavedInstallerComments projectId={editProject?.id} versionId={editProject?.active_version_id} />
+              <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id} onDirty={setBriefDirty} hidePrepareWhenSaved/>
+              <EditInstallerComments projectId={editProject?.id} versionId={editProject?.active_version_id} onState={setCommentsEdit} />
               <OriginalCorrespondence projectId={editProject?.id} versionId={editProject?.active_version_id} />
             </>
           ) : (
@@ -450,19 +470,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
                 preparation={preparation}
                 onAddSuggestion={addSuggestion}
               />
-              <div>
-                <Label className="text-[#3E4349]">Installer's Comments · optional</Label>
-                <Textarea
-                  value={installerComments}
-                  maxLength={5000}
-                  onChange={(e) => setInstallerComments(e.target.value)}
-                  className="bg-white border-[#DCDBD6] text-[#1B1A1A] min-h-[5rem]"
-                  placeholder="Your professional recommendations, corrections and design direction, and your reasons where they differ from the original request."
-                />
-                <p className="mt-1 text-xs text-[#545953]">
-                  Takes precedence over the original request when the intended solution is decided. A recommendation here is not recorded as agreed by the client.
-                </p>
-              </div>
+              <InstallerCommentsField value={installerComments} onChange={setInstallerComments} />
             </>
           )}
 
@@ -549,22 +557,23 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </div>
 
             <div className="md:col-span-2">
-              <Label className="text-[#3E4349]">Private Team Notes · never used by ADI or in client writing</Label>
-              <Textarea
+              <PrivateTeamNotes
                 value={formData.notes}
-                onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                className="bg-white border-[#DCDBD6] text-[#1B1A1A] h-24"
-                placeholder="Internal information for the project team only."
+                onChange={(notes) => setFormData((f) => ({...f, notes}))}
               />
             </div>
           </div>
+        </div>
+        {/* Persistent footer: always visible, never covers a field. Messages sit with the buttons so they are seen. */}
+        <div className="shrink-0 space-y-2 border-t border-[#DCDBD6] bg-white px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {briefDirty&&<p className="text-sm">Save the brief or discard its changes to continue.</p>}
+          {!isEditMode && briefCheck.problem && <p className="text-sm text-[#8b4025]">{briefCheck.problem}</p>}
           {isEditMode && editError && (
-            <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+            <div role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
               {editError}
             </div>
           )}
-          <div className="flex w-full shrink-0 justify-end gap-3 pt-4 pb-2">
+          <div className="flex w-full shrink-0 justify-end gap-3">
             <Button
               type="button"
               variant="outline"
@@ -582,6 +591,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               {createStatus === 'SUBMITTING' ? "Creating..." : isSaving ? "Saving..." : isEditMode ? "Save Changes" : "Create Project"}
             </Button>
           </div>
+        </div>
         </form>
         )}
       </DialogContent>

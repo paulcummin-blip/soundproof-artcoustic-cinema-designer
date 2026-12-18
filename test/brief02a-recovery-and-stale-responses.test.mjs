@@ -245,12 +245,14 @@ test('L. saved correspondence is retrieved read-only, with paragraphs intact and
 test('M. Original Correspondence, Installer\'s Comments, the Client Brief and Private Team Notes stay separate', () => {
   const backend = read('base44/functions/manageClientBrief/entry.ts');
   assert.match(backend, /installer_comments:typeof project\?\.installer_comments==='string'/);
-  const comments = read('src/components/projects/SavedInstallerComments.jsx');
+  // BRIEF-02C: the read-only SavedInstallerComments became the editable EditInstallerComments
+  // (same read action, same separation); the same assertions apply to it and its field.
+  const comments = read('src/components/projects/EditInstallerComments.jsx') + read('src/components/projects/InstallerCommentsField.jsx');
   assert.match(comments, /installer_comments/);
   assert.match(comments, /Installer's Comments/);
   assert.doesNotMatch(comments, /\bnotes\b|approved_client_brief/);
   const dialog = read('src/components/projects/NewProjectDialog.jsx');
-  assert.match(dialog, /<SavedInstallerComments /);
+  assert.match(dialog, /<EditInstallerComments /);
   assert.match(dialog, /<OriginalCorrespondence /);
   // ADI preparation is never sent the private team notes.
   const runner = read('src/components/projects/create/preparationRunner.js');

@@ -31,13 +31,13 @@ export function useProjectBrief(projectId,versionId){
     saved:r=>set({...r,projectId})};
 }
 
-export function ProjectBrief({projectId,versionId,initial,onStage,onDirty,readOnly=false}){
+export function ProjectBrief({projectId,versionId,initial,onStage,onDirty,readOnly=false,hidePrepareWhenSaved=false}){
   const store=useProjectBrief(projectId,versionId);
-  return <BriefEditor key={projectId||'new'} {...{projectId,versionId,onDirty,onStage,readOnly}}
+  return <BriefEditor key={projectId||'new'} {...{projectId,versionId,onDirty,onStage,readOnly,hidePrepareWhenSaved}}
     store={projectId?store:{record:{summary:initial||{},revision:''},saved:r=>onStage(r.summary)}}/>;
 }
 
-export default function BriefEditor({projectId,versionId,store,onStage,onDirty,readOnly=false}){
+export default function BriefEditor({projectId,versionId,store,onStage,onDirty,readOnly=false,hidePrepareWhenSaved=false}){
   const {user}=useAuth();
   const pilot=isStrictMasterAdmin(user);
   const [source,setSource]=useState('');
@@ -101,13 +101,13 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
     <div><h3 className="text-xl font-header mb-1">Client Brief</h3>
     <p className="text-[#545953]">Help us understand your client and what they want from their cinema.</p></div>
     <fieldset disabled={!!busy||readOnly} className="space-y-4 min-w-0">
-    {pilot&&!readOnly&&<div className="space-y-2">
+    {pilot&&!readOnly&&!(hidePrepareWhenSaved&&filled.length)&&<div className="space-y-2">
       <label className="font-medium block" htmlFor="correspondence">{filled.length?'Add correspondence or notes':'Paste an email, conversation or your own notes.'}</label>
       <textarea id="correspondence" rows={filled.length?3:6} className={field} autoComplete="off" spellCheck={false}
         placeholder="What would make this cinema feel right for them?" value={source}
         onChange={e=>{setSource(e.target.value);fail('');say('');}}/>
-      <p className="text-xs leading-5 text-[#685745]">Internal trial · fictional notes only. Remove personal and private details before using Base44 AI. Only the summary is saved to the project.</p>
-      <button type="button" disabled={!source.trim()||!!review} className={primary} onClick={understand}>{busy==='read'?'Reading notes…':'Understand brief'}</button>
+      <p className="text-xs leading-5 text-[#685745]">ADI reads these notes and suggests client requirements for you to review. Only the summary you approve is saved to the project.</p>
+      <button type="button" disabled={!source.trim()||!!review} className={primary} onClick={understand}>{busy==='read'?'Reading notes…':'Create Brief with ADI'}</button>
     </div>}
     {!readOnly&&<details className="rounded-lg border border-[#deddd6] bg-[#faf9f6] p-3">
       <summary className="cursor-pointer font-medium">Quick preferences</summary>
