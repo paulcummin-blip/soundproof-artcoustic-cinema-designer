@@ -48,3 +48,20 @@ test('a valid original frame cannot authorise an enlarged, shrunken or stretched
     assert.throws(()=>checkReportFrame(b,source),/scale changed/);
 });
 
+
+import { normaliseCapturePresentation } from '../src/components/library/captureGeometry.js';
+
+test('the Speaker Design clone clears scaled page coordinates at the 178 mm schedule width', () => {
+  const doc = {body:fake(),documentElement:fake(), defaultView:{getComputedStyle:n=>Object.fromEntries(n.css)}};
+  doc.body.ownerDocument = doc.documentElement.ownerDocument = doc;
+  doc.body.parentElement = doc.documentElement;
+  doc.body.css.set('transform','scale(1.3333333)');
+  const page = {parentElement:doc.body,offsetWidth:673,offsetHeight:403,
+    getBoundingClientRect:()=>({width:doc.body.css.get('transform')==='none'?673:897,height:403})};
+  doc.querySelectorAll = ()=>[page];
+  assert.throws(()=>checkReportFrame(page), /scale changed/);
+  normaliseCapturePresentation(doc,'.speaker-design-page');
+  setReportPaper(doc,178);
+  checkReportFrame(page);
+  assert.equal(doc.body.css.get('width'),'178mm');
+});

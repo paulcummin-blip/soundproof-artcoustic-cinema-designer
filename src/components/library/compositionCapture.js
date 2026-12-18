@@ -401,8 +401,10 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
   // The frame is laid out at the paper width the composition prints at, so a
   // frame measures as it does on paper instead of reflowing to a narrower box.
   const isReport = bodyClass === 'client-report-printing';
+  const isSchedule = bodyClass === 'speaker-design-export-mode';
+  const protectPrintLayout = isReport || isSchedule;
   const frame = createCaptureFrame(captureDocumentHtml({
-    nodeHtml, bodyClass, styles: isReport ? styles + '\n' + reportFontCSS : styles,
+    nodeHtml, bodyClass, styles: protectPrintLayout ? styles + '\n' + reportFontCSS : styles,
   }), paper.widthMm);
   let localFace;
 
@@ -418,7 +420,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
   signal.addEventListener('abort', cleanup, { once: true });
 
   try {
-    if (isReport) {
+    if (protectPrintLayout) {
       setReportPaper(frame.contentDocument, paper.widthMm);
       // html2canvas paints text on a host canvas, outside the print frame.
       if (typeof FontFace !== 'undefined' && document.fonts) {
@@ -548,8 +550,15 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const pageContainer = proposalRoot || pages[0]?.parentElement || scope.body || null;
     const viewport = captureViewport(frame, pages);
     const authored = isReport ? preserveReportDrawingStyles(scope) : null;
-    const prepareClone = isReport ? (doc) => prepareReportClone(doc, paper.widthMm, authored) : null;
-    if (isReport) {
+    // html2canvas creates a second document. Screen styles can become active
+    // again at its viewport size. Clear wrapper scaling again before the
+    // renderer reads word positions and draws them with the original fonts.
+    const prepareClone = protectPrintLayout ? (doc) => {
+      normaliseCapturePresentation(doc, pageSelector);
+      if (isReport) prepareReportClone(doc, paper.widthMm, authored);
+      else setReportPaper(doc, paper.widthMm);
+    } : null;
+    if (protectPrintLayout) {
       viewport.width = Math.round(paper.widthMm * MM_TO_PX);
       for (const page of pages) checkReportFrame(page);
     }
@@ -636,9 +645,9 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     telemetry?.endCapture();
 
     signal.throwIfAborted();
-    if ((proposalRoot || bodyClass === 'client-report-printing') && pageRasters.some((raster) => !raster)) {
+    if ((proposalRoot || protectPrintLayout) && pageRasters.some((raster) => !raster)) {
       const failure = new Error('The PDF could not be captured page-for-page. No incomplete copy was stored.');
-      failure.captureDiagnostics = { operation: proposalRoot ? 'proposal_incomplete_capture' : 'report_incomplete_capture', resilience };
+      failure.captureDiagnostics = { operation: proposalRoot ? 'proposal_incomplete_capture' : isSchedule ? 'speaker_design_incomplete_capture' : 'report_incomplete_capture', resilience };
       throw failure;
     }
     onProgress({ stage: 'assemble', message: `Assembling PDF (${pageRasters.length} pages)…` });
