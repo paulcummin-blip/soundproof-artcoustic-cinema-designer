@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { approvedSummary, describeRejection } from '../../../shared/clientBrief.js';
 import ProjectBriefSection from '@/components/projects/create/ProjectBriefSection';
 import { useBriefPreparation } from '@/components/projects/create/useBriefPreparation';
-import { markManual, missingDimensions } from '@/components/projects/create/briefPreparationMerge';
+import { markManual } from '@/components/projects/create/briefPreparationMerge';
 import {
   recoveryStorageKey,
   readRecovery,
@@ -169,7 +169,6 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
     setFormData((f) => ({ ...f, [key]: m == null ? "" : String(m) }));
     setDimSources((s) => markManual(s, field));
   };
-  const missing = isEditMode ? [] : missingDimensions(formData);
 
   // When editProject changes (or dialog opens), populate form
   useEffect(() => {
@@ -483,30 +482,32 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[#1B1A1A]">Room Dimensions</span>
+          <div className={isEditMode
+            ? "grid grid-cols-1 md:grid-cols-3 gap-4"
+            : "grid grid-cols-1 md:grid-cols-3 gap-3 rounded-lg border border-[#C5D4C9] bg-[#EFF5F0] p-4"}>
+            <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2">
+              <span className={isEditMode ? "text-sm font-semibold text-[#1B1A1A]" : "text-base font-semibold text-[#213428]"}>Room Dimensions</span>
               <MeasurementUnitSelector value={unit} onChange={setUnit} />
             </div>
             {[["length", "room_length", "Length"], ["width", "room_width", "Width"], ["height", "room_height", "Height"]].map(([dim, key, label]) => (
               <div key={dim}>
-                <Label className="text-[#3E4349]">Room {label} ({unit})</Label>
+                <label htmlFor={`project-${key}`} className={isEditMode ? "text-[#3E4349]" : "mb-1.5 block text-sm font-semibold text-[#213428]"}>
+                  Room {label} ({unit})
+                </label>
                 <LengthField
+                  id={`project-${key}`}
                   valueM={toMetres(formData[key])}
                   unit={unit}
                   onCommitM={commitDimension(dim, key)}
-                  className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
+                  className={isEditMode
+                    ? "bg-white border-[#DCDBD6] text-[#1B1A1A]"
+                    : "h-11 border-[#708779] bg-white text-lg md:text-lg font-semibold tabular-nums text-[#213428] focus-visible:border-[#213428] focus-visible:ring-2 focus-visible:ring-[#213428] focus-visible:ring-offset-1"}
                 />
                 {!isEditMode && dimSources[dim] === "adi" && dimEvidence[dim]?.quote && (
                   <p className="mt-1 text-xs text-[#545953]">From the correspondence: “{dimEvidence[dim].quote}”</p>
                 )}
               </div>
             ))}
-            {missing.length > 0 && (
-              <p className="md:col-span-3 text-xs text-[#545953]">
-                Leave any measurement blank if it is not known yet. The project is created now and the design asks for the missing {missing.join(", ")} before any calculation starts. No sample room is substituted.
-              </p>
-            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
