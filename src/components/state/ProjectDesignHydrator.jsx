@@ -28,6 +28,7 @@ import {
   completeDesignHydration,
   failDesignHydration,
   getProjectHydration,
+  setProjectIdentity,
 } from "@/components/state/projectHydrationStore";
 import { buildReadFailureContext } from "@/components/state/projectReadFailureMeta";
 import { isSharedProject } from "@/components/state/sharedProjectStore";
@@ -102,6 +103,16 @@ export default function ProjectDesignHydrator({ projectId }) {
             nullReturnType: true,
           });
           failDesignHydration(projectId, "Project not found", context);
+          return;
+        }
+
+        // BRIEF-02: a project created before its room was measured is not hydrated.
+        // The gate asks for the missing dimensions first, so no sample room can
+        // reach the designer or any calculation.
+        const unknownDimension = ["room_length", "room_width", "room_height"]
+          .some((key) => !(Number(project[key]) > 0));
+        if (project.room_dimensions_pending === true && unknownDimension && !project.active_version_id) {
+          setProjectIdentity(projectId, { roomDimensionsPending: true });
           return;
         }
 
