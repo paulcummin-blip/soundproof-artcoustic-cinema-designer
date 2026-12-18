@@ -61,14 +61,6 @@ export default function AdiPillarOverviewTable({ overview = null, print = false 
       }}>
         RP22 Performance Overview
       </div>
-      <div style={{
-        fontFamily: FONT_BODY,
-        fontSize: labelFont,
-        color: MUTED,
-        marginBottom: print ? '1.5mm' : 6,
-      }}>
-        Each pill shows the worst assessed level in that pillar for the seating group.
-      </div>
 
       <table style={{
         width: '100%',
@@ -100,9 +92,11 @@ export default function AdiPillarOverviewTable({ overview = null, print = false 
               color: MUTED,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
+              width: '25%',
+              textWrap: 'balance',
               borderBottom: `1px solid ${RULE}`,
             }}>
-              Primary
+              Primary seats no lower than
             </th>
             <th style={{
               textAlign: 'center',
@@ -113,9 +107,11 @@ export default function AdiPillarOverviewTable({ overview = null, print = false 
               color: MUTED,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
+              width: '25%',
+              textWrap: 'balance',
               borderBottom: `1px solid ${RULE}`,
             }}>
-              Secondary
+              Secondary seats no lower than
             </th>
           </tr>
         </thead>
