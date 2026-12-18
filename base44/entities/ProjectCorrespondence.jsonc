@@ -1,0 +1,63 @@
+{
+  "name": "ProjectCorrespondence",
+  "type": "object",
+  "description": "BRIEF-02. The original project correspondence a dealer pasted when creating a project (client emails, installer and designer correspondence, site notes), retained separately against the project so the authorised project team can refer back to it. One 'initial' record per project. Kept apart from Project, ProjectVersion, engineering data and project list responses so long email chains are loaded only when asked for. Service-only: reached solely through the manageClientBrief function, which applies the same project, account and shared-editing access it applies to the approved Client Brief. Never an input to the Technical Report, the Client Proposal or the proposal writer: the approved Client Brief is.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "The Project this correspondence belongs to."
+    },
+    "account_id": {
+      "type": "string",
+      "description": "The owning dealer account, stamped by the server from the Project."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "initial"
+      ],
+      "default": "initial",
+      "description": "initial = the correspondence supplied when the project was created."
+    },
+    "text": {
+      "type": "string",
+      "description": "The original pasted correspondence, exactly as supplied apart from line endings and edge whitespace."
+    },
+    "character_count": {
+      "type": "number",
+      "description": "Length of text in characters."
+    },
+    "created_by_name": {
+      "type": "string",
+      "nullable": true,
+      "description": "Display name of the person who created the project."
+    }
+  },
+  "required": [
+    "project_id",
+    "account_id",
+    "text"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__PROJECT_CORRESPONDENCE_SERVICE_ONLY__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__PROJECT_CORRESPONDENCE_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__PROJECT_CORRESPONDENCE_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__PROJECT_CORRESPONDENCE_SERVICE_ONLY__"
+      }
+    }
+  }
+}
