@@ -57,7 +57,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // and the rule the writer reads them under.
   'base44/shared/proposalClarification/clarificationAnswers.js': '29a2fa7b2e9ae0a288ea51ba195150a246fc638d45eaa4e57f695bff25493931',
   // The approved client brief: how it is checked and worded for the writer.
-  'base44/shared/clientBrief.js': 'bcc26607d7f69b1ea84a67f1b76548397f540029bc8a00ca12f039f404b871b6',
+  'base44/shared/clientBrief.js': '2b9a8bd35ad91da65223067d782b447645f8f199d373390222242b3fe4d7a567',
   // The shared writing authority and the instruction blocks the prompt composes from it:
   // client narrative priority, pillar grouping, client benefit intent, absent-feature
   // framing and the evidence classification of what each part of the pack supports.

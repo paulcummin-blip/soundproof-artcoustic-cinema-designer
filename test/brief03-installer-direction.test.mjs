@@ -624,3 +624,123 @@ test('R2. displays are read from the frozen evidence only', () => {
   assert.equal(displaysFromPack(packWith('projector_screen'))[0].type, 'projector_screen');
   assert.equal(kinds('').length, 0);
 });
+
+// ── Coverage of the original A–R requirements that the lettered tests above do not name ──
+// Mapping of the original requirements to tests: A: A, C, F | B: E, E2, G3, Q2 | C: B |
+// D: N, O2, F2 | E: R | F: R, B | G: F, H, G2 | H: G, Q | I: REQ-I | J: J, REQ-I |
+// K: J2, REQ-K | L: REQ-L | M: O3, M | N: N2 | O: P, P2 | P: N, O2 | Q: K |
+// R: REQ-R. D.7A lives in tests 12 to 18 of proposal05d7-compound-seating.test.mjs.
+
+test('REQ-I. a performance claim in the comments is intention only and never an achieved result', () => {
+  for (const claim of [
+    'The system delivers 110 dB peaks at every seat.',
+    'Bass is even across both rows.',
+    'This layout achieves reference level at all seats.',
+  ]) {
+    assert.equal(classifyStatements(claim)[0].kind, 'aim', claim);
+    const interpretation = installerInterpretation({ frozen: frozenFor(claim), versionNumber: 1 });
+    assert.deepEqual(interpretation.decisions, [], claim);
+    assert.deepEqual(interpretation.summary.directions, [], claim);
+  }
+  // A bare measured-looking figure is not carried at all.
+  assert.deepEqual(classifyStatements('Peak output is 105 dB at the main listening position.'), []);
+  // The writer is told engineering alone establishes achieved performance, and that an aim is not a result.
+  const { input, prompt } = writerFor({ frozen: 'The system delivers 110 dB peaks at every seat. Bass is even across both rows.' });
+  const rule = JSON.stringify(input.installer_direction.rule);
+  assert.match(rule, /Verified engineering is the sole authority for specifications, classifications and achieved performance/);
+  assert.match(rule, /A statement of kind aim is intention only/);
+  assert.match(prompt, /INSTALLER DIRECTION/);
+});
+
+test('REQ-K. front-row immersion recorded as the design priority is carried, in either wording', () => {
+  for (const text of [
+    'Front-row immersion is the design priority because the family watch from the front.',
+    'Front row immersion is the priority.',
+  ]) {
+    assert.equal(buildInstallerDirectionBlock({ frozen: frozenFor(text), versionIds: ['ver-a'], displays: projector }).row_priority?.row, 'front', text);
+    assert.equal(installerInterpretation({ frozen: frozenFor(text), versionNumber: 1 }).summary.row_priority, 'front', text);
+  }
+});
+
+test('REQ-L. balanced family use with no recorded row priority invents none', () => {
+  for (const text of [
+    'Balanced for family use.',
+    'Balanced family use, with no row favoured.',
+    'Both rows matter equally.',
+  ]) {
+    assert.equal(buildInstallerDirectionBlock({ frozen: frozenFor(text), versionIds: ['ver-a'], displays: projector }).row_priority ?? null, null, text);
+    assert.equal(installerInterpretation({ frozen: frozenFor(text), versionNumber: 1 }).summary.row_priority ?? null, null, text);
+  }
+});
+
+// ── REQ-R. existing shared-project access and proposal persistence protections ──
+
+import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('REQ-R. the access guards in every touched function are still present', () => {
+  const guards = {
+    'base44/functions/generateProposal/entry.ts': ["error: 'Unauthorized'", 'Project account does not match the active account.'],
+    'base44/functions/regenerateProposalSection/entry.ts': ["error: 'Unauthorized'"],
+    'base44/functions/appendProposalEdit/entry.ts': ["error: 'Unauthorized'", 'controlledReview(', 'project.controlled_save', 'capabilities?.soundProof'],
+    'base44/functions/manageClientBrief/entry.ts': ['resolveAccountAccess(', "'NO_ACCESS'", 'viaShared'],
+  };
+  for (const [path, markers] of Object.entries(guards)) {
+    const text = source(path);
+    for (const marker of markers) assert.ok(text.includes(marker), `${path} keeps ${marker}`);
+  }
+});
+
+test('REQ-R2. the comments are frozen only after the request is authorised against its project', () => {
+  const text = source('base44/functions/generateProposal/entry.ts');
+  const authorised = text.indexOf("error: 'Unauthorized'");
+  const accountChecked = text.indexOf('Project account does not match the active account.');
+  const frozen = text.indexOf('freezeInstallerComments({');
+  assert.ok(authorised > 0 && accountChecked > authorised && frozen > accountChecked);
+  // Frozen once, into the proposal's own metadata, and only when there is something to freeze.
+  assert.match(text, /\.\.\.\(installerFrozen \? \{ installer_comments: installerFrozen \} : \{\}\)/);
+  // The rewrite and regeneration surfaces read the proposal's metadata, never the live Project.
+  assert.match(source('base44/functions/regenerateProposalSection/entry.ts'), /frozen: proposal\.metadata\?\.installer_comments \|\| null/);
+  assert.doesNotMatch(source('base44/functions/regenerateProposalSection/entry.ts'), /project\.installer_comments/);
+  assert.doesNotMatch(source('base44/functions/appendProposalEdit/entry.ts'), /project\.installer_comments/);
+});
+
+test('REQ-R3. the Proposal schema stores the frozen record as metadata and leaves its access rules alone', () => {
+  const schema = JSON.parse(source('base44/entities/Proposal.jsonc'));
+  const field = schema.properties.metadata.properties.installer_comments;
+  assert.equal(field.type, 'object');
+  assert.equal(field.nullable, true);
+  assert.ok(!('installer_comments' in schema.properties), 'not a free-standing proposal field');
+  assert.ok(!('rls' in field), 'no field-level rule loosens or replaces the proposal rules');
+  assert.match(field.description, /never refreshed/);
+  for (const operation of ['read', 'create', 'update', 'delete']) {
+    const rule = JSON.stringify(schema.rls[operation]);
+    assert.match(rule, /data\.account_id/, `${operation} stays account-scoped`);
+    assert.match(rule, /soundproof_access_enabled/, `${operation} stays Sound Proof gated`);
+    assert.match(rule, /"role":"admin"/, `${operation} keeps the admin branch`);
+  }
+});
+
+const baselineKnown = (() => {
+  try { execFileSync('git', ['cat-file', '-e', '322d705ed'], { stdio: 'ignore' }); return true; } catch { return false; }
+})();
+
+test('REQ-R4. against the pre-BRIEF-03 baseline, no access, persistence or write guard line was removed', { skip: baselineKnown ? false : 'baseline commit not available in this checkout' }, () => {
+  const files = [
+    'base44/functions/generateProposal/entry.ts',
+    'base44/functions/regenerateProposalSection/entry.ts',
+    'base44/functions/appendProposalEdit/entry.ts',
+    'base44/functions/manageClientBrief/entry.ts',
+    'base44/functions/persistProposalSectionEdit/entry.ts',
+    'base44/entities/Proposal.jsonc',
+  ].filter((path) => existsSync(new URL(`../${path}`, import.meta.url)));
+  const guardWords = /access|auth|unauthori|forbidden|controlled|shared|account_id|accountId|permission|rls|user_condition|editing/i;
+  for (const path of files) {
+    const diff = execFileSync('git', ['diff', '-U0', '322d705ed', '--', path], { encoding: 'utf8' });
+    const removed = diff.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
+    const removedGuards = removed.filter((line) => guardWords.test(line) && !/installer|designer_intent|interpretation:input/i.test(line));
+    assert.deepEqual(removedGuards, [], `${path} lost no guard line`);
+  }
+});
