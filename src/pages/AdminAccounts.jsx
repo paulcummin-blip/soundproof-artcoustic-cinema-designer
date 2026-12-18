@@ -12,6 +12,7 @@ import DiagnosticsPanel from "@/components/admin/commercial/DiagnosticsPanel";
 import GlobalAccountUsersOverview from "@/components/admin/accounts/GlobalAccountUsersOverview";
 import TurnoverRewardSyncStatus from "@/components/admin/commercial/TurnoverRewardSyncStatus";
 import { markSectionSeen } from "@/lib/adminDashboardUnread";
+import { londonCalendarYear } from "@/lib/commercial/turnoverYear";
 
 const BRAND = {
   text: "#1B1A1A",
@@ -58,7 +59,7 @@ export default function AdminAccountsPage() {
     && !effectiveUser?.account_id
     && diagTotalAccounts === 0;
 
-  const CALENDAR_YEAR = new Date().getFullYear();
+  const CALENDAR_YEAR = londonCalendarYear();
 
   useEffect(() => {
     if (!isAdmin) return;

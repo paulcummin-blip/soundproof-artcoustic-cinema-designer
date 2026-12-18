@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { RefreshCw } from "lucide-react";
 import { buildTurnoverMap, buildTurnoverSnapshotMap } from "@/lib/commercial/commercialOverview";
+import { londonCalendarYear } from "@/lib/commercial/turnoverYear";
 import {
   buildPromotionsByAccount,
   buildPromoUsageByAccountAndPromo,
@@ -66,7 +67,7 @@ export default function AdminAccountAccess() {
   const [allAccounts, setAllAccounts] = useState([]);
   const [allLedgerEntries, setAllLedgerEntries] = useState([]);
 
-  const CALENDAR_YEAR = new Date().getFullYear();
+  const CALENDAR_YEAR = londonCalendarYear();
 
   // Read initial filter hints from the URL (e.g. ?activity=not_activated or
   // ?status=suspended) so the dashboard live-summary indicators can deep-link

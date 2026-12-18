@@ -8,9 +8,10 @@ import {
   formatGBP,
   formatDate,
 } from "@/lib/commercial/accountAccessOverview";
+import { turnoverLabel } from "@/lib/commercial/turnoverYear";
 
 // Dealer table columns:
-// Dealer | Access | 2026 Turnover | Earned | Purchased | Available | Used |
+// Dealer | Access | Current-year Turnover | Earned | Purchased | Available | Used |
 // Projects | Last Activity | Promotion | View
 //
 // Credit columns are all derived from the existing CapacityLedger breakdown —
@@ -27,7 +28,7 @@ const MIN_WIDTH = 1320;
 const HEADERS = [
   { label: "Dealer", title: "Dealer account and primary admin email", align: "left" },
   { label: "Access", title: "Sound Proof eligibility (Approved / Not Approved) and activation state (Not Activated, Invitation Pending, Active, Suspended, Expired)", align: "left" },
-  { label: "2026 Turnover", title: "Eligible turnover from the Dealer Page — newest source snapshot", align: "right" },
+  { label: "Turnover", isTurnover: true, title: "Eligible turnover from the Dealer Page — newest source snapshot", align: "right" },
   { label: "Earned", title: "Credits awarded through UK turnover rewards", align: "right" },
   { label: "Purchased", title: "Credits purchased by the dealer", align: "right" },
   { label: "Available", title: "Canonical credit balance — SUM of the capacity ledger", align: "right" },
@@ -73,7 +74,7 @@ export default function AccountAccessTable({ rows, onOpen, onAddCredits, emptyMe
                 index === 8 ? "whitespace-nowrap" : "",
               ].join(" ").trim()}
             >
-              {header.label}
+              {header.isTurnover ? turnoverLabel() : header.label}
             </div>
           ))}
         </div>
@@ -128,7 +129,7 @@ export default function AccountAccessTable({ rows, onOpen, onAddCredits, emptyMe
                   group keeps the existing two-pill stack via RsAccessBadges. */}
               <RsAccessBadges row={row} />
 
-              {/* 2026 Turnover */}
+              {/* Current-year turnover */}
               <div className="text-right tabular-nums text-[#3E4349]">
                 {formatGBP(row.turnover)}
               </div>

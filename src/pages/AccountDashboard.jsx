@@ -5,6 +5,7 @@ import { mergeProjectAndVersion } from "@/lib/versionAuthority";
 import { normalizeStatusId, getStatusLabel } from "@/components/projects/statusDefaults";
 import { buildCreditDetail, formatDate, formatDateTime } from "@/lib/commercial/accountAccessOverview";
 import { aggregateTurnoverForYear } from "@/lib/commercial/commercialOverview";
+import { londonCalendarYear } from "@/lib/commercial/turnoverYear";
 import { CollapsiblePanel } from "@/components/ui/CollapsiblePanel";
 import AccessPill from "@/components/admin/access/AccessPill";
 import AccountDrawerCredits from "@/components/admin/access/AccountDrawerCredits";
@@ -125,7 +126,7 @@ export default function AccountDashboard() {
   const [loadError, setLoadError] = useState(null);
   const [promoRefreshKey, setPromoRefreshKey] = useState(0);
 
-  const CALENDAR_YEAR = new Date().getFullYear();
+  const CALENDAR_YEAR = londonCalendarYear();
 
   useEffect(() => {
     if (!isAdmin || !accountId) return;
@@ -270,7 +271,7 @@ export default function AccountDashboard() {
 
           {/* ── Summary figures ──────────────────────────────────────── */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 20 }}>
-            <SummaryFigure label="2026 Turnover" value={formatGBP(turnover)} accent={BRAND.green} />
+            <SummaryFigure label={`${CALENDAR_YEAR} Turnover`} value={formatGBP(turnover)} accent={BRAND.green} />
             <SummaryFigure label="Available Credits" value={credits?.available ?? 0} accent={BRAND.green} />
             <SummaryFigure label="Projects" value={projects.length} />
           </div>

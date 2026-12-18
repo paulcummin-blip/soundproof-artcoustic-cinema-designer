@@ -17,6 +17,7 @@ import AccountDrawerEvents from "@/components/admin/access/AccountDrawerEvents";
 import AccountDrawerMembers from "@/components/admin/access/AccountDrawerMembers";
 import AccountDrawerProjects from "@/components/admin/access/AccountDrawerProjects";
 import AccountDrawerPromotions from "@/components/admin/access/AccountDrawerPromotions";
+import { turnoverLabel } from "@/lib/commercial/turnoverYear";
 import {
   STATUS_TONES,
   accountTypeLabel,
@@ -123,7 +124,7 @@ export default function AccountDetailDrawer({
           {/* Summary */}
           <div className="grid gap-2 sm:grid-cols-3">
             <SummaryItem
-              label="2026 turnover"
+              label={turnoverLabel().toLowerCase()}
               value={formatGBP(row.turnover)}
               hint={(() => {
                 if (row.turnover === null || row.turnover === undefined) return "Dealer Page ledger";

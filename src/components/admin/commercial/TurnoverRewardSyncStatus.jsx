@@ -101,6 +101,7 @@ export default function TurnoverRewardSyncStatus() {
               <span style={{ color: COLOURS.muted }}>Status </span>
               <strong style={{ color: statusColour(latest.status) }}>{latest.status}</strong>
             </div>
+            <div><span style={{ color: COLOURS.muted }}>Trading year </span><strong>{latest.calendar_year || "—"}</strong></div>
             <div><span style={{ color: COLOURS.muted }}>Started </span><strong>{formatDate(latest.started_at)}</strong></div>
             <div><span style={{ color: COLOURS.muted }}>Contract </span><strong>v{latest.contract_version || "—"}</strong></div>
             <div><span style={{ color: COLOURS.muted }}>Source calculated </span><strong>{formatDate(latest.source_last_updated)}</strong></div>

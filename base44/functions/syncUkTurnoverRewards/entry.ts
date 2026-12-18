@@ -10,6 +10,7 @@ import {
   TURNOVER_REWARD_RULE,
 } from "../../shared/turnoverRewardReconciliationAuthority.js";
 import { resolveRicherSoundsMasterAccount } from "../../shared/richerSoundsAdminAuthority.js";
+import { resolveTurnoverCalendarYear } from "../../shared/turnoverCalendar.js";
 
 const SOURCE_SYSTEM = "ARTCOUSTIC_PARTNER_PORTAL";
 const CONTRACT_VERSION = 1;
@@ -61,10 +62,11 @@ export default async function syncUkTurnoverRewards(req) {
     const stream = body.stream;
     const groups = {partner:'PREMIUM_PARTNER', trade:'OTHER_DEALER', richer_sounds:'RICHER_SOUNDS'};
     if (!Object.hasOwn(groups, stream)) return Response.json({error:'Select partner, trade or richer_sounds'}, {status:400});
-    const calendarYear = Number(body.calendar_year) || new Date().getFullYear();
-    if (!Number.isInteger(calendarYear) || calendarYear < 2020 || calendarYear > 2100) {
+    const resolvedYear = resolveTurnoverCalendarYear(body.calendar_year);
+    if (!resolvedYear.ok) {
       return Response.json({ status: "INVALID_YEAR" }, { status: 400 });
     }
+    const calendarYear = resolvedYear.year;
 
     const entitlementUrl = secrets.get("PARTNER_PORTAL_TURNOVER_URL");
     const bridgeKey = secrets.get("PARTNER_PORTAL_TURNOVER_API_KEY");

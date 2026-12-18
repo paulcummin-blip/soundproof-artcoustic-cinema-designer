@@ -18,9 +18,9 @@ test("commercial source and audit entities are admin-only", () => {
   }
 });
 
-test("nightly reconciliation is fixed to 02:00 Europe/London", () => {
+test("nightly reconciliation is fixed to 03:00 Europe/London", () => {
   const workflow = parse("base44/workflows/Daily UK Turnover Reward Sync.jsonc");
-  assert.equal(workflow.trigger.config.cron_expression, "0 2 * * *");
+  assert.equal(workflow.trigger.config.cron_expression, "0 3 * * *");
   assert.equal(workflow.trigger.config.timezone, "Europe/London");
   const step = workflow.definition.do[0].sync_turnover;
   assert.equal(step.with.function_name, "syncUkTurnoverRewards");

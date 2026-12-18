@@ -168,7 +168,7 @@ ${SIGN_IN_BOX}
     Your Project Tokens
 </h2>
 <p class="mobile-text" style="color:#1B1A1A;font-family:${FONT};font-size:16px;margin:0 0 14px;line-height:1.5;font-weight:400;">
-    For every <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">&pound;10,000</strong> of qualifying Artcoustic loudspeakers ordered at trade prices, your dealer account earns <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">5 Project Tokens</strong>. Your turnover for 2026 qualifies for your Project Tokens already achieved and available.
+    For every <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">&pound;10,000</strong> of qualifying Artcoustic loudspeakers ordered at trade prices, your dealer account earns <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">5 Project Tokens</strong>. Your annual turnover qualifies for your Project Tokens already achieved and available.
 </p>
 <p class="mobile-text" style="color:#1B1A1A;font-family:${FONT};font-size:16px;margin:0 0 14px;line-height:1.5;font-weight:400;">
     Each Project Token allows you to create one new cinema project.
@@ -225,7 +225,7 @@ ${SIGN_IN_BOX}
     Your Project Tokens
 </h2>
 <p class="mobile-text" style="color:#1B1A1A;font-family:${FONT};font-size:16px;margin:0 0 14px;line-height:1.5;font-weight:400;">
-    For every <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">&pound;10,000</strong> of qualifying Artcoustic loudspeakers ordered at trade prices, your dealer account earns <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">5 Project Tokens</strong>. Your turnover for 2026 qualifies for the Project Tokens you have already earned and which are available in your account.
+    For every <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">&pound;10,000</strong> of qualifying Artcoustic loudspeakers ordered at trade prices, your dealer account earns <strong style="color:#1B1A1A;font-family:${FONT};font-weight:700;">5 Project Tokens</strong>. Your annual turnover qualifies for the Project Tokens you have already earned and which are available in your account.
 </p>
 <p class="mobile-text" style="color:#1B1A1A;font-family:${FONT};font-size:16px;margin:0 0 14px;line-height:1.5;font-weight:400;">
     Each Project Token allows you to create one new cinema project.

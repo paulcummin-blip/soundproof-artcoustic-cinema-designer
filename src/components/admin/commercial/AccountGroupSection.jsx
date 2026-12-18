@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { computeLastActivity } from "@/lib/commercial/commercialOverview";
+import { turnoverLabel } from "@/lib/commercial/turnoverYear";
 import GroupPromotionArea from "@/components/admin/promotions/GroupPromotionArea";
 import AccountGroupActions from "@/components/admin/accounts/AccountGroupActions";
 import AccessStatusAction from "@/components/admin/commercial/AccessStatusAction";
@@ -66,7 +67,7 @@ function formatGbp(val) {
 const COLUMNS = [
   { key: "dealer", label: "Dealer", align: "left",
     getSortValue: (a) => (a.name || "").toLowerCase() },
-  { key: "turnover", label: "2026 Turnover", align: "left",
+  { key: "turnover", label: "Turnover", align: "left",
     getSortValue: (a, ctx) => {
       const v = ctx.turnoverMap?.get(a.id);
       return v === undefined ? null : v;
@@ -148,7 +149,7 @@ function SortableHeader({ col, active, dir, onClick, style }) {
       onMouseEnter={e => { e.currentTarget.style.color = BRAND.text; }}
       onMouseLeave={e => { e.currentTarget.style.color = ""; }}
     >
-      {col.label}
+      {col.key === "turnover" ? turnoverLabel() : col.label}
       <SortIndicator active={active} dir={dir} />
     </div>
   );
