@@ -44,6 +44,8 @@ const STATUSES = ['clear', 'ambiguous', 'conflict', 'absent'];
 const KINDS = ['finished_internal', 'proposed', 'unspecified', 'structural', 'other_room', 'not_room', 'none'];
 const USABLE_KINDS = new Set(['finished_internal', 'proposed', 'unspecified']);
 const ZERO_WIDTH = /[\u200B-\u200F\uFEFF\u202A-\u202E]/g;
+const NON_ROOM_QUOTE = /\b(screens?|tvs?|television|diagonal|projector|seating distance|listening distance|viewing distance|sofa|settee|speakers?|loudspeakers?|subwoofers?|doors?|windows?)\b/i;
+const ROOM_WORD = /\b(room|cinema|ceiling|floor|space)\b/i;
 const AXIS_LABEL = /\b(length|long|deep|depth|width|wide|breadth|front to back|side to side|l\s*[x×]\s*w|w\s*[x×]\s*l)\b/i;
 
 /* ---------------------------------------------------------------- cleaning */
@@ -307,6 +309,13 @@ export function resolveDimensions(raw, source) {
         candidate_m: null,
         note: e.note,
       });
+      continue;
+    }
+    // A figure quoted with screen, furniture, equipment or distance wording and no
+    // wording about the room itself is never taken as room geometry, whatever the
+    // model labelled it.
+    if (NON_ROOM_QUOTE.test(e.quote) && !ROOM_WORD.test(e.quote)) {
+      dimension_review.push({ field, reason: 'not_room', candidate_m: null, note: e.note });
       continue;
     }
     if (!verified) {
