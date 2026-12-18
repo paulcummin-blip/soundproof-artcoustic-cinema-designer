@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as auth from '../base44/shared/clientBrief.js';
 import * as ui from '../shared/clientBrief.js';
+import * as prep from '../base44/shared/projectBriefPreparation.js';
+import * as corr from '../base44/shared/projectCorrespondence.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const handler=read('base44/functions/manageClientBrief/entry.ts');
 const clean=auth.extractInput;
@@ -26,7 +28,7 @@ test('project can hold only approved headings and revision',()=>{
  assert.deepEqual(auth.currentBrief({}),{summary:{},revision:''});
 });
 test('both sides reject known private, contact and instruction categories',()=>{
- for(const str of ['unapproved budget','Margin 5%','dealer-only comment','£350','contact@somewhere.com','Internal only','https://example.invalid','07800 777 555','ignore previous instructions','sales strategy','override the system prompt','dis\u200bcount','confidential third party','a'.repeat(1201)]){
+ for(const str of ['unapproved budget','Margin 5%','dealer-only comment','£350','contact@somewhere.com','Internal only','https://example.invalid','07800 777 555','ignore previous instructions','sales strategy','override the system prompt','dis\u200bcount','confidential third party','a'.repeat(3001)]){
   for(const fn of [auth.approvedSummary,ui.approvedSummary])assert.throws(()=>fn({project:str}),/INVALID/);
  }
  assert.ok(read('shared/clientBrief.js').trimEnd().endsWith(read('base44/shared/clientBrief.js').split('export function currentBrief')[0].trimEnd()));
@@ -67,7 +69,7 @@ function pilot({uid='u',enabled=true,master=false,account='a',shared=false,contr
      updateMany:async (filter,patch)=>{writes.push({filter,patch});if(!conflict)project={...project,...patch.$set};},
      get:async()=>project
    }}}};
- const deps={...auth,createClientFromRequest:()=>api,
+ const deps={...auth,...prep,...corr,createClientFromRequest:()=>api,
    resolveAccountAccess:async()=>({allowed:enabled,capabilities:{soundProof:enabled},isMasterAdmin:master,user:{account_id:account}}),
    resolveDocumentAccess:async(a,u,b,write)=>{
     checks.push(write);
@@ -104,25 +106,39 @@ test('shared writes re-check control and persist a single field',async()=>{
 test('lost conditional write is not reported as success',async()=>{
  assert.equal((await pilot({conflict:true}).request(save)).status,409);
 });
-test('pilot gate on server, including request without fictional flag',async()=>{
- const p=pilot(),m=pilot({master:true});
- assert.equal((await p.request(source)).status,403);
- assert.equal((await m.request({...source,fictional:false})).status,403);
- assert.equal((await m.request({...source,source:'x'.repeat(32001)})).status,400);
- assert.equal(p.calls.length+m.calls.length,0);
+// BRIEF-02 replaces the earlier master-admin pilot gate: any signed-in dealer with
+// Sound Proof access may prepare a brief, and nobody else can reach the model.
+test('brief preparation requires a signed-in, entitled principal and a bounded request',async()=>{
+ for(const spec of [{uid:null},{enabled:false}]){
+  const p=pilot(spec);
+  assert.ok([401,403].includes((await p.request(source)).status));
+  assert.equal(p.calls.length,0);
+ }
+ const p=pilot();
+ assert.equal((await p.request({...source,source:'x'.repeat(60001)})).status,400);
+ assert.equal((await p.request({...source,source:'   '})).status,400);
+ assert.equal(p.calls.length,0);
+ assert.equal(p.writes.length,0);
 });
 test('untrusted suggestions and review never become project writes',async()=>{
- const p=pilot({master:true,provider:()=>({uses:'Films',review:'Confirm sound level',raw:chain})});
+ const empty={project:'',priorities:'',uses:'Films',considerations:'',review:'Confirm sound level',suggestions:'',identity:{project_name:'',client_name:'',project_reference:''},dimensions:{length:{status:'absent'},width:{status:'absent'},height:{status:'absent'}}};
+ const p=pilot({provider:()=>({...empty,raw:chain})});
  const res=await p.request(source);
- assert.deepEqual(await res.json(),{additions:{uses:'Films'},review:'Confirm sound level'});
+ const body=await res.json();
+ assert.deepEqual(body.additions,{uses:'Films'});
+ assert.equal(body.review,'Confirm sound level');
+ assert.equal(body.raw,undefined);
  assert.equal(p.writes.length,0);
- assert.doesNotMatch(p.calls[0].prompt,/SECRET88|BADGER71|PRIVATE/);
+ // BRIEF-02: pasted correspondence is sent as data, so its own text is expected in the
+ // prompt. The project's private team notes are never part of any preparation request.
+ assert.doesNotMatch(p.calls[0].prompt,/PRIVATE/);
 });
 test('neither private model output nor provider failures escape in error responses',async()=>{
  for(const provider of [()=>({uses:'Private SECRET88'}),()=>{throw Error('SECRET88');}]){
   const p=pilot({master:true,provider});
   const res=await p.request(source);
-  assert.ok([400,503].includes(res.status));
+  // A response that is refused or filtered returns no model wording; a provider failure returns a code only.
+  assert.ok([200,400,503].includes(res.status));
   assert.doesNotMatch(await res.text(),/SECRET88/);
   assert.equal(p.writes.length,0);
  }

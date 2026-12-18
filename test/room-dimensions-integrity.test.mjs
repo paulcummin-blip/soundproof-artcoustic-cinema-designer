@@ -197,11 +197,14 @@ test('genuine missing geometry still warns: edited design, partial, or unset fla
   );
 });
 
-test('creation persists the standard room unless real dimensions are supplied', () => {
+// BRIEF-02 supersedes the former standard-room substitution: unknown measurements stay
+// unknown and the project is marked pending, so nothing runs on an invented room.
+test('creation never substitutes a standard room for unknown dimensions', () => {
   const src = fs.readFileSync(new URL('../base44/functions/createProfessionalProject/entry.ts', import.meta.url), 'utf8');
-  assert(src.includes('positiveOr(body.room_width, 4.5)'));
-  assert(src.includes('positiveOr(body.room_length, 6.0)'));
-  assert(src.includes('positiveOr(body.room_height, 2.4)'));
+  assert(!src.includes('positiveOr(body.room_width, 4.5)'));
+  assert(!src.includes('positiveOr(body.room_length, 6.0)'));
+  assert(!src.includes('positiveOr(body.room_height, 2.4)'));
+  assert(src.includes('room_dimensions_pending'));
   assert(src.includes('room_dimensions_edited: !!suppliedDims'));
 });
 

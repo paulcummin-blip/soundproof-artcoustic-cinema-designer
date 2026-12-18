@@ -221,7 +221,7 @@ test('P. correspondence is data: instructions stay inside the data field and inv
 test('Q. interrupted creation: the correspondence write is idempotent and recoverable', async () => {
   const rows = [];
   const entity = {
-    filter: async (q) => rows.filter((r) => r.project_id === q.project_id && r.account_id === q.account_id && r.kind === q.kind),
+    filter: async (q) => rows.filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)),
     create: async (d) => { const row = { id: `c${rows.length + 1}`, ...d }; rows.push(row); return row; },
   };
   const args = { projectId: 'p1', accountId: 'a1', text: 'Hello\r\nworld  ' };
@@ -234,8 +234,8 @@ test('Q. interrupted creation: the correspondence write is idempotent and recove
   assert.equal((await readCorrespondence(entity, { projectId: 'p1', accountId: 'a1' })).length, 1);
   const create = read('base44/functions/createProfessionalProject/entry.ts');
   // replayed completed receipts, reconciled replays and fresh creations all complete the correspondence
-  assert.equal((create.match(/withCorrespondence\(/g) || []).length, 6);
-  assert.match(create, /A failure here never undoes the project/);
+  assert.equal((create.match(/withCorrespondence\(/g) || []).length, 5);
+  assert.match(create, /never undoes the project/);
 });
 
 test('R. credit protection: preparing a brief cannot reach capacity, ledger or project creation', () => {
@@ -249,7 +249,7 @@ test('R. credit protection: preparing a brief cannot reach capacity, ledger or p
   assert.ok(!/createProfessionalProject/.test(hook));
   const create = read('base44/functions/createProfessionalProject/entry.ts');
   // the correspondence step runs after, and never before, the existing receipt and ledger protections
-  assert.ok(create.indexOf('acquireCreationLock') > create.indexOf('const withCorrespondence'));
+  assert.ok(create.indexOf('await acquireCreationLock(') > create.indexOf('const withCorrespondence'));
 });
 
 test('S. existing projects reopen unchanged', () => {

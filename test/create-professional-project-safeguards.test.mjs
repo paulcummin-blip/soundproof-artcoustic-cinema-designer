@@ -47,7 +47,9 @@ test('request_id idempotency + recovery is wired: lookup, pending reserve, compl
 
 test('a completed receipt replays its stored response payload', () => {
   assert.match(entry, /existing\.status === 'COMPLETED' && existing\.response_payload/);
-  assert.match(entry, /Response\.json\(existing\.response_payload/);
+  // BRIEF-02: the stored payload is still what is replayed; it passes only through the
+  // idempotent correspondence completion, which creates no project and charges nothing.
+  assert.match(entry, /Response\.json\(await withCorrespondence\(existing\.response_payload/);
 });
 
 test('a non-COMPLETED receipt is reconciled (not blindly replayed or deleted)', () => {
