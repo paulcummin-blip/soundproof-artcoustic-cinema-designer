@@ -413,17 +413,32 @@ export function buildProjectInterpretation(params = {}) {
   // Each area carries the recorded level where the data states one, so a relative
   // rank is never mistaken for a strength: a structure recorded at the lowest
   // passing level leads this project's results without being a strong result.
+  // The floor is read at the seat scope the category list itself states (Primary
+  // seats first), so it is never worded as a whole-project or whole-cinema result.
+  const floorScope = rp22.categories?.primary?.available ? 'Primary seat'
+    : rp22.categories?.all_seat?.available ? 'all-seat'
+      : rp22.categories?.secondary?.available ? 'Secondary seat' : 'project';
   const strongestAreas = [];
   for (const entry of strongestStructures(floors)) {
     strongestAreas.push({
       area: entry.structure,
       level: entry.level || null,
-      evidence: entry.level ? `project floor ${entry.level}` : 'assessed',
+      evidence: entry.level ? `${floorScope} floor ${entry.level}` : 'assessed',
     });
   }
   const viewing = snapshot?.viewing || {};
   if (viewing.available && viewing.primary_floor && (rank(viewing.primary_floor) ?? 0) >= 3) {
-    strongestAreas.push({ area: 'Viewing geometry', level: viewing.primary_floor, evidence: `RP23 ${viewing.primary_floor}` });
+    // Where another seating row sits lower, the strength is stated for the row it
+    // belongs to and no single level is claimed for the whole cinema.
+    const otherRowLower = viewing.secondary_floor
+      && (rank(viewing.secondary_floor) ?? 0) < (rank(viewing.primary_floor) ?? 0);
+    strongestAreas.push({
+      area: 'Viewing geometry',
+      level: otherRowLower ? null : viewing.primary_floor,
+      evidence: otherRowLower
+        ? `RP23 ${viewing.primary_floor} for the Primary seating row, ${viewing.secondary_floor} for the Secondary seating row`
+        : `RP23 ${viewing.primary_floor}`,
+    });
   }
   if (projection && screenWidthM != null) {
     strongestAreas.push({ area: 'Screen scale', level: null, evidence: `${screenWidthM.toFixed(2)}m wide` });

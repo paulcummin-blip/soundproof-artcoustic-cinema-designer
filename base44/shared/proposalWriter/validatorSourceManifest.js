@@ -16,12 +16,12 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': 'ee6caf450c9eb69daacdd6f708ca62b12f5951b1529218cd60a7a25cadc9ec6f',
+  'base44/shared/proposalWriter/writerContractSchema.js': '52b77c6200a262c032b9c21fe64367a8f324e881fccc179eb834ef8036aace25',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
   'base44/shared/proposalWriter/writerValidationRegister.js': '634502ab07c0bf1b13cfe0879d1e2ca2e85f0419c94f377b266a977c38c07b96',
-  'base44/shared/proposalWriter/writerInputBuilder.js': 'ae2b189fb0dcb99c87521b4934cbdca735157ad6e08f69c5480124b47c2504d3',
+  'base44/shared/proposalWriter/writerInputBuilder.js': '7ec9ffe7cd280f9c86dde9f2a4272cfdd73a737bff5dc1769fea3d9fbbeb0a79',
   // The client narrative register: the story the client is buying, never the
   // mechanism that produces it. It states the instruction the writer reads and the
   // phrasing the narrative sanitizer removes, so a draft can always be traced to the
@@ -46,7 +46,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '219648333ba496786a1c26524eabdc400c33288c6a8eaeb42dc6798cd9958caa',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '09b04568ee348472bb85bc75e1809c2b2cdae91054d2431ff4e0494cec6b988b',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': '538d5332b3c34d5b14c91401a8c5b72698bd55768d01ec8e11217feed6163a2f',
   // The cinema sound editorial knowledge: the opening and overview direction and the
@@ -83,9 +83,9 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // Stage 1 and by the writer's editorial instructions. It states no figure and
   // changes no acceptance; it is hashed so a draft can be traced to the exact
   // reasoning authority it was written under.
-  'base44/shared/designPhilosophyAuthority.js': '1a4ba9bfd86d5bd17cabac52e6dab78359f601f92b14e0a63703d679915179fc',
-  'base44/shared/adiDesignPhilosophy.js': 'cd275e6c1ba1c768378b701e5494f10042b550727e806ca1f24716d0c06103cc',
-  'base44/shared/adiProjectInterpretation.js': '82722202868380113295776b5749767caad6d3054c03ca399dc2b3411d266543',
+  'base44/shared/designPhilosophyAuthority.js': '2925337404c5a2255c34d95ee85bcda7abf089340461000e73066c63099cdecf',
+  'base44/shared/adiDesignPhilosophy.js': 'a8287041f80a3dd8c8dea8ed648aeb90929784e373b562493eb862e2186a3877',
+  'base44/shared/adiProjectInterpretation.js': '80b31b7e75750199210ef4c7b70a16b29c419a03b62596a4ea907916390e168f',
   // The check between the saved interpretation and the frozen evidence, which now
   // also holds the design philosophy's own statements to it.
   'base44/shared/proposalWriter/writerInterpretationEvidenceCheck.js': '2e88d5c9c5b3bc2e9000adaf528dc98e52c073c7c92fecc02c2030199fc412a0',
