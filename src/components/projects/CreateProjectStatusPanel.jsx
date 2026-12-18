@@ -20,13 +20,13 @@ export default function CreateProjectStatusPanel({ status, onPurchaseProjects, o
       </div>
     );
   }
-  if (status === 'CORRESPONDENCE_UNSAVED' || status === 'CORRESPONDENCE_MISMATCH') {
+  if (status === 'CORRESPONDENCE_UNSAVED' || status === 'CORRESPONDENCE_MISMATCH' || status === 'CORRESPONDENCE_REFUSED') {
     const retryable = status === 'CORRESPONDENCE_UNSAVED';
     return (
       <div className="space-y-4 py-4 font-body">
         <h3 className="text-lg font-bold text-[#1B1A1A]">Project created</h3>
         <p className="text-sm text-[#3E4349]" role="alert">
-          {retryable
+          {status !== 'CORRESPONDENCE_MISMATCH'
             ? 'Your project has been created, but the original correspondence could not be saved.'
             : 'Your project has been created, but different original correspondence is already saved with it, so this text was not stored.'}
         </p>

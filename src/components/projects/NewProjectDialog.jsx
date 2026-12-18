@@ -7,7 +7,6 @@ import { markManual, missingDimensions } from '@/components/projects/create/brie
 import {
   recoveryStorageKey,
   readRecovery,
-  clearRecovery,
   completeCorrespondence,
   attemptRecovery,
 } from '@/components/projects/create/correspondenceRecovery';
@@ -217,7 +216,9 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   const applyRecoveryOutcome = (outcome) => {
     if (outcome.record) recoveryRecord.current = outcome.record;
     if (outcome.status === 'SAVED' || outcome.status === 'NONE') finishCreation();
-    else setCreateStatus(outcome.status === 'MISMATCH' ? 'CORRESPONDENCE_MISMATCH' : 'CORRESPONDENCE_UNSAVED');
+    else if (outcome.status === 'MISMATCH') setCreateStatus('CORRESPONDENCE_MISMATCH');
+    else if (outcome.status === 'REFUSED') setCreateStatus('CORRESPONDENCE_REFUSED');
+    else setCreateStatus('CORRESPONDENCE_UNSAVED');
   };
 
   const retryCorrespondence = async () => {

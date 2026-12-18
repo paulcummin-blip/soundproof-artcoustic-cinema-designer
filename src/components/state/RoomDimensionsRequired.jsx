@@ -67,8 +67,7 @@ export default function RoomDimensionsRequired({ projectId, projectName }) {
       <div style={{ width: "100%", maxWidth: 560, background: "#FFFFFF", border: "1px solid #E6E4DD", borderRadius: 10, padding: "28px 32px" }}>
         <div style={{ fontSize: 18, fontWeight: 700, color: "#1B1A1A" }}>Room dimensions needed</div>
         <p style={{ fontSize: 13, color: "#625143", marginTop: 8, lineHeight: 1.5 }}>
-          {projectName ? `${projectName} was created before the room was measured. ` : ""}
-          Enter the finished internal size of the room to open the design. No placement or acoustic calculation starts until these are known, and no sample room is assumed.
+          Enter the finished internal dimensions of the room to begin your cinema design.
         </p>
         {values && (
           <div style={{ marginTop: 18 }}>
@@ -95,7 +94,7 @@ export default function RoomDimensionsRequired({ projectId, projectName }) {
             Return to Projects
           </Link>
           <Button type="button" disabled={!complete || saving} onClick={() => save(values)} style={{ backgroundColor: "#213428", color: "#FFFFFF" }}>
-            {saving ? "Saving…" : "Open design"}
+            {saving ? "Saving…" : "Save and open design"}
           </Button>
         </div>
       </div>

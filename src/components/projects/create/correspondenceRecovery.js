@@ -54,7 +54,7 @@ const withTimeout = (promise, ms) => new Promise((resolve, reject) => {
 
 /**
  * Complete the correspondence of an EXISTING project.
- * @returns {Promise<{status: 'SAVED'|'MISMATCH'|'UNSAVED', attempts: number}>}
+ * @returns {Promise<{status: 'SAVED'|'MISMATCH'|'REFUSED'|'UNSAVED', attempts: number}>}
  */
 export async function saveCorrespondenceForProject({
   invoke, projectId, text,
@@ -74,6 +74,9 @@ export async function saveCorrespondenceForProject({
       const status = e?.response?.status ?? e?.status;
       const code = e?.response?.data?.code ?? e?.data?.code;
       if (status === 409 && code === 'CORRESPONDENCE_MISMATCH') return { status: 'MISMATCH', attempts: used };
+      // The project is no longer reachable by this user (removed, or access withdrawn):
+      // retrying can never succeed, so the outstanding record is not kept alive.
+      if (status === 403 || status === 404) return { status: 'REFUSED', attempts: used };
       const retryable = !status || status >= 500 || status === 429 || status === 408;
       if (!retryable) return { status: 'UNSAVED', attempts: used };
     }
