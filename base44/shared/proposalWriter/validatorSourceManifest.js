@@ -16,12 +16,12 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': '52b77c6200a262c032b9c21fe64367a8f324e881fccc179eb834ef8036aace25',
+  'base44/shared/proposalWriter/writerContractSchema.js': 'adc01f7892a94f2e72cf6dcf2d344d1a32da946375d7b3f3257dc3a74d5683bc',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
   'base44/shared/proposalWriter/writerValidationRegister.js': '634502ab07c0bf1b13cfe0879d1e2ca2e85f0419c94f377b266a977c38c07b96',
-  'base44/shared/proposalWriter/writerInputBuilder.js': '7ec9ffe7cd280f9c86dde9f2a4272cfdd73a737bff5dc1769fea3d9fbbeb0a79',
+  'base44/shared/proposalWriter/writerInputBuilder.js': 'f7f5ade9d0acbc6dbd9217308a18a9787d20c385d7c69ff6f0970c40552cfcdd',
   // The client narrative register: the story the client is buying, never the
   // mechanism that produces it. It states the instruction the writer reads and the
   // phrasing the narrative sanitizer removes, so a draft can always be traced to the
@@ -46,9 +46,9 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '09b04568ee348472bb85bc75e1809c2b2cdae91054d2431ff4e0494cec6b988b',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '72f011c6b1cf340d0feb45166fad53d60aa509a0c5f6d16d43d564406c11217d',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
-  'base44/shared/proposalWriter/writerDesignContext.js': '538d5332b3c34d5b14c91401a8c5b72698bd55768d01ec8e11217feed6163a2f',
+  'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
   // The cinema sound editorial knowledge: the opening and overview direction and the
   // final editorial pass, including how the dealer's Design Notes are read. Hashed so
   // a draft can always be traced to the exact editorial instructions it was written under.
@@ -85,7 +85,11 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // reasoning authority it was written under.
   'base44/shared/designPhilosophyAuthority.js': '2925337404c5a2255c34d95ee85bcda7abf089340461000e73066c63099cdecf',
   'base44/shared/adiDesignPhilosophy.js': 'a8287041f80a3dd8c8dea8ed648aeb90929784e373b562493eb862e2186a3877',
-  'base44/shared/adiProjectInterpretation.js': '80b31b7e75750199210ef4c7b70a16b29c419a03b62596a4ea907916390e168f',
+  'base44/shared/adiProjectInterpretation.js': '9be6a46814656813716e033bf68ebdfdc0e9ff956c68bd02c8d0a3f63b84f9de',
+  // BRIEF-03: how the Installer's Comments, frozen with a proposal, reach the writer as
+  // professional design direction, and what they may and may not do there. Hashed so a
+  // draft can always be traced to the exact direction rules it was written under.
+  'base44/shared/installerDirection.js': '60eb3d093a474a1f03d0059ee68de3bb96577d0685595fbd9fb6da98b288428e',
   // The check between the saved interpretation and the frozen evidence, which now
   // also holds the design philosophy's own statements to it.
   'base44/shared/proposalWriter/writerInterpretationEvidenceCheck.js': '2e88d5c9c5b3bc2e9000adaf528dc98e52c073c7c92fecc02c2030199fc412a0',
