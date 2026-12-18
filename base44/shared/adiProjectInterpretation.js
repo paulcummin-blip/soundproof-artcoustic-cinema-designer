@@ -45,6 +45,7 @@ import {
   buildInterpretationSeatingBoundary,
   seatingBoundaryLines,
 } from './adiSeatingBoundary.js';
+import { installerInterpretation } from './installerDirection.js';
 
 export const INTERPRETATION_STAGE = 'adi_project_interpretation';
 // Bumped to 1.1 when the interpretation gained the design philosophy: the
@@ -315,6 +316,12 @@ export function buildProjectInterpretation(params = {}) {
     // untouched, and where none is recorded the intent list stays empty and no
     // reason is stated anywhere in the interpretation.
     recordedIntent = [],
+    // BRIEF-03. The Installer's Comments frozen for this proposal, with the number of
+    // the version this interpretation is for: { frozen, versionNumber }. They add recorded
+    // design decisions (a direction with its recorded reason) and nothing else, they are
+    // never a source of a figure, and a recommendation the frozen display does not carry
+    // is set aside. Omitted where there are no comments.
+    installerDirection = null,
   } = params;
 
   const available = snapshot?.available === true;
@@ -527,6 +534,16 @@ export function buildProjectInterpretation(params = {}) {
 
   const emphasis = typeof clientBrief === 'string' && clientBrief.trim() ? clientBrief.trim() : null;
 
+  // BRIEF-03: the installer's professional direction, read against THIS version's own
+  // frozen display so a recommendation the design does not carry is never recorded.
+  const installer = installerDirection?.frozen
+    ? installerInterpretation({
+      frozen: installerDirection.frozen,
+      versionNumber: installerDirection.versionNumber ?? null,
+      displays: [{ type: available ? displayIdentity.displayType : null }],
+    })
+    : null;
+
   const designPhilosophy = deriveDesignPhilosophy({
     roomType,
     intent,
@@ -618,7 +635,8 @@ export function buildProjectInterpretation(params = {}) {
     // designer has recorded an explanation. Empty where none is recorded, which is
     // the normal result of reading frozen engineering alone, and never filled from
     // a configuration being present.
-    important_design_decisions: deriveRecordedIntent(recordedIntent),
+    important_design_decisions: [...deriveRecordedIntent(recordedIntent), ...(installer?.decisions || [])],
+    ...(installer ? { installer_direction: installer.summary } : {}),
     confirmed_designer_intent_rule: CONFIRMED_INTENT_RULE,
     interpretation_categories: {
       what_the_design_contains: 'design_contents',

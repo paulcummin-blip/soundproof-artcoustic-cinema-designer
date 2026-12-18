@@ -1,4 +1,5 @@
 import { clientIntentCoverage } from './clientIntentCoverage.js';
+import { conflictForItem, directionPatterns, professionalSubstitution } from '../installerDirection.js';
 /**
  * writerClientBriefCoverage.js (shared)
  * -------------------------------------
@@ -469,8 +470,13 @@ function sectionsCarrying(sections, { patterns = [], terms = [] } = {}) {
  * @param {Object} [input.interpretation] — the verified interpretation the writer was given; a rationale may be read from it and from the frozen evidence, and from nowhere else
  * @returns {Object} the coverage audit
  */
-export function buildClientBriefCoverage({ brief = null, pack = null, sections = [], interpretation = null } = {}) {
+export function buildClientBriefCoverage({
+  brief = null, pack = null, sections = [], interpretation = null,
+  // BRIEF-03: the installer direction block frozen with the proposal, or null.
+  installerDirection = null,
+} = {}) {
   const items = briefItems(brief);
+  const directionSubjectPatterns = directionPatterns(installerDirection);
   const evidenceText = packStrings(pack).toLowerCase();
   // What a documented rationale may be read from: the frozen evidence and the
   // interpretation the writer was given. A reason found nowhere in these has not
@@ -489,9 +495,16 @@ export function buildClientBriefCoverage({ brief = null, pack = null, sections =
       if (evidenceText.includes(term)) return true;
       return subjects.some((subject) => (SUBJECT_TERMS.find((entry) => entry.key === subject)?.pattern || /$^/).test(evidenceText));
     });
-    const matchedSubjectPatterns = subjects
+    const ownSubjectPatterns = subjects
       .map((subject) => SUBJECT_TERMS.find((entry) => entry.key === subject)?.pattern)
       .filter(Boolean);
+    // BRIEF-03. An objective that names no design subject of its own is answered where
+    // the copy ties the supported professional recommendation to what the objective
+    // asks for: the sentence that states the recommended design must also state the
+    // matter the objective names. A recommendation elsewhere on the page is not enough.
+    const matchedSubjectPatterns = ownSubjectPatterns.length === 0 && directionSubjectPatterns.length > 0
+      ? directionSubjectPatterns
+      : ownSubjectPatterns;
     const matchedSubjects = matchedSubjectPatterns.filter((pattern) => pattern.test(draft));
     const matchedTerms = distinctive.filter((term) => draft.includes(term));
 
@@ -602,6 +615,34 @@ export function buildClientBriefCoverage({ brief = null, pack = null, sections =
       evidence.splice(0, evidence.length, ...intent.evidence);
     }
 
+    // BRIEF-03. The installer's recorded professional direction, read against the item.
+    // 1. A client's EXPLICIT restriction that the installer's recommendation contradicts
+    //    is unresolved until the designer settles it: it is returned to the designer,
+    //    never written by the writer and never treated as covered.
+    // 2. A solution the client merely SUGGESTED, which a supported recommendation replaces
+    //    with another for the same purpose, is covered when the copy states the
+    //    recommended design: the objective is what the proposal answers, and the
+    //    suggested product need not appear. Both need the verified design to carry the
+    //    recommendation; neither relaxes a figure, a quantity or a product check.
+    let addressedThrough = null;
+    const conflict = conflictForItem(item, installerDirection);
+    if (conflict) {
+      supported = true;
+      figureConflict = false;
+      status = BRIEF_ITEM_STATUS.NEEDS_DESIGNER_INPUT;
+      reason = 'the_client_restriction_conflicts_with_the_recorded_installer_direction';
+    } else if (!intent) {
+      const substitution = professionalSubstitution({ item, block: installerDirection, sections });
+      if (substitution) {
+        supported = true;
+        figureConflict = false;
+        status = BRIEF_ITEM_STATUS.ADDRESSED;
+        reason = null;
+        addressedThrough = { kind: 'professional_direction', suggested: substitution.suggested, recommended: substitution.recommended };
+        evidence.splice(0, evidence.length, { section: substitution.section, passage: substitution.passage });
+      }
+    }
+
     const requiredExplanation = [
       ...requires.map((requirement) => requirement.detail),
       contentTerms.length > 0 ? `the item asks for ${contentTerms.join(', ')} to be explained` : null,
@@ -626,6 +667,8 @@ export function buildClientBriefCoverage({ brief = null, pack = null, sections =
       required_explanation: requiredExplanation,
       missing_subject: missingTerms.join(', '),
       figure_conflict: figureConflict,
+      ...(addressedThrough ? { addressed_through: addressedThrough } : {}),
+      ...(conflict ? { installer_direction_conflict: conflict.subject } : {}),
       // A request the evidence contradicts, and a rationale no source records, are
       // both the designer's to settle: neither may be written by the writer.
       needs_designer_attention: supported

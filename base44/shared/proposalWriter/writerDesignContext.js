@@ -42,6 +42,7 @@ import { buildClarificationAnswers } from '../proposalClarification/clarificatio
 import { buildRp22DesignContext } from '../rp22DesignContext.js';
 import { readCapabilityFields } from '../parameterCapabilityFields.js';
 import { briefItems, briefItemSubjects, SUBJECT_WRITER_SECTION } from './writerClientBriefCoverage.js';
+import { buildInstallerDirectionBlock, displaysFromPack } from '../installerDirection.js';
 
 // The designer's own answers to ADI's clarification questions are clarification
 // authority, read from the proposal they were stored with. Re-exported so a caller
@@ -526,6 +527,8 @@ export function emptyDesignContext() {
     editorial_brief: buildEditorialBrief({}),
     comparison_reading: buildComparisonReading({}),
     clarification_answers: buildClarificationAnswers({}),
+    // BRIEF-03: no Installer's Comments are frozen with this proposal.
+    installer_direction: buildInstallerDirectionBlock({}),
     // The RP22 professional design context. With no evidence it carries nothing.
     rp22_design_context: buildRp22DesignContext({}),
   };
@@ -557,6 +560,9 @@ export function normaliseDesignContext(value) {
       }
       : empty.clarification_answers,
     rp22_design_context: value?.rp22_design_context || empty.rp22_design_context,
+    installer_direction: value?.installer_direction?.supplied === true
+      ? value.installer_direction
+      : empty.installer_direction,
   };
 }
 
@@ -582,6 +588,7 @@ export function buildWriterDesignContext({
   const designInterpretation = resolveDesignInterpretation({
     proposal, projectId, versionIds, pack, savedInterpretation,
   });
+  const answers = buildClarificationAnswers({ proposal, clarificationAnswers, designRationale });
   return {
     design_interpretation: designInterpretation,
     editorial_brief: buildEditorialBrief({ proposal, dealerNotes }),
@@ -595,7 +602,18 @@ export function buildWriterDesignContext({
     // for the decisions the frozen evidence records no reason for. Read from the
     // proposal the answers were stored with, or from the caller when the proposal
     // has just been created and its metadata has not been read back yet.
-    clarification_answers: buildClarificationAnswers({ proposal, clarificationAnswers, designRationale }),
+    clarification_answers: answers,
+    // BRIEF-03. THE INSTALLER'S PROFESSIONAL DIRECTION, read ONLY from the comments
+    // frozen with this proposal. The live Project is never consulted here, so a proposal
+    // made before the comments existed, or after they changed, is written from what was
+    // frozen for it. The verified display decides which recommendations the design carries.
+    installer_direction: buildInstallerDirectionBlock({
+      frozen: proposal?.metadata?.installer_comments || null,
+      clientBrief: proposal?.client_brief || '',
+      answeredQuestionIds: answers.answers.map((entry) => entry.question_id),
+      displays: displaysFromPack(pack),
+      versionIds,
+    }),
     // THE RP22 PROFESSIONAL DESIGN CONTEXT: the established design principles that
     // apply to the versions this proposal covers, read from the frozen pack's own
     // facts. Context for explaining WHY a decision suits this room, never evidence,

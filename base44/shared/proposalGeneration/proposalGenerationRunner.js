@@ -336,6 +336,10 @@ export async function runProposalCopyGeneration({
     brief: writerInput.editorial_brief,
     pack,
     interpretation: writerInput.design_interpretation?.view || null,
+    // The installer's professional direction frozen with this proposal, so a supported
+    // recommendation that answers the client's objective through another solution is
+    // recognised, and an unresolved explicit restriction stays protected.
+    installerDirection: writerInput.installer_direction || null,
     sections: finalValidation?.output?.sections || finalOutput?.sections || [],
   });
 

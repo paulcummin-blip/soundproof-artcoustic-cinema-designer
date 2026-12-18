@@ -209,6 +209,12 @@
           "nullable": true,
           "description": "The dealer's approved Optional Design Notes for this proposal (at most 1500 characters, privacy-screened before storage). Optional professional context for the writer, section regeneration and contextual ADI rewriting: never engineering evidence, never a client requirement, never mandatory. Absent on proposals created without notes. Stored as a declared metadata property so the platform persists it; an undeclared key is stripped at write time."
         },
+        "installer_comments": {
+          "type": "object",
+          "nullable": true,
+          "additionalProperties": true,
+          "description": "BRIEF-03. The Installer's Comments this proposal was generated from, frozen verbatim with their provenance: { source, schema_version, scope, text, character_count, fingerprint, project_id, versions, captured_at, captured_by }. A separate, identifiable source: never the Client Brief, the Design Notes or the clarification answers. Written once at generation and never refreshed, so a later edit to the Project's Installer's Comments cannot change this proposal, a contextual rewrite or a regenerated section. Absent on proposals generated without comments and on every proposal that predates this field; such a proposal never falls back to the live Project's comments. Stored as a declared metadata property so the platform persists it; an undeclared key is stripped at write time."
+        },
         "narrative_steer": {
           "type": "object",
           "description": "The designer's frozen Narrative Steer for this proposal. Soft preferences only; exclusions affect client-facing narrative, never evidence or technical results.",

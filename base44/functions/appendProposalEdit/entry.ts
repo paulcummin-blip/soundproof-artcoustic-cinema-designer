@@ -104,7 +104,9 @@ export default async function(req) {
           try{
             const input=generation.gpt_input;
             request=requestPassage(body.suggest,before,input?.editorial_brief?.client_brief||'',input?.evidence_pack?.options.map(o=>o.facts)||[],input?.clarification_answers?.design_rationale,
-              {instruction:body.instruction,answers:input?.clarification_answers?.answers,interpretation:input?.design_interpretation});
+              // BRIEF-03: the installer direction frozen in the generation this passage was written
+              // under. A generation made without comments carries none, and the live Project is never read.
+              {instruction:body.instruction,answers:input?.clarification_answers?.answers,interpretation:input?.design_interpretation,installerDirection:input?.installer_direction});
           }catch(e){return Response.json({error:e.message},{status:422});}
           const result=await base44.integrations.Core.InvokeLLM(request);
           replacement=result?.text?.trim();

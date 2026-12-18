@@ -24,6 +24,7 @@
  */
 
 import { buildClientBriefCoverage } from './writerClientBriefCoverage.js';
+import { buildInstallerDirectionBlock, displaysFromSnapshot } from '../installerDirection.js';
 
 /**
  * Plain, dealer-facing labels for the writer sections a brief item may belong
@@ -79,10 +80,28 @@ export function briefCoverageGate(proposal = null, sections = [], { hard_enforce
       text: entry.text != null ? entry.text : (entry.body || ''),
     }));
 
+  // BRIEF-03: the Installer's Comments frozen with THIS proposal, never the live Project.
+  // A proposal without them is judged exactly as it always was.
+  const frozenComments = proposal?.metadata?.installer_comments || null;
+  const installerDirection = frozenComments
+    ? buildInstallerDirectionBlock({
+      frozen: frozenComments,
+      clientBrief: proposal?.client_brief || '',
+      answeredQuestionIds: (Array.isArray(proposal?.metadata?.clarification_answers) ? proposal.metadata.clarification_answers : [])
+        .filter((entry) => entry?.status === 'answered' && String(entry?.answer || '').trim())
+        .map((entry) => entry.question_id),
+      // A comparison holds one frozen snapshot per option and the gate cannot judge a
+      // recommendation against them all, so nothing is substituted or set aside for it.
+      displays: proposal?.proposal_type === 'comparison' ? null : displaysFromSnapshot(proposal?.engineering_snapshot),
+      versionIds: Array.isArray(proposal?.selected_version_ids) ? proposal.selected_version_ids : null,
+    })
+    : null;
+
   const coverage = buildClientBriefCoverage({
     brief,
     pack: null,
     interpretation: null,
+    installerDirection,
     sections: normalisedSections,
   });
 

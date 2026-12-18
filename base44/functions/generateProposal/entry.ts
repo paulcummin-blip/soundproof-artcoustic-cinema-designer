@@ -33,6 +33,7 @@ import { HIGHLIGHTS_SECTION_TYPE, PRESENTED_OPTIONS_SECTION_TYPE, resolveSection
 import { comparisonSectionMetadata, verifyComparisonPersisted } from '../../shared/comparisonPersistence.js';
 import { formatInterpretationForLog } from '../../shared/adiProjectInterpretation.js';
 import { normaliseClarificationAnswers } from '../../shared/proposalClarification/clarificationAnswers.js';
+import { freezeInstallerComments } from '../../shared/installerDirection.js';
 import { recordedIntentFromContext } from '../../shared/designContext/designContextModel.js';
 import { loadCacheRecord, findPublication } from '../../shared/publishedEngineeringAuthority.js';
 // The proposal-specific reuse verdict, shared with the report-evidence reader:
@@ -477,9 +478,26 @@ export default async function(req) {
       }
     }
 
+    // ── BRIEF-03: the installer's professional direction, frozen for THIS proposal ──
+    // The Installer's Comments are read from the project this request was authorised
+    // against, once, and kept verbatim with their provenance in the proposal's own
+    // metadata. Every later surface (writer, rewrite, regeneration, coverage) reads that
+    // frozen record and never the live Project, so a later edit to the comments cannot
+    // change this proposal.
+    const installerFrozen = freezeInstallerComments({
+      text: project.installer_comments,
+      projectId: project_id,
+      versions: resolvedVersionIds.map((id) => ({
+        version_id: id,
+        version_number: (projectVersions || []).find((version) => version.id === id)?.version_number ?? null,
+      })),
+      capturedAt: new Date().toISOString(),
+      capturedBy: user.full_name || user.email || null,
+    });
+
     const { primaryInterpretation, comparisonReading } = prepareProposalInterpretation({
       suppliedSnapshots, project, client_brief, resolvedType, resolvedVersionIds, versionLabelById,
-      recordedIntentByVersion,
+      recordedIntentByVersion, installerFrozen,
     });
     console.log(`[generateProposal] ADI stage 1 interpretation | ${formatInterpretationForLog(primaryInterpretation)}`);
 
@@ -542,6 +560,10 @@ export default async function(req) {
         project_brief_revision: body.brief_revision ?? null,
         without_brief: body.without_brief === true,
         project_interpretation: primaryInterpretation,
+        // The Installer's Comments this proposal was written from, frozen verbatim with
+        // their provenance. A separate, identifiable source: never merged into the Client
+        // Brief, the Design Notes or the clarification answers.
+        ...(installerFrozen ? { installer_comments: installerFrozen } : {}),
         // The designer's narrative steer, kept with the proposal it shaped: the
         // subjects to weigh and the subjects kept out of the client-facing
         // narrative. Stored so a regeneration is written under the same steer.

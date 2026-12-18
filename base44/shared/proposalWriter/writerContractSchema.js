@@ -269,7 +269,15 @@ export const WRITER_CONTRACT_VERSION = 2;
 // Natural Writing Standard (version 10) gains engineering confidence, complete
 // thoughts and commercial judgement. Section identities, word limits, claim
 // grounding, validation rules and every engineering safeguard are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-43';
+// Bumped to 44 for BRIEF-03: the Installer's Comments frozen with a proposal reach the
+// writer as the installer's professional direction (installer_direction), distinct
+// from the Client Brief, the Design Notes and the clarification answers. A suggested
+// solution a supported recommendation replaces is written as the recommended design,
+// an explicit client restriction is never overridden, and a direction is never an
+// achieved result, a client agreement or a reason the installer did not record.
+// Section identities, word limits, claim grounding, validation rules and every
+// engineering safeguard are unchanged.
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-44';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;

@@ -34,7 +34,7 @@ export function prepareProposalEvidence(suppliedSnapshots, projectVersions, reso
   return { versionEvidence, comparisonTable, comparisonEvidenceText };
 }
 
-export function prepareProposalInterpretation({ suppliedSnapshots, project, client_brief, resolvedType, resolvedVersionIds, versionLabelById, recordedIntentByVersion = null }) {
+export function prepareProposalInterpretation({ suppliedSnapshots, project, client_brief, resolvedType, resolvedVersionIds, versionLabelById, recordedIntentByVersion = null, installerFrozen = null }) {
   const exactLabels = new Map(suppliedSnapshots.map(entry => [entry.version_id, entry.version_name || entry.snapshot?.version?.name || versionLabelById.get(entry.version_id)]));
   const intentMap = recordedIntentByVersion instanceof Map ? recordedIntentByVersion : new Map();
   const interpretations = suppliedSnapshots.map(entry => {
@@ -48,7 +48,13 @@ export function prepareProposalInterpretation({ suppliedSnapshots, project, clie
         // evidence does not establish. The interpretation's important_design_decisions
         // carries these, so the writer can explain WHY a decision was made without
         // inventing a motivation.
-        recordedIntent }) };
+        recordedIntent,
+        // BRIEF-03: the Installer's Comments frozen for this proposal, read for THIS
+        // version. They are project-wide, so a statement naming another version is left out.
+        installerDirection: installerFrozen
+          ? { frozen: installerFrozen,
+            versionNumber: installerFrozen.versions?.find((entry) => entry.version_id === versionId)?.version_number ?? null }
+          : null }) };
   });
   const primaryInterpretation = interpretations[0]?.interpretation || null;
   const comparisonReading = resolvedType === 'comparison' ? compareInterpretations(interpretations) : null;

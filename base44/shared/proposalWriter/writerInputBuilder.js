@@ -288,6 +288,12 @@ export function buildWriterInput({
     // evidence, they change no figure, level, product or claim, and a question the
     // designer passed carries no answer at all.
     clarification_answers: context.clarification_answers,
+    // THE INSTALLER'S PROFESSIONAL DIRECTION (BRIEF-03), read from the Installer's
+    // Comments frozen with this proposal. Carried only where comments exist, so a
+    // proposal without them is built exactly as it always was. Understanding, never
+    // copy: it records the professional direction, never an achieved result, never a
+    // client agreement and never a reason the installer did not give.
+    ...(context.installer_direction?.supplied === true ? { installer_direction: context.installer_direction } : {}),
     // WHAT KIND of statement each part of the pack supports. A design fact is not a
     // result, the designer's intention is not an achievement, and a bass reading the
     // frozen reports do not publish is provisional and supports no positive

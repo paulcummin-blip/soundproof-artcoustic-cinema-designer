@@ -33,6 +33,7 @@ import { buildAuthorityChips, resolveNarrativeChips } from '../../shared/adiNarr
 import { buildComparisonAuthorityChips, resolveComparisonNarrativeChips } from '../../shared/adiComparisonNarrativeChips.js';
 import { buildClarificationQuestions } from '../../shared/proposalClarification/adiClarificationQuestions.js';
 import { verifiedInterpretation } from '../../shared/proposalClarification/verifiedInterpretation.js';
+import { detectDirectionConflicts, displaysFromSnapshot, installerTextForVersions } from '../../shared/installerDirection.js';
 import { buildDisplayLanguageRule, buildNarrativeFacts, buildNarrativeFactsBlock } from '../../shared/adiNarrativeFacts.js';
 import { resolveReportLayout } from '../../shared/highChannelDensityRule.js';
 import {
@@ -284,6 +285,32 @@ function normaliseSuggestions(raw) {
   return out;
 }
 
+/**
+ * The project's Installer's Comments and the numbers of the selected versions, read as the
+ * signed-in user with the project access they already have. A project that cannot be read
+ * through that access simply contributes no comments.
+ */
+async function readInstallerComments(base44, projectId, versionIds = []) {
+  const none = { text: '', versionNumbers: null };
+  if (!projectId) return none;
+  try {
+    const projects = await base44.entities.Project.filter({ id: projectId });
+    const rows = Array.isArray(projects) ? projects : (projects?.items || []);
+    const text = typeof rows[0]?.installer_comments === 'string' ? rows[0].installer_comments.trim() : '';
+    if (!text) return none;
+    const wanted = new Set((versionIds || []).filter(Boolean).map(String));
+    const page = await base44.entities.ProjectVersion.filter({ project_id: projectId });
+    const versions = Array.isArray(page) ? page : (page?.items || []);
+    const versionNumbers = versions
+      .filter((version) => wanted.has(String(version.id)))
+      .map((version) => version.version_number)
+      .filter((number) => Number.isFinite(Number(number)));
+    return { text, versionNumbers };
+  } catch {
+    return none;
+  }
+}
+
 function unavailable() {
   return Response.json({ available: false, suggestions: [], message: FALLBACK_MESSAGE });
 }
@@ -383,7 +410,24 @@ export default async function (req) {
     // audit reads it: the recorded interpretation, and the designer's own words in the
     // approved brief. A decision recorded nowhere here is not established, so ADI never
     // suggests explaining it.
-    const reasoningMaterial = [rationale, body?.client_brief || '']
+    // BRIEF-03: the installer's own recorded direction counts as recorded reasoning, so a
+    // decision it already explains is not suggested or asked about again, while one it
+    // merely mentions still is. Read through the same authorised project access the
+    // proposal uses, and only the statements that apply to the selected versions.
+    const installer = await readInstallerComments(
+      base44,
+      body?.project_id,
+      versionEntries.length >= 2 ? versionEntries.map((entry) => entry.version_id) : selectedVersionIds,
+    );
+    const installerText = installerTextForVersions(installer.text, installer.versionNumbers);
+    const directionConflicts = installerText
+      ? detectDirectionConflicts({
+        clientBrief: body?.client_brief || '',
+        installerText,
+        displays: versionEntries.length >= 2 ? null : displaysFromSnapshot(snapshot),
+      })
+      : [];
+    const reasoningMaterial = [rationale, body?.client_brief || '', installerText]
       .filter((part) => String(part).trim().length > 0)
       .join('\n\n');
 
@@ -432,6 +476,7 @@ export default async function (req) {
         })),
         material: reasoningMaterial,
         askedQuestionIds,
+        directionConflicts,
       });
 
       console.log('[ADI narrative chip] count', diagnostics.length);
@@ -503,6 +548,7 @@ export default async function (req) {
       versions: [{ version_id: primaryVersionId, facts, snapshot }],
       material: reasoningMaterial,
       askedQuestionIds,
+      directionConflicts,
     });
 
     // Keep chip text out of telemetry. Return diagnostics to the dealer showing

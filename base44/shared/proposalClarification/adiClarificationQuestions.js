@@ -38,6 +38,7 @@ import { toNumber } from '../adiNarrativeFacts.js';
 import { groundedReason } from '../proposalWriter/writerBriefReasoning.js';
 import { rp22QuestionDecision } from '../rp22DesignContext.js';
 import { decisionKeyForQuestionId } from '../designContext/designContextDecisionIdentity.js';
+import { conflictQuestions as conflictQuestionsFor } from '../installerDirection.js';
 
 /** The hard limit: never more than three questions in one preparation. */
 export const MAX_CLARIFICATION_QUESTIONS = 3;
@@ -195,10 +196,21 @@ const QUESTION_CANDIDATES = Object.freeze([
  *   passed in this preparation. A passed question is not asked again.
  * @returns {Array<{question_id, area, belongs_to, question, version_ids}>}
  */
-export function buildClarificationQuestions({ versions = [], material = '', askedQuestionIds = [] } = {}) {
+export function buildClarificationQuestions({
+  versions = [], material = '', askedQuestionIds = [],
+  // BRIEF-03: explicit client restrictions the installer's recommendation contradicts
+  // (detectDirectionConflicts output). They are surfaced for the designer to settle,
+  // ahead of the other questions, and are never asked again once answered or passed.
+  directionConflicts = [],
+} = {}) {
   const sources = (Array.isArray(versions) ? versions : [])
     .filter((entry) => entry?.facts?.available === true && entry?.snapshot);
   if (sources.length === 0) return [];
+  const askedIds = new Set((Array.isArray(askedQuestionIds) ? askedQuestionIds : []).map((id) => String(id || '').trim()));
+  const conflictQuestions = conflictQuestionsFor(
+    (Array.isArray(directionConflicts) ? directionConflicts : []).filter((entry) => !askedIds.has(entry.question_id)),
+    sources.map((source) => source.version_id),
+  );
 
   // Decision-level suppression: a question already answered or passed in
   // this preparation — or an equivalent question about the same underlying
@@ -212,7 +224,7 @@ export function buildClarificationQuestions({ versions = [], material = '', aske
   // a question: the reason is still missing until the designer states one.
   const recorded = withoutRequests(material);
 
-  const out = [];
+  const out = [...conflictQuestions].slice(0, MAX_CLARIFICATION_QUESTIONS);
   for (const candidate of [...QUESTION_CANDIDATES].sort((a, b) => a.priority - b.priority)) {
     if (out.length >= MAX_CLARIFICATION_QUESTIONS) break;
     const dk = decisionKeyForQuestionId(candidate.question_id);

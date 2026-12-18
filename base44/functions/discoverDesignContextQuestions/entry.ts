@@ -6,6 +6,7 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { discoverDesignContextQuestions } from '../../shared/designContext/designContextDiscovery.js';
 import { confirmedDecisions, partitionByDecisionCurrency } from '../../shared/designContext/designContextModel.js';
 import { decisionKeyForQuestion } from '../../shared/designContext/designContextDecisionIdentity.js';
+import { installerExplainsQuestion, installerTextForVersions } from '../../shared/installerDirection.js';
 
 /**
  * Discover the design context questions for a project version.
@@ -70,10 +71,15 @@ export default async function(req) {
     // Suppress questions about decisions that have a confirmed saved answer.
     const suppress = confirmedDecisions(currentSaved);
 
+    // BRIEF-03: a decision the installer's comments already EXPLAIN for this version is
+    // not asked about again. Project-wide comments apply to every version; a statement
+    // that names another version does not. A bare mention without a reason suppresses nothing.
+    const installerText = installerTextForVersions(project?.installer_comments, [version?.version_number]);
+
     // The questions to ask: those whose decision has not been confirmed.
     const questionsToAsk = allQuestions.filter((q) => {
       const dk = decisionKeyForQuestion(q);
-      return !dk || !suppress.has(dk);
+      return (!dk || !suppress.has(dk)) && !installerExplainsQuestion(q, installerText);
     });
 
     // The saved items to show for review (both current and stale).
