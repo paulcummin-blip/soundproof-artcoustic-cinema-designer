@@ -37,6 +37,23 @@ import {
 import { ensureReportRegistration } from './reportOperationRegistration';
 import { monitorFailureFor } from './reportFailureStage';
 import { base44 } from "@/api/base44Client";
+import { beginExportDiagnostics, diag } from "@/components/library/exportDiagnostics";
+import { isometricReportReady } from "@/components/report/isometric/isometricReportReadinessStore";
+
+/**
+ * REPORT-04B. Ends the recorder for this export and returns its final compact summary,
+ * or undefined. Never throws: diagnostics cannot affect how an export ends.
+ */
+function finishDiagnostics(ref, outcome) {
+  try {
+    const summary = ref.current?.finish(outcome);
+    ref.current = null;
+    return summary || undefined;
+  } catch {
+    ref.current = null;
+    return undefined;
+  }
+}
 
 // Version metadata is optional — only present when the project has a saved
 // named design version. The filename helper appends it when meaningful.
@@ -124,6 +141,19 @@ export function useClientReportPdfExport({
     }).catch(() => {});
   }, []);
   const lastMonitorProgress = useRef({ stage: null, at: 0 });
+  // REPORT-04B: compact timing recorder for the export in flight. Its summary travels with the
+  // existing progress / complete / fail reports; it adds no writes of its own.
+  const diagnosticsRef = useRef(null);
+  const startDiagnostics = useCallback((options = {}) => {
+    diagnosticsRef.current = beginExportDiagnostics({
+      send: (snapshot) => reportOperation('progress', {
+        stage: lastMonitorProgress.current.stage || 'readiness',
+        diagnostics: snapshot,
+      }),
+      documentKind: 'technical_report',
+      ...options,
+    });
+  }, [reportOperation]);
   const updateProgress = useCallback((progress) => {
     progressStoreRef.current.set(progress);
     if (exportTimingsRef.current) exportTimingsRef.current.mark(progress.stage, progress.message);
@@ -132,7 +162,7 @@ export function useClientReportPdfExport({
     const now = Date.now();
     if (progress.stage !== lastMonitorProgress.current.stage || now - lastMonitorProgress.current.at >= 10000) {
       lastMonitorProgress.current = { stage: progress.stage, at: now };
-      reportOperation('progress', { stage: progress.stage });
+      reportOperation('progress', { stage: progress.stage, diagnostics: diagnosticsRef.current?.attach() || undefined });
     }
   }, [reportOperation]);
   const busyRef = useRef(false);
@@ -169,6 +199,13 @@ export function useClientReportPdfExport({
 
     exportTimingsRef.current = createExportTimings();
     exportTimingsRef.current.mark('start', 'Export started');
+    // Designer waiting time starts here: anything prepared before the click (the illustration) is
+    // reported separately and is never counted as waiting.
+    startDiagnostics({
+      isometricReadyAtStart: issuedDocument?.projectId && issuedDocument?.versionId
+        ? isometricReportReady(`${issuedDocument.projectId}::${issuedDocument.versionId}`)
+        : null,
+    });
 
     busyRef.current = true;
     setExporting(true);
@@ -183,10 +220,10 @@ export function useClientReportPdfExport({
     try {
       if (issuedDocument?.documentType === 'project') {
         updateProgress({ stage: 'registration', message: 'Confirming report storage registration…' });
-        await ensureReportRegistration({ attempt: registrationRef.current,
+        await diag.span('registration', () => ensureReportRegistration({ attempt: registrationRef.current,
           invoke: body => base44.functions.invoke('manageMonitoredOperation', { ...body, ...documentEditingFields(issuedDocument.projectId) }),
           projectId: issuedDocument.projectId, versionId: issuedDocument.versionId,
-        });
+        }));
       } else {
         reportOperation('start', { operation_type: 'report_export',
           account_id: issuedDocument?.accountId || null, project_id: issuedDocument?.projectId || null,
@@ -194,10 +231,12 @@ export function useClientReportPdfExport({
       }
       updateProgress({ stage: 'readiness', message: 'Preparing the completed report pages…' });
       if (issuedDocument?.documentType === 'project') {
-        verifyTechnicalAppendix(findReportPrintNode(PRINT_NODE_SELECTOR), issuedDocument);
+        diag.spanSync('content_verify', () => verifyTechnicalAppendix(findReportPrintNode(PRINT_NODE_SELECTOR), issuedDocument));
       }
+      // The first heavy synchronous step (cloning the composition): its start is checkpointed so
+      // a pause inside it is still located by the stored evidence.
       const reportSnapshot = issuedDocument?.documentType
-        ? snapshotIssuedComposition(issuedDocument.documentType)
+        ? await diag.span('content_snapshot', async () => snapshotIssuedComposition(issuedDocument.documentType), 'primary', { checkpoint: true })
         : null;
       const reportIdentity = issuedDocument?.documentType
         ? {
@@ -251,7 +290,7 @@ export function useClientReportPdfExport({
       exportTimingsRef.current?.mark('storage_result', outcome.complete ? 'complete' : outcome.storagePending ? 'storage_pending' : 'incomplete');
       if (outcome.complete) {
         setPublication({ status: "complete", failed: [] });
-        reportOperation('complete');
+        reportOperation('complete', { diagnostics: finishDiagnostics(diagnosticsRef, 'completed') });
       } else if (outcome.storagePending) {
         // A typed pending outcome (upload or record acknowledgement still
         // pending) is recoverable, not a terminal failure. The same receipt is
@@ -260,16 +299,16 @@ export function useClientReportPdfExport({
         // success through the existing complete action.
         setPublication({ status: "storage_pending", failed: outcome.pending });
         setError(null);
-        reportOperation('progress', { stage: 'storage_pending' });
+        reportOperation('progress', { stage: 'storage_pending', diagnostics: finishDiagnostics(diagnosticsRef, 'pending') });
       } else if (outcome.failed.length > 0) {
         setPublication({ status: "incomplete", failed: outcome.failed });
         setError(outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.');
         // A PDF that could not be created is a generation failure, not a storage one.
-        reportOperation('fail', monitorFailureFor(outcome.failed[0], documentKindFor(outcome.failed[0]?.key)));
+        reportOperation('fail', { ...monitorFailureFor(outcome.failed[0], documentKindFor(outcome.failed[0]?.key)), diagnostics: finishDiagnostics(diagnosticsRef, 'failed') });
       } else {
         setPublication({ status: "incomplete", failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: 'The Technical Report was not stored.' }] });
         setError('The Technical Report was not stored. Retry storage.');
-        reportOperation('fail', { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Technical Report not stored.', document_kind: 'technical_report' });
+        reportOperation('fail', { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Technical Report not stored.', document_kind: 'technical_report', diagnostics: finishDiagnostics(diagnosticsRef, 'failed') });
       }
       exportTimingsRef.current?.report();
       cleanup();
@@ -277,12 +316,12 @@ export function useClientReportPdfExport({
       const message = failure?.message || 'Report preparation failed. Retry storage.';
       setError(message);
       setPublication({ status: 'incomplete', failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: message }] });
-      reportOperation('fail', { error_code: 'EXPORT_FAILED', diagnostic_summary: 'Report preparation failed.', document_kind: 'technical_report', failure_stage: 'generation' });
+      reportOperation('fail', { error_code: 'EXPORT_FAILED', diagnostic_summary: 'Report preparation failed.', document_kind: 'technical_report', failure_stage: 'generation', diagnostics: finishDiagnostics(diagnosticsRef, 'failed') });
       exportTimingsRef.current?.mark('export_error', message);
       exportTimingsRef.current?.report();
       cleanup();
     }
-  }, [exporting, publication.status, activePageCount, projectName, dealerName, clientName, projectReference, versionNumber, versionName, issuedDocument, speakerDesignCompanion, cleanup]);
+  }, [exporting, publication.status, activePageCount, projectName, dealerName, clientName, projectReference, versionNumber, versionName, issuedDocument, speakerDesignCompanion, cleanup, startDiagnostics]);
 
   retryExportRef.current = handleExport;
 
@@ -307,22 +346,23 @@ export function useClientReportPdfExport({
     setExporting(true);
     operationIdRef.current = last.reportIdentity?.uploadOperationId || operationIdRef.current;
     exportTimingsRef.current = createExportTimings();
-    reportOperation('progress', { stage: 'reconcile' });
+    startDiagnostics({ retry: true });
+    reportOperation('progress', { stage: 'reconcile', diagnostics: diagnosticsRef.current?.attach() || undefined });
     setPublication((prev) => ({
       ...prev,
       status: "storing",
       failed: prev.failed.filter((entry) => entry.key !== documentKey),
     }));
     setError(null);
-    const result = await retryPublicationDocument({
+    const result = await diag.span('retry_storage', () => retryPublicationDocument({
       key: documentKey,
       reportIdentity: last.reportIdentity,
       reportSnapshot: last.reportSnapshot,
       speakerDesignParams: last.speakerDesignParams,
       onProgress: updateProgress,
-    }).catch(error => ({ ok: false, error: error?.message || 'Storage recovery failed. Retry storage.' }));
+    })).catch(error => ({ ok: false, error: error?.message || 'Storage recovery failed. Retry storage.' }));
     if (result.ok) {
-      reportOperation('complete');
+      reportOperation('complete', { diagnostics: finishDiagnostics(diagnosticsRef, 'completed') });
       // Re-evaluate the remaining failures: if none remain, the publication is
       // complete; otherwise the incomplete state persists for the other document.
       setPublication((prev) => {
@@ -336,7 +376,7 @@ export function useClientReportPdfExport({
       // monitor stays non-terminal so a later verified retry reconciles to
       // success through the existing complete action.
       setError(null);
-      reportOperation('progress', { stage: 'storage_pending' });
+      reportOperation('progress', { stage: 'storage_pending', diagnostics: finishDiagnostics(diagnosticsRef, 'pending') });
       setPublication((prev) => ({
         status: "storage_pending",
         failed: prev.failed.some((entry) => entry.key === documentKey)
@@ -348,9 +388,12 @@ export function useClientReportPdfExport({
     } else {
       setError(result.error || 'Report recovery failed. Retry the incomplete document.');
       const generation = monitorFailureFor({ stage: result.stage }, documentKindFor(documentKey));
-      reportOperation('fail', generation.failure_stage
-        ? generation
-        : { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.', document_kind: documentKindFor(documentKey) });
+      reportOperation('fail', {
+        ...(generation.failure_stage
+          ? generation
+          : { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.', document_kind: documentKindFor(documentKey) }),
+        diagnostics: finishDiagnostics(diagnosticsRef, 'failed'),
+      });
       setPublication((prev) => ({
         status: "incomplete",
         failed: prev.failed.some((entry) => entry.key === documentKey)
@@ -362,7 +405,7 @@ export function useClientReportPdfExport({
     }
     exportTimingsRef.current?.report();
     cleanup();
-  }, [cleanup, reportOperation, updateProgress, activePageCount, issuedDocument]);
+  }, [cleanup, reportOperation, updateProgress, startDiagnostics, activePageCount, issuedDocument]);
 
   return { exporting, error, progressStore: progressStoreRef.current, handleExport, publication, retryMissing, PUBLICATION_DOCUMENT };
 }

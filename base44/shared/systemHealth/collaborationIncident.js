@@ -40,6 +40,8 @@ export async function recordCollaborationIncident(client, {
   detail = null, extra = null,
   // HEALTH-21B.1: execution provenance, supplied only by server code from stored or verified evidence.
   frontendBuildId = null, sourceRevision = null, actingUser = null,
+  // REPORT-04B: the sanitised export timing summary, attached to the occurrence unchanged.
+  exportDiagnostics = null,
 }) {
   try {
     if (!classification || classification.genuine !== true) return { recorded: false, reason: 'not_a_failure' };
@@ -61,6 +63,7 @@ export async function recordCollaborationIncident(client, {
       data_integrity_summary: integritySummary(classification.data_committed),
       grouping_scope: groupingScope || `${component}:${operation}:${stage || ''}`,
       frontend_build_id: frontendBuildId, source_revision: sourceRevision, acting_user: actingUser,
+      export_diagnostics: exportDiagnostics,
       recovery_reset: true,
     });
   } catch {

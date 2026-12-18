@@ -36,6 +36,7 @@ import { resolveIssuedDocumentUrl } from './issuedDocumentActions';
 import { base44 } from '@/api/base44Client';
 import { captureCompositionToPdf, captureStylesMarkup } from '@/components/library/compositionCapture';
 import { createCaptureTelemetry, recordExportTiming } from '@/components/library/capturePerformanceTelemetry';
+import { diag } from '@/components/library/exportDiagnostics';
 import { notifyIssuedExportStored } from '@/components/library/issuedExportSignal';
 import { assertPdfArtifact } from '@/components/library/pdfArtifactAuthority';
 import ExportStorageFailureActions from './ExportStorageFailureActions';
@@ -163,7 +164,10 @@ function normalizeFilename(filename) {
 async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry = null, captureMode = 'batched' }) {
   // A caller may resolve its source identity (versions, fingerprints, source
   // state at export) asynchronously — in the background, never on the click.
-  const resolved = typeof identity.resolveSource === 'function' ? (await identity.resolveSource()) || {} : {};
+  const diagScope = identity?.documentType === 'project' ? 'primary' : 'companion';
+  const resolved = typeof identity.resolveSource === 'function'
+    ? await diag.span('identity_resolve', async () => (await identity.resolveSource()) || {}, diagScope)
+    : {};
   const issued = { ...identity, ...resolved };
   // A controlled owner is not a recipient. Bind the receipt path before
   // capture so that release during rendering cannot fall back to direct upload.
@@ -202,13 +206,13 @@ async function captureIssuedDocument({ identity, snapshot, onProgress, telemetry
   // or internal project legitimately has none: that is reported as "none" and
   // the record is stored without the field — an account is never invented, and
   // the authenticated user's id is never substituted for one.
-  issued.accountId = await resolveIssuedDocumentAccountId({
+  issued.accountId = await diag.span('account_resolve', () => resolveIssuedDocumentAccountId({
     projectId: issued.projectId,
     accountId: issued.accountId,
     readProject: isSharedProject(issued.projectId)
       ? async () => (await readSharedDocumentDesign(issued.projectId, issued.versionId)).project
       : readProjectOwnership,
-  });
+  }), diagScope);
 
   let captured;
   try {
@@ -369,7 +373,7 @@ export function storeIssuedDocument(parameters) {
  * @returns {Promise<{record: Object, pendingKey: string}>}
  */
 async function storeIssuedDocumentOnce({ identity, snapshot, onProgress }) {
-  const telemetry = createCaptureTelemetry();
+  const telemetry = createCaptureTelemetry({ scope: identity?.documentType === 'project' ? 'primary' : 'companion' });
   const previousKey = pendingExportKey({ projectId: identity?.projectId, documentType: identity?.documentType, filename: normalizeFilename(identity?.filename) });
   let previous = peekPendingExport(previousKey);
   // Early review builds retained a successful export under the project + filename.

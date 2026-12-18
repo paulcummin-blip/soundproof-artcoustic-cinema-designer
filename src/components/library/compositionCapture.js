@@ -51,6 +51,7 @@ import { pageMeasurement } from '@/components/proposal/export/composition/propos
 import { proposalPageInventory, sameProposalBoundaries } from '@/components/proposal/export/composition/proposalCompositionInventory';
 import { elementLabel, elementIdentifier, unitIdentityOf } from '@/components/proposal/export/composition/paginationFailureDiagnostics';
 import { applyPrintHeaderLogoSizing } from '@/components/report/printHeaderLogoSizing';
+import { diag } from './exportDiagnostics';
 import {
   PRESENTATION_RESET_CSS,
   captureGeometryRecord,
@@ -249,7 +250,7 @@ function loadFrameFaces(win) {
   return Promise.all(Array.from(families).map((family) => fonts.load(`16px ${family}`).catch(() => null)));
 }
 
-function waitForFrameAssets(frame) {
+function waitForFrameAssets(frame, ds = 'primary') {
   return new Promise((resolve) => {
     let win = null;
     try {
@@ -269,19 +270,21 @@ function waitForFrameAssets(frame) {
     // this capture has always taken.
     const settled = win.document?.readyState === 'complete' || typeof win.addEventListener !== 'function'
       ? Promise.resolve()
-      : new Promise((done) => {
+      : diag.span('frame_load', () => new Promise((done) => {
         const timer = setTimeout(done, 4000);
         win.addEventListener('load', () => {
           clearTimeout(timer);
           done();
         }, { once: true });
-      });
+      }), ds);
 
     settled
-      .then(() => waitForFrameFonts(win))
-      .then(() => loadFrameFaces(win))
-      .then(() => waitForFrameFonts(win))
-      .then(() => {
+      .then(() => diag.span('fonts', async () => {
+        await waitForFrameFonts(win);
+        await loadFrameFaces(win);
+        await waitForFrameFonts(win);
+      }, ds))
+      .then(() => diag.span('images_load', () => {
         const images = Array.from(win.document?.images || []);
         const pending = images.filter((img) => !img.complete);
         if (pending.length === 0) return Promise.resolve();
@@ -300,11 +303,11 @@ function waitForFrameAssets(frame) {
             img.addEventListener('error', finish, { once: true });
           });
         });
-      })
+      }, ds))
       .then(() => {
         // Offscreen iframe animation can be suspended in the Build preview.
         // Assets have settled; layout reads below force the final measurement.
-        return waitForCapturePaint(win).then(resolve);
+        return diag.span('paint_wait', () => waitForCapturePaint(win), ds).then(resolve);
       })
       .catch(() => resolve());
   });
@@ -397,15 +400,18 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
   }
 
   const paper = resolvePageFrame(pageFrame);
-  const styles = completedStyles ?? captureStylesMarkup();
+  // REPORT-04B: only the Technical Report is summarised in detail; the companion
+  // schedule contributes its coarse stages. Diagnostics never change what is captured.
+  const ds = bodyClass === 'client-report-printing' ? 'primary' : 'companion';
+  const styles = completedStyles ?? diag.spanSync('styles_collect', () => captureStylesMarkup(), ds);
   // The frame is laid out at the paper width the composition prints at, so a
   // frame measures as it does on paper instead of reflowing to a narrower box.
   const isReport = bodyClass === 'client-report-printing';
   const isSchedule = bodyClass === 'speaker-design-export-mode';
   const protectPrintLayout = isReport || isSchedule;
-  const frame = createCaptureFrame(captureDocumentHtml({
+  const frame = diag.spanSync('frame_create', () => createCaptureFrame(captureDocumentHtml({
     nodeHtml, bodyClass, styles: protectPrintLayout ? styles + '\n' + reportFontCSS : styles,
-  }), paper.widthMm);
+  }), paper.widthMm), ds);
   let localFace;
 
   // Installed for the duration of this capture only, and always restored.
@@ -424,12 +430,12 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       setReportPaper(frame.contentDocument, paper.widthMm);
       // html2canvas paints text on a host canvas, outside the print frame.
       if (typeof FontFace !== 'undefined' && document.fonts) {
-        localFace = await new FontFace('Didact Gothic', reportFontSource).load();
+        localFace = await diag.span('font_local_face', () => new FontFace('Didact Gothic', reportFontSource).load(), ds);
         document.fonts.add(localFace);
       }
     }
     onProgress({ stage: 'readiness', message: 'Waiting for report fonts and images…' });
-    await waitForFrameAssets(frame);
+    await diag.span('frame_assets', () => waitForFrameAssets(frame, ds), ds, { checkpoint: true });
     onProgress({ stage: 'readiness', message: 'Report fonts and images ready.' });
     signal.throwIfAborted();
 
@@ -442,9 +448,11 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // frames and their contents are never touched. Proposal packs are unchanged.
     const presentation = scope.querySelector('.proposal-print-portal')
       ? null
-      : normaliseCapturePresentation(scope, pageSelector);
-    centreCapturedRp22Labels(scope);
-    if (bodyClass === 'client-report-printing') await inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true });
+      : diag.spanSync('style.presentation', () => normaliseCapturePresentation(scope, pageSelector), ds);
+    diag.spanSync('style.rp22_labels', () => centreCapturedRp22Labels(scope), ds);
+    if (bodyClass === 'client-report-printing') {
+      await diag.span('image_inline', () => inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true }), ds, { checkpoint: true });
+    }
     onProgress({ stage: 'readiness', message: 'Capture image references ready.' });
 
     // Size the Sound Proof logo to the ADI strapline in the CAPTURE document
@@ -452,16 +460,17 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // and assets have loaded, so the logo and strapline are 1:1 in the stored
     // PDF by construction. Runs before the composer paginates, so page 1 holds
     // the correct header height. No-op when the composition has no print header.
-    applyPrintHeaderLogoSizing(scope);
+    diag.spanSync('logo_sizing', () => applyPrintHeaderLogoSizing(scope), ds);
 
     // A content-driven composition pages itself with the SAME composer the
     // printed document used, so the stored copy holds the pages that were
     // printed — one page when the content fits, further pages when it is longer.
     const composer = resolvePageComposer(pageComposer);
-    if (composer) composer(scope, { contentHeightMm: paper.heightMm });
+    if (composer) await diag.span('pagination', () => composer(scope, { contentHeightMm: paper.heightMm }), ds, { checkpoint: true });
 
     onProgress({ stage: 'readiness', message: 'Report pagination complete.' });
-    const collected = collectPageFrames(scope, pageSelector);
+    const collected = await diag.span('geometry_collect', () => collectPageFrames(scope, pageSelector), ds, { checkpoint: true });
+    diag.note('pages', collected.length, ds);
     if (collected.length === 0) {
       throw new Error('The print composition carried no printable pages.');
     }
@@ -511,7 +520,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
 
     // Judged by the page's LAYOUT size at the unchanged tolerance: genuinely
     // oversized content is still rejected, unintended scaling never is.
-    const pageSizes = pages.map((page, index) => ({ page: index + 1, ...measurePageLayoutMm(page) }));
+    const pageSizes = diag.spanSync('geometry_measure', () => pages.map((page, index) => ({ page: index + 1, ...measurePageLayoutMm(page) })), ds);
     const oversized = pageFitFailures(pageSizes, paper, FIT_TOLERANCE_MM)[0] || null;
     if (oversized) {
       const error = new Error(
@@ -530,7 +539,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // their Project Library copy. Such a box paints nothing, so the degenerate
     // gradient is removed from the capture clone (the document is unchanged),
     // and the guard keeps any other non-finite stop from aborting the capture.
-    const degenerateGradients = neutraliseDegenerateGradients(scope);
+    const degenerateGradients = diag.spanSync('style.gradients', () => neutraliseDegenerateGradients(scope), ds);
     gradientGuard = installCanvasGradientGuard();
 
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -548,8 +557,8 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     //     page's own measured rectangle — the stored copy stays page-for-page.
     // A page that measures nothing paints nothing, so it is left out.
     const pageContainer = proposalRoot || pages[0]?.parentElement || scope.body || null;
-    const viewport = captureViewport(frame, pages);
-    const authored = isReport ? preserveReportDrawingStyles(scope) : null;
+    const viewport = diag.spanSync('geometry_viewport', () => captureViewport(frame, pages), ds);
+    const authored = isReport ? diag.spanSync('style.drawings', () => preserveReportDrawingStyles(scope), ds) : null;
     // html2canvas creates a second document. Screen styles can become active
     // again at its viewport size. Clear wrapper scaling again before the
     // renderer reads word positions and draws them with the original fonts.
@@ -560,7 +569,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     } : null;
     if (protectPrintLayout) {
       viewport.width = Math.round(paper.widthMm * MM_TO_PX);
-      for (const page of pages) checkReportFrame(page);
+      diag.spanSync('geometry_check', () => { for (const page of pages) checkReportFrame(page); }, ds);
     }
     let preparedPage;
     if (proposalRoot || bodyClass === 'client-report-printing') {
@@ -574,8 +583,10 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       document.head.appendChild(hostProbe);
       if (!proposalRoot && pages.length >= 3) {
         try {
-          const { prepareReportPages } = await import('./preparedReportRaster.js');
-          preparedPage = await prepareReportPages(scope, pages, viewport, prepareClone, checkReportFrame);
+          preparedPage = await diag.span('clone_prepare', async () => {
+            const { prepareReportPages } = await import('./preparedReportRaster.js');
+            return prepareReportPages(scope, pages, viewport, prepareClone, checkReportFrame);
+          }, ds, { checkpoint: true });
         } catch (error) {
           console.warn('Using independent report page capture', error.message);
         }
@@ -595,6 +606,10 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       signal,
       batchSize: captureMode === 'sequential' ? 1 : 2,
       rasterPage: async (page, index) => {
+        // The first page is where an unusually long pause is most informative, so its
+        // start is sent (once, bounded) before the heavy clone and raster work begins.
+        const rasterToken = index === 0 ? await diag.checkpoint('raster_first', ds) : diag.begin('raster_next', ds);
+        try {
         onProgress({ stage: 'capture', message: `Capturing report page ${index + 1} of ${pages.length}…` });
         const pageStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         const scale = scaleOf(page);
@@ -624,10 +639,15 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         canvas.height = 0;
         const pageEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         telemetry?.recordPage(index + 1, pageEnd - pageStart);
+        diag.pageDone(index + 1, pageEnd - pageStart, ds);
         notePage(pages.length);
         retry?.put(index, signature, raster);
         assembly?.push(index, raster);
+        if (index === 0) diag.progress('first_raster_done', ds);
         return raster;
+        } finally {
+          diag.end(rasterToken);
+        }
       },
       rasterAll: (unresolvedIndices) => rasteriseCompositionPages(pageContainer, pages, {
         unresolvedIndices,

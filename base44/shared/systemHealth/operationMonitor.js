@@ -2,6 +2,7 @@ import {recordSystemIncident} from "./incidentRecorder.js";
 import {reportDocumentOperationFailure} from "./documentFailureIncident.js";
 import {backendReleaseIdentity, safeReleaseIdentity, safeSourceRevision} from "./releaseIdentity.js";
 import {actingUserIdentity, ACTING_USER_SOURCE} from "./actingUserIdentity.js";
+import {sanitizeExportDiagnostics, isStaleDiagnostics, effectiveDiagnostics, writeExportDiagnostics} from "./exportDiagnostics.js";
 /**
  * operationMonitor.js (shared)
  * ----------------------------
@@ -153,7 +154,7 @@ export async function startOperation(serviceClient, {
  * Report meaningful progress. Updates current_stage and last_progress_at,
  * and clears a suspected_stalled state back to running.
  */
-export async function reportOperationProgress(serviceClient, { operation_id, stage }) {
+export async function reportOperationProgress(serviceClient, { operation_id, stage, diagnostics = null }) {
   try {
     const existing = await serviceClient.asServiceRole.entities.MonitoredOperation.filter(
       { operation_id },
@@ -161,6 +162,12 @@ export async function reportOperationProgress(serviceClient, { operation_id, sta
     );
     const record = extractRecord(existing);
     if (!record) return { recorded: false, error: 'Operation not found' };
+
+    // REPORT-04B: a delayed progress report that carries a snapshot the record already
+    // holds (or has moved past) is stale. It changes nothing, so it can never overwrite
+    // a newer stage, a newer snapshot or terminal evidence.
+    const summary = sanitizeExportDiagnostics(diagnostics);
+    if (summary && isStaleDiagnostics(record, summary)) return { recorded: false, stale: true, operation_id };
 
     const now = new Date().toISOString();
     const timeline = Array.isArray(record.stage_timeline) ? record.stage_timeline : [];
@@ -171,6 +178,8 @@ export async function reportOperationProgress(serviceClient, { operation_id, sta
       stage_timeline: timeline,
       ...(record.state === 'suspected_stalled' ? { state: 'running' } : {}),
     });
+    // Separate, conditional and fail-open: never decides the progress report.
+    if (summary) await writeExportDiagnostics(serviceClient.asServiceRole.entities, record, summary);
     return { recorded: true, operation_id, stage };
   } catch (err) {
     console.error(`[operationMonitor] reportOperationProgress failed: ${err?.message || err}`);
@@ -182,7 +191,7 @@ export async function reportOperationProgress(serviceClient, { operation_id, sta
  * Mark an operation as completed. Only call after the stored artifact has
  * passed verification.
  */
-export async function completeOperation(serviceClient, { operation_id, proposal_id = null, data_committed = null, data_integrity_summary = null }) {
+export async function completeOperation(serviceClient, { operation_id, proposal_id = null, data_committed = null, data_integrity_summary = null, diagnostics = null }) {
   try {
     const existing = await serviceClient.asServiceRole.entities.MonitoredOperation.filter(
       { operation_id },
@@ -201,6 +210,9 @@ export async function completeOperation(serviceClient, { operation_id, proposal_
       ...(data_committed !== null ? { data_committed } : {}),
       ...(data_integrity_summary !== null ? { data_integrity_summary } : {}),
     });
+    // REPORT-04B: a completed export keeps its timing summary for comparison.
+    const summary = sanitizeExportDiagnostics(diagnostics);
+    if (summary) await writeExportDiagnostics(serviceClient.asServiceRole.entities, record, summary);
     return { recorded: true, operation_id };
   } catch (err) {
     console.error(`[operationMonitor] completeOperation failed: ${err?.message || err}`);
@@ -221,6 +233,8 @@ export async function failOperation(serviceClient, {
   // Verified caller evidence for document issuance failures: { kind, stage, permissionRefused,
   // actingAccountId, actingUserId }. Optional; the failing stage is otherwise read from the receipts.
   document = null,
+  // REPORT-04B: the browser's compact export timing summary, sanitised here.
+  diagnostics = null,
 }) {
   try {
     const existing = await serviceClient.asServiceRole.entities.MonitoredOperation.filter(
@@ -230,9 +244,14 @@ export async function failOperation(serviceClient, {
     const record = extractRecord(existing);
     if (!record) return { recorded: false, error: 'Operation not found' };
 
+    // The evidence that stands for this failure: the newest snapshot, whether it is the one
+    // just received or one already stored. The same value is attached to the occurrence.
+    const summary = sanitizeExportDiagnostics(diagnostics);
+    const exportDiagnostics = effectiveDiagnostics(record, summary);
+
     let documentHandled = false;
     if (!incident_reference && record.operation_type === OPERATION_TYPE.REPORT_EXPORT) {
-      const outcome = await reportDocumentOperationFailure(serviceClient, record, { errorCode: error_code, summary: diagnostic_summary, document: document || {} });
+      const outcome = await reportDocumentOperationFailure(serviceClient, record, { errorCode: error_code, summary: diagnostic_summary, document: document || {}, exportDiagnostics });
       if (outcome.issued) {
         // File and Library record are both stored: the document is issued and retrievable.
         // A late or repeated failure signal must neither alert nor overwrite that outcome.
@@ -256,6 +275,7 @@ export async function failOperation(serviceClient, {
         acting_user:actingUserIdentity({userId:record.initiated_by,source:ACTING_USER_SOURCE.OPERATION_INITIATOR}),
         operation_id,stage_failed:record.current_stage,stage_timeline:record.stage_timeline,
         data_committed,data_integrity_summary,
+        export_diagnostics: record.operation_type === OPERATION_TYPE.REPORT_EXPORT ? exportDiagnostics : null,
       });
       incident_reference=incident?.reference || null;
     }
@@ -268,6 +288,8 @@ export async function failOperation(serviceClient, {
       ...(data_committed !== null ? { data_committed } : {}),
       ...(data_integrity_summary !== null ? { data_integrity_summary } : {}),
     });
+    // Kept on the operation even when the incident was joined or already existed.
+    if (summary) await writeExportDiagnostics(serviceClient.asServiceRole.entities, record, summary);
     return { recorded: true, operation_id };
   } catch (err) {
     console.error(`[operationMonitor] failOperation failed: ${err?.message || err}`);

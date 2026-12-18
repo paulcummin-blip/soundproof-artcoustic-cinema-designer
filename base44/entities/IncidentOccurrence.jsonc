@@ -133,6 +133,12 @@
       "type": "string",
       "description": "Safe, sanitized diagnostic summary for this occurrence."
     },
+    "export_diagnostics": {
+      "type": "object",
+      "nullable": true,
+      "additionalProperties": true,
+      "description": "REPORT-04B. The compact export timing summary available when a Technical Report export failed: per-stage elapsed time, last operation started and completed, stages still open, page count and slowest page, observed browser long tasks, browser family and version and tab visibility. Copied by the backend from the sanitised MonitoredOperation.export_diagnostics at the moment the failure was recorded. Never report content, images, PDF data, file names or signed URLs. Null for every other kind of occurrence."
+    },
     "user_blocked": {
       "type": "boolean",
       "nullable": true,

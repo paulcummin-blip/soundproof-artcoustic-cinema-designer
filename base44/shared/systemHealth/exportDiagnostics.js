@@ -1,0 +1,159 @@
+/**
+ * exportDiagnostics.js (shared, backend)
+ * --------------------------------------
+ * REPORT-04B. The server side of the compact export timing summary the browser
+ * reports with its existing operation progress.
+ *
+ *   sanitizeExportDiagnostics(raw)  → a fixed-whitelist, bounded copy or null.
+ *   diagnosticsOrder(summary)       → the monotonic ordering key of a summary.
+ *   isStaleDiagnostics(record, d)   → true when a stored summary is as new or newer.
+ *   writeExportDiagnostics(...)     → the ONE atomic, conditional write.
+ *
+ * The browser is not trusted: nothing it sends is stored except fixed-name keys
+ * with clamped numbers and short identifier-safe strings. No report content, image,
+ * PDF data, file name or URL can pass through this function.
+ *
+ * Ordering: a summary carries its run start time and a per-run sequence number. The
+ * write is conditional on the stored key being lower, so a delayed update from the
+ * same run, or from an older run, can never overwrite newer or terminal evidence.
+ */
+
+export const EXPORT_DIAGNOSTICS_MAX_BYTES = 7000;
+const TERMINALS = new Set(['completed', 'failed', 'pending', 'superseded', 'abandoned']);
+const MAX_STAGES = 48;
+
+const clamp = (value, max = 3.6e6) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, Math.min(max, Math.round(number))) : null;
+};
+const identifier = (value, max = 40) => String(value ?? '').replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, max);
+const label = (value, max = 24) => String(value ?? '').replace(/[^a-zA-Z0-9 ._-]/g, '').slice(0, max);
+const flag = (value) => (value === true ? true : value === false ? false : null);
+
+function stageEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const entry = { n: clamp(raw.n, 1e5), ms: clamp(raw.ms), max: clamp(raw.max), blk: clamp(raw.blk), at: clamp(raw.at) };
+  const run = clamp(raw.run);
+  if (run !== null && run > 0) entry.run = run;
+  return entry;
+}
+
+function sanitizeEvent(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const n = identifier(raw.n);
+  return n ? { n, at: clamp(raw.at) } : null;
+}
+
+/** @returns {Object|null} */
+export function sanitizeExportDiagnostics(raw) {
+  if (!raw || typeof raw !== 'object' || Number(raw.v) !== 1) return null;
+  const run = identifier(raw.run, 60);
+  const started = clamp(raw.started, 4e12);
+  const seq = clamp(raw.seq, 1e5);
+  if (!run || !started || seq === null) return null;
+
+  const stages = {};
+  Object.entries(raw.st && typeof raw.st === 'object' ? raw.st : {}).slice(0, MAX_STAGES).forEach(([key, value]) => {
+    const safe = identifier(key);
+    const entry = safe && stageEntry(value);
+    if (entry) stages[safe] = entry;
+  });
+
+  const lt = raw.lt && typeof raw.lt === 'object' ? raw.lt : {};
+  const top = {};
+  Object.entries(lt.top && typeof lt.top === 'object' ? lt.top : {}).slice(0, 6).forEach(([key, value]) => {
+    const safe = identifier(key);
+    if (safe) top[safe] = clamp(value);
+  });
+  const longest = lt.longest && typeof lt.longest === 'object'
+    ? {
+      ms: clamp(lt.longest.ms),
+      at: clamp(lt.longest.at),
+      st: (Array.isArray(lt.longest.st) ? lt.longest.st : []).slice(0, 6).map((name) => identifier(name)).filter(Boolean),
+    }
+    : null;
+  const env = raw.env && typeof raw.env === 'object' ? raw.env : {};
+  const pre = raw.pre && typeof raw.pre === 'object' ? raw.pre : {};
+  const slowest = raw.slowest && typeof raw.slowest === 'object' ? { p: clamp(raw.slowest.p, 1e5), ms: clamp(raw.slowest.ms) } : null;
+
+  const summary = {
+    v: 1,
+    run,
+    started,
+    seq,
+    terminal: TERMINALS.has(raw.terminal) ? raw.terminal : null,
+    doc: label(raw.doc, 24) || 'technical_report',
+    retry: raw.retry === true,
+    wait_ms: clamp(raw.wait_ms),
+    pages: clamp(raw.pages, 1e5),
+    slowest,
+    last_started: sanitizeEvent(raw.last_started),
+    last_done: sanitizeEvent(raw.last_done),
+    open: (Array.isArray(raw.open) ? raw.open : []).slice(0, 8).map((name) => identifier(name)).filter(Boolean),
+    st: stages,
+    lt: { ok: lt.ok === true, n: clamp(lt.n, 1e6), ms: clamp(lt.ms), max: clamp(lt.max), un: clamp(lt.un, 1e6), top, longest },
+    env: { b: label(env.b, 24), v0: flag(env.v0), v1: flag(env.v1), hn: clamp(env.hn, 1e4), hms: clamp(env.hms) },
+    pre: {
+      iso_ready: flag(pre.iso_ready),
+      iso_prior: flag(pre.iso_prior),
+      iso_scene_ms: pre.iso_scene_ms === null ? null : clamp(pre.iso_scene_ms),
+      iso_render_ms: pre.iso_render_ms === null ? null : clamp(pre.iso_render_ms),
+      iso_encode_ms: pre.iso_encode_ms === null ? null : clamp(pre.iso_encode_ms),
+    },
+    cp: (Array.isArray(raw.cp) ? raw.cp : []).slice(0, 20).map((entry) => (
+      Array.isArray(entry) ? [identifier(entry[0]), clamp(entry[1])] : null
+    )).filter((entry) => entry && entry[0]),
+  };
+
+  // Stay compact whatever the browser sends: drop the optional detail first.
+  if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) summary.cp = [];
+  if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) {
+    summary.st = Object.fromEntries(Object.entries(summary.st).slice(0, 24));
+  }
+  if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) return null;
+  return summary;
+}
+
+/** Monotonic ordering key: later run first, then later snapshot within the run. */
+export function diagnosticsOrder(summary) {
+  if (!summary) return 0;
+  return Number(summary.started) * 1000 + Math.min(Number(summary.seq) || 0, 999);
+}
+
+/** The stored ordering key of a MonitoredOperation record. */
+export function storedDiagnosticsOrder(record) {
+  const direct = Number(record?.diag_order);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  return diagnosticsOrder(record?.export_diagnostics);
+}
+
+/** True when the record already holds this snapshot or a newer one. */
+export function isStaleDiagnostics(record, summary) {
+  return Boolean(summary) && storedDiagnosticsOrder(record) >= diagnosticsOrder(summary);
+}
+
+/** The evidence that stands once `summary` has been offered to `record`. */
+export function effectiveDiagnostics(record, summary) {
+  if (summary && !isStaleDiagnostics(record, summary)) return summary;
+  return record?.export_diagnostics || null;
+}
+
+/**
+ * The single conditional write. Applied only when no newer snapshot is stored, so
+ * concurrent or delayed requests cannot overwrite newer or terminal evidence.
+ * Fail-open: a diagnostics write never throws and never decides an operation.
+ */
+export async function writeExportDiagnostics(entities, record, summary) {
+  if (!summary || !record?.id) return false;
+  const order = diagnosticsOrder(summary);
+  try {
+    await entities.MonitoredOperation.updateMany(
+      { id: record.id, $or: [{ diag_order: { $exists: false } }, { diag_order: { $lt: order } }] },
+      { $set: { export_diagnostics: summary, diag_order: order } },
+    );
+    return true;
+  } catch (error) {
+    console.error(`[exportDiagnostics] write skipped: ${error?.message || error}`);
+    return false;
+  }
+}

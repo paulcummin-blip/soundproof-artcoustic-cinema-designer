@@ -51,14 +51,21 @@ export function clearExportTimings() {
   announce();
 }
 
+import { diag } from './exportDiagnostics';
+
 const nowFn = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 
 /**
  * A timing recorder for one export. Records stage boundaries and per-page
  * durations, then summarises them.
  */
-export function createCaptureTelemetry() {
+export function createCaptureTelemetry({ scope = 'primary' } = {}) {
   const start = nowFn();
+  // REPORT-04B: the same boundaries also feed the export diagnostics recorder (a no-op
+  // when no Technical Report export is being recorded).
+  const tokens = {};
+  const open = (name) => { tokens[name] = diag.begin(name, scope); };
+  const close = (name) => { diag.end(tokens[name]); tokens[name] = null; };
   const pageTimes = [];
   let _captureStart = null;
   let captureMs = null;
@@ -71,25 +78,31 @@ export function createCaptureTelemetry() {
   let verifyMs = null;
 
   return {
-    beginCapture() { _captureStart = nowFn(); },
+    beginCapture() { _captureStart = nowFn(); open('raster_all'); },
     recordPage(pageNumber, durationMs) {
       pageTimes.push({ page: pageNumber, ms: Math.round(durationMs) });
     },
     endCapture() {
       if (_captureStart !== null) { captureMs = Math.round(nowFn() - _captureStart); _captureStart = null; }
+      close('raster_all');
     },
-    beginAssembly() { _assemblyStart = nowFn(); },
+    beginAssembly() { _assemblyStart = nowFn(); open('assemble'); },
     endAssembly() {
       if (_assemblyStart !== null) { assemblyMs = Math.round(nowFn() - _assemblyStart); _assemblyStart = null; }
+      close('assemble');
     },
-    beginUpload(bytes = null) { _uploadStart = nowFn(); if (Number.isFinite(bytes)) uploadBytes = bytes; },
+    beginUpload(bytes = null) { _uploadStart = nowFn(); if (Number.isFinite(bytes)) uploadBytes = bytes; open('upload'); },
     endUpload() {
       if (_uploadStart !== null) { uploadMs = Math.round(nowFn() - _uploadStart); _uploadStart = null; }
+      close('upload');
     },
-    beginVerify() { _verifyStart = nowFn(); },
+    beginVerify() { _verifyStart = nowFn(); open('verify'); },
     endVerify() {
       if (_verifyStart !== null) { verifyMs = Math.round(nowFn() - _verifyStart); _verifyStart = null; }
+      close('verify');
     },
+    beginRegister() { open('register'); },
+    endRegister() { close('register'); },
     summary(extra = {}) {
       const total = Math.round(nowFn() - start);
       const times = pageTimes.map((p) => p.ms);

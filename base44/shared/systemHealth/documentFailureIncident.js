@@ -18,7 +18,7 @@ import { actingUserIdentity, ACTING_USER_SOURCE } from './actingUserIdentity.js'
  *                 authenticated caller; the kind and stage are validated against fixed lists.
  * @returns {{ issued: true } | { issued: false, reference, classification }}
  */
-export async function reportDocumentOperationFailure(serviceClient, record, { errorCode = null, summary = null, document = {} } = {}) {
+export async function reportDocumentOperationFailure(serviceClient, record, { errorCode = null, summary = null, document = {}, exportDiagnostics = null } = {}) {
   if (isDocumentIssued(record)) return { issued: true };
   const stage = safeDocumentStage(document.stage) || deriveDocumentStage(record, errorCode);
   const classification = await joinOpenDocumentIncident(serviceClient, record.operation_id, classifyDocumentFailure({
@@ -46,6 +46,8 @@ export async function reportDocumentOperationFailure(serviceClient, record, { er
     groupingScope: `document_issuance:${classification.error_code}`,
     detail: errorCode ? `client_code=${String(errorCode).slice(0, 60)}` : null,
     extra: summary ? `Reported: ${String(summary).slice(0, 160)}` : null,
+    // REPORT-04B: whatever timing evidence the export collected before it failed.
+    exportDiagnostics: exportDiagnostics || record.export_diagnostics || null,
   });
   return { issued: false, reference: incident?.reference || null, classification };
 }

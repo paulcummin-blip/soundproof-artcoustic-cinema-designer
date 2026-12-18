@@ -194,6 +194,8 @@ async function recordIncidentOccurrence(serviceClient, details) {
     // A new occurrence after a recorded recovery means the recovery no longer
     // describes the current state of the group. Only collaboration reporting sets it.
     recovery_reset = false,
+    // REPORT-04B: sanitised export timing summary, stored on the occurrence only.
+    export_diagnostics = null,
   } = details;
 
   const now = new Date();
@@ -233,6 +235,7 @@ async function recordIncidentOccurrence(serviceClient, details) {
       error_detail: error_detail || null,
       component_stack: component_stack || null,
       diagnostic_summary: diagnostic_summary || '',
+      ...(export_diagnostics ? { export_diagnostics } : {}),
       user_blocked, workaround_available,
       cause_classification, cause_summary,
       account_name: identity.accountName,
@@ -534,6 +537,7 @@ export async function recordSystemIncident(serviceClient, details) {
     runtime_environment = null, http_status = null, frontend_build_id = null,
     source_revision = null, acting_user = null,
     recovery_reset = false,
+    export_diagnostics = null,
   } = details;
 
   const derivedCause = classifyCause(error_code, component);
@@ -560,7 +564,7 @@ export async function recordSystemIncident(serviceClient, details) {
     operation_started_at, operation_last_progress_at,
     stage_failed, stage_timeline,
     data_committed, data_integrity_summary,
-    grouping_scope, frontend_build_id, source_revision, acting_user, recovery_reset,
+    grouping_scope, frontend_build_id, source_revision, acting_user, recovery_reset, export_diagnostics,
   });
 }
 

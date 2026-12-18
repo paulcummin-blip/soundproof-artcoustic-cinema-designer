@@ -85,6 +85,8 @@ export default async function(req) {
               stage_timeline: Array.isArray(op.stage_timeline) ? op.stage_timeline : null,
               data_committed: op.data_committed ?? null,
               data_integrity_summary: op.data_integrity_summary || null,
+              // REPORT-04B: the last timing snapshot the browser managed to send before it went quiet.
+              export_diagnostics: op.operation_type === 'report_export' ? (op.export_diagnostics || null) : null,
             });
 
             await base44.asServiceRole.entities.MonitoredOperation.update(op.id, {

@@ -27,6 +27,7 @@
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
+import { notePreparation } from "@/components/library/exportDiagnostics";
 
 import { buildIsometricSceneData } from "@/components/room/isometric/buildIsometricSceneData";
 import {
@@ -175,6 +176,11 @@ export default function IsometricReportImage({
     setIsometricReportReady(readinessKey, false);
 
     try {
+      // REPORT-04B: timing only (scene build, WebGL render, PNG encode). Nothing here changes the image.
+      const isoStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      let isoRenderMs = null;
+      let isoEncodeMs = null;
+      let isoRenderStart = null;
       // Stage 1: build scene data
       // eslint-disable-next-line no-console
       console.info(LOG_PREFIX, readinessKey, "building scene data");
@@ -268,7 +274,9 @@ export default function IsometricReportImage({
       console.info(LOG_PREFIX, readinessKey, "WebGL renderer created");
 
       // Stage 5: render
+      isoRenderStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       renderer.render(scene, camera);
+      isoRenderMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - isoRenderStart;
 
       // eslint-disable-next-line no-console
       console.info(LOG_PREFIX, readinessKey, "render completed");
@@ -279,7 +287,9 @@ export default function IsometricReportImage({
       }
 
       // Stage 6: capture to PNG
+      const isoEncodeStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const url = renderer.domElement.toDataURL("image/png");
+      isoEncodeMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - isoEncodeStart;
 
       if (!url || url.length < 100) {
         throw new Error("toDataURL returned an empty or invalid PNG.");
@@ -290,6 +300,11 @@ export default function IsometricReportImage({
 
       // Stage 7: set readiness — only if this is still the current generation
       if (!disposed && renderGenRef.current === gen) {
+        notePreparation('isometric', {
+          scene_ms: (isoRenderStart ?? isoStart) - isoStart,
+          render_ms: isoRenderMs,
+          encode_ms: isoEncodeMs,
+        });
         setDataUrl(url);
         setIsometricReportDataUrl(readinessKey, url);
         setIsometricReportReady(readinessKey, true);

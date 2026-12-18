@@ -131,12 +131,14 @@ export default async function(req) {
         return Response.json(await reportOperationProgress(base44, {
           operation_id: body.operation_id,
           stage: body.stage,
+          diagnostics: body.diagnostics || null,
         }));
 
       case 'complete':
         return Response.json(await completeOperation(base44, {
           operation_id: body.operation_id,
           proposal_id: body.proposal_id || null,
+          diagnostics: body.diagnostics || null,
         }));
 
       case 'fail':
@@ -145,6 +147,7 @@ export default async function(req) {
           error_code: body.error_code || 'UNKNOWN',
           diagnostic_summary: body.diagnostic_summary || null,
           incident_reference: body.incident_reference || null,
+          diagnostics: body.diagnostics || null,
           // Verified identity comes from the session; the kind and stage are validated against fixed lists.
           document: {
             kind: body.document_kind, stage: body.failure_stage, permissionRefused: body.permission_refused === true,

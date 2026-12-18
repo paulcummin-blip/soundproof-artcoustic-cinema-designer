@@ -167,12 +167,14 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
   update({ recordStarted: true });
   progress('record', 'Saving the Documents & Assets record…');
   let created;
+  telemetry?.beginRegister?.();
   try {
     created = await awaitExportOperation(entry, 'recordOperation', () => api.create(expected), timeoutMs);
+    telemetry?.endRegister?.();
   } catch (error) {
     // Create can commit even when its acknowledgement is lost.
     const reconciled = await read();
-    if (reconciled) { progress('complete', 'Saved PDF recovered and verified.'); return reconciled; }
+    if (reconciled) { telemetry?.endRegister?.(); progress('complete', 'Saved PDF recovered and verified.'); return reconciled; }
     const status = error?.response?.status || error?.status;
     // Explicit validation/permission rejection proves the write was refused.
     if ([400, 401, 403, 404, 422].includes(status)) {

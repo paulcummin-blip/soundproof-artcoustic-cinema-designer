@@ -224,6 +224,17 @@
       "nullable": true,
       "description": "Authenticated user ID that started monitoring."
     },
+    "export_diagnostics": {
+      "type": "object",
+      "nullable": true,
+      "additionalProperties": true,
+      "description": "REPORT-04B. Compact browser-side timing summary for one Technical Report export run: elapsed time per export stage, the last operation started and completed, stages still open, page count and slowest page, whether the illustration was prepared before the export began, observed browser long tasks (count, longest, total, overlapping stages), browser family and version and tab visibility. Written only by manageMonitoredOperation after sanitising to a fixed whitelist: never report content, images, PDF data, file names or signed URLs. Replaced only by a newer snapshot (see diag_order) and kept on completed operations for comparison."
+    },
+    "diag_order": {
+      "type": "number",
+      "nullable": true,
+      "description": "REPORT-04B. Monotonic ordering key of export_diagnostics (run start time multiplied by 1000 plus the snapshot sequence). A diagnostic write is applied only when its key is greater than the stored one, so a delayed update can never overwrite newer or terminal evidence."
+    },
     "report_upload": {
       "type": "object",
       "description": "Private upload receipt for this report operation. Opaque storage reference and PDF checksum only; no document content or client-facing filename. No automatic takeover of an uncertain upload.",

@@ -96,6 +96,7 @@ export async function recordClientDocumentFailure(client, user, {
     actingUser: actingUserIdentity({ userId: user?.id, accountId: user?.account_id, role: user?.role, source: ACTING_USER_SOURCE.SESSION }),
     groupingScope: `document_issuance:${classification.error_code}`,
     detail,
+    exportDiagnostics: stored?.export_diagnostics || null,
   });
   return result || { recorded: false, fail_open: true };
 }
