@@ -6,7 +6,8 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { discoverDesignContextQuestions } from '../../shared/designContext/designContextDiscovery.js';
 import { confirmedDecisions, partitionByDecisionCurrency } from '../../shared/designContext/designContextModel.js';
 import { decisionKeyForQuestion } from '../../shared/designContext/designContextDecisionIdentity.js';
-import { installerExplainsQuestion, installerTextForVersions } from '../../shared/installerDirection.js';
+import { installerTextForVersions } from '../../shared/installerDirection.js';
+import { selectQuestionToPresent } from '../../shared/designContext/designContextExistingEvidence.js';
 
 /**
  * Discover the design context questions for a project version.
@@ -76,10 +77,18 @@ export default async function(req) {
     // that names another version does not. A bare mention without a reason suppresses nothing.
     const installerText = installerTextForVersions(project?.installer_comments, [version?.version_number]);
 
-    // The questions to ask: those whose decision has not been confirmed.
-    const questionsToAsk = allQuestions.filter((q) => {
+    // Questions whose decision has not been confirmed by a saved answer.
+    const unconfirmed = allQuestions.filter((q) => {
       const dk = decisionKeyForQuestion(q);
-      return (!dk || !suppress.has(dk)) && !installerExplainsQuestion(q, installerText);
+      return !dk || !suppress.has(dk);
+    });
+
+    // The answer may already exist: in ADI's own applied recommendations, the
+    // Installer's Comments or the approved Client Brief. ADI never asks the designer
+    // to explain what ADI recommended. Only the single most relevant question that
+    // remains is presented; any others are deferred and never treated as answered.
+    const { presented: questionsToAsk, deferred, covered } = selectQuestionToPresent(unconfirmed, {
+      version, project, installerText,
     });
 
     // The saved items to show for review (both current and stale).
@@ -101,6 +110,8 @@ export default async function(req) {
       context_revision: contextRevision(savedRecord),
       design_revision: version.updated_date,
       questions: questionsToAsk,
+      deferred_question_ids: deferred.map((q) => q.question_id),
+      covered_by_existing_evidence: covered,
       saved_items: savedForReview,
       project_context: typeof savedRecord?.project_context === 'string' ? savedRecord.project_context.trim() : null,
       has_questions: questionsToAsk.length > 0,

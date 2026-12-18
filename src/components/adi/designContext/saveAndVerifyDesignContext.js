@@ -11,11 +11,11 @@ const normaliseOptionalText = v => {
  *  The optional free-text Project Context is saved alongside the items and verified the same way;
  *  it never overwrites or discards existing question answers. A non-empty project_context forces a
  *  save even when there are no items, so the designer's note is never lost. */
-export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null, shared = false, editingControl, expectedRevision, designRevision, current = () => true }) {
+export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null, forceSave = false, shared = false, editingControl, expectedRevision, designRevision, current = () => true }) {
   const normalisedContext = normaliseOptionalText(projectContext);
   let acknowledgedRevision = null;
   let uncertain = null;
-  if (items.length || normalisedContext !== null) {
+  if (items.length || normalisedContext !== null || forceSave) {
     if (!current() || (shared && (editingControl?.projectId !== projectId || editingControl.status !== 'editing' ||
         !editingControl.session || !Number.isInteger(editingControl.fence) || !(editingControl.expiresAt > Date.now())))) {
       throw new Error('Check your editing access before saving.');

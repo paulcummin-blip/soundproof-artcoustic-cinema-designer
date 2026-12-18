@@ -21,6 +21,7 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
   const sharedContextRef = useRef(false);
   const discoverRef = useRef(null);
   const skippedQuestionIdsRef = useRef([]);
+  const deferredIdsRef = useRef([]);
   const confirmedRevisionRef = useRef(null);
   const baseline = useRef(null);
   const identity = getSharedReadContext().identity;
@@ -40,6 +41,7 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     if (!projectId || !versionId) return Promise.resolve(false);
     confirmedRevisionRef.current = null;
     skippedQuestionIdsRef.current = [];
+    deferredIdsRef.current = [];
     setError(null);
     setDraftRows(null);
     baseline.current = null;
@@ -67,11 +69,13 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
         if (restore) setDraftRows(draft.rows);
         discoveredRef.current = true;
         sharedContextRef.current = data.shared_context === true;
+        deferredIdsRef.current = Array.isArray(data.deferred_question_ids) ? data.deferred_question_ids : [];
         setQuestions(data.questions || []);
         setSavedItems(data.saved_items || []);
         setProjectContext(restore ? draft.note || '' : (typeof data.project_context === 'string' ? data.project_context : ''));
-        if (!(data.questions || []).length && !(data.saved_items || []).length) {
-          // With no questions there is no user input and no mutation to verify.
+        if (!(data.questions || []).length) {
+          // No meaningful unanswered question: report creation proceeds without a dialogue.
+          // There is no user input and no mutation to verify.
           const revision = data.context_revision || await saveAndVerifyDesignContext({ base44, projectId, versionId, shared: sharedContextRef.current });
           if (!resolverRef.current) return;
           confirmedRevisionRef.current = revision;
@@ -101,14 +105,18 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     setError(null);
     const pending = pendingRef.current;
     rememberDraft(rows, projectContextText);
-    const skippedIds = (rows || []).filter(row => row.status === 'skipped' || row.status === 'unanswered').map(row => row.question_id).filter(Boolean);
+    const skippedIds = [...(rows || []).filter(row => row.status === 'skipped' || row.status === 'unanswered').map(row => row.question_id).filter(Boolean),
+      ...deferredIdsRef.current];
+    // Clearing notes that were saved earlier is a change that must be written and verified.
+    const asNote = value => (typeof value === 'string' && value.trim()) || null;
+    const clearsSavedNote = asNote(projectContextText) === null && asNote(baseline.current?.project_context) !== null;
     const items = (rows || []).filter(row => row.status === 'answered' || row.status === 'no_reason')
       .map(row => ({ question_id: row.question_id, question: row.question, area: row.area,
         status: row.status, answer: row.status === 'answered' ? (row.answer || '').trim() : null,
         decision_fingerprint: row.decision_fingerprint }));
     try {
       const revision = await saveAndVerifyDesignContext({
-        base44, projectId, versionId, items, projectContext: projectContextText,
+        base44, projectId, versionId, items, projectContext: projectContextText, forceSave: clearsSavedNote,
         shared: sharedContextRef.current, editingControl: getEditingControlState(),
         expectedRevision: baseline.current?.context_revision, designRevision: baseline.current?.design_revision,
         current: () => pendingRef.current === pending && getSharedReadContext().identity === identity,
@@ -133,6 +141,23 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
     }
   }, [projectId, versionId, projectContext, identity]);
 
+  // Skip continues report creation without writing anything: no answer is recorded and no
+  // saved answer or note is touched. The current saved revision is what generation verifies.
+  const skip = useCallback(async () => {
+    if (savingRef.current || !resolverRef.current) return;
+    if (!discoveredRef.current) { void discoverRef.current?.(); return; }
+    const pending = pendingRef.current;
+    const skippedIds = [...questions.map(q => q.question_id).filter(Boolean), ...deferredIdsRef.current];
+    const revision = baseline.current?.context_revision
+      || await saveAndVerifyDesignContext({ base44, projectId, versionId, shared: sharedContextRef.current });
+    if (pendingRef.current !== pending) return;
+    confirmedRevisionRef.current = revision;
+    skippedQuestionIdsRef.current = skippedIds;
+    clearDraft();
+    setStatus('idle');
+    finish({ contextRevision: revision, skippedQuestionIds: skippedIds });
+  }, [projectId, versionId, questions, identity]);
+
   const cancel = useCallback(() => {
     if (savingRef.current) return;
     setStatus('idle');
@@ -148,14 +173,14 @@ export function useDesignContextReview({ projectId = null, versionId = null } = 
   const dialogPropsRef = useRef(null);
   dialogPropsRef.current = {
     open: status !== 'idle', isDiscovering: status === 'discovering', isSaving: status === 'saving',
-    questions, savedItems, draftRows, projectContext, error, onProceed: proceed, onCancel: cancel,
+    questions, savedItems, draftRows, projectContext, error, onProceed: proceed, onSkip: skip, onCancel: cancel,
   };
   const Dialog = React.useMemo(() => function DesignContextDialogBound() {
     return React.createElement(DesignContextDialog, dialogPropsRef.current);
   }, []);
   const getSkippedQuestionIds = useCallback(() => [...skippedQuestionIdsRef.current], []);
   const getConfirmedRevision = useCallback(() => confirmedRevisionRef.current, []);
-  return { review, proceed, cancel, Dialog, error, getSkippedQuestionIds, getConfirmedRevision,
+  return { review, proceed, skip, cancel, Dialog, error, getSkippedQuestionIds, getConfirmedRevision,
     isReviewing: status !== 'idle' };
 }
 export default useDesignContextReview;
