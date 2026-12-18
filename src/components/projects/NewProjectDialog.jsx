@@ -5,6 +5,15 @@ import ProjectBriefSection from '@/components/projects/create/ProjectBriefSectio
 import { useBriefPreparation } from '@/components/projects/create/useBriefPreparation';
 import { markManual, missingDimensions } from '@/components/projects/create/briefPreparationMerge';
 import {
+  recoveryStorageKey,
+  readRecovery,
+  clearRecovery,
+  completeCorrespondence,
+  attemptRecovery,
+} from '@/components/projects/create/correspondenceRecovery';
+import OriginalCorrespondence from '@/components/projects/OriginalCorrespondence';
+import SavedInstallerComments from '@/components/projects/SavedInstallerComments';
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -101,6 +110,8 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   useEffect(()=>{
     setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");
     setDimSources({});setDimEvidence({});
+    // An answer still on its way from ADI belongs to the session that asked for it.
+    preparation.cancel();
   },[open,editProject?.id]);
   const { user } = useAuth();
   const { activeStatuses } = useProjectStatuses();
@@ -123,6 +134,13 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   const accountId = user?.access_context?.account?.id || user?.account_id;
   const operationKey = user?.id && accountId ? `soundproof.pendingCreate.${user.id}.${accountId}` : null;
   const navigate = useNavigate();
+  // BRIEF-02A. A created project whose original correspondence is not yet confirmed
+  // as stored. The submitted text is held here and in session storage until the
+  // outcome is known; recovery only ever completes the existing project.
+  const recoveryKey = recoveryStorageKey(user?.id, accountId);
+  const recoveryRecord = useRef(null);
+  const [recovering, setRecovering] = useState(false);
+  const invokeBrief = async (payload) => (await base44.functions.invoke('manageClientBrief', payload)).data;
 
   const briefCheck = useMemo(() => {
     try { return { clean: approvedSummary(briefSummary), problem: "" }; }
@@ -173,7 +191,10 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
       const lastUnit = getLastUsedMeasurementUnit();
       setUnit(lastUnit);
       setOriginalUnit(lastUnit);
-      if (open && !isAdmin && operationKey) {
+      const outstanding = open ? readRecovery(sessionStorage, recoveryKey) : null;
+      recoveryRecord.current = outstanding;
+      if (outstanding) setCreateStatus('CORRESPONDENCE_UNSAVED');
+      else if (open && !isAdmin && operationKey) {
         try {
           const pending = readPendingCreation(operationKey);
           if (pending) setCreateStatus('RECOVER');
@@ -182,7 +203,34 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
       setFormData(EMPTY_FORM);
       setOriginalFormData(EMPTY_FORM);
     }
-  }, [editProject, open, operationKey, isAdmin]);
+  }, [editProject, open, operationKey, isAdmin, recoveryKey]);
+
+  const finishCreation = () => {
+    recoveryRecord.current = null;
+    setFormData(EMPTY_FORM);
+    setCreateStatus(null);
+    onOpenChange(false);
+  };
+
+  // Maps a recovery outcome onto the dialog. SAVED completes the normal creation
+  // experience; anything else leaves one clear, recoverable message.
+  const applyRecoveryOutcome = (outcome) => {
+    if (outcome.record) recoveryRecord.current = outcome.record;
+    if (outcome.status === 'SAVED' || outcome.status === 'NONE') finishCreation();
+    else setCreateStatus(outcome.status === 'MISMATCH' ? 'CORRESPONDENCE_MISMATCH' : 'CORRESPONDENCE_UNSAVED');
+  };
+
+  const retryCorrespondence = async () => {
+    const record = recoveryRecord.current || readRecovery(sessionStorage, recoveryKey);
+    if (!record || recovering) return;
+    setRecovering(true);
+    setCreateStatus('CORRESPONDENCE_SAVING');
+    try {
+      applyRecoveryOutcome(await attemptRecovery({ record, storage: sessionStorage, key: recoveryKey, invoke: invokeBrief }));
+    } finally {
+      setRecovering(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
@@ -268,12 +316,23 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
           const res = await base44.functions.invoke('createProfessionalProject', payload);
           const result = res.data;
           if (result.status === 'SUCCESS' && result.project?.id) {
-            if (!isAdmin) sessionStorage.removeItem(operationKey);
             rememberMeasurementUnitForNewProjects(unit);
-            setFormData(EMPTY_FORM);
-            setCreateStatus(null);
+            // The project and its credit are settled: tell the list now, whatever the
+            // outcome of the correspondence below.
             onProjectCreated && onProjectCreated(result.project);
-            onOpenChange(false);
+            // Confirms the SUBMITTED correspondence is stored (recording what is needed to
+            // finish it first), and completes it through the existing project if not.
+            const outcome = await completeCorrespondence({
+              onRecovering: () => setCreateStatus('CORRESPONDENCE_SAVING'),
+              result,
+              submitted: payload.original_correspondence,
+              requestId: payload.request_id || null,
+              storage: sessionStorage,
+              key: recoveryKey,
+              invoke: invokeBrief,
+            });
+            if (!isAdmin) sessionStorage.removeItem(operationKey);
+            applyRecoveryOutcome(outcome);
           } else {
             if (!isAdmin && result.status === 'OUT_OF_CAPACITY') sessionStorage.removeItem(operationKey);
             setCreateStatus(result.status === 'OUT_OF_CAPACITY' || isAdmin ? result.status || 'CREATION_FAILED' : 'RECOVER');
@@ -326,6 +385,8 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               navigate('/PurchaseProjects');
             }}
             onRetry={createStatus === 'RECOVER' ? () => handleSubmit() : () => setCreateStatus(null)}
+            onRetryCorrespondence={retryCorrespondence}
+            correspondenceText={recoveryRecord.current?.text || ''}
             onClose={() => {
               setCreateStatus(null);
               onOpenChange(false);
@@ -367,12 +428,16 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
           </div>
 
           {isEditMode ? (
-            <details className="border-y border-[#deddd6] py-3">
-              <summary className="cursor-pointer text-[#213428] font-medium">Client Brief · optional</summary>
-              <div className="mt-4">
-                <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id} onDirty={setBriefDirty}/>
-              </div>
-            </details>
+            <>
+              <details className="border-y border-[#deddd6] py-3">
+                <summary className="cursor-pointer text-[#213428] font-medium">Client Brief · optional</summary>
+                <div className="mt-4">
+                  <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id} onDirty={setBriefDirty}/>
+                </div>
+              </details>
+              <SavedInstallerComments projectId={editProject?.id} versionId={editProject?.active_version_id} />
+              <OriginalCorrespondence projectId={editProject?.id} versionId={editProject?.active_version_id} />
+            </>
           ) : (
             <>
               <ProjectBriefSection

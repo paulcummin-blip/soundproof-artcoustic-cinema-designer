@@ -3,7 +3,7 @@ import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
 import {resolveDocumentAccess} from '../../shared/controlledDocumentWrite.js';
 import {approvedSummary, currentBrief, makeBrief, writeFilter} from '../../shared/clientBrief.js';
 import {prepareCorrespondenceForAi, preparationRequest, interpretPreparation} from '../../shared/projectBriefPreparation.js';
-import {CORRESPONDENCE_LIMIT, INSTALLER_COMMENTS_LIMIT, ensureInitialCorrespondence, readCorrespondence} from '../../shared/projectCorrespondence.js';
+import {CORRESPONDENCE_LIMIT, INSTALLER_COMMENTS_LIMIT, storeCorrespondenceResponse, readCorrespondence} from '../../shared/projectCorrespondence.js';
 
 const fail=(status,code)=>Response.json({code},{status});
 const ACTIONS=['read','save','read_correspondence','save_correspondence','save_installer_comments'];
@@ -56,10 +56,11 @@ export default async function(req) {
       // initial record that is already stored is kept, so a retry never writes a second copy.
       if(typeof body.text!=='string'||body.text.length>CORRESPONDENCE_LIMIT) return fail(400,'INVALID');
       if(viaShared) await resolveDocumentAccess(api,user,{...body,version_id:versionId},true);
-      const result=await ensureInitialCorrespondence(api.asServiceRole.entities.ProjectCorrespondence,{
+      // The answer carries the fingerprint of what is stored, so the browser can confirm
+      // the record is the text it submitted. A different existing record is refused (409).
+      const result=await storeCorrespondenceResponse(api.asServiceRole.entities.ProjectCorrespondence,{
         projectId:id,accountId:project.account_id,text:body.text,createdByName:project.created_by_name||user.full_name||null});
-      if(!result.saved) return fail(503,'BRIEF_UNAVAILABLE');
-      return Response.json({saved:true});
+      return Response.json(result.body,{status:result.http});
     }
     if(body.action==='save_installer_comments'){
       const text=typeof body.installer_comments==='string'?body.installer_comments.trim():null;

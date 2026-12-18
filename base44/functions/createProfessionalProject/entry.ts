@@ -2,7 +2,7 @@ import { makeBrief } from '../../shared/clientBrief.js';
 import {
   CORRESPONDENCE_LIMIT,
   INSTALLER_COMMENTS_LIMIT,
-  ensureInitialCorrespondence,
+  attachCorrespondenceOutcome,
   normaliseCorrespondence,
 } from '../../shared/projectCorrespondence.js';
 import { isRsCommercialProjectBlocked, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
@@ -251,20 +251,11 @@ export default async function(req) {
     // record without creating a second project or charging a second credit. A failure
     // here never undoes the project: the response says the correspondence is still
     // to be stored and the dealer's retry completes it.
-    const withCorrespondence = async (payload, fallbackAccountId) => {
-      if (!correspondenceText || !payload?.project?.id) return payload;
-      try {
-        const stored = await ensureInitialCorrespondence(base44.asServiceRole.entities.ProjectCorrespondence, {
-          projectId: payload.project.id,
-          accountId: payload.project.account_id || fallbackAccountId,
-          text: correspondenceText,
-          createdByName: creatorName,
-        });
-        return { ...payload, correspondence_saved: stored.saved === true };
-      } catch {
-        return { ...payload, correspondence_saved: false };
-      }
-    };
+    const withCorrespondence = (payload, fallbackAccountId) => attachCorrespondenceOutcome(
+      base44.asServiceRole.entities.ProjectCorrespondence,
+      payload,
+      { text: correspondenceText, fallbackAccountId, createdByName: creatorName },
+    );
 
     // ── 3a. Admin bypass: unrestricted internal/support use ──
     if (isAdmin) {

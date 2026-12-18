@@ -15,6 +15,8 @@
  * Pure: no React, no SDK. Callers pass the entity handle.
  */
 
+import { correspondenceFingerprint } from './correspondenceFingerprint.js';
+
 /** Longest correspondence a project retains, in characters. */
 export const CORRESPONDENCE_LIMIT = 60000;
 /** Longest Installer's Comments text, in characters. */
@@ -31,10 +33,14 @@ export function normaliseCorrespondence(value) {
 
 /**
  * Store the project's initial correspondence once. Safe to call again for the
- * same project: an existing initial record is kept, so a replayed or retried
- * creation never writes a second copy.
+ * same project: an existing initial record holding THE SAME text is kept, so a
+ * replayed or retried creation never writes a second copy.
  *
- * @returns {Promise<{saved: boolean, created?: boolean, id?: string, reason?: string}>}
+ * An existing initial record holding DIFFERENT text is never treated as proof that
+ * this submission was saved: the call reports `MISMATCH` and writes nothing.
+ *
+ * @returns {Promise<{saved: boolean, created?: boolean, id?: string, fingerprint?: string,
+ *   character_count?: number, reason?: string}>}
  */
 export async function ensureInitialCorrespondence(entity, { projectId, accountId, text, createdByName = null } = {}) {
   const clean = normaliseCorrespondence(text);
@@ -42,22 +48,73 @@ export async function ensureInitialCorrespondence(entity, { projectId, accountId
   if (clean.length > CORRESPONDENCE_LIMIT) return { saved: false, reason: 'LENGTH' };
   if (!projectId || !accountId) return { saved: false, reason: 'SCOPE' };
 
-  const existing = rowsOf(await entity.filter({
-    project_id: projectId,
-    account_id: accountId,
-    kind: CORRESPONDENCE_KIND.INITIAL,
-  }, { limit: 1 }));
-  if (existing[0]) return { saved: true, created: false, id: existing[0].id };
+  const fingerprint = correspondenceFingerprint(clean);
+  const scope = { project_id: projectId, account_id: accountId, kind: CORRESPONDENCE_KIND.INITIAL };
+  const verdict = (row, created) => (normaliseCorrespondence(row.text) === clean
+    ? { saved: true, created, id: row.id, fingerprint, character_count: clean.length }
+    : { saved: false, reason: 'MISMATCH' });
+
+  const existing = rowsOf(await entity.filter(scope, { limit: 1 }));
+  if (existing[0]) return verdict(existing[0], false);
 
   const record = await entity.create({
-    project_id: projectId,
-    account_id: accountId,
-    kind: CORRESPONDENCE_KIND.INITIAL,
+    ...scope,
     text: clean,
     character_count: clean.length,
     created_by_name: createdByName,
   });
-  return record?.id ? { saved: true, created: true, id: record.id } : { saved: false, reason: 'WRITE' };
+  if (!record?.id) return { saved: false, reason: 'WRITE' };
+
+  // Two overlapping requests can both pass the check above. The earliest record is the
+  // project's one initial record; a later duplicate is removed and the earliest judged.
+  const all = rowsOf(await entity.filter(scope, { limit: 10 }));
+  if (all.length > 1) {
+    const ordered = [...all].sort((x, y) => String(x.created_date || '').localeCompare(String(y.created_date || ''))
+      || String(x.id).localeCompare(String(y.id)));
+    if (ordered[0].id !== record.id) {
+      if (typeof entity.delete === 'function') await entity.delete(record.id);
+      return verdict(ordered[0], false);
+    }
+  }
+  return verdict(record, true);
+}
+
+/**
+ * The answer to "complete this project's original correspondence". `http` and `body`
+ * are what the backend returns; the browser accepts `saved` only when the returned
+ * fingerprint matches the text it submitted.
+ */
+export async function storeCorrespondenceResponse(entity, args) {
+  const result = await ensureInitialCorrespondence(entity, args);
+  if (result.saved) {
+    return { http: 200, body: { saved: true, character_count: result.character_count ?? 0, fingerprint: result.fingerprint ?? null } };
+  }
+  if (result.reason === 'MISMATCH') return { http: 409, body: { code: 'CORRESPONDENCE_MISMATCH' } };
+  if (result.reason === 'LENGTH' || result.reason === 'SCOPE') return { http: 400, body: { code: 'INVALID' } };
+  return { http: 503, body: { code: 'BRIEF_UNAVAILABLE' } };
+}
+
+/**
+ * Adds the correspondence outcome to a successful project-creation response.
+ * A failure here never undoes the project: the response says the correspondence is
+ * still to be stored (`correspondence_saved: false`) and carries no fingerprint.
+ */
+export async function attachCorrespondenceOutcome(entity, payload, { text, fallbackAccountId = null, createdByName = null } = {}) {
+  const clean = normaliseCorrespondence(text);
+  if (!clean || !payload?.project?.id) return payload;
+  try {
+    const stored = await ensureInitialCorrespondence(entity, {
+      projectId: payload.project.id,
+      accountId: payload.project.account_id || fallbackAccountId,
+      text: clean,
+      createdByName,
+    });
+    return stored.saved === true
+      ? { ...payload, correspondence_saved: true, correspondence_fingerprint: stored.fingerprint }
+      : { ...payload, correspondence_saved: false };
+  } catch {
+    return { ...payload, correspondence_saved: false };
+  }
 }
 
 /** The retained correspondence of one project, oldest first, as the project team reads it. */
