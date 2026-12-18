@@ -261,7 +261,15 @@ export const WRITER_CONTRACT_VERSION = 2;
 // applies to the Client Proposal and to the Technical Report's written intent
 // alike. Section identities, word limits, claim grounding and every engineering
 // safeguard are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-42';
+// Bumped to 43 for PROPOSAL-05E.1B: the seating story is scoped as an RP22 seat
+// ranking (never an RP23 viewing assessment), ordinary shared use of both rows is
+// distinguished from an explicit request for row results, recorded Design Notes and
+// confirmed designer reasoning share one editorial authority, the Client Brief sets
+// narrative priority while verified engineering governs performance claims, and the
+// Natural Writing Standard (version 10) gains engineering confidence, complete
+// thoughts and commercial judgement. Section identities, word limits, claim
+// grounding, validation rules and every engineering safeguard are unchanged.
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-43';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;

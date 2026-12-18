@@ -103,7 +103,7 @@ test('the Client Proposal prompt and the Technical Report intent prompt each car
   const proposalPrompt = buildWriterPrompt({ input: buildWriterInput({ pack }) });
   assert.equal(proposalPrompt.split(NO_AI_COMMENTARY_RULE).length - 1, 1);
   assert.doesNotMatch(proposalPrompt, /Never include commentary about the source of the writing/);
-  assert.match(WRITER_PROMPT_VERSION, /^proposal-writer-prompt-42$/);
+  assert.match(WRITER_PROMPT_VERSION, /^proposal-writer-prompt-43$/);
 });
 
 test('each kind of commentary is recognised, whatever its wording', () => {

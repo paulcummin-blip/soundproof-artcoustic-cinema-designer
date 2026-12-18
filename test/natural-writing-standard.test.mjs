@@ -96,7 +96,7 @@ describe('A. The standard the proposal is written to', () => {
     expect(STANDARD_TEXT).toMatch(/natural, confident, professional British English/);
     expect(STANDARD_TEXT).toMatch(/never as an engineering report, a marketing brochure, a software generated assessment, a technical validator or an assistant/);
     expect(STANDARD_TEXT).toMatch(/never forcing a contraction into a formal passage/);
-    expect(NATURAL_WRITING_STANDARD_VERSION).toBe(9);
+    expect(NATURAL_WRITING_STANDARD_VERSION).toBe(10);
   });
 
   it('states the sentence craft and the connectives it refuses', () => {
@@ -218,7 +218,7 @@ describe('B. It reaches the prompt the writer is really called with', () => {
   });
 
   it('is the natural-writing generation, with the contract unchanged', () => {
-    expect(WRITER_PROMPT_VERSION).toBe('proposal-writer-prompt-42');
+    expect(WRITER_PROMPT_VERSION).toBe('proposal-writer-prompt-43');
     expect(WRITER_CONTRACT_VERSION).toBe(2);
     // The natural language refinement reaches the prompt the writer is really
     // called with, so the refinement is not merely documented.

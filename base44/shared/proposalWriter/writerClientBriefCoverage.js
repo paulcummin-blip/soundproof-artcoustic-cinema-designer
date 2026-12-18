@@ -263,6 +263,8 @@ const RESULT_FIGURE_RULES = Object.freeze([
 const SCREEN_STAGE = /\b(?:screen(?:\s+(?:channel|channels|stage|speakers?))?|lcr|front\s+stage)\b/i;
 const FRONT_ROW = /\bfront[- ]row\b/i;
 const REAR_ROW = /\brear[- ]row\b|\bback[- ]row\b/i;
+/** An explicit request for row results or a comparison, never ordinary shared use. */
+const ROW_RESULT_REQUEST = /\bcompar\w*|\bdiffer\w*|\bversus\b|\bvs\.?\b|\bresults?\b|\bperforman\w*|\bscores?\b|\blevels?\b|\bfigures?\b|\bassess\w*|\bmeasur\w*|\bhow (?:do|does|will|well)\b|\bwhich row\b/i;
 
 /** A parameter code an item names ("P18", "P12"). */
 function parameterCodes(text) {
@@ -306,8 +308,10 @@ function requirementsOf(item, subjects) {
     requires.push({ key: rule.key, figure: null, pattern: rule.figure, detail: rule.detail, screenScoped: rule.key === 'output_figure' && SCREEN_STAGE.test(text) });
   }
 
-  // Both rows named means both rows stated.
-  if (FRONT_ROW.test(text) && REAR_ROW.test(text)) {
+  // Both rows named AND results or a comparison requested means both rows stated.
+  // Both rows named only as where the cinema is used (shared use) asks for no
+  // row-by-row result, so nothing is required of the copy.
+  if (FRONT_ROW.test(text) && REAR_ROW.test(text) && ROW_RESULT_REQUEST.test(text)) {
     requires.push({ key: 'front_row_stated', pattern: FRONT_ROW, detail: 'the item asks about the front row and the copy does not mention it' });
     requires.push({ key: 'rear_row_stated', pattern: REAR_ROW, detail: 'the item asks about the rear row and the copy does not mention it' });
   }

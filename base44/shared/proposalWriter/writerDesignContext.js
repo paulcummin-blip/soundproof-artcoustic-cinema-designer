@@ -219,6 +219,9 @@ export function interpretationView(interpretation, { pack = null } = {}) {
     intended_use: asText(interpretation?.primary_design_intent),
     defining_feature: asText(interpretation?.defining_feature),
     seating_story: asText(interpretation?.primary_seating_story),
+    // What the seating story is: an RP22 Primary-versus-Secondary seat ranking of the
+    // engineering results. Never an RP23 viewing assessment, never a client comparison.
+    seating_story_scope: asText(interpretation?.primary_seating_story_scope),
     // WHERE THE SEATING SITS, AND WHY (RP22 Parameter 1). The clearance the saved
     // design actually records, the principle behind it, the trade the seating
     // makes, and whether it is a live consideration for THIS design at all. It is
@@ -249,6 +252,7 @@ export function interpretationView(interpretation, { pack = null } = {}) {
         summary: asText(viewing.summary),
         primary_level: asText(viewing.primary_floor),
         secondary_level: asText(viewing.secondary_level ?? viewing.secondary_floor),
+        scope: asText(viewing.scope),
       } : null,
       display: screen ? {
         size_inches: numberOrNull(screen.size_inches),

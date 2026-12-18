@@ -177,6 +177,12 @@ function deriveDefiningFeature({ strongest, screenWidthM, totalSeats, volumeM3, 
   return null;
 }
 
+/** What the seating story is, and is not. */
+export const SEATING_STORY_SCOPE = 'RP22 seat-scope engineering ranking (Primary seats against Secondary seats). Not an assessment of RP23 viewing performance, and not a reason to compare rows for the client.';
+
+/** What the viewing evidence is: RP23 screen-and-seating geometry, stated per row. */
+export const VIEWING_EVIDENCE_SCOPE = 'RP23 viewing geometry (screen scale against each seating row). Separate from the RP22 seat ranking.';
+
 function deriveSeatingStory({ rowCount, totalSeats, primaryRank, secondaryRank, mlpBasis }) {
   if (rowCount <= 1 && totalSeats > 0 && totalSeats <= 3) return 'Single row, all seats similar';
   if (primaryRank != null && secondaryRank != null && primaryRank > secondaryRank) {
@@ -560,6 +566,10 @@ export function buildProjectInterpretation(params = {}) {
 
     // 4. Primary seating story
     primary_seating_story: seatingStory,
+    // The scope of that story, so it is never read as more than it is: an RP22
+    // Primary-versus-Secondary seat ranking of the engineering results. It is not
+    // an assessment of RP23 viewing performance and not a reason to compare rows.
+    primary_seating_story_scope: SEATING_STORY_SCOPE,
 
     // 5. Strongest design areas
     strongest_areas: strongestAreas,
@@ -613,6 +623,7 @@ export function buildProjectInterpretation(params = {}) {
           summary: viewing.summary || null,
           primary_floor: viewing.primary_floor ?? null,
           secondary_floor: viewing.secondary_floor ?? null,
+          scope: VIEWING_EVIDENCE_SCOPE,
         }
         : null,
       screen: {
@@ -689,7 +700,7 @@ export function formatInterpretationForPrompt(interpretation) {
     '- Presentation: ' + (interpretation.presentation || 'Not determined'),
     '- Primary design intent: ' + (interpretation.primary_design_intent || 'Not determined'),
     '- Defining feature: ' + (interpretation.defining_feature || 'Not determined'),
-    '- Primary seating story: ' + (interpretation.primary_seating_story || 'Not determined'),
+    '- Primary seating story (' + SEATING_STORY_SCOPE + '): ' + (interpretation.primary_seating_story || 'Not determined'),
     '- Strongest design areas: ' + listOrNone((interpretation.strongest_areas || []).map((entry) => `${entry.area}${entry.evidence ? ` (${entry.evidence})` : ''}`)),
     '- Main constraints: ' + listOrNone(interpretation.main_constraints),
     '- What the design contains (facts, never a reason): ' + listOrNone(interpretation.design_contents),
@@ -702,7 +713,7 @@ export function formatInterpretationForPrompt(interpretation) {
     `  Timbre Matching: ${listOrNone((byStructure['Timbre Matching'] || []).map(evidenceLine))}`,
     `  Bass depth and response (use only where reliable): ${listOrNone((evidence.bass || []).filter((row) => row.parameter_id !== 20).map(evidenceLine))}`,
     `  Bass consistency across seats (use only where reliable, positive and useful): ${listOrNone((evidence.bass || []).filter((row) => row.parameter_id === 20).map(evidenceLine))}`,
-    `  Viewing: ${evidence.viewing?.summary ? `${evidence.viewing.summary} (Primary ${evidence.viewing.primary_floor || 'not assessed'}, Secondary ${evidence.viewing.secondary_floor || 'not assessed'})` : 'Not available'}`,
+    `  Viewing (${VIEWING_EVIDENCE_SCOPE}): ${evidence.viewing?.summary ? `${evidence.viewing.summary} (Primary ${evidence.viewing.primary_floor || 'not assessed'}, Secondary ${evidence.viewing.secondary_floor || 'not assessed'})` : 'Not available'}`,
     '',
     NOT_USED_HEADING + ':',
     // Plain language, no parameter codes: the writer is never handed a code it

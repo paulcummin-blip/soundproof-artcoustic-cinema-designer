@@ -160,7 +160,7 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // Generation 42 is the permanent No AI Commentary rule: one authority in the shared
 // writing authority, a wording-only validator rejection, and the same clean-up on
 // regeneration, the ADI rewrite, the preview and the PDF. Wording only.
-const CURRENT = 'proposal-writer-prompt-42';
+const CURRENT = 'proposal-writer-prompt-43';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

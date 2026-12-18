@@ -41,7 +41,7 @@ export function finalReading(input){
  const customer=input.editorial_brief?.client_brief||''
  const reason=input.clarification_answers?.design_rationale||''
  const focus=[]
- if(back&&/back row|rear row|both rows/i.test(customer+' '+reason))
+ if(back&&/back row|rear row/i.test(customer+' '+reason))
   focus.push("Only where the back row is a meaningful design consideration, anchor the opening in the people who use the room. State the actual share of seats in the back row in ordinary words. Back row seat count = "+back+". Total = "+seats.length+". Relate this to their stated use or the installer’s explanation. Never infer that a row is a priority group.")
  if(count&&rows.size===1&&Number.isFinite(f.room?.width_m)&&Number.isFinite(f.screen?.viewable_width_cm)&&f.screen.viewable_width_cm>0 && f.room.width_m*100>f.screen.viewable_width_cm)
   focus.push("Give the actual room width ("+f.room.width_m+" metres) and clear picture width ("+f.screen.viewable_width_cm+" cm) in the opening if admitted by the evidence. These are physical dimensions, not an angle or a diagonal. Explain what makes that picture possible and why it matters for the stated use.")

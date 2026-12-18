@@ -109,6 +109,17 @@ export function passedClarifications(records = []) {
 }
 
 /**
+ * One standing for every piece of recorded designer reasoning: the Optional Design
+ * Notes and the answered clarifications are the same kind of evidence. They outrank
+ * a rationale ADI inferred, and they never outrank the verified engineering.
+ */
+export const DESIGNER_REASONING_AUTHORITY =
+  ' Recorded designer reasoning (design_rationale and the answered clarifications) has one standing: it is the authority '
+  + 'for WHY a decision was made, so it outranks any rationale inferred from the evidence and is explained in the '
+  + 'installer\u2019s own voice wherever it bears on the section. It is reasoning and never a result: the verified '
+  + 'engineering alone decides what performance is claimed.';
+
+/**
  * The rule that governs how the writer may use an answer. Stated once, here, so the
  * generation path and the read-only preview give the writer the same instruction.
  */
@@ -134,7 +145,8 @@ export const CLARIFICATION_ANSWER_RULE =
   + 'in general terms. The constraint is the context for the decision, never a requirement: never state a furnishing, a '
   + 'joinery item, a bar or any other interior feature as something the design needs, specifies or depends on. '
   + 'Where the designer passed a question there is '
-  + 'no answer at all, and no reason may be invented for it.';
+  + 'no answer at all, and no reason may be invented for it.'
+  + DESIGNER_REASONING_AUTHORITY;
 
 /**
  * The answers as the WRITER is given them: the designer's own words, each tied to the
