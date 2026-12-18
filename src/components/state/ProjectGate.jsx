@@ -23,6 +23,7 @@ import {
   retryProjectHydration,
 } from "@/components/state/projectHydrationStore";
 import ProjectLoadingShell from "@/components/state/ProjectLoadingShell";
+import RoomDimensionsRequired from "@/components/state/RoomDimensionsRequired";
 import ProjectDesignHydrator from "@/components/state/ProjectDesignHydrator";
 import ProjectOpeningResolver from "@/components/state/ProjectOpeningResolver";
 import ProjectOpeningWarnings from "@/components/state/ProjectOpeningWarnings";
@@ -211,6 +212,12 @@ export default function ProjectGate({ children, requiresDesign = true }) {
         </div>
       </Shell>
     );
+  }
+
+  // BRIEF-02: a project created before its room was measured asks for the missing
+  // dimensions before any design page, calculation or placement can start.
+  if (requiresDesign && hydration.identity?.roomDimensionsPending === true) {
+    return <RoomDimensionsRequired projectId={hydration.projectId} projectName={hydration.identity?.name} />;
   }
 
   // Identity-only surfaces: render once the project record is known.

@@ -5,7 +5,7 @@ import {useAuth} from '@/lib/AuthContext';
 import {isStrictMasterAdmin} from '@/lib/accountAccess';
 import {asBrief, approvedSummary, headings, extractInput, describeRejection} from '../../../shared/clientBrief.js';
 
-const choices=[
+export const choices=[
   ['project','Who will use the cinema?',['Family','Couple','Film enthusiast','Friends and entertaining','Individual']],
   ['uses','What do they enjoy?',['Movies','Live music','Sport','Gaming','Television and streaming','Music']],
   ['priorities','What matters most?',['Immersive sound','Clear dialogue','Powerful bass','Picture quality','Discreet installation','Interior design','Ease of use','Exceptional performance','Value for money']],

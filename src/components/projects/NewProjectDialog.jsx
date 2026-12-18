@@ -1,5 +1,9 @@
 import { ProjectBrief } from '@/components/projects/ClientBrief';
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { approvedSummary, describeRejection } from '../../../shared/clientBrief.js';
+import ProjectBriefSection from '@/components/projects/create/ProjectBriefSection';
+import { useBriefPreparation } from '@/components/projects/create/useBriefPreparation';
+import { markManual, missingDimensions } from '@/components/projects/create/briefPreparationMerge';
 import {
   Dialog,
   DialogContent,
@@ -85,9 +89,19 @@ function readPendingCreation(key) {
 // editProject: if provided, modal is in edit mode
 export default function NewProjectDialog({ open, onOpenChange, onProjectCreated, editProject, onProjectUpdated, onMeasurementUnitChanged }) {
   const isEditMode = !!editProject;
-  const [initialBrief,stageBrief]=useState(null);
   const [briefDirty,setBriefDirty]=useState(false);
-  useEffect(()=>{stageBrief(null);setBriefDirty(false);},[open,editProject?.id]);
+  // New-project brief: original correspondence, the editable consolidated Client
+  // Brief and the installer's own comments. Held here until Create Project.
+  const [correspondence,setCorrespondence]=useState("");
+  const [briefSummary,setBriefSummary]=useState({});
+  const [installerComments,setInstallerComments]=useState("");
+  // Where each room dimension came from: 'adi' (extracted) or 'manual' (typed by the dealer).
+  const [dimSources,setDimSources]=useState({});
+  const [dimEvidence,setDimEvidence]=useState({});
+  useEffect(()=>{
+    setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");
+    setDimSources({});setDimEvidence({});
+  },[open,editProject?.id]);
   const { user } = useAuth();
   const { activeStatuses } = useProjectStatuses();
 
@@ -109,6 +123,27 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   const accountId = user?.access_context?.account?.id || user?.account_id;
   const operationKey = user?.id && accountId ? `soundproof.pendingCreate.${user.id}.${accountId}` : null;
   const navigate = useNavigate();
+
+  const briefCheck = useMemo(() => {
+    try { return { clean: approvedSummary(briefSummary), problem: "" }; }
+    catch (e) { return { clean: {}, problem: describeRejection(e?.field, e?.reason) || "Review the Client Brief wording." }; }
+  }, [briefSummary]);
+  const preparation = useBriefPreparation({
+    correspondence,
+    summary: briefSummary,
+    form: formData,
+    sources: dimSources,
+    onSummary: setBriefSummary,
+    onFormPatch: (patch) => setFormData((f) => ({ ...f, ...patch })),
+    onSources: setDimSources,
+    onEvidence: setDimEvidence,
+  });
+  const addSuggestion = (text) => setInstallerComments((c) => (c.trim() ? `${c.trim()}\n${text}` : text));
+  const commitDimension = (field, key) => (m) => {
+    setFormData((f) => ({ ...f, [key]: m == null ? "" : String(m) }));
+    setDimSources((s) => markManual(s, field));
+  };
+  const missing = isEditMode ? [] : missingDimensions(formData);
 
   // When editProject changes (or dialog opens), populate form
   useEffect(() => {
@@ -152,6 +187,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   const handleSubmit = async (e) => {
     e?.preventDefault();
     if(briefDirty)return;
+    if(!isEditMode && briefCheck.problem)return;
     if (creating.current) return;
     setEditError(null);
     try {
@@ -212,7 +248,9 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             target_spl: formData.target_spl,
             amplifier_power: formData.amplifier_power ? parseInt(formData.amplifier_power) : null,
             notes: formData.notes,
-            ...(initialBrief ? {approved_summary:initialBrief} : {}),
+            ...(Object.keys(briefCheck.clean).length ? {approved_summary:briefCheck.clean} : {}),
+            ...(correspondence.trim() ? {original_correspondence:correspondence.trim()} : {}),
+            ...(installerComments.trim() ? {installer_comments:installerComments.trim()} : {}),
             acoustic_treatment_enabled: false,
             measurement_unit: unit,
           };
@@ -274,7 +312,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-white border-[#DCDBD6] text-[#1B1A1A] max-w-2xl overflow-y-auto max-h-[90vh]">
+      <DialogContent className="bg-white border-[#DCDBD6] text-[#1B1A1A] max-w-3xl overflow-y-auto max-h-[90vh]">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold font-header">{isEditMode ? "Edit Cinema Project" : "Create New Cinema Project"}</DialogTitle>
         </DialogHeader>
@@ -306,7 +344,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
                 required
               />
             </div>
-            
+
             <div>
               <Label className="text-[#3E4349]">Client Name</Label>
               <Input
@@ -326,7 +364,69 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
                 placeholder="e.g. AC-2026-014"
               />
             </div>
+          </div>
 
+          {isEditMode ? (
+            <details className="border-y border-[#deddd6] py-3">
+              <summary className="cursor-pointer text-[#213428] font-medium">Client Brief · optional</summary>
+              <div className="mt-4">
+                <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id} onDirty={setBriefDirty}/>
+              </div>
+            </details>
+          ) : (
+            <>
+              <ProjectBriefSection
+                correspondence={correspondence}
+                onCorrespondence={setCorrespondence}
+                summary={briefSummary}
+                onSummary={setBriefSummary}
+                problem={briefCheck.problem}
+                preparation={preparation}
+                onAddSuggestion={addSuggestion}
+              />
+              <div>
+                <Label className="text-[#3E4349]">Installer's Comments · optional</Label>
+                <Textarea
+                  value={installerComments}
+                  maxLength={5000}
+                  onChange={(e) => setInstallerComments(e.target.value)}
+                  className="bg-white border-[#DCDBD6] text-[#1B1A1A] min-h-[5rem]"
+                  placeholder="Your professional recommendations, corrections and design direction, and your reasons where they differ from the original request."
+                />
+                <p className="mt-1 text-xs text-[#545953]">
+                  Takes precedence over the original request when the intended solution is decided. A recommendation here is not recorded as agreed by the client.
+                </p>
+              </div>
+            </>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-3 flex items-center justify-between">
+              <span className="text-sm font-semibold text-[#1B1A1A]">Room Dimensions</span>
+              <MeasurementUnitSelector value={unit} onChange={setUnit} />
+            </div>
+            {[["length", "room_length", "Length"], ["width", "room_width", "Width"], ["height", "room_height", "Height"]].map(([dim, key, label]) => (
+              <div key={dim}>
+                <Label className="text-[#3E4349]">Room {label} ({unit})</Label>
+                <LengthField
+                  valueM={toMetres(formData[key])}
+                  unit={unit}
+                  onCommitM={commitDimension(dim, key)}
+                  className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
+                />
+                {!isEditMode && dimSources[dim] === "adi" && dimEvidence[dim]?.quote && (
+                  <p className="mt-1 text-xs text-[#545953]">From the correspondence: “{dimEvidence[dim].quote}”</p>
+                )}
+              </div>
+            ))}
+            {missing.length > 0 && (
+              <p className="md:col-span-3 text-xs text-[#545953]">
+                Leave any measurement blank if it is not known yet. The project is created now and the design asks for the missing {missing.join(", ")} before any calculation starts. No sample room is substituted.
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label className="text-[#3E4349]">Project Status</Label>
               <Select
@@ -348,8 +448,8 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
 
             <div>
               <Label className="text-[#3E4349]">Dolby Configuration</Label>
-              <Select 
-                value={formData.dolby_config} 
+              <Select
+                value={formData.dolby_config}
                 onValueChange={(value) => setFormData({...formData, dolby_config: value})}
               >
                 <SelectTrigger className="bg-white border-[#DCDBD6] text-[#1B1A1A]">
@@ -365,45 +465,10 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               </Select>
             </div>
 
-            <div className="md:col-span-2 flex items-center justify-between pt-1">
-              <span className="text-sm font-semibold text-[#1B1A1A]">Room Dimensions</span>
-              <MeasurementUnitSelector value={unit} onChange={setUnit} />
-            </div>
-
-            <div>
-              <Label className="text-[#3E4349]">Room Length ({unit})</Label>
-              <LengthField
-                valueM={toMetres(formData.room_length)}
-                unit={unit}
-                onCommitM={(m) => setFormData((f) => ({ ...f, room_length: m == null ? "" : String(m) }))}
-                className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
-              />
-            </div>
-
-            <div>
-              <Label className="text-[#3E4349]">Room Width ({unit})</Label>
-              <LengthField
-                valueM={toMetres(formData.room_width)}
-                unit={unit}
-                onCommitM={(m) => setFormData((f) => ({ ...f, room_width: m == null ? "" : String(m) }))}
-                className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
-              />
-            </div>
-
-            <div>
-              <Label className="text-[#3E4349]">Room Height ({unit})</Label>
-              <LengthField
-                valueM={toMetres(formData.room_height)}
-                unit={unit}
-                onCommitM={(m) => setFormData((f) => ({ ...f, room_height: m == null ? "" : String(m) }))}
-                className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
-              />
-            </div>
-
             <div>
               <Label className="text-[#3E4349]">Target SPL (dB) LCR</Label>
-              <Select 
-                value={formData.target_spl.toString()} 
+              <Select
+                value={formData.target_spl.toString()}
                 onValueChange={(value) => setFormData({...formData, target_spl: parseInt(value)})}
               >
                 <SelectTrigger className="bg-white border-[#DCDBD6] text-[#1B1A1A]">
@@ -418,23 +483,15 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </div>
 
             <div className="md:col-span-2">
-              <Label className="text-[#3E4349]">Dealer notes · excluded from client writing</Label>
+              <Label className="text-[#3E4349]">Private Team Notes · never used by ADI or in client writing</Label>
               <Textarea
                 value={formData.notes}
                 onChange={(e) => setFormData({...formData, notes: e.target.value})}
                 className="bg-white border-[#DCDBD6] text-[#1B1A1A] h-24"
-                placeholder="For the project team only. Keep customer-facing priorities in the Client Brief."
+                placeholder="Internal information for the project team only."
               />
             </div>
           </div>
-
-          <details className="my-4 border-y border-[#deddd6] py-3">
-            <summary className="cursor-pointer text-[#213428] font-medium">Client Brief · optional</summary>
-            <div className="mt-4">
-              <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id}
-                initial={initialBrief} onStage={isEditMode?undefined:stageBrief} onDirty={setBriefDirty}/>
-            </div>
-          </details>
           {briefDirty&&<p className="text-sm">Save the brief or discard its changes to continue.</p>}
           {isEditMode && editError && (
             <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
@@ -452,7 +509,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </Button>
             <Button
               type="submit"
-              disabled={briefDirty || !formData.name || createStatus === 'SUBMITTING' || isSaving}
+              disabled={briefDirty || !formData.name || createStatus === 'SUBMITTING' || isSaving || (!isEditMode && (!!briefCheck.problem || preparation.busy))}
               className="hover:bg-[#3E4349]"
               style={{ backgroundColor: "#1B1A1A", color: "#FFFFFF" }}
             >
