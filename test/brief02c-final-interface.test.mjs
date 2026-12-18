@@ -160,8 +160,16 @@ test('G2. private notes remain outside ADI preparation, writing and installer co
   assert.doesNotMatch(read('src/components/projects/create/useBriefPreparation.js'), /form\.notes|\.notes\b/);
   assert.doesNotMatch(field + editComments, /\bnotes\b/);
   assert.match(notes, /Never used by ADI, proposals or client documents/);
-  // No new permission, consent or privacy screen was introduced.
-  assert.doesNotMatch(notes, /Dialog|confirm|consent|permission/i);
+  // No new permission, confirmation or consent interface was introduced. Judged on the
+  // component's executable code (comments removed), not its documentation: it may import
+  // only React, one icon and the plain Textarea, and opens nothing of its own.
+  const code = notes.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const imports = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]).sort();
+  assert.deepEqual(imports, ['@/components/ui/textarea', 'lucide-react', 'react']);
+  assert.doesNotMatch(code, /\bconfirm\s*\(|\balert\s*\(|\bprompt\s*\(|window\./);
+  assert.doesNotMatch(code, /<(Dialog|AlertDialog|Popover|Modal|Sheet|Drawer)\b/);
+  assert.doesNotMatch(code, /\bon(Submit|Click)=/, 'no confirm or accept control exists');
+  assert.doesNotMatch(code, /<(Button|input type="checkbox")/, 'no consent control exists');
 });
 
 test('I. smaller laptops and phones: the body scrolls within the viewport and the footer respects the safe area', () => {
@@ -190,12 +198,14 @@ test('K. creation, credit, duplicate-prevention and recovery safeguards are unch
 
 test('K2. editing Installer\'s Comments uses the existing access-checked action, before any other write, and fails closed', () => {
   assert.match(dialog, /action: 'save_installer_comments'/);
-  const submit = dialog.slice(dialog.indexOf('const commentsChanged'), dialog.indexOf('Project.update(editProject.id, payload)'));
-  assert.ok(submit.indexOf('save_installer_comments') > 0, 'saved before the project update');
-  assert.match(submit, /Nothing else was changed/);
-  assert.match(dialog, /commentsEdit\.loaded && commentsEdit\.draft\.trim\(\) !== commentsEdit\.saved\.trim\(\)/);
+  // BRIEF-02C.1: the same writes now run through one ordered sequence, comments first.
+  const sequence = read('src/components/projects/editSaveSequence.js');
+  assert.ok(sequence.indexOf('if (comments)') > 0 && sequence.indexOf('if (comments)') < sequence.indexOf('if (project)'));
+  assert.ok(sequence.indexOf('if (project)') < sequence.indexOf('if (unit)'));
+  assert.match(sequence, /Your other changes were not saved\./);
+  assert.match(dialog, /commentsEdit\.loaded && commentsEdit\.draft\.trim\(\) !== commentsBaseline\.trim\(\)/);
   // The field only appears once the saved text has loaded, so existing comments can never be replaced blind.
-  assert.match(editComments, /if \(!state\.loaded\) return null;/);
+  assert.match(editComments, /if \(state\.status !== 'loaded'\) \{/);
   assert.match(editComments, /action: 'read'/);
   const backend = read('base44/functions/manageClientBrief/entry.ts');
   assert.ok(backend.indexOf("body.action==='save_installer_comments'") > backend.indexOf('project.account_id!==account'));

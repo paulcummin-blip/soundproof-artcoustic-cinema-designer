@@ -21,7 +21,7 @@ import {
   interpretPreparation,
   dimensionToMetres,
 } from '../base44/shared/projectBriefPreparation.js';
-import { ensureInitialCorrespondence, readCorrespondence } from '../base44/shared/projectCorrespondence.js';
+import { ensureInitialCorrespondence, readCorrespondence, attachCorrespondenceOutcome } from '../base44/shared/projectCorrespondence.js';
 import {
   mergeBriefAdditions,
   applyExtractedDimensions,
@@ -132,12 +132,81 @@ test('I. alternative designs: Installer Comments are project-wide and the creati
 
 test('J. ordinary creation without ADI needs no correspondence, brief or AI', () => {
   const create = read('base44/functions/createProfessionalProject/entry.ts');
-  assert.match(create, /if \(!correspondenceText \|\| !payload\?\.project\?\.id\) return payload;/);
+  // The correspondence bypass now lives in attachCorrespondenceOutcome (shared); the creation
+  // function only hands it the text. Exercise the real function instead of its source location.
+  assert.match(create, /attachCorrespondenceOutcome\(\s*base44\.asServiceRole\.entities\.ProjectCorrespondence,\s*payload,\s*\{ text: correspondenceText/);
   assert.match(create, /if \(body\.approved_summary\)/);
   assert.ok(!/InvokeLLM|integrations\.Core/.test(create));
   const dialog = read('src/components/projects/NewProjectDialog.jsx');
   assert.match(dialog, /Object\.keys\(briefCheck\.clean\)\.length \? \{approved_summary/);
   assert.match(dialog, /correspondence\.trim\(\) \? \{original_correspondence/);
+});
+
+// An in-memory stand-in for the ProjectCorrespondence table that records every access.
+function correspondenceTable() {
+  const rows = [];
+  const calls = [];
+  return {
+    rows,
+    calls,
+    filter: async (q) => { calls.push('filter'); return rows.filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)); },
+    create: async (data) => { calls.push('create'); const row = { id: `c${rows.length + 1}`, created_date: '2026-12-18T10:00:00Z', ...data }; rows.push(row); return row; },
+    delete: async (id) => { calls.push('delete'); rows.splice(rows.findIndex((r) => r.id === id), 1); },
+  };
+}
+const created = () => ({ status: 'SUCCESS', project: { id: 'p-willowless', account_id: 'acct-1' } });
+
+test('J2. attachCorrespondenceOutcome: no correspondence or no project identity never touches storage', async () => {
+  for (const text of [undefined, null, '', '   \n\t  ', '\r\n']) {
+    const table = correspondenceTable();
+    const payload = created();
+    const out = await attachCorrespondenceOutcome(table, payload, { text, createdByName: 'A. Dealer' });
+    assert.equal(out, payload, `unchanged for ${JSON.stringify(text)}`);
+    assert.equal('correspondence_saved' in out, false);
+    assert.deepEqual(table.calls, [], 'no correspondence storage access');
+  }
+  for (const payload of [undefined, {}, { status: 'SUCCESS' }, { project: {} }, { project: { account_id: 'acct-1' } }]) {
+    const table = correspondenceTable();
+    const out = await attachCorrespondenceOutcome(table, payload, { text: 'Please design a family cinema.' });
+    assert.equal(out, payload);
+    assert.deepEqual(table.calls, []);
+  }
+});
+
+test('J3. attachCorrespondenceOutcome: a valid submission is stored once, verified, and a storage fault never undoes the project', async () => {
+  const table = correspondenceTable();
+  const out = await attachCorrespondenceOutcome(table, created(), { text: '  Dear Sam,\r\nWe would like a cinema.  ', createdByName: 'A. Dealer' });
+  assert.equal(out.correspondence_saved, true);
+  assert.equal(typeof out.correspondence_fingerprint, 'string');
+  assert.equal(out.status, 'SUCCESS');
+  assert.equal(table.rows.length, 1);
+  assert.equal(table.rows[0].text, 'Dear Sam,\nWe would like a cinema.');
+  assert.equal(table.rows[0].project_id, 'p-willowless');
+  assert.equal(table.rows[0].account_id, 'acct-1');
+  // A replay of the same creation does not write a second copy.
+  const again = await attachCorrespondenceOutcome(table, created(), { text: 'Dear Sam,\nWe would like a cinema.' });
+  assert.equal(again.correspondence_saved, true);
+  assert.equal(table.rows.length, 1);
+  // Account falls back to the caller's when the payload carries none.
+  const other = correspondenceTable();
+  const o = await attachCorrespondenceOutcome(other, { project: { id: 'p2' } }, { text: 'Hello', fallbackAccountId: 'acct-9' });
+  assert.equal(o.correspondence_saved, true);
+  assert.equal(other.rows[0].account_id, 'acct-9');
+  // A storage fault leaves the project result intact and says the correspondence is still to be stored.
+  const broken = { filter: async () => { throw new Error('storage down'); }, create: async () => { throw new Error('storage down'); } };
+  const failed = await attachCorrespondenceOutcome(broken, created(), { text: 'Hello' });
+  assert.equal(failed.correspondence_saved, false);
+  assert.equal(failed.status, 'SUCCESS');
+  assert.equal(failed.project.id, 'p-willowless');
+  assert.equal('correspondence_fingerprint' in failed, false);
+});
+
+test('J4. ordinary creation without ADI preparation stays available: no brief, correspondence or AI is required', () => {
+  const dialog = read('src/components/projects/NewProjectDialog.jsx');
+  assert.match(dialog, /correspondence\.trim\(\) \? \{original_correspondence/);
+  assert.match(dialog, /Object\.keys\(briefCheck\.clean\)\.length \? \{approved_summary/);
+  assert.match(dialog, /installerComments\.trim\(\) \? \{installer_comments/);
+  assert.match(dialog, /disabled=\{briefDirty \|\| !formData\.name \|\|/, 'only the name is required to create');
 });
 
 test('K. long chain: credentials removed, ordinary correspondence otherwise untouched, unsafe brief wording dropped', () => {
