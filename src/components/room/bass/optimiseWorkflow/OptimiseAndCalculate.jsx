@@ -1926,7 +1926,6 @@ export default function OptimiseAndCalculate({
           previousAssessment={previousResultOnly(retainedResult, isError, isTimedOut)}
           planView={planView}
           candidateNotApplied={workflowState.candidateNotApplied === true}
-          electronicReceipt={appState?.splConfig?.bassAdiReceipt}
           terminalChanges={verifiedElectronicChanges(savedJointPlan, appState?.splConfig?.bassAdiReceipt, {
             projectId, versionId, currentDesignFingerprint: shared?.cacheKey || null,
           })}
