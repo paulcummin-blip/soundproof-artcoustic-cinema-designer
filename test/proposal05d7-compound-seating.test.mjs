@@ -226,3 +226,163 @@ test('11. the same judgement holds in other layouts through the editing pathway'
     assert.equal(quantityFindings(judge(right).violations).length, 0, right);
   }
 });
+/* ── PROPOSAL-05D.7A — a subset never exceeds its whole; a distribution is judged in full ── */
+
+const IMPOSSIBLE = /describes more seats than are available/;
+const wrongAbout = (found) => (found || []).filter((entry) => /does not match the verified design|describes more seats than are available/.test(entry?.explanation || ''));
+
+test('12. D.7A: genuine subsets and correct distributions of the seven-seat design are permitted', () => {
+  accepted(SEVEN, [
+    'Four of the seven seats are in the back row.',
+    'With four of the seven seats in the back row.',
+    'Of the seven seats, four are in the back row.',
+    'Two of the four seats in the back row are occupied.',
+    'One of the three seats in the front row is occupied.',
+    'The seating is arranged across two rows.',
+    'Consistent sound from one seat to the next.',
+    'No seating quantities are given in this paragraph.',
+    // Digits and mixed written-number forms.
+    '4 of the 7 seats are in the back row.',
+    'With 4 of the seven seats in the back row.',
+    'With four of the 7 seats in the back row.',
+    'Of the 7 seats, four are in the back row.',
+    'Of the seven seats, 3 are in the front row.',
+    'Two of the 4 seats in the back row are occupied.',
+    '1 of the three seats in the front row is occupied.',
+  ]);
+});
+
+test('13. D.7A: an impossible subset or a wrong distribution of the seven-seat design is refused', () => {
+  refused(SEVEN, [
+    'Five of the four seats are in the back row.',
+    'Five of the four seats in the back row are occupied.',
+    'Of the four seats, two are in the back row.',
+    'Of the three seats, two are in the front row.',
+    'Of the seven seats, five are in the back row.',
+    'With four of the eight seats in the back row.',
+    'With five of the seven seats in the back row.',
+    'Eight of the seven seats are in the back row.',
+    // Digits and mixed written-number forms.
+    '5 of the 4 seats are in the back row.',
+    'Five of the 4 seats in the back row are occupied.',
+    'Of the 4 seats, two are in the back row.',
+    'Of the four seats, 2 are in the back row.',
+    'Of the 3 seats, 2 are in the front row.',
+    'Of the 7 seats, 5 are in the back row.',
+    'With 4 of the 8 seats in the back row.',
+    'With five of the 7 seats in the back row.',
+    '8 of the seven seats are in the back row.',
+    'Two of the four seats are in the back row.',
+  ]);
+});
+
+test('14. D.7A: an impossible subset has one plain explanation and no duplicate warning', () => {
+  for (const text of ['Five of the four seats are in the back row.', 'Five of the four seats in the back row are occupied.', 'Eight of the seven seats are in the back row.']) {
+    const found = check(SEVEN, text);
+    assert.equal(found.length, 1, text);
+    assert.match(found[0].explanation, IMPOSSIBLE);
+    assert.ok(!/quantity_not_stated|CHANGED_PARAMETER/i.test(found[0].explanation));
+  }
+  assert.equal(
+    check(SEVEN, 'Five of the four seats are in the back row.')[0].explanation,
+    '“Five of the four seats” describes more seats than are available. Correct the quantities or remove them.',
+  );
+  // A distribution that contradicts the design names each wrong fact once, against the verified design.
+  const distribution = check(SEVEN, 'Of the four seats, two are in the back row.');
+  assert.equal(distribution.length, 2);
+  assert.match(distribution[0].explanation, /does not match the verified design, which specifies seven seats, not four/);
+  assert.match(distribution[1].explanation, /does not match the verified design, which specifies four seats in the back row, not two/);
+  assert.notEqual(distribution[0].explanation, distribution[1].explanation);
+});
+
+test('15. D.7A: the correction is design-independent (three rows, and two equal rows)', () => {
+  accepted([2, 3, 4], [
+    'Two of the four seats in the back row are occupied.',
+    'One of the three seats in the middle row is occupied.',
+    'Of the nine seats, four are in the back row.',
+    'Of the 9 seats, three are in the second row.',
+    'Four of the nine seats are in the back row.',
+  ]);
+  refused([2, 3, 4], [
+    'Of the four seats, two are in the back row.',
+    'Of the three seats, two are in the second row.',
+    'Five of the four seats are in the back row.',
+    'Of the nine seats, five are in the back row.',
+    'Ten of the nine seats are in the back row.',
+    'With four of the eight seats in the back row.',
+  ]);
+  accepted([5, 5], [
+    'Two of the five seats in the front row are occupied.',
+    'Of the ten seats, five are in the back row.',
+    'Of the 10 seats, 5 are in the front row.',
+  ]);
+  refused([5, 5], [
+    'Of the five seats, two are in the front row.',
+    'Six of the five seats are in the back row.',
+    'Of the ten seats, six are in the back row.',
+    '6 of the 5 seats in the front row are occupied.',
+  ]);
+});
+
+test('16. D.7A: manual editing and ADI suggestions refuse the confirmed loophole statements', () => {
+  const w = world(SEVEN);
+  const base = sectionsOf(w.input);
+  for (const mode of [EDIT_VALIDATION_MODE.DEALER, EDIT_VALIDATION_MODE.FULL]) {
+    const judge = (sentence) => validateEditedCopy({
+      generation: w.generation, editedSections: withSentence(w, sentence), validation: { mode, baseSections: base },
+    });
+    for (const wrong of ['Of the four seats, two are in the back row.', 'Five of the four seats are in the back row.', 'Of the three seats, two are in the front row.', 'Eight of the seven seats are in the back row.']) {
+      const result = judge(wrong);
+      assert.equal(result.valid, false, `${mode}: ${wrong}`);
+      assert.ok(wrongAbout(result.violations).length >= 1, `${mode}: ${wrong}`);
+    }
+    for (const right of ['With four of the seven seats in the back row.', 'Of the seven seats, three are in the front row.']) {
+      const result = judge(right);
+      assert.equal(wrongAbout(result.violations).length, 0, `${mode}: ${right}`);
+      assert.equal(result.valid, true, `${mode}: ${right} ${JSON.stringify(result.violations)}`);
+    }
+  }
+});
+
+test('17. D.7A: the confirmed loophole statements never become a valid saved revision; correct edits do', () => {
+  const save = (build) => {
+    const w = world(SEVEN);
+    return w.edits.appendEdit({
+      generationId: w.generation.generation_id,
+      editedSections: build(w),
+      editedBy: EDIT_BY,
+      editedAt: EDIT_AT_FIRST,
+      judge: { mode: EDIT_VALIDATION_MODE.DEALER, baseSections: sectionsOf(w.input) },
+    });
+  };
+  for (const wrong of ['Of the four seats, two are in the back row.', 'Five of the four seats are in the back row.', 'Of the three seats, two are in the front row.']) {
+    assert.notEqual(save((w) => withSentence(w, wrong)).validation_status, EDIT_VALIDATION_STATUS.VALID, wrong);
+  }
+  for (const right of ['With four of the seven seats in the back row.', 'Of the seven seats, three are in the front row.']) {
+    const record = save((w) => withSentence(w, right));
+    assert.equal(record.validation_status, EDIT_VALIDATION_STATUS.VALID, `${right} ${JSON.stringify(record.validation_errors)}`);
+  }
+  // Omission stays permitted: an ordinary edit that drops a sentence is a valid revision.
+  const shortened = save((w) => sectionsOf(w.input).map((entry) => {
+    if (entry.section !== 'key_performance_highlights') return entry;
+    const sentences = entry.text.split(/(?<=\.)\s+/);
+    return { ...entry, text: sentences.length > 1 ? sentences.slice(0, -1).join(' ') : entry.text };
+  }));
+  assert.equal(shortened.validation_status, EDIT_VALIDATION_STATUS.VALID, JSON.stringify(shortened.validation_errors));
+});
+
+test('18. D.7A: the same refusals hold in other layouts through the editing pathway', () => {
+  for (const [rows, wrong, right] of [
+    [[2, 3, 4], 'Of the four seats, two are in the back row.', 'With four of the nine seats in the back row.'],
+    [[5, 5], 'Six of the five seats are in the back row.', 'Of the ten seats, five are in the back row.'],
+  ]) {
+    const w = world(rows);
+    const base = sectionsOf(w.input);
+    const judge = (sentence) => validateEditedCopy({
+      generation: w.generation, editedSections: withSentence(w, sentence),
+      validation: { mode: EDIT_VALIDATION_MODE.DEALER, baseSections: base },
+    });
+    assert.equal(judge(wrong).valid, false, wrong);
+    assert.equal(wrongAbout(judge(right).violations).length, 0, right);
+  }
+});

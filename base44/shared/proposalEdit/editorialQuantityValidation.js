@@ -223,7 +223,7 @@ const CLAIM_PATTERNS = Object.freeze({
 const ROW_WORD_NC = '(?:front|first|second|third|fourth|fifth|back|rear|last)';
 const ROW_NUMBER_NC = '(?:\\d{1,2}|one|two|three|four|five)';
 const SEAT_PHRASE = `(?:(?:${SEAT_ADJ}\\s+){0,2})${SEAT_NOUN}`;
-const BE = '(?:\\s+(?:are|is|sit|sits|being|located|situated|placed|positioned|found|can\\s+be\\s+found))?';
+const BE = '(?:\\s+(?<be>are|is|sit|sits|being|located|situated|placed|positioned|found|can\\s+be\\s+found))?';
 const ROW_TAIL = `(?:\\s*,?\\s*(?:in|on|across|within)\\s+(?:the\\s+)?(?:(?<rw>${ROW_WORD_NC})\\s+row|row\\s+(?<rn>${ROW_NUMBER_NC}))\\b)?`;
 const ROW_VERB = '(?:accommodates|has|holds|contains|seats|comprises|offers|features)';
 
@@ -348,6 +348,9 @@ function claimsIn(text) {
       const g = match.groups;
       take(match, {
         kind: 'compound',
+        pattern: name,
+        // "…seats are in the back row" makes the row a predicate: a distribution of the seats.
+        predicate: Boolean(g.be),
         m: quantityOf(g.m),
         n: quantityOf(g.n),
         mText: g.m.toLowerCase(),
@@ -468,10 +471,12 @@ function judgeSeating(spec, claim) {
 /**
  * A compound seating statement: the total (m) and the subset (n) are judged as two
  * independent facts. Where the wording names a row the report's seat list resolves,
- * a total equal to that row's own seats reads as a genuine subset of the row
- * ("two of the four seats in the back row"), and nothing is claimed about the row.
- * Otherwise the total is judged against the seats of the room and the subset
- * against the named row. A row the evidence cannot resolve is never judged.
+ * a total equal to that row's own seats reads as a genuine subset of the row only
+ * when the row is attached to the seats ("two of the four seats in the back row"),
+ * and nothing is claimed about the row. Any sentence that distributes the cinema's
+ * seats between rows judges the total against the seats of the room and the subset
+ * against the named row. A subset larger than its whole is always refused.
+ * A row the evidence cannot resolve is never judged.
  * Returns the facts that are wrong (empty when none is).
  */
 function judgeCompound(spec, claim) {
@@ -482,8 +487,23 @@ function judgeCompound(spec, claim) {
   const fails = [];
   const totalWrong = seat.total !== null && claim.m !== seat.total;
 
+  // A subset can never exceed the whole it is taken from, whatever the design says.
+  if (claim.n > claim.m) {
+    const phrase = `${claim.nText} of the ${claim.mText} seats`;
+    return [{
+      key: `subsetExceedsWhole:${claim.n}>${claim.m}`,
+      phrase,
+      explanation: `“${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}” describes more seats than are available. Correct the quantities or remove them.`,
+    }];
+  }
+
   if (actual !== undefined) {
-    if (claim.m === actual) return fails;
+    // Only "N of the M seats in the <row>" (the row attached to the seats, no verb between)
+    // describes a subset of that row. "Of the M seats, N are in the <row>", "M seats, N of
+    // which are in the <row>" and "N of the M seats are in the <row>" distribute the seats
+    // of the cinema, so M and N are both judged.
+    const subsetOfRow = claim.pattern === 'subsetOf' && !claim.predicate;
+    if (subsetOfRow && claim.m === actual) return fails;
     if (totalWrong) {
       fails.push({ key: `seats=${claim.m}`, phrase: `${claim.mText} seats`, expected: `specifies ${plural(seat.total, 'seat')}`, stated: say(claim.m) });
     }
@@ -584,7 +604,8 @@ export function editorialQuantityViolations({ pack = null, sections = [], only =
               claim_ids: [],
               sentence: span.text,
               token: fact.phrase,
-              explanation: `“${fact.phrase}” does not match the verified design, which ${fact.expected}, not ${fact.stated}. Correct the quantity or remove it.`,
+              explanation: fact.explanation
+                || `“${fact.phrase}” does not match the verified design, which ${fact.expected}, not ${fact.stated}. Correct the quantity or remove it.`,
             });
           }
           continue;
