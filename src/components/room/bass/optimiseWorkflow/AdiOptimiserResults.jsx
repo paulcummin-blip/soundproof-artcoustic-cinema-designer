@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import React, { useMemo, useSyncExternalStore } from "react";
+import { formatElectronicRowsByLocation } from "./electronicRowLocationLabels.js";
 import AdiSeatingAlternatives from "../optimiserPlan/AdiSeatingAlternatives.jsx";
 import { shouldShowSeatingAlternatives } from "../optimiserPlan/coordinatedPhysicalAlternativePresentation.js";
 import { Sparkles, Loader2, Check, Undo2, X, RotateCcw } from "lucide-react";
@@ -488,7 +489,7 @@ function buildSummary({ planView, dismissedCount, completionReceipt, appliedRows
 // ── Category row ──
 
 function CategoryRow({
-  cat, status, lever, calibLever, planView,
+  cat, status, lever, calibLever, planView, electronicReceipt, screenWall,
   projectId, versionId, fingerprint,
   onApply, onUndo, onDismiss, onRestore, applyBusy, readOnly,
 }) {
@@ -521,7 +522,7 @@ function CategoryRow({
 
   let adjustmentLines = [];
   if (status.savedChanges) {
-    adjustmentLines = status.savedChanges.map(({ label, from, to }) => label + "  " + from + " → " + to);
+    adjustmentLines = formatElectronicRowsByLocation(status.savedChanges, electronicReceipt, { screenWall });
   } else if ((isIdentified || isApplied || isUndone || isHistorical) && lever) {
     if (cat.key === "crossover") {
       const rows = (Array.isArray(lever.tuning) ? lever.tuning : [])
@@ -689,6 +690,8 @@ export default function AdiOptimiserResults({
   previousAssessment = false,
   completionReceipt,
   terminalChanges,
+  electronicReceipt = null,
+  screenWall = "front",
   candidateNotApplied = false,
   projectId,
   versionId,
@@ -908,6 +911,8 @@ export default function AdiOptimiserResults({
                 lever={lever}
                 calibLever={calibLever}
                 planView={planView}
+                electronicReceipt={electronicReceipt}
+                screenWall={screenWall}
                 projectId={projectId}
                 versionId={versionId}
                 fingerprint={fingerprint}
