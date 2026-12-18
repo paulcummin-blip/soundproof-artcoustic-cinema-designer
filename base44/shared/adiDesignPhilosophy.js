@@ -103,14 +103,14 @@ export function valueEngineering(rows) {
 export function prioritisedPositions({ mlpBasis, viewing, rowCount, totalSeats }) {
   const basis = String(mlpBasis || '').toLowerCase();
   const prioritised = basis === 'front'
-    ? 'The front row is the reference position.'
+    ? 'The front row is the assessment reference position.'
     : basis === 'back'
-      ? 'The rear row is the reference position.'
+      ? 'The rear row is the assessment reference position.'
       : basis === 'all'
-        ? 'The seating rows are read together as one reference area.'
+        ? 'The seating rows are read together as one assessment reference area.'
         : basis === 'middle'
-          ? 'The middle row is the reference position.'
-          : 'The reference position is the design\'s own listening position.';
+          ? 'The middle row is the assessment reference position.'
+          : 'The assessment reference position is the design\'s own listening position.';
   return {
     reference_basis: mlpBasis || null,
     prioritised,
@@ -118,7 +118,7 @@ export function prioritisedPositions({ mlpBasis, viewing, rowCount, totalSeats }
     seats: totalSeats,
     primary_level: viewing?.primary_floor ?? null,
     secondary_level: viewing?.secondary_floor ?? null,
-    note: 'the seating evidence states which row the design is assessed from, so the priority is never moved to another row by choice',
+    note: 'the seating evidence states which row the engineering is assessed from. That is an assessment reference, never a recorded client or designer priority: a priority exists only where the brief or the designer\'s own recorded reasoning states one',
   };
 }
 
