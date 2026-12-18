@@ -89,6 +89,18 @@ export function resolveRoomDimsIntegrity(storedProject) {
 
   const { width, length, height } = extractStoredDimensions(storedProject);
 
+  // A project created before its room was measured (BRIEF-02) holds only the
+  // measurements actually established. Any it lacks are genuinely unknown, never
+  // the standard starting room, so the project is missing them whatever the
+  // edited flag says and no calculation or publication may run on invented geometry.
+  if (storedProject.room_dimensions_pending === true) {
+    const unknown = [];
+    if (!isValidDimension(width)) unknown.push('width');
+    if (!isValidDimension(length)) unknown.push('length');
+    if (!isValidDimension(height)) unknown.push('height');
+    if (unknown.length > 0) return { status: ROOM_DIMS_INTEGRITY.MISSING, missingFields: unknown };
+  }
+
   // A design the dealer has not yet given its own dimensions
   // (room_dimensions_edited explicitly false) that holds no stored geometry yet
   // is running on the standard starting room, which is valid geometry and is

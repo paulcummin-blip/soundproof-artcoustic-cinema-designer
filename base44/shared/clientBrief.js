@@ -23,7 +23,7 @@ const reasonText = {
   confidential: 'contains confidential dealer or commercial detail such as trade costs, margins or discounts. Remove it.',
   instruction: 'contains wording that reads as an instruction. Rewrite it as a plain client requirement.',
   markup: 'contains angle brackets. Remove them.',
-  length: 'is longer than 1,200 characters. Shorten it.',
+  length: 'is longer than 3,000 characters. Shorten it.',
   type: 'is not text.',
 };
 export function unsafeReason(s) {
@@ -62,7 +62,7 @@ export function approvedSummary(input) {
   for (const k of Object.keys(headings)) {
     const value = input[k] ?? '';
     if(typeof value !== 'string') throw invalid(k,'type');
-    if(value.length>1200) throw invalid(k,'length');
+    if(value.length>3000) throw invalid(k,'length');
     const reason=unsafeReason(value);
     if(reason) throw invalid(k,reason);
     if(value.trim()) out[k]=value.trim();

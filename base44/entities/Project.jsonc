@@ -23,6 +23,34 @@
         }
       }
     },
+    "installer_comments": {
+      "type": "string",
+      "nullable": true,
+      "description": "BRIEF-02. The installer's own professional design direction for the whole project: recommendations, site-survey findings, design decisions, reasons for departing from the original enquiry and confirmed client changes. Distinct from approved_client_brief (the client's requirements) and from notes (private team notes, never used in client writing). Project-wide by default; version-specific reasoning stays in DesignContext. A recommendation here is never a recorded client agreement. Written only by createProfessionalProject and manageClientBrief (service role).",
+      "rls": {
+        "create": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        },
+        "write": {
+          "user_condition": {
+            "role": "__service_role_only__"
+          }
+        }
+      }
+    },
+    "room_dimensions_pending": {
+      "type": "boolean",
+      "default": false,
+      "nullable": true,
+      "description": "BRIEF-02. True when the project was created before its room was measured: one or more of room_length, room_width and room_height is genuinely unknown and is stored as absent, never as a substituted starting room. Opening the design asks for the missing dimensions first, and no geometry-dependent calculation or publication runs on invented geometry. Cleared when the dealer enters the dimensions. False or unset = the project's stored dimensions are as before."
+    },
     "designer_authority_id": {
       "type": "string",
       "description": "Service-owned reference to the existing project session and sharing record, selected once on first use.",

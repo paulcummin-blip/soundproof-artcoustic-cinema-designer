@@ -91,6 +91,9 @@ export default function ProjectHydrationProvider({ children }) {
           accountId: project.account_id || null,
           activeVersionId: project.active_version_id || null,
           documentWorkflow: project.document_workflow || 'legacy',
+          // BRIEF-02: created before the room was measured. The design asks for the
+          // dimensions first (ProjectGate) and never runs on a substituted room.
+          roomDimensionsPending: project.room_dimensions_pending === true,
         });
 
         if (!project.dealer_name && project.account_id) {

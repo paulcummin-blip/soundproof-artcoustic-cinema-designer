@@ -1,4 +1,10 @@
 import { makeBrief } from '../../shared/clientBrief.js';
+import {
+  CORRESPONDENCE_LIMIT,
+  INSTALLER_COMMENTS_LIMIT,
+  ensureInitialCorrespondence,
+  normaliseCorrespondence,
+} from '../../shared/projectCorrespondence.js';
 import { isRsCommercialProjectBlocked, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
 import { hasPendingStoreCharge, readRsAllocations, rsCentralPosition } from '../../shared/rsAllocationLedger.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
@@ -148,13 +154,35 @@ export default async function(req) {
     }
     const projectName = (body.name && String(body.name).trim()) || 'Untitled Professional Project';
 
-    const positiveOr = (value: unknown, fallback: number) => {
+    // BRIEF-02. A room measurement is either a real positive number or genuinely
+    // unknown. A missing measurement is never replaced by the standard starting
+    // room and never stored as zero: it is left absent, and the project is marked
+    // as awaiting its dimensions so the design asks for them before any
+    // geometry-dependent work begins.
+    const knownDimension = (value) => {
       const n = Number(value);
-      return value != null && Number.isFinite(n) && n > 0 ? n : fallback;
+      return value != null && value !== '' && Number.isFinite(n) && n > 0 ? n : null;
     };
-    const suppliedDims = (body.room_length != null && Number.isFinite(Number(body.room_length)))
-      || (body.room_width != null && Number.isFinite(Number(body.room_width)))
-      || (body.room_height != null && Number.isFinite(Number(body.room_height)));
+    const roomDims = {
+      room_length: knownDimension(body.room_length),
+      room_width: knownDimension(body.room_width),
+      room_height: knownDimension(body.room_height),
+    };
+    const suppliedDims = Object.values(roomDims).some((v) => v !== null);
+    const allDimsKnown = Object.values(roomDims).every((v) => v !== null);
+
+    // Original correspondence is retained in its own record after the project exists;
+    // Installer's Comments are stored on the project itself. Both are plain text and
+    // are validated for length only: they are project information, not instructions.
+    const correspondenceText = typeof body.original_correspondence === 'string'
+      ? normaliseCorrespondence(body.original_correspondence) : '';
+    if (correspondenceText.length > CORRESPONDENCE_LIMIT) {
+      return Response.json({ status: 'INVALID_REQUEST', error: 'The original correspondence is too long to retain.' }, { status: 400 });
+    }
+    const installerComments = typeof body.installer_comments === 'string' ? body.installer_comments.trim() : '';
+    if (installerComments.length > INSTALLER_COMMENTS_LIMIT) {
+      return Response.json({ status: 'INVALID_REQUEST', error: "Installer's Comments are too long." }, { status: 400 });
+    }
 
     // Prefer the verified membership display name (administrator-editable) over
   // the platform-managed User.full_name so an edited display name is stamped on
@@ -174,14 +202,13 @@ export default async function(req) {
       project_reference: body.project_reference || '',
       project_status: body.project_status || 'Prospective',
       created_by_name: creatorName,
-      // A new design starts with real, persisted room geometry. Supplied values
-      // win; otherwise the standard starting room (4.5 x 6.0 x 2.4 m, the same
-      // starting room the Room Designer uses) is stored as actual dimensions.
-      // room_dimensions_edited below still records that the dealer has not
-      // supplied them, so the incomplete-project cleanup rule is unchanged.
-      room_length: positiveOr(body.room_length, 6.0),
-      room_width: positiveOr(body.room_width, 4.5),
-      room_height: positiveOr(body.room_height, 2.4),
+      // Only measurements the dealer (or the correspondence) actually established
+      // are stored. Unknown ones stay absent: no starting room is invented.
+      ...(roomDims.room_length !== null ? { room_length: roomDims.room_length } : {}),
+      ...(roomDims.room_width !== null ? { room_width: roomDims.room_width } : {}),
+      ...(roomDims.room_height !== null ? { room_height: roomDims.room_height } : {}),
+      room_dimensions_pending: !allDimsKnown,
+      ...(installerComments ? { installer_comments: installerComments } : {}),
       dolby_config: body.dolby_config || null,
       target_spl: body.target_spl ?? null,
       amplifier_power: body.amplifier_power ?? null,
@@ -219,6 +246,26 @@ export default async function(req) {
       } catch { /* non-blocking: activity is diagnostic */ }
     };
 
+    // BRIEF-02. Retain the original correspondence against the created project.
+    // Idempotent per project, so a replayed or retried request completes a missing
+    // record without creating a second project or charging a second credit. A failure
+    // here never undoes the project: the response says the correspondence is still
+    // to be stored and the dealer's retry completes it.
+    const withCorrespondence = async (payload, fallbackAccountId) => {
+      if (!correspondenceText || !payload?.project?.id) return payload;
+      try {
+        const stored = await ensureInitialCorrespondence(base44.asServiceRole.entities.ProjectCorrespondence, {
+          projectId: payload.project.id,
+          accountId: payload.project.account_id || fallbackAccountId,
+          text: correspondenceText,
+          createdByName: creatorName,
+        });
+        return { ...payload, correspondence_saved: stored.saved === true };
+      } catch {
+        return { ...payload, correspondence_saved: false };
+      }
+    };
+
     // ── 3a. Admin bypass: unrestricted internal/support use ──
     if (isAdmin) {
       if (accountId) {
@@ -243,13 +290,13 @@ export default async function(req) {
         }, { status: 500 });
       }
       await recordProjectCreatedAudit(adminProject, accountId);
-      return Response.json({
+      return Response.json(await withCorrespondence({
         status: 'SUCCESS',
         project: adminProject,
         capacity_before: null,
         capacity_after: null,
         ledger_entry: null
-      }, { status: 201 });
+      }, accountId), { status: 201 });
     }
 
     // ── 3b. Eligibility: Account lookup — FAIL CLOSED ──
@@ -358,11 +405,11 @@ export default async function(req) {
         const existing = await findExistingReceipt(service, accountId, requestId);
         if (existing) {
           if (existing.status === 'COMPLETED' && existing.response_payload) {
-            return Response.json(existing.response_payload, { status: 201 });
+            return Response.json(await withCorrespondence(existing.response_payload, accountId), { status: 201 });
           }
           const recovered = await reconcilePendingReceipt(service, existing, { accountName: projectName });
           if (recovered.outcome === 'replay' || recovered.outcome === 'resumed_to_completion') {
-            return Response.json(recovered.responsePayload, { status: 201 });
+            return Response.json(await withCorrespondence(recovered.responsePayload, accountId), { status: 201 });
           }
           if (recovered.outcome === 'restart') {
             // Confirmed no committed write for this request — safe to create fresh.
@@ -476,7 +523,7 @@ export default async function(req) {
         };
         await finishReceipt(promoSuccessPayload, { project_id: promoProject.id, promotion_id: effectivePromotion.id });
         await recordProjectCreatedAudit(promoProject, accountId);
-        return Response.json(promoSuccessPayload, { status: 201 });
+        return Response.json(await withCorrespondence(promoSuccessPayload, accountId), { status: 201 });
       }
 
       // ── 4b. CAPACITY PATH: check available capacity from ledger SUM ──
@@ -585,7 +632,7 @@ export default async function(req) {
       };
       await finishReceipt(capacitySuccessPayload, { project_id: project.id, ledger_entry_id: ledgerEntry.id });
       await recordProjectCreatedAudit(project, accountId);
-      return Response.json(capacitySuccessPayload, { status: 201 });
+      return Response.json(await withCorrespondence(capacitySuccessPayload, accountId), { status: 201 });
 
     } finally {
       if (releaseLock) await releaseCreationLock(service, accountId, lock.token);

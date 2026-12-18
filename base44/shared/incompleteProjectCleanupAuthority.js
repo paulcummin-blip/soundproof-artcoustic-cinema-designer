@@ -74,8 +74,29 @@ export function getCleanupReasons(project) {
   const reasons = [];
   if (isProjectNameIncomplete(project?.name)) reasons.push("NAME_INCOMPLETE");
   if (isClientNameIncomplete(project?.client_name)) reasons.push("CLIENT_INCOMPLETE");
-  if (isRoomUnedited(project?.room_dimensions_edited)) reasons.push("GENERIC_ROOM_UNCHANGED");
+  if (isRoomUnedited(project?.room_dimensions_edited) && !isAwaitingSurveyWithBrief(project)) {
+    reasons.push("GENERIC_ROOM_UNCHANGED");
+  }
   return reasons;
+}
+
+/**
+ * BRIEF-02. A project created from an enquiry before the site survey holds a
+ * project brief or installer's comments but, genuinely, no room dimensions yet.
+ * Waiting for the survey is not abandonment, so the unedited-room rule does not
+ * apply to it. Name and client rules still do.
+ * @param {object} project
+ * @returns {boolean}
+ */
+export function isAwaitingSurveyWithBrief(project) {
+  if (project?.room_dimensions_pending !== true) return false;
+  if (typeof project.installer_comments === "string" && project.installer_comments.trim()) return true;
+  try {
+    const brief = project.approved_client_brief ? JSON.parse(project.approved_client_brief) : null;
+    return !!brief?.summary && Object.keys(brief.summary).length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /**
