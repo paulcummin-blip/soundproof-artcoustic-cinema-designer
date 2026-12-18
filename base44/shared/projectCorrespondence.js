@@ -117,6 +117,22 @@ export async function attachCorrespondenceOutcome(entity, payload, { text, fallb
   }
 }
 
+/**
+ * BRIEF-02C.1. Whether a save of Installer's Comments may be written, judged against the
+ * project's stored text and the text the dealer's edit started from (`expected`).
+ *  - ALREADY_SAVED: the project already holds exactly this text, so a retry of a save that
+ *    reached the server (response lost) is answered as a success and writes nothing again.
+ *  - STALE: someone else changed the comments after the dealer opened them; never overwritten.
+ *  - WRITE: the stored text is still the one the edit started from.
+ * Callers that send no `expected` keep the earlier behaviour (always WRITE).
+ */
+export function decideInstallerCommentsWrite({ current, expected, text } = {}) {
+  if (typeof expected !== 'string') return 'WRITE';
+  const now = typeof current === 'string' ? current.trim() : '';
+  if (now === String(text ?? '').trim()) return 'ALREADY_SAVED';
+  return now === expected.trim() ? 'WRITE' : 'STALE';
+}
+
 /** The retained correspondence of one project, oldest first, as the project team reads it. */
 export async function readCorrespondence(entity, { projectId, accountId } = {}) {
   if (!projectId || !accountId) return [];

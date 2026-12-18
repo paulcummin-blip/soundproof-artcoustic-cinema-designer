@@ -12,6 +12,7 @@ import {
 } from '@/components/projects/create/correspondenceRecovery';
 import OriginalCorrespondence from '@/components/projects/OriginalCorrespondence';
 import EditInstallerComments from '@/components/projects/EditInstallerComments';
+import { runEditSave } from '@/components/projects/editSaveSequence';
 import InstallerCommentsField from '@/components/projects/InstallerCommentsField';
 import PrivateTeamNotes from '@/components/projects/PrivateTeamNotes';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
@@ -108,11 +109,14 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   // Edit Project: the saved Installer's Comments and the text currently in the field.
   const NO_COMMENTS={loaded:false,saved:"",draft:""};
   const [commentsEdit,setCommentsEdit]=useState(NO_COMMENTS);
+  // The comments text a save has CONFIRMED in this session, so a retry after a partial save
+  // neither repeats that write nor treats the older loaded text as the baseline.
+  const [commentsConfirmed,setCommentsConfirmed]=useState(null);
   // Where each room dimension came from: 'adi' (extracted) or 'manual' (typed by the dealer).
   const [dimSources,setDimSources]=useState({});
   const [dimEvidence,setDimEvidence]=useState({});
   useEffect(()=>{
-    setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);
+    setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);setCommentsConfirmed(null);
     setDimSources({});setDimEvidence({});
     // An answer still on its way from ADI belongs to the session that asked for it.
     preparation.cancel();
@@ -253,53 +257,58 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         // target SPL, amplifier power) are never resubmitted.
         const { payload, hasChanges } = buildProjectEditPayload(originalFormData, formData);
         const unitChanged = unit !== originalUnit;
-        const commentsChanged = commentsEdit.loaded && commentsEdit.draft.trim() !== commentsEdit.saved.trim();
+        // Installer's Comments are compared with the last text a save CONFIRMED (or, before
+        // any save, the text that was read), never with a field that could not be read.
+        const commentsBaseline = commentsConfirmed ?? commentsEdit.saved;
+        const commentsChanged = commentsEdit.loaded && commentsEdit.draft.trim() !== commentsBaseline.trim();
         if (!hasChanges && !unitChanged && !commentsChanged) {
           // Nothing changed — close without a write.
           onOpenChange(false);
           return;
         }
         setIsSaving(true);
-        // Installer's Comments are saved first, through the project's own access-checked
-        // action, so a refusal leaves every other detail untouched and the form open.
-        if (commentsChanged) {
-          try {
-            await invokeBrief({
-              action: 'save_installer_comments',
-              project_id: editProject.id,
-              version_id: editProject.active_version_id || undefined,
-              installer_comments: commentsEdit.draft,
-              ...documentEditingFields(editProject.id),
-            });
-          } catch {
-            throw new Error("Installer's Comments could not be saved. Nothing else was changed. Please try again.");
-          }
-        }
-        let updated = null;
-        if (hasChanges) {
-          try {
-            updated = await Project.update(editProject.id, payload);
-          } catch (saveErr) {
-            // Keep the user's edited values in the form so they can retry without
-            // re-entering the information. Do not close the dialog. Preserve the
-            // existing System Health instrumentation by re-throwing to the outer
-            // catch, which records the failure for admin investigation.
-            throw saveErr;
-          }
-        }
-        // The unit is a project-level display preference, saved only when the
-        // user explicitly changed it. It never touches design state.
-        if (unitChanged) {
-          hydrateProjectMeasurementUnit(editProject.id, originalUnit);
-          await setProjectMeasurementUnit(editProject.id, unit);
-          onMeasurementUnitChanged && onMeasurementUnitChanged(editProject.id, unit);
-        }
+        const commentsDraft = commentsEdit.draft;
+        const savingForm = formData;
+        // The existing writes, in their existing order: Installer's Comments (through the
+        // project's own access-checked action, naming the text the edit started from so a
+        // newer change by someone else is never overwritten), project details, then the
+        // measurement preference. Each is run only if it has something to save, and the
+        // result says which are confirmed so a retry never repeats them.
+        const result = await runEditSave({
+          comments: commentsChanged ? () => invokeBrief({
+            action: 'save_installer_comments',
+            project_id: editProject.id,
+            version_id: editProject.active_version_id || undefined,
+            installer_comments: commentsDraft,
+            expected_installer_comments: commentsBaseline,
+            ...documentEditingFields(editProject.id),
+          }) : null,
+          project: hasChanges ? () => Project.update(editProject.id, payload) : null,
+          // The unit is a project-level display preference, saved only when the
+          // user explicitly changed it. It never touches design state.
+          unit: unitChanged ? async () => {
+            hydrateProjectMeasurementUnit(editProject.id, originalUnit);
+            const saved = await setProjectMeasurementUnit(editProject.id, unit);
+            onMeasurementUnitChanged && onMeasurementUnitChanged(editProject.id, unit);
+            return saved;
+          } : null,
+        });
+        // What is confirmed is not offered for saving again, even if a later step failed.
+        if (result.confirmed.comments) setCommentsConfirmed(commentsDraft.trim());
+        if (result.confirmed.project) setOriginalFormData(savingForm);
+        if (result.confirmed.unit) setOriginalUnit(unit);
         // The backend confirmed the update. Only now refresh identity surfaces
         // and propagate the new record, so the new value is never shown as
         // saved before the backend confirms it.
-        if (updated) {
-          refreshProjectIdentityAfterEdit(editProject.id, updated);
-          onProjectUpdated && onProjectUpdated(updated);
+        if (result.updated) {
+          refreshProjectIdentityAfterEdit(editProject.id, result.updated);
+          onProjectUpdated && onProjectUpdated(result.updated);
+        }
+        if (!result.ok) {
+          // Keep every unsaved value in the form and the dialog open so the dealer can retry.
+          console.error("Failed to save project", result.status);
+          setEditError(result.message);
+          return;
         }
         onOpenChange(false);
       } else {

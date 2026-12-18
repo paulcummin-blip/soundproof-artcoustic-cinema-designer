@@ -3,7 +3,7 @@ import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
 import {resolveDocumentAccess} from '../../shared/controlledDocumentWrite.js';
 import {approvedSummary, currentBrief, makeBrief, writeFilter} from '../../shared/clientBrief.js';
 import {prepareCorrespondenceForAi, preparationRequest, interpretPreparation} from '../../shared/projectBriefPreparation.js';
-import {CORRESPONDENCE_LIMIT, INSTALLER_COMMENTS_LIMIT, storeCorrespondenceResponse, readCorrespondence} from '../../shared/projectCorrespondence.js';
+import {CORRESPONDENCE_LIMIT, INSTALLER_COMMENTS_LIMIT, storeCorrespondenceResponse, readCorrespondence, decideInstallerCommentsWrite} from '../../shared/projectCorrespondence.js';
 
 const fail=(status,code)=>Response.json({code},{status});
 const ACTIONS=['read','save','read_correspondence','save_correspondence','save_installer_comments'];
@@ -66,6 +66,11 @@ export default async function(req) {
       const text=typeof body.installer_comments==='string'?body.installer_comments.trim():null;
       if(text===null||text.length>INSTALLER_COMMENTS_LIMIT) return fail(400,'INVALID');
       if(viaShared) await resolveDocumentAccess(api,user,{...body,version_id:versionId},true);
+      // A save that names the text it started from never overwrites a newer change, and a
+      // retry of a save that already committed is answered without writing a second time.
+      const decision=decideInstallerCommentsWrite({current:project.installer_comments,expected:body.expected_installer_comments,text});
+      if(decision==='STALE') return fail(409,'STALE');
+      if(decision==='ALREADY_SAVED') return Response.json(view(project));
       await table.updateMany({id:project.id,account_id:project.account_id,controlled_save:project.controlled_save ?? {$exists:false}},{$set:{installer_comments:text}});
       const stored=await table.get(id);
       if((stored?.installer_comments||'')!==text) return fail(409,'STALE');
