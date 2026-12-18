@@ -69,7 +69,12 @@ const SUBJECTS = Object.freeze([
 ]);
 const SUBJECT_BY_KEY = Object.freeze(Object.fromEntries(SUBJECTS.map((entry) => [entry.key, entry])));
 
-const NEGATION = /\b(?:do(?:es)?\s+not|don['’]?t|doesn['’]?t|did\s+not|didn['’]?t|never|must\s+not|mustn['’]?t|cannot|can['’]?t|won['’]?t|will\s+not|no\s+(?:projector|projection|tv|television)s?|not\s+(?:want|wanting|have|having|use|using|interested|keen|looking|acceptable|an\s+option)|without|rule[ds]?\s+out|ruled\s+out|refus\w+|avoid\w*|absolutely\s+not|unacceptable|out\s+of\s+the\s+question)\b/i;
+const NEGATION_WORDS = /\b(?:do(?:es)?\s+not|don['’]?t|doesn['’]?t|did\s+not|didn['’]?t|never|must\s+not|mustn['’]?t|cannot|can['’]?t|won['’]?t|will\s+not|not\s+(?:want|wanting|wanted|have|having|use|using|interested|keen|looking|acceptable|welcome|required|an\s+option)|(?:isn|aren)['’]?t\s+(?:an\s+option|acceptable|wanted|welcome|required)|without|rule[ds]?\s+out|ruled\s+out|refus\w+|avoid\w*|absolutely\s+not|unacceptable|out\s+of\s+the\s+question)\b/i;
+/** "No <subject>": a bare "no" ruling out any design subject, not only a display. */
+const NO_SUBJECT = new RegExp(`\\bno\\s+(?:[\\w-]+\\s+){0,2}(?:${SUBJECTS.map((entry) => entry.pattern.source).join('|')})`, 'i');
+const NEGATION = { test: (line) => NEGATION_WORDS.test(String(line || '')) || NO_SUBJECT.test(String(line || '')) };
+/** A subject named first and judged the right fit: "Projection suits this room", "A projector is the best choice". */
+const SUBJECT_FIT = /\b(?:suits?\s+(?:this|the|that|your)\s+(?:room|space|cinema|design|brief)|is\s+(?:the\s+)?(?:right|better|best|ideal|preferable)\b|works?\s+(?:best|better)\b)/i;
 const PERMISSIVE = /\b(?:do(?:es)?n['’]?t\s+mind|do(?:es)?\s+not\s+mind|no\s+objection|happy\s+(?:with|to)|open\s+to|would\s+consider)\b/i;
 const RECOMMEND = /\b(?:recommend\w*|propos\w*|suggest\w*|advis\w*|use|using|specif\w*|prefer\w*|go(?:ing)?\s+for|choose|chose|chosen|select\w*|install\w*|fit(?:ted)?|favour\w*|opt(?:ed)?\s+for|should|would\s+suit|better\s+suited|ideal|best)\b/i;
 const EXTRA_REASON = /\b(?:allows?|allowing|enables?|enabling|permits?|permitting|suits?|justif\w+|given\s+(?:the|that)|as\s+(?:the|there|it|this)|so\s+(?:the|we|that)|therefore|thanks\s+to|which\s+(?:gives|allows|lets|means)|lets|gives|giving|offers|provides|supports)\b/i;
@@ -78,6 +83,25 @@ const PERFORMANCE_NOUN = /\b(?:bass|sound|spl|level|levels|response|seats?|rows?
 const ROW_NAMED = /\b(front|first|rear|back|second)[- ]row\b/i;
 const PRIORITY_WORD = /\b(?:priorit\w*|primary|main|foremost|reference|focus\w*|favour\w*|most\s+important)\b/i;
 const VERSION_REF = /\b(?:version|v)\s*(\d+)\b/gi;
+
+/**
+ * A sentence read as clauses, so one sentence can rule one thing out and prefer another
+ * ("avoid cables, and prefers a big television"). A comma alone does not split: a list of
+ * ruled-out items ("no projector, television or ceiling speakers") stays one clause.
+ */
+const CLAUSE_SPLIT = /;|\b(?:but|however|whereas|while|although|though)\b|,?\s*\band\s+(?=(?:prefers?|would|wants?|likes?|is|are|we|they|he|she|the\s+client)\b)/i;
+function clausesOf(line) {
+  return String(line || '').split(CLAUSE_SPLIT).map((part) => part.trim()).filter(Boolean);
+}
+const negatesClause = (clause) => NEGATION.test(clause) && !PERMISSIVE.test(clause);
+/** The subjects a text rules out: those named in a negated clause. */
+function restrictedSubjects(text) {
+  return [...new Set(clausesOf(text).filter(negatesClause).flatMap((clause) => subjectsOf(clause)))];
+}
+/** The text of the clauses that do not rule anything out. */
+function affirmedText(text) {
+  return clausesOf(text).filter((clause) => !negatesClause(clause)).join(' ');
+}
 
 function clean(value) {
   return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : '';
@@ -174,13 +198,15 @@ export function classifyStatements(text) {
   const list = [];
   for (const line of raw) {
     if (unsafeReason(line)) continue;
-    const negated = NEGATION.test(line) && !PERMISSIVE.test(line);
+    const affirmed = affirmedText(line);
+    const negated = affirmed.length === 0;
     const rowNamed = ROW_NAMED.exec(line);
     list.push({
       text: line,
-      subjects: subjectsOf(line),
+      // A clause that rules a subject out never lends it to a recommendation in the same sentence.
+      subjects: subjectsOf(negated ? line : affirmed),
       negated,
-      is_direction: RECOMMEND.test(line) && !negated,
+      is_direction: !negated && (RECOMMEND.test(affirmed) || (SUBJECT_FIT.test(affirmed) && subjectsOf(affirmed).length > 0)),
       reason_in_self: statesReasoning(line) || EXTRA_REASON.test(line),
       states_outcome: OUTCOME_VERB.test(line) && PERFORMANCE_NOUN.test(line),
       row_priority: rowNamed && PRIORITY_WORD.test(line) && !negated ? rowNamed[1].toLowerCase() : null,
@@ -238,8 +264,7 @@ function supportOf(statement, displays) {
 export function clientRestrictions(clientBrief) {
   const found = [];
   for (const line of sentences(clean(clientBrief))) {
-    if (!NEGATION.test(line) || PERMISSIVE.test(line)) continue;
-    for (const subject of subjectsOf(line)) found.push({ subject, statement: line });
+    for (const subject of restrictedSubjects(line)) found.push({ subject, statement: line });
   }
   return found;
 }
@@ -466,8 +491,8 @@ export function directionPatterns(block) {
 
 /** The unresolved conflict an explicit client restriction item belongs to, or null. */
 export function conflictForItem(item, block) {
-  if (!NEGATION.test(String(item || '')) || PERMISSIVE.test(String(item || ''))) return null;
-  const subjects = subjectsOf(item);
+  const subjects = restrictedSubjects(item);
+  if (subjects.length === 0) return null;
   return (block?.unresolved_conflicts || []).find((conflict) => subjects.includes(conflict.subject)) || null;
 }
 
@@ -478,8 +503,9 @@ export function conflictForItem(item, block) {
  * suggested product need not appear: the objective is what is covered.
  */
 export function professionalSubstitution({ item = '', block = null, sections = [] } = {}) {
-  if (!block?.supplied || NEGATION.test(String(item))) return null;
-  const itemSubjects = subjectsOf(item).filter((key) => SUBJECT_BY_KEY[key].category);
+  if (!block?.supplied) return null;
+  // Only what the item suggests can be replaced: a subject it rules out never is.
+  const itemSubjects = subjectsOf(affirmedText(item)).filter((key) => SUBJECT_BY_KEY[key].category);
   if (itemSubjects.length === 0) return null;
   const unresolved = new Set((block.unresolved_conflicts || []).map((entry) => entry.subject));
   for (const suggested of itemSubjects) {

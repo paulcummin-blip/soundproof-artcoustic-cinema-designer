@@ -135,7 +135,7 @@ test('E. the RP22 seating story cannot be mistaken for an RP23 viewing assessmen
 
 test('F. one consolidated set of refinements reaches every writing path, and nothing new is added', () => {
   assert.equal(NATURAL_WRITING_STANDARD_VERSION, 10);
-  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-43');
+  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-44');
   assert.match(NATURAL_EDITORIAL_AUTHORITY, /confidence of an engineer who has verified the design/);
   assert.match(NATURAL_EDITORIAL_AUTHORITY, /complete its thought/);
   assert.match(NATURAL_EDITORIAL_AUTHORITY, /commercial judgement/);
