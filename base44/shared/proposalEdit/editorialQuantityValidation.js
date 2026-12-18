@@ -14,6 +14,12 @@
  *   SEATING      the total seats, the number of rows, and the seats of a row or of
  *                every row, where the wording says so.
  *
+ * COMPOUND SEATING (PROPOSAL-05D.7). "Four of the seven seats in the back row" states
+ * two facts, the total and the row's seats, and each is judged on its own: an accurate
+ * row never hides a wrong total, nor an accurate total a wrong row. A total equal to
+ * the named row's own seats reads as a genuine subset of that row and claims nothing
+ * about it. A row the report's seat list cannot resolve is never judged.
+ *
  * A QUANTITY IS COMPARED WITH THE PART OF THE DESIGN IT IS ABOUT. "Two rear
  * subwoofers" is compared with the rear subwoofers, never with the total; "three
  * seats in the front row" with the front row, never with the room.
@@ -208,6 +214,26 @@ const CLAIM_PATTERNS = Object.freeze({
   group: rx(`${LB}\\b(${QTY})\\s+((?:${GROUP_ADJ}\\s+){0,3})(?:(?:(side|rear|back)\\s+)?(surround\\s+(?:loudspeakers?|speakers?|channels?)|surrounds)|((?:front|screen)\\s+(?:stage\\s+)?(?:loudspeakers?|speakers?|channels?|cabinets?)|lcr\\s+(?:loudspeakers?|speakers?|channels?))|((?:overhead|height|ceiling)\\s+(?:loudspeakers?|speakers?|channels?)|overheads)|((?:front\\s+)?wides|wide\\s+(?:loudspeakers?|speakers?|channels?)))\\b`),
 });
 
+/**
+ * PROPOSAL-05D.7 — COMPOUND SEATING STATEMENTS: a subset stated beside a total
+ * ("four of the seven seats in the back row"). Each states two facts, the total
+ * (m) and the subset (n), and the subset is the named row's seats where a row is
+ * named. Every pattern captures m, n and, where given, the row (rw word / rn number).
+ */
+const ROW_WORD_NC = '(?:front|first|second|third|fourth|fifth|back|rear|last)';
+const ROW_NUMBER_NC = '(?:\\d{1,2}|one|two|three|four|five)';
+const SEAT_PHRASE = `(?:(?:${SEAT_ADJ}\\s+){0,2})${SEAT_NOUN}`;
+const BE = '(?:\\s+(?:are|is|sit|sits|being|located|situated|placed|positioned|found|can\\s+be\\s+found))?';
+const ROW_TAIL = `(?:\\s*,?\\s*(?:in|on|across|within)\\s+(?:the\\s+)?(?:(?<rw>${ROW_WORD_NC})\\s+row|row\\s+(?<rn>${ROW_NUMBER_NC}))\\b)?`;
+const ROW_VERB = '(?:accommodates|has|holds|contains|seats|comprises|offers|features)';
+
+const COMPOUND_PATTERNS = Object.freeze({
+  rowSubset: rx(`(?:(?:the\\s+)?(?<rw>${ROW_WORD_NC})\\s+row|row\\s+(?<rn>${ROW_NUMBER_NC}))\\s+${ROW_VERB}\\s+(?<n>${QTY})\\s+of\\s+(?:the\\s+)?(?<m>${QTY})\\s+${SEAT_PHRASE}`),
+  whichOf: rx(`${LB}\\b(?<m>${QTY})\\s+${SEAT_PHRASE}\\s*,\\s*(?<n>${QTY})\\s+of\\s+which${BE}${ROW_TAIL}`),
+  ofThe: rx(`\\bof\\s+the\\s+(?<m>${QTY})\\s+${SEAT_PHRASE}\\s*,\\s*(?<n>${QTY})\\b(?:\\s+${SEAT_PHRASE})?${BE}${ROW_TAIL}`),
+  subsetOf: rx(`${LB}\\b(?<n>${QTY})\\s+of\\s+(?:the\\s+)?(?<m>${QTY})\\s+${SEAT_PHRASE}${BE}${ROW_TAIL}`),
+});
+
 /** A count of loudspeakers that names no group itself ("five loudspeakers"). */
 const GENERIC_GROUP = rx(`${LB}\\b(${QTY})\\s+((?:${GROUP_ADJ}\\s+){0,3})(?:loudspeakers?|speakers?)\\b`);
 
@@ -283,6 +309,7 @@ function claimsIn(text) {
     claims.push({ start: match.index, end: match.index + match[0].length, phrase: match[0].trim(), ...claim });
   };
   const scan = (name) => [...text.matchAll(new RegExp(CLAIM_PATTERNS[name].source, 'gi'))].filter((match) => free(match.index));
+  const scanCompound = (name) => [...text.matchAll(new RegExp(COMPOUND_PATTERNS[name].source, 'gi'))].filter((match) => free(match.index));
   const subContext = SUB_NOUN_ONLY.test(text);
 
   // "one front and one rear subwoofer", "one subwoofer at the front and one at the rear"
@@ -314,6 +341,23 @@ function claimsIn(text) {
     take(match, { kind: 'sub', scope, quantity: quantityOf(match[1]) });
   }
 
+  // Compound seating ("four of the seven seats in the back row") states the total and
+  // the subset together, so it is read before any single seating quantity.
+  for (const name of ['rowSubset', 'whichOf', 'ofThe', 'subsetOf']) {
+    for (const match of scanCompound(name)) {
+      const g = match.groups;
+      take(match, {
+        kind: 'compound',
+        m: quantityOf(g.m),
+        n: quantityOf(g.n),
+        mText: g.m.toLowerCase(),
+        nText: g.n.toLowerCase(),
+        row: g.rw || g.rn || null,
+        rowText: g.rw ? `${g.rw.toLowerCase()} row` : g.rn ? `row ${g.rn.toLowerCase()}` : null,
+      });
+    }
+  }
+
   // Seating: rows first, so "two rows of three" is never read as a seat count.
   for (const match of scan('rowsOf')) take(match, { kind: 'rowsOf', rows: quantityOf(match[1]), each: quantityOf(match[2]) });
   for (const match of scan('rowHas')) take(match, { kind: 'rowSeats', row: match[1], quantity: quantityOf(match[2]) });
@@ -341,6 +385,10 @@ function claimsIn(text) {
 
   return claims.filter((claim) => {
     if (claim.pair) return claim.pair.every((part) => part.scope && part.quantity !== null);
+    if (claim.kind === 'compound') {
+      return claim.m !== null && claim.n !== null && claim.m > 1
+        && !/\d[\s-]*$/.test(text.slice(Math.max(0, claim.start - 4), claim.start));
+    }
     if (claim.kind === 'rowsOf') return claim.rows !== null && claim.each !== null;
     if (claim.quantity === null) return false;
     // The tail of a model written with a space ("Evolve 4 2 loudspeakers") is not a count.
@@ -417,6 +465,47 @@ function judgeSeating(spec, claim) {
   return claim.quantity === actual ? ok : fail(`specifies ${plural(actual, 'seat')} in the ${label}`);
 }
 
+/**
+ * A compound seating statement: the total (m) and the subset (n) are judged as two
+ * independent facts. Where the wording names a row the report's seat list resolves,
+ * a total equal to that row's own seats reads as a genuine subset of the row
+ * ("two of the four seats in the back row"), and nothing is claimed about the row.
+ * Otherwise the total is judged against the seats of the room and the subset
+ * against the named row. A row the evidence cannot resolve is never judged.
+ * Returns the facts that are wrong (empty when none is).
+ */
+function judgeCompound(spec, claim) {
+  const seat = spec.seat;
+  const counts = seat.perRow || [];
+  const index = claim.row ? rowIndex(claim.row, seat.rows) : null;
+  const actual = index ? counts[index - 1] : undefined;
+  const fails = [];
+  const totalWrong = seat.total !== null && claim.m !== seat.total;
+
+  if (actual !== undefined) {
+    if (claim.m === actual) return fails;
+    if (totalWrong) {
+      fails.push({ key: `seats=${claim.m}`, phrase: `${claim.mText} seats`, expected: `specifies ${plural(seat.total, 'seat')}`, stated: say(claim.m) });
+    }
+    if (claim.n !== actual) {
+      const word = firstWord(claim.row);
+      const named = /^\d+$/.test(word) || word in WORD_VALUE;
+      fails.push({
+        key: `rowSeats:${word}=${claim.n}`,
+        phrase: `${claim.nText} seats in ${named ? '' : 'the '}${claim.rowText}`,
+        expected: `specifies ${plural(actual, 'seat')} in ${named ? '' : 'the '}${claim.rowText}`,
+        stated: say(claim.n),
+      });
+    }
+    return fails;
+  }
+
+  if (totalWrong && !counts.includes(claim.m)) {
+    fails.push({ key: `seats=${claim.m}`, phrase: `${claim.mText} seats`, expected: `specifies ${plural(seat.total, 'seat')}`, stated: say(claim.m) });
+  }
+  return fails;
+}
+
 function judge(spec, claim) {
   if (claim.kind === 'sub') {
     if (claim.pair) {
@@ -480,6 +569,26 @@ export function editorialQuantityViolations({ pack = null, sections = [], only =
       const candidates = sentenceOptions(span, specs);
       for (const claim of claimsIn(span.text)) {
         if (!assertsDesign({ text: span.text, start: 0 }, claim.start, claim.end)) continue;
+        if (claim.kind === 'compound') {
+          const outcomes = candidates.map((spec) => judgeCompound(spec, claim));
+          if (outcomes.some((facts) => facts.length === 0)) continue;
+          for (const fact of outcomes[0]) {
+            const detail = `quantity_not_stated_by_the_design:${fact.key}`;
+            const key = `${id}|${detail}|${span.start}`;
+            if (reported.has(key)) continue;
+            reported.add(key);
+            found.push({
+              code: WRITER_REJECTION.CHANGED_PARAMETER_VALUE,
+              section: id,
+              detail,
+              claim_ids: [],
+              sentence: span.text,
+              token: fact.phrase,
+              explanation: `“${fact.phrase}” does not match the verified design, which ${fact.expected}, not ${fact.stated}. Correct the quantity or remove it.`,
+            });
+          }
+          continue;
+        }
         const results = candidates.map((spec) => judge(spec, claim));
         if (results.some((result) => result.verdict !== 'fail')) continue;
 
