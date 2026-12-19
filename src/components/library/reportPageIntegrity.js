@@ -18,6 +18,10 @@
  *   - assertReportPagesFit() refuses to issue a document in which any page still
  *                         carries content past its printable area.
  *
+ * REPORT-05B.1. The refusal states exactly what was measured. A page can run over
+ * the foot, the right edge or both, and each direction names its own furthest
+ * element, so a horizontal overflow is never reported as a vertical one.
+ *
  * The measurement reads standard element properties only, so it runs against any
  * element-like object. Pure apart from those reads: nothing is modified.
  */
@@ -96,11 +100,27 @@ function paintedRect(element, frame, win, cache) {
   return bottom - top > 0.5 && right - left > 0.5 ? { top, bottom, left, right } : null;
 }
 
+/** Short, content-free name of an element: tag and its first two classes. Never any copy. */
+function nameOf(element) {
+  if (!element) return null;
+  const classes = typeof element.className === 'string'
+    ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    : [];
+  return `${String(element.tagName || '').toLowerCase()}${classes.length ? `.${classes.join('.')}` : ''}`.slice(0, 80);
+}
+
+/** The block of the page an element sits in: the frame's direct child that contains it. */
+function blockOf(element, frame) {
+  let node = element;
+  while (node && node.parentElement && node.parentElement !== frame) node = node.parentElement;
+  return node && node !== element ? nameOf(node) : null;
+}
+
 /**
- * How far one page's rendered content runs past its printable area.
+ * How far one page's rendered content runs past its printable area, in both
+ * directions, and which element runs furthest in each.
  *
  * @param {Element} frame the page frame
- * @returns {{overflowMm: number, overflowRightMm: number, element: string|null}}
  */
 export function measurePageContent(frame) {
   const win = frame?.ownerDocument?.defaultView || null;
@@ -109,6 +129,8 @@ export function measurePageContent(frame) {
   let overflow = 0;
   let overflowRight = 0;
   let culprit = null;
+  let rightCulprit = null;
+  let rightEdge = null;
 
   for (const element of Array.from(frame.querySelectorAll('*'))) {
     const tag = String(element.tagName || '').toLowerCase();
@@ -125,22 +147,47 @@ export function measurePageContent(frame) {
       overflow = below;
       culprit = element;
     }
-    if (beyond > overflowRight) overflowRight = beyond;
+    if (beyond > overflowRight) {
+      overflowRight = beyond;
+      rightCulprit = element;
+      rightEdge = rect.right - edge.left;
+    }
   }
 
   return {
     overflowMm: round1(Math.max(0, overflow) / CSS_PX_PER_MM) || 0,
     overflowRightMm: round1(Math.max(0, overflowRight) / CSS_PX_PER_MM) || 0,
-    element: culprit
-      ? `${String(culprit.tagName || '').toLowerCase()}${typeof culprit.className === 'string' && culprit.className.trim() ? `.${culprit.className.trim().split(/\s+/)[0]}` : ''}`
-      : null,
+    element: nameOf(culprit),
+    rightElement: nameOf(rightCulprit),
+    block: culprit ? blockOf(culprit, frame) : null,
+    rightBlock: rightCulprit ? blockOf(rightCulprit, frame) : null,
+    rightEdgeMm: rightEdge === null ? null : round1(rightEdge / CSS_PX_PER_MM),
+    frameWidthMm: round1(edge.width / CSS_PX_PER_MM),
+    frameHeightMm: round1(edge.height / CSS_PX_PER_MM),
   };
+}
+
+/** Which way a measured page runs over: 'vertical', 'horizontal', 'both' or null. */
+export function overflowDirection(entry, toleranceMm = CLIP_TOLERANCE_MM) {
+  const vertical = Number(entry?.overflowMm) > toleranceMm;
+  const horizontal = Number(entry?.overflowRightMm) > toleranceMm;
+  if (vertical && horizontal) return 'both';
+  return vertical ? 'vertical' : horizontal ? 'horizontal' : null;
+}
+
+/** The sentence that states exactly what was measured for one clipped page. */
+export function clippedPageMessage(entry, toleranceMm = CLIP_TOLERANCE_MM) {
+  const direction = overflowDirection(entry, toleranceMm);
+  const foot = `${entry.overflowMm} mm past the foot of the page`;
+  const edge = `${entry.overflowRightMm} mm past the right edge of the page`;
+  const measured = direction === 'both' ? `${foot} and ${edge}` : direction === 'horizontal' ? edge : foot;
+  return `Page ${entry.page} of the report does not fit its printed page area (content runs ${measured}). The report was not issued.`;
 }
 
 /**
  * Refuses to issue a document in which any page is clipped. The thrown error
- * names the page and how far its content ran over, and carries the same
- * diagnostics record the capture's other page-fit refusals carry.
+ * names the page, the direction and how far its content ran over, and carries
+ * the same diagnostics record the capture's other page-fit refusals carry.
  *
  * @param {Element[]} pages the page frames of the composition, in order
  */
@@ -148,14 +195,25 @@ export function assertReportPagesFit(pages, { toleranceMm = CLIP_TOLERANCE_MM } 
   const measured = (pages || []).map((page) => measurePageContent(page));
   const clipped = clippedPages(measured, toleranceMm);
   if (clipped.length === 0) return { pages: measured.length };
-  const first = clipped[0];
-  const error = new Error(
-    `Page ${first.page} of the report does not fit its printed page area (content runs ${first.overflowMm} mm past the foot of the page). The report was not issued.`,
-  );
+  const error = new Error(clippedPageMessage(clipped[0], toleranceMm));
   error.captureDiagnostics = {
     operation: 'report_page_clipped',
+    stage: 'page_integrity',
     pageCount: measured.length,
-    clippedPages: clipped.slice(0, 8).map(({ page, overflowMm, overflowRightMm, element }) => ({ page, overflowMm, overflowRightMm, element })),
+    toleranceMm,
+    clippedPages: clipped.slice(0, 8).map((entry) => ({
+      page: entry.page,
+      direction: overflowDirection(entry, toleranceMm),
+      overflowMm: entry.overflowMm,
+      overflowRightMm: entry.overflowRightMm,
+      element: entry.element,
+      rightElement: entry.rightElement,
+      block: entry.block,
+      rightBlock: entry.rightBlock,
+      rightEdgeMm: entry.rightEdgeMm,
+      frameWidthMm: entry.frameWidthMm,
+      frameHeightMm: entry.frameHeightMm,
+    })),
   };
   throw error;
 }

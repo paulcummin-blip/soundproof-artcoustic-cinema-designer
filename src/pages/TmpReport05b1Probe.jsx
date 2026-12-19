@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from "react";
+import { TmpGenerateClientReport } from "@/pages/RP22ClientReport";
+import { snapshotIssuedComposition } from "@/components/library/issuedDocument/recordIssuedExport";
+import { ISSUED_DOCUMENT_COMPOSITION } from "@/components/library/issuedDocument/issuedDocumentTypes";
+import { captureDocumentHtml } from "@/components/library/compositionCapture";
+import { reportFontCSS } from "@/components/library/reportCaptureFont";
+import { setReportPaper } from "@/components/library/reportRasterFidelity";
+import { normaliseCapturePresentation } from "@/components/library/captureGeometry";
+import { centreCapturedRp22Labels } from "@/components/library/centreCapturedRp22Labels";
+import { inlineSvgCaptureImages } from "@/components/library/inlineSvgCaptureImages";
+import { applyPrintHeaderLogoSizing } from "@/components/report/printHeaderLogoSizing";
+import { resolvePageComposer } from "@/components/library/issuedDocument/issuedDocumentPageComposers";
+import { measurePageContent, clippedPages, overflowDirection } from "@/components/library/reportPageIntegrity";
+
+// TEMPORARY REPORT-05B.1 probe. Read-only: mounts the saved report WITHOUT storing it, then runs
+// the capture's own layout steps and measures every page. Deleted after the investigation.
+const MM = 96 / 25.4;
+const mm = (v) => Math.round((v / MM) * 10) / 10;
+
+async function probe(setOut) {
+  const comp = ISSUED_DOCUMENT_COMPOSITION.project;
+  const snap = snapshotIssuedComposition("project");
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;left:-20000px;top:0;width:186mm;height:4000px;border:0;background:#fff;";
+  document.body.appendChild(frame);
+  const d = frame.contentDocument;
+  d.open();
+  d.write(captureDocumentHtml({ nodeHtml: snap.nodeHtml, bodyClass: comp.bodyClass, styles: snap.styles + "\n" + reportFontCSS }));
+  d.close();
+  const win = frame.contentWindow;
+  await new Promise((r) => (d.readyState === "complete" ? r() : win.addEventListener("load", r, { once: true })));
+  setReportPaper(d, 186);
+  await d.fonts.ready;
+  await Promise.all([...new Set([...d.querySelectorAll("p,td,th,h1,h2,h3,span,div")].slice(0, 400).map((n) => win.getComputedStyle(n).fontFamily))].map((f) => d.fonts.load(`16px ${f}`).catch(() => null)));
+  await d.fonts.ready;
+  normaliseCapturePresentation(d, comp.pageSelector);
+  centreCapturedRp22Labels(d);
+  await inlineSvgCaptureImages(d, new AbortController().signal, { includeHtmlImages: true });
+  applyPrintHeaderLogoSizing(d);
+  const composer = resolvePageComposer(comp.pageComposer);
+  if (composer) await composer(d, { contentHeightMm: 273 });
+  const cands = [...d.querySelectorAll(comp.pageSelector)];
+  const pages = cands.filter((e) => !cands.some((o) => o !== e && o.contains(e)) && e.getBoundingClientRect().width > 1);
+  const measured = pages.map((p) => measurePageContent(p));
+  const clipped = clippedPages(measured);
+  const detail = [];
+  for (const c of clipped) {
+    const page = pages[c.page - 1];
+    const edge = page.getBoundingClientRect();
+    const hits = [];
+    for (const el of page.querySelectorAll("*")) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      if (r.right - edge.right > 0.5 || r.bottom - edge.bottom > 0.5) {
+        const cs = win.getComputedStyle(el);
+        hits.push({
+          tag: el.tagName.toLowerCase(), cls: String(el.className?.baseVal ?? el.className).slice(0, 70),
+          over_right_mm: mm(r.right - edge.right), over_bottom_mm: mm(r.bottom - edge.bottom),
+          w_mm: mm(r.width), left_mm: mm(r.left - edge.left),
+          sw: el.scrollWidth, cw: el.clientWidth, ws: cs.whiteSpace, ov: cs.overflowX, disp: cs.display, font: cs.fontFamily.slice(0, 40),
+          txt: (el.childElementCount === 0 ? (el.textContent || "").trim().slice(0, 30) : ""),
+          parent: `${el.parentElement?.tagName.toLowerCase()}.${String(el.parentElement?.className?.baseVal ?? el.parentElement?.className).slice(0, 50)}`,
+        });
+      }
+    }
+    detail.push({ page: c.page, direction: overflowDirection(c), m: c, cls: String(page.className).slice(0, 80), hits: hits.slice(0, 12) });
+  }
+  frame.remove();
+  setOut({ pages: pages.length, clippedCount: clipped.length, summary: clipped.map((c) => ({ page: c.page, dir: overflowDirection(c), v: c.overflowMm, h: c.overflowRightMm, el: c.element, rel: c.rightElement, blk: c.block, rblk: c.rightBlock })), detail,
+    fonts: [...d.fonts].filter((f) => f.status === "loaded").map((f) => f.family).slice(0, 8) });
+}
+
+export default function TmpReport05b1Probe() {
+  const [out, setOut] = useState(null);
+  const [status, setStatus] = useState("waiting for report");
+  useEffect(() => {
+    let last = -1, stable = 0, started = false;
+    const timer = setInterval(async () => {
+      const n = document.querySelectorAll(".client-report-root .client-report-page, .client-report-root .report-page-block, .client-report-root .tech-param-page, .client-report-root .rp22-param-page").length;
+      const busy = /is coming together|Preparing report|Writing Report|Building Report/i.test(document.body.innerText || "");
+      if (n === last && n > 10 && !busy) stable += 1; else stable = 0;
+      last = n;
+      setStatus(`pages in document: ${n} (stable ${stable})`);
+      if (stable >= 4 && !started) {
+        started = true;
+        clearInterval(timer);
+        try { await probe(setOut); } catch (e) { setOut({ error: String(e?.stack || e).slice(0, 800) }); }
+      }
+    }, 2500);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div>
+      <pre id="probe-out" style={{ position: "fixed", top: 0, left: 0, zIndex: 99999, background: "#fff", color: "#000", fontSize: 11, padding: 8, maxWidth: "100vw", maxHeight: "100vh", overflow: "auto", whiteSpace: "pre-wrap" }}>
+        {out ? JSON.stringify(out, null, 1) : status}
+      </pre>
+      <TmpGenerateClientReport reportIntent={{ exportPdf: false, updateReport: false, autoStore: false, regenerateIntent: false }} onStored={() => {}} />
+    </div>
+  );
+}

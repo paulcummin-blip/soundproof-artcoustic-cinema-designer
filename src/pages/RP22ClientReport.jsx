@@ -158,6 +158,7 @@ export default function RP22ClientReport() {
   </>;
 }
 
+export { GenerateClientReport as TmpGenerateClientReport }; // TEMP REPORT-05B.1 probe
 function GenerateClientReport({ reportIntent, onStored }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
