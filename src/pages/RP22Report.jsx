@@ -1122,6 +1122,9 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
         seatingPositions: seats,
         mlpSeatId: rspSeatId,
         contributionsByKey: showDesignRating ? asdrContributionsByKey : null,
+        // REPORT-04: the same Products Selected schedule the overview page prints,
+        // so a parameter's product justification names exactly those products.
+        productsSelected: systemSummary,
     };
 
     if (showLoadingReport && isAutoPrintPreparing) {
@@ -1452,6 +1455,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                                     screenFrontPlaneM={app?.screenFrontPlaneM}
                                     screen={screen}
                                     systemSummary={systemSummary}
+                                    engineeringSummary={engineeringSummary}
                                 />
                             </div>
 

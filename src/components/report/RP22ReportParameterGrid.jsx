@@ -10,6 +10,9 @@ import TechnicalParameterPage from "@/components/report/technical/TechnicalParam
 import { getCategoryForParam, getCategoryColour, getHumanTitleForParam } from "@/components/report/technical/technicalParameterMeta";
 import { useParameterGridAuthority } from "@/components/report/technical/useParameterGridAuthority.jsx";
 import P15P21AssumptionControl from "@/components/report/P15P21AssumptionControl";
+import { buildProductFacts } from "@/components/report/technical/productJustification/productFacts";
+import { buildParameterProductNarrative } from "@/components/report/technical/productJustification/productNarrative";
+import { estimateCardMm, planPageTiers } from "@/components/report/technical/productJustification/parameterPageBudget";
 
 /* ---------- Canonical RP22 parameter definitions ---------- */
 const RP22_PARAMS = RP22_PRESENTATION_PARAMETERS;
@@ -26,6 +29,10 @@ export const TECHNICAL_PARAMETER_CARDS_PER_PAGE = 3;
  *   rearSubsCount       — number
  *   variant             — "screen" (default) or "print"
  *   contributionsByKey  — ASDR contributions by key
+ *   productsSelected    — the Products Selected schedule the report prints
+ *                         ({ lcr, surrounds, overheads, subs, acousticTreatment });
+ *                         when present, the parameters it concerns carry a short
+ *                         product justification (REPORT-04)
  */
 export default function RP22ReportParameterGrid({
   engineeringSummary,
@@ -35,6 +42,7 @@ export default function RP22ReportParameterGrid({
   mlpSeatId,
   variant = "screen",
   contributionsByKey = null,
+  productsSelected = null,
 }) {
   const isPrintVariant = variant === "print";
 
@@ -73,6 +81,11 @@ export default function RP22ReportParameterGrid({
         : null
   );
 
+  const productFacts = React.useMemo(
+    () => (productsSelected ? buildProductFacts(productsSelected) : null),
+    [productsSelected],
+  );
+
   /* ----- Render a single compliance tile (screen variant) ----- */
   const renderCard = (param) => {
     const resolvedThresholds = resolveThresholds(param);
@@ -105,7 +118,7 @@ export default function RP22ReportParameterGrid({
   };
 
   /* ----- Render a single redesigned Technical Report parameter card (print variant) ----- */
-  const renderPrintCard = (param) => {
+  const renderPrintCard = (param, productNarrative = null) => {
     const resolvedThresholds = resolveThresholds(param);
     const atomic = readReportParameter(engineeringSummary, param.id);
     const resolvedParam = (param.id === 12 || param.id === 13 || param.id === 14 || param.id === 18)
@@ -141,6 +154,7 @@ export default function RP22ReportParameterGrid({
           statusNote={statusNote}
           asdrFooter={asdrFooter}
           assumed={engineeringSummary?.roomResultsByParameter?.[param.id]?.assumed === true}
+          productNarrative={productNarrative}
         />
         {isP15P21 && (
           <P15P21AssumptionControl
@@ -176,6 +190,44 @@ export default function RP22ReportParameterGrid({
       pages.push({ pageParams, segments });
     }
 
+    // REPORT-04: the product justification each card may carry. A page gives its
+    // cards the richest wording its remaining space allows, so a page never
+    // overflows and no existing content moves, shrinks or is cut.
+    const narrativeByParam = {};
+    pages.forEach((page, pageIdx) => {
+      const cards = page.pageParams.map((param) => {
+        const narrative = buildParameterProductNarrative({
+          paramId: param.id,
+          facts: productFacts,
+          systemSummary: productsSelected,
+          engineeringSummary,
+        });
+        const room = engineeringSummary?.roomResultsByParameter?.[param.id];
+        return {
+          param,
+          narrative,
+          baseMm: estimateCardMm({
+            paramId: param.id,
+            short: param.short,
+            seatRowCount: seatMapFor(param)?.length || 0,
+            statusNote: room?.note ?? null,
+            targetBasisNote: room?.targetBasisNote ?? room?.detail ?? null,
+            hasAsdrFooter: !!buildAsdrFooter(param.id),
+          }),
+        };
+      });
+      const tiers = planPageTiers({ isFirst: pageIdx === 0, segmentCount: page.segments.length, cards });
+      cards.forEach((card, index) => {
+        const tier = tiers[index];
+        if (!card.narrative || tier === 'none') return;
+        narrativeByParam[card.param.id] = {
+          tier,
+          productsLine: card.narrative.productsLine,
+          text: tier === 'full' ? card.narrative.full : tier === 'compact' ? card.narrative.compact : null,
+        };
+      });
+    });
+
     return (
       <div className="rp22-params-grid rp22-params-print-groups tech-params-print-groups">
         {pages.map((page, pageIdx) => (
@@ -185,7 +237,7 @@ export default function RP22ReportParameterGrid({
             isFirst={pageIdx === 0}
             segments={page.segments.map((segment) => ({
               category: segment.category,
-              cards: segment.params.map((param) => renderPrintCard(param)),
+              cards: segment.params.map((param) => renderPrintCard(param, narrativeByParam[param.id] || null)),
             }))}
           />
         ))}

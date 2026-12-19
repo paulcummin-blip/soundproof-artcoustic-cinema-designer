@@ -117,6 +117,7 @@ export default function TechnicalParameterCard({
   variant = "print",
   assumed = false,
   categoryColour = null,
+  productNarrative = null,
 }) {
   // P19 is RSP-only: it is never drawn as a seat-scoped card, so it can never
   // render a P19 seat table — whatever scope legacy data states for it.
@@ -206,6 +207,43 @@ export default function TechnicalParameterCard({
           {humanTitle}
         </div>
       </div>
+
+      {/* 1b. REPORT-04 — the selected Artcoustic products and why they suit this
+          parameter. Additive: it sits between the heading and the result panel and
+          changes nothing below it. Absent unless the page has room for it. */}
+      {productNarrative && (productNarrative.productsLine || productNarrative.text) && (
+        <div
+          className="tech-param-product-justification"
+          data-product-justification={productNarrative.tier}
+          style={{ display: "flex", flexDirection: "column", gap: u.mt1 }}
+        >
+          {productNarrative.productsLine && (
+            <div
+              style={{
+                fontSize: u.fsBody,
+                fontWeight: 700,
+                color: "#213428",
+                fontFamily: BODY_FONT,
+                lineHeight: isScreen ? 1.45 : 1.3,
+              }}
+            >
+              {productNarrative.productsLine}
+            </div>
+          )}
+          {productNarrative.text && (
+            <div
+              style={{
+                fontSize: u.fsBody,
+                color: "#3E4349",
+                fontFamily: BODY_FONT,
+                lineHeight: isScreen ? 1.45 : 1.3,
+              }}
+            >
+              {productNarrative.text}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. RESULT AREA */}
       <div

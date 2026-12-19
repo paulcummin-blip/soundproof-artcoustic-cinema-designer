@@ -17,6 +17,7 @@ import React from "react";
 import TechnicalLevelBadge from "./TechnicalLevelBadge";
 import { activeLength } from "@/components/utils/activeLengthText";
 import { statedProducts } from "@/components/report/reportProductsSelected";
+import { buildOverviewContributions, CONTRIBUTION_NOTE } from "@/components/report/technical/productJustification/overviewContribution";
 import { rp23DisplayAngleDeg, rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
 
 import {
@@ -60,7 +61,23 @@ export default function TechnicalProjectOverview({
   screenFrontPlaneM,
   screen,
   systemSummary,
+  engineeringSummary = null,
 }) {
+  // REPORT-04: which published results each product group takes part in. Read
+  // from the published snapshot; empty until a result is stated.
+  const productGroups = [
+    { key: "lcr", label: "LCR", models: systemSummary?.lcr },
+    { key: "surrounds", label: "SURROUNDS", models: systemSummary?.surrounds },
+    { key: "overheads", label: "OVERHEADS", models: systemSummary?.overheads },
+    { key: "subs", label: "SUBWOOFERS", models: systemSummary?.subs },
+    { key: "acousticTreatment", label: "ACOUSTIC TREATMENT", models: systemSummary?.acousticTreatment },
+  ].filter(({ models }) => statedProducts(models).length > 0);
+  const contributions = buildOverviewContributions({
+    engineeringSummary,
+    groups: productGroups.map(({ key }) => key),
+  });
+  const hasContributions = Object.keys(contributions).length > 0;
+
   // ── Compute per-row viewing geometry from live seat + screen data ──
   const screenY = Number.isFinite(screenFrontPlaneM) ? screenFrontPlaneM : 0;
   const scrW = screenMetrics?.viewWm || 0;
@@ -341,17 +358,9 @@ export default function TechnicalProjectOverview({
       <div className="print-avoid-break" style={{ ...cardStyle, marginBottom: 0 }}>
         <div style={sectionLabelStyle}>PRODUCTS SELECTED</div>
         <div style={{ display: "flex", flexDirection: "column", gap: "3mm" }}>
-          {[
-            { label: "LCR", models: systemSummary?.lcr },
-            { label: "SURROUNDS", models: systemSummary?.surrounds },
-            { label: "OVERHEADS", models: systemSummary?.overheads },
-            { label: "SUBWOOFERS", models: systemSummary?.subs },
-            { label: "ACOUSTIC TREATMENT", models: systemSummary?.acousticTreatment },
-          ]
-            // Only layers the design actually has are stated: a 5.1 system is not
-            // missing its overheads, so the row is omitted, never filled in.
-            .filter(({ models }) => statedProducts(models).length > 0)
-            .map(({ label, models }, i, arr) => (
+          {/* Only layers the design actually has are stated: a 5.1 system is not
+              missing its overheads, so the row is omitted, never filled in. */}
+          {productGroups.map(({ key, label, models }, i, arr) => (
             <div
               key={label}
               style={{
@@ -383,10 +392,37 @@ export default function TechnicalProjectOverview({
                 }}
               >
                 {statedProducts(models).join(", ")}
+                {contributions[key] && (
+                  <div
+                    data-product-contribution={key}
+                    style={{
+                      fontSize: "8pt",
+                      color: COLORS.secondary,
+                      lineHeight: 1.3,
+                      marginTop: "0.8mm",
+                    }}
+                  >
+                    {contributions[key]}
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
+        {hasContributions && (
+          <div
+            data-product-contribution-note="true"
+            style={{
+              fontSize: "7.5pt",
+              color: COLORS.label,
+              fontFamily: FONT_BODY,
+              lineHeight: 1.3,
+              marginTop: "3mm",
+            }}
+          >
+            {CONTRIBUTION_NOTE}
+          </div>
+        )}
       </div>
     </div>
   );
