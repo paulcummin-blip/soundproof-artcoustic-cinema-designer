@@ -54,6 +54,11 @@ export const ISSUED_DOCUMENT_LABEL = Object.freeze({
 export const ISSUED_DOCUMENT_PAGE_COMPOSER = Object.freeze({
   /** The Current Speaker Design schedule: as many A4 content frames as it needs. */
   SPEAKER_DESIGN: 'speaker_design',
+  /**
+   * The Project Report's fixed-frame pages: a page whose content is taller than
+   * its frame continues, whole sections at a time, on a continuation page.
+   */
+  PROJECT_REPORT: 'project_report',
 });
 
 /** The document types that belong to the Library's Generated Reports section. */
@@ -140,11 +145,13 @@ export const ISSUED_DOCUMENT_COMPOSITION = Object.freeze({
     // The appended technical document is part of this same printed PDF.
     pageSelector: `.client-report-page, ${TECHNICAL_REPORT_PAGES}`,
     bodyClass: 'client-report-printing',
+    pageComposer: ISSUED_DOCUMENT_PAGE_COMPOSER.PROJECT_REPORT,
   }),
   [ISSUED_DOCUMENT_TYPE.VISUAL]: Object.freeze({
     nodeSelector: '.client-report-root',
     pageSelector: '.client-report-page',
     bodyClass: 'client-report-printing',
+    pageComposer: ISSUED_DOCUMENT_PAGE_COMPOSER.PROJECT_REPORT,
   }),
   [ISSUED_DOCUMENT_TYPE.TECHNICAL]: Object.freeze({
     nodeSelector: '.print-only.print-keep-layout',

@@ -29,6 +29,7 @@ import {
   REPORT_FONT_BODY as FONT_BODY,
 } from '@/components/report/typography/reportTypography';
 import { normalizeLevelForDisplay } from '@/components/utils/rp22LevelDisplay';
+import { formatReportAngleRange } from '@/components/report/reportNumberPresentation';
 
 const DASH = '—';
 
@@ -42,11 +43,11 @@ function rowGeometry(row) {
     .map((seat) => normalizeLevelForDisplay(seat?.level))
     .filter((value) => value && value !== DASH))];
 
+  // REPORT-05B: whole degrees, one value where both rounded endpoints agree. The
+  // published full-precision angles stay the authority for the RP23 levels.
   const angleText = angles.length === 0
     ? DASH
-    : angles.length === 1
-      ? `${angles[0].toFixed(1)}°`
-      : `${Math.min(...angles).toFixed(1)}° – ${Math.max(...angles).toFixed(1)}°`;
+    : formatReportAngleRange(Math.min(...angles), Math.max(...angles));
 
   return {
     key: row?.rowIndex ?? row?.label,
@@ -141,10 +142,11 @@ export default function ProjectReportSystemOverview({
   const geometrySeatsTrack = `calc(100% - ${scheduleRoleTrack} - ${scheduleLinkTrack} - ${scheduleGapPx * 2}px)`;
 
   return (
-    <div style={{ fontFamily: FONT_BODY, color: '#1B1A1A' }}>
-      <div className="client-report-print-heading">
+    <div data-print-flow="" style={{ fontFamily: FONT_BODY, color: '#1B1A1A' }}>
+      <div className="client-report-print-heading" data-print-heading="">
         <h1
           className="client-report-print-heading__title"
+          data-print-heading-title=""
           style={{
             margin: print ? 0 : '0 0 12px 0',
             fontFamily: FONT_HEADING,

@@ -20,9 +20,11 @@
 
 import { ISSUED_DOCUMENT_PAGE_COMPOSER } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { composeSpeakerDesignPages } from '@/components/report/speakerDesign/speakerDesignPaging';
+import { composeReportContinuations } from '@/components/library/reportContinuationComposer';
 
 const COMPOSERS = Object.freeze({
   [ISSUED_DOCUMENT_PAGE_COMPOSER.SPEAKER_DESIGN]: composeSpeakerDesignPages,
+  [ISSUED_DOCUMENT_PAGE_COMPOSER.PROJECT_REPORT]: composeReportContinuations,
 });
 
 /**

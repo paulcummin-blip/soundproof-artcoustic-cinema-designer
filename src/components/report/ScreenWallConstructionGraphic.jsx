@@ -8,6 +8,7 @@ import { calculateAzimuth } from '@/components/utils/aimingUtils';
 import { SCREEN_BUFFER_M } from '@/components/room/rv/utils/rvGeometry';
 import { calculateLcrAcousticCentreBand } from '@/components/utils/acoustics/acousticCentreBand';
 import { subwooferDisplayLabel } from '@/components/utils/subwooferDisplayLabel';
+import { roundWhole } from '@/components/report/reportNumberPresentation';
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -81,9 +82,10 @@ function fmtMm(m) {
 }
 
 function fmtDeg(deg) {
-  const d = num(deg);
-  if (Math.abs(d) < 0.05) return '0°';
-  return `${d > 0 ? '+' : ''}${d.toFixed(1)}°`;
+  // REPORT-05B: whole degrees; an angle that rounds to nothing is stated as 0°.
+  const whole = roundWhole(num(deg));
+  if (!whole) return '0°';
+  return `${whole > 0 ? '+' : ''}${whole}°`;
 }
 
 function normalizeModelKey(value) {

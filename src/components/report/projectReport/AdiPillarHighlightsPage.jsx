@@ -38,8 +38,11 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
   const list = (Array.isArray(pillars) ? pillars : []).filter(Boolean);
   if (list.length === 0) return null;
 
+  // REPORT-05B: in print the page is a flow of COMPLETE sections — the heading,
+  // each pillar, then the RP22 Performance Overview — spaced by one gap, so an
+  // overfull page continues on a second page whole sections at a time.
   const containerStyle = print
-    ? { width: '100%', fontFamily: FONT_BODY }
+    ? { width: '100%', fontFamily: FONT_BODY, display: 'flex', flexDirection: 'column', gap: '3mm' }
     : {
         padding: '28px 30px',
         background: '#FFFFFF',
@@ -50,12 +53,16 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
       };
 
   const pillarGap = print ? '3mm' : 14;
+  const pillarSections = list.map((pillar) => (
+    <PillarSection key={pillar.id} pillar={pillar} print={print} />
+  ));
 
   return (
-    <div style={containerStyle}>
-      <div className="client-report-print-heading">
+    <div style={containerStyle} {...(print ? { 'data-print-flow': '' } : {})}>
+      <div className="client-report-print-heading" data-print-heading="">
         <h1
           className="client-report-print-heading__title"
+          data-print-heading-title=""
           style={{
             margin: print ? 0 : '0 0 8px 0',
             fontFamily: FONT_HEADING,
@@ -69,6 +76,7 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
         </h1>
         <p
           className={print ? 'client-report-print-heading__subtitle' : undefined}
+          data-print-heading-subtitle=""
           style={print ? undefined : {
             margin: 0,
             fontFamily: FONT_BODY,
@@ -82,18 +90,18 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
         </p>
       </div>
 
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: pillarGap,
-        marginTop: print ? '3mm' : 14,
-      }}>
-        {list.map((pillar) => (
-          <PillarSection key={pillar.id} pillar={pillar} print={print} />
-        ))}
-      </div>
+      {print ? pillarSections : (
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: pillarGap,
+          marginTop: 14,
+        }}>
+          {pillarSections}
+        </div>
+      )}
 
-      <AdiPillarOverviewTable overview={overview} print={print} />
+      <AdiPillarOverviewTable overview={overview} print={print} flow={print} />
     </div>
   );
 }

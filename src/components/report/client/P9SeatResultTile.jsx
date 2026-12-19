@@ -20,6 +20,7 @@
 
 import React from "react";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
+import { formatReportAngle } from "@/components/report/reportNumberPresentation";
 
 const FONT_BODY = "Didact Gothic, Century Gothic, sans-serif";
 
@@ -73,7 +74,7 @@ export default function P9SeatResultTile({ seat, print }) {
           whiteSpace: "nowrap",
         }}
       >
-        {seat.assessed ? `${Number(seat.angle).toFixed(1)}°` : "—"}
+        {seat.assessed ? formatReportAngle(Number(seat.angle)) : "—"}
       </span>
       <RP22GradingPill
         level={seat.assessed ? seat.level : null}

@@ -38,7 +38,7 @@ const RULE = '#DCDBD6';
 
 const DASH = '—';
 
-export default function AdiPillarOverviewTable({ overview = null, print = false }) {
+export default function AdiPillarOverviewTable({ overview = null, print = false, flow = false }) {
   if (!overview) return null;
 
   const labelFont = print ? 8 : 10;
@@ -46,8 +46,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false 
   const cellPad = print ? '1.2mm 1mm' : '5px 4px';
 
   return (
-    <div style={{
-      marginTop: print ? '3mm' : 14,
+    <div data-print-overview="" style={{
+      // In the print flow the page's own gap spaces this section from the one above.
+      marginTop: flow ? 0 : (print ? '3mm' : 14),
       borderTop: `2px solid ${INK}`,
       paddingTop: print ? '2mm' : 8,
     }}>

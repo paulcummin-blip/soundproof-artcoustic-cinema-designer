@@ -19,6 +19,8 @@
  * never measures and never recomputes a deviation.
  */
 
+import { formatReportAngle } from "@/components/report/reportNumberPresentation";
+
 /** A missing or blank published value is absent, never zero. */
 function isMissing(value) {
   return value == null || value === "";
@@ -39,9 +41,9 @@ export function toCentreLineDegrees(azimuthDeg) {
   return theta <= 180 ? theta : 360 - theta;
 }
 
-/** A degrees value read as copy: one decimal place with the degree sign. */
+/** A degrees value read as copy: whole degrees with the degree sign (REPORT-05B). */
 export function formatAngle(deg) {
   if (isMissing(deg)) return null;
   const value = Number(deg);
-  return Number.isFinite(value) ? `${value.toFixed(1)}°` : null;
+  return Number.isFinite(value) ? formatReportAngle(value) : null;
 }

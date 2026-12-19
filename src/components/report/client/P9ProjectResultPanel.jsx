@@ -16,6 +16,7 @@
 
 import React from "react";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
+import { formatReportAngle } from "@/components/report/reportNumberPresentation";
 
 const FONT_BODY = "Didact Gothic, Century Gothic, sans-serif";
 
@@ -39,7 +40,7 @@ export default function P9ProjectResultPanel({ result, print }) {
         <div className="client-report-print-result__content" style={{ fontFamily: FONT_BODY }}>
           <div className="client-report-print-result__label">{P9_RESULT_COPY.title}</div>
           <div className="client-report-print-result__explanation">
-            {`${P9_RESULT_COPY.label}: ${Number(result.angle).toFixed(1)}° · ${result.level}`}
+            {`${P9_RESULT_COPY.label}: ${formatReportAngle(Number(result.angle))} · ${result.level}`}
           </div>
           <div className="client-report-print-result__supporting">
             {`${P9_RESULT_COPY.explanation}${identity ? ` Limiting seat: ${identity}.` : ""}`}
@@ -102,7 +103,7 @@ export default function P9ProjectResultPanel({ result, print }) {
             whiteSpace: "nowrap",
           }}
         >
-          {`${Number(result.angle).toFixed(1)}°`}
+          {formatReportAngle(Number(result.angle))}
         </span>
         <RP22GradingPill
           level={result.level}

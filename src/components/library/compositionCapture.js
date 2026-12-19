@@ -47,6 +47,7 @@ import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
 import { installCanvasGradientGuard, neutraliseDegenerateGradients } from './canvasGradientGuard';
 import { resolvePageComposer } from '@/components/library/issuedDocument/issuedDocumentPageComposers';
 import { pageFitRecords } from '@/components/library/issuedDocument/capturePageFitDiagnostics';
+import { assertReportPagesFit } from '@/components/library/reportPageIntegrity';
 import { pageMeasurement } from '@/components/proposal/export/composition/proposalPageGeometry';
 import { proposalPageInventory, sameProposalBoundaries } from '@/components/proposal/export/composition/proposalCompositionInventory';
 import { elementLabel, elementIdentifier, unitIdentityOf } from '@/components/proposal/export/composition/paginationFailureDiagnostics';
@@ -519,6 +520,13 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     }
     if(proposalRoot)frameProposalPhotos(proposalRoot);
     const pages = collected;
+
+    // REPORT-05B: a report page is never issued with content cut through. The
+    // rendered content of every page is measured against its own printable area;
+    // a clipped page stops the capture, so no clipped PDF is ever stored.
+    if (!proposalRoot && !isSchedule) {
+      diag.spanSync('page_integrity', () => assertReportPagesFit(pages), ds);
+    }
 
     // Judged by the page's LAYOUT size at the unchanged tolerance: genuinely
     // oversized content is still rejected, unintended scaling never is.

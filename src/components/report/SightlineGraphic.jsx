@@ -1,5 +1,6 @@
 import React from 'react';
 import { activeLength, activeLengthList } from '@/components/utils/activeLengthText';
+import { formatReportAngle } from '@/components/report/reportNumberPresentation';
 
 // ---------------------------------------------------------------------------
 // SightlineGraphic
@@ -56,7 +57,8 @@ function makeTransform({ roomLengthM, roomHeightM, svgW, svgH, pad }) {
   return { toX, toY, scale, drawW, drawH, offsetX, offsetY };
 }
 
-function fmt1(n) { return Number.isFinite(n) ? n.toFixed(1) : '—'; }
+// REPORT-05B: every angle is stated in whole degrees (presentation only).
+const fmtDeg = (n) => formatReportAngle(n);
 function fmtM(n) { return Number.isFinite(n) ? activeLength(n) : '—'; }
 
 // ---------------------------------------------------------------------------
@@ -346,10 +348,10 @@ function DataTable({ rowData }) {
   const cols = [
     { label: 'Row',                   key: 'rowNumber',               fmt: (v) => `Row ${v}` },
     { label: 'Viewing Distance',      key: 'viewingDistanceM',        fmt: fmtM },
-    { label: 'Horiz. Viewing Angle',  key: 'horizontalViewingAngleDeg', fmt: (v) => `${fmt1(v)}°` },
-    { label: 'Vert. Angle to Top',    key: 'verticalAngleToTopDeg',   fmt: (v) => `${fmt1(v)}°` },
-    { label: 'Vert. Angle to Bottom', key: 'verticalAngleToBottomDeg',fmt: (v) => `${fmt1(v)}°` },
-    { label: 'Total Vert. Angle',     key: 'totalVerticalAngleDeg',   fmt: (v) => `${fmt1(v)}°` },
+    { label: 'Horiz. Viewing Angle',  key: 'horizontalViewingAngleDeg', fmt: fmtDeg },
+    { label: 'Vert. Angle to Top',    key: 'verticalAngleToTopDeg',   fmt: fmtDeg },
+    { label: 'Vert. Angle to Bottom', key: 'verticalAngleToBottomDeg',fmt: fmtDeg },
+    { label: 'Total Vert. Angle',     key: 'totalVerticalAngleDeg',   fmt: fmtDeg },
     { label: 'Compliance Note',       key: 'complianceNote',          fmt: (v) => v || '—' },
   ];
 

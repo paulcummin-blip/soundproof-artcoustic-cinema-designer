@@ -19,6 +19,7 @@
 
 import React from "react";
 import { getSeatGradeColors } from "./visualReportSeatStyle";
+import { formatReportAngle } from "@/components/report/reportNumberPresentation";
 import {
   P9_SIDE_FONT_FAMILY,
   P9_WEDGE_FILL_OPACITY,
@@ -44,7 +45,7 @@ function normaliseLevelLabel(level) {
 }
 
 function formatAngle(angle) {
-  return Number.isFinite(Number(angle)) ? `${Number(angle).toFixed(1)}°` : "—";
+  return Number.isFinite(Number(angle)) ? formatReportAngle(Number(angle)) : "—";
 }
 
 export default function P9SideSectionDrawing({ geometry, className, style }) {
