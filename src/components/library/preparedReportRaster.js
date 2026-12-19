@@ -5,10 +5,87 @@ import { Context } from 'html2canvas/dist/lib/core/context.js';
 import { CacheStorage } from 'html2canvas/dist/lib/core/cache-storage.js';
 import { Bounds, parseBounds } from 'html2canvas/dist/lib/css/layout/bounds.js';
 // Initialise the node parser before CanvasRenderer, matching the library entry point (circular CommonJS dependency).
-import { parseTree } from 'html2canvas/dist/lib/dom/node-parser.js';
+import { parseTree, isSVGElementNode } from 'html2canvas/dist/lib/dom/node-parser.js';
 import { CanvasRenderer } from 'html2canvas/dist/lib/render/canvas/canvas-renderer.js';
-import { DocumentCloner } from 'html2canvas/dist/lib/dom/document-cloner.js';
+import { DocumentCloner, copyCSSStyles } from 'html2canvas/dist/lib/dom/document-cloner.js';
 import { FontMetrics } from 'html2canvas/dist/lib/render/font-metrics.js';
+import { diag } from './exportDiagnostics.js';
+
+// REPORT-05C. html2canvas copies the full computed style of every SVG element
+// onto its clone in one uninterrupted pass: with a few thousand drawing elements
+// that freezes the browser (Safari for tens of seconds). The copy below is the
+// same copy, made by the same html2canvas function, from the same live computed
+// style of the same unchanged source document, onto the same clone: only its
+// timing changes. It runs in short measured slices so the page keeps painting
+// and the elapsed timer keeps counting.
+const SLICE_MS = 8;
+const MACROTASK_EVERY_MS = 40;
+
+const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+
+let copyState = null;
+
+class DeferredSvgStyleCloner extends DocumentCloner {
+  createElementClone(node) {
+    const clone = super.createElementClone(node);
+    if (copyState && isSVGElementNode(node)) copyState.clones.set(node, clone);
+    return clone;
+  }
+}
+
+// While the clone is constructed, an SVG element's computed style reports no
+// properties to the library's copy (length 0); the live style is queued instead.
+function deferSvgStyleCopy(view, state) {
+  const original = view.getComputedStyle;
+  view.getComputedStyle = function deferredComputedStyle(element, pseudo) {
+    const style = original.call(view, element, pseudo);
+    if (pseudo || !element || !isSVGElementNode(element)) return style;
+    const clone = state.clones.get(element);
+    if (!clone) return style;
+    state.jobs.push([style, clone]);
+    return new Proxy(style, {
+      get(target, property) {
+        if (property === 'length') return 0;
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  };
+  return () => { view.getComputedStyle = original; };
+}
+
+function yieldToBrowser(macrotask) {
+  if (!macrotask && typeof MessageChannel !== 'undefined') {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+      channel.port2.postMessage(0);
+    });
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function copyStylesInSlices(jobs) {
+  let index = 0;
+  let longest = 0;
+  let lastMacrotask = clock();
+  while (index < jobs.length) {
+    const start = clock();
+    do {
+      const [style, clone] = jobs[index];
+      jobs[index] = null;
+      copyCSSStyles(style, clone);
+      index += 1;
+    } while (index < jobs.length && clock() - start < SLICE_MS);
+    longest = Math.max(longest, clock() - start);
+    if (index < jobs.length) {
+      const macrotask = clock() - lastMacrotask >= MACROTASK_EVERY_MS;
+      await yieldToBrowser(macrotask);
+      if (macrotask) lastMacrotask = clock();
+    }
+  }
+  return { longestSliceMs: Math.round(longest) };
+}
 
 export async function prepareReportPages(scope, pages, viewport, prepareClone, checkFrame) {
   CacheStorage.setContext(window);
@@ -17,21 +94,34 @@ export async function prepareReportPages(scope, pages, viewport, prepareClone, c
   let cloner;
   try {
     pages.forEach((page, i) => page.setAttribute('data-raster-sheet', String(i)));
-    cloner = new DocumentCloner(context, scope.body, { allowTaint: false, inlineImages: false, copyStyles: false });
+    const state = { clones: new WeakMap(), jobs: [] };
+    const restoreStyles = deferSvgStyleCopy(scope.defaultView, state);
+    copyState = state;
+    try {
+      cloner = diag.spanSync('clone_construct', () => new DeferredSvgStyleCloner(context, scope.body, { allowTaint: false, inlineImages: false, copyStyles: false }));
+    } finally {
+      copyState = null;
+      restoreStyles();
+    }
+    // The source document is unchanged while its queued styles are read.
+    await diag.span('clone_style_copy', () => copyStylesInSlices(state.jobs));
   } finally {
     pages.forEach(page => page.removeAttribute('data-raster-sheet'));
   }
-  const frame = await cloner.toIFrame(scope, bounds);
+  const frame = await diag.span('clone_frame', () => cloner.toIFrame(scope, bounds));
   const doc = frame.contentDocument;
-  prepareClone?.(doc);
-  const metrics = new FontMetrics(doc);
-  const sheets = pages.map((page, index) => {
-    const copy = doc.querySelector(`[data-raster-sheet="${index}"]`);
-    if (!copy || copy.offsetWidth !== page.offsetWidth || copy.offsetHeight !== page.offsetHeight) {
-      throw new Error('Report clone dimensions changed');
-    }
-    checkFrame?.(copy, page);
-    return copy;
+  let metrics;
+  const sheets = diag.spanSync('clone_layout', () => {
+    prepareClone?.(doc);
+    metrics = new FontMetrics(doc);
+    return pages.map((page, index) => {
+      const copy = doc.querySelector(`[data-raster-sheet="${index}"]`);
+      if (!copy || copy.offsetWidth !== page.offsetWidth || copy.offsetHeight !== page.offsetHeight) {
+        throw new Error('Report clone dimensions changed');
+      }
+      checkFrame?.(copy, page);
+      return copy;
+    });
   });
   const used = new Set();
   return async (pageNumber, scale) => {
