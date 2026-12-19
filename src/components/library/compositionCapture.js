@@ -446,9 +446,11 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // report wrappers is cleared in this capture document only, before anything is
     // measured, so a correctly composed page is never read as oversized. Page
     // frames and their contents are never touched. Proposal packs are unchanged.
+    const presentationToken = diag.begin('style.presentation', ds);
     const presentation = scope.querySelector('.proposal-print-portal')
       ? null
-      : diag.spanSync('style.presentation', () => normaliseCapturePresentation(scope, pageSelector), ds);
+      : normaliseCapturePresentation(scope, pageSelector);
+    diag.end(presentationToken);
     diag.spanSync('style.rp22_labels', () => centreCapturedRp22Labels(scope), ds);
     if (bodyClass === 'client-report-printing') {
       await diag.span('image_inline', () => inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true }), ds, { checkpoint: true });

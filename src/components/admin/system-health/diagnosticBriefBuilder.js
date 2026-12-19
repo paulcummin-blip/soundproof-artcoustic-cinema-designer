@@ -11,6 +11,8 @@
  * names, and operation identifiers.
  */
 
+import { describeExportTiming } from './exportTimingBrief';
+
 function safe(value, fallback = 'Unknown') {
   if (value === null || value === undefined || value === '') return fallback;
   return value;
@@ -107,6 +109,7 @@ function describeCurrent(presentation) {
     `Source revision: ${safe(o.source_revision, 'Not recorded')}`,
     `Backend release: ${safe(o.backend_release_id, 'Not recorded')}`,
     `Diagnostic message: ${safe(o.diagnostic_summary, 'None recorded')}`,
+    ...describeExportTiming(o.export_diagnostics),
   ];
 }
 

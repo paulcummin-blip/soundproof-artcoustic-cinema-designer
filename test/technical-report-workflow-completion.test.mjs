@@ -38,6 +38,12 @@ async function exportFixture(store, snapshotFailure = false, retry = async () =>
     './reportOperationRegistration': { ensureReportRegistration: async () => {} },
     './reportFailureStage': { monitorFailureFor },
     '@/api/base44Client': { base44: { functions: { invoke: async () => ({}) } } },
+    // REPORT-04B timing diagnostics: pass-through, so the export's own behaviour is what is tested.
+    '@/components/library/exportDiagnostics': {
+      beginExportDiagnostics: () => null,
+      diag: { span: async (_name, fn) => fn(), spanSync: (_name, fn) => fn() },
+    },
+    '@/components/report/isometric/isometricReportReadinessStore': { isometricReportReady: () => true },
   };
   const mod = await loadModule('src/components/report/client/useClientReportPdfExport.js', mocks, {
     window: { print() { prints++; }, open() { opens++; return {}; }, addEventListener() {}, removeEventListener() {} },

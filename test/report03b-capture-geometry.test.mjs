@@ -212,6 +212,12 @@ async function hookFixture({ store, retry }) {
     './reportOperationRegistration': { ensureReportRegistration: async () => { calls.push({ action: 'ensureRegistration' }); } },
     './reportFailureStage': { monitorFailureFor },
     '@/api/base44Client': { base44: { functions: { invoke: async (name, body) => { calls.push(body); return {}; } } } },
+    // REPORT-04B timing diagnostics: pass-through, so the export's own behaviour is what is tested.
+    '@/components/library/exportDiagnostics': {
+      beginExportDiagnostics: () => null,
+      diag: { span: async (_name, fn) => fn(), spanSync: (_name, fn) => fn() },
+    },
+    '@/components/report/isometric/isometricReportReadinessStore': { isometricReportReady: () => true },
   }, {
     window: { addEventListener() {}, removeEventListener() {} }, document: { body: { classList: { remove() {}, add() {} } } },
     crypto: { randomUUID: () => 'op-fictional-0001' }, Image: class { set src(v) { queueMicrotask(() => this.onload()); } },

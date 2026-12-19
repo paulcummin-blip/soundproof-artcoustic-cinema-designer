@@ -5,6 +5,7 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { summariseJourneys } from '../../shared/systemHealth/accessJourney.js';
 import { readIncidentOccurrenceRows, summariseOccurrenceHistory, describeDiagnosticStatus } from '../../shared/systemHealth/incidentPresentation.js';
 import { resolveIncidentIdentity } from '../../shared/systemHealth/incidentIdentityResolver.js';
+import { sanitizeExportDiagnostics } from '../../shared/systemHealth/exportDiagnostics.js';
 
 /**
  * Admin-only incident management for the Sound Proof System Health area.
@@ -101,6 +102,8 @@ export default async function(req) {
           cause_classification: focus.cause_classification || null, cause_summary: focus.cause_summary || null,
           frontend_build_id: focus.frontend_build_id || null, backend_release_id: focus.backend_release_id || null,
           source_revision: focus.source_revision || null,
+          // REPORT-04B: re-sanitised on read; only the fixed-whitelist timing summary can reach the screen.
+          export_diagnostics: sanitizeExportDiagnostics(focus.export_diagnostics),
           // Older records carry no acting user; they stay readable and show as not recorded.
           acting_user: focus.acting_user && typeof focus.acting_user === 'object' ? {
             user_id: focus.acting_user.user_id || null, account_id: focus.acting_user.account_id || null,

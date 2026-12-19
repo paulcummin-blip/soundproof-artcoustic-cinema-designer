@@ -1,0 +1,40 @@
+/**
+ * exportTimingBrief.js
+ * --------------------
+ * REPORT-04B. Turns the compact export timing summary stored with a failed Technical
+ * Report export into plain lines for the diagnostic brief. Pure and read-only.
+ *
+ * It separates three different things that are easy to confuse:
+ *   - WAITING: the stage took a long time (elapsed time);
+ *   - BLOCKED: a browser long task overlapped that stage (the page was frozen);
+ *   - UNKNOWN: the browser does not report long tasks, so blocking cannot be judged.
+ */
+
+const seconds = (ms) => (ms == null ? 'unknown' : `${(ms / 1000).toFixed(1)} s`);
+
+export function describeExportTiming(d) {
+  if (!d || typeof d !== 'object') return [];
+  const stages = Object.entries(d.st || {}).sort((a, b) => (b[1].ms + (b[1].run || 0)) - (a[1].ms + (a[1].run || 0)));
+  const lines = [
+    `Export timing (${d.doc || 'technical_report'}${d.retry ? ', storage retry' : ''}; outcome ${d.terminal || 'not finished'}):`,
+    `  Designer waiting time: ${seconds(d.wait_ms)}${d.pages != null ? ` · ${d.pages} pages` : ''}${d.slowest ? ` · slowest page ${d.slowest.p} (${seconds(d.slowest.ms)})` : ''}`,
+    `  Last stage started: ${d.last_started ? `${d.last_started.n} at ${seconds(d.last_started.at)}` : 'none recorded'}`,
+    `  Last stage completed: ${d.last_done ? `${d.last_done.n} at ${seconds(d.last_done.at)}` : 'none recorded'}`,
+    `  Stages still open: ${d.open?.length ? d.open.join(', ') : 'none'}`,
+  ];
+  if (stages.length) {
+    lines.push('  Slowest stages:');
+    stages.slice(0, 6).forEach(([name, s]) => {
+      lines.push(`    ${name}: ${seconds(s.ms)}${s.run ? ` (+${seconds(s.run)} still running)` : ''}${d.lt?.ok ? `, page blocked ${seconds(s.blk)}` : ''}`);
+    });
+  }
+  lines.push(d.lt?.ok
+    ? `  Browser long tasks: ${d.lt.n} (longest ${seconds(d.lt.max)}, total ${seconds(d.lt.ms)})${d.lt.longest?.st?.length ? `; longest overlapped ${d.lt.longest.st.join(', ')}` : ''}`
+    : '  Browser long tasks: not reported by this browser, so page blocking cannot be judged.');
+  lines.push(`  Browser: ${d.env?.b || 'Unknown'} · tab hidden for ${seconds(d.env?.hms)}${d.env?.hn ? ` (${d.env.hn} visibility changes)` : ''}`);
+  if (d.pre && (d.pre.iso_ready !== null || d.pre.iso_render_ms != null)) {
+    lines.push(`  Illustration: ${d.pre.iso_ready === null ? 'readiness unknown' : d.pre.iso_ready ? 'ready before export' : 'not ready at export start'}`
+      + (d.pre.iso_render_ms != null ? `; render ${seconds(d.pre.iso_render_ms)}, encode ${seconds(d.pre.iso_encode_ms)}` : ''));
+  }
+  return lines;
+}
