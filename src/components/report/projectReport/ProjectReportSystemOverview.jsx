@@ -21,9 +21,9 @@ import ProjectReportProducts from '@/components/report/projectReport/ProjectRepo
 import ReportLevelValue from '@/components/report/ReportLevelValue';
 import {
   buildSpecificationConnections,
-  connectionLine,
   productEntries,
 } from '@/components/report/projectReport/adiDesignHighlights';
+import { buildRp22Performance } from '@/components/report/projectReport/systemRp22Performance';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
@@ -31,12 +31,6 @@ import {
 import { normalizeLevelForDisplay } from '@/components/utils/rp22LevelDisplay';
 
 const DASH = '—';
-
-function productValue(productsSelected, key) {
-  const row = (productsSelected?.rows || []).find((entry) => entry?.key === key);
-  const value = String(row?.value || '').trim();
-  return value || null;
-}
 
 /** One seating row's stated viewing geometry, read from its own seat results. */
 function rowGeometry(row) {
@@ -99,15 +93,8 @@ export default function ProjectReportSystemOverview({
     counts.acoustic_treatment > 0 ? `${counts.acoustic_treatment} × Abfuser` : null,
   ].filter(Boolean).join(' · ');
 
-  // Each specified role is stated with the connection the evidence supports; a
-  // role carrying no engineering connection still names what is specified for it.
-  const subwooferValue = productValue(productsSelected, 'subwoofers');
-  const scheduleConnections = {
-    ...connections,
-    subwoofers: (connections.subwoofers || []).length
-      ? connections.subwoofers
-      : (subwooferValue ? [connectionLine(null, null, subwooferValue)] : []),
-  };
+  // REPORT-04A: each role's RP22 parameters with the design's published levels.
+  const performance = buildRp22Performance(engineeringSummary);
 
   const geometry = (Array.isArray(rows) ? rows : [])
     .map(rowGeometry)
@@ -148,6 +135,8 @@ export default function ProjectReportSystemOverview({
   // table ends on the schedule's right boundary. Widths and alignment only.
   const scheduleGapPx = 12;
   const scheduleRoleTrack = print ? '34mm' : '150px';
+  // REPORT-04A: the viewing geometry keeps its own column widths exactly as they
+  // were; the schedule's RP22 PERFORMANCE column is wider (see ProjectReportProducts).
   const scheduleLinkTrack = print ? '58mm' : '240px';
   const geometrySeatsTrack = `calc(100% - ${scheduleRoleTrack} - ${scheduleLinkTrack} - ${scheduleGapPx * 2}px)`;
 
@@ -181,7 +170,7 @@ export default function ProjectReportSystemOverview({
 
       <ProjectReportProducts
         rows={scheduleRows}
-        connections={scheduleConnections}
+        performance={performance}
         print={print}
       />
 

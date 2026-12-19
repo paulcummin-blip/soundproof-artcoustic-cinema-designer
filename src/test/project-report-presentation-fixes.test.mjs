@@ -367,10 +367,11 @@ test("the geometry table is ONE grid of FOUR tracks, matching the cells each row
   assert.equal(screenRp23Track, 'auto');
   assert.match(screenPage, /gap:8px 12px/, "the screen table uses the schedule's own column gap");
 
-  // The schedule itself is untouched — the very columns the geometry table reads.
+  // REPORT-04A: the schedule's third column (now RP22 PERFORMANCE) is wider so four
+  // parameter pills sit on one line; the geometry table above keeps its own widths.
   assert.match(renderPage3(true), /width:34mm/, 'the schedule still uses the 34mm role column');
-  assert.match(renderPage3(true), /width:58mm/, "the schedule's engineering-link column is unchanged");
-  assert.match(renderPage3(false), /width:240px/, "the schedule's screen engineering-link column is unchanged");
+  assert.match(renderPage3(true), /width:72mm/, "the schedule's RP22 performance column is 72mm in print");
+  assert.match(renderPage3(false), /width:300px/, "the schedule's RP22 performance column is 300px on screen");
 });
 
 test("the RP23 column ends on the schedule's right edge, and the other columns read left-aligned", () => {
@@ -416,7 +417,8 @@ test("P18 is stated as the RP22 whole-Hz result, on both pages, from the same pu
   const page3 = renderPage3(true);
 
   assert.match(page2, /Extension to 16 Hz/, "page 2 states the whole-Hz result");
-  assert.match(page3, /Extension to 16 Hz/, "page 3 states the whole-Hz result");
+  // REPORT-04A: page 3's RP22 PERFORMANCE column states parameter references and
+  // level pills only; the whole-Hz figure is stated on the parameter pages.
   for (const [name, markup] of [["page 2", page2], ["page 3", page3]]) {
     assert.ok(!markup.includes(String(rawRow.value)), `${name} never prints the raw calculated figure`);
     assert.doesNotMatch(markup, /\d+\.\d{6,}/, `${name} exposes no floating-point value`);

@@ -9,9 +9,10 @@
  * The schedule is the report's own canonical product derivation (the same rows
  * the Technical Report and the frozen Engineering Snapshot state), so the
  * consolidated report cannot name a different package from the one the design
- * was priced and specified from. The engineering connection beside each role
- * comes from the ADI highlight authority: it is stated only where the published
- * evidence supports it, and never as marketing copy.
+ * was priced and specified from. The RP22 PERFORMANCE beside each role lists the
+ * RP22 parameters that role takes part in, each with the level the design's
+ * published engineering result states. It is the room and system design's
+ * result, never a rating of the product itself.
  */
 
 import React from 'react';
@@ -44,7 +45,14 @@ function roleLabel(row) {
   return modelLines(row?.value).length > 1 ? 'Screen channels' : area;
 }
 
-export default function ProjectReportProducts({ rows = [], connections = {}, print = false }) {
+/**
+ * The RP22 PERFORMANCE column's own width: wide enough for four parameter
+ * references with their level pills (the subwoofer row) on one line.
+ */
+export const RP22_COLUMN_PRINT = '72mm';
+export const RP22_COLUMN_SCREEN = 300;
+
+export default function ProjectReportProducts({ rows = [], performance = {}, print = false }) {
   if (!Array.isArray(rows) || rows.length === 0) return null;
 
   const cellStyle = {
@@ -86,15 +94,15 @@ export default function ProjectReportProducts({ rows = [], connections = {}, pri
       }}>
         <div style={{ width: print ? '34mm' : 150, flexShrink: 0, ...headingStyle }}>Role</div>
         <div style={{ flex: 1, minWidth: 0, ...headingStyle }}>Model &amp; quantity</div>
-        <div style={{ width: print ? '58mm' : 240, flexShrink: 0, ...headingStyle }}>
-          System role &amp; engineering link
+        <div style={{ width: print ? RP22_COLUMN_PRINT : RP22_COLUMN_SCREEN, flexShrink: 0, ...headingStyle }}>
+          RP22 Performance
         </div>
       </div>
 
       <div>
         {rows.map((row) => {
           const models = modelLines(row.value);
-          const connectionLines = Array.isArray(connections?.[row.key]) ? connections[row.key] : [];
+          const results = Array.isArray(performance?.[row.key]) ? performance[row.key] : [];
           return (
             <div
               key={row.key || row.area}
@@ -123,29 +131,34 @@ export default function ProjectReportProducts({ rows = [], connections = {}, pri
                   : '—'}
               </div>
               <div style={{
-                width: print ? '58mm' : 240,
+                width: print ? RP22_COLUMN_PRINT : RP22_COLUMN_SCREEN,
                 flexShrink: 0,
                 fontSize: print ? 8 : 11,
-                color: connectionLines.length > 0 ? '#3E4349' : '#625143',
+                color: results.length > 0 ? '#3E4349' : '#625143',
                 lineHeight: 1.35,
               }}>
-                {connectionLines.length > 0
-                  ? connectionLines.map((line, index) => (
-                    <div
-                      key={`${row.key || row.area}-link-${index}`}
-                      style={{ marginTop: index === 0 ? 0 : print ? '1mm' : 4 }}
-                    >
-                      {/* The level of the published result this layer delivers —
-                          the canonical pill, never plain text. */}
+                {results.length > 0 ? (
+                  // Each parameter reference with its canonical level pill; the
+                  // published level is never written into the text as well.
+                  <div
+                    data-rp22-performance={row.key}
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: print ? '1.2mm 3mm' : '6px 12px',
+                    }}
+                  >
+                    {results.map((result) => (
                       <ReportLevelValue
-                        label={line.parameter}
-                        level={line.level}
-                        value={line.text}
+                        key={result.id}
+                        label={result.label}
+                        level={result.level}
                         gap={print ? 5 : 6}
                       />
-                    </div>
-                  ))
-                  : '—'}
+                    ))}
+                  </div>
+                ) : '—'}
               </div>
             </div>
           );

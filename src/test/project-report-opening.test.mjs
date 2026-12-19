@@ -461,11 +461,14 @@ test("pages 2 and 3 render this design's own content, with every live level as t
   assert.ok(page3.includes("Spitfire Cloud × 6"));
   assert.ok(page3.includes("SUB4-12 × 2 (front)"));
   assert.ok(page3.includes("Artcoustic Abfuser × 8"));
-  // The engineering link beside each role states its parameter and its copy as
-  // text, and its published level as the canonical pill.
-  assert.ok(page3.includes("RP22 P12"));
-  assert.ok(page3.includes("RP22 P14"));
-  assert.ok(page3.includes(RP22_GRADE_TOKENS.L4.border), "the link's L4 is the canonical pill");
+  // REPORT-04A: the RP22 PERFORMANCE column states each role's parameter
+  // references with their published level as the canonical pill, and no
+  // descriptive copy or numerical value.
+  assert.ok(page3.includes("RP22 Performance"));
+  assert.ok(!page3.includes("engineering link"));
+  for (const label of ["P12", "P13", "P14"]) assert.ok(page3.includes(`>${label}<`), `${label} is stated`);
+  assert.ok(!page3.includes("Screen-stage output") && !page3.includes("Extension to"), "no explanatory copy in the column");
+  assert.ok(page3.includes(RP22_GRADE_TOKENS.L4.border), "the L4 is the canonical pill");
   assert.ok(page3.includes("15 speakers"));
 
   // The viewing experience is developed here, beside the geometry it explains:
