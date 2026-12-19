@@ -49,12 +49,21 @@ export default async function (req) {
     const products = allProducts.filter(isArtcoustic);
 
     const specifications: any[] = [];
+    const documents: any[] = [];
     const ids = products.map((p) => p.id).filter(Boolean);
     for (let i = 0; i < ids.length; i += ID_CHUNK) {
       const chunk = ids.slice(i, i + ID_CHUNK);
       const rows = await readAll((cursor) =>
         entities.SpeakerSpecification.filter({ product_id: { $in: chunk } }, { limit: PAGE_SIZE, cursor }));
       specifications.push(...rows);
+      // LIBRARY-03A: uploaded acoustic datasets. The private storage reference stays on the
+      // server; the file is retrieved through manageSpeakerLibrary (datasetFileUrl).
+      const docs = await readAll((cursor) =>
+        entities.SpeakerDocument.filter({ product_id: { $in: chunk }, document_type: 'Acoustic Dataset' }, { limit: PAGE_SIZE, cursor }));
+      for (const doc of docs) {
+        const { file_uri: _private, ...dataset } = doc.dataset || {};
+        documents.push({ ...doc, dataset });
+      }
     }
 
     return Response.json({
@@ -64,9 +73,11 @@ export default async function (req) {
         products_scanned: allProducts.length,
         artcoustic_products: products.length,
         specifications: specifications.length,
+        datasets: documents.length,
       },
       products,
       specifications,
+      documents,
     });
   } catch (error) {
     return Response.json({ error: error?.message || 'Speaker library records could not be read.' }, { status: 500 });

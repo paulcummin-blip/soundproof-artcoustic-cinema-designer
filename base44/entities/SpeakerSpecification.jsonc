@@ -1,7 +1,7 @@
 {
   "name": "SpeakerSpecification",
   "type": "object",
-  "description": "A versioned specification record for a SpeakerProduct. Product \u2192 Current Specification \u2192 Specification History. The SpeakerProduct.current_specification_id pointer selects the active specification; older specifications remain archived with is_current=false. Contains all physical, electrical, acoustic, and metadata specification fields. Separated from Product so product identity remains stable while specifications can evolve over time. The database knows nothing about RP22; derived values like estimated max SPL or P12 capability are computed downstream by the RP22 engine, never stored here. Every field here is either published manufacturer data or the provenance of that data: the canonical export/import workbook carries these fields so a specification can be recreated exactly, with no derived Sound Proof calculation treated as an authority.",
+  "description": "A versioned specification record for a SpeakerProduct. Product \u2192 Current Specification \u2192 Specification History. The SpeakerProduct.current_specification_id pointer selects the active specification; older specifications remain archived with is_current=false. Contains all physical, electrical, acoustic, and metadata specification fields. Separated from Product so product identity remains stable while specifications can evolve over time. The database knows nothing about RP22; derived values like estimated max SPL or P12 capability are computed downstream by the RP22 engine, never stored here. Every field here is either published manufacturer data or the provenance of that data: the canonical export/import workbook carries these fields so a specification can be recreated exactly, with no derived Sound Proof calculation treated as an authority. LIBRARY-03A: revisions made in the Speaker Data Library are ordinary records of this entity, described by the 'library' block.",
   "properties": {
     "product_id": {
       "type": "string",
@@ -388,6 +388,12 @@
           "properties": {}
         }
       }
+    },
+    "library": {
+      "type": "object",
+      "nullable": true,
+      "description": "LIBRARY-03A. Present only on a revision made through the Speaker Data Library: { publication_state ('draft' | 'publishing' | 'published'), revision_number, based_on_specification_id, restored_from_revision, field_meta (per specification field: { state: 'value' | 'unknown' | 'not_applicable', source_reference, verified, resolution }), change_log (previous and new values with source, reason, editor and time for every change this revision made), revision_reason, default_source_reference, verification_status ('manufacturer_verified' | 'unverified'), edited_by, edited_at, published_by, published_at, publish_intent }. Written only by manageSpeakerLibrary (administrator, server-controlled). Publishing a revision changes this database record only: it never changes a Sound Proof engineering input.",
+      "properties": {}
     }
   },
   "required": [

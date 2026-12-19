@@ -113,6 +113,11 @@
     "notes": {
       "type": "string",
       "description": "Internal notes about this product."
+    },
+    "library_product_key": {
+      "type": "string",
+      "nullable": true,
+      "description": "LIBRARY-03A. The Speaker Data Library catalogue key this record belongs to (for example 'spitfire-q4-3'). Stamped when an administrator first edits the product in the library, so the library finds its own record without guessing from names. Null on products created elsewhere."
     }
   },
   "required": [

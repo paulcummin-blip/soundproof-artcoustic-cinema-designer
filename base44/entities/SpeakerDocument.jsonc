@@ -1,7 +1,7 @@
 {
   "name": "SpeakerDocument",
   "type": "object",
-  "description": "A downloadable or viewable document associated with a SpeakerProduct. Distinct from SpeakerSource (which records where specification data was extracted from). Documents are the actual files Sound Proof may link to directly: product pages, PDFs, manuals, CAD drawings, and spinorama plots. A product may have multiple documents. Later, Sound Proof may link directly to these from reports or comparison views.",
+  "description": "A downloadable or viewable document associated with a SpeakerProduct. Distinct from SpeakerSource (which records where specification data was extracted from). Documents are the actual files Sound Proof may link to directly: product pages, PDFs, manuals, CAD drawings, and spinorama plots. A product may have multiple documents. LIBRARY-03A: an 'Acoustic Dataset' document is an administrator-uploaded supporting file (measurement data, manufacturer engineering file, datasheet) held privately and unmodified, described by the 'dataset' block. It is retained and exportable only; it never becomes a Sound Proof calculation input.",
   "properties": {
     "product_id": {
       "type": "string",
@@ -14,9 +14,10 @@
         "PDF",
         "Manual",
         "CAD",
-        "Spinorama"
+        "Spinorama",
+        "Acoustic Dataset"
       ],
-      "description": "Type of document. Product Page = official manufacturer product page URL. PDF = specification sheet or brochure PDF. Manual = user or installation manual. CAD = CAD drawing file. Spinorama = spinorama / directivity measurement data."
+      "description": "Type of document. Product Page = official manufacturer product page URL. PDF = specification sheet or brochure PDF. Manual = user or installation manual. CAD = CAD drawing file. Spinorama = spinorama / directivity measurement data. Acoustic Dataset = a file uploaded through the Speaker Data Library (see 'dataset')."
     },
     "url": {
       "type": "string",
@@ -34,6 +35,12 @@
     "notes": {
       "type": "string",
       "description": "Notes about this document (e.g. what data it contains, revision date)."
+    },
+    "dataset": {
+      "type": "object",
+      "nullable": true,
+      "description": "LIBRARY-03A. Present only on an 'Acoustic Dataset' document. { kind, file_uri (private), file_name, file_size, sha256, content_type, measurement_conditions, units, reference_axes, data_source, dataset_revision, engineering_input (always false), status ('active' | 'withdrawn'), uploaded_by, uploaded_at, withdrawn_by, withdrawn_at, withdrawn_reason }. The file is stored privately, byte for byte as uploaded; its SHA-256 was confirmed on the server when it was registered.",
+      "properties": {}
     }
   },
   "required": [
