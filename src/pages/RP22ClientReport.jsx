@@ -1092,6 +1092,13 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // generated from until the designer explicitly chooses to update it.
   const staleUpdateInProgress = staleSavedReport && reportSnapshot.saving;
 
+  // Declared before the generation screen below, which receives it as `onBack`:
+  // a const read before its declaration throws on every render.
+  const handleBackToProject = () => {
+    if (!projectId) return;
+    navigate(`/RoomDesigner?projectId=${projectId}`);
+  };
+
   // REPORT-05A: the full-screen generation screen. Every input is a signal this page already
   // holds; the screen covers the mounted report and starts, retries and stores nothing itself.
   const generationScreen = useGenerationScreen({
@@ -1153,11 +1160,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
     blocked: authority.reportComplete === false,
     hasSavedEvidence: !!authority.publication || !!engineeringSummary || !!reportSnapshot.saved,
   });
-
-  const handleBackToProject = () => {
-    if (!projectId) return;
-    navigate(`/RoomDesigner?projectId=${projectId}`);
-  };
 
   // The one action flow for both not-ready states: the Room Designer, for THIS
   // version, is where a stale publication is refreshed and where an incomplete
