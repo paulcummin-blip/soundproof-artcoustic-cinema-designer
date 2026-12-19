@@ -80,9 +80,10 @@ export function narrativeExtraMm(narrative, tier) {
 const TIER_ORDER = ['full', 'compact', 'line', 'none'];
 
 /** The best tier a narrative can offer (a card with no products line has no 'line' tier). */
-const availableTiers = (narrative) => TIER_ORDER.filter((tier) => (
-  tier !== 'line' || narrative?.productsLine
-));
+const availableTiers = (narrative) => (narrative?.locked
+  // REPORT-05B: wording the dealer wrote is never reduced to a shorter tier.
+  ? ['full']
+  : TIER_ORDER.filter((tier) => (tier !== 'line' || narrative?.productsLine)));
 
 /**
  * The tier each card on one page receives.
@@ -93,7 +94,7 @@ const availableTiers = (narrative) => TIER_ORDER.filter((tier) => (
  * @param {Array<{ baseMm: number, narrative: object|null }>} page.cards
  * @returns {string[]} one tier per card
  */
-export function planPageTiers({ isFirst = false, segmentCount = 1, cards = [] }) {
+export function planPageTiersDetailed({ isFirst = false, segmentCount = 1, cards = [] }) {
   const base = PAGE_PADDING_MM
     + (isFirst ? FIRST_PAGE_HEADING_MM : 0)
     + segmentCount * (BANNER_MM + INNER_GAP_MM)
@@ -122,5 +123,16 @@ export function planPageTiers({ isFirst = false, segmentCount = 1, cards = [] })
     if (target < 0) break;
     choice[target] += 1;
   }
-  return options.map((list, index) => list[choice[index]]);
+  const finalExtra = extra();
+  return {
+    tiers: options.map((list, index) => list[choice[index]]),
+    fits: finalExtra <= spare,
+    spareMm: spare,
+    extraMm: finalExtra,
+  };
+}
+
+/** The tier each card on one page receives (see planPageTiersDetailed). */
+export function planPageTiers(page) {
+  return planPageTiersDetailed(page).tiers;
 }
