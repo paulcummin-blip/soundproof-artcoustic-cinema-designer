@@ -47,6 +47,12 @@ async function probe(setOut) {
     d.head.appendChild(sb);
     await new Promise((r) => setTimeout(r, 300));
   }
+  const push = new URLSearchParams(window.location.search).get("push");
+  if (push) {
+    const ps = d.createElement("style");
+    ps.textContent = `.client-report-page [data-print-flow] > :last-child{margin-top:${push}mm !important}`;
+    d.head.appendChild(ps);
+  }
   const shrink = new URLSearchParams(window.location.search).get("shrink");
   if (shrink) {
     const st = d.createElement("style");
@@ -101,9 +107,13 @@ async function probe(setOut) {
     const cs = win.getComputedStyle(el);
     return { tag: el.tagName.toLowerCase(), cls: String(el.className?.baseVal ?? el.className).slice(0, 50), gap: mm(e4.right - r.right), w: mm(r.width), left: mm(r.left - e4.left), sw: el.scrollWidth, cw: el.clientWidth, ws: cs.whiteSpace, disp: cs.display, txt: el.childElementCount === 0 ? (el.textContent || "").trim().slice(0, 22) : "" };
   }).filter((x) => x.w > 0 && (x.gap < -0.2 || x.sw > x.cw + 1)).sort((a, b) => a.gap - b.gap).slice(0, 25).map((x) => JSON.stringify(x));
-  frame.remove();
   const rightHits = clipped.map((c) => `p${c.page} ${overflowDirection(c)} v=${c.overflowMm} h=${c.overflowRightMm} el=${c.element}/${c.rightElement} blk=${c.block}/${c.rightBlock} edge=${c.rightEdgeMm}/${c.frameWidthMm}`);
-  setOut({ noFont, loaded: [...d.fonts].filter((f) => f.status === "loaded").map((f) => f.family).join(","), rightHits, page4, p4svg: [...p4.querySelectorAll("svg *")].map((el) => { const r = el.getBoundingClientRect(); return { t: el.tagName, gap: mm(e4.right - r.right), l: mm(r.left - e4.left), x: (el.textContent || "").trim().slice(0, 18) }; }).filter((x) => x.gap < 0.5 || x.l < -0.5).slice(0, 25).map((x) => JSON.stringify(x)), pages: pages.length, clippedCount: clipped.length, summary: clipped.map((c) => ({ page: c.page, dir: overflowDirection(c), v: c.overflowMm, h: c.overflowRightMm, el: c.element, rel: c.rightElement, blk: c.block, rblk: c.rightBlock })), detail,
+  const aboutFrame = [...pages].reverse().find((p) => p.querySelector(".about-sound-proof-copy"));
+  const aboutCopy = aboutFrame?.querySelector(".about-sound-proof-copy");
+  const aboutInfo = aboutCopy ? { copyH: mm(aboutCopy.getBoundingClientRect().height), top: mm(aboutCopy.getBoundingClientRect().top - aboutFrame.getBoundingClientRect().top), ps: aboutCopy.querySelectorAll("p").length, fs: win.getComputedStyle(aboutCopy.querySelector("p")).fontSize, lh: win.getComputedStyle(aboutCopy.querySelector("p")).lineHeight, frameH: mm(aboutFrame.getBoundingClientRect().height), idx: pages.indexOf(aboutFrame) + 1, ofs: win.getComputedStyle(aboutFrame).overflow, cls: aboutFrame.className.slice(0, 60) } : null;
+  const svgInfo = [...p4.querySelectorAll("svg *")].map((el) => { const r = el.getBoundingClientRect(); return JSON.stringify({ t: el.tagName, gap: mm(e4.right - r.right), l: mm(r.left - e4.left), x: (el.textContent || "").trim().slice(0, 18) }); }).filter((s) => { const o = JSON.parse(s); return o.gap < 0.3 || o.l < -0.3; }).slice(0, 25);
+  frame.remove();
+  setOut({ svgInfo, aboutInfo, noFont, loaded: [...d.fonts].filter((f) => f.status === "loaded").map((f) => f.family).join(","), rightHits, page4, p4svg: [...p4.querySelectorAll("svg *")].map((el) => { const r = el.getBoundingClientRect(); return { t: el.tagName, gap: mm(e4.right - r.right), l: mm(r.left - e4.left), x: (el.textContent || "").trim().slice(0, 18) }; }).filter((x) => x.gap < 0.5 || x.l < -0.5).slice(0, 25).map((x) => JSON.stringify(x)), pages: pages.length, clippedCount: clipped.length, summary: clipped.map((c) => ({ page: c.page, dir: overflowDirection(c), v: c.overflowMm, h: c.overflowRightMm, el: c.element, rel: c.rightElement, blk: c.block, rblk: c.rightBlock })), detail,
     fonts: [...d.fonts].filter((f) => f.status === "loaded").map((f) => f.family).slice(0, 8) });
 }
 
