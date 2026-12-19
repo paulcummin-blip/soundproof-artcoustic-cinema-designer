@@ -46,7 +46,9 @@ test("RP22 results and ASDR scores each stay on their own page", () => {
   assert.match(performanceSummary, /AsdrCategorySection/);
   assert.doesNotMatch(performanceSummary, /ScopedAsdrSummary|AsdrSeatScoreGrid/);
   // The per-seat ASDR grid is the ASDR page's own component.
-  assert.match(seatScoreGrid, /tech-asdr-seat-grid/);
+  // REPORT-05B: each seating row is its own print-flow group (no wrapper), so a
+  // large seating plan continues row by row instead of clipping.
+  assert.match(seatScoreGrid, /data-print-group="asdr-seat-rows"/);
   // Old per-parameter scorecard table is gone
   assert.doesNotMatch(scorecard, /tech-asdr-scorecard-row/);
   assert.doesNotMatch(scorecard, /tech-asdr-scorecard-group/);

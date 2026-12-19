@@ -337,7 +337,7 @@ test("the geometry table is ONE grid of FOUR tracks, matching the cells each row
   // no row can be split across two lines.
   assert.deepEqual(cells.slice(4, 8).map(cellText).slice(0, 3), ['Front row', '2', '63° – 65°']);
   assert.match(cellText(cells[7]), /L4/);
-  assert.deepEqual(cells.slice(8, 12).map(cellText).slice(0, 3), ['Rear row', '1', '45.0°']);
+  assert.deepEqual(cells.slice(8, 12).map(cellText).slice(0, 3), ['Rear row', '1', '45°']);
   assert.match(cellText(cells[11]), /L1/);
 
   // The columns are aligned to the schedule's own, and stated from it: the row name
