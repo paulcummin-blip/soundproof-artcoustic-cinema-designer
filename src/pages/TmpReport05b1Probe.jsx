@@ -65,8 +65,20 @@ async function probe(setOut) {
     }
     detail.push({ page: c.page, direction: overflowDirection(c), m: c, cls: String(page.className).slice(0, 80), hits: hits.slice(0, 12) });
   }
+  const margins = pages.slice(0, 10).map((page, i) => {
+    const edge = page.getBoundingClientRect();
+    let best = null;
+    for (const el of page.querySelectorAll("*")) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      if (el.childElementCount > 0 && ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const gap = mm(edge.right - r.right);
+      if (best === null || gap < best.gap) best = { gap, tag: el.tagName.toLowerCase(), cls: String(el.className?.baseVal ?? el.className).slice(0, 60), parent: String(el.parentElement?.className?.baseVal ?? el.parentElement?.className).slice(0, 60), txt: (el.textContent || "").trim().slice(0, 24) };
+    }
+    return { page: i + 1, cls: String(page.className).slice(0, 70), tightestRightGapMm: best };
+  });
   frame.remove();
-  setOut({ pages: pages.length, clippedCount: clipped.length, summary: clipped.map((c) => ({ page: c.page, dir: overflowDirection(c), v: c.overflowMm, h: c.overflowRightMm, el: c.element, rel: c.rightElement, blk: c.block, rblk: c.rightBlock })), detail,
+  setOut({ margins, pages: pages.length, clippedCount: clipped.length, summary: clipped.map((c) => ({ page: c.page, dir: overflowDirection(c), v: c.overflowMm, h: c.overflowRightMm, el: c.element, rel: c.rightElement, blk: c.block, rblk: c.rightBlock })), detail,
     fonts: [...d.fonts].filter((f) => f.status === "loaded").map((f) => f.family).slice(0, 8) });
 }
 
@@ -77,8 +89,7 @@ export default function TmpReport05b1Probe() {
     let last = -1, stable = 0, started = false;
     const timer = setInterval(async () => {
       const n = document.querySelectorAll(".client-report-root .client-report-page, .client-report-root .report-page-block, .client-report-root .tech-param-page, .client-report-root .rp22-param-page").length;
-      const busy = /is coming together|Preparing report|Writing Report|Building Report/i.test(document.body.innerText || "");
-      if (n === last && n > 10 && !busy) stable += 1; else stable = 0;
+      if (n === last && n > 10) stable += 1; else stable = 0;
       last = n;
       setStatus(`pages in document: ${n} (stable ${stable})`);
       if (stable >= 4 && !started) {
