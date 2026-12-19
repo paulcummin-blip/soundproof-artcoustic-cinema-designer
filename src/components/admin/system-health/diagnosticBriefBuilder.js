@@ -11,7 +11,7 @@
  * names, and operation identifiers.
  */
 
-import { describeExportTiming } from './exportTimingBrief';
+import { describeExportTiming } from './exportTimingBrief.js';
 
 function safe(value, fallback = 'Unknown') {
   if (value === null || value === undefined || value === '') return fallback;
