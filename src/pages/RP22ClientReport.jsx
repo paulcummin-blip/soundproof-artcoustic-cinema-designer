@@ -36,6 +36,9 @@ import resolveNarrativeNotEnabled from "@/components/report/projectReport/narrat
 import { resolveSavedDesignContext } from "@/components/adi/designContext/resolveSavedDesignContext";
 import useAutoStoreSpeakerDesign from "@/components/report/speakerDesign/useAutoStoreSpeakerDesign";
 import ReportLoadingOverlay from "@/components/report/ReportLoadingOverlay";
+import TechnicalReportGenerationOverlay from "@/components/report/client/generation/TechnicalReportGenerationOverlay";
+import TechnicalReportReadyOverlay from "@/components/report/client/generation/TechnicalReportReadyOverlay";
+import useGenerationScreen from "@/components/report/client/generation/useGenerationScreen";
 import {
   useConsumedReportActionIntent,
   useReportActionIntent,
@@ -111,7 +114,12 @@ export default function RP22ClientReport() {
   const [params, setParams] = useSearchParams();
   const { intent, consumed } = useConsumedReportActionIntent(params, setParams);
   const [completed, setCompleted] = React.useState(false);
-  const onStored = useCallback(() => setCompleted(true), []);
+  // REPORT-05A: the verified completion carries the project, version and elapsed time of the
+  // attempt that just finished, so the completion screen can state them. Generation is
+  // otherwise unmounted exactly as before and the stored report takes over.
+  const [completion, setCompletion] = React.useState(null);
+  const onStored = useCallback((info) => { setCompleted(true); setCompletion(info || null); }, []);
+  const dismissCompletion = useCallback(() => setCompletion(null), []);
   const projectId = params.get('projectId') || params.get('id') || null;
   const versionId = readRequestedVersionId(params);
   const willGenerate = !completed && (intent.autoStore || intent.updateReport || intent.regenerateIntent);
@@ -139,7 +147,10 @@ export default function RP22ClientReport() {
   }
   if (!consumed) return <p role="status">Loading</p>;
   if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent)) {
-    return <StoredTechnicalReport key={projectId + ':' + versionId} projectId={projectId} requestedVersionId={versionId} downloadOnOpen={intent.exportPdf} />;
+    return <>
+      <StoredTechnicalReport key={projectId + ':' + versionId} projectId={projectId} requestedVersionId={versionId} downloadOnOpen={intent.exportPdf} />
+      {completion && <TechnicalReportReadyOverlay completion={completion} onView={dismissCompletion} />}
+    </>;
   }
   return <>
     {editing.paused && <EditingPause control={editing} />}
@@ -857,10 +868,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
     speakerDesignCompanion,
   });
 
-  React.useEffect(() => {
-    if (publication.status === 'complete') onStored();
-  }, [publication.status, onStored]);
-
   // A failed export resolves the report to the canonical Failed state.
   const issueGeometryBlocked = !authority.geometryVerified && !authority.hydrating && !hydrating && savedReport.resolved &&
     !!authority.publication && (reportIntent.exportPdf || reportIntent.autoStore || reportIntent.regenerateIntent || updateRequested);
@@ -1084,6 +1091,42 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // report keeps the exact engineering and bass publication identities it was
   // generated from until the designer explicitly chooses to update it.
   const staleUpdateInProgress = staleSavedReport && reportSnapshot.saving;
+
+  // REPORT-05A: the full-screen generation screen. Every input is a signal this page already
+  // holds; the screen covers the mounted report and starts, retries and stores nothing itself.
+  const generationScreen = useGenerationScreen({
+    projectId,
+    publication,
+    progressStore,
+    reportReady,
+    reportFullyReady,
+    adiRunning,
+    illustrationReady: isometricReportImageReady,
+    illustrationFailure: isometricCaptureFailed && !exporting
+      ? { heading: 'The cinema illustration needs another try', message: illustration.message, retryLabel: 'Retry image', onRetry: handleRetryIsometric }
+      : null,
+    snapshotSaving: reportSnapshot.saving,
+    snapshotAttention: reportReady && !reportSnapshot.saving
+      ? (reportSnapshot.saveFailed
+        ? { heading: 'Your Technical Report could not be saved', message: 'The report record could not be saved, so the document has not been created. Please try again.', retryLabel: 'Try again', onRetry: reportSnapshot.regenerate }
+        : (staleSavedReport && !updateRequested
+          ? { heading: 'The design has changed since this report was last saved', message: 'Create an updated Technical Report from the design as it now stands.', retryLabel: 'Create updated report', onRetry: reportSnapshot.regenerate }
+          : null))
+      : null,
+    waitingDetail: reportFullyReady && !exportIntegrity.ready
+      ? reportIntegrityMessage(exportIntegrity, completedBassAuthority,
+        !!(projectId && authority.versionId && authority.publication && authority.geometryVerified))
+      : null,
+    notReady: readiness.state === REPORT_STATE.NOT_READY,
+    noPages: reportReady && orderedPages.length === 0,
+    externalFailureShown: generationFailed && !panelOwnsExportFailure,
+    projectName: projectDetails?.name || null,
+    versionNumber,
+    versionName,
+    retryMissing,
+    onBack: handleBackToProject,
+    onStored,
+  });
 
   // The gate's own account of this report: which authority exists, whether it is
   // complete, what is missing, and whether the saved report still matches.
@@ -1390,6 +1433,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
       </div>
 
       <ClientReportPrintStyles />
+      {generationScreen && <TechnicalReportGenerationOverlay {...generationScreen} />}
     </div>
   );
 }
