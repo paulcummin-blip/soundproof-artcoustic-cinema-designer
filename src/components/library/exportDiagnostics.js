@@ -24,6 +24,8 @@
  * fixed stage names, counts and durations.
  */
 
+import { compactFit } from './pageFitEvidence.js';
+
 export const DIAGNOSTICS_SCHEMA_VERSION = 1;
 /** Explicit checkpoints that send a snapshot. Progress-attached snapshots are extra and already rate limited. */
 export const MAX_CHECKPOINT_SENDS = 14;
@@ -145,6 +147,8 @@ export function createExportDiagnostics({
   let lastDone = null;
   let pages = null;
   let slowest = null;
+  // REPORT-05B.1: the page-fit measurement of a refused export (page, direction, distance, element names).
+  let fit = null;
 
   /* long tasks */
   const tasks = [];
@@ -311,6 +315,7 @@ export function createExportDiagnostics({
         iso_encode_ms: iso ? round(iso.encode_ms) : null,
       },
       cp: checkpointLog.slice(),
+      ...(fit ? { fit } : {}),
     };
     lastSnapshot = result;
     return result;
@@ -345,6 +350,10 @@ export function createExportDiagnostics({
   function note(key, value, scope = 'primary') {
     if (scope !== 'primary' || finished) return;
     if (key === 'pages' && Number.isFinite(Number(value))) pages = round(value);
+    if (key === 'fit') {
+      const compact = compactFit(value);
+      fit = compact.length ? compact : null;
+    }
   }
 
   function pageDone(page, ms, scope = 'primary') {

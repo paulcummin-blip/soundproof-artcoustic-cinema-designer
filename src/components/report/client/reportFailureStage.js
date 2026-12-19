@@ -13,6 +13,8 @@
  * Pure: no DOM, no network, no React.
  */
 
+import { describeFit } from '../../library/pageFitEvidence.js';
+
 const PDF_CREATION_STAGES = Object.freeze(['identity', 'composition', 'capture']);
 
 /** True when the PDF itself could not be created (as opposed to stored). */
@@ -35,11 +37,14 @@ export function retryLabelForFailure(failure) {
  * failure is a generation failure; every other failure leaves the stage to be read
  * from the durable upload and record receipts, exactly as before.
  */
-export function monitorFailureFor(failure, documentKind) {
+export function monitorFailureFor(failure, documentKind, fit = null) {
   if (isPdfCreationFailure(failure)) {
+    // A page-fit refusal states which page ran over and by how much (content-free), so the
+    // operation record itself says why, not only the timing summary beside it.
+    const measured = describeFit(fit);
     return {
       error_code: 'EXPORT_FAILED',
-      diagnostic_summary: 'PDF creation failed.',
+      diagnostic_summary: measured ? `PDF creation failed. ${measured}` : 'PDF creation failed.',
       document_kind: documentKind,
       failure_stage: 'generation',
     };

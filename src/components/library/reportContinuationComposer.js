@@ -53,10 +53,14 @@ function buildContinuation(frame, flow, moved, head) {
   const block = copy.getAttribute('data-report-block');
   if (block) copy.setAttribute('data-report-block', `${block}-continued`);
 
+  // Elements that introduce the page once (a logo, a rule) are not repeated on a continuation.
+  copy.querySelectorAll('[data-print-first-only]').forEach((element) => element.remove());
+
   const copyFlow = copy.querySelector(FLOW);
   const copyHeading = copyFlow.querySelector('[data-print-heading]');
   Array.from(copyFlow.children).forEach((child) => { if (child !== copyHeading) child.remove(); });
-  continuationHeading(copyHeading);
+  // A page whose title sits outside the flow (the About page) carries it into the clone: it gains "Continued" there.
+  continuationHeading(copyHeading || copy);
   if (head) copyFlow.appendChild(head.cloneNode(true));
   moved.forEach((unit) => copyFlow.appendChild(unit));
   frame.after(copy);
@@ -80,7 +84,8 @@ function splitPage(frame) {
   const start = planContinuation(
     units.map((unit) => ({
       bottom: unit.getBoundingClientRect().bottom,
-      keepWithNext: unit.hasAttribute('data-print-keep-with-next'),
+      // A heading unit (copy that arrives as plain h1-h6 blocks) never ends a page.
+      keepWithNext: unit.hasAttribute('data-print-keep-with-next') || /^H[1-6]$/.test(String(unit.tagName || '')),
     })),
     limit,
   );

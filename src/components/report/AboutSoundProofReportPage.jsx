@@ -62,6 +62,14 @@ function AboutSoundProofView({ variant = "full", html }) {
   // there is no waiting state and nothing empty to place on paper.
   const copy = resolveAboutSoundProofHtml(html);
 
+  // REPORT-05B.1: the Technical Report's About page is longer than one sheet, so its copy is a
+  // print flow: whole paragraphs that do not fit move to a continuation page (never cut, never
+  // shrunk), and the logo and rule introduce the page once. The Visual Report's compact
+  // closing section is a different frame and is left exactly as it was.
+  const firstOnly = compact ? {} : { "data-print-first-only": "true" };
+  const printFlow = compact ? {} : { "data-print-flow": "true" };
+  const printTitle = compact ? {} : { "data-print-heading-title": "true" };
+
   return (
     <div
       style={{
@@ -81,6 +89,7 @@ function AboutSoundProofView({ variant = "full", html }) {
     >
       {/* Logo — centred, restrained */}
       <img
+        {...firstOnly}
         src={LOGO_URL}
         alt="Sound Proof"
         style={{
@@ -95,6 +104,7 @@ function AboutSoundProofView({ variant = "full", html }) {
 
       {/* Thin brand-colour line */}
       <div
+        {...firstOnly}
         style={{
           width: compact ? "40mm" : "55mm",
           height: "1.5px",
@@ -106,6 +116,7 @@ function AboutSoundProofView({ variant = "full", html }) {
       {/* Heading — marked so the Technical Report's one section-heading rule
           sets the gap below it in the printed PDF as well as on screen. */}
       <h1
+        {...printTitle}
         data-report-section-heading="true"
         style={reportSectionHeadingStyle(compact ? "13pt" : "15pt", {
           color: TEXT_DARK,
@@ -142,6 +153,7 @@ function AboutSoundProofView({ variant = "full", html }) {
             .about-sound-proof-copy p:has(> br:only-child) { display: none; }
           `}</style>
           <PublicationContentHtml
+            {...printFlow}
             html={copy}
             variant="print"
             style={{ width: "100%", fontSize: "9.5pt", lineHeight: 1.55 }}

@@ -19,8 +19,6 @@ import AdminAccounts from './pages/AdminAccounts';
 import AdminAccountAccess from './pages/AdminAccountAccess';
 import AccountDashboard from './pages/AccountDashboard';
 import AdminDashboard from './pages/AdminDashboard';
-import TmpReport04aPreview from './pages/TmpReport04aPreview';
-import TmpReport05b1Probe from './pages/TmpReport05b1Probe';
 import AdminCommercialIntelligence from './pages/AdminCommercialIntelligence';
 import AdminSystemHealth from './pages/AdminSystemHealth';
 import AdminPlaceholderPage from './pages/AdminPlaceholderPage';
@@ -189,8 +187,6 @@ const AuthenticatedApp = () => {
         <Route path="/admin/education" element={<AccessGate masterAdmin><AdminEducation /></AccessGate>} />
         <Route path="/admin/artcoustic-imagery" element={<AccessGate masterAdmin><AdminArtcousticImagery /></AccessGate>} />
         <Route path="/admin/speaker-data-library" element={<AccessGate masterAdmin><Suspense fallback={null}><AdminSpeakerDataLibrary /></Suspense></AccessGate>} />
-        <Route path="/admin/tmp-report05b1" element={<AccessGate masterAdmin><ProjectGate><TmpReport05b1Probe /></ProjectGate></AccessGate>} />
-        <Route path="/admin/tmp-report04a" element={<AccessGate masterAdmin><TmpReport04aPreview /></AccessGate>} />
         <Route path="/admin/proposal-diagnostics" element={<AccessGate masterAdmin><AdminProposalDiagnostics /></AccessGate>} />
         <Route path="/admin/adi-design-knowledge" element={<AccessGate masterAdmin><AdminAdiDesignKnowledge /></AccessGate>} />
         <Route path="/admin/design-intent-preview" element={<AccessGate masterAdmin><AdminDesignIntentPreview /></AccessGate>} />

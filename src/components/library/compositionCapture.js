@@ -525,7 +525,15 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // rendered content of every page is measured against its own printable area;
     // a clipped page stops the capture, so no clipped PDF is ever stored.
     if (!proposalRoot && !isSchedule) {
-      diag.spanSync('page_integrity', () => assertReportPagesFit(pages), ds);
+      diag.spanSync('page_integrity', () => {
+        try {
+          return assertReportPagesFit(pages);
+        } catch (error) {
+          // The refusal's measurement travels with the export diagnostics to System Health.
+          diag.note('fit', error?.captureDiagnostics?.clippedPages, ds);
+          throw error;
+        }
+      }, ds);
     }
 
     // Judged by the page's LAYOUT size at the unchanged tolerance: genuinely

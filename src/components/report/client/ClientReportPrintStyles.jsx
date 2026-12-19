@@ -160,6 +160,7 @@ export default function ClientReportPrintStyles() {
         /* Top-spacing grid — kept identical to the @media print block below. */
         padding-top: var(--client-report-top-grid, 6mm) !important;
         display: grid !important;
+        grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto 1fr;
         break-inside: avoid !important;
         page-break-inside: avoid !important;
@@ -233,7 +234,18 @@ export default function ClientReportPrintStyles() {
       }
 
       /* ── Print content — flex column: heading, drawing, result ── */
+      /* REPORT-05B.1: the page's one column is its printable width, and a drawing wider than
+         it is scaled down to it (aspect ratio kept), never allowed to widen the column. The
+         media rules use :where(), so any drawing that sizes itself keeps its own sizing. */
+      :where(body.client-report-printing .client-report-page__print-content) :where(svg, img) {
+        max-width: 100%;
+      }
+      :where(body.client-report-printing .client-report-page__print-content) img {
+        height: auto;
+      }
+
       body.client-report-printing .client-report-page__print-content {
+        min-width: 0;
         grid-row: 2;
         display: flex !important;
         flex-direction: column;
@@ -465,7 +477,8 @@ export default function ClientReportPrintStyles() {
           /* Top-spacing grid — kept identical to the measurement block above. */
           padding-top: var(--client-report-top-grid, 6mm) !important;
           display: grid !important;
-          grid-template-rows: auto 1fr;
+          grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
           break-inside: avoid !important;
           page-break-inside: avoid !important;
           page-break-after: always;
@@ -535,7 +548,16 @@ export default function ClientReportPrintStyles() {
         }
 
         /* ── Print content — flex column: heading, drawing, result ── */
+        /* REPORT-05B.1: same printable-width rule as the measurement layout above. */
+        :where(.client-report-page__print-content) :where(svg, img) {
+          max-width: 100%;
+        }
+        :where(.client-report-page__print-content) img {
+          height: auto;
+        }
+
         .client-report-page__print-content {
+          min-width: 0;
           grid-row: 2;
           display: flex !important;
           flex-direction: column;

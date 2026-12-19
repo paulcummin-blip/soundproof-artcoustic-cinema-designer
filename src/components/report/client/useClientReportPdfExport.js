@@ -304,7 +304,8 @@ export function useClientReportPdfExport({
         setPublication({ status: "incomplete", failed: outcome.failed });
         setError(outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.');
         // A PDF that could not be created is a generation failure, not a storage one.
-        reportOperation('fail', { ...monitorFailureFor(outcome.failed[0], documentKindFor(outcome.failed[0]?.key)), diagnostics: finishDiagnostics(diagnosticsRef, 'failed') });
+        const failedDiagnostics = finishDiagnostics(diagnosticsRef, 'failed');
+        reportOperation('fail', { ...monitorFailureFor(outcome.failed[0], documentKindFor(outcome.failed[0]?.key), failedDiagnostics?.fit), diagnostics: failedDiagnostics });
       } else {
         setPublication({ status: "incomplete", failed: [{ key: PUBLICATION_DOCUMENT.PROJECT_REPORT, error: 'The Technical Report was not stored.' }] });
         setError('The Technical Report was not stored. Retry storage.');
@@ -387,12 +388,13 @@ export function useClientReportPdfExport({
       }));
     } else {
       setError(result.error || 'Report recovery failed. Retry the incomplete document.');
-      const generation = monitorFailureFor({ stage: result.stage }, documentKindFor(documentKey));
+      const retryDiagnostics = finishDiagnostics(diagnosticsRef, 'failed');
+      const generation = monitorFailureFor({ stage: result.stage }, documentKindFor(documentKey), retryDiagnostics?.fit);
       reportOperation('fail', {
         ...(generation.failure_stage
           ? generation
           : { error_code: 'EXPORT_RECOVERY_FAILED', diagnostic_summary: result.error || 'Report recovery failed.', document_kind: documentKindFor(documentKey) }),
-        diagnostics: finishDiagnostics(diagnosticsRef, 'failed'),
+        diagnostics: retryDiagnostics,
       });
       setPublication((prev) => ({
         status: "incomplete",

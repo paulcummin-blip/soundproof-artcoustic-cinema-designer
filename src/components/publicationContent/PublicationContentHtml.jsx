@@ -11,7 +11,7 @@
  */
 import React from "react";
 
-export default function PublicationContentHtml({ html, variant = "screen", style }) {
+export default function PublicationContentHtml({ html, variant = "screen", style, ...rest }) {
   const baseStyle = variant === "print"
     ? {
         fontSize: "10pt",
@@ -27,6 +27,7 @@ export default function PublicationContentHtml({ html, variant = "screen", style
 
   return (
     <div
+      {...rest}
       style={{ ...baseStyle, ...style }}
       dangerouslySetInnerHTML={{ __html: html || "" }}
     />

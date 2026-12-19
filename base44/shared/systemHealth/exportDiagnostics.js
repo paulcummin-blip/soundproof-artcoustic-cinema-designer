@@ -44,6 +44,21 @@ function sanitizeEvent(raw) {
   return n ? { n, at: clamp(raw.at) } : null;
 }
 
+/** REPORT-05B.1: one refused page's page-fit measurement. Element names only, never report content. */
+function sanitizeFit(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const pg = clamp(raw.pg, 1e5);
+  if (!pg) return null;
+  return {
+    pg,
+    dir: identifier(raw.dir, 12),
+    v10: clamp(raw.v10, 1e6), h10: clamp(raw.h10, 1e6),
+    el: identifier(raw.el, 80), rel: identifier(raw.rel, 80),
+    blk: identifier(raw.blk, 80), rblk: identifier(raw.rblk, 80),
+    re10: clamp(raw.re10, 1e6), fw10: clamp(raw.fw10, 1e6), fh10: clamp(raw.fh10, 1e6),
+  };
+}
+
 /** @returns {Object|null} */
 export function sanitizeExportDiagnostics(raw) {
   if (!raw || typeof raw !== 'object' || Number(raw.v) !== 1) return null;
@@ -105,6 +120,9 @@ export function sanitizeExportDiagnostics(raw) {
     )).filter((entry) => entry && entry[0]),
   };
 
+  const fit = (Array.isArray(raw.fit) ? raw.fit : []).slice(0, 3).map(sanitizeFit).filter(Boolean);
+  if (fit.length) summary.fit = fit;
+
   // Stay compact whatever the browser sends: drop the optional detail first.
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) summary.cp = [];
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) {
@@ -148,7 +166,9 @@ export async function writeExportDiagnostics(entities, record, summary) {
   const order = diagnosticsOrder(summary);
   try {
     await entities.MonitoredOperation.updateMany(
-      { id: record.id, $or: [{ diag_order: { $exists: false } }, { diag_order: { $lt: order } }] },
+      // A new record stores diag_order as null (present, not absent), which neither $exists:false nor
+      // $lt can match: without the null branch no snapshot was ever persisted on the operation.
+      { id: record.id, $or: [{ diag_order: { $exists: false } }, { diag_order: null }, { diag_order: { $lt: order } }] },
       { $set: { export_diagnostics: summary, diag_order: order } },
     );
     return true;

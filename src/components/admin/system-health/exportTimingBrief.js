@@ -22,6 +22,12 @@ export function describeExportTiming(d) {
     `  Last stage completed: ${d.last_done ? `${d.last_done.n} at ${seconds(d.last_done.at)}` : 'none recorded'}`,
     `  Stages still open: ${d.open?.length ? d.open.join(', ') : 'none'}`,
   ];
+  // REPORT-05B.1: a refused page-fit, with the element names the measurement found (never report copy).
+  (Array.isArray(d.fit) ? d.fit : []).forEach((entry) => {
+    const foot = entry.v10 > 0 ? `${(entry.v10 / 10).toFixed(1)} mm past the foot${entry.el ? ` (${entry.el}${entry.blk ? ` in ${entry.blk}` : ''})` : ''}` : null;
+    const edge = entry.h10 > 0 ? `${(entry.h10 / 10).toFixed(1)} mm past the right edge${entry.rel ? ` (${entry.rel}${entry.rblk ? ` in ${entry.rblk}` : ''})` : ''}` : null;
+    lines.push(`  Page fit refused, page ${entry.pg}: ${[foot, edge].filter(Boolean).join('; ') || 'no distance recorded'}${entry.fw10 ? `; page area ${(entry.fw10 / 10).toFixed(1)} x ${(entry.fh10 / 10).toFixed(1)} mm` : ''}`);
+  });
   if (stages.length) {
     lines.push('  Slowest stages:');
     stages.slice(0, 6).forEach(([name, s]) => {
