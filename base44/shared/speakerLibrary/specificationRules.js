@@ -10,7 +10,10 @@ export const SPACES = ['free-space', 'half-space', 'in-room', 'unspecified'];
 
 const num = (label, unit, min, max, sensitive = true) => ({ label, type: 'number', unit, min, max, sensitive });
 const text = (label, sensitive = false) => ({ label, type: 'string', unit: '', sensitive });
-const choice = (label, values, sensitive = true) => ({ label, type: 'enum', unit: '', values, sensitive });
+// 'unknown' and 'unspecified' are the stored defaults for "not stated", never a chosen value:
+// a field is marked Unknown or Not applicable through its state instead.
+export const NOT_STATED = ['unknown', 'unspecified'];
+const choice = (label, values, sensitive = true) => ({ label, type: 'enum', unit: '', values: values.filter((v) => !NOT_STATED.includes(v)), sensitive });
 
 // The coverage-design essentials: dimensions, dispersion, sensitivity and its reference
 // conditions, SPL, power, impedance and frequency range. Sensitive fields (everything that
@@ -77,7 +80,10 @@ export function parseValue(prop, raw) {
 /** The stored specification values for the editable fields only. */
 export function specValues(spec) {
   const out = {};
-  for (const prop of Object.keys(SPEC_FIELDS)) if (!isBlank(spec?.[prop])) out[prop] = spec[prop];
+  for (const prop of Object.keys(SPEC_FIELDS)) {
+    const v = spec?.[prop];
+    if (!isBlank(v) && !(SPEC_FIELDS[prop].type === 'enum' && NOT_STATED.includes(String(v)))) out[prop] = v;
+  }
   return out;
 }
 
