@@ -93,6 +93,13 @@ const PRODUCTS_ENGINEERING_CARDS = [
     href: "/admin/design-intent-preview",
   },
   {
+    title: "Speaker Data Library",
+    description: "Read-only view and export of the engineering data held for every Artcoustic loudspeaker and subwoofer, with data completeness, conflicts and provenance.",
+    status: "Read-only",
+    count: "Administrator only",
+    href: "/admin/speaker-data-library",
+  },
+  {
     title: "Measured Datasets",
     description: "Measured polar dataset platform, ingestion wizards and health checks.",
     status: "Healthy",

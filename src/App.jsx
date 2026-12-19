@@ -1,6 +1,7 @@
 import ExperienceContext from "@/components/systemHealth/ExperienceContext";
 import AccessJourneyArrival from "@/components/systemHealth/AccessJourneyArrival";
 import './App.css'
+import { lazy, Suspense } from 'react'
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -57,6 +58,10 @@ import AdminOnlyRoute from '@/components/AdminOnlyRoute';
 import { defaultPathForUser } from '@/lib/accountAccess';
 import ProjectHydrationProvider from '@/components/state/ProjectHydrationProvider';
 import ProjectGate from '@/components/state/ProjectGate';
+
+// LIBRARY-02: loaded on demand so the library, and the engineering sources only it
+// imports, never join the bundle a dealer session downloads.
+const AdminSpeakerDataLibrary = lazy(() => import('./pages/AdminSpeakerDataLibrary'));
 
 // Pages that render saved project design state. They are gated on the canonical
 // project hydration state, so placeholder or previous-project data can never be
@@ -181,6 +186,7 @@ const AuthenticatedApp = () => {
         <Route path="/admin/content" element={<AccessGate masterAdmin><AdminPublicationContent /></AccessGate>} />
         <Route path="/admin/education" element={<AccessGate masterAdmin><AdminEducation /></AccessGate>} />
         <Route path="/admin/artcoustic-imagery" element={<AccessGate masterAdmin><AdminArtcousticImagery /></AccessGate>} />
+        <Route path="/admin/speaker-data-library" element={<AccessGate masterAdmin><Suspense fallback={null}><AdminSpeakerDataLibrary /></Suspense></AccessGate>} />
         <Route path="/admin/proposal-diagnostics" element={<AccessGate masterAdmin><AdminProposalDiagnostics /></AccessGate>} />
         <Route path="/admin/adi-design-knowledge" element={<AccessGate masterAdmin><AdminAdiDesignKnowledge /></AccessGate>} />
         <Route path="/admin/design-intent-preview" element={<AccessGate masterAdmin><AdminDesignIntentPreview /></AccessGate>} />
