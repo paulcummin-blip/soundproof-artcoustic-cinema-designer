@@ -23,9 +23,13 @@
  */
 
 import { CSS_PX_PER_MM, PAGE_FOOT_CLEARANCE_MM, planContinuation } from '@/components/library/reportPageIntegrity';
+import { splitParameterPage } from '@/components/library/technicalParameterContinuation';
 
-const FRAME = '.client-report-page';
-const FLOW = '.client-report-page__print-content [data-print-flow]';
+// The Technical Report's own pages opt in the same way: its summary-style pages
+// (overview, performance summary, design rating) through data-print-flow, and its
+// parameter pages through their cards (see technicalParameterContinuation).
+const FRAME = '.client-report-page, .rp22-report .report-page-block--summary, .rp22-report .tech-param-page';
+const FLOW = '[data-print-flow]';
 const MAX_CONTINUATIONS_PER_PAGE = 6;
 const CONTINUED = ' \u2014 Continued';
 
@@ -46,6 +50,8 @@ function buildContinuation(frame, flow, moved, head) {
   copy.setAttribute('data-section-first', 'false');
   copy.setAttribute('data-section-continued', 'true');
   copy.setAttribute('data-report-continuation', 'true');
+  const block = copy.getAttribute('data-report-block');
+  if (block) copy.setAttribute('data-report-block', `${block}-continued`);
 
   const copyFlow = copy.querySelector(FLOW);
   const copyHeading = copyFlow.querySelector('[data-print-heading]');
@@ -65,6 +71,7 @@ function headFor(units, moved) {
 }
 
 function splitPage(frame) {
+  if (frame.matches('.tech-param-page')) return splitParameterPage(frame);
   const flow = frame.querySelector(FLOW);
   if (!flow) return null;
   const children = Array.from(flow.children);

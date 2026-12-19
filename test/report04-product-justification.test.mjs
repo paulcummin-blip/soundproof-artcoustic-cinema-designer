@@ -106,7 +106,7 @@ test('the headline parameters state the level the snapshot publishes', () => {
 
 test('P14 states the calculated capability, the selected target and what sets the output', () => {
   const n = narrative(14);
-  assert.match(n.full, /The four SUB4-12 subwoofers give a calculated post-EQ capability of 127 dBC at the reference position, equivalent to Level 4\./);
+  assert.match(n.full, /The four SUB4-12 subwoofers give a calculated post-EQ capability of 128 dBC at the reference position, equivalent to Level 4\./);
   assert.match(n.full, /selected Level 2 target of 112 dBC/);
   assert.match(n.full, /model, their quantity and their placement/);
   assert.equal(n.productsLine, 'Artcoustic SUB4-12 × 2 (front) · Artcoustic SUB4-12 × 2 (rear)');

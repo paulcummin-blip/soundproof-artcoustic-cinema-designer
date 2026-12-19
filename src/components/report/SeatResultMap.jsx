@@ -28,6 +28,7 @@
 
 import React from "react";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
+import { presentReportNumbers } from "@/components/report/reportNumberPresentation";
 import { normalizeLevelForDisplay } from "@/components/utils/rp22LevelDisplay";
 import {
   REPORT_FONT_BODY as BODY_FONT,
@@ -109,7 +110,7 @@ export default function SeatResultMap({
                         fontFamily: BODY_FONT,
                       }}
                     >
-                      {seat.value}
+                      {print ? presentReportNumbers(seat.value) : seat.value}
                     </span>
                   )}
                 </div>

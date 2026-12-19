@@ -313,7 +313,7 @@ test('RP23 is included with level + angle, from the viewing authority', () => {
     9,
     'RP23 on every card',
   );
-  assert.ok(SCREEN_TEXT.includes(`${VIEWING_ROWS[0].horizontal_angle_deg.toFixed(1)}°`), 'the angle is printed on the card');
+  assert.ok(SCREEN_TEXT.includes(`${Math.round(VIEWING_ROWS[0].horizontal_angle_deg)}°`), 'the angle is printed on the card in whole degrees (REPORT-04C / 05B)');
 });
 
 test('per-seat values match the Room Designer pop-up exactly', () => {

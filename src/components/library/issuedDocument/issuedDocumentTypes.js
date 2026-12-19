@@ -157,6 +157,9 @@ export const ISSUED_DOCUMENT_COMPOSITION = Object.freeze({
     nodeSelector: '.print-only.print-keep-layout',
     pageSelector: TECHNICAL_REPORT_PAGES,
     bodyClass: '',
+    // REPORT-05B: a Technical Report page that would be cut through continues,
+    // whole sections at a time, on a continuation page.
+    pageComposer: ISSUED_DOCUMENT_PAGE_COMPOSER.PROJECT_REPORT,
   }),
   // The schedule is not a mounted page of the app: its node is built from the
   // version's own speaker design and handed to the capture explicitly, so the

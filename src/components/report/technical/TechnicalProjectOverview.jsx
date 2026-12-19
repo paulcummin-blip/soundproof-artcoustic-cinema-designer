@@ -126,6 +126,7 @@ export default function TechnicalProjectOverview({
   return (
     <div
       className="tech-overview-page"
+      data-print-flow="true"
       style={{
         background: COLORS.bg,
         minHeight: "268mm",
@@ -140,11 +141,11 @@ export default function TechnicalProjectOverview({
       {/* ── Page heading ──
           Marked so the Technical Report's one section-heading rule sets the
           gap below it in the exported PDF as well as on screen. */}
-      <div data-report-section-heading="true" style={{ marginBottom: "6mm" }}>
-        <div style={reportSectionHeadingStyle("18pt", { color: COLORS.primary })}>
+      <div data-report-section-heading="true" data-print-heading="true" style={{ marginBottom: "6mm" }}>
+        <div data-print-heading-title="true" style={reportSectionHeadingStyle("18pt", { color: COLORS.primary })}>
           PROJECT &amp; SYSTEM OVERVIEW
         </div>
-        <div style={reportBodyStyle("10pt", { color: COLORS.secondary, marginTop: "2mm" })}>
+        <div data-print-heading-subtitle="true" style={reportBodyStyle("10pt", { color: COLORS.secondary, marginTop: "2mm" })}>
           {exportSystemConfiguration ? `System Configuration · ${exportSystemConfiguration}` : null}
         </div>
       </div>

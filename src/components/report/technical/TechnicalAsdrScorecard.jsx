@@ -64,6 +64,7 @@ export default function TechnicalAsdrScorecard({
   return (
     <div
       className="tech-asdr-scorecard"
+      data-print-flow="true"
       style={{
         background: COLORS.bg,
         padding: "8mm 10mm 5mm 10mm",
@@ -78,12 +79,14 @@ export default function TechnicalAsdrScorecard({
       <div
         className="tech-asdr-scorecard-heading"
         data-report-section-heading="true"
+        data-print-heading="true"
         style={{ marginBottom: "5mm" }}
       >
-        <div style={reportSectionHeadingStyle("18pt", { color: COLORS.primary })}>
+        <div data-print-heading-title="true" style={reportSectionHeadingStyle("18pt", { color: COLORS.primary })}>
           ARTCOUSTIC SYSTEM DESIGN RATING
         </div>
         <div
+          data-print-heading-subtitle="true"
           style={{
             fontSize: "9pt",
             color: COLORS.secondary,
@@ -117,6 +120,7 @@ export default function TechnicalAsdrScorecard({
 
       {/* ── Divider ── */}
       <div
+        data-print-keep-with-next="true"
         style={{
           borderTop: `2px solid ${COLORS.borderStrong}`,
           margin: "5mm 0 4mm 0",
@@ -126,7 +130,12 @@ export default function TechnicalAsdrScorecard({
       {/* ── Per-seat ASDR scores ──
           ONE heading names what every seat card states, so no card repeats the
           rating label, an active count or explanatory copy. */}
-      <div className="print-avoid-break">
+      <div
+        className="print-avoid-break"
+        data-print-head="asdr-seat-rows"
+        data-print-group="asdr-seat-rows"
+        data-print-keep-with-next="true"
+      >
         <div
           style={{
             display: "flex",
@@ -142,14 +151,14 @@ export default function TechnicalAsdrScorecard({
             {reportCounts.seatParameterCount || 0} parameters · {reportCounts.seatCalculatedParamCount || 0} calculated · {reportCounts.seatsEvaluated || 0} seats
           </span>
         </div>
-
-        <AsdrSeatScoreGrid
-          seatCountsByRow={seatCountsByRow}
-          rspSeatId={rspSeatId}
-          seatDesignRatings={seatDesignRatings}
-          seatDesignPerformanceIndexById={seatDesignPerformanceIndexById}
-        />
       </div>
+
+      <AsdrSeatScoreGrid
+        seatCountsByRow={seatCountsByRow}
+        rspSeatId={rspSeatId}
+        seatDesignRatings={seatDesignRatings}
+        seatDesignPerformanceIndexById={seatDesignPerformanceIndexById}
+      />
 
       {/* ── Proprietary-rating explanation ── */}
       <div

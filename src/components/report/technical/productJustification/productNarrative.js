@@ -33,6 +33,7 @@
 
 import { readReportParameter } from '@/components/report/reportParameterEvidence';
 import { capitalCountWord, countWord, joinList, productsLineFor } from './productFacts';
+import { presentReportNumbers, roundWhole } from '@/components/report/reportNumberPresentation';
 
 const SCORED_STATES = new Set([null, 'scored']);
 
@@ -137,7 +138,7 @@ function p14(f, level, summary) {
   const hasCapability = Number.isFinite(capability);
   let first;
   if (hasCapability && achieved >= 1 && achieved <= 4) {
-    first = `${subs} ${f.subs.count === 1 && f.subs.identical ? 'gives' : 'give'} a calculated post-EQ capability of ${Math.floor(capability)} dBC at the reference position, equivalent to Level ${achieved}.`;
+    first = `${subs} ${f.subs.count === 1 && f.subs.identical ? 'gives' : 'give'} a calculated post-EQ capability of ${roundWhole(capability)} dBC at the reference position, equivalent to Level ${achieved}.`;
   } else {
     first = level.fail
       ? `${subs} ${f.subs.count === 1 ? 'does' : 'do'} not reach the Level 1 LFE capability at the reference position.`
@@ -146,8 +147,8 @@ function p14(f, level, summary) {
   let second = null;
   if (Number.isFinite(requested) && selected >= 1 && selected <= 4) {
     second = row.pass === false
-      ? `This falls short of the selected Level ${selected} target of ${Math.round(requested)} dBC.`
-      : `The design is assessed against the selected Level ${selected} target of ${Math.round(requested)} dBC.`;
+      ? `This falls short of the selected Level ${selected} target of ${roundWhole(requested)} dBC.`
+      : `The design is assessed against the selected Level ${selected} target of ${roundWhole(requested)} dBC.`;
   }
   const third = 'Output reflects the subwoofer model, their quantity and their placement.';
   return sentences([first, second, third]);
@@ -176,7 +177,7 @@ function p18(f, level, summary) {
   const row = roomRow(summary, 18) || {};
   const value = row.valueText || row.formatted || null;
   const first = value
-    ? `${subs} extend the in-room response down to ${value} (\u22123 dB), ${level.fail ? 'short of Level 1' : `reaching ${levelText(level)}`}.`
+    ? `${subs} extend the in-room response down to ${presentReportNumbers(String(value))} (\u22123 dB), ${level.fail ? 'short of Level 1' : `reaching ${levelText(level)}`}.`
     : `${subs} ${level.fail ? 'do not reach Level 1' : `support ${levelText(level)}`} bass extension in the room.`;
   const second = 'Extension comes from the low-frequency output of the subwoofer model together with their quantity and placement in the room.';
   return sentences([first, second]);

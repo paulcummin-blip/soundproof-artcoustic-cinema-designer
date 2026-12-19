@@ -254,7 +254,7 @@ test("the page budget, fit protection and page count are unchanged", () => {
  * 2 · SYSTEM & PRODUCTS — the geometry table shares the grid
  * ----------------------------------------------------------- */
 
-/** A cell's own text, with its markup stripped: "Front row", "63.1° – 64.6°", "L4". */
+/** A cell's own text, with its markup stripped: "Front row", "63° – 65°", "L4". */
 function cellText(cell) {
   return String(cell).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 }
@@ -335,7 +335,7 @@ test("the geometry table is ONE grid of FOUR tracks, matching the cells each row
   // …and each row states its own four cells in that same order — label, seats,
   // viewing angle, RP23 — so no value can sit under another column's heading and
   // no row can be split across two lines.
-  assert.deepEqual(cells.slice(4, 8).map(cellText).slice(0, 3), ['Front row', '2', '63.1° – 64.6°']);
+  assert.deepEqual(cells.slice(4, 8).map(cellText).slice(0, 3), ['Front row', '2', '63° – 65°']);
   assert.match(cellText(cells[7]), /L4/);
   assert.deepEqual(cells.slice(8, 12).map(cellText).slice(0, 3), ['Rear row', '1', '45.0°']);
   assert.match(cellText(cells[11]), /L1/);
@@ -393,8 +393,9 @@ test("the geometry table's values and typography are unchanged", () => {
   const printMarkup = geometrySection(renderPage3(true));
 
   // The same stated values, the same heading typography, the same row labels.
-  assert.ok(printMarkup.includes("64.6"), "the front row's angle is unchanged");
-  assert.ok(printMarkup.includes("45.0"), "the rear row's angle is unchanged");
+  // REPORT-05B: angles are stated in whole degrees (display only).
+  assert.ok(printMarkup.includes("65°"), "the front row's angle is stated in whole degrees");
+  assert.ok(printMarkup.includes("45°"), "the rear row's angle is stated in whole degrees");
   assert.ok(printMarkup.includes("letter-spacing:0.08em"), "the heading typography is unchanged");
   assert.ok(printMarkup.includes("text-transform:uppercase"));
   assert.doesNotMatch(printMarkup, /\bL[1-4]\b(?!<\/span>)/, "no row prints its level as plain text");

@@ -27,6 +27,7 @@ import TechnicalSeatGrid from "./TechnicalSeatGrid";
 import SeatScopeBadge from "../SeatScopeBadge";
 import { isP8Number, P8_NOTE } from "@/components/utils/rp22/p8Authority";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
+import { presentReportNumbers } from "@/components/report/reportNumberPresentation";
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -275,7 +276,7 @@ export default function TechnicalParameterCard({
             <div style={{ fontSize: u.fsValue, fontWeight: 700, color: "#213428" }}>
               {assumed && Number(param?.id) === 21
                 ? "Level 2 design assumption"
-                : firstStatedPrimitive([achievedValue], assumed ? "L2 design assumption" : "—")}
+                : presentReportNumbers(firstStatedPrimitive([achievedValue], assumed ? "L2 design assumption" : "—"))}
             </div>
           </div>
         )}
@@ -320,7 +321,7 @@ export default function TechnicalParameterCard({
             marginTop: u.mt1,
           }}
         >
-          {statusNote}
+          {presentReportNumbers(statusNote)}
         </div>
       )}
 

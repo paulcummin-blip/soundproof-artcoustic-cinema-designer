@@ -139,10 +139,12 @@ export default function AsdrSeatScoreGrid({
 }) {
   if (!seatCountsByRow.length) return null;
 
+  // REPORT-05B: the rows are direct sections of the page's print flow (no
+  // wrapper), so a seating plan with many rows continues row by row.
   return (
-    <div className="tech-asdr-seat-grid">
+    <>
       {seatCountsByRow.map(({ rowNum, seats }) => (
-        <div key={rowNum} style={{ marginBottom: "3.5mm" }}>
+        <div key={rowNum} data-print-group="asdr-seat-rows" style={{ marginBottom: "3.5mm" }}>
           <div
             style={{
               fontSize: "9pt",
@@ -174,6 +176,6 @@ export default function AsdrSeatScoreGrid({
           </div>
         </div>
       ))}
-    </div>
+    </>
   );
 }
