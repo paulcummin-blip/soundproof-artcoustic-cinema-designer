@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildProductFacts, artcousticLabel, productsLineFor, parseProductEntry } from '../src/components/report/technical/productJustification/productFacts.js';
 import { buildParameterProductNarrative, PRODUCT_JUSTIFIED_PARAMETERS, publishedLevel } from '../src/components/report/technical/productJustification/productNarrative.js';
-import { estimateCardMm, narrativeExtraMm, planPageTiers, PAGE_FRAME_MM, PAGE_SAFETY_MM } from '../src/components/report/technical/productJustification/parameterPageBudget.js';
+import { estimateCardMm, narrativeExtraMm, planPageTiers, planPageTiersDetailed, PAGE_FRAME_MM, PAGE_SAFETY_MM } from '../src/components/report/technical/productJustification/parameterPageBudget.js';
 import { buildOverviewContributions } from '../src/components/report/technical/productJustification/overviewContribution.js';
 
 const words = (text) => String(text).trim().split(/\s+/).length;
@@ -166,31 +166,74 @@ test('a page with room carries the full justification', () => {
   assert.deepEqual(tiers, ['full', 'full', 'none']);
 });
 
-test('a crowded page shortens the narrative and never exceeds the frame', () => {
-  const cards = [card(4, 4, narrative(4)), card(5, 4, narrative(5)), card(6, 4, narrative(6))];
-  const tiers = planPageTiers({ isFirst: false, segmentCount: 1, cards });
+test('a crowded page shortens the wording and never exceeds the frame', () => {
+  const cards = [card(4, 3, narrative(4)), card(5, 3, narrative(5)), card(6, 3, narrative(6))];
+  const { tiers, fits } = planPageTiersDetailed({ isFirst: false, segmentCount: 1, cards });
   const base = cards.reduce((sum, c) => sum + c.baseMm, 0);
   const added = cards.reduce((sum, c, i) => sum + narrativeExtraMm(c.narrative, tiers[i]), 0);
-  assert.ok(tiers.some((t) => t !== 'full'), 'a four-row seat page cannot hold three full justifications');
+  assert.ok(tiers.some((t) => t !== 'full'), 'a three-row seat page cannot hold three full justifications');
+  assert.ok(tiers.every((t) => ['full', 'compact', 'brief'].includes(t)), `tiers ${tiers}`);
+  // The seat-row estimate is deliberately conservative (10.5 mm per row), so the
+  // plan reports a page it cannot confirm instead of removing the wording.
   const frame = 0.8 + 6.2 + 0.8 + base + 6 + added;
-  assert.ok(frame <= PAGE_FRAME_MM - PAGE_SAFETY_MM + 0.001 || tiers.every((t) => t === 'none'), `page estimate ${frame}`);
+  assert.ok(!fits || frame <= PAGE_FRAME_MM + 0.001, `page estimate ${frame}`);
+  assert.equal(typeof fits, 'boolean');
 });
 
-test('a page already full receives nothing and prints exactly as before', () => {
-  const cards = [card(4, 9, narrative(4)), card(5, 9, narrative(5)), card(6, 9, narrative(6))];
-  assert.deepEqual(planPageTiers({ isFirst: false, segmentCount: 1, cards }), ['none', 'none', 'none']);
+test('REPORT-04.1: a stated result is never reduced to a product name or omitted, however full the page', () => {
+  [0, 1, 2, 3, 4, 5, 6, 9].forEach((rows) => {
+    const cards = [card(4, rows, narrative(4)), card(5, rows, narrative(5)), card(6, rows, narrative(6))];
+    const plan = planPageTiersDetailed({ isFirst: rows % 2 === 0, segmentCount: 2, cards });
+    plan.tiers.forEach((tier) => assert.ok(['full', 'compact', 'brief'].includes(tier), `rows ${rows} tier ${tier}`));
+    // A page the estimate cannot hold says so rather than dropping the wording.
+    if (rows >= 9) assert.equal(plan.fits, false);
+  });
+  // A card with no justification to carry is the only card that adds nothing.
+  assert.deepEqual(planPageTiers({ isFirst: false, segmentCount: 1, cards: [card(15, 0, null)] }), ['none']);
 });
 
-test('the page plan is deterministic and always fits when it adds anything', () => {
+test('the brief line states the published result in one printed line, below Level 1 included', () => {
+  PRODUCT_JUSTIFIED_PARAMETERS.forEach((id) => {
+    const n = narrative(id);
+    assert.match(n.brief, /^Level [1-4] for .+\.$/, `P${id} brief`);
+    assert.ok(n.brief.length <= 80, `P${id} brief is ${n.brief.length} characters`);
+    assert.ok(n.full.length > n.brief.length || id === 2 || id === 8);
+  });
+  const failing = summary({ 12: 'FAIL', 14: 'L0', 5: 'FAIL' });
+  assert.equal(narrative(12, reference, failing).brief, 'Below Level 1 for dynamic capability for the screen channels.');
+  assert.match(narrative(14, reference, failing).brief, /^Below Level 1 for LFE capability/);
+  assert.match(narrative(5, reference, failing).brief, /^Below Level 1/);
+});
+
+test('every justified parameter below Level 1 receives an accurate, plain commentary', () => {
+  const allFail = summary(Object.fromEntries(PRODUCT_JUSTIFIED_PARAMETERS.map((id) => [id, 'FAIL'])));
+  PRODUCT_JUSTIFIED_PARAMETERS.forEach((id) => {
+    const n = buildParameterProductNarrative({ paramId: id, facts: buildProductFacts(reference), systemSummary: reference, engineeringSummary: allFail });
+    assert.ok(n, `P${id} below Level 1 still has commentary`);
+    assert.match(n.full, /Level 1|below|short of|not reach/i, `P${id} states the shortfall`);
+    assert.doesNotMatch(n.full, /well suited|achieving Level|reaches Level [2-4]|Level [2-4]/, `P${id} makes no success claim`);
+    assert.ok(n.brief.startsWith('Below Level 1'), `P${id} brief`);
+  });
+});
+
+test('every product group a parameter depends on is named with its quantity', () => {
+  const n2 = narrative(2);
+  assert.equal(n2.productsLine, 'Artcoustic Q8-5 × 3 · Artcoustic Q6-3 × 6 · Artcoustic Spitfire Cloud × 6 · Artcoustic SUB4-12 × 2 (front) · Artcoustic SUB4-12 × 2 (rear)');
+  [12, 13, 14, 16, 17, 18, 19, 20, 4, 5, 6, 9, 10].forEach((id) => {
+    assert.ok(/× \d+/.test(narrative(id).productsLine), `P${id} products line states quantities`);
+  });
+});
+
+test('the page plan is deterministic, richest-first, and fits whenever the estimate allows', () => {
   for (let rows = 0; rows <= 6; rows += 1) {
     for (let segments = 1; segments <= 2; segments += 1) {
       const cards = [card(12, rows, narrative(12)), card(13, 0, narrative(13)), card(14, rows, narrative(14))];
-      const a = planPageTiers({ isFirst: rows % 2 === 0, segmentCount: segments, cards });
-      const b = planPageTiers({ isFirst: rows % 2 === 0, segmentCount: segments, cards });
-      assert.deepEqual(a, b);
+      const opts = { isFirst: rows % 2 === 0, segmentCount: segments, cards };
+      const a = planPageTiersDetailed(opts);
+      assert.deepEqual(a, planPageTiersDetailed(opts));
       const base = 0.8 + (rows % 2 === 0 ? 16 : 0) + segments * 7 + Math.max(0, segments - 1) * 2 + cards.reduce((s, c) => s + c.baseMm, 0) + 6;
-      const added = cards.reduce((s, c, i) => s + narrativeExtraMm(c.narrative, a[i]), 0);
-      assert.ok(added === 0 || base + added <= PAGE_FRAME_MM - PAGE_SAFETY_MM + 6.001, `rows ${rows} segments ${segments}`);
+      const added = cards.reduce((s, c, i) => s + narrativeExtraMm(c.narrative, a.tiers[i]), 0);
+      assert.ok(!a.fits || base + added <= PAGE_FRAME_MM - PAGE_SAFETY_MM + 6.001, `rows ${rows} segments ${segments}`);
     }
   }
 });
@@ -230,7 +273,10 @@ test('the card prints the justification between its heading and its result panel
 test('the grid keeps three cards per page and passes the same schedule the overview prints', () => {
   const grid = read('src/components/report/RP22ReportParameterGrid.jsx');
   assert.match(grid, /TECHNICAL_PARAMETER_CARDS_PER_PAGE\s*=\s*3/);
-  assert.match(grid, /planPageTiers/);
+  assert.match(grid, /planPageTiersDetailed/);
+  // A stated result's justification is never dropped by the grid.
+  assert.match(grid, /card\.narrative\.brief/);
+  assert.doesNotMatch(grid, /text: null/);
   const report = read('src/pages/RP22Report.jsx');
   assert.match(report, /productsSelected: systemSummary/);
   assert.match(report, /engineeringSummary=\{engineeringSummary\}/);

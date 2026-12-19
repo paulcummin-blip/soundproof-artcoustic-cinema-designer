@@ -26,7 +26,9 @@
  *
  * Each parameter returns up to three sentences. The full text is the first
  * sentence plus the supporting ones (40 to 60 words); the compact text is the
- * first sentence alone, used when a page has less room.
+ * first sentence alone, used when a page has less room; the brief text is one short
+ * line stating the published result, used when a page has the least room. A
+ * justification is never reduced below the brief line (REPORT-04.1).
  */
 
 import { readReportParameter } from '@/components/report/reportParameterEvidence';
@@ -42,9 +44,34 @@ export function publishedLevel(summary, id) {
   const level = String(row.level ?? '').trim().toUpperCase();
   const match = level.match(/^L([1-4])$/);
   if (match) return { n: Number(match[1]) };
-  if (level === 'FAIL') return { fail: true };
+  // Every stated "below Level 1" result is a result: it is commented on, accurately.
+  if (/^(FAIL|F|L0|0|BELOW L(EVEL )?1)$/.test(level)) return { fail: true };
   return null;
 }
+
+/** What each justified parameter measures, for the one-line brief tier. */
+const BRIEF_SUBJECTS = Object.freeze({
+  2: 'the speaker configuration',
+  4: 'level matching between the screen channels',
+  5: 'the angle between adjacent surround loudspeakers',
+  6: 'level matching between the surround loudspeakers',
+  8: 'the elevation-speaker rule',
+  9: 'the angle between adjacent overhead loudspeakers',
+  10: 'level matching between the overhead loudspeakers',
+  12: 'dynamic capability for the screen channels',
+  13: 'dynamic capability for the surround and overhead channels',
+  14: 'LFE capability at the reference position',
+  16: 'response variance across the screen channels',
+  17: 'response variance across the surround and overhead channels',
+  18: 'bass extension in the room',
+  19: 'bass response at the reference position',
+  20: 'bass consistency between seats',
+});
+
+/** The shortest statement of the published result: one printed line, never a product name alone. */
+const briefStatement = (id, level) => (
+  level.fail ? `Below Level 1 for ${BRIEF_SUBJECTS[id]}.` : `Level ${level.n} for ${BRIEF_SUBJECTS[id]}.`
+);
 
 const levelText = (level) => (level?.n ? `Level ${level.n}` : 'Level 1');
 
@@ -231,7 +258,7 @@ function p8(f, level) {
 }
 
 const BUILDERS = Object.freeze({
-  2: { build: p2, layers: [] },
+  2: { build: p2, layers: ['lcr', 'surrounds', 'overheads', 'subs'] },
   4: { build: p4, layers: ['lcr'] },
   5: { build: p5, layers: ['surrounds'] },
   6: { build: p6, layers: ['surrounds'] },
@@ -255,7 +282,7 @@ export const PRODUCT_JUSTIFIED_PARAMETERS = Object.freeze(Object.keys(BUILDERS).
  * The justification for one parameter, or null when the parameter has none or
  * its result is not a stated, scored result in the published snapshot.
  *
- * @returns {null | { productsLine: string|null, full: string, compact: string }}
+ * @returns {null | { productsLine: string|null, full: string, compact: string, brief: string }}
  */
 export function buildParameterProductNarrative({ paramId, facts, systemSummary, engineeringSummary }) {
   const entry = BUILDERS[Number(paramId)];
@@ -269,5 +296,6 @@ export function buildParameterProductNarrative({ paramId, facts, systemSummary, 
     productsLine: productsLine || null,
     full: list.join(' '),
     compact: list[0],
+    brief: briefStatement(Number(paramId), level),
   };
 }

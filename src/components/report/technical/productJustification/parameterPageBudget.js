@@ -12,8 +12,14 @@
  *
  *   full    products line + the 40 to 60 word justification
  *   compact products line + its first sentence
- *   line    products line only
- *   none    nothing added (the page prints exactly as before)
+ *   brief   products line + one short line stating the published result
+ *   none    only for a card with no justification to carry (no valid result, or
+ *           the design has no product the parameter depends on)
+ *
+ * REPORT-04.1: a card that HAS a justification always carries one. The planner
+ * shortens the wording, down to the brief line, and never reduces a justification
+ * to the product name or removes it. If even the brief line is beyond the page
+ * estimate, the plan states it (fits: false) instead of dropping the wording.
  *
  * The estimate is deliberately conservative (it assumes fewer characters per
  * line than the face fits and generous seat-row heights), so a page can be given
@@ -71,19 +77,21 @@ export function estimateCardMm({
 /** The height a justification tier adds to its card. */
 export function narrativeExtraMm(narrative, tier) {
   if (!narrative || tier === 'none') return 0;
+  // The brief tier prints the products and the one-line result together in a
+  // single wrapped block, so it is measured as one block of text.
+  if (tier === 'brief') {
+    const combined = [narrative.productsLine, narrative.brief].filter(Boolean).join(' ');
+    return INNER_GAP_MM + lines(combined, 100) * (BODY_LINE_MM + 0.2);
+  }
   const productsHeight = narrative.productsLine ? INNER_GAP_MM + lines(narrative.productsLine, 100) * (BODY_LINE_MM + 0.2) : 0;
-  if (tier === 'line') return productsHeight;
-  const text = tier === 'compact' ? narrative.compact : narrative.full;
+  const text = tier === 'brief' ? narrative.brief : tier === 'compact' ? narrative.compact : narrative.full;
   return productsHeight + INNER_GAP_MM + lines(text) * BODY_LINE_MM;
 }
 
-const TIER_ORDER = ['full', 'compact', 'line', 'none'];
+const TIER_ORDER = ['full', 'compact', 'brief'];
 
-/** The best tier a narrative can offer (a card with no products line has no 'line' tier). */
-const availableTiers = (narrative) => (narrative?.locked
-  // REPORT-05B: wording the dealer wrote is never reduced to a shorter tier.
-  ? ['full']
-  : TIER_ORDER.filter((tier) => (tier !== 'line' || narrative?.productsLine)));
+/** The tiers a card can offer, richest first. A card with a justification never has 'none'. */
+const availableTiers = (narrative) => (narrative ? TIER_ORDER : ['none']);
 
 /**
  * The tier each card on one page receives.
@@ -103,7 +111,7 @@ export function planPageTiersDetailed({ isFirst = false, segmentCount = 1, cards
     + Math.max(0, cards.length - 1) * CARD_GAP_MM;
   const spare = PAGE_FRAME_MM - PAGE_SAFETY_MM - base;
 
-  const options = cards.map((card) => (card.narrative ? availableTiers(card.narrative) : ['none']));
+  const options = cards.map((card) => availableTiers(card.narrative));
   const choice = options.map(() => 0);
   const extra = () => cards.reduce(
     (sum, card, index) => sum + narrativeExtraMm(card.narrative, options[index][choice[index]]),

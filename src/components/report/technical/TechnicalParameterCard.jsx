@@ -210,16 +210,22 @@ export default function TechnicalParameterCard({
 
       {/* 1b. REPORT-04 — the selected Artcoustic products and why they suit this
           parameter. Additive: it sits between the heading and the result panel and
-          changes nothing below it. Absent unless the page has room for it. */}
+          changes nothing below it. Present for every stated result; the page plan
+          only chooses how much wording it carries (REPORT-04.1). */}
       {productNarrative && (productNarrative.productsLine || productNarrative.text) && (
         <div
           className="tech-param-product-justification"
           data-product-justification={productNarrative.tier}
-          style={{ display: "flex", flexDirection: "column", gap: u.mt1 }}
+          data-product-justification-fit={productNarrative.fits === false ? "over-estimate" : "ok"}
+          style={productNarrative.tier === "brief"
+            ? { display: "block" }
+            : { display: "flex", flexDirection: "column", gap: u.mt1 }}
         >
           {productNarrative.productsLine && (
             <div
               style={{
+                display: productNarrative.tier === "brief" ? "inline" : "block",
+                marginRight: productNarrative.tier === "brief" ? "1.2mm" : 0,
                 fontSize: u.fsBody,
                 fontWeight: 700,
                 color: "#213428",
@@ -233,6 +239,7 @@ export default function TechnicalParameterCard({
           {productNarrative.text && (
             <div
               style={{
+                display: productNarrative.tier === "brief" ? "inline" : "block",
                 fontSize: u.fsBody,
                 color: "#3E4349",
                 fontFamily: BODY_FONT,

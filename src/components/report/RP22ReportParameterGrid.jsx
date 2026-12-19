@@ -12,7 +12,7 @@ import { useParameterGridAuthority } from "@/components/report/technical/usePara
 import P15P21AssumptionControl from "@/components/report/P15P21AssumptionControl";
 import { buildProductFacts } from "@/components/report/technical/productJustification/productFacts";
 import { buildParameterProductNarrative } from "@/components/report/technical/productJustification/productNarrative";
-import { estimateCardMm, planPageTiers } from "@/components/report/technical/productJustification/parameterPageBudget";
+import { estimateCardMm, planPageTiersDetailed } from "@/components/report/technical/productJustification/parameterPageBudget";
 
 /* ---------- Canonical RP22 parameter definitions ---------- */
 const RP22_PARAMS = RP22_PRESENTATION_PARAMETERS;
@@ -216,14 +216,17 @@ export default function RP22ReportParameterGrid({
           }),
         };
       });
-      const tiers = planPageTiers({ isFirst: pageIdx === 0, segmentCount: page.segments.length, cards });
+      const { tiers, fits } = planPageTiersDetailed({ isFirst: pageIdx === 0, segmentCount: page.segments.length, cards });
       cards.forEach((card, index) => {
         const tier = tiers[index];
+        // REPORT-04.1: a stated result always carries its justification; the
+        // planner only chooses how much wording the page can hold.
         if (!card.narrative || tier === 'none') return;
         narrativeByParam[card.param.id] = {
           tier,
+          fits,
           productsLine: card.narrative.productsLine,
-          text: tier === 'full' ? card.narrative.full : tier === 'compact' ? card.narrative.compact : null,
+          text: tier === 'full' ? card.narrative.full : tier === 'compact' ? card.narrative.compact : card.narrative.brief,
         };
       });
     });
