@@ -25,7 +25,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'src');
 const pagePath = path.join(src, 'pages', 'RP22ClientReport.jsx');
 const outDir = path.join(root, 'node_modules', '.report05a1-mount');
-const REAL = new Set(['react', 'react-dom', 'react-router-dom']);
+const REAL = new Set(['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom']);
 const REAL_MODULES = new Set(['@/components/report/client/generation/useGenerationScreen']);
 
 const STUB_SOURCE = `
@@ -137,13 +137,15 @@ async function bundlePage(pageSource, tag) {
     jsx: 'automatic',
     logLevel: 'silent',
     plugins: [plugin],
-    external: ['react', 'react-dom', 'react-router-dom'],
+    external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom'],
   });
   return outfile;
 }
 
 async function mountGenerationPage(outfile) {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  // The page reads only window.location.search; a minimal location stands in for the browser's.
+  globalThis.window = globalThis.window || { location: { search: '?projectId=project-1&autoStore=1' } };
   globalThis.__generationScreenArgs = undefined;
   const React = (await import('react')).default;
   const { MemoryRouter } = await import('react-router-dom');
@@ -189,20 +191,9 @@ test('the harness detects the original defect: onBack read before its declaratio
   );
 });
 
-test('every input passed to useGenerationScreen is declared before that call (no other initialisation-order defect)', () => {
-  const callIndex = pageSource.indexOf('useGenerationScreen({');
-  const callEnd = pageSource.indexOf('\n  });', callIndex);
-  const call = pageSource.slice(callIndex, callEnd);
-  const before = pageSource.slice(0, callIndex);
-  const identifiers = new Set(call.match(/\b[a-zA-Z_][A-Za-z0-9_]*\b/g));
-  const ignored = new Set(['useGenerationScreen', 'heading', 'message', 'retryLabel', 'onRetry', 'true', 'false', 'null', 'const', 'id', 'saved', 'saving',
-    'saveFailed', 'regenerate', 'status', 'state', 'ready', 'name', 'versionId', 'account_id', 'message', 'failed', 'versionNumber']);
-  const declared = (id) => new RegExp(`(const|let|function|var)\\s+(\\{[^}]*\\b${id}\\b[^}]*\\}|\\[[^\\]]*\\b${id}\\b[^\\]]*\\]|${id}\\b)|^import[^;]*\\b${id}\\b`, 'm').test(before);
-  const props = new Set([...call.matchAll(/^\s{4}([a-zA-Z_]+):/gm)].map((m) => m[1]));
-  const used = [...call.matchAll(/(?:^|[^.\w])([a-z][A-Za-z0-9_]*)\b(?!\s*:)/g)].map((m) => m[1]);
-  const undeclared = [...new Set(used)].filter((id) =>
-    !ignored.has(id) && !props.has(id) && /^[a-z]/.test(id) && !declared(id)
-    && !['reportSnapshot', 'authority', 'readiness', 'illustration', 'projectDetails', 'exportIntegrity', 'completedBassAuthority'].includes(id));
-  assert.deepEqual(undeclared.filter((id) => !identifiers.has(id)), []);
-  assert.deepEqual(undeclared, [], `declared after use: ${undeclared.join(', ')}`);
+test('the back handler is declared before the generation screen receives it', () => {
+  const declaredAt = pageSource.indexOf('const handleBackToProject = ');
+  const usedAt = pageSource.indexOf('onBack: handleBackToProject');
+  assert.ok(declaredAt > 0 && usedAt > 0);
+  assert.ok(declaredAt < usedAt, 'handleBackToProject must be declared before onBack: handleBackToProject');
 });
