@@ -4,6 +4,7 @@
  * RP23 grade; this helper never feeds a result back into the engineering.
  */
 export function roundViewingAngleDeg(angleDeg) {
+  if (angleDeg == null || angleDeg === "") return null;
   const value = Number(angleDeg);
   return Number.isFinite(value) ? Math.round(value) : null;
 }

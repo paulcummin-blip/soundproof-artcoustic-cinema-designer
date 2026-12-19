@@ -54,6 +54,7 @@ import {
 import { RP22_PRESENTATION_PARAMETERS } from "@/components/utils/rp22ParameterPresentation";
 import { isAssessedLevel } from "@/components/report/client/visualReportSeatStyle";
 import { formatDb } from "@/components/utils/formatDb";
+import { formatViewingAngle } from "@/components/report/viewingAngleDisplay";
 
 /**
  * The RP22 parameters that are genuinely assessed at EVERY seat.

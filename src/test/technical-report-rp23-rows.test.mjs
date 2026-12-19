@@ -77,10 +77,10 @@ test('TEST 2 — the values are the published viewing authority', () => {
     const authority = published.get(row.seatId);
     assert.equal(row.angleDeg, authority.horizontal_angle_deg, `Row ${row.rowNumber} angle is published verbatim`);
     assert.equal(row.level, authority.rp23_level, `Row ${row.rowNumber} level is published verbatim`);
-    assert.equal(row.angleFormatted, `${authority.horizontal_angle_deg.toFixed(1)}°`);
+    assert.equal(row.angleFormatted, `${Math.round(authority.horizontal_angle_deg)}°`);
   }
-  assert.ok(TEXT.includes('63.3°'), 'the row 1 angle is on screen');
-  assert.ok(TEXT.includes('44.3°'), 'the row 2 angle is on screen');
+  assert.ok(TEXT.includes('63°'), 'the row 1 angle is on screen in whole degrees');
+  assert.ok(TEXT.includes('44°'), 'the row 2 angle is on screen in whole degrees');
   assert.ok(TEXT.includes('L4'), 'the row 1 level pill is on screen');
   assert.ok(TEXT.includes('L3'), 'the row 2 level pill is on screen');
 });
@@ -112,7 +112,8 @@ test('TEST 5 — a legacy angle-only summary still states the value and level', 
     representativeSeats: [SEATS[0]],
     engineeringSummary: legacy,
   });
-  assert.equal(rows[0].angleFormatted, '63.3°', 'the legacy angle is stated');
+  assert.equal(rows[0].angleFormatted, '63°', 'the legacy angle is stated');
+  assert.equal(rows[0].angleDeg, 63.264242551337276, 'full precision is retained');
   assert.equal(rows[0].level, 'L4', 'the level comes from the shared grading authority');
 
   // And with no viewing data whatsoever the block simply is not shown.

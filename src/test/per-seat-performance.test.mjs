@@ -281,7 +281,7 @@ test('RP23 is included with level + angle, from the viewing authority', () => {
       assert.equal(seat.rp23.level, authority.rp23_level, `${seat.id} RP23 level is the published one`);
       assert.equal(
         seat.rp23.valueText,
-        `${authority.horizontal_angle_deg.toFixed(1)}°`,
+        `${Math.round(authority.horizontal_angle_deg)}°`,
         `${seat.id} RP23 angle is the published one`,
       );
       assert.ok(isAssessedLevel(seat.rp23.level), `${seat.id} RP23 carries a real level, not a dash`);
