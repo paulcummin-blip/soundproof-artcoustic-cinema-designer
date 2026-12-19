@@ -7,6 +7,7 @@
 
 import { computeProjectorLumens } from "@/components/report/projectorLumenRecommendation";
 import { groupSeatsIntoRows } from "./seatRowGrouping";
+import { formatViewingAngle } from "@/components/report/viewingAngleDisplay";
 import { buildViewingInterpretation } from "./viewingResultCopy";
 import { DISPLAY_TYPE_TV, resolveDisplayType } from "@/components/models/screen/displayTypeAuthority";
 
@@ -56,7 +57,7 @@ export function selectClientScreenSeating({
       angleDeg: Number(authority.horizontal_angle_deg),
       level: levelToKey(level),
       levelLabel: levelToLabel(level),
-      formatted: `${Number(authority.horizontal_angle_deg).toFixed(1)}°`,
+      formatted: formatViewingAngle(authority.horizontal_angle_deg),
       isPrimary: authority.priority === "primary",
     };
   }).filter(Boolean);

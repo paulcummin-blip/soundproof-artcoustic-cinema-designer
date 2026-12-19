@@ -409,7 +409,7 @@ export default function ClientScreenSeating({
               textAlign: "center",
             }}
           >
-            Minimum calibrated output:{" "}
+            Recommended minimum calibrated output:{" "}
             {projectorLumens.toLocaleString("en-GB")} lumens
           </div>
           <div style={{ fontSize: print ? 8.5 : 10, color: "#625143" }}>

@@ -18,7 +18,8 @@ import TechnicalLevelBadge from "./TechnicalLevelBadge";
 import { activeLength } from "@/components/utils/activeLengthText";
 import { statedProducts } from "@/components/report/reportProductsSelected";
 import { buildOverviewContributions, CONTRIBUTION_NOTE } from "@/components/report/technical/productJustification/overviewContribution";
-import { rp23DisplayAngleDeg, rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
+import { rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
+import { formatViewingAngle, roundViewingAngleDeg } from "@/components/report/viewingAngleDisplay";
 
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
@@ -94,7 +95,7 @@ export default function TechnicalProjectOverview({
     const hAngle = dist > 0 ? 2 * Math.atan((scrW / 2) / dist) * (180 / Math.PI) : 0;
     const vTop = dist > 0 ? Math.atan2(scrTop - eyeZ, dist) * (180 / Math.PI) : 0;
     const vBot = dist > 0 ? Math.atan2(scrBottom - eyeZ, dist) * (180 / Math.PI) : 0;
-    const displayH = rp23DisplayAngleDeg(hAngle);
+    const displayH = roundViewingAngleDeg(hAngle);
     return {
       rowNumber: rowNum,
       viewingDistanceM: dist,
@@ -331,9 +332,7 @@ export default function TechnicalProjectOverview({
                     VERTICAL
                   </div>
                   <div style={{ fontSize: "10pt", color: COLORS.body, fontFamily: FONT_BODY }}>
-                    {Number.isFinite(row.verticalAngleDeg)
-                      ? `${row.verticalAngleDeg.toFixed(1)}°`
-                      : "—"}
+                    {formatViewingAngle(row.verticalAngleDeg)}
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "3mm" }}>

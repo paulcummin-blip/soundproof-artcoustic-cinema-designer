@@ -14,6 +14,7 @@
  */
 
 import { rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
+import { formatViewingAngle } from "@/components/report/viewingAngleDisplay";
 
 /** The published per-seat viewing authority, keyed by seat id. */
 function viewingBySeatId(engineeringSummary) {
@@ -78,7 +79,7 @@ export function resolveTechnicalViewingRows({ representativeSeats, engineeringSu
       seatId: seat.id ?? null,
       seatLabel: representativeSeatLabel(),
       angleDeg,
-      angleFormatted: angleDeg != null ? `${angleDeg.toFixed(1)}°` : "—",
+      angleFormatted: formatViewingAngle(angleDeg),
       level,
     };
   });

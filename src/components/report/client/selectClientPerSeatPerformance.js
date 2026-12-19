@@ -148,7 +148,7 @@ export function selectClientPerSeatPerformance({
     const rp23 = Number.isFinite(viewingAngleDeg)
       ? {
           level: viewingLevel || "—",
-          valueText: `${viewingAngleDeg.toFixed(1)}°`,
+          valueText: formatViewingAngle(viewingAngleDeg),
         }
       : { level: "—", valueText: "—" };
 
