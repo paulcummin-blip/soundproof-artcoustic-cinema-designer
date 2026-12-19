@@ -9,13 +9,13 @@ import { buildReportRendererUrl } from '../src/components/report/technical/techn
 const source = readFileSync(new URL('../src/components/documentWorkflow/DocumentWorkflowPanel.jsx', import.meta.url), 'utf8');
 // Execute the production handlers, including their URL construction. No copy
 // of the generation decision: the old OUTDATED-only condition fails this test.
-function fixture(state, proceed = true, creation = { canCreate: true }) {
+function fixture(state, readContext = async () => ({ contextRevision: 'dc2:saved', skippedQuestionIds: [] }), creation = { canCreate: true }) {
   const urls = [], opened = [];
   const start = source.indexOf('  const navigateToReportRenderer =');
   const end = source.indexOf('  const handleSpeakerDesignAct =', start);
   assert.ok(start >= 0 && end > start);
   const openStart = source.indexOf('  const openStoredPdf =');
-  const openEnd = source.indexOf('\n  // Pre-generation', openStart);
+  const openEnd = source.indexOf('\n  // Project context is maintained', openStart);
   const context = vm.createContext({
     URLSearchParams, disabled: false, projectId: 'dixon', versionId: 'original',
     REPORT_ROUTE: { VISUAL: '/RP22ClientReport' },
@@ -23,7 +23,7 @@ function fixture(state, proceed = true, creation = { canCreate: true }) {
     REPORT_AUTOSTORE_PARAM: 'autoStore', REPORT_REGENERATE_INTENT_PARAM: 'regenerateIntent',
     WORKFLOW_STATE, trState: state, console, creation, buildReportRendererUrl,
     isSharedProject: () => false, navigate: url => urls.push(url),
-    contextReview: { review: async () => proceed, getSkippedQuestionIds: () => ['already-skipped'], getConfirmedRevision: () => null },
+    contextBusyRef: { current: false }, resolveSavedDesignContext: readContext,
     window: { location: { assign: url => urls.push(url) } },
     openIssuedDocument: async record => opened.push(record),
     alert: message => { throw new Error(message); },
@@ -49,17 +49,21 @@ for (const [label, state] of [
     assert.equal(url.searchParams.get('updateReport'), '1');
     assert.equal(url.searchParams.get('autoStore'), '1');
     assert.equal(url.searchParams.get('regenerateIntent'), '1');
-    assert.equal(url.searchParams.get('skipCtx'), 'already-skipped');
+    assert.equal(url.searchParams.get('ctxRev'), 'dc2:saved');
+    assert.equal(url.searchParams.has('skipCtx'), false, 'no saved answer is excluded from the report');
     assert.equal(url.searchParams.has('autoPrint'), false);
   });
 }
-test('cancelled Design Context review never creates a report', async () => {
-  const f = fixture(WORKFLOW_STATE.NOT_CREATED, false);
-  await f.context.act();
+test('creation presents no Design Context dialogue and never asks questions', () => {
+  assert.doesNotMatch(source, /useDesignContextReview|contextReview|Dialog\s*\/>/);
+});
+test('an unreadable saved project context stops creation instead of generating unverified', async () => {
+  const f = fixture(WORKFLOW_STATE.NOT_CREATED, async () => { throw new Error('read failed'); });
+  await assert.rejects(f.context.act(), /read failed/);
   assert.deepEqual(f.urls, []);
 });
 test('a creation attempt while the system or evidence is not ready never reaches the report route', async () => {
-  const f = fixture(WORKFLOW_STATE.NOT_CREATED, true, { canCreate: false });
+  const f = fixture(WORKFLOW_STATE.NOT_CREATED, undefined, { canCreate: false });
   await f.context.act();
   assert.deepEqual(f.urls, []);
 });

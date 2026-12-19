@@ -33,7 +33,7 @@ import { buildReportRendererUrl } from '@/components/report/technical/technicalR
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { ensureSpeakerDesignForVersion } from '@/components/report/speakerDesign/ensureSpeakerDesignForVersion';
 import { openIssuedDocument, downloadIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
-import { useDesignContextReview } from '@/components/adi/designContext/useDesignContextReview';
+import { resolveSavedDesignContext } from '@/components/adi/designContext/resolveSavedDesignContext';
 import { useAuth } from '@/lib/AuthContext';
 import { WORKFLOW_STATE, WORKFLOW_STEP, resolveStepDisplayLabel, NOT_AVAILABLE_LABEL } from './documentWorkflowStatus';
 import { useProjectImageCount } from './useProjectImageCount';
@@ -171,11 +171,9 @@ export default function DocumentWorkflowPanel({
     }
   };
 
-  // Pre-generation Design Context review. The review discovers questions and
-  // presents them before the report is generated, so the designer's
-  // explanations reach the Design Intent writer. The dialog is rendered at the
-  // end of this panel.
-  const contextReview = useDesignContextReview({ projectId, versionId });
+  // Project context is maintained in the Projects section. Report creation reads
+  // what is already saved for this version and never asks design questions.
+  const contextBusyRef = React.useRef(false);
   // Only warm the static renderer when the reporting area is available.
   // No project data, report generation or storage runs ahead of confirmation.
   React.useEffect(() => {
@@ -200,11 +198,17 @@ export default function DocumentWorkflowPanel({
 
   const handleTechnicalReportAct = async () => {
     if (!creation.canCreate) return;
-    // Run the Design Context review before navigating. The designer may
-    // answer, skip, or cancel. Cancellation stops the action entirely so no
-    // report is generated or stored without the designer's involvement.
-    const proceed = await contextReview.review();
-    if (!proceed) return;
+    if (contextBusyRef.current) return;
+    contextBusyRef.current = true;
+    let proceed;
+    try {
+      proceed = await resolveSavedDesignContext({ projectId, versionId });
+    } catch (error) {
+      alert(error?.message || 'The saved project context could not be read. Please try again.');
+      return;
+    } finally {
+      contextBusyRef.current = false;
+    }
     navigateToReportRenderer({
       // Create / Create New / Retry are explicit generation requests, even
       // when deleting the issued PDF left an older ReportSnapshot behind.
@@ -213,8 +217,8 @@ export default function DocumentWorkflowPanel({
       updateReport: true,
       autoStore: true,
       regenerateIntent: true,
-      skipQuestionIds: proceed.skippedQuestionIds || contextReview.getSkippedQuestionIds(),
-      contextRevision: proceed.contextRevision || contextReview.getConfirmedRevision(),
+      skipQuestionIds: proceed.skippedQuestionIds,
+      contextRevision: proceed.contextRevision,
     });
   };
 
@@ -413,9 +417,6 @@ export default function DocumentWorkflowPanel({
         loading={imageCountLoading}
         onManage={openImageLibrary}
       />
-
-      {/* Pre-generation Design Context review dialog */}
-      <contextReview.Dialog />
     </div>
   );
 }

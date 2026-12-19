@@ -20,7 +20,7 @@ import { useNavigate } from 'react-router-dom';
 import { FileText } from 'lucide-react';
 import useDocumentWorkflowStatus from '@/components/documentWorkflow/useDocumentWorkflowStatus';
 import { useDocumentCreationReadiness } from '@/components/documentWorkflow/useDocumentCreationReadiness';
-import { useDesignContextReview } from '@/components/adi/designContext/useDesignContextReview';
+import { resolveSavedDesignContext } from '@/components/adi/designContext/resolveSavedDesignContext';
 import { downloadIssuedDocument } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { isSharedReadOnly } from '@/components/state/sharedEditAuthority';
@@ -34,7 +34,6 @@ export default function DesignReviewTechnicalReportButton({ projectId, versionId
   const navigate = useNavigate();
   const status = useDocumentWorkflowStatus({ projectId, versionId });
   const creation = useDocumentCreationReadiness({ projectId, versionId, priceData });
-  const contextReview = useDesignContextReview({ projectId, versionId });
   const [busy, setBusy] = useState(false);
 
   const report = status.technicalReport || {};
@@ -61,10 +60,18 @@ export default function DesignReviewTechnicalReportButton({ projectId, versionId
       return;
     }
     if (action.kind !== TECHNICAL_REPORT_ACTION.CREATE) return;
-    // The designer may answer, skip or cancel. Cancelling stops the action, so
-    // nothing is generated or stored without the designer's involvement.
-    const proceed = await contextReview.review();
-    if (!proceed) return;
+    // Report creation reads the project context already saved for this version
+    // and never asks design questions.
+    setBusy(true);
+    let proceed;
+    try {
+      proceed = await resolveSavedDesignContext({ projectId, versionId });
+    } catch (error) {
+      alert(error?.message || 'The saved project context could not be read. Please try again.');
+      return;
+    } finally {
+      setBusy(false);
+    }
     navigate(buildReportRendererUrl({
       projectId,
       versionId,
@@ -72,8 +79,8 @@ export default function DesignReviewTechnicalReportButton({ projectId, versionId
       updateReport: true,
       autoStore: true,
       regenerateIntent: true,
-      skipQuestionIds: proceed.skippedQuestionIds || contextReview.getSkippedQuestionIds(),
-      contextRevision: proceed.contextRevision || contextReview.getConfirmedRevision(),
+      skipQuestionIds: proceed.skippedQuestionIds,
+      contextRevision: proceed.contextRevision,
     }));
   };
 
@@ -89,7 +96,6 @@ export default function DesignReviewTechnicalReportButton({ projectId, versionId
         <FileText style={{ width: 16, height: 16, color: '#625143' }} />
         {action.label}
       </button>
-      <contextReview.Dialog />
     </>
   );
 }

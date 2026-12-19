@@ -257,8 +257,7 @@ test('Sequence: regenerateIntent — existing report, new explanations, narrativ
 
 test('Sequence: skipped review — Design Context review returns true, generation proceeds', () => {
   // When the review has no questions, review() returns true (proceed).
-  // This is handled by useDesignContextReview, which returns true when
-  // there are no questions or saved items.
+  // resolveSavedDesignContext reads the saved context and never asks questions.
   // The generation is enabled and runs normally.
   const enabled = computeAutoIntentEnabled({
     updateRequested: false,

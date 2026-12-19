@@ -33,7 +33,7 @@ import ReportExportProgressPanel from "@/components/report/client/ReportExportPr
 import useAutoDesignIntent, { AUTO_INTENT } from "@/components/report/projectReport/useAutoDesignIntent";
 import { NARRATIVE_NOT_ENABLED_STATUS } from "@/components/report/projectReport/optionalNarrativeAuthority";
 import resolveNarrativeNotEnabled from "@/components/report/projectReport/narrativeNotEnabledResolver";
-import { useDesignContextReview } from "@/components/adi/designContext/useDesignContextReview";
+import { resolveSavedDesignContext } from "@/components/adi/designContext/resolveSavedDesignContext";
 import useAutoStoreSpeakerDesign from "@/components/report/speakerDesign/useAutoStoreSpeakerDesign";
 import ReportLoadingOverlay from "@/components/report/ReportLoadingOverlay";
 import {
@@ -647,7 +647,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // exclusions from that panel's review are carried via the URL so the
   // designer does not see the dialog twice and skipped answers are excluded
   // from this generation only.
-  const autoContextReview = useDesignContextReview({ projectId, versionId: authority.versionId });
   const urlSkipCtx = React.useMemo(() => {
     try {
       const raw = new URLSearchParams(window.location.search).get('skipCtx');
@@ -657,13 +656,12 @@ function GenerateClientReport({ reportIntent, onStored }) {
   }, []);
   const urlContextRevision = React.useMemo(() => new URLSearchParams(window.location.search).get('ctxRev'), []);
   const onBeforeGenerateCallback = React.useCallback(async () => {
-    // When skip exclusions were carried from the Document Workflow panel's
-    // review, the designer already reviewed: do not open the dialog again.
+    // The saved context revision read when the report was requested is carried
+    // in the URL. Otherwise read what is saved for this version now. No
+    // questions are ever asked.
     if (urlContextRevision) return { skippedQuestionIds: urlSkipCtx, contextRevision: urlContextRevision };
-    const proceed = await autoContextReview.review();
-    if (!proceed) return false;
-    return { skippedQuestionIds: autoContextReview.getSkippedQuestionIds(), contextRevision: proceed.contextRevision };
-  }, [autoContextReview, urlSkipCtx, urlContextRevision]);
+    return resolveSavedDesignContext({ projectId, versionId: authority.versionId });
+  }, [projectId, authority.versionId, urlSkipCtx, urlContextRevision]);
   const { status: autoIntentStatus, reason: autoIntentReason, retry: retryAutoIntent, verifiedCurrent: autoIntentVerified } = useAutoDesignIntent({
     projectId,
     versionId: authority.versionId,
@@ -1392,9 +1390,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
       </div>
 
       <ClientReportPrintStyles />
-
-      {/* The pre-generation context review dialog for the auto-generation flow. */}
-      <autoContextReview.Dialog />
     </div>
   );
 }

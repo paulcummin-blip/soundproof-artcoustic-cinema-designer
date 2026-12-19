@@ -116,7 +116,8 @@ test('Design Review retrieves the same stored PDF as the Project Library, and re
 
 test('creation from Design Review waits for the report renderer: the renderer owns illustration and storage', () => {
   const button = read('src/components/designreview/DesignReviewTechnicalReportButton.jsx');
-  assert.match(button, /contextReview\.review\(\)/, 'the Design Context review runs first, as in Documents & Assets');
+  assert.match(button, /resolveSavedDesignContext/, 'the saved project context is read first, with no dialogue');
+  assert.doesNotMatch(button, /useDesignContextReview|contextReview/, 'no Design Context dialogue');
   assert.match(button, /navigate\(buildReportRendererUrl/);
   const renderer = read('src/pages/RP22ClientReport.jsx');
   assert.match(renderer, /useIsometricPreparation/, 'bounded illustration preparation stays in the renderer');
