@@ -112,9 +112,13 @@ export function useClientReportPdfExport({
   //   storage_pending — an acknowledgement is still outstanding (recoverable)
   //   complete        — both documents are stored, verified and registered
   //   incomplete      — one or both documents failed; retry resumes only that one
+  // reportStored is the Technical Report's OWN verified outcome. It becomes true
+  // the moment the report PDF is stored, verified and registered, so the report
+  // is available immediately and never waits on the companion Speaker Design.
   const [publication, setPublication] = useState({
     status: "idle",
     failed: [],
+    reportStored: false,
   });
   // Progress subscribers repaint only the small label, never all report pages.
   const progressStoreRef = useRef(null);
@@ -173,6 +177,9 @@ export function useClientReportPdfExport({
   // only the document that failed — from the SAME saved authority, without
   // regenerating the one that succeeded or re-running the whole export.
   const lastExportRef = useRef(null);
+  // Documents already stored, verified and registered in THIS export. A verified
+  // document is never captured, uploaded or registered a second time.
+  const storedRef = useRef(new Set());
   const cleanup = useCallback(() => {
     if (busyRef.current) {
       busyRef.current = false;
@@ -190,6 +197,7 @@ export function useClientReportPdfExport({
     }
     operationIdRef.current = registrationRef.current.operationId;
     lastExportRef.current = null;
+    storedRef.current = new Set();
 
     const title = buildProjectReportTitle(
       projectName,
@@ -270,7 +278,7 @@ export function useClientReportPdfExport({
         : null;
 
       lastExportRef.current = { reportIdentity, reportSnapshot, speakerDesignParams };
-      setPublication({ status: "storing", failed: [] });
+      setPublication({ status: "storing", failed: [], reportStored: false });
 
       // The report is ready only when the PDF has been created, stored, verified
       // and registered. Nothing is printed or offered for download before then.
@@ -288,8 +296,13 @@ export function useClientReportPdfExport({
       }));
 
       exportTimingsRef.current?.mark('storage_result', outcome.complete ? 'complete' : outcome.storagePending ? 'storage_pending' : 'incomplete');
+      // Each document's own verified outcome, tracked independently.
+      (outcome.stored || []).forEach((key) => storedRef.current.add(key));
+      const reportStored = storedRef.current.has(PUBLICATION_DOCUMENT.PROJECT_REPORT);
+      const reportUnconfirmed = [...(outcome.failed || []), ...(outcome.pending || [])]
+        .some((item) => item.key === PUBLICATION_DOCUMENT.PROJECT_REPORT);
       if (outcome.complete) {
-        setPublication({ status: "complete", failed: [] });
+        setPublication({ status: "complete", failed: [], reportStored: true });
         reportOperation('complete', { diagnostics: finishDiagnostics(diagnosticsRef, 'completed') });
       } else if (outcome.storagePending) {
         // A typed pending outcome (upload or record acknowledgement still
@@ -297,12 +310,19 @@ export function useClientReportPdfExport({
         // checked on retry — never a second upload or duplicate asset. The
         // monitor stays non-terminal: a later verified retry reconciles to
         // success through the existing complete action.
-        setPublication({ status: "storage_pending", failed: outcome.pending });
-        setError(null);
+        setPublication({ status: "storage_pending", failed: outcome.pending, reportStored });
+        setError(reportUnconfirmed
+          ? 'The Technical Report is still being confirmed. Retry checks the same operation.'
+          : null);
         reportOperation('progress', { stage: 'storage_pending', diagnostics: finishDiagnostics(diagnosticsRef, 'pending') });
       } else if (outcome.failed.length > 0) {
-        setPublication({ status: "incomplete", failed: outcome.failed });
-        setError(outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.');
+        setPublication({ status: "incomplete", failed: outcome.failed, reportStored });
+        // A stored, verified Technical Report is available now: only a failure of
+        // the report itself reads as a report failure. A companion failure is
+        // named on its own card and recovered on its own.
+        setError(reportUnconfirmed
+          ? (outcome.failed.map(item => item.error).join(' ') || 'Document storage is incomplete. Retry storage.')
+          : null);
         // A PDF that could not be created is a generation failure, not a storage one.
         const failedDiagnostics = finishDiagnostics(diagnosticsRef, 'failed');
         reportOperation('fail', { ...monitorFailureFor(outcome.failed[0], documentKindFor(outcome.failed[0]?.key), failedDiagnostics?.fit), diagnostics: failedDiagnostics });
@@ -331,6 +351,9 @@ export function useClientReportPdfExport({
   // re-running the whole export.
   const retryMissing = useCallback(async (documentKey) => {
     if (busyRef.current) return;
+    // A document already verified, uploaded and registered is never re-stored:
+    // its recovery is already complete.
+    if (storedRef.current.has(documentKey)) return;
     const last = lastExportRef.current;
     if (!last) return retryExportRef.current?.();
     if (!activePageCount || !issuedDocument?.issueFingerprint ||
@@ -363,14 +386,19 @@ export function useClientReportPdfExport({
       onProgress: updateProgress,
     })).catch(error => ({ ok: false, error: error?.message || 'Storage recovery failed. Retry storage.' }));
     if (result.ok) {
+      storedRef.current.add(documentKey);
+      // The verified recovery is recorded in System Health: the existing complete
+      // action resolves the current failure state, while the historical
+      // occurrences of the failure are preserved.
       reportOperation('complete', { diagnostics: finishDiagnostics(diagnosticsRef, 'completed') });
       // Re-evaluate the remaining failures: if none remain, the publication is
       // complete; otherwise the incomplete state persists for the other document.
       setPublication((prev) => {
         const remaining = prev.failed.filter((entry) => entry.key !== documentKey);
+        const reportStored = storedRef.current.has(PUBLICATION_DOCUMENT.PROJECT_REPORT);
         return remaining.length > 0
-          ? { status: "incomplete", failed: remaining }
-          : { status: "complete", failed: [] };
+          ? { status: "incomplete", failed: remaining, reportStored }
+          : { status: "complete", failed: [], reportStored: true };
       });
     } else if (result.pending) {
       // A pending retry outcome is recoverable, not a terminal failure. The
@@ -380,6 +408,7 @@ export function useClientReportPdfExport({
       reportOperation('progress', { stage: 'storage_pending', diagnostics: finishDiagnostics(diagnosticsRef, 'pending') });
       setPublication((prev) => ({
         status: "storage_pending",
+        reportStored: prev.reportStored === true,
         failed: prev.failed.some((entry) => entry.key === documentKey)
           ? prev.failed.map((entry) => entry.key === documentKey
             ? { key: documentKey, error: result.error }
@@ -398,6 +427,7 @@ export function useClientReportPdfExport({
       });
       setPublication((prev) => ({
         status: "incomplete",
+        reportStored: prev.reportStored === true,
         failed: prev.failed.some((entry) => entry.key === documentKey)
           ? prev.failed.map((entry) => entry.key === documentKey
             ? { key: documentKey, error: result.error, stage: result.stage || null }

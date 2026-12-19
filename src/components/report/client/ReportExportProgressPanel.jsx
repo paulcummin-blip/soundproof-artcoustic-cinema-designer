@@ -45,6 +45,12 @@ const FAIL_BG = '#F6E7E1';
 const FAIL_BORDER = '#E4C9BC';
 const FAIL_TEXT = '#8B4A2B';
 
+/** The documents one publication stores, named as the designer knows them. */
+const DOCUMENT_LABEL = Object.freeze({
+  project_report: 'Technical Report',
+  speaker_design: 'Speaker Design',
+});
+
 export default function ReportExportProgressPanel({ store, publication, onRetryMissing }) {
   const progress = useSyncExternalStore(
     store.subscribe,
@@ -58,8 +64,12 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
     failures: publication?.failed,
   });
 
-  const failed = status === 'failed';
-  const ready = status === 'ready';
+  // A verified Technical Report is available the moment it is registered, even
+  // while the companion Speaker Design still has to be recovered: only a failure
+  // of the report itself reads as a report failure.
+  const reportStored = publication?.reportStored === true;
+  const failed = status === 'failed' && !reportStored;
+  const ready = status === 'ready' || reportStored;
   const storagePending = publication?.status === 'storage_pending';
   const working = !failed && !ready;
 
@@ -164,7 +174,7 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
         })}
       </ol>
 
-      {(failed || storagePending) && Array.isArray(publication?.failed) && publication.failed.length > 0 && (
+      {(failed || storagePending || reportStored) && Array.isArray(publication?.failed) && publication.failed.length > 0 && (
         <div className="mt-8" style={{ marginTop: 32, width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {publication.failed.map((failure) => (
             <div
@@ -177,6 +187,9 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
                 borderRadius: 6,
               }}
             >
+              <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: PRIMARY, marginBottom: 6 }}>
+                {DOCUMENT_LABEL[failure.key] || DOCUMENT_LABEL.project_report}
+              </div>
               <div style={{ fontSize: 13, color: storagePending ? PRIMARY_DARK : FAIL_TEXT, lineHeight: 1.55, marginBottom: 10 }}>
                 {failure.error || 'The Technical Report could not be stored.'}
               </div>
@@ -193,7 +206,9 @@ export default function ReportExportProgressPanel({ store, publication, onRetryM
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {failure.stage ? retryLabelForFailure(failure) : (captureIncomplete ? 'Retry PDF creation' : 'Retry storage')}
+                  {failure.key === 'speaker_design'
+                    ? 'Retry Speaker Design'
+                    : (failure.stage ? retryLabelForFailure(failure) : (captureIncomplete ? 'Retry PDF creation' : 'Retry storage'))}
                 </Button>
               )}
             </div>

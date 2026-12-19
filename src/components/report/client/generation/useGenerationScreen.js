@@ -74,12 +74,16 @@ export default function useGenerationScreen({
 
   // The route takes over only when the authoritative publication status says the document is
   // stored, verified and registered. The clock's own effect has already frozen the elapsed time.
+  // The Technical Report is handed over the moment it is verified and registered.
+  // A companion Speaker Design that still has to be recovered never holds the
+  // report back: its own recovery is offered where the document is named.
+  const reportStored = publication.reportStored === true;
   useEffect(() => {
-    if (publication.status === 'complete') onStored(completion());
+    if (publication.status === 'complete' || publication.reportStored === true) onStored(completion());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [publication.status, onStored]);
+  }, [publication.status, publication.reportStored, onStored]);
 
-  if (!projectId || notReady || noPages || externalFailureShown) return null;
+  if (!projectId || notReady || noPages || externalFailureShown || reportStored) return null;
 
   return {
     mode: experience.mode,

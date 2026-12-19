@@ -69,6 +69,12 @@ const SECONDARY_BY_STAGE = Object.freeze({
   record: 'Registering the document in your Project Library.',
 });
 
+/** The documents one publication stores, named as the designer knows them. */
+const DOCUMENT_LABEL = Object.freeze({
+  project_report: 'Technical Report',
+  speaker_design: 'Speaker Design',
+});
+
 const PENDING_MESSAGE = 'The document upload or record save is still being confirmed. Retry checks the same operation without creating a duplicate.';
 
 /** "2:05" or "1:02:05". */
@@ -167,19 +173,29 @@ export function resolveGenerationExperience({
   const captureIncomplete = stageKnown
     ? hasPdfCreationFailure(list)
     : ['readiness', 'capture', 'assemble'].includes(stage || 'readiness');
+  // Each failure names the document it belongs to, so the designer recovers that
+  // one document and never the whole report.
   const items = list.map((failure) => ({
     key: failure.key,
+    document: DOCUMENT_LABEL[failure.key] || DOCUMENT_LABEL.project_report,
     message: failure.error || 'The Technical Report could not be stored.',
-    retryLabel: failure.stage ? retryLabelForFailure(failure) : (captureIncomplete ? 'Retry PDF creation' : 'Retry storage'),
+    retryLabel: failure.key === 'speaker_design'
+      ? 'Retry Speaker Design'
+      : (failure.stage ? retryLabelForFailure(failure) : (captureIncomplete ? 'Retry PDF creation' : 'Retry storage')),
   }));
+  const companionOnly = list.length > 0 && list.every((failure) => failure?.key === 'speaker_design');
 
   let notice = null;
   if (mode === GENERATION_MODE.FAILED) {
     notice = {
-      heading: captureIncomplete ? 'PDF creation could not be completed' : 'Storage could not be completed',
+      heading: captureIncomplete
+        ? 'PDF creation could not be completed'
+        : companionOnly ? 'The Speaker Design could not be stored' : 'Storage could not be completed',
       message: captureIncomplete
         ? 'The saved report content is available, but PDF creation did not finish. Retry the incomplete PDF.'
-        : 'The PDF could not be saved or verified in the Project Library. Retry resumes the incomplete document.',
+        : companionOnly
+          ? 'Your Technical Report is saved and available. The Speaker Design could not be stored: retry it on its own.'
+          : 'The PDF could not be saved or verified in the Project Library. Retry resumes the incomplete document.',
       items,
       retryLabel: items.length === 0 ? 'Retry storage' : null,
     };

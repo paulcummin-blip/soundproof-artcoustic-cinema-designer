@@ -881,7 +881,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
         reason: issueGeometryBlocked ? geometryMessage : savedReport.error || authority.readError || "Saved engineering results could not be read.",
         canExport: false,
       }
-    : exportError
+    // A stored, verified Technical Report is never presented as a failed report:
+    // a companion document's own failure is named, and recovered, on its card.
+    : exportError && publication.reportStored !== true
       ? {
           state: REPORT_STATE.FAILED,
           missing: [],
