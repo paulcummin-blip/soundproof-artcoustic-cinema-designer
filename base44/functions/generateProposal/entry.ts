@@ -469,7 +469,14 @@ export default async function(req) {
         const contextRecord = contextRows[0] || null;
         sharedAccess?.confirmContextRevision(contextRevision(contextRecord));
         const contextItems = Array.isArray(contextRecord?.context_items) ? contextRecord.context_items : [];
-        const recordedIntent = recordedIntentFromContext(contextItems);
+        // The version's optional Design Note travels as additional recorded intent, the
+        // same way the Technical Report carries it. It is context for the writer, never
+        // a source of figures, levels, products or performance claims.
+        const designNote = typeof contextRecord?.project_context === 'string' ? contextRecord.project_context.trim() : '';
+        const recordedIntent = [
+          ...recordedIntentFromContext(contextItems),
+          ...(designNote ? [`project_context: ${designNote}`] : []),
+        ];
         if (recordedIntent.length > 0) recordedIntentByVersion.set(versionId, recordedIntent);
       } catch (error) {
         if (sharedAccess) throw error;

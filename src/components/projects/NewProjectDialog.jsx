@@ -12,6 +12,7 @@ import {
 } from '@/components/projects/create/correspondenceRecovery';
 import OriginalCorrespondence from '@/components/projects/OriginalCorrespondence';
 import EditInstallerComments from '@/components/projects/EditInstallerComments';
+import DesignContextSection from '@/components/projects/designContext/DesignContextSection';
 import { runEditSave } from '@/components/projects/editSaveSequence';
 import InstallerCommentsField from '@/components/projects/InstallerCommentsField';
 import PrivateTeamNotes from '@/components/projects/PrivateTeamNotes';
@@ -112,11 +113,13 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   // The comments text a save has CONFIRMED in this session, so a retry after a partial save
   // neither repeats that write nor treats the older loaded text as the baseline.
   const [commentsConfirmed,setCommentsConfirmed]=useState(null);
+  // Design Context (version-specific) saves on its own; unsaved changes hold back Save Changes.
+  const [contextDirty,setContextDirty]=useState(false);
   // Where each room dimension came from: 'adi' (extracted) or 'manual' (typed by the dealer).
   const [dimSources,setDimSources]=useState({});
   const [dimEvidence,setDimEvidence]=useState({});
   useEffect(()=>{
-    setBriefDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);setCommentsConfirmed(null);
+    setBriefDirty(false);setContextDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);setCommentsConfirmed(null);
     setDimSources({});setDimEvidence({});
     // An answer still on its way from ADI belongs to the session that asked for it.
     preparation.cancel();
@@ -243,7 +246,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
-    if(briefDirty)return;
+    if(briefDirty||contextDirty)return;
     if(!isEditMode && briefCheck.problem)return;
     if (creating.current) return;
     setEditError(null);
@@ -465,6 +468,13 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             <>
               <ProjectBrief projectId={editProject?.id} versionId={editProject?.active_version_id} onDirty={setBriefDirty} hidePrepareWhenSaved/>
               <EditInstallerComments projectId={editProject?.id} versionId={editProject?.active_version_id} onState={setCommentsEdit} />
+              <DesignContextSection
+                key={editProject?.id}
+                projectId={editProject?.id}
+                versions={editProject?.versionList}
+                activeVersionId={editProject?.active_version_id}
+                onDirty={setContextDirty}
+              />
               <OriginalCorrespondence projectId={editProject?.id} versionId={editProject?.active_version_id} />
             </>
           ) : (
@@ -577,6 +587,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         {/* Persistent footer: always visible, never covers a field. Messages sit with the buttons so they are seen. */}
         <div className="shrink-0 space-y-2 border-t border-[#DCDBD6] bg-white px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {briefDirty&&<p className="text-sm">Save the brief or discard its changes to continue.</p>}
+          {contextDirty&&<p className="text-sm">Save or discard your Design Context changes to continue.</p>}
           {!isEditMode && briefCheck.problem && <p className="text-sm text-[#8b4025]">{briefCheck.problem}</p>}
           {isEditMode && editError && (
             <div role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
@@ -594,7 +605,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </Button>
             <Button
               type="submit"
-              disabled={briefDirty || !formData.name || createStatus === 'SUBMITTING' || isSaving || (!isEditMode && (!!briefCheck.problem || preparation.busy))}
+              disabled={briefDirty || contextDirty || !formData.name || createStatus === 'SUBMITTING' || isSaving || (!isEditMode && (!!briefCheck.problem || preparation.busy))}
               className="hover:bg-[#3E4349]"
               style={{ backgroundColor: "#1B1A1A", color: "#FFFFFF" }}
             >

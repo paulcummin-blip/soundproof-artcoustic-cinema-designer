@@ -819,7 +819,10 @@ export default function ProjectsPage() {
   }
 
   function handleEditProject(p) {
-    setEditingProject(p);
+    // Every design version of the project, so Edit Project can show each version's Design Context.
+    const known = p.isSharedRecipient ? p.sharedVersionList : versionsByProject[p.id];
+    const versionList = (known || []).map((v) => ({ id: v.id, version_number: v.version_number, version_name: v.version_name }));
+    setEditingProject({ ...p, versionList });
     setNewProjectDialogOpen(true);
   }
 

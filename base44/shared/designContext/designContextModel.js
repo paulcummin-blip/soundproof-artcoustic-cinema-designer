@@ -127,6 +127,49 @@ export function mergeContextItems(existing = [], incoming = []) {
   return Array.from(map.values());
 }
 
+/** The most question ids one save may remove. */
+export const MAX_REMOVED_QUESTION_IDS = 200;
+
+/**
+ * The question ids a save explicitly asks to remove, as a de-duplicated list.
+ * Only a real array of non-empty strings is accepted; anything else is no removal.
+ *
+ * @param {unknown} raw
+ * @returns {Array<string>}
+ */
+export function normaliseRemovedQuestionIds(raw) {
+  if (!Array.isArray(raw)) return [];
+  const ids = [];
+  for (const value of raw) {
+    const id = asText(value);
+    if (id && !ids.includes(id)) ids.push(id);
+    if (ids.length >= MAX_REMOVED_QUESTION_IDS) break;
+  }
+  return ids;
+}
+
+/**
+ * Apply one explicit edit to the saved items: the named items are removed
+ * entirely, then the incoming items replace or join the rest. Every other saved
+ * item is preserved untouched.
+ *
+ * @param {Array<Object>} existing — the saved items
+ * @param {Array<Object>} incoming — the corrected or newly confirmed items
+ * @param {Array<string>} removedIds — question ids to delete
+ * @returns {Array<Object>}
+ */
+export function applyContextEdits(existing = [], incoming = [], removedIds = []) {
+  const removed = new Set(removedIds);
+  const kept = (Array.isArray(existing) ? existing : []).filter((item) => !removed.has(item?.question_id));
+  return mergeContextItems(kept, incoming);
+}
+
+/** True when none of the removed question ids remains among the record's items. */
+export function removalsApplied(record, removedIds = []) {
+  const items = Array.isArray(record?.context_items) ? record.context_items : [];
+  return removedIds.every((id) => !items.some((item) => item?.question_id === id));
+}
+
 /**
  * Whether a saved item still matches its current decision fingerprint.
  * If the decision-specific inputs have changed, the item needs reconfirmation.
@@ -380,6 +423,9 @@ export default {
   normaliseContextItems,
   normaliseProjectContext,
   mergeContextItems,
+  normaliseRemovedQuestionIds,
+  applyContextEdits,
+  removalsApplied,
   partitionByCurrency,
   partitionByDecisionCurrency,
   recordedIntentFromContext,

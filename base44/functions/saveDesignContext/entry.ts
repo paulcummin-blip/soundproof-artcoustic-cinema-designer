@@ -7,7 +7,9 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import {
   normaliseContextItems,
   normaliseProjectContext,
-  mergeContextItems,
+  normaliseRemovedQuestionIds,
+  applyContextEdits,
+  removalsApplied,
   buildContextRecord,
 } from '../../shared/designContext/designContextModel.js';
 
@@ -18,6 +20,11 @@ import {
  * Skipped questions are never stored, so they may be asked again on a future
  * generation. New items are merged with existing items: an item with the same
  * question_id replaces the old one, and items not re-asked are preserved.
+ *
+ * Deletion is explicit: question ids named in `removed_question_ids` are removed
+ * from the stored record entirely (never blanked) and the read-back confirms they
+ * are gone. When the request carries no `project_context` the saved design note is
+ * preserved; sending null or empty text clears it.
  *
  * The record is upserted: one DesignContext record per project_id + version_id.
  */
@@ -58,13 +65,20 @@ export default async function(req) {
 
     const now = new Date().toISOString();
     const incomingItems = normaliseContextItems(context_items, { user, now });
-    // The optional free-text Project Context is normalised once and persisted
-    // alongside the items. It never overwrites or discards existing answers.
-    const incomingProjectContext = normaliseProjectContext(project_context);
+    const removedIds = normaliseRemovedQuestionIds(body.removed_question_ids);
+    if (incomingItems.some((item) => removedIds.includes(item.question_id))) {
+      return Response.json({ error: 'An answer cannot be saved and removed in the same request.' }, { status: 400 });
+    }
 
     // Read the existing record, if any.
     stage = "answers";
     const existing = await readContextRecord(entities, project_id, version_id, viaShared ? accountId : null);
+    // The optional free-text Project Context is normalised once and persisted
+    // alongside the items. It never overwrites or discards existing answers, and a
+    // request that does not mention it leaves the saved design note as it is.
+    const incomingProjectContext = Object.prototype.hasOwnProperty.call(body || {}, 'project_context')
+      ? normaliseProjectContext(project_context)
+      : normaliseProjectContext(existing?.project_context);
     if (body.design_revision != null && body.design_revision !== scope.version.updated_date) {
       return Response.json({ error: "The design has changed. Review it before continuing." }, { status: 409 });
     }
@@ -72,7 +86,7 @@ export default async function(req) {
       // A prior acknowledgement or its read-back may have been lost. Confirm only an
       // exact, already persisted submission. Never overwrite a newer answer here.
       if (viaShared && existing && body.design_revision && incomingItems.length === (context_items || []).length &&
-          persistedContextContains(existing, incomingItems) &&
+          persistedContextContains(existing, incomingItems) && removalsApplied(existing, removedIds) &&
           normaliseProjectContext(existing.project_context) === incomingProjectContext) {
         return Response.json({ok:true, saved:true, verified:true, context_revision:contextRevision(existing)});
       }
@@ -80,9 +94,9 @@ export default async function(req) {
     }
     const existingItems = Array.isArray(existing?.context_items) ? existing.context_items : [];
 
-    // Merge: new items replace existing ones with the same question_id;
-    // items not re-asked are preserved.
-    const mergedItems = mergeContextItems(existingItems, incomingItems);
+    // Merge: named items are removed, new items replace existing ones with the
+    // same question_id, and every other saved item is preserved.
+    const mergedItems = applyContextEdits(existingItems, incomingItems, removedIds);
 
     const recordBody = buildContextRecord({
       projectId: project_id,
@@ -131,7 +145,7 @@ export default async function(req) {
     const confirmed = await readContextRecord(entities, project_id, version_id, viaShared ? accountId : null);
     const confirmedProjectContext = normaliseProjectContext(confirmed?.project_context);
     if (!confirmed || confirmed.updated_at !== now || !persistedContextContains(confirmed, mergedItems)
-      || confirmedProjectContext !== incomingProjectContext) {
+      || !removalsApplied(confirmed, removedIds) || confirmedProjectContext !== incomingProjectContext) {
       return Response.json({ ok: false, saved: false, error: 'Your answers could not be verified after saving. Please retry saving.' }, { status: 409 });
     }
     return Response.json({
@@ -141,6 +155,7 @@ export default async function(req) {
       context_revision: contextRevision(confirmed),
       record_id: saved?.id || existing?.id || null,
       item_count: mergedItems.length,
+      removed_count: removedIds.length,
       project_context: confirmedProjectContext,
     });
   } catch (error) {

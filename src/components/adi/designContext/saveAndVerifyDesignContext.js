@@ -11,11 +11,11 @@ const normaliseOptionalText = v => {
  *  The optional free-text Project Context is saved alongside the items and verified the same way;
  *  it never overwrites or discards existing question answers. A non-empty project_context forces a
  *  save even when there are no items, so the designer's note is never lost. */
-export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], projectContext = null, forceSave = false, shared = false, editingControl, expectedRevision, designRevision, current = () => true }) {
+export async function saveAndVerifyDesignContext({ base44, projectId, versionId, items = [], removedQuestionIds = [], projectContext = null, forceSave = false, shared = false, editingControl, expectedRevision, designRevision, current = () => true }) {
   const normalisedContext = normaliseOptionalText(projectContext);
   let acknowledgedRevision = null;
   let uncertain = null;
-  if (items.length || normalisedContext !== null || forceSave) {
+  if (items.length || removedQuestionIds.length || normalisedContext !== null || forceSave) {
     if (!current() || (shared && (editingControl?.projectId !== projectId || editingControl.status !== 'editing' ||
         !editingControl.session || !Number.isInteger(editingControl.fence) || !(editingControl.expiresAt > Date.now())))) {
       throw new Error('Check your editing access before saving.');
@@ -25,6 +25,7 @@ export async function saveAndVerifyDesignContext({ base44, projectId, versionId,
       response = await base44.functions.invoke('saveDesignContext', {
       expected_context_revision: expectedRevision, design_revision: designRevision,
       project_id: projectId, version_id: versionId, context_items: items,
+      ...(removedQuestionIds.length ? { removed_question_ids: removedQuestionIds } : {}),
       project_context: normalisedContext,
       ...(editingControl?.projectId === projectId ? { editing_session: editingControl.session, editing_fence: editingControl.fence } : {}),
       });
@@ -58,6 +59,7 @@ export async function saveAndVerifyDesignContext({ base44, projectId, versionId,
   const confirmedContext = normaliseOptionalText(record?.project_context);
   if (!current() || (uncertain && (!record || revision === expectedRevision)) ||
     !persistedContextContains(record, items) || confirmedContext !== normalisedContext
+    || removedQuestionIds.some((id) => (record?.context_items || []).some((item) => item?.question_id === id))
     || (acknowledgedRevision && revision !== acknowledgedRevision)) {
     throw new Error('The saved answers could not be verified. Your entries are still here; please retry saving.');
   }
