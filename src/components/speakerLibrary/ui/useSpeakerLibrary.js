@@ -25,5 +25,6 @@ export function useSpeakerLibrary() {
     databaseNotice: recordsQuery.error ? describeFetchError(recordsQuery.error) : null,
     databaseLoading: recordsQuery.isLoading,
     databaseCounts: recordsQuery.data?.counts || null,
+    refreshRecords: () => recordsQuery.refetch(),
   };
 }

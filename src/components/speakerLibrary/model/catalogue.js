@@ -73,13 +73,16 @@ export function gatherProductSources(product, sources) {
 
 /** Matches Speaker Database records (already restricted to Artcoustic by the backend). */
 export function matchDatabase(product, dbData) {
-  if (!dbData?.products) return { product: null, spec: null, allSpecs: [] };
+  if (!dbData?.products) return { product: null, spec: null, allSpecs: [], documents: [] };
   const strip = (name) => String(name || "").replace(/^artcoustic[\s-]*/i, "");
-  const match = dbData.products.find((p) =>
-    [p.model, strip(p.full_product_name)].some((n) => n && canonicalProductId(n) === product.key));
-  if (!match) return { product: null, spec: null, allSpecs: [] };
+  // LIBRARY-03A: a record the library created is found by its own key first.
+  const match = dbData.products.find((p) => p.library_product_key === product.key)
+    || dbData.products.find((p) =>
+      [p.model, strip(p.full_product_name)].some((n) => n && canonicalProductId(n) === product.key));
+  if (!match) return { product: null, spec: null, allSpecs: [], documents: [] };
   const allSpecs = (dbData.specifications || []).filter((s) => s.product_id === match.id);
   const spec = allSpecs.find((s) => s.id === match.current_specification_id)
-    || allSpecs.find((s) => s.is_current) || null;
-  return { product: match, spec, allSpecs };
+    || allSpecs.find((s) => s.is_current && s.library?.publication_state !== "draft") || null;
+  const documents = (dbData.documents || []).filter((d) => d.product_id === match.id);
+  return { product: match, spec, allSpecs, documents };
 }

@@ -21,7 +21,7 @@ export default function AdminSpeakerDataLibrary() {
       <div>
         <h1 className="text-3xl font-bold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>Speaker Data Library</h1>
         <p className="mt-1 text-sm text-[#3E4349]">
-          Administrator only. Read-only view of the engineering data Sound Proof already holds for Artcoustic loudspeakers and subwoofers. Nothing here changes a product value or a calculation.
+          Administrator only. The engineering data Sound Proof holds for Artcoustic loudspeakers and subwoofers. Library revisions are stored as records only and never change a Sound Proof calculation.
         </p>
       </div>
 
@@ -36,7 +36,7 @@ export default function AdminSpeakerDataLibrary() {
       ) : library.loadError ? (
         <p className="text-sm text-red-700">The library could not be loaded: {library.loadError}</p>
       ) : record ? (
-        <ProductPage record={record} exports={exports} onBack={() => setParams({})} />
+        <ProductPage record={record} exports={exports} onBack={() => setParams({})} onChanged={library.refreshRecords} />
       ) : (
         <>
           {selectedKey ? <p className="text-sm text-neutral-500">No product matches “{selectedKey}”.</p> : null}

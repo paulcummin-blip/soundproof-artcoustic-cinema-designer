@@ -66,10 +66,19 @@ async function specsOf(entities: any, productId: string) {
   return readAll((cursor: any) => entities.SpeakerSpecification.filter({ product_id: productId }, { limit: PAGE_SIZE, cursor }));
 }
 
-async function ensureProduct(entities: any, key: any, name: any) {
+async function ensureProduct(entities: any, key: any, name: any, existingId?: any) {
   if (typeof key !== 'string' || !KEY_PATTERN.test(key)) throw new Refusal(400, 'bad_product', 'A valid product key is required.');
   const find = () => readAll((cursor: any) => entities.SpeakerProduct.filter({ library_product_key: key }, { limit: 10, cursor }));
   let found = await find();
+  // A product already held in the Speaker Database is adopted, not duplicated: the library
+  // page names it, and it is stamped with the library key on first use.
+  if (!found.length && typeof existingId === 'string' && existingId) {
+    const existing = await entities.SpeakerProduct.get(existingId).catch((e: any) => (e.status === 404 ? null : Promise.reject(e)));
+    if (existing && /artcoustic/i.test(String(existing.manufacturer_name || '')) && !existing.library_product_key) {
+      await entities.SpeakerProduct.update(existing.id, { library_product_key: key });
+      found = await find();
+    }
+  }
   if (!found.length) {
     const label = clipText(String(name || key), 120) || key;
     let manufacturer = await first(entities.SpeakerManufacturer.filter({ name: 'Artcoustic' }, { limit: 1 }));
@@ -168,7 +177,7 @@ async function publishDraft(entities: any, user: any, product: any, specs: any[]
 }
 
 async function actionSaveDraft(entities: any, user: any, input: any) {
-  const product = await ensureProduct(entities, input.product_key, input.product_name);
+  const product = await ensureProduct(entities, input.product_key, input.product_name, input.existing_product_id);
   await recoverInterrupted(entities, product.id);
   const fresh = await entities.SpeakerProduct.get(product.id);
   const specs = await specsOf(entities, fresh.id);
@@ -213,7 +222,7 @@ async function actionSaveDraft(entities: any, user: any, input: any) {
 }
 
 async function actionPublish(entities: any, user: any, input: any) {
-  const product = await ensureProduct(entities, input.product_key, input.product_name);
+  const product = await ensureProduct(entities, input.product_key, input.product_name, input.existing_product_id);
   await recoverInterrupted(entities, product.id);
   const fresh = await entities.SpeakerProduct.get(product.id);
   const specs = await specsOf(entities, fresh.id);
@@ -223,7 +232,7 @@ async function actionPublish(entities: any, user: any, input: any) {
 }
 
 async function actionRestore(entities: any, user: any, input: any) {
-  const product = await ensureProduct(entities, input.product_key, input.product_name);
+  const product = await ensureProduct(entities, input.product_key, input.product_name, input.existing_product_id);
   await recoverInterrupted(entities, product.id);
   const fresh = await entities.SpeakerProduct.get(product.id);
   const specs = await specsOf(entities, fresh.id);
@@ -255,7 +264,7 @@ async function actionRestore(entities: any, user: any, input: any) {
 }
 
 async function actionDiscard(entities: any, input: any) {
-  const product = await ensureProduct(entities, input.product_key, input.product_name);
+  const product = await ensureProduct(entities, input.product_key, input.product_name, input.existing_product_id);
   const draft = draftOf(await specsOf(entities, product.id));
   if (!draft) return { ok: true, discarded: false };
   await entities.SpeakerSpecification.delete(draft.id);
@@ -274,7 +283,7 @@ async function sha256Hex(buffer: ArrayBuffer) {
 }
 
 async function actionRegisterDataset(entities: any, service: any, user: any, input: any) {
-  const product = await ensureProduct(entities, input.product_key, input.product_name);
+  const product = await ensureProduct(entities, input.product_key, input.product_name, input.existing_product_id);
   if (!DATASET_KINDS.includes(input.dataset_kind)) throw new Refusal(400, 'bad_kind', 'Choose what kind of data this file holds.');
   if (typeof input.file_uri !== 'string' || !input.file_uri || typeof input.sha256 !== 'string') throw new Refusal(400, 'bad_file', 'The uploaded file is missing.');
   const fileName = clipText(input.file_name, 200);
@@ -318,7 +327,7 @@ async function route(base44: any, user: any, input: any) {
     case 'previewRestore': return actionRestore(entities, user, { ...input, dry_run: true });
     case 'discardDraft': return actionDiscard(entities, input);
     case 'recover': {
-      const product = await ensureProduct(entities, input.product_key, input.product_name);
+      const product = await ensureProduct(entities, input.product_key, input.product_name, input.existing_product_id);
       return { ok: true, recovered: await recoverInterrupted(entities, product.id) };
     }
     case 'registerDataset': return actionRegisterDataset(entities, base44.asServiceRole, user, input);

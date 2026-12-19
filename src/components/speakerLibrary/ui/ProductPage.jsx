@@ -6,10 +6,11 @@ import SpecificationsSection from "./SpecificationsSection";
 import EngineeringValuesSection from "./EngineeringValuesSection";
 import DatasetsSection from "./DatasetsSection";
 import ExportBar from "./ExportBar";
+import ManageSection from "./ManageSection";
 import StatusPill from "./StatusPill";
 import { categoryLabel } from "../model/catalogue";
 
-export default function ProductPage({ record, onBack, exports }) {
+export default function ProductPage({ record, onBack, exports, onChanged }) {
   const { product, specifications, engineering, datasets, completeness, database } = record;
   return (
     <div className="space-y-5">
@@ -40,10 +41,12 @@ export default function ProductPage({ record, onBack, exports }) {
           <TabsTrigger value="specifications">Product Specifications</TabsTrigger>
           <TabsTrigger value="engineering">Sound Proof Engineering Values</TabsTrigger>
           <TabsTrigger value="datasets">Acoustic Datasets</TabsTrigger>
+          <TabsTrigger value="manage">Manage</TabsTrigger>
         </TabsList>
         <TabsContent value="specifications" className="pt-4"><SpecificationsSection specifications={specifications} /></TabsContent>
         <TabsContent value="engineering" className="pt-4"><EngineeringValuesSection engineering={engineering} /></TabsContent>
         <TabsContent value="datasets" className="pt-4"><DatasetsSection datasets={datasets} /></TabsContent>
+        <TabsContent value="manage" className="pt-4"><ManageSection record={record} onChanged={onChanged} /></TabsContent>
       </Tabs>
     </div>
   );
