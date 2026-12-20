@@ -313,11 +313,12 @@ export default function ReportPrintStyles() {
                     padding-bottom: 2.5mm !important;
                 }
 
-                /* Reduce description font size and line height */
-                .rp22-report .rp22-param-page .rp22-card-wrap > div > div:first-child > div:nth-child(2) {
-                    font-size: 8.5pt !important;
-                    line-height: 1.35 !important;
-                }
+                /* REPORT-07B.4R: the parameter card's description prints at the
+                   approved body role (11pt / 1.4) from the card itself. The former
+                   forced 8.5pt declaration is removed: a card's justification is body
+                   copy, the page budget already measures it at that size, and an
+                   overfull parameter page reflows through the continuation authority
+                   rather than the type being shrunk below the approved hierarchy. */
 
                 /* ── Technical Report redesigned parameter pages (Stage A) ── */
                 .rp22-report .tech-params-print-groups {
@@ -686,14 +687,14 @@ export default function ReportPrintStyles() {
                 padding: 8mm 10mm !important;
                 box-sizing: border-box !important;
                 display: grid !important;
-                grid-template-rows: 18mm minmax(0, 1fr) !important;
+                grid-template-rows: auto minmax(0, 1fr) !important;
                 gap: 6mm !important;
                 overflow: hidden !important;
                 background: #FFFFFF !important;
               }
 
               .rp22-report .standard-drawing-page__header {
-                height: 18mm !important;
+                height: auto !important;
                 min-height: 18mm !important;
                 display: flex !important;
                 align-items: flex-start !important;
@@ -709,13 +710,21 @@ export default function ReportPrintStyles() {
                 min-width: 0 !important;
               }
 
+              /* REPORT-07B.4R: a drawing sheet's title is a PAGE HEADING, so it takes
+                 the approved page-heading role (18pt, weight 400, +0.08em tracking,
+                 uppercase) instead of a local 16pt bold declaration. It is allowed to
+                 wrap: the header row grows to fit it and the drawing keeps the rest of
+                 the fixed content rectangle, so a long sheet title reflows the drawing
+                 and is never clipped or shrunk. */
               .rp22-report .standard-drawing-page__title {
                 font-family: var(--report-font-heading), 'Century Gothic', sans-serif !important;
-                font-size: 16pt !important;
-                font-weight: 700 !important;
-                line-height: 1.05 !important;
+                font-size: var(--report-page-heading-size) !important;
+                font-weight: 400 !important;
+                letter-spacing: 0.08em !important;
+                line-height: 1.15 !important;
+                text-transform: uppercase !important;
                 color: #1B1A1A !important;
-                white-space: nowrap !important;
+                white-space: normal !important;
               }
 
               .rp22-report .standard-drawing-page__project {

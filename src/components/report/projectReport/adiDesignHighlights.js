@@ -262,20 +262,26 @@ export function selectAdiHighlights(sources = {}) {
     maxStories,
   });
 
-  let highlights = fitHighlightsToBudget(ranked, budgetMm, PAGE_BLOCK_MM.heading, MANDATORY_STORY_IDS);
-
-  // A page is never left short while genuine supporting evidence exists.
-  if (highlights.length < MIN_HIGHLIGHTS) {
-    const filler = [...supporting]
-      .sort((a, b) => a.order - b.order)
-      .filter((candidate) => !highlights.some((highlight) => highlight.id === candidate.id));
-    highlights = fitHighlightsToBudget([...highlights, ...filler], budgetMm, PAGE_BLOCK_MM.heading, MANDATORY_STORY_IDS);
-  }
-
   // The page states every published figure the way the report states values: a raw
   // calculated number is never printed to a client. Display only — the story, its
   // evidence levels, its ranking and its selection are untouched.
-  highlights = highlights.map((highlight) => statePublishedValues(highlight, sources.engineeringSummary));
+  //
+  // REPORT-07B.4R: the rewrite changes the copy the page prints, so it is applied
+  // BEFORE the page is fitted. Fitting on the pre-rewrite copy left the finished
+  // page able to exceed its own budget by the difference between the two.
+  const stated = (list) => list.map((highlight) => statePublishedValues(highlight, sources.engineeringSummary));
+
+  let highlights = fitHighlightsToBudget(stated(ranked), budgetMm, PAGE_BLOCK_MM.heading, MANDATORY_STORY_IDS);
+
+  // A page is never left short while genuine supporting evidence exists.
+  if (highlights.length < MIN_HIGHLIGHTS) {
+    const filler = stated(
+      [...supporting]
+        .sort((a, b) => a.order - b.order)
+        .filter((candidate) => !highlights.some((highlight) => highlight.id === candidate.id)),
+    );
+    highlights = fitHighlightsToBudget([...highlights, ...filler], budgetMm, PAGE_BLOCK_MM.heading, MANDATORY_STORY_IDS);
+  }
 
   const selectedIds = new Set(highlights.map((highlight) => highlight.id));
   const rejected = [
