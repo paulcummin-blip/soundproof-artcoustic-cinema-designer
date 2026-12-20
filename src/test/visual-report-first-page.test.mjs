@@ -129,7 +129,7 @@ test('TEST 5 — the report starts on its own first page', () => {
 // ── TEST 6 — first-page masthead matches the Technical Report ──────────────
 test('TEST 6 — the first-page logo matches the Technical Report cover', () => {
   const styles = read('src/components/report/client/ClientReportPrintStyles.jsx');
-  assert.ok(styles.includes('REPORT_PRINT_HEADER.logoWidthMm'), 'screen masthead uses shared dimensions');
+  assert.ok(styles.includes('REPORT_BRANDING.logoWidthMm'), 'screen masthead uses the shared branding dimensions');
   assert.ok(!styles.includes('width: 62mm;'), 'no duplicated logo width');
   assert.ok(!styles.includes('--client-report-logo-height'), 'the old smaller logo height is gone');
   assert.ok(!styles.includes('max-height: 54mm'), 'the shared print masthead is not clipped');

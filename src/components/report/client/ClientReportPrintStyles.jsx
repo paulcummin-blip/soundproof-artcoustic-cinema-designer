@@ -26,14 +26,15 @@ import {
   REPORT_TRACKING_HEADING,
   REPORT_LEADING_HEADING,
 } from "@/components/report/typography/reportTypography";
-import { REPORT_PRINT_HEADER } from '@/components/report/reportPrintHeader';
+import { REPORT_BRANDING, reportBrandingPx } from '@/components/report/reportPrintHeader';
 
 export default function ClientReportPrintStyles() {
   return (
     <style>{`
       /* ── First-page masthead — the report's own first page header. Shown on
-         screen and in the PDF alike, with the logo sized and centred exactly as
-         the Technical Report's cover (62mm), so both reports open the same way. ── */
+         screen and in the PDF alike, with the logo and both straplines taking
+         the one shared branding spec (REPORT_BRANDING / reportBrandingPx), so
+         every report surface opens the same way. ── */
       .client-report-page__header {
         text-align: center;
         padding-bottom: 4mm;
@@ -42,39 +43,42 @@ export default function ClientReportPrintStyles() {
       }
 
       .client-report-page__header img {
-        width: ${REPORT_PRINT_HEADER.logoWidthMm}mm;
+        width: ${REPORT_BRANDING.logoWidthMm}mm;
         max-width: 100%;
         height: auto;
         object-fit: contain;
         display: block;
-        margin: 0 auto 3mm;
+        margin: 0 auto ${REPORT_BRANDING.logoGapMm}mm;
       }
 
       /* The two brand positioning lines the Technical Report cover carries,
-         above the small rule and the report headline. */
+         above the small rule and the report headline. The first line is the
+         block's width authority; the second sits smaller and lighter. */
       .client-report-page__header-strapline {
-        font-size: 13px;
+        font-size: ${reportBrandingPx.titleSize}px;
         font-weight: 600;
-        letter-spacing: 0.12em;
+        letter-spacing: ${REPORT_BRANDING.titleTrackingEm}em;
+        line-height: 1.25;
         text-transform: uppercase;
         color: #1B1A1A;
-        font-family: "Futura PT Light", "Century Gothic", sans-serif;
+        font-family: "Didact Gothic", "Century Gothic", sans-serif;
         margin: 0;
       }
 
       .client-report-page__header-strapline--sub {
-        font-size: 11px;
-        font-weight: 500;
-        letter-spacing: 0.08em;
+        font-size: ${reportBrandingPx.subSize}px;
+        font-weight: ${REPORT_BRANDING.subWeight};
+        letter-spacing: ${REPORT_BRANDING.subTrackingEm}em;
+        line-height: 1.25;
         color: #625143;
-        margin-top: 4px;
+        margin-top: ${reportBrandingPx.subGap}px;
       }
 
       .client-report-page__header-rule {
         width: 64px;
         height: 1px;
         background-color: #C1B6AD;
-        margin: 14px auto;
+        margin: ${reportBrandingPx.separation}px auto 11px;
       }
 
       /* The report title is the masthead's headline — the same treatment the
@@ -198,11 +202,11 @@ export default function ClientReportPrintStyles() {
       }
 
       body.client-report-printing .client-report-page__header img {
-        width: ${REPORT_PRINT_HEADER.logoWidthMm}mm;
+        width: ${REPORT_BRANDING.logoWidthMm}mm;
         max-width: 100%;
         height: auto;
         object-fit: contain;
-        margin-bottom: 2mm;
+        margin-bottom: ${REPORT_BRANDING.logoGapMm}mm;
         margin-left: auto;
         margin-right: auto;
         display: block;
@@ -512,11 +516,11 @@ export default function ClientReportPrintStyles() {
         }
 
         .client-report-page__header img {
-          width: ${REPORT_PRINT_HEADER.logoWidthMm}mm;
+          width: ${REPORT_BRANDING.logoWidthMm}mm;
           max-width: 100%;
           height: auto;
           object-fit: contain;
-          margin-bottom: 2mm;
+          margin-bottom: ${REPORT_BRANDING.logoGapMm}mm;
           margin-left: auto;
           margin-right: auto;
           display: block;

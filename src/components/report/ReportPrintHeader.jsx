@@ -1,5 +1,5 @@
 import React from 'react';
-import { REPORT_PRINT_HEADER, REPORT_STRAPLINE, reportHeaderMetadata } from '@/components/report/reportPrintHeader';
+import { REPORT_BRANDING, REPORT_PRINT_HEADER, REPORT_STRAPLINE, reportHeaderMetadata } from '@/components/report/reportPrintHeader';
 import {
   REPORT_FONT_HEADING,
   REPORT_FONT_BODY,
@@ -14,7 +14,7 @@ import { useStraplineLogoWidth } from '@/components/report/useStraplineLogoWidth
  * The shared first-page report masthead — identical for the Technical Report
  * and the Visual Report, on screen and in the exported PDF:
  *
- *   1. Sound Proof logo      62mm, centred
+ *   1. Sound Proof logo      matched 1:1 to the first strapline, centred
  *   2. Brand strapline       two uppercase positioning lines
  *   3. Small rule            short divider between the strapline and the title
  *   4. Report title          the document's main headline (header role)
@@ -38,10 +38,12 @@ export default function ReportPrintHeader({
   titlePresence = 'standard',
 }) {
   const header = REPORT_PRINT_HEADER;
+  const BRAND = REPORT_BRANDING;
   const { straplineRef, logoWidthPx } = useStraplineLogoWidth();
-  // When the strapline's rendered width is known, the logo is sized to match it
-  // exactly (height kept proportional via the logo's fixed aspect ratio). Until
-  // the measurement resolves, the CSS default (62 mm) applies.
+  // The logo is 1:1 with the FIRST strapline ("Professional Home Cinema
+  // Engineering"), measured here and again at print time, so the two edges
+  // always agree. Height stays proportional via the logo's fixed aspect ratio.
+  // Until the measurement resolves, the branding spec's mm width applies.
   const logoStyle = logoWidthPx
     ? { width: `${logoWidthPx}px`, height: `${logoWidthPx / header.logoAspectRatio}px` }
     : undefined;
@@ -62,24 +64,25 @@ export default function ReportPrintHeader({
           border-bottom: 1px solid #DCDBD6; margin-bottom: ${mastheadGapMm}mm;
         }
         .sound-proof-print-header > img {
-          width: ${header.logoWidthMm}mm;
-          height: ${header.logoWidthMm / header.logoAspectRatio}mm;
+          width: ${BRAND.logoWidthMm}mm;
+          height: ${BRAND.logoWidthMm / BRAND.logoAspectRatio}mm;
           max-width: none !important; object-fit: contain; display: block;
-          margin: 0 auto ${header.logoGapMm}mm !important;
+          margin: 0 auto ${BRAND.logoGapMm}mm !important;
         }
         .sound-proof-print-header > .sound-proof-print-header__strapline {
-          font-family: ${REPORT_FONT_HEADING} !important;
-          font-size: ${REPORT_PROFILES.a4.body} !important; font-weight: 600 !important;
-          letter-spacing: 0.12em !important; line-height: 1.3 !important;
+          font-family: ${REPORT_FONT_BODY} !important;
+          font-size: ${BRAND.titleSizePt}pt !important; font-weight: ${BRAND.titleWeight} !important;
+          letter-spacing: ${BRAND.titleTrackingEm}em !important; line-height: 1.25 !important;
           text-transform: uppercase !important; color: #1B1A1A !important; margin: 0 !important;
         }
         .sound-proof-print-header > .sound-proof-print-header__strapline--sub {
-          font-size: ${REPORT_PROFILES.a4.meta} !important; font-weight: 500 !important;
-          letter-spacing: 0.08em !important; color: #625143 !important;
-          margin: 0.8mm 0 0 0 !important;
+          font-size: ${BRAND.subSizePt}pt !important; font-weight: ${BRAND.subWeight} !important;
+          letter-spacing: ${BRAND.subTrackingEm}em !important; color: #625143 !important;
+          line-height: 1.25 !important; margin: ${BRAND.subGapMm}mm 0 0 0 !important;
         }
         .sound-proof-print-header > .sound-proof-print-header__rule {
-          width: 17mm; height: 1px; background: #C1B6AD; margin: 3mm auto;
+          width: 17mm; height: 1px; background: #C1B6AD;
+          margin: ${BRAND.separationMm}mm auto 3mm;
         }
         .sound-proof-print-header > .sound-proof-print-header__title {
           font-family: ${REPORT_FONT_HEADING} !important;
@@ -96,8 +99,8 @@ export default function ReportPrintHeader({
         }
       `}</style>
       <img src={header.logoUrl} alt="Sound Proof" style={logoStyle} />
-      <div className="sound-proof-print-header__strapline"><span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.title}</span></div>
-      <div className="sound-proof-print-header__strapline sound-proof-print-header__strapline--sub"><span ref={straplineRef} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.sub}</span></div>
+      <div className="sound-proof-print-header__strapline"><span ref={straplineRef} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.title}</span></div>
+      <div className="sound-proof-print-header__strapline sound-proof-print-header__strapline--sub"><span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.sub}</span></div>
       <div className="sound-proof-print-header__rule" />
       <div className="sound-proof-print-header__title">{title}</div>
       {metaLine ? <div className="sound-proof-print-header__meta">{metaLine}</div> : null}

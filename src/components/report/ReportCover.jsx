@@ -1,7 +1,7 @@
 import React from 'react';
-import { REPORT_FONT_HEADING, reportRoleStyle } from '@/components/report/typography/reportTypography';
+import { REPORT_FONT_BODY, reportRoleStyle } from '@/components/report/typography/reportTypography';
 import ReportPrintHeader from '@/components/report/ReportPrintHeader';
-import { REPORT_PRINT_HEADER, REPORT_STRAPLINE } from '@/components/report/reportPrintHeader';
+import { REPORT_PRINT_HEADER, REPORT_STRAPLINE, reportBrandingPx } from '@/components/report/reportPrintHeader';
 import { useStraplineLogoWidth } from '@/components/report/useStraplineLogoWidth';
 
 export const LOGO_URL = REPORT_PRINT_HEADER.logoUrl;
@@ -14,39 +14,48 @@ export const LOGO_URL = REPORT_PRINT_HEADER.logoUrl;
 // A report that passes no meta keeps the standalone cover presentation.
 export default function ReportCover({ variant = 'screen', project, title = 'RP22 Compliance Report', meta = null, className = '' }) {
     const { straplineRef, logoWidthPx } = useStraplineLogoWidth();
+    // The shared branding proportions, in screen pixels: the same design the
+    // printed header states in millimetres.
+    const BRAND = reportBrandingPx;
     if (variant === 'print') {
         return <ReportPrintHeader title={title} project={project} meta={meta} className={className} />;
     }
 
     return (
         <div className={`flex flex-col items-center text-center mb-8 pb-6 ${className}`} style={{ borderBottom: '1px solid #DCDBD6' }}>
-            <img src={LOGO_URL} alt="Sound Proof" style={{ width: logoWidthPx || 148, objectFit: 'contain', marginBottom: 12 }} />
+            <img
+                src={LOGO_URL}
+                alt="Sound Proof"
+                style={{ width: logoWidthPx || BRAND.logoWidth, objectFit: 'contain', marginBottom: BRAND.logoGap }}
+            />
             <div
                 style={{
-                    fontSize: 12,
+                    fontSize: BRAND.titleSize,
                     fontWeight: 600,
-                    letterSpacing: '0.12em',
+                    letterSpacing: '0.1em',
+                    lineHeight: 1.25,
                     textTransform: 'uppercase',
                     color: '#1B1A1A',
-                    fontFamily: REPORT_FONT_HEADING,
+                    fontFamily: REPORT_FONT_BODY,
                 }}
             >
-                <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.title}</span>
+                <span ref={straplineRef} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.title}</span>
             </div>
             <div
                 style={{
-                    fontSize: 10,
-                    fontWeight: 500,
-                    letterSpacing: '0.08em',
+                    fontSize: BRAND.subSize,
+                    fontWeight: 400,
+                    letterSpacing: '0.06em',
+                    lineHeight: 1.25,
                     textTransform: 'uppercase',
                     color: '#625143',
-                    marginTop: 4,
-                    fontFamily: REPORT_FONT_HEADING,
+                    marginTop: BRAND.subGap,
+                    fontFamily: REPORT_FONT_BODY,
                 }}
             >
-                <span ref={straplineRef} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.sub}</span>
+                <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{REPORT_STRAPLINE.sub}</span>
             </div>
-            <div style={{ width: 64, height: 1, backgroundColor: '#C1B6AD', marginTop: 14, marginBottom: 14 }} />
+            <div style={{ width: 64, height: 1, backgroundColor: '#C1B6AD', marginTop: BRAND.separation, marginBottom: 14 }} />
             {/* Same header role as the printed cover, so the on-screen header
                 and the exported cover page stay visually identical. */}
             <h1

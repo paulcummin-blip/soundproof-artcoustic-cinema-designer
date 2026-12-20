@@ -2,9 +2,10 @@
  * applyPrintHeaderLogoSizing
  * --------------------------
  * Sizes the Sound Proof logo in a report's print header so its rendered width
- * exactly matches the "Powered by Artcoustic Design Intelligence (ADI)"
- * strapline — preserving the logo's fixed aspect ratio — measured in the
- * document that will actually be printed.
+ * exactly matches the FIRST strapline ("Professional Home Cinema Engineering")
+ * — preserving the logo's fixed aspect ratio — measured in the document that
+ * will actually be printed. The first line is the branding block's width
+ * authority; the second line sits smaller and lighter beneath it.
  *
  * Why this exists: the on-screen `useStraplineLogoWidth` hook measures the
  * strapline in the app document and bakes a pixel width into the logo's inline
@@ -57,7 +58,7 @@ function measureElementWidth(doc, el) {
 }
 
 /**
- * Measure the ADI strapline's rendered width in `doc` and set the Sound Proof
+ * Measure the first strapline's rendered width in `doc` and set the Sound Proof
  * logo's inline width/height to match it exactly (height kept proportional via
  * the logo's fixed aspect ratio). Returns true when a logo was sized.
  *
@@ -73,12 +74,14 @@ export function applyPrintHeaderLogoSizing(doc) {
   const logo = Array.from(header.children).find((c) => c.tagName === 'IMG');
   if (!logo) return false;
 
-  // The sub-strapline ("Powered by Artcoustic Design Intelligence (ADI)") is
-  // the widest branding line and the one the logo must match. Its inline
-  // `<span>` is `display: inline-block; white-space: nowrap`, so it shrink-
-  // wraps to the text — that span's width is the target.
-  const subDiv = header.querySelector('.sound-proof-print-header__strapline--sub');
-  const span = subDiv ? subDiv.querySelector('span') : null;
+  // The FIRST strapline ("Professional Home Cinema Engineering") is the
+  // branding block's width authority and the line the logo must match; the
+  // second line sits smaller beneath it. Its inline `<span>` is
+  // `display: inline-block; white-space: nowrap`, so it shrink-wraps to the
+  // text — that span's width is the target. `querySelector` returns the first
+  // strapline in document order, which is the first line.
+  const firstLine = header.querySelector('.sound-proof-print-header__strapline');
+  const span = firstLine ? firstLine.querySelector('span') : null;
   const width = measureElementWidth(doc, span);
   if (!width || !Number.isFinite(width) || width <= 0) return false;
 
