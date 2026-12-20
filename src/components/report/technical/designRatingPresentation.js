@@ -41,6 +41,7 @@ import {
   formatDesignIndex,
   readDesignIndexForDisplay,
 } from "./designIndexDisplay";
+import { seatScopeFloorLevel } from "@/components/utils/rp22/seatScopeFloorAuthority";
 
 const FAIL_LABEL = "Design Improvement Recommended";
 
@@ -855,17 +856,7 @@ function isAssumedFloorContribution(contrib) {
  */
 function seatWorstLevelForContribution(contrib, scope) {
   if (!scope || !Array.isArray(scope.seatIds)) return null;
-  const parameter = scope.parameters?.[contrib?.key];
-  if (!parameter || parameter.scope !== "seat") return null;
-  let worst = null;
-  for (const seatId of scope.seatIds) {
-    const seat = parameter.seats?.[seatId];
-    if (!seat || seat.state !== "scored") continue;
-    const level = worstLevelFromResultLevel(seat.level);
-    if (!level) continue;
-    if (worst == null || levelNum(level) < levelNum(worst)) worst = level;
-  }
-  return worst;
+  return seatScopeFloorLevel(scope.parameters?.[contrib?.key], scope.seatIds);
 }
 
 function getFloorGroupForContrib(contrib) {

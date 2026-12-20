@@ -28,6 +28,7 @@ import { buildRp22SeatCoverageResult } from "@/components/utils/rp22SeatCoverage
 import { getScopedSeatIds, buildSeatPriorityFingerprint } from "@/components/utils/seatScopeAuthority";
 import { P8_NUMBER, buildP8RoomResult } from "@/components/utils/rp22/p8Authority";
 import { rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
+import { parameterFloorLevel } from "@/components/utils/rp22/seatScopeFloorAuthority";
 import {
   BASS_LEVEL_RANK as LEVEL_RANK,
   BASS_RANK_LEVEL as RANK_LEVEL,
@@ -63,21 +64,11 @@ function freezeDeep(value, seen = new WeakSet()) {
   return Object.freeze(value);
 }
 
-function floorForSeatParameter(parameter, seatIds = null) {
-  if (!parameter || parameter.scope !== "seat") return null;
-  const includedSeatIds = Array.isArray(seatIds) ? new Set(seatIds.map(String)) : null;
-  const levels = Object.entries(parameter.seats || {})
-    .filter(([seatId, seat]) => (!includedSeatIds || includedSeatIds.has(String(seatId))) && seat?.state === "scored")
-    .map(([, seat]) => normalizeLevel(seat?.level))
-    .filter(Boolean);
-  if (levels.length === 0) return null;
-  return lowestBassLevel(levels);
-}
-
+// ASDR-01.1: the seat-scope floor is the ONE shared reduction (the lowest
+// assessed seat level), so the RP22 Performance Overview, the report category
+// floors and the per-parameter scoped summaries cannot disagree about it.
 function parameterAggregateLevel(parameter, seatIds = null) {
-  if (!parameter || parameter.state !== "scored") return null;
-  if (parameter.scope !== "seat") return normalizeLevel(parameter.level);
-  return floorForSeatParameter(parameter, seatIds);
+  return parameterFloorLevel(parameter, seatIds);
 }
 
 function buildCanonicalRoomResults(parameters, publishedResults) {

@@ -1,0 +1,1036 @@
+{
+ "description": "ASDR-01.1 regression evidence: the real published engineering authority for Genesis AV (Osprey House), captured from ProjectAnalysisCache.engineering_publications. Never edited by hand.",
+ "project": {
+  "id": "6b241c800e149bce019b8e16",
+  "name": "Genesis AV",
+  "client_name": "Osprey House",
+  "version_id": "6b241c84c02af55092b239b8"
+ },
+ "engineering_fingerprint": "eng:v1:6f16a780ef3218da",
+ "seat_priority_fingerprint": "seat-r1-c1:secondary|seat-r1-c2:secondary|seat-r1-c3:primary|seat-r1-c4:secondary|seat-r1-c5:secondary",
+ "scopes": {
+  "primary": [
+   "seat-r1-c3"
+  ],
+  "secondary": [
+   "seat-r1-c1",
+   "seat-r1-c2",
+   "seat-r1-c4",
+   "seat-r1-c5"
+  ],
+  "project": [
+   "seat-r1-c1",
+   "seat-r1-c2",
+   "seat-r1-c3",
+   "seat-r1-c4",
+   "seat-r1-c5"
+  ]
+ },
+ "parameter_authority": {
+  "p1": {
+   "key": "p1",
+   "weight": 6,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L3",
+     "multiplier": 8,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L3",
+     "multiplier": 8,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L3",
+     "multiplier": 8,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p2": {
+   "key": "p2",
+   "weight": 8,
+   "effectiveWeight": 8,
+   "scope": "room",
+   "state": "scored",
+   "level": "L4",
+   "multiplier": 12,
+   "reason": null,
+   "seats": null
+  },
+  "p3": {
+   "key": "p3",
+   "weight": 3,
+   "effectiveWeight": 3,
+   "scope": "room",
+   "state": "scored",
+   "level": "L4",
+   "multiplier": 12,
+   "reason": null,
+   "seats": null
+  },
+  "p4": {
+   "key": "p4",
+   "weight": 5,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p5": {
+   "key": "p5",
+   "weight": 6,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p6": {
+   "key": "p6",
+   "weight": 5,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L1",
+     "multiplier": 2,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p7": {
+   "key": "p7",
+   "weight": 4,
+   "effectiveWeight": 4,
+   "scope": "room",
+   "state": "scored",
+   "level": "L4",
+   "multiplier": 12,
+   "reason": null,
+   "seats": null
+  },
+  "p8": {
+   "key": "p8",
+   "weight": 2,
+   "effectiveWeight": 2,
+   "scope": "room",
+   "state": "scored",
+   "level": "L4",
+   "rawValue": "No",
+   "multiplier": null,
+   "reason": "product-fixed",
+   "fixedAuthority": true,
+   "seats": null
+  },
+  "p9": {
+   "key": "p9",
+   "weight": 5,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p10": {
+   "key": "p10",
+   "weight": 5,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L3",
+     "multiplier": 8,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L3",
+     "multiplier": 8,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p11": {
+   "key": "p11",
+   "weight": 4,
+   "effectiveWeight": 4,
+   "scope": "room",
+   "state": "scored",
+   "level": "L4",
+   "multiplier": 12,
+   "reason": null,
+   "seats": null
+  },
+  "p12": {
+   "key": "p12",
+   "weight": 8,
+   "effectiveWeight": 8,
+   "scope": "room",
+   "state": "scored",
+   "level": "L2",
+   "multiplier": 4,
+   "reason": null,
+   "seats": null,
+   "mode": "minimum"
+  },
+  "p13": {
+   "key": "p13",
+   "weight": 7,
+   "effectiveWeight": 7,
+   "scope": "room",
+   "state": "scored",
+   "level": "L3",
+   "multiplier": 8,
+   "reason": null,
+   "seats": null,
+   "mode": "minimum"
+  },
+  "p14": {
+   "key": "p14",
+   "weight": 9,
+   "effectiveWeight": 9,
+   "scope": "room",
+   "state": "scored",
+   "level": "L2",
+   "multiplier": 4,
+   "reason": null,
+   "seats": null,
+   "mode": "minimum"
+  },
+  "p15": {
+   "key": "p15",
+   "weight": 3,
+   "effectiveWeight": 3,
+   "scope": "room",
+   "state": "scored",
+   "level": "L2",
+   "multiplier": 4,
+   "reason": null,
+   "seats": null,
+   "mode": null
+  },
+  "p16": {
+   "key": "p16",
+   "weight": 5,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p17": {
+   "key": "p17",
+   "weight": 5,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 30.50908521303258,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 39.396929824561404,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L3",
+     "multiplier": 8,
+     "continuousPoints": 42.85714285714286,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 39.396929824561404,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L2",
+     "multiplier": 4,
+     "continuousPoints": 30.50908521303258,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  },
+  "p18": {
+   "key": "p18",
+   "weight": 12,
+   "effectiveWeight": 12,
+   "scope": "room",
+   "state": "scored",
+   "level": "L2",
+   "multiplier": 4,
+   "reason": null,
+   "seats": null,
+   "mode": "minimum"
+  },
+  "p19": {
+   "key": "p19",
+   "weight": 9,
+   "effectiveWeight": 9,
+   "scope": "room",
+   "state": "scored",
+   "level": "L4",
+   "multiplier": 12,
+   "reason": null,
+   "seats": null
+  },
+  "p20": {
+   "key": "p20",
+   "weight": 9,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "reason": null
+    }
+   }
+  },
+  "p21": {
+   "key": "p21",
+   "weight": 3,
+   "effectiveWeight": 3,
+   "scope": "room",
+   "state": "scored",
+   "level": "L2",
+   "multiplier": 4,
+   "reason": null,
+   "seats": null,
+   "mode": null
+  },
+  "screen": {
+   "key": "screen",
+   "weight": 7,
+   "scope": "seat",
+   "state": "scored",
+   "level": null,
+   "multiplier": null,
+   "reason": null,
+   "seats": {
+    "seat-r1-c1": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c2": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c3": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c4": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    },
+    "seat-r1-c5": {
+     "state": "scored",
+     "level": "L4",
+     "multiplier": 12,
+     "continuousPoints": 0,
+     "aimingPoints": 0,
+     "continuousBonus": 0,
+     "reason": null
+    }
+   }
+  }
+ },
+ "as_published": {
+  "design_performance_index": {
+   "primary": 117,
+   "secondary": 111,
+   "project": 117
+  },
+  "category_floors": {
+   "primary": {
+    "Spatial Resolution": "L1",
+    "Dynamic Range": "L2",
+    "Timbre Matching": "L2"
+   },
+   "secondary": {
+    "Spatial Resolution": "L2",
+    "Dynamic Range": "L2",
+    "Timbre Matching": "L2"
+   },
+   "project": {
+    "Spatial Resolution": "L1",
+    "Dynamic Range": "L2",
+    "Timbre Matching": "L2"
+   }
+  },
+  "contributions": [
+   {
+    "key": "p1",
+    "parameter": 1,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 8,
+    "effectiveWeight": 6,
+    "earnedPoints": 48,
+    "maximumPoints": 72,
+    "level": null,
+    "resultLevel": "L3",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p2",
+    "parameter": 2,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 8,
+    "earnedPoints": 96,
+    "maximumPoints": 96,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p3",
+    "parameter": 3,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 3,
+    "earnedPoints": 36,
+    "maximumPoints": 36,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p4",
+    "parameter": 4,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 5,
+    "earnedPoints": 60,
+    "maximumPoints": 60,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p5",
+    "parameter": 5,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 2,
+    "effectiveWeight": 6,
+    "earnedPoints": 12,
+    "maximumPoints": 72,
+    "level": null,
+    "resultLevel": "L1",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p6",
+    "parameter": 6,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 5,
+    "earnedPoints": 60,
+    "maximumPoints": 60,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p7",
+    "parameter": 7,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 4,
+    "earnedPoints": 48,
+    "maximumPoints": 48,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p9",
+    "parameter": 9,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 5,
+    "earnedPoints": 60,
+    "maximumPoints": 60,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p10",
+    "parameter": 10,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 5,
+    "earnedPoints": 60,
+    "maximumPoints": 60,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p11",
+    "parameter": 11,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 4,
+    "earnedPoints": 48,
+    "maximumPoints": 48,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p12",
+    "parameter": 12,
+    "scope": "room",
+    "mode": "minimum",
+    "multiplier": 4,
+    "effectiveWeight": 8,
+    "earnedPoints": 32,
+    "maximumPoints": 96,
+    "level": null,
+    "resultLevel": "L2",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p13",
+    "parameter": 13,
+    "scope": "room",
+    "mode": "minimum",
+    "multiplier": 8,
+    "effectiveWeight": 7,
+    "earnedPoints": 56,
+    "maximumPoints": 84,
+    "level": null,
+    "resultLevel": "L3",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p14",
+    "parameter": 14,
+    "scope": "room",
+    "mode": "minimum",
+    "multiplier": 4,
+    "effectiveWeight": 9,
+    "earnedPoints": 36,
+    "maximumPoints": 108,
+    "level": null,
+    "resultLevel": "L2",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p15",
+    "parameter": 15,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 4,
+    "effectiveWeight": 3,
+    "earnedPoints": 12,
+    "maximumPoints": 36,
+    "level": null,
+    "resultLevel": "L2",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p16",
+    "parameter": 16,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 5,
+    "earnedPoints": 60,
+    "maximumPoints": 60,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p17",
+    "parameter": 17,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 8,
+    "effectiveWeight": 5,
+    "earnedPoints": 82.85714285714286,
+    "maximumPoints": 60,
+    "level": null,
+    "resultLevel": "1×L3",
+    "continuousPoints": 42.85714285714286,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p18",
+    "parameter": 18,
+    "scope": "room",
+    "mode": "minimum",
+    "multiplier": 4,
+    "effectiveWeight": 12,
+    "earnedPoints": 48,
+    "maximumPoints": 144,
+    "level": null,
+    "resultLevel": "L2",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p19",
+    "parameter": 19,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 9,
+    "earnedPoints": 108,
+    "maximumPoints": 108,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p20",
+    "parameter": 20,
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 9,
+    "earnedPoints": 108,
+    "maximumPoints": 108,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "p21",
+    "parameter": 21,
+    "scope": "room",
+    "mode": null,
+    "multiplier": 4,
+    "effectiveWeight": 3,
+    "earnedPoints": 12,
+    "maximumPoints": 36,
+    "level": null,
+    "resultLevel": "L2",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   },
+   {
+    "key": "screen",
+    "parameter": "screen",
+    "scope": "seat",
+    "mode": null,
+    "multiplier": 12,
+    "effectiveWeight": 7,
+    "earnedPoints": 84,
+    "maximumPoints": 84,
+    "level": null,
+    "resultLevel": "L4",
+    "continuousPoints": 0,
+    "aimingPoints": 0
+   }
+  ]
+ }
+}
