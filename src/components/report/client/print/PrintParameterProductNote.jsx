@@ -23,6 +23,7 @@ import React from 'react';
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
   REPORT_FONT_BODY as BODY_FONT,
+  reportTypeRole,
 } from '@/components/report/typography/reportTypography';
 import { buildProductFacts } from '@/components/report/technical/productJustification/productFacts';
 import { buildParameterProductNarrative } from '@/components/report/technical/productJustification/productNarrative';
@@ -85,12 +86,7 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
     >
       <div
         style={{
-          fontSize: '7.5pt',
-          fontWeight: 600,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          color: '#625143',
-          fontFamily: BODY_FONT,
+          ...reportTypeRole('caption'),
           marginBottom: '1.2mm',
         }}
       >
@@ -99,11 +95,7 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
       {productsLine && (
         <div
           style={{
-            fontSize: '9.5pt',
-            fontWeight: 700,
-            color: '#213428',
-            fontFamily: HEADING_FONT,
-            lineHeight: 1.35,
+            ...reportTypeRole('productName'),
           }}
         >
           {productsLine}
@@ -112,10 +104,7 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
       {reasoning && (
         <div
           style={{
-            fontSize: '9pt',
-            color: '#3E4349',
-            fontFamily: BODY_FONT,
-            lineHeight: 1.5,
+            ...reportTypeRole('productJustification'),
             marginTop: '1mm',
           }}
         >

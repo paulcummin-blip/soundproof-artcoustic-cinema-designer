@@ -30,7 +30,7 @@
  */
 
 import { resolveGradeToken } from "@/components/utils/rp22Colors";
-import { REPORT_FONT_HEADING } from "@/components/report/typography/reportTypography";
+import { REPORT_FONT_HEADING, reportTypeSize } from "@/components/report/typography/reportTypography";
 
 /**
  * Variants change size only. Each carries a FIXED height and a minimum width, so
@@ -46,8 +46,13 @@ const VARIANT_SIZES = {
   // Content-height line boxes preserve the report's existing screen layout.
   // PDF label ink is centred separately by centreCapturedRp22Labels: CSS
   // line-height cannot correct html2canvas's font-probe baseline error.
-  printCompact: { height: 20, padding: "0 7px",  fontSize: "10px", radius: "5px", minWidth: "36px", fontWeight: 700, lineHeight: "18px" },
-  report:       { height: 22, padding: "0 9px",  fontSize: "11px", radius: "4px", minWidth: "38px", fontWeight: 600, lineHeight: "20px" },
+  //
+  // REPORT-07B.4: a printed pill's LABEL takes the approved performance-pill
+  // role (10pt) — the same physical size as the standard pill text everywhere
+  // else in the report. The box metrics are unchanged, so a row of pills still
+  // aligns; only the label is set at its approved size.
+  printCompact: { height: 20, padding: "0 7px",  fontSize: reportTypeSize("performancePill"), radius: "5px", minWidth: "36px", fontWeight: 700, lineHeight: "18px" },
+  report:       { height: 22, padding: "0 9px",  fontSize: reportTypeSize("performancePill"), radius: "4px", minWidth: "38px", fontWeight: 600, lineHeight: "20px" },
 };
 
 /**

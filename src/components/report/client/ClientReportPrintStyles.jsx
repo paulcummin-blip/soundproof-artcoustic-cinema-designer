@@ -25,6 +25,7 @@ import {
   REPORT_PROFILES,
   REPORT_TRACKING_HEADING,
   REPORT_LEADING_HEADING,
+  reportTypeSize,
 } from "@/components/report/typography/reportTypography";
 import { REPORT_BRANDING, reportBrandingPx } from '@/components/report/reportPrintHeader';
 
@@ -82,10 +83,11 @@ export default function ClientReportPrintStyles() {
       }
 
       /* The report title is the masthead's headline — the same treatment the
-         Technical Report gives "RP22 Compliance Report". */
+         Technical Report gives "RP22 Compliance Report", at the one approved
+         DOCUMENT TITLE size (REPORT-07B.4). */
       .client-report-page__header-title {
-        font-size: ${REPORT_PROFILES.a4.header};
-        font-weight: 300;
+        font-size: ${reportTypeSize('documentTitle')};
+        font-weight: 400;
         color: #213428;
         font-family: "Didact Gothic", "Century Gothic", sans-serif;
         text-transform: uppercase;
@@ -266,7 +268,7 @@ export default function ClientReportPrintStyles() {
 
       body.client-report-printing .client-report-print-heading__title {
         margin: 0;
-        font-size: var(--report-subheader-size);
+        font-size: var(--report-page-heading-size);
         font-weight: 300;
         color: #213428;
         letter-spacing: 0.01em;
@@ -592,7 +594,7 @@ export default function ClientReportPrintStyles() {
 
         .client-report-print-heading__title {
           margin: 0;
-          font-size: var(--report-subheader-size);
+          font-size: var(--report-page-heading-size);
           font-weight: 300;
           color: #213428;
           letter-spacing: 0.01em;
@@ -743,42 +745,67 @@ export default function ClientReportPrintStyles() {
          relationship. */
 ${buildReportTypographyCss({ scope: ".client-report-page", profile: "a4", prefix: "body.client-report-printing " })}
 
+      /* ── The role table is the last word on printed type ────────────────
+         REPORT-07B.4: every printed role on this surface states its APPROVED
+         size through the shared role tokens, so the document title, page
+         headings, section headings, body copy, captions and the emphasised
+         result print at the same physical size here as they do on the Technical
+         Report's own pages. No rule below states a point size of its own. */
       body.client-report-printing .client-report-page .client-report-page__header-title {
         font-family: var(--report-font-heading) !important;
-        font-size: var(--report-header-size) !important;
-        font-weight: 300 !important;
+        font-size: var(--report-document-title-size) !important;
+        font-weight: 400 !important;
         letter-spacing: var(--report-heading-tracking) !important;
         line-height: var(--report-heading-leading) !important;
         text-transform: uppercase !important;
         color: #213428 !important;
       }
 
-      /* Every section heading sits one clear step below the report headline, so
-         "Design Summary" never competes with "Visual Report". */
+      /* A page's own heading — "PROJECT SUMMARY", "ADI DESIGN HIGHLIGHTS", every
+         RP22 category page. One role, one size, on every page. */
       body.client-report-printing .client-report-page .client-report-print-heading__title {
         font-family: var(--report-font-heading) !important;
-        font-size: var(--report-subheader-size) !important;
-        font-weight: 300 !important;
+        font-size: var(--report-page-heading-size) !important;
+        font-weight: 400 !important;
         letter-spacing: var(--report-heading-tracking) !important;
         line-height: var(--report-heading-leading) !important;
         text-transform: uppercase !important;
         color: #213428 !important;
       }
 
+      /* A result block's label is a section heading, exactly like the Design
+         Intent and performance-pillar headings it sits beside. */
       body.client-report-printing .client-report-page .client-report-print-result__label {
         font-family: var(--report-font-heading) !important;
-        font-size: var(--report-subheader-size) !important;
-        font-weight: 300 !important;
+        font-size: var(--report-section-heading-size) !important;
+        font-weight: 400 !important;
         letter-spacing: var(--report-heading-tracking) !important;
         line-height: var(--report-heading-leading) !important;
         text-transform: uppercase !important;
         color: #213428 !important;
       }
 
+      /* The one emphasised number on a result block. */
+      body.client-report-printing .client-report-page .client-report-print-result__badge {
+        font-family: var(--report-font-heading) !important;
+        font-size: var(--report-key-result-size) !important;
+        font-weight: 700 !important;
+      }
+
+      /* Secondary labels, metadata and supporting lines — one caption role. */
       body.client-report-printing .client-report-page .client-report-print-heading__subtitle,
       body.client-report-printing .client-report-page .client-report-page__header-meta,
-      body.client-report-printing .client-report-page .client-report-print-result__explanation,
       body.client-report-printing .client-report-page .client-report-print-result__supporting {
+        font-family: var(--report-font-body) !important;
+        font-size: var(--report-caption-size) !important;
+        letter-spacing: var(--report-body-tracking) !important;
+        line-height: 1.35 !important;
+        text-transform: none !important;
+      }
+
+      /* Engineering commentary and explanation — body copy, the same size as
+         every other paragraph in the report. */
+      body.client-report-printing .client-report-page .client-report-print-result__explanation {
         font-family: var(--report-font-body) !important;
         font-size: var(--report-body-size) !important;
         letter-spacing: var(--report-body-tracking) !important;

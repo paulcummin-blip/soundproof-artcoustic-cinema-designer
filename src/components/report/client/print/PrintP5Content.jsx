@@ -19,6 +19,7 @@ import { resolveRspLabelPlacement } from "../ClientSpeakerBalance";
 import ReportSpeakerMarker, { speakerMarkerHalfExtentPx } from "@/components/report/drawings/ReportSpeakerMarker";
 import { parameterResultHeading, parameterResultDescription } from "../parameterResultCopy";
 import P5SeatResultBlock from "../P5SeatResultBlock";
+import { reportTypeRole } from "@/components/report/typography/reportTypography";
 
 // ── Result copy (one shared authority with the screen page) ────────────────
 function getAssessedResultLabel(level) {
@@ -163,15 +164,11 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
       {/* ── Drawing label + copy — the graphic is the RSP design view ── */}
       <div style={{ flexShrink: 0, width: "100%", paddingBottom: "2mm" }}>
         <div style={{
-          fontSize: "7.5pt",
-          fontWeight: 600,
-          color: "#625143",
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
+          ...reportTypeRole('caption'),
         }}>
           RSP design view
         </div>
-        <div style={{ fontSize: "8pt", color: "#625143", lineHeight: 1.45, marginTop: "1mm" }}>
+        <div style={{ ...reportTypeRole('body'), color: "#625143", marginTop: "1mm" }}>
           The graphic shows the surround geometry from the reference seating position. The seat
           map below shows the assessed P5 result at each seating position.
         </div>
@@ -312,9 +309,7 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
         <div style={{
           flexShrink: 0,
           marginTop: "3mm",
-          fontSize: "8.5pt",
-          color: "#625143",
-          letterSpacing: "0.02em",
+          ...reportTypeRole('caption'),
           textAlign: "center",
           width: "100%",
         }}>

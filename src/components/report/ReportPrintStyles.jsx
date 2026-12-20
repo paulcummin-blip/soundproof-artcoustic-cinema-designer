@@ -725,8 +725,8 @@ export default function ReportPrintStyles() {
 
               .rp22-report .standard-drawing-page__project {
                 margin-top: 1.5mm !important;
-                font-size: 8pt !important;
-                line-height: 1 !important;
+                font-size: var(--report-caption-size) !important;
+                line-height: 1.2 !important;
                 color: #625143 !important;
                 white-space: nowrap !important;
               }
@@ -746,16 +746,16 @@ export default function ReportPrintStyles() {
               }
 
               .rp22-report .standard-drawing-page__metadata span {
-                font-size: 6.5pt !important;
-                line-height: 1 !important;
+                font-size: var(--report-caption-size) !important;
+                line-height: 1.2 !important;
                 color: #625143 !important;
                 text-transform: uppercase !important;
                 letter-spacing: 0.04em !important;
               }
 
               .rp22-report .standard-drawing-page__metadata strong {
-                font-size: 8pt !important;
-                line-height: 1 !important;
+                font-size: var(--report-table-content-size) !important;
+                line-height: 1.2 !important;
                 color: #1B1A1A !important;
                 white-space: nowrap !important;
               }

@@ -18,19 +18,21 @@
  *   Fallback: Century Gothic when a preferred face is unavailable
  *
  * ── RATIOS ────────────────────────────────────────────────────────────────
- *   A4 documents
- *     title      60pt   tracking +100   line height 1.2   uppercase
- *     header     22pt   tracking +100   line height 1.2   uppercase
- *     subheader  14pt   tracking +100   line height 1.2   uppercase
- *     body        9pt   tracking  +50   line height 1.4   sentence case
- *     meta        8pt   tracking  +50   line height 1.4   sentence case
+ *   A4 printed documents — the APPROVED physical sizes, taken from
+ *   REPORT_TYPE_ROLES below, which is the one authority:
+ *     document title   24pt   page heading     18pt   section heading 14pt
+ *     parameter title  12pt   key result       16pt   body            11pt
+ *     table content    10pt   table heading     9pt   pill            10pt
+ *     drawing label     9pt   caption           9pt
  *
  *   Presentations (1920 x 1080)
  *     title 60pt   header 40pt   subheader 24pt   body 14pt   meta 12pt
  *
  * The relationship between title, header, subheader and body is fixed. A
  * consumer may adapt absolute sizes to its output format, but always through
- * the profile here, never with a local number.
+ * the profile here, never with a local number. REPORT-07B.4: the A4 profile's
+ * numbers ARE the role sizes — the profile states no number of its own, so a
+ * stylesheet token and an inline role can never disagree.
  *
  * Trackings are expressed in em: +100 = 0.1em, +50 = 0.05em.
  *
@@ -70,8 +72,14 @@ export const REPORT_LEADING_BODY = 1.4;
  * than the same title does on another report's cover. Everything else about the
  * masthead — its fonts, colour, tracking and the divider that closes it — is
  * unchanged, and every other report keeps the standard masthead size.
+ *
+ * REPORT-07B.4: the title is a document title, and a document title has ONE
+ * approved printed size (24pt). The lead setting therefore states the same size
+ * and differs only in the space around it — the branding above it is given more
+ * room — so the Project Report's opening page reads stronger without the
+ * document title ever printing at two different physical sizes.
  */
-export const REPORT_MASTHEAD_TITLE_LEAD = '25pt';
+export const REPORT_MASTHEAD_TITLE_LEAD = '24pt';
 
 /* ── THE approved Technical Report type hierarchy ──────────────────────── */
 /**
@@ -216,15 +224,25 @@ export const REPORT_SECTION_HEADING_GAP_PRINT = '4.8mm';
 /* ── Profiles ──────────────────────────────────────────────────────────── */
 
 export const REPORT_PROFILES = {
-  /** A4 printed / exported documents. */
+  /**
+   * A4 printed / exported documents.
+   *
+   * REPORT-07B.4: every entry resolves to the APPROVED ROLE SIZE above — this
+   * table states no number of its own. It exists so a stylesheet can name a
+   * role (`--report-header-size`) without importing the role table; the number
+   * it resolves to is the role's, so a printed page and an inline role can
+   * never print the same text at two different sizes.
+   *
+   * title 24 · header 18 · subheader 14 · body 11 · meta 9.
+   */
   a4: {
     key: 'a4',
     label: 'A4 document',
-    title: '60pt',
-    header: '22pt',
-    subheader: '14pt',
-    body: '9pt',
-    meta: '8pt',
+    title: REPORT_TYPE_ROLES.documentTitle.size,
+    header: REPORT_TYPE_ROLES.pageHeading.size,
+    subheader: REPORT_TYPE_ROLES.sectionHeading.size,
+    body: REPORT_TYPE_ROLES.body.size,
+    meta: REPORT_TYPE_ROLES.caption.size,
   },
   /** 16:9 presentation output (1920 x 1080). */
   presentation: {
@@ -281,6 +299,8 @@ export function reportTypographyVars(profile = DEFAULT_REPORT_PROFILE) {
     '--report-pill-size': REPORT_TYPE_ROLES.performancePill.size,
     '--report-drawing-label-size': REPORT_TYPE_ROLES.drawingLabel.size,
     '--report-caption-size': REPORT_TYPE_ROLES.caption.size,
+    '--report-product-justification-size': REPORT_TYPE_ROLES.productJustification.size,
+    '--report-product-name-size': REPORT_TYPE_ROLES.productName.size,
   };
 }
 
@@ -409,32 +429,30 @@ export function buildReportTypographyCss({
     .map(([name, value]) => `  ${name}: ${value};`)
     .join('\n');
 
-  const headingBase = [
-    'font-family: var(--report-font-heading) !important;',
-    'font-weight: 300;',
-    'letter-spacing: var(--report-heading-tracking);',
-    'line-height: var(--report-heading-leading);',
-    'text-transform: uppercase;',
-  ].join('\n    ');
-
-  const bodyBase = [
-    'font-family: var(--report-font-body);',
-    'letter-spacing: var(--report-body-tracking);',
-    'line-height: var(--report-body-leading);',
-  ].join('\n    ');
+  /**
+   * One CSS rule per ROLE, generated from the role table. A role's family, size,
+   * weight, tracking, leading and case are therefore stated once, in
+   * REPORT_TYPE_ROLES, and every element the rule reaches prints with exactly the
+   * recipe an inline `reportTypeRole(...)` call would produce — which is what
+   * makes a page heading on page 2 and a page heading on page 39 the same size.
+   *
+   * The heading family keeps `!important`: several report frames set a family
+   * inline, and the approved face must win on every one of them.
+   */
+  const roleRule = (selectors, role, { importantFamily = false } = {}) => {
+    const token = REPORT_TYPE_ROLES[role] || REPORT_TYPE_ROLES.body;
+    return `${selectors} {
+  font-family: ${token.family}${importantFamily ? ' !important' : ''};
+  font-size: ${token.size};
+  font-weight: ${token.weight};
+  letter-spacing: ${token.tracking};
+  line-height: ${token.leading};
+  text-transform: ${token.transform};
+}`;
+  };
 
   const bodyRoleBlock = includeBodyRole
-    ? `
-${root} p,
-${root} li,
-${root} td,
-${root} th,
-${root} .report-body {
-  ${bodyBase}
-  font-size: var(--report-body-size);
-  text-transform: none;
-}
-`
+    ? `\n${roleRule(`${root} p,\n${root} li,\n${root} td,\n${root} th,\n${root} .report-body`, 'body')}\n`
     : '';
 
   return `
@@ -444,23 +462,10 @@ ${varBlock}
   font-family: var(--report-font-body);
 }
 
-${root} .report-title {
-  ${headingBase}
-  font-size: var(--report-title-size);
-}
+${roleRule(`${root} .report-title`, 'documentTitle', { importantFamily: true })}
 
-${root} h1,
-${root} h2,
-${root} .report-header {
-  ${headingBase}
-  font-size: var(--report-header-size);
-}
+${roleRule(`${root} h1,\n${root} h2,\n${root} .report-header`, 'pageHeading', { importantFamily: true })}
 
-${root} h3,
-${root} h4,
-${root} .report-subheader {
-  ${headingBase}
-  font-size: var(--report-subheader-size);
-}
+${roleRule(`${root} h3,\n${root} h4,\n${root} .report-subheader`, 'sectionHeading', { importantFamily: true })}
 ${bodyRoleBlock}`.trim();
 }

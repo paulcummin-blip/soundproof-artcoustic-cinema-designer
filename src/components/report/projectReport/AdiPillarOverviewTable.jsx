@@ -26,6 +26,7 @@ import RP22GradingPill from '@/components/ui/RP22GradingPill';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  REPORT_TYPE_ROLES as ROLES,
 } from '@/components/report/typography/reportTypography';
 import {
   PARAM_CATEGORY_COLOURS,
@@ -41,24 +42,29 @@ const DASH = '—';
 export default function AdiPillarOverviewTable({ overview = null, print = false, flow = false }) {
   if (!overview) return null;
 
-  const labelFont = print ? 8 : 10;
-  const headerFont = print ? 7 : 8.5;
-  const cellPad = print ? '1.2mm 1mm' : '5px 4px';
+  // REPORT-07B.4: the overview prints at its approved roles — table content
+  // 10pt, column headings 9pt — so it reads at the same physical size as every
+  // other table in the report instead of as a footnote beneath the pillars.
+  const labelFont = print ? ROLES.tableContent.size : 10;
+  const headerFont = print ? ROLES.tableHeading.size : 8.5;
+  const cellPad = print ? '2.2mm 1.5mm' : '5px 4px';
 
   return (
     <div data-print-overview="" style={{
       // In the print flow the page's own gap spaces this section from the one above.
       marginTop: flow ? 0 : (print ? '3mm' : 14),
       borderTop: `2px solid ${INK}`,
-      paddingTop: print ? '2mm' : 8,
+      paddingTop: print ? '3mm' : 8,
     }}>
       <div style={{
         fontFamily: FONT_HEADING,
-        fontSize: print ? 10 : 13,
-        fontWeight: 400,
+        fontSize: print ? ROLES.sectionHeading.size : 13,
+        fontWeight: ROLES.sectionHeading.weight,
+        letterSpacing: ROLES.sectionHeading.tracking,
+        lineHeight: ROLES.sectionHeading.leading,
+        textTransform: 'uppercase',
         color: INK,
-        letterSpacing: '0.02em',
-        marginBottom: print ? '1.5mm' : 6,
+        marginBottom: print ? '2mm' : 6,
       }}>
         RP22 Performance Overview
       </div>
@@ -76,9 +82,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
               padding: cellPad,
               fontFamily: FONT_BODY,
               fontSize: headerFont,
-              fontWeight: 700,
+              fontWeight: ROLES.tableHeading.weight,
               color: MUTED,
-              letterSpacing: '0.08em',
+              letterSpacing: ROLES.tableHeading.tracking,
               textTransform: 'uppercase',
               borderBottom: `1px solid ${RULE}`,
             }}>
@@ -89,9 +95,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
               padding: cellPad,
               fontFamily: FONT_BODY,
               fontSize: headerFont,
-              fontWeight: 700,
+              fontWeight: ROLES.tableHeading.weight,
               color: MUTED,
-              letterSpacing: '0.08em',
+              letterSpacing: ROLES.tableHeading.tracking,
               textTransform: 'uppercase',
               width: '25%',
               textWrap: 'balance',
@@ -104,9 +110,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
               padding: cellPad,
               fontFamily: FONT_BODY,
               fontSize: headerFont,
-              fontWeight: 700,
+              fontWeight: ROLES.tableHeading.weight,
               color: MUTED,
-              letterSpacing: '0.08em',
+              letterSpacing: ROLES.tableHeading.tracking,
               textTransform: 'uppercase',
               width: '25%',
               textWrap: 'balance',

@@ -207,9 +207,11 @@ export default function ProjectReportDesignSummary({
           style={{
             margin: print ? 0 : '0 0 12px 0',
             fontFamily: FONT_HEADING,
-            fontSize: print ? undefined : 22,
-            fontWeight: 300,
-            letterSpacing: '0.01em',
+            // REPORT-07B.4: "PROJECT SUMMARY" is the page's heading — the
+            // approved page-heading size, on screen and on paper alike.
+            fontSize: print ? undefined : 18,
+            fontWeight: 400,
+            letterSpacing: '0.08em',
             color: '#213428',
           }}
         >

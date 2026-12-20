@@ -18,6 +18,7 @@ import React from 'react';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  REPORT_TYPE_ROLES as ROLES,
 } from '@/components/report/typography/reportTypography';
 
 const INK = '#213428';
@@ -37,10 +38,11 @@ export default function ProjectReportOpeningBlock({
           style={{
             margin: print ? '0 0 2mm 0' : '0 0 6px 0',
             fontFamily: FONT_HEADING,
-            fontSize: print ? 15 : 24,
-            fontWeight: 300,
-            lineHeight: 1.2,
-            letterSpacing: '0.01em',
+            // REPORT-07B.4: the project-specific headline is a SECTION HEADING.
+            fontSize: print ? ROLES.sectionHeading.size : 24,
+            fontWeight: ROLES.sectionHeading.weight,
+            lineHeight: ROLES.sectionHeading.leading,
+            letterSpacing: ROLES.sectionHeading.tracking,
             color: INK,
           }}
         >
@@ -52,8 +54,8 @@ export default function ProjectReportOpeningBlock({
         <div style={{
           margin: print ? '0 0 6mm 0' : '0 0 18px 0',
           fontFamily: FONT_BODY,
-          fontSize: print ? 9 : 12.5,
-          lineHeight: 1.5,
+          fontSize: print ? ROLES.caption.size : 12.5,
+          lineHeight: print ? ROLES.caption.leading : 1.5,
           color: MUTED,
         }}>
           {supportingLine}

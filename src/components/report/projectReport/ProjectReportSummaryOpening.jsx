@@ -19,9 +19,10 @@ import React from 'react';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  REPORT_TYPE_ROLES as ROLES,
 } from '@/components/report/typography/reportTypography';
 
-const LABEL = '#625143';
+const LABEL = '#213428';
 const RULE = '#DCDBD6';
 
 export default function ProjectReportSummaryOpening({
@@ -52,8 +53,14 @@ export default function ProjectReportSummaryOpening({
           }}>
             <div style={{
               fontFamily: FONT_HEADING,
-              fontSize: print ? 7.5 : 10,
-              letterSpacing: '0.08em',
+              // REPORT-07B.4: "DESIGN INTENT" is a SECTION HEADING, not a small
+              // metadata label — it prints at the approved section-heading size,
+              // weight, tracking and colour, exactly like every other section
+              // heading in the report.
+              fontSize: print ? ROLES.sectionHeading.size : 10,
+              fontWeight: ROLES.sectionHeading.weight,
+              letterSpacing: ROLES.sectionHeading.tracking,
+              lineHeight: ROLES.sectionHeading.leading,
               textTransform: 'uppercase',
               color: LABEL,
             }}>
@@ -75,8 +82,12 @@ export default function ProjectReportSummaryOpening({
           key={index}
           style={{
             margin: index === 0 ? 0 : (print ? '2.5mm 0 0 0' : '10px 0 0 0'),
-            fontSize: print ? 11 : 13,
-            lineHeight: 1.6,
+            // Body copy: the approved body size and leading, so this commentary
+            // prints at the same physical size as the ADI highlights commentary
+            // on the following pages.
+            fontSize: print ? ROLES.body.size : 13,
+            lineHeight: print ? ROLES.body.leading : 1.6,
+            letterSpacing: print ? ROLES.body.tracking : undefined,
             color: '#3E4349',
             fontFamily: FONT_BODY,
           }}

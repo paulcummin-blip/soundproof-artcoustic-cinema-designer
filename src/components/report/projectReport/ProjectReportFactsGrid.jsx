@@ -16,6 +16,7 @@ import React from 'react';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  REPORT_TYPE_ROLES as ROLES,
 } from '@/components/report/typography/reportTypography';
 
 const DASH = '—';
@@ -26,20 +27,30 @@ const RULE = '#E5E5E5';
 function FactCell({ fact, print }) {
   return (
     <div style={{
-      padding: print ? '2.4mm 0' : '9px 0',
+      // REPORT-07B.4: the fact sheet is balanced on the approved measures — a
+      // caption label over a specification value, with room between rows for the
+      // grid to read as a designed sheet rather than a list.
+      padding: print ? '3mm 0' : '9px 0',
       borderBottom: `1px solid ${RULE}`,
     }}>
       <div style={{
         fontFamily: FONT_HEADING,
-        fontSize: print ? 7.5 : 10,
-        letterSpacing: '0.08em',
+        fontSize: print ? ROLES.caption.size : 10,
+        fontWeight: ROLES.caption.weight,
+        letterSpacing: ROLES.caption.tracking,
+        lineHeight: ROLES.caption.leading,
         textTransform: 'uppercase',
         color: LABEL,
-        marginBottom: print ? '1mm' : 4,
+        marginBottom: print ? '1.2mm' : 4,
       }}>
         {fact.label}
       </div>
-      <div style={{ fontSize: print ? 9 : 12, lineHeight: 1.45, color: VALUE }}>
+      <div style={{
+        fontFamily: FONT_BODY,
+        fontSize: print ? ROLES.tableContent.size : 12,
+        lineHeight: 1.4,
+        color: VALUE,
+      }}>
         {fact.value || DASH}
       </div>
     </div>

@@ -11,15 +11,34 @@
  * spill below the page.
  *
  * The estimates are deliberately conservative: they are the upper bound of what
- * the block occupies at the report's fixed A4 body size (9pt Didact Gothic over
- * a 186mm text column). Being conservative means a page that fits the estimate
- * always fits the paper.
+ * the block occupies at the report's fixed A4 body size over a 186mm text
+ * column. Being conservative means a page that fits the estimate always fits the
+ * paper.
+ *
+ * REPORT-07B.4: those measures are DERIVED from the approved report type
+ * hierarchy (REPORT_TYPE_ROLES) rather than restated here. A line of body copy is
+ * the body role's own size at the body role's own leading; a fact row is a
+ * caption label over a specification value; a page heading is the page-heading
+ * role. When the hierarchy is applied — or corrected — the estimator measures
+ * what the page actually prints, so a typographic change can never silently
+ * overfill a page.
  *
  * Pure module: no React, no DOM, no side effects.
  */
 
+import { REPORT_TYPE_ROLES } from '@/components/report/typography/reportTypography';
+
+/** One printed point in millimetres, and one role's line height in millimetres. */
+const PT_TO_MM = 25.4 / 72;
+const rolePt = (role) => Number(String(REPORT_TYPE_ROLES[role].size).replace('pt', ''));
+const roleLineMm = (role) => rolePt(role) * REPORT_TYPE_ROLES[role].leading * PT_TO_MM;
+const round1 = (value) => Math.round(value * 10) / 10;
+
 /** The printable A4 frame the report lays every page out in. */
 export const A4_CONTENT_MM = Object.freeze({ width: 186, height: 271 });
+
+/** One printed line of body copy: 11pt at 1.4 leading is 15.4pt ≈ 5.4mm. */
+export const BODY_LINE_MM = round1(roleLineMm('body'));
 
 /**
  * The content budget for each opening page, in millimetres, inside that frame.
@@ -35,16 +54,22 @@ export const PROJECT_REPORT_PAGE_BUDGET_MM = Object.freeze({
 
 /** Fixed costs, in millimetres, of the blocks the opening pages use. */
 export const PAGE_BLOCK_MM = Object.freeze({
-  heading: 16,
-  factRow: 8,
+  // An 18pt page heading at 1.2 leading, with the gap beneath it.
+  heading: round1(roleLineMm('pageHeading')) + 12,
+  // A caption label over a specification value, with the cell's own padding.
+  factRow: round1(roleLineMm('caption') + roleLineMm('tableContent')) + 7,
   paragraphSpacing: 12,
-  line: 5,
+  line: BODY_LINE_MM,
   highlightFixed: 15,
   highlightGap: 7,
 });
 
-/** Characters of body copy that fit on one 186mm line at the report body size. */
-export const CHARS_PER_LINE = 108;
+/**
+ * Characters of body copy that fit on one 186mm line at the body size — the same
+ * derivation the technical page budget uses (864 / point size), so both
+ * estimators assume the same capacity for the same face and size.
+ */
+export const CHARS_PER_LINE = Math.floor(864 / rolePt('body'));
 
 /**
  * The Compact composition cost, used by the highlights page once it carries more

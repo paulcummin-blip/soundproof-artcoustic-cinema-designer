@@ -26,7 +26,7 @@ import { ADI_PILLARS } from './adiPillarHighlights';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
-  reportTypeSize,
+  reportTypeRole,
 } from '@/components/report/typography/reportTypography';
 
 const INK = '#213428';
@@ -43,7 +43,7 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
   // each pillar, then the RP22 Performance Overview — spaced by one gap, so an
   // overfull page continues on a second page whole sections at a time.
   const containerStyle = print
-    ? { width: '100%', fontFamily: FONT_BODY, display: 'flex', flexDirection: 'column', gap: '3mm' }
+    ? { width: '100%', fontFamily: FONT_BODY, display: 'flex', flexDirection: 'column', gap: '4mm' }
     : {
         padding: '28px 30px',
         background: '#FFFFFF',
@@ -67,9 +67,9 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
           style={{
             margin: print ? 0 : '0 0 8px 0',
             fontFamily: FONT_HEADING,
-            fontSize: print ? undefined : 22,
-            fontWeight: 300,
-            letterSpacing: '0.01em',
+            fontSize: print ? undefined : 18,
+            fontWeight: 400,
+            letterSpacing: '0.08em',
             color: INK,
           }}
         >
@@ -110,9 +110,16 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
 function PillarSection({ pillar, print = false }) {
   // REPORT-07: the printed page takes every size from the approved report type
   // hierarchy by ROLE, so a pillar heading prints at the same physical size as
-  // every other section heading in the report, and its commentary is body copy.
-  const titleFont = print ? reportTypeSize('sectionHeading') : 16;
-  const commentaryFont = print ? reportTypeSize('body') : 12;
+  // every other section heading in the report, and its commentary is body copy
+  // — the same physical size as the Design Intent commentary on page 1.
+  // REPORT-07B.4: the WHOLE recipe is taken (size, weight, tracking, leading and
+  // case), so an equivalent role cannot differ in tracking or leading.
+  const titleStyle = print
+    ? reportTypeRole('sectionHeading')
+    : { fontFamily: FONT_HEADING, fontSize: 16, fontWeight: 400, letterSpacing: '0.01em', lineHeight: 1.2, color: INK };
+  const commentaryStyle = print
+    ? reportTypeRole('body')
+    : { fontFamily: FONT_BODY, fontSize: 12, lineHeight: 1.45, color: '#3E4349' };
 
   return (
     <div style={{
@@ -131,12 +138,7 @@ function PillarSection({ pillar, print = false }) {
 
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{
-          fontFamily: FONT_HEADING,
-          fontSize: titleFont,
-          fontWeight: 400,
-          color: INK,
-          letterSpacing: '0.01em',
-          lineHeight: 1.2,
+          ...titleStyle,
           marginBottom: print ? '1.5mm' : 6,
         }}>
           {pillar.title}
@@ -154,8 +156,7 @@ function PillarSection({ pillar, print = false }) {
           </div>
         ) : (
           <div style={{
-            fontFamily: FONT_BODY,
-            fontSize: commentaryFont,
+            ...commentaryStyle,
             fontStyle: 'italic',
             color: MUTED,
             padding: print ? '1mm 0' : '4px 0',
@@ -165,11 +166,8 @@ function PillarSection({ pillar, print = false }) {
         )}
 
         <div style={{
+          ...commentaryStyle,
           marginTop: print ? '1.5mm' : 6,
-          fontFamily: FONT_BODY,
-          fontSize: commentaryFont,
-          lineHeight: 1.45,
-          color: '#3E4349',
         }}>
           {pillar.commentary}
         </div>

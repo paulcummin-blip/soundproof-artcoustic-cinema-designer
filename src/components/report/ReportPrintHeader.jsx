@@ -3,10 +3,10 @@ import { REPORT_BRANDING, REPORT_PRINT_HEADER, REPORT_STRAPLINE, reportHeaderMet
 import {
   REPORT_FONT_HEADING,
   REPORT_FONT_BODY,
-  REPORT_PROFILES,
   REPORT_TRACKING_HEADING,
   REPORT_LEADING_HEADING,
   REPORT_MASTHEAD_TITLE_LEAD,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 import { useStraplineLogoWidth } from '@/components/report/useStraplineLogoWidth';
 
@@ -48,7 +48,12 @@ export default function ReportPrintHeader({
     ? { width: `${logoWidthPx}px`, height: `${logoWidthPx / header.logoAspectRatio}px` }
     : undefined;
   const lead = titlePresence === 'lead';
-  const titleSize = lead ? REPORT_MASTHEAD_TITLE_LEAD : REPORT_PROFILES.a4.header;
+  // REPORT-07B.4: the masthead carries the DOCUMENT TITLE, so it prints at the
+  // one approved document-title size. The lead setting states the same size
+  // (REPORT_MASTHEAD_TITLE_LEAD is that role's size) and differs only in the
+  // space around the branding, so the document title never prints at two sizes.
+  const titleSize = lead ? REPORT_MASTHEAD_TITLE_LEAD : reportTypeSize('documentTitle');
+  const metaSize = reportTypeSize('caption');
   const ruleGapMm = lead ? 5.5 : 3;
   const titleGapMm = lead ? 3 : header.titleGapMm;
   const mastheadGapMm = lead ? 5 : header.bottomGapMm;
@@ -86,14 +91,14 @@ export default function ReportPrintHeader({
         }
         .sound-proof-print-header > .sound-proof-print-header__title {
           font-family: ${REPORT_FONT_HEADING} !important;
-          font-size: ${REPORT_PROFILES.a4.header} !important;
-          font-weight: 300 !important; line-height: ${REPORT_LEADING_HEADING} !important;
+          font-size: ${titleSize} !important;
+          font-weight: 400 !important; line-height: ${REPORT_LEADING_HEADING} !important;
           letter-spacing: ${REPORT_TRACKING_HEADING} !important;
           text-transform: uppercase !important; color: var(--brand-green, #213428) !important;
           margin: 0 0 ${header.titleGapMm}mm !important;
         }
         .sound-proof-print-header > .sound-proof-print-header__meta {
-          font-family: ${REPORT_FONT_BODY} !important; font-size: ${REPORT_PROFILES.a4.meta} !important;
+          font-family: ${REPORT_FONT_BODY} !important; font-size: ${metaSize} !important;
           letter-spacing: 0.05em !important; line-height: 1.4 !important;
           color: #625143; margin: 0; text-align: center;
         }

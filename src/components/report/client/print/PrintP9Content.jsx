@@ -20,6 +20,7 @@ import P9SeatResultsMap from "@/components/report/client/P9SeatResultsMap";
 import P9ProjectResultPanel from "@/components/report/client/P9ProjectResultPanel";
 import { buildP9SeatScope } from "@/components/report/client/p9SeatScopeAuthority";
 import { buildP9SeatScopeSection } from "@/components/report/client/p9SideSectionGeometry";
+import { reportTypeRole } from "@/components/report/typography/reportTypography";
 
 const FONT_BODY = "Didact Gothic, Century Gothic, sans-serif";
 
@@ -27,11 +28,9 @@ function PrintSectionLabel({ children }) {
   return (
     <div
       style={{
-        fontSize: "7.5pt",
-        fontWeight: 600,
-        color: "#625143",
-        letterSpacing: "0.08em",
-        textTransform: "uppercase",
+        // REPORT-07B.4: a drawing section label is a secondary label — the
+        // approved caption role, not a local point size.
+        ...reportTypeRole('caption'),
       }}
     >
       {children}
@@ -59,7 +58,7 @@ export default function PrintP9Content({ p9Snapshot, roomDims, seats, summary })
       {/* ── How P9 is measured ── */}
       <div style={{ flexShrink: 0, width: "100%", paddingBottom: "2mm" }}>
         <PrintSectionLabel>How P9 is measured</PrintSectionLabel>
-        <div style={{ fontSize: "8pt", color: "#625143", lineHeight: 1.45, marginTop: "1mm" }}>
+        <div style={{ ...reportTypeRole('body'), color: "#625143", marginTop: "1mm" }}>
           Each seat's result is the largest vertical angle between adjacent overhead speaker rows, seen
           from that seat. The section shows the installed overhead rows at their real positions, with
           both gaps drawn from a real front-row seat and a real rear-row seat.
@@ -79,7 +78,7 @@ export default function PrintP9Content({ p9Snapshot, roomDims, seats, summary })
       <div className="client-report-print-support">
         <PrintSectionLabel>P9 results by seat</PrintSectionLabel>
         {summary && (
-          <div style={{ fontSize: "8pt", color: "#625143", lineHeight: 1.45, marginTop: "1mm", marginBottom: "2mm" }}>
+          <div style={{ ...reportTypeRole('body'), color: "#625143", marginTop: "1mm", marginBottom: "2mm" }}>
             {summary}
           </div>
         )}

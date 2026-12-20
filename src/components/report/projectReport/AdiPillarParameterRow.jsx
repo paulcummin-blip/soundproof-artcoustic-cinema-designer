@@ -21,7 +21,7 @@ import RP22GradingPill from '@/components/ui/RP22GradingPill';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
-  reportTypeSize,
+  reportTypeRole,
 } from '@/components/report/typography/reportTypography';
 
 const INK = '#213428';
@@ -45,8 +45,14 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
   // REPORT-07: printed sizes come from the approved report type hierarchy by
   // ROLE — a parameter title and its row labels print at the same physical size
   // as every other parameter title and caption in the report.
-  const titleFont = print ? reportTypeSize('parameterTitle') : 12.5;
-  const labelFont = print ? reportTypeSize('caption') : 9.5;
+  // REPORT-07B.4: the WHOLE recipe is taken (family, size, weight, tracking and
+  // leading), so a parameter reads identically here and on a technical card.
+  const titleStyle = print
+    ? reportTypeRole('parameterTitle')
+    : { fontFamily: FONT_HEADING, fontSize: 12.5, fontWeight: 400, letterSpacing: '0.01em', color: INK };
+  const labelStyle = print
+    ? reportTypeRole('caption')
+    : { fontFamily: FONT_BODY, fontSize: 9.5, color: MUTED };
   const rowGap = print ? '1.2mm' : 5;
 
   return (
@@ -54,7 +60,7 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
       display: 'flex',
       flexDirection: 'column',
       gap: print ? '1mm' : 4,
-      padding: print ? '1.5mm 0' : '6px 0',
+      padding: print ? '2mm 0' : '6px 0',
       borderBottom: `1px solid ${RULE}`,
     }}>
       <div style={{
@@ -63,31 +69,14 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
         gap: print ? '1.5mm' : 6,
         flexWrap: 'wrap',
       }}>
-        <span style={{
-          fontFamily: FONT_HEADING,
-          fontSize: titleFont,
-          fontWeight: 400,
-          color: INK,
-          letterSpacing: '0.01em',
-        }}>
+        <span style={titleStyle}>
           {parameter.label}
         </span>
-        <span style={{
-          fontFamily: FONT_BODY,
-          fontSize: titleFont,
-          color: BODY,
-          lineHeight: 1.2,
-        }}>
+        <span style={{ ...titleStyle, color: BODY }}>
           {parameter.title}
         </span>
         {scope === 'RSP' && (
-          <span style={{
-            fontFamily: FONT_BODY,
-            fontSize: labelFont,
-            color: MUTED,
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-          }}>
+          <span style={{ ...labelStyle, textTransform: 'uppercase' }}>
             Reference seat
           </span>
         )}
@@ -106,13 +95,7 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
               key={row.label}
               style={{ display: 'flex', alignItems: 'center', gap: print ? '0.8mm' : 4 }}
             >
-              <span style={{
-                fontFamily: FONT_BODY,
-                fontSize: labelFont,
-                color: MUTED,
-                letterSpacing: '0.04em',
-                whiteSpace: 'nowrap',
-              }}>
+              <span style={{ ...labelStyle, whiteSpace: 'nowrap' }}>
                 {row.label}
               </span>
               {row.seats.map((seat, i) => (
@@ -132,11 +115,7 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
         }}>
           <Pill level={parameter.room.level} print={print} />
           {parameter.room.value && (
-            <span style={{
-              fontFamily: FONT_BODY,
-              fontSize: labelFont,
-              color: BODY,
-            }}>
+            <span style={{ ...labelStyle, color: BODY }}>
               {parameter.room.value}
             </span>
           )}
@@ -145,9 +124,7 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
 
       {scope !== 'Seat' && !parameter.room && (
         <div style={{
-          fontFamily: FONT_BODY,
-          fontSize: labelFont,
-          color: MUTED,
+          ...labelStyle,
           fontStyle: 'italic',
           marginTop: print ? '0.5mm' : 2,
         }}>
