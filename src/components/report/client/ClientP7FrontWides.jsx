@@ -19,6 +19,7 @@ import {
   parameterResultDescription,
 } from "./parameterResultCopy";
 import P7PlacementGuidance from "./P7PlacementGuidance";
+import ReportSpeakerMarker, { speakerMarkerHalfExtentPx } from "@/components/report/drawings/ReportSpeakerMarker";
 import { formatP7Degrees } from "@/components/utils/rp22/p7DisplayAuthority";
 
 import {
@@ -68,6 +69,12 @@ export default function ClientP7FrontWides({
     idealPoints,
     slPos,
     srPos,
+    lwSpeaker,
+    rwSpeaker,
+    flSpeaker,
+    frSpeaker,
+    slSpeaker,
+    srSpeaker,
   } = p7Data;
 
   const levelLabel = levelToLabel(level);
@@ -193,11 +200,11 @@ export default function ClientP7FrontWides({
 
   // The adjacent side surrounds give the median angle its far end.
   const surroundPx = [
-    { pos: slPos, label: "SL" },
-    { pos: srPos, label: "SR" },
+    { pos: slPos, label: "SL", speaker: slSpeaker },
+    { pos: srPos, label: "SR", speaker: srSpeaker },
   ]
     .filter((entry) => entry.pos)
-    .map((entry) => ({ ...toPx(entry.pos.x, entry.pos.y), label: entry.label }));
+    .map((entry) => ({ ...toPx(entry.pos.x, entry.pos.y), label: entry.label, speaker: entry.speaker }));
 
   const showDrawing = !print || printPart !== "support";
   const showSupport = !print || printPart !== "drawing";
@@ -342,17 +349,17 @@ export default function ClientP7FrontWides({
           {/* Screen */}
           {surroundPx.map((surround) => (
             <g key={`surround-${surround.label}`}>
-              <circle
-                cx={surround.px}
-                cy={surround.py}
-                r={5}
-                fill={SURROUND_COLOR}
-                stroke="#F8F8F7"
-                strokeWidth={1.5}
+              <ReportSpeakerMarker
+                speaker={surround.speaker}
+                x={surround.px}
+                y={surround.py}
+                scale={SCALE}
+                view="plan"
+                tone={SURROUND_COLOR}
               />
               <text
                 x={surround.px}
-                y={surround.py - 12}
+                y={surround.py - speakerMarkerHalfExtentPx(surround.speaker, SCALE, "plan") - 6}
                 fill={SURROUND_COLOR}
                 fontSize={10}
                 textAnchor="middle"
@@ -367,16 +374,16 @@ export default function ClientP7FrontWides({
           {/* FL / FR speakers */}
           {flPx && (
             <g>
-              <circle cx={flPx.px} cy={flPx.py} r={6} fill={FL_FR_COLOR} stroke="#F8F8F7" strokeWidth={1.5} />
-              <text x={flPx.px} y={flPx.py - 12} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+              <ReportSpeakerMarker speaker={flSpeaker} x={flPx.px} y={flPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} />
+              <text x={flPx.px} y={flPx.py - speakerMarkerHalfExtentPx(flSpeaker, SCALE, "plan") - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
                 FL
               </text>
             </g>
           )}
           {frPx && (
             <g>
-              <circle cx={frPx.px} cy={frPx.py} r={6} fill={FL_FR_COLOR} stroke="#F8F8F7" strokeWidth={1.5} />
-              <text x={frPx.px} y={frPx.py - 12} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+              <ReportSpeakerMarker speaker={frSpeaker} x={frPx.px} y={frPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} />
+              <text x={frPx.px} y={frPx.py - speakerMarkerHalfExtentPx(frSpeaker, SCALE, "plan") - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
                 FR
               </text>
             </g>
@@ -408,16 +415,16 @@ export default function ClientP7FrontWides({
 
           {/* LW speaker */}
           <g>
-            <circle cx={lwPx.px} cy={lwPx.py} r={7} fill={LW_RW_COLOR} stroke="#F8F8F7" strokeWidth={1.5} />
-            <text x={lwPx.px} y={lwPx.py - 12} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+            <ReportSpeakerMarker speaker={lwSpeaker} x={lwPx.px} y={lwPx.py} scale={SCALE} view="plan" tone={LW_RW_COLOR} />
+            <text x={lwPx.px} y={lwPx.py - speakerMarkerHalfExtentPx(lwSpeaker, SCALE, "plan") - 6} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
               LW
             </text>
           </g>
 
           {/* RW speaker */}
           <g>
-            <circle cx={rwPx.px} cy={rwPx.py} r={7} fill={LW_RW_COLOR} stroke="#F8F8F7" strokeWidth={1.5} />
-            <text x={rwPx.px} y={rwPx.py - 12} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+            <ReportSpeakerMarker speaker={rwSpeaker} x={rwPx.px} y={rwPx.py} scale={SCALE} view="plan" tone={LW_RW_COLOR} />
+            <text x={rwPx.px} y={rwPx.py - speakerMarkerHalfExtentPx(rwSpeaker, SCALE, "plan") - 6} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
               RW
             </text>
           </g>

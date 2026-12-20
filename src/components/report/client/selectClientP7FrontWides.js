@@ -82,8 +82,14 @@ export function selectClientP7FrontWides(
   if (!engineeringSummary || !Array.isArray(placedSpeakers)) return null;
 
   const find = (role) => placedSpeakers.find((speaker) => getCanonicalRole(speaker?.role) === role);
-  const lwPos = getSpeakerPos(find("LW"));
-  const rwPos = getSpeakerPos(find("RW"));
+  const lw = find("LW");
+  const rw = find("RW");
+  const fl = find("FL");
+  const fr = find("FR");
+  const sl = find("SL");
+  const sr = find("SR");
+  const lwPos = getSpeakerPos(lw);
+  const rwPos = getSpeakerPos(rw);
   if (!lwPos || !rwPos) return null;
 
   const p7Param = engineeringSummary?.roomResultsByParameter?.[7];
@@ -124,10 +130,18 @@ export function selectClientP7FrontWides(
     idealPoints,
     lwPos,
     rwPos,
-    flPos: getSpeakerPos(find("FL")),
-    frPos: getSpeakerPos(find("FR")),
-    slPos: getSpeakerPos(find("SL")),
-    srPos: getSpeakerPos(find("SR")),
+    flPos: getSpeakerPos(fl),
+    frPos: getSpeakerPos(fr),
+    slPos: getSpeakerPos(sl),
+    srPos: getSpeakerPos(sr),
+    // The installed speakers themselves, so the plan draws each one at its own
+    // model's footprint and saved orientation instead of a generic symbol.
+    lwSpeaker: lw,
+    rwSpeaker: rw,
+    flSpeaker: fl,
+    frSpeaker: fr,
+    slSpeaker: sl,
+    srSpeaker: sr,
     medianPoint: {
       x: (lwPos.x + rwPos.x) / 2,
       y: (lwPos.y + rwPos.y) / 2,

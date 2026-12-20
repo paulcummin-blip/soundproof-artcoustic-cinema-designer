@@ -25,7 +25,7 @@
 
 import React from 'react';
 
-import { SpeakerIcon } from '@/components/room/rv/RenderPrimitives';
+import { SpeakerIcon, yHalfExtentM_physical } from '@/components/room/rv/RenderPrimitives';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
 
 /** The orientation saved with the design, in degrees. Absent reads as 0°. */
@@ -63,6 +63,43 @@ export function speakerCabinetDimsM(speaker) {
     diameterM: diameterMm > 0 ? diameterMm / 1000 : null,
     round: Boolean(known && meta.round),
   };
+}
+
+/**
+ * The pair of dimensions that face the viewer in each viewpoint. A round
+ * in-ceiling loudspeaker has no cabinet width and height of its own: in plan and
+ * in front it is its diameter, and in a section it is that diameter across with
+ * its mounting depth into the structure. Nothing here is inferred from a role or
+ * a mounting type; only the registry's own figures are used.
+ */
+export function speakerViewSizeM(speaker, view = 'plan') {
+  const dims = speakerCabinetDimsM(speaker);
+  const diameter = dims.diameterM || dims.widthM;
+  if (view === 'front') {
+    return dims.round
+      ? { widthM: diameter, heightM: diameter }
+      : { widthM: dims.widthM, heightM: dims.heightM };
+  }
+  if (view === 'side') {
+    return dims.round
+      ? { widthM: diameter, heightM: dims.depthM }
+      : { widthM: dims.depthM, heightM: dims.heightM };
+  }
+  return { widthM: dims.widthM, heightM: dims.depthM };
+}
+
+/**
+ * How far the drawn cabinet reaches above (and below) its centre, in drawing
+ * pixels. A label placed with this never lands on the artwork, whatever the
+ * model's size or the orientation it was saved in.
+ */
+export function speakerMarkerHalfExtentPx(speaker, scale, view = 'plan') {
+  const pxPerM = Number(scale);
+  if (!(pxPerM > 0)) return 0;
+  const dims = speakerCabinetDimsM(speaker);
+  if (view !== 'plan') return (speakerViewSizeM(speaker, view).heightM * pxPerM) / 2;
+  if (dims.round) return ((dims.diameterM || dims.widthM) * pxPerM) / 2;
+  return yHalfExtentM_physical(dims.depthM, dims.widthM, savedSpeakerYawDeg(speaker)) * pxPerM;
 }
 
 const MIN_BOX_PX = 4;
@@ -145,23 +182,14 @@ export default function ReportSpeakerMarker({
   const dims = speakerCabinetDimsM(speaker);
 
   let shape = null;
-  if (view === 'front') {
+  if (view === 'front' || view === 'side') {
+    const facing = speakerViewSizeM(speaker, view);
     shape = (
       <CabinetBox
         cx={px}
         cy={py}
-        widthPx={dims.widthM * pxPerM}
-        heightPx={dims.heightM * pxPerM}
-        tone={tone}
-      />
-    );
-  } else if (view === 'side') {
-    shape = (
-      <CabinetBox
-        cx={px}
-        cy={py}
-        widthPx={dims.depthM * pxPerM}
-        heightPx={dims.heightM * pxPerM}
+        widthPx={facing.widthM * pxPerM}
+        heightPx={facing.heightM * pxPerM}
         tone={tone}
       />
     );

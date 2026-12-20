@@ -17,6 +17,7 @@ import React, { useMemo } from "react";
 import P9RowLabelStack, { P9_ROW_COLORS as ROW_COLORS } from "@/components/report/client/p9RowLabelStack";
 import { resolveGradeToken } from "@/components/utils/rp22Colors";
 import { resolveRspLabelPlacement } from "./ClientSpeakerBalance";
+import ReportSpeakerMarker from "@/components/report/drawings/ReportSpeakerMarker";
 
 // ── Status copy ────────────────────────────────────────────────────────────
 const STATUS_COPY = {
@@ -423,15 +424,18 @@ export default function ClientSoundAboveListener({ p9Snapshot, roomDims }) {
             const sp = toPx(spk.position.y, spk.position.z);
             const rowName = getRowName(spk.role);
             const color = ROW_COLORS[rowName] || "#625143";
+            // A section, so each cabinet is drawn by the dimensions that face the
+            // viewer: its diameter (or depth) across and its depth into the
+            // ceiling. The row colour stays the speaker's own tone.
             return (
-              <circle
+              <ReportSpeakerMarker
                 key={`spk-${i}`}
-                cx={sp.px}
-                cy={sp.py}
-                r={7}
-                fill={color}
-                stroke="#F8F8F7"
-                strokeWidth={1.5}
+                speaker={spk}
+                x={sp.px}
+                y={sp.py}
+                scale={SCALE}
+                view="side"
+                tone={color}
               />
             );
           })}

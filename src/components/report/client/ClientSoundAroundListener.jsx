@@ -18,6 +18,7 @@ import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 import { isEligibleP5Surround } from "@/components/utils/p5SurroundGaps";
 import { resolveGradeToken } from "@/components/utils/rp22Colors";
 import { resolveRspLabelPlacement } from "./ClientSpeakerBalance";
+import ReportSpeakerMarker, { speakerMarkerHalfExtentPx } from "@/components/report/drawings/ReportSpeakerMarker";
 import { parameterResultHeading, parameterResultDescription } from "./parameterResultCopy";
 import P5SeatResultBlock from "./P5SeatResultBlock";
 
@@ -375,24 +376,26 @@ export default function ClientSoundAroundListener({ p5Snapshot, seatResults, roo
           {speakersWithAzimuth.map((item, i) => {
             const sp = toPx(item.position.x, item.position.y);
             const isFrontLCR = ["FL", "FC", "FR"].includes(item.canon);
-            const isEligible = isEligibleP5Surround(item.canon);
-            const color = getRoleColor(item.canon);
-            const radius = isEligible ? 7 : 5;
+            const color = isFrontLCR ? "#3E4349" : getRoleColor(item.canon);
+            // The installed model itself, so the plan draws its own footprint in
+            // the orientation it was saved in — never a generic dot.
+            const speaker = { ...item.speaker, role: item.canon };
+            const halfExtent = speakerMarkerHalfExtentPx(speaker, SCALE, "plan");
             return (
               <g key={`spk-${i}`}>
-                <circle
-                  cx={sp.px}
-                  cy={sp.py}
-                  r={radius}
-                  fill={isFrontLCR ? "#3E4349" : color}
-                  stroke="#F8F8F7"
-                  strokeWidth={1.5}
-                  />
-                  {/* Role label */}
-                  <text
+                <ReportSpeakerMarker
+                  speaker={speaker}
                   x={sp.px}
-                  y={sp.py - 12}
-                  fill={isFrontLCR ? "#3E4349" : color}
+                  y={sp.py}
+                  scale={SCALE}
+                  view="plan"
+                  tone={color}
+                />
+                {/* Role label — clear of the cabinet, whatever its size */}
+                <text
+                  x={sp.px}
+                  y={sp.py - halfExtent - 6}
+                  fill={color}
                   fontSize={11}
                   textAnchor="middle"
                   fontFamily="Didact Gothic, Century Gothic, sans-serif"
@@ -403,7 +406,7 @@ export default function ClientSoundAroundListener({ p5Snapshot, seatResults, roo
                 {/* Azimuth label — LCR positioned below screen line, others offset from speaker */}
                 {(() => {
                   let labelX = sp.px;
-                  let labelY = sp.py + 18;
+                  let labelY = sp.py + halfExtent + 12;
                   if (isFrontLCR) {
                     labelX = sp.px;
                     labelY = screenLineY + 25;
