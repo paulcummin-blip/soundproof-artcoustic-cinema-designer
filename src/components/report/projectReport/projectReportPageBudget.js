@@ -124,6 +124,13 @@ export const PAGE_ONE_MM = Object.freeze({
 /** The height a page's content may occupy inside the fixed A4 frame. */
 export const PAGE_ONE_PRINTABLE_MM = round1(PAGE_ONE_MM.frame - PAGE_ONE_MM.topGrid);
 
+/** The printed rows of the fact sheet: its taller column decides the height. */
+export function factSheetRows(columns = []) {
+  const counts = (Array.isArray(columns) ? columns : [])
+    .map((column) => (Array.isArray(column) ? column.length : 0));
+  return counts.length ? Math.max(...counts) : 0;
+}
+
 /**
  * The whole of page 1 as it prints: masthead, page heading, opening statement,
  * the fact sheet and the Design Intent. Nothing on the page is left out, so a
@@ -135,13 +142,6 @@ export const PAGE_ONE_PRINTABLE_MM = round1(PAGE_ONE_MM.frame - PAGE_ONE_MM.topG
  *
  * @param {{factRows?: number, paragraphLines?: number, paragraphCount?: number, headline?: boolean}} content
  */
-/** The printed rows of the fact sheet: its taller column decides the height. */
-export function factSheetRows(columns = []) {
-  const counts = (Array.isArray(columns) ? columns : [])
-    .map((column) => (Array.isArray(column) ? column.length : 0));
-  return counts.length ? Math.max(...counts) : 0;
-}
-
 export function estimatePageOneMm({
   factRows = 0,
   paragraphLines = 0,

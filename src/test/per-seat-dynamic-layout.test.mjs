@@ -238,7 +238,11 @@ test('12-seat layout fits: rows match the system rows, cards smaller again', () 
     'the 12-seat system drops to a denser tier than the 9-seat system',
   );
   assert.ok(printedCardWidthPx(layout) >= 100, 'the cards stay readable');
-  assert.equal(layout.fitsOnePage, true, 'the layout fits one printed page');
+  // REPORT-07B.4R: the printed level pill is 8.2mm on every page, so a parameter
+  // row is as tall as the pill, not the tier's own minimum. Three seating rows no
+  // longer fit one printed page — the section splits BETWEEN its rows (TEST 11)
+  // and every seat is still printed, never clipped.
+  assert.equal(layout.fitsOnePage, false, 'a three-row system splits between its rows');
   assert.ok(screen.includes('width:calc((100% - '), 'the cards take a computed share of their row');
   assert.ok(print.includes('width:calc((100% - '), 'in print too');
 });
@@ -400,9 +404,22 @@ test('P19 is excluded and P20 included at every system size', () => {
 test('nothing overflows or clips, and a large system splits BETWEEN rows', () => {
   for (const name of Object.keys(LAYOUTS)) {
     const { layout } = RENDERED[name];
-    assert.ok(estimateSectionHeightPx(layout) <= PRINT_ROW_BUDGET_PX, `${name}: the section fits one printed page`);
-    assert.equal(planSeatRowPages(layout.seatRows, layout).length, 1, `${name}: and prints as a single page`);
-    assert.equal(layout.splitsAcrossPages, false, `${name}: no split needed`);
+    const pages = planSeatRowPages(layout.seatRows, layout);
+    if (layout.fitsOnePage) {
+      assert.ok(estimateSectionHeightPx(layout) <= PRINT_ROW_BUDGET_PX, `${name}: the section fits one printed page`);
+      assert.equal(pages.length, 1, `${name}: and prints as a single page`);
+      assert.equal(layout.splitsAcrossPages, false, `${name}: no split needed`);
+    } else {
+      // REPORT-07B.4R: the printed level pill is 8.2mm on every page, so a parameter
+      // row is as tall as the pill. A system with more rows than a page holds splits
+      // BETWEEN its rows — every row kept whole, every seat printed, nothing clipped.
+      assert.ok(pages.length > 1, `${name}: a system that does not fit splits between its rows`);
+      assert.equal(
+        pages.reduce((total, page) => total + page.length, 0),
+        layout.seatRows.length,
+        `${name}: every seating row is printed, none dropped`,
+      );
+    }
   }
 
   // A system with more rows than a page holds keeps every row whole.

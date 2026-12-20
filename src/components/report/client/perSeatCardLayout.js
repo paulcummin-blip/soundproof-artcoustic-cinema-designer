@@ -31,6 +31,8 @@
  * or a seat result. It only decides how large a card is.
  */
 
+import { RP22_PILL_PRINT } from '@/components/report/rp22PillAuthority';
+
 /** CSS millimetres are absolute: 1in = 25.4mm = 96px. */
 export const MM_TO_PX = 96 / 25.4;
 
@@ -56,7 +58,20 @@ export const MAX_CARD_WIDTH_PX = 240;
 /** RP23 plus P1, P4, P5, P6, P9, P10, P16, P17 and P20 — the card's own rows. */
 const PARAMETER_ROW_COUNT = 10;
 
+/**
+ * The printed level pill's own height in CSS pixels, taken from the ONE printed
+ * pill authority. A pill no longer scales with the card tier — the approved
+ * printed pill is 8.2mm on every page of every report — so a parameter row is
+ * as tall as the pill whenever the pill is taller than the tier's own minimum.
+ * Measuring the row with the tier's legacy row height instead left the section
+ * estimate short by the difference, and a dense seating grid could be approved
+ * for a page it does not actually fit.
+ */
+const PILL_HEIGHT_PX = RP22_PILL_PRINT.heightMm * MM_TO_PX;
+
+/** The card header's own priority badge border. */
 const BADGE_BORDER_PX = 2;
+
 const ROW_LABEL_LINE_HEIGHT = 1.4;
 
 /**
@@ -200,7 +215,10 @@ export function estimateCardHeightPx(tierName, { hasSpl = true } = {}) {
     card.labelSize * 1.25 +
     card.headerGap +
     (card.badgeSize * 1.4 + 2 * card.badgePaddingY + BADGE_BORDER_PX);
-  const rows = PARAMETER_ROW_COUNT * card.rowMinHeight + (PARAMETER_ROW_COUNT - 1) * card.rowGap;
+  // Every parameter row carries a printed level pill, so a row is as tall as the
+  // pill whenever the pill is taller than the tier's own minimum.
+  const rowHeight = Math.max(card.rowMinHeight, PILL_HEIGHT_PX);
+  const rows = PARAMETER_ROW_COUNT * rowHeight + (PARAMETER_ROW_COUNT - 1) * card.rowGap;
   const spl = hasSpl ? 1 + card.splPaddingTop + card.splSize * 1.4 : 0;
   return card.paddingTop + card.paddingBottom + header + card.gap + rows + spl;
 }

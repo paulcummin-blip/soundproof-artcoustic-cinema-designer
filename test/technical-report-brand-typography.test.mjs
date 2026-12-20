@@ -130,18 +130,26 @@ test('B. report headings are uppercase, tracked +100, leading 1.2', () => {
   assert.equal(heading.color, '#213428');
 });
 
-test('B. the heading face is Futura PT Light with the Century Gothic fallback', () => {
-  assert.match(REPORT_FONT_HEADING, /'Futura PT Light'/);
-  assert.match(REPORT_FONT_HEADING, /'Futura PT'/);
+test('B. the heading face is Didact Gothic, with the Century Gothic fallback', () => {
+  // REPORT-06.1: the PDF capture embeds Didact Gothic and nothing else. A face
+  // the capture does not have is a face the issued document substitutes, so the
+  // heading token names Didact Gothic first, as the body token always has.
+  assert.match(REPORT_FONT_HEADING, /'Didact Gothic'/);
   assert.match(REPORT_FONT_HEADING, /'Century Gothic'/);
+  assert.equal(/Futura/.test(REPORT_FONT_HEADING), false);
 });
 
-test('B. the A4 profile keeps the brand title / header / subheader / body sizes', () => {
+test('B. the A4 profile states the approved A4 role sizes', () => {
+  // REPORT-07B.4: the profile resolves to the role table's own sizes, so a
+  // stylesheet token and an inline role can never print the same text at two
+  // different sizes. The presentation profile keeps its own 60pt title.
   const a4 = resolveReportProfile('a4');
-  assert.equal(a4.title, '60pt');
-  assert.equal(a4.header, '22pt');
+  assert.equal(a4.title, '24pt');
+  assert.equal(a4.header, '18pt');
   assert.equal(a4.subheader, '14pt');
-  assert.equal(a4.body, '9pt');
+  assert.equal(a4.body, '11pt');
+  assert.equal(a4.meta, '9pt');
+  assert.equal(resolveReportProfile('presentation').title, '60pt');
 });
 
 test('C. body copy is Didact Gothic, sentence case, tracked +50, leading 1.4', () => {
@@ -159,41 +167,46 @@ test('C. body copy is Didact Gothic, sentence case, tracked +50, leading 1.4', (
   assert.equal(REPORT_LEADING_BODY, 1.4);
 });
 
-test('D. the RP22 pill centres its label in a fixed, border-box box', () => {
+test('D. the printed pill takes its fixed box from the one pill authority', () => {
   const source = read(PILL);
-  assert.match(source, /display: "inline-flex"/);
-  assert.match(source, /alignItems: "center"/);
-  assert.match(source, /justifyContent: "center"/);
-  assert.match(source, /textAlign: "center"/);
-  // The label is centred by line-height sourced per variant (print variants
-  // carry a content-height line-height), so the html2canvas-rasterised PDF
-  // centres the label identically to the browser — flex alignment of an
-  // anonymous text node is not relied on for the PDF.
-  assert.match(source, /lineHeight: size\.lineHeight \?\? 1,/);
-  assert.match(source, /boxSizing: "border-box"/);
-  assert.match(source, /height: size\.height/);
-  assert.match(source, /minWidth: size\.minWidth/);
-  assert.match(source, /lineHeight: "18px"/);
-  assert.match(source, /lineHeight: "20px"/);
-  assert.match(source, /fontFamily: REPORT_FONT_HEADING/);
+  const authority = read('../src/components/report/rp22PillAuthority.js');
 
-  // Every variant carries a fixed height, so a row of pills is one row of boxes.
-  const heights = source.match(/height: \d+,/g) || [];
-  assert.equal(heights.length, 3, 'each pill variant must declare a height');
+  // One printed presentation: every print spelling resolves to the authority.
+  assert.match(source, /rp22PrintPillStyle/);
+  assert.match(source, /from "@\/components\/report\/rp22PillAuthority"/);
+  assert.match(source, /const PRINT_VARIANTS = new Set\(\["print", "printCompact", "report"\]\)/);
+
+  // The authority states the approved physical box...
+  assert.match(authority, /widthMm: 11\.2/);
+  assert.match(authority, /heightMm: 8\.2/);
+  assert.match(authority, /borderMm: 0\.4/);
+  assert.match(authority, /radiusMm: 1\.2/);
+  assert.match(authority, /fontSize: reportTypeSize\('performancePill'\)/);
+
+  // ...as a border-box with the label centred inside it, so a row of pills is
+  // one row of identical boxes and no label can drift high or low.
+  assert.match(authority, /boxSizing: 'border-box'/);
+  assert.match(authority, /display: 'inline-flex'/);
+  assert.match(authority, /alignItems: 'center'/);
+  assert.match(authority, /justifyContent: 'center'/);
+  assert.match(authority, /textAlign: 'center'/);
+  assert.match(authority, /whiteSpace: 'nowrap'/);
+
+  // No printed pixel geometry survives in the renderer.
+  assert.equal(/height: size\.height/.test(source), false);
+  assert.equal(/lineHeight: "18px"/.test(source), false);
 });
 
-test('D. the Technical Report level badge centres its label in a fixed box', () => {
+test('D. the Technical Report level badge renders the one printed pill', () => {
   const source = read(BADGE);
-  assert.match(source, /display: "inline-flex"/);
-  assert.match(source, /alignItems: "center"/);
-  assert.match(source, /justifyContent: "center"/);
-  assert.match(source, /textAlign: "center"/);
-  assert.match(source, /lineHeight: 1,/);
-  assert.match(source, /boxSizing: "border-box"/);
-  assert.match(source, /minWidth: dims\.w/);
-  assert.match(source, /height: dims\.h/);
-  // One authority for the grade colours, never a local one.
-  assert.match(source, /resolveGradeToken/);
+  // The badge is not a second pill: it renders the canonical one, so the level
+  // prints at the authority's box on this page as on every other.
+  assert.match(source, /<RP22GradingPill level=\{level\} variant="print" \/>/);
+  // And it states no box, type or colour of its own.
+  assert.equal(/height:/.test(source), false);
+  assert.equal(/minWidth:/.test(source), false);
+  assert.equal(/fontSize:/.test(source), false);
+  assert.equal(/resolveGradeToken/.test(source), false);
 });
 
 test('E. the summary counts every level, and the fifth bucket is FAIL', () => {
@@ -232,10 +245,10 @@ test('F. FAIL uses the one canonical token, the brand burgundy #4A230F', () => {
   // The colour authority declares the FAIL token once; every report surface
   // reads it through the resolver and declares no failure style of its own.
   assert.match(read(RP22_COLORS), /FAIL: \{ bg: "#4A230F", border: "#4A230F", text: "#FFFFFF", solid: true \}/);
-  // The pill and the report badge both resolve their colours through it.
-  for (const file of [BADGE, PILL]) {
-    assert.match(read(file), /resolveGradeToken/);
-  }
+  // The pill resolves the colours through it, and the report badge is not a
+  // second renderer — it renders the pill.
+  assert.match(read(PILL), /resolveGradeToken/);
+  assert.match(read(BADGE), /<RP22GradingPill/);
   // The summary carries no colour of its own: it renders the FAIL bucket through
   // the badge, which is the component that owns the token.
   const summary = read(SUMMARY);
@@ -266,13 +279,15 @@ test('G. the exported PDF carries the same fonts, tracking and pill boxes', () =
   assert.match(printStyles, /line-height: var\(--report-heading-leading\) !important/);
   assert.match(printStyles, /font-family: var\(--report-font-body\) !important/);
 
-  // The one print rule that resizes the seat badge changes its dimensions only:
-  // centring stays with the component's inline box, so the label cannot drift.
-  const badgeRule = (printStyles.match(/\.rp22-report \.tech-seat-badge \{[\s\S]*?\}/) || [''])[0];
-  assert.match(badgeRule, /height: 24px !important/);
-  assert.equal(/display:/.test(badgeRule), false);
-  assert.equal(/align-items:/.test(badgeRule), false);
-  assert.equal(/line-height:/.test(badgeRule), false);
+  // No print rule resizes a pill: the printed box is the pill authority's, and a
+  // local override — even one that changed dimensions only — would print the
+  // same level at a second physical size.
+  assert.equal(/\.rp22-report \.tech-seat-badge/.test(printStyles), false);
+  const pillRules = printStyles.match(/\.rp22-report [^{]*pill[^{]*\{[^}]*\}/g) || [];
+  for (const rule of pillRules) {
+    assert.equal(/height:/.test(rule), false, `a print rule states a pill height: ${rule}`);
+    assert.equal(/font-size:/.test(rule), false, `a print rule states a pill size: ${rule}`);
+  }
 });
 
 test('G. the token module is the single typography authority', () => {
@@ -280,7 +295,8 @@ test('G. the token module is the single typography authority', () => {
   assert.match(tokens, /export const REPORT_FONT_HEADING/);
   assert.match(tokens, /export function reportSectionHeadingStyle/);
   assert.match(tokens, /export function reportBodyStyle/);
-  // The stack is written once, and both helpers read it.
-  const futuraWrites = (tokens.match(/'Futura PT Light'/g) || []).length;
-  assert.equal(futuraWrites, 1);
+  // Each stack is written once, and both helpers read it. No face the capture
+  // cannot embed is named anywhere in the token module.
+  assert.equal((tokens.match(/'Didact Gothic'/g) || []).length, 2);
+  assert.equal(/Futura/.test(tokens), false);
 });

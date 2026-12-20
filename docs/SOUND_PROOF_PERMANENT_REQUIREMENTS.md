@@ -330,6 +330,15 @@ before the platform knows something went wrong.
 - Never sacrifice responsiveness, reliability or engineering accuracy for a
   cosmetic improvement.
 - Automated regression coverage is added wherever reasonably practical.
+- REPORT-07B.4R — a change to typography, to a component's dimensions or to
+  spacing is not complete until its pagination and page-fit consequences have
+  been verified. Type and box sizes are physical, so a change that looks local
+  moves content: the page's own composition estimate, its continuation, and every
+  consumer that reserves room for the element (fact rows, card headers, seat
+  grids, pill slots, product schedules) are re-measured in the same change, and
+  the affected page-fit suites are re-run. A rendered measurement of the affected
+  pages is required before the change is accepted; an estimator or a source-only
+  check is not sufficient evidence on its own.
 
 **Enforced by**
 

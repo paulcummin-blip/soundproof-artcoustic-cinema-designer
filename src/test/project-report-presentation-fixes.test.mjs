@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import fixture from "./fixtures/marqueeAdiEvidence.json";
-import liveEvidence from "./fixtures/marqueeLiveAdiEvidence.json";
+import fixture from "./fixtures/marqueeAdiEvidence.json" with { type: "json" };
+import liveEvidence from "./fixtures/marqueeLiveAdiEvidence.json" with { type: "json" };
 import {
   buildAdiDesignHighlights,
   buildSpecificationConnections,
@@ -370,7 +370,10 @@ test("the geometry table is ONE grid of FOUR tracks, matching the cells each row
   // REPORT-04A: the schedule's third column (now RP22 PERFORMANCE) is wider so four
   // parameter pills sit on one line; the geometry table above keeps its own widths.
   assert.match(renderPage3(true), /width:34mm/, 'the schedule still uses the 34mm role column');
-  assert.match(renderPage3(true), /width:72mm/, "the schedule's RP22 performance column is 72mm in print");
+  // REPORT-07B.4R: the printed pill is the canonical 11.2mm box, so four slots plus
+  // their gaps need 74mm — the column grew with the pill, never the pill shrunk to
+  // the column.
+  assert.match(renderPage3(true), /width:74mm/, "the schedule's RP22 performance column is 74mm in print");
   assert.match(renderPage3(false), /width:300px/, "the schedule's RP22 performance column is 300px on screen");
 });
 

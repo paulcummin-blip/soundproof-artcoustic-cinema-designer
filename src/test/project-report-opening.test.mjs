@@ -27,8 +27,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import fixture from "./fixtures/marqueeAdiEvidence.json";
-import liveEvidence from "./fixtures/marqueeLiveAdiEvidence.json";
+import fixture from "./fixtures/marqueeAdiEvidence.json" with { type: "json" };
+import liveEvidence from "./fixtures/marqueeLiveAdiEvidence.json" with { type: "json" };
 import {
   selectAdiHighlights,
   buildAdiDesignHighlights,
