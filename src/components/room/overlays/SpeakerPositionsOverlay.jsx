@@ -555,34 +555,33 @@ export default function SpeakerPositionsOverlay({
 
     // Build label slots for dynamic font sizing
     const wallYpx = roomRect.y + roomRect.height;
-    const labelYpx = wallYpx + 16;
-    const distTextY = Math.min(rulerYpxBase + 12, wallYpx + 34);
 
     // Crowded rear pairs: the second speaker of a close pair moves its distance
     // figures down one annotation lane, exactly as the side-wall rulers already
     // stagger theirs. The ruler itself steps down by the same lane so the moved
     // figures never meet it, and the extra lane stays inside the drawing's own
     // bottom gutter. No measurement is dropped and no speaker is moved.
+    // Crowded rear pairs: each speaker takes its own annotation lane, carrying its
+    // own ruler, its role, its height and both distance figures as one block. Two
+    // speakers closer than the crowd gap are placed in different lanes, so a rear
+    // pair can never share a label band. No measurement is dropped and no speaker
+    // is moved.
     const BACK_CROWD_GAP_PX = 110;
-    const BACK_LANE_STEP_PX = 16;
+    const BACK_LANE_GAP_PX = 34;
 
-    const laneByIndex = [];
-    backGroup.forEach((s, idx) => {
-      if (idx === 0) {
-        laneByIndex.push(0);
-        return;
-      }
+    const laneOf = [];
+    const laneLastX = [];
+    backGroup.forEach((s) => {
       const xPx = meterToCanvasX(s.xM);
-      const prevXPx = meterToCanvasX(backGroup[idx - 1].xM);
-      laneByIndex.push(
-        Math.abs(xPx - prevXPx) < BACK_CROWD_GAP_PX
-          ? (laneByIndex[idx - 1] + 1) % 2
-          : 0
-      );
+      let lane = laneLastX.findIndex((lastX) => Math.abs(xPx - lastX) >= BACK_CROWD_GAP_PX);
+      if (lane === -1) lane = laneLastX.length;
+      laneLastX[lane] = xPx;
+      laneOf.push(lane);
     });
-    const anyStaggered = laneByIndex.some((lane) => lane > 0);
-    const rulerYpx = rulerYpxBase + (anyStaggered ? BACK_LANE_STEP_PX : 0);
-    const distTextYFor = (idx) => distTextY + (laneByIndex[idx] || 0) * BACK_LANE_STEP_PX;
+    const laneCount = Math.max(1, laneLastX.length);
+    const rulerYFor = (lane) => rulerYpxBase + lane * BACK_LANE_GAP_PX;
+    const labelYFor = (lane) => rulerYFor(lane) - 5;
+    const distTextYFor = (lane) => rulerYFor(lane) + 12;
 
     const distanceLabels = [];
     const roleLabels = [];
@@ -592,7 +591,9 @@ export default function SpeakerPositionsOverlay({
       const leftDistCm = mToCm(s.xM);
       const rightDistCm = mToCm(W - s.xM);
       const hCm = speakerHeightCm(s);
-      const laneY = distTextYFor(idx);
+      const lane = laneOf[idx] || 0;
+      const laneY = distTextYFor(lane);
+      const laneLabelY = labelYFor(lane);
 
       distanceLabels.push(
         { x: xPx - 14, y: laneY, text: `${leftDistCm}`, textAnchor: 'end' },
@@ -600,8 +601,8 @@ export default function SpeakerPositionsOverlay({
       );
       
       roleLabels.push(
-        { x: xPx, y: labelYpx, text: String(s.role || '').toUpperCase(), textAnchor: 'middle' },
-        { x: xPx + 18, y: labelYpx, text: `H${hCm}`, textAnchor: 'start' }
+        { x: xPx, y: laneLabelY, text: String(s.role || '').toUpperCase(), textAnchor: 'middle' },
+        { x: xPx + 18, y: laneLabelY, text: `H${hCm}`, textAnchor: 'start' }
       );
     });
     
@@ -611,27 +612,33 @@ export default function SpeakerPositionsOverlay({
 
     return (
       <g data-layer="speaker-positions-back" pointerEvents="none">
-        {/* Single dimension line for back wall */}
-        <line
-          x1={xLeftPx}
-          y1={rulerYpx}
-          x2={xRightPx}
-          y2={rulerYpx}
-          stroke={stroke}
-          strokeWidth={2}
-          markerStart="url(#spk-dim-arrow)"
-          markerEnd="url(#spk-dim-arrow)"
-        />
+        {/* One dimension line per annotation lane, so a crowded rear pair never
+            shares a label band. */}
+        {Array.from({ length: laneCount }, (_, lane) => (
+          <line
+            key={`back-ruler-${lane}`}
+            x1={xLeftPx}
+            y1={rulerYFor(lane)}
+            x2={xRightPx}
+            y2={rulerYFor(lane)}
+            stroke={stroke}
+            strokeWidth={2}
+            markerStart="url(#spk-dim-arrow)"
+            markerEnd="url(#spk-dim-arrow)"
+          />
+        ))}
 
         {/* Dots and labels for each speaker */}
         {backGroup.map((s, idx) => {
           const xPx = meterToCanvasX(s.xM);
           const hCm = speakerHeightCm(s);
-          const laneY = distTextYFor(idx);
+          const lane = laneOf[idx] || 0;
+          const laneY = distTextYFor(lane);
+          const laneLabelY = labelYFor(lane);
 
           return (
             <g key={`back-dim-${s.role}-${idx}`}>
-              <circle cx={xPx} cy={rulerYpx} r={5} fill={dotFill} />
+              <circle cx={xPx} cy={rulerYFor(lane)} r={5} fill={dotFill} />
 
               {/* Left distance (below the line, kept visible) */}
               <text
@@ -660,7 +667,7 @@ export default function SpeakerPositionsOverlay({
               {/* Role + H: same consistent gap as LCR/sides */}
               <text
                 x={xPx}
-                y={labelYpx}
+                y={laneLabelY}
                 textAnchor="middle"
                 fontFamily={fontFamily}
                 fontSize={roleFontSize}
@@ -672,7 +679,7 @@ export default function SpeakerPositionsOverlay({
 
               <text
                 x={xPx + 18}
-                y={labelYpx}
+                y={laneLabelY}
                 textAnchor="start"
                 fontFamily={fontFamily}
                 fontSize={fontSize}

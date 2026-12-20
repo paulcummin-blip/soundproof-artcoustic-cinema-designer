@@ -197,16 +197,47 @@ export default function P9SideSectionDrawing({ geometry, className, style }) {
                  void, its baffle at the ceiling line, drawn at the model's own
                  depth × width. */
               const recessPx = recessPxFor(row, spk);
+              const baffleY = ceilingLeft.py + CEILING_INSERT_GAP_PX;
+              /* The angle is measured from the speaker's acoustic reference point,
+                 which is not the same thing as the drawn cabinet body. Where the
+                 two differ, a short leader joins the ray's end to the cabinet's
+                 baffle and the reference point is marked, so the angle can never
+                 read as floating free of the loudspeaker. Nothing is moved and no
+                 angle is recalculated: this is a drawing connector only. */
+              const referenceGapPx = Math.abs(spk.px.py - baffleY);
               return (
-                <ReportSpeakerMarker
-                  key={`${row.rowName}-${spk.px.px.toFixed(1)}-${spk.px.py.toFixed(1)}`}
-                  speaker={ceilingSpeakerFor(row, spk)}
-                  x={spk.px.px}
-                  y={ceilingLeft.py + CEILING_INSERT_GAP_PX - recessPx / 2}
-                  scale={scale}
-                  view="side"
-                  tone={row.color}
-                />
+                <g key={`${row.rowName}-${spk.px.px.toFixed(1)}-${spk.px.py.toFixed(1)}`}>
+                  <ReportSpeakerMarker
+                    speaker={ceilingSpeakerFor(row, spk)}
+                    x={spk.px.px}
+                    y={baffleY - recessPx / 2}
+                    scale={scale}
+                    view="side"
+                    tone={row.color}
+                  />
+                  {referenceGapPx > 1.5 && (
+                    <>
+                      <line
+                        x1={spk.px.px}
+                        y1={baffleY}
+                        x2={spk.px.px}
+                        y2={spk.px.py}
+                        stroke={row.color}
+                        strokeWidth={1}
+                        strokeOpacity={0.5}
+                        strokeDasharray="2 2"
+                      />
+                      <circle
+                        cx={spk.px.px}
+                        cy={spk.px.py}
+                        r={2.2}
+                        fill="#F8F8F7"
+                        stroke={row.color}
+                        strokeWidth={1.2}
+                      />
+                    </>
+                  )}
+                </g>
               );
             })}
             <text

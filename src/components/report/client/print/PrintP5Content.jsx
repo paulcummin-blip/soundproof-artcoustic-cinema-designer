@@ -16,6 +16,7 @@ import React, { useMemo } from "react";
 import { isEligibleP5Surround } from "@/components/utils/p5SurroundGaps";
 import { resolveGradeToken } from "@/components/utils/rp22Colors";
 import { resolveRspLabelPlacement } from "../ClientSpeakerBalance";
+import ReportSpeakerMarker, { speakerMarkerHalfExtentPx } from "@/components/report/drawings/ReportSpeakerMarker";
 import { parameterResultHeading, parameterResultDescription } from "../parameterResultCopy";
 import P5SeatResultBlock from "../P5SeatResultBlock";
 
@@ -241,20 +242,31 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
           {speakersWithAzimuth.map((item, i) => {
             const sp = toPx(item.position.x, item.position.y);
             const isFrontLCR = ["FL", "FC", "FR"].includes(item.canon);
-            const isEligible = isEligibleP5Surround(item.canon);
-            const color = getRoleColor(item.canon);
-            const radius = isEligible ? 7 : 5;
+            const color = isFrontLCR ? "#3E4349" : getRoleColor(item.canon);
+            // The installed model itself, drawn through the same marker authority
+            // P2, P7 and the System Designer's plan use: its own cabinet footprint,
+            // at its published dimensions and in its saved orientation. Never a
+            // generic dot.
+            const speaker = { ...item.speaker, role: item.canon };
+            const halfExtent = speakerMarkerHalfExtentPx(speaker, SCALE, "plan");
             return (
               <g key={`spk-${i}`}>
-                <circle cx={sp.px} cy={sp.py} r={radius}
-                  fill={isFrontLCR ? "#3E4349" : color} stroke="#F8F8F7" strokeWidth={1.5} />
-                <text x={sp.px} y={sp.py - 12}
-                  fill={isFrontLCR ? "#3E4349" : color}
+                <ReportSpeakerMarker
+                  speaker={speaker}
+                  x={sp.px}
+                  y={sp.py}
+                  scale={SCALE}
+                  view="plan"
+                  tone={color}
+                />
+                {/* Role label — clear of the cabinet, whatever its size */}
+                <text x={sp.px} y={sp.py - halfExtent - 6}
+                  fill={color}
                   fontSize={11} textAnchor="middle"
                   fontFamily="Didact Gothic, Century Gothic, sans-serif" fontWeight={600}>{item.role}</text>
                 {(() => {
                   let labelX = sp.px;
-                  let labelY = sp.py + 18;
+                  let labelY = sp.py + halfExtent + 12;
                   if (isFrontLCR) { labelX = sp.px; labelY = screenLineY + 25; }
                   return (
                     <text x={labelX} y={labelY} fill="#625143"

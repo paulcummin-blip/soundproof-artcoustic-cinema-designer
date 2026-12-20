@@ -177,6 +177,10 @@ export default function ClientP7FrontWides({
       };
       const actualPx = toPx(side.pos.x, side.pos.y);
       const idealPx = toPx(idealM.x, idealM.y);
+      // Where the installed wide already sits on the ideal median position the two
+      // marks are the same point. The drawing then shows ONE mark and no second
+      // label, instead of two labels and two symbols fighting for a few pixels.
+      const coincident = Math.hypot(actualPx.px - idealPx.px, actualPx.py - idealPx.py) < 8;
       // Labels sit just inside the room, off the wall.
       const labelOffset = idealM.wall.axis === "x"
         ? { x: idealM.wall.value === 0 ? 13 : -13, y: 0 }
@@ -186,6 +190,7 @@ export default function ClientP7FrontWides({
         key: side.key,
         actualPx,
         idealPx,
+        coincident,
         idealLabelPx: { x: idealPx.px + labelOffset.x, y: idealPx.py + labelOffset.y },
         deviationLabelPx: {
           x: (actualPx.px + idealPx.px) / 2 + labelOffset.x,
@@ -201,14 +206,30 @@ export default function ClientP7FrontWides({
 
   const showIdealMedian = placementSides.length > 0;
 
-  // The deviation the drawing states is the published P7 result itself — the same
-  // figure the result card carries — never a re-measurement of the drawn arc. It
-  // is written once, on the arc of the side that sets the result; if the published
-  // authority does not say which side that is, the first drawn side carries it.
-  // Whole degrees, rounded down — the same stated figure as the result card.
-  const wholeDeviationLabel = formatP7Degrees(maxDeviation);
-  const deviationLabel = wholeDeviationLabel ? `${wholeDeviationLabel} deviation` : null;
-  const deviationSide = placementSides.find((side) => side.isWorst) || placementSides[0] || null;
+  // The published deviation is stated once, on the result card beneath the
+  // drawing. The illustration itself carries only the measured gap between the
+  // installed wide and the ideal median position, so the figure is never written
+  // twice on the same page.
+
+  // The installed centre channel — the third LCR channel. Its position and its
+  // model are the design's own, exactly as the front left and right are.
+  const canonicalLcrRole = (role) => {
+    const r = String(role || "").toUpperCase();
+    if (r === "L") return "FL";
+    if (r === "C") return "FC";
+    if (r === "R") return "FR";
+    return r;
+  };
+  const centreInstalled = (Array.isArray(placedSpeakers) ? placedSpeakers : [])
+    .map((speaker) => ({ speaker, canon: canonicalLcrRole(speaker?.role) }))
+    .find(({ speaker, canon }) => canon === "FC"
+      && speaker?.position
+      && Number.isFinite(Number(speaker.position.x))
+      && Number.isFinite(Number(speaker.position.y)));
+  const fcPx = centreInstalled
+    ? toPx(Number(centreInstalled.speaker.position.x), Number(centreInstalled.speaker.position.y))
+    : null;
+  const fcSpeaker = centreInstalled ? { ...centreInstalled.speaker, role: "FC" } : null;
 
   // The adjacent side surrounds give the median angle its far end.
   const surroundPx = [
@@ -245,15 +266,18 @@ export default function ClientP7FrontWides({
   // speakers and the surrounds. The ideal entry appears only when an ideal median
   // direction was published, so the key never explains something the drawing
   // does not show.
+  // Every key entry is the same symbol the drawing uses for that thing: an
+  // installed loudspeaker is its own cabinet footprint on the plan, the ideal
+  // median position is an outlined diamond, and the screen is the drawn line.
   const legendItems = [
     {
       id: "wides",
-      label: "Front wides actual",
-      sample: <circle cx={10} cy={10} r={5} fill={LW_RW_COLOR} />,
+      label: "Front wide (installed)",
+      sample: <rect x={4} y={7} width={12} height={6} rx={1} fill={LW_RW_COLOR} />,
     },
     ...(showIdealMedian ? [{
       id: "ideal",
-      label: "Front wide ideal",
+      label: "Ideal median position",
       sample: (
         <rect
           x={5.5}
@@ -269,14 +293,19 @@ export default function ClientP7FrontWides({
     }] : []),
     {
       id: "screen",
-      label: "Screen speakers",
-      sample: <circle cx={10} cy={10} r={5} fill={FL_FR_COLOR} />,
+      label: "Screen speaker (installed)",
+      sample: <rect x={4} y={7} width={12} height={6} rx={1} fill={FL_FR_COLOR} />,
     },
     ...(surroundPx.length ? [{
       id: "surrounds",
-      label: "Side surrounds",
-      sample: <circle cx={10} cy={10} r={5} fill={SURROUND_COLOR} />,
+      label: "Side surround (installed)",
+      sample: <rect x={4} y={7} width={12} height={6} rx={1} fill={SURROUND_COLOR} />,
     }] : []),
+    {
+      id: "screen-line",
+      label: "Screen",
+      sample: <rect x={2} y={9} width={16} height={2.5} rx={1.25} fill="#625143" />,
+    },
   ];
 
   return (
@@ -403,6 +432,16 @@ export default function ClientP7FrontWides({
             </g>
           )}
 
+          {/* FC — the installed centre channel, at its own position */}
+          {fcPx && fcSpeaker && (
+            <g>
+              <ReportSpeakerMarker speaker={fcSpeaker} x={fcPx.px} y={fcPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} mlpPos={rsp} lcrAngleInfo={lcrAngleInfo} />
+              <text x={fcPx.px} y={fcPx.py - speakerMarkerHalfExtentPx(fcSpeaker, SCALE, "plan", aimContext) - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+                FC
+              </text>
+            </g>
+          )}
+
           {/* LW / RW speakers — with actual-angle rays from RSP */}
           {rspPx && lwPx && (
             <line
@@ -446,7 +485,7 @@ export default function ClientP7FrontWides({
           {/* Deviation — a short line along the wall between where each front
               wide sits and where the ideal median position is. The side that
               sets the result carries the level colour and the published figure. */}
-          {placementSides.map((side) => (
+          {placementSides.filter((side) => !side.coincident).map((side) => (
             <line
               key={`deviation-${side.key}`}
               x1={side.actualPx.px}
@@ -460,21 +499,9 @@ export default function ClientP7FrontWides({
             />
           ))}
 
-          {/* The published deviation, stated once — the same figure as the result
-              card, so the drawing and the card can never disagree. */}
-          {deviationLabel && deviationSide && (
-            <text
-              x={deviationSide.deviationLabelPx.x}
-              y={deviationSide.deviationLabelPx.y}
-              fill={color}
-              fontSize={11}
-              fontWeight={600}
-              textAnchor="middle"
-              fontFamily={BODY_FONT}
-            >
-              {deviationLabel}
-            </text>
-          )}
+          {/* The maximum deviation is stated on the result card beneath the
+              drawing, once. The illustration shows the measured gap itself, so the
+              same figure is never duplicated inside the drawing. */}
 
           {/* Ideal median position — on the same wall, outlined so it can never
               be read as an installed speaker. */}
@@ -490,19 +517,23 @@ export default function ClientP7FrontWides({
                 strokeWidth={2}
                       transform={`rotate(45 ${side.idealPx.px} ${side.idealPx.py})`}
               />
-              <text
-                x={side.idealLabelPx.x}
-                y={side.idealLabelPx.y}
-                fill={MEDIAN_COLOR}
-                fontSize={9}
-                fontWeight={600}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontFamily={BODY_FONT}
-                letterSpacing="0.06em"
-              >
-                Ideal
-              </text>
+              {/* No second label where the installed wide already sits on the
+                  ideal position: the diamond on its own says exactly that. */}
+              {!side.coincident && (
+                <text
+                  x={side.idealLabelPx.x}
+                  y={side.idealLabelPx.y}
+                  fill={MEDIAN_COLOR}
+                  fontSize={9}
+                  fontWeight={600}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontFamily={BODY_FONT}
+                  letterSpacing="0.06em"
+                >
+                  Ideal
+                </text>
+              )}
             </g>
           ))}
 
