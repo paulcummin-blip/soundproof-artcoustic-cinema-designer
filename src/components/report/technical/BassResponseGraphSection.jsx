@@ -31,6 +31,7 @@ import P19RspGraphContent from "@/components/report/P19RspGraphContent";
 import {
   REPORT_FONT_BODY,
   reportSectionHeadingStyle,
+  reportTypeSize,
 } from "@/components/report/typography/reportTypography";
 
 const LEGEND_ROW = { display: "flex", flexWrap: "wrap", gap: "10px 22px", paddingTop: "3mm" };
@@ -52,7 +53,7 @@ function Legend({ series }) {
               strokeDasharray={entry.strokeDasharray || undefined}
             />
           </svg>
-          <span style={{ fontFamily: REPORT_FONT_BODY, fontSize: "9pt", color: "#3E4349" }}>{entry.label}</span>
+          <span style={{ fontFamily: REPORT_FONT_BODY, fontSize: reportTypeSize("caption"), color: "#3E4349" }}>{entry.label}</span>
         </div>
       ))}
     </div>
@@ -84,13 +85,13 @@ function GraphPage({ id, blockName, title, explanation, graph = null, note = nul
         data-report-section-heading="true"
         style={{ borderBottom: "1px solid #DCDBD6", paddingBottom: "3mm", marginBottom: "4mm" }}
       >
-        <div style={reportSectionHeadingStyle("15pt", { color: "#1B1A1A" })}>
+        <div style={reportSectionHeadingStyle(reportTypeSize("sectionHeading"), { color: "#1B1A1A" })}>
           {title}
         </div>
       </header>
 
       {explanation ? (
-        <p style={{ fontFamily: REPORT_FONT_BODY, fontSize: "10pt", lineHeight: 1.6, color: "#3E4349", margin: "0 0 4mm" }}>
+        <p style={{ fontFamily: REPORT_FONT_BODY, fontSize: reportTypeSize("body"), lineHeight: 1.6, color: "#3E4349", margin: "0 0 4mm" }}>
           {explanation}
         </p>
       ) : null}
@@ -110,7 +111,7 @@ function GraphPage({ id, blockName, title, explanation, graph = null, note = nul
           </div>
 
           {note && (
-            <div style={{ fontFamily: REPORT_FONT_BODY, fontSize: "9pt", color: "#625143", marginTop: "3mm", lineHeight: 1.5 }}>
+            <div style={{ fontFamily: REPORT_FONT_BODY, fontSize: reportTypeSize("caption"), color: "#625143", marginTop: "3mm", lineHeight: 1.5 }}>
               {note}
             </div>
           )}

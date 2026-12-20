@@ -102,6 +102,11 @@ export default function ClientP2SystemArchitecture({
   const SVG_H = Math.round(SVG_W * (totalL / totalW));
   const SCALE = SVG_W / totalW;
 
+  // The design's own LCR aim, from the one authority the System Designer's plan
+  // and the CAD export read. Flat aim is 0°, so a flat front stage draws square
+  // to the screen; an angled stage draws at its real saved angles.
+  const lcrAngleInfo = buildLcrAngleInfo({ placedSpeakers, mlp: rsp, lcrAimMode });
+
   const toPx = (x, y) => ({
     px: (x + PADDING_M) * SCALE,
     py: (y + PADDING_M) * SCALE,
@@ -307,12 +312,17 @@ export default function ClientP2SystemArchitecture({
                   </>
                 ) : (
                   <>
-                    {/* The installed cabinet's own footprint and orientation. */}
+                    {/* The installed cabinet's own footprint and orientation, from
+                        the design's own aim authorities: the LCR angle for the front
+                        stage, and the wall-relative role default for wides and
+                        surrounds, so no side or rear cabinet is drawn facing forward. */}
                     <ReportSpeakerMarker
                       speaker={spk.speaker}
                       x={sp.px}
                       y={sp.py}
                       scale={SCALE}
+                      mlpPos={rsp}
+                      lcrAngleInfo={lcrAngleInfo}
                     />
                     <text
                       x={sp.px}
@@ -364,10 +374,15 @@ export default function ClientP2SystemArchitecture({
               the rendered icon offset shifts so the outer edge touches the wall. */}
           {(Array.isArray(subwoofers) ? subwoofers : []).map((sub, i) => {
             const sp = toPx(sub.x, sub.y);
-            // The installed subwoofer's own footprint, at its published dimensions.
-            const subDims = speakerCabinetDimsM({ model: sub.model });
-            const SUB_W = Math.max(10, subDims.widthM * SCALE);
-            const SUB_H = Math.max(8, subDims.depthM * SCALE);
+            // The installed subwoofer's own footprint, at its published dimensions,
+            // turned by the rotation saved with the design. A cabinet saved at ±90°
+            // presents its depth across and its width into the room, exactly as the
+            // System Designer's plan draws it.
+            const subDims = speakerCabinetDimsM(sub);
+            const subRot = Number(sub.rotationDeg) || 0;
+            const quarterTurn = Math.abs(Math.round(subRot / 90)) % 2 === 1;
+            const SUB_W = Math.max(10, (quarterTurn ? subDims.depthM : subDims.widthM) * SCALE);
+            const SUB_H = Math.max(8, (quarterTurn ? subDims.widthM : subDims.depthM) * SCALE);
             const WALL_THRESH_M = 0.5;
             const sx = Number(sub.x);
             const sy = Number(sub.y);

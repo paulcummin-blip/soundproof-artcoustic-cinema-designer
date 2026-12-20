@@ -27,6 +27,7 @@ import { buildRp22Performance } from '@/components/report/projectReport/systemRp
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 import { normalizeLevelForDisplay } from '@/components/utils/rp22LevelDisplay';
 import { formatReportAngleRange } from '@/components/report/reportNumberPresentation';
@@ -118,7 +119,8 @@ export default function ProjectReportSystemOverview({
   // value, level or score is touched.
   const geometryHeading = {
     fontFamily: FONT_HEADING,
-    fontSize: print ? 7 : 9,
+    // REPORT-07: a printed column heading takes the approved table-heading role.
+    fontSize: print ? reportTypeSize('tableHeading') : 9,
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
     color: '#625143',
@@ -162,7 +164,7 @@ export default function ProjectReportSystemOverview({
 
       {summaryLine && (
         <div style={{
-          fontSize: print ? 9 : 12,
+          fontSize: print ? reportTypeSize('body') : 12,
           color: '#3E4349',
           marginBottom: print ? '5mm' : 16,
         }}>
@@ -180,7 +182,7 @@ export default function ProjectReportSystemOverview({
         <div style={{ marginTop: print ? '6mm' : 22 }}>
           {viewingNarrative && (
             <div style={{
-              fontSize: print ? 9 : 12,
+              fontSize: print ? reportTypeSize('body') : 12,
               lineHeight: 1.5,
               color: '#3E4349',
               marginBottom: print ? '4mm' : 12,
@@ -190,7 +192,7 @@ export default function ProjectReportSystemOverview({
           )}
           <div style={{
             fontFamily: FONT_HEADING,
-            fontSize: print ? 7.5 : 10,
+            fontSize: print ? reportTypeSize('caption') : 10,
             letterSpacing: '0.08em',
             textTransform: 'uppercase',
             color: '#625143',

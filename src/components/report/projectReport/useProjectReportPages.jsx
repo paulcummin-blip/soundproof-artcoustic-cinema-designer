@@ -277,6 +277,7 @@ export function useProjectReportPages({
             screenWidthM={screenWidthM}
             placedSpeakers={placedSpeakers}
             subwooferInstances={subwooferInstances}
+            lcrAimMode={appState?.lcrAimMode}
           />
         ),
         printData: {

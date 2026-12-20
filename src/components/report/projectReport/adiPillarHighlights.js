@@ -98,24 +98,47 @@ function seatRowsFor(summary, id) {
     if (!byRow.has(label)) byRow.set(label, []);
     byRow.get(label).push(seat);
   }
-  return [...byRow.entries()].map(([label, seats]) => {
-    // Sort worst-first so the limiting seat reads first within its row.
-    const sorted = [...seats].sort((a, b) => levelRank(a.level) - levelRank(b.level));
-    return {
-      label,
-      seats: sorted.map((seat) => ({
-        seatId: seat.seatId,
-        isPrimary: seat.isPrimary === true,
-        level: levelLabel(seat.level),
-        value: seat.valueFormatted || null,
-      })),
-      // The row's own floor: the weakest seat in it.
-      floor: sorted.reduce(
-        (weakest, seat) => (levelRank(seat.level) < levelRank(weakest) ? seat.level : weakest),
-        sorted[0].level,
-      ),
-    };
-  });
+  // Seats read in the publication's own PHYSICAL order — left to right across the
+  // row, exactly as the client would sit in them. A seat's result never moves it:
+  // the limiting result is stated separately (the row's floor and the parameter's
+  // own level), so a row can never be re-ordered by performance.
+  const physicalColumn = (seat) => {
+    const column = Number(seat?.column);
+    if (Number.isFinite(column)) return column;
+    const fromId = String(seat?.seatId ?? '').match(/-c(\d+)/i);
+    return fromId ? Number(fromId[1]) : Number.POSITIVE_INFINITY;
+  };
+
+  return [...byRow.entries()]
+    .sort(([a], [b]) => {
+      const rowA = Number(String(a).replace(/\D/g, ''));
+      const rowB = Number(String(b).replace(/\D/g, ''));
+      return (Number.isFinite(rowA) ? rowA : 0) - (Number.isFinite(rowB) ? rowB : 0);
+    })
+    .map(([label, seats]) => {
+      const ordered = seats
+        .map((seat, index) => ({ seat, index }))
+        .sort((a, b) => {
+          const byColumn = physicalColumn(a.seat) - physicalColumn(b.seat);
+          // Ties keep the publication's own order — never a performance order.
+          return byColumn !== 0 && Number.isFinite(byColumn) ? byColumn : a.index - b.index;
+        })
+        .map((entry) => entry.seat);
+      return {
+        label,
+        seats: ordered.map((seat) => ({
+          seatId: seat.seatId,
+          isPrimary: seat.isPrimary === true,
+          level: levelLabel(seat.level),
+          value: seat.valueFormatted || null,
+        })),
+        // The row's own floor: the weakest seat in it, stated as its own result.
+        floor: ordered.reduce(
+          (weakest, seat) => (levelRank(seat.level) < levelRank(weakest) ? seat.level : weakest),
+          ordered[0].level,
+        ),
+      };
+    });
 }
 
 /** A room or RSP result, stated only when its own row is authoritative. */

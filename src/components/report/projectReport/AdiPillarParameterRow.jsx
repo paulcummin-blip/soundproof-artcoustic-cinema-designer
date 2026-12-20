@@ -21,6 +21,7 @@ import RP22GradingPill from '@/components/ui/RP22GradingPill';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const INK = '#213428';
@@ -41,8 +42,11 @@ export default function AdiPillarParameterRow({ parameter, print = false }) {
   if (!parameter) return null;
 
   const scope = parameter.scope;
-  const titleFont = print ? 9.5 : 12.5;
-  const labelFont = print ? 7.5 : 9.5;
+  // REPORT-07: printed sizes come from the approved report type hierarchy by
+  // ROLE — a parameter title and its row labels print at the same physical size
+  // as every other parameter title and caption in the report.
+  const titleFont = print ? reportTypeSize('parameterTitle') : 12.5;
+  const labelFont = print ? reportTypeSize('caption') : 9.5;
   const rowGap = print ? '1.2mm' : 5;
 
   return (

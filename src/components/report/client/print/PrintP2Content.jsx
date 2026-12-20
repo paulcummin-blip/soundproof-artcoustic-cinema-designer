@@ -22,6 +22,7 @@ export default function PrintP2Content({
   screenWidthM,
   placedSpeakers,
   subwooferInstances,
+  lcrAimMode,
 }) {
   if (!p2Data) return null;
 
@@ -41,6 +42,7 @@ export default function PrintP2Content({
           screenWidthM={screenWidthM}
           placedSpeakers={placedSpeakers}
           subwooferInstances={subwooferInstances}
+          lcrAimMode={lcrAimMode}
           print
           printPart="drawing"
         />
@@ -55,6 +57,7 @@ export default function PrintP2Content({
           screenWidthM={screenWidthM}
           placedSpeakers={placedSpeakers}
           subwooferInstances={subwooferInstances}
+          lcrAimMode={lcrAimMode}
           print
           printPart="support"
         />

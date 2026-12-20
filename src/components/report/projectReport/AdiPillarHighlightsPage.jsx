@@ -26,6 +26,7 @@ import { ADI_PILLARS } from './adiPillarHighlights';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const INK = '#213428';
@@ -107,8 +108,11 @@ export default function AdiPillarHighlightsPage({ highlights = null, print = fal
 }
 
 function PillarSection({ pillar, print = false }) {
-  const titleFont = print ? 12 : 16;
-  const commentaryFont = print ? 9 : 12;
+  // REPORT-07: the printed page takes every size from the approved report type
+  // hierarchy by ROLE, so a pillar heading prints at the same physical size as
+  // every other section heading in the report, and its commentary is body copy.
+  const titleFont = print ? reportTypeSize('sectionHeading') : 16;
+  const commentaryFont = print ? reportTypeSize('body') : 12;
 
   return (
     <div style={{
