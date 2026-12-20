@@ -26,8 +26,8 @@ const numberIn = (source, pattern, label) => {
   return Number(match[1]);
 };
 
-// §1, §2, §3, §4, §5, §6, §7 and §8 must all remain recorded.
-test('the permanent requirements register exists with all eight sections', () => {
+// §1 to §9 must all remain recorded.
+test('the permanent requirements register exists with all nine sections', () => {
   assert.equal(existsSync(join(root, REGISTER)), true);
   const doc = read(REGISTER);
   for (const heading of [
@@ -39,6 +39,7 @@ test('the permanent requirements register exists with all eight sections', () =>
     '## 6. Document integrity and verification',
     '## 7. Regression and change control',
     '## 8. Single source of drawing and engineering truth',
+    '## 9. Issued-document rendering path verification',
   ]) {
     assert.ok(doc.includes(heading), `${heading} is missing from the register`);
   }
@@ -49,7 +50,7 @@ test('the permanent requirements register exists with all eight sections', () =>
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  assert.equal(sections.length, 8);
+  assert.equal(sections.length, 9);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),
@@ -144,5 +145,32 @@ test('the report logo is never distorted', () => {
     /logoHeightPx|logoHeightMm/.test(header),
     false,
     'an independent logo height was introduced, which allows distortion',
+  );
+});
+
+// §9. A presentation correction reaches the issued document only when the
+// PRINT renderer consumes the same artwork authority as the screen renderer.
+// PrintP5Content draws its own page; PrintP7Content delegates to the client P7
+// component. Both paths must reach the model artwork authority, otherwise a
+// screen-only correction leaves the exported page on a generic marker.
+test('the print renderers consume the model artwork authority', () => {
+  for (const path of [
+    'src/components/report/client/print/PrintP5Content.jsx',
+    'src/components/report/client/ClientP7FrontWides.jsx',
+  ]) {
+    const source = read(path);
+    assert.ok(
+      source.includes('ReportSpeakerMarker'),
+      `${path} does not draw loudspeakers through the model artwork authority`,
+    );
+  }
+
+  // A print renderer never draws its own loudspeaker dot in place of the
+  // installed cabinet.
+  const p5 = read('src/components/report/client/print/PrintP5Content.jsx');
+  assert.equal(
+    /speakerDot|drawSpeakerCircle/.test(p5),
+    false,
+    'the P5 print page draws a generic loudspeaker marker again',
   );
 });

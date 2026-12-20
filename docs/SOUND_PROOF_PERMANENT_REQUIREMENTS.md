@@ -375,6 +375,47 @@ speculative refactoring (§7).
 
 ---
 
+## 9. Issued-document rendering path verification
+
+A presentation correction is made against the renderer that produces the issued
+document, never against the surface where the defect was noticed.
+
+- Before changing code, identify the actual issued-document rendering path for
+  the affected page: the component tree the exported PDF is built from, and
+  whether that page has its own print renderer separate from its screen
+  renderer.
+- Never assume that correcting a screen component, a preview component or a
+  shared drawing marker corrects the exported document.
+- Where separate screen and print renderers exist, both consume the same
+  authoritative geometry, artwork, engineering and presentation rules (§8). A
+  correction that lands in only one of them is incomplete, however correct it
+  looks on screen.
+- A shared authority is a fix only when every renderer that draws the page
+  actually consumes it. Verify the consumption, not the existence, of the
+  authority.
+- A page assembled from a captured image of a live application surface is
+  covered by the same rule: the geometry and annotation authorities that draw
+  that surface are the rendering path for that page.
+- Source changes, successful compilation and isolated component tests are
+  implementation evidence only. They are never acceptance evidence.
+- Acceptance requires verification of the actual exported document, and the
+  verified output must be confirmed to come from the intended source revision
+  (§6).
+- Where a defect recurs, state why the previous correction did not reach the
+  issued document before correcting it again (§7).
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Screen and print parity | `src/components/report/client/print/` (the print renderers) and the client components they delegate to |
+| Model artwork in the printed pages | `src/components/report/client/print/PrintP5Content.jsx`, `src/components/report/client/ClientP7FrontWides.jsx` — both draw through `src/components/report/drawings/ReportSpeakerMarker.jsx` |
+| Plan-page annotation path | `src/components/room/overlays/SpeakerPositionsOverlay.jsx` |
+| Issuance and revision identity | `src/components/library/issuedDocument/`, `src/components/report/reportSnapshotAuthority.js` (§6) |
+| Regression protection | `test/permanent-requirements-guard.test.mjs` |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.
