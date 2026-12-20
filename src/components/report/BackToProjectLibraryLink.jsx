@@ -31,7 +31,7 @@ const LINK_STYLE = {
   alignItems: 'center',
   gap: 8,
   padding: '10px 20px',
-  fontFamily: "'Futura PT Light', 'Century Gothic', sans-serif",
+  fontFamily: "'Didact Gothic', 'Century Gothic', sans-serif",
   fontSize: 13,
   backgroundColor: '#213428',
   border: '1px solid #213428',

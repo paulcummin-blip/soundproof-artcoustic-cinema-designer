@@ -60,7 +60,7 @@ export default function ParameterCard({ parameter, roomResult, seatResults = [],
                         <>
                             <CardTitle 
                                 className="text-sm font-semibold text-[#1B1A1A] leading-snug"
-                                style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+                                style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
                             >
                                 P{parameter.id} — Background noise floor<br />
                                 with all AV equipment and mechanical systems<br />
@@ -75,7 +75,7 @@ export default function ParameterCard({ parameter, roomResult, seatResults = [],
                         <>
                             <CardTitle 
                                 className="text-sm font-semibold text-[#1B1A1A]"
-                                style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+                                style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
                             >
                                 P{parameter.id} — {parameter.name}
                             </CardTitle>

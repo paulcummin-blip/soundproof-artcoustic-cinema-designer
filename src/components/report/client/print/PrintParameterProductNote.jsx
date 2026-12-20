@@ -41,30 +41,35 @@ export const PARAMETERS_BY_PAGE_TYPE = Object.freeze({
   'p19-rsp': [19],
   'per-seat-performance': [20],
   'timbre-consistency': [17],
-  'best-listening-area': [4],
+  'best-listening-area': [4, 6, 10],
   'p5': [5],
   'p9': [9],
   'p2-system-architecture': [2],
 });
 
 export default function PrintParameterProductNote({ pageType, productsSelected, engineeringSummary }) {
-  const narrative = React.useMemo(() => {
+  const narratives = React.useMemo(() => {
     const paramIds = PARAMETERS_BY_PAGE_TYPE[String(pageType || '')];
-    if (!paramIds || !productsSelected || !engineeringSummary) return null;
+    if (!paramIds || !productsSelected || !engineeringSummary) return [];
     const facts = buildProductFacts(productsSelected);
-    for (const paramId of paramIds) {
-      const built = buildParameterProductNarrative({
+    return paramIds
+      .map((paramId) => buildParameterProductNarrative({
         paramId,
         facts,
         systemSummary: productsSelected,
         engineeringSummary,
-      });
-      if (built && (built.productsLine || built.compact)) return built;
-    }
-    return null;
+      }))
+      .filter((built) => built && (built.productsLine || built.compact));
   }, [pageType, productsSelected, engineeringSummary]);
 
-  if (!narrative) return null;
+  if (!narratives.length) return null;
+
+  // A page may document more than one parameter: the Best Listening Area page
+  // states P4, P6 and P10 together. Their products are stated once, then each
+  // parameter's own reasoning follows, so the page reads as a single note
+  // rather than three stacked blocks.
+  const productsLine = [...new Set(narratives.map((n) => n.productsLine).filter(Boolean))].join(' · ');
+  const reasoning = narratives.map((n) => n.compact).filter(Boolean).join(' ');
 
   return (
     <div
@@ -91,7 +96,7 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
       >
         Specified loudspeakers
       </div>
-      {narrative.productsLine && (
+      {productsLine && (
         <div
           style={{
             fontSize: '9.5pt',
@@ -101,10 +106,10 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
             lineHeight: 1.35,
           }}
         >
-          {narrative.productsLine}
+          {productsLine}
         </div>
       )}
-      {narrative.compact && (
+      {reasoning && (
         <div
           style={{
             fontSize: '8.5pt',
@@ -114,7 +119,7 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
             marginTop: '1mm',
           }}
         >
-          {narrative.compact}
+          {reasoning}
         </div>
       )}
     </div>

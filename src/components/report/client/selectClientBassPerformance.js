@@ -15,6 +15,38 @@ function finite(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+/**
+ * A performance level in the canonical "L2" form. Saved evidence states a
+ * level as "L2", "2" or "Level 2"; all three are the same level, and the pages
+ * label it from here so an authoritative result is never shown as a blank.
+ */
+function normaliseLevel(level) {
+  if (level == null) return null;
+  const match = String(level).trim().match(/(?:level\s*)?L?([1-4])/i);
+  return match ? `L${match[1]}` : level;
+}
+
+/**
+ * A frequency in Hz. A saved publication may state the extension numerically
+ * (`value`, `rawValue`, `designHz`) or only as published text ("26 Hz"), so the
+ * stated form is read too. Without this the P18 result box renders empty even
+ * though the publication states a frequency.
+ */
+function hzValue(...candidates) {
+  for (const candidate of candidates) {
+    const number = finite(candidate);
+    if (number != null && number > 0) return number;
+  }
+  for (const candidate of candidates) {
+    const match = String(candidate ?? "").match(/(\d+(?:\.\d+)?)\s*hz/i);
+    if (match) {
+      const number = Number(match[1]);
+      if (Number.isFinite(number) && number > 0) return number;
+    }
+  }
+  return null;
+}
+
 export function selectClientBassPerformance(engineeringSummary, seatingPositions) {
   if (!engineeringSummary) return null;
 
@@ -27,9 +59,9 @@ export function selectClientBassPerformance(engineeringSummary, seatingPositions
 
   const p14 = p14Result ? {
     achievedCapabilityDb: finite(p14Result.achievedCapabilityDb),
-    achievedLevel: p14Result.level ?? null,
-    rawAchievedLevel: p14Result.level ?? null,
-    selectedLevel: p14Result.selectedLevel ?? p14Result.level ?? null,
+    achievedLevel: normaliseLevel(p14Result.level ?? null),
+    rawAchievedLevel: normaliseLevel(p14Result.level ?? null),
+    selectedLevel: normaliseLevel(p14Result.selectedLevel ?? p14Result.level ?? null),
     requestedTargetDb: finite(p14Result.requestedTargetDb ?? p14Result.value),
     headroomOrShortfallDb: finite(p14Result.headroomOrShortfallDb),
     pass: p14Result.pass ?? null,
@@ -39,12 +71,18 @@ export function selectClientBassPerformance(engineeringSummary, seatingPositions
   } : null;
 
   const p18 = p18Result ? {
-    achievedLevel: p18Result.level ?? null,
-    // The published extension is the result's own value. The stated design
-    // frequency is read only when a saved publication carries no numeric
-    // value at all, so the P18 result box can never render empty while the
-    // publication still states a frequency.
-    achievedHz: finite(p18Result.value ?? p18Result.rawValue ?? p18Result.designHz),
+    achievedLevel: normaliseLevel(p18Result.level ?? null),
+    // The published extension is the result's own value. A saved publication
+    // may state it numerically or only as published text ("26 Hz"), so the
+    // stated form is read too, and the P18 result box can never render empty
+    // while the publication still states a frequency.
+    achievedHz: hzValue(
+      p18Result.value,
+      p18Result.rawValue,
+      p18Result.designHz,
+      p18Result.valueText,
+      p18Result.formatted,
+    ),
     designHz: finite(p18Result.designHz),
     targetBasis: p18Result.targetBasis || null,
     targetBasisLabel: p18Result.targetBasisLabel || (p18Result.targetBasis === "recommended" ? "Recommended" : "Minimum"),

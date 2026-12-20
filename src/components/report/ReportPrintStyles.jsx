@@ -715,7 +715,7 @@ export default function ReportPrintStyles() {
               }
 
               .rp22-report .standard-drawing-page__title {
-                font-family: 'Century Gothic', 'Futura PT Light', sans-serif !important;
+                font-family: var(--report-font-heading), 'Century Gothic', sans-serif !important;
                 font-size: 16pt !important;
                 font-weight: 700 !important;
                 line-height: 1.05 !important;
@@ -839,7 +839,7 @@ export default function ReportPrintStyles() {
               }
 
               .rp22-report .tech-param-report-title {
-                font-family: 'Century Gothic', 'Futura PT Light', sans-serif !important;
+                font-family: var(--report-font-heading), 'Century Gothic', sans-serif !important;
                 font-size: 14pt !important;
                 font-weight: 400 !important;
                 color: #213428 !important;

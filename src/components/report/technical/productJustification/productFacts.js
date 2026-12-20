@@ -68,11 +68,20 @@ const parseSubwoofers = (list) => {
   (Array.isArray(list) ? list : []).forEach((value) => {
     const text = String(value ?? '').trim();
     if (!text) return;
-    const sideMatch = text.match(/\s*\((front|rear)\)\s*$/i);
-    const side = sideMatch ? sideMatch[1].toLowerCase() : null;
-    const body = sideMatch ? text.slice(0, sideMatch.index) : text;
-    const models = body.split(/,\s*/).map(parseProductEntry).filter(Boolean);
-    if (models.length) groups.push({ side, models });
+    // One schedule entry may state both sides:
+    // "SUB4-12 × 2 (front), SUB4-12 × 2 (rear)". Each stated side is its own
+    // group, so the quantity is read as four cabinets, not one product whose
+    // name carries the side in brackets.
+    const sided = [...text.matchAll(/([^,]+?)\s*\((front|rear)\)/gi)];
+    if (sided.length) {
+      sided.forEach((match) => {
+        const model = parseProductEntry(match[1]);
+        if (model) groups.push({ side: match[2].toLowerCase(), models: [model] });
+      });
+      return;
+    }
+    const models = text.split(/,\s*/).map(parseProductEntry).filter(Boolean);
+    if (models.length) groups.push({ side: null, models });
   });
   const merged = new Map();
   groups.forEach((group) => group.models.forEach((model) => {
@@ -95,6 +104,31 @@ const abfuserQuantity = (list) => {
 };
 
 /**
+ * The report's product schedule names its layers `subwoofers` and
+ * `acoustic_treatment` (PRODUCTS_SELECTED_ROWS), while the justification
+ * authority speaks of `subs` and `acousticTreatment`. Both names are read here,
+ * in one place, so a schedule key can never silently yield no products: a
+ * missing layer would otherwise state nothing at all on a bass page.
+ */
+const LAYER_KEYS = Object.freeze({
+  lcr: ['lcr'],
+  surrounds: ['surrounds'],
+  overheads: ['overheads'],
+  subs: ['subwoofers', 'subs'],
+  acousticTreatment: ['acoustic_treatment', 'acousticTreatment'],
+});
+
+/** The schedule entries stated for one layer, under any of its names. */
+function layerValues(systemSummary, layer) {
+  const keys = LAYER_KEYS[layer] || [layer];
+  for (const key of keys) {
+    const value = systemSummary?.[key];
+    if (Array.isArray(value) && value.length) return value;
+  }
+  return [];
+}
+
+/**
  * The structured product facts of one version.
  *
  * @param {{ lcr?: string[], surrounds?: string[], overheads?: string[], subs?: string[], acousticTreatment?: string[] }} systemSummary
@@ -102,11 +136,11 @@ const abfuserQuantity = (list) => {
  */
 export function buildProductFacts(systemSummary) {
   return {
-    lcr: parseLayer(systemSummary?.lcr),
-    surrounds: parseLayer(systemSummary?.surrounds),
-    overheads: parseLayer(systemSummary?.overheads),
-    subs: parseSubwoofers(systemSummary?.subs),
-    treatmentQty: abfuserQuantity(systemSummary?.acousticTreatment),
+    lcr: parseLayer(layerValues(systemSummary, 'lcr')),
+    surrounds: parseLayer(layerValues(systemSummary, 'surrounds')),
+    overheads: parseLayer(layerValues(systemSummary, 'overheads')),
+    subs: parseSubwoofers(layerValues(systemSummary, 'subs')),
+    treatmentQty: abfuserQuantity(layerValues(systemSummary, 'acousticTreatment')),
   };
 }
 
@@ -118,7 +152,7 @@ export const artcousticLabel = (text) => String(text ?? '')
 /** The printed product line for a set of schedule layers, each product named in full. */
 export function productsLineFor(systemSummary, layers) {
   return layers
-    .flatMap((layer) => (Array.isArray(systemSummary?.[layer]) ? systemSummary[layer] : []))
+    .flatMap((layer) => layerValues(systemSummary, layer))
     .map((entry) => String(entry ?? '').trim())
     .filter((entry) => entry && entry !== 'None specified')
     .map(artcousticLabel)

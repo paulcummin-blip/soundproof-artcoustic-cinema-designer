@@ -21,6 +21,7 @@
 import React, { useMemo } from "react";
 import { resolveGradeToken } from "@/components/utils/rp22Colors";
 import { resolveRspLabelPlacement } from "./ClientSpeakerBalance";
+import ReportSpeakerMarker from "@/components/report/drawings/ReportSpeakerMarker";
 
 // ── Level → canonical grade colour (derived from RP22_GRADE_TOKENS) ──
 function levelColor(lvl) {
@@ -117,7 +118,14 @@ export default function ClientSplCapabilityPlan({
           ? isScreen
           : LISTENER_LAYER_NON_SCREEN_ROLES.has(canon);
         if (!show) return null;
-        return { role: canon, x: Number(s.position.x), y: Number(s.position.y) };
+        return {
+          role: canon,
+          x: Number(s.position.x),
+          y: Number(s.position.y),
+          // The installed speaker itself, so the drawing uses its real model
+          // dimensions and saved orientation rather than a generic symbol.
+          speaker: { ...s, role: canon },
+        };
       })
       .filter(Boolean);
   }, [placedSpeakers, mode]);
@@ -214,17 +222,10 @@ export default function ClientSplCapabilityPlan({
         const speakerColor = ROLE_COLORS[spk.role] || "#625143";
         return (
           <g key={`spk-${i}`}>
-            <circle
-              cx={sp.px}
-              cy={sp.py}
-              r={6}
-              fill={speakerColor}
-              stroke="#F8F8F7"
-              strokeWidth={1.5}
-            />
+            <ReportSpeakerMarker speaker={spk.speaker} x={sp.px} y={sp.py} scale={SCALE} />
             <text
               x={sp.px}
-              y={sp.py - 12}
+              y={sp.py - 16}
               fill={speakerColor}
               fontSize={11}
               textAnchor="middle"

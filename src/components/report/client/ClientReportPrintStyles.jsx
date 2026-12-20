@@ -723,7 +723,7 @@ export default function ClientReportPrintStyles() {
         h1,
         h2,
         h3 {
-          font-family: "Futura PT Light", "Century Gothic", sans-serif !important;
+          font-family: var(--report-font-heading), "Century Gothic", sans-serif !important;
         }
 
         /* Ensure backgrounds and colours print exactly */
