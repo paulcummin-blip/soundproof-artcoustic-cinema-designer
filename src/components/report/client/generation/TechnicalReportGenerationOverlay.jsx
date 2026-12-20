@@ -26,7 +26,7 @@ import {
   STEP_STATE,
   formatElapsed,
 } from './technicalReportGeneration';
-import { REPORT_PRINT_HEADER, REPORT_STRAPLINE } from '@/components/report/reportPrintHeader';
+import SoundProofBrandLockup from '@/components/branding/SoundProofBrandLockup';
 
 const GREEN = '#213428';
 const CHARCOAL = '#1B1A1A';
@@ -176,17 +176,10 @@ export default function TechnicalReportGenerationOverlay({
               directly beneath it: the same lockup the main menu and the report
               covers carry. It is shown in every state of this screen — preparing,
               complete and failed — so the screen never changes identity. */}
-          <img
-            src={REPORT_PRINT_HEADER.logoUrl}
-            alt="Sound Proof"
-            style={{ display: 'block', width: 220, maxWidth: '70%', height: 'auto', margin: '0 auto' }}
+          <SoundProofBrandLockup
+            titleStyle={{ marginTop: 12, fontSize: 13, fontStyle: 'italic', color: TAUPE, letterSpacing: '0.02em', textAlign: 'center' }}
+            subStyle={{ marginTop: 4, fontSize: 10, color: MUTED, letterSpacing: '0.06em', textTransform: 'uppercase', textAlign: 'center' }}
           />
-          <div style={{ marginTop: 12, fontSize: 13, fontStyle: 'italic', color: TAUPE, letterSpacing: '0.02em', textAlign: 'center' }}>
-            {REPORT_STRAPLINE.title}
-          </div>
-          <div style={{ marginTop: 4, fontSize: 10, color: MUTED, letterSpacing: '0.06em', textTransform: 'uppercase', textAlign: 'center' }}>
-            {REPORT_STRAPLINE.sub}
-          </div>
           <div style={{ width: 44, height: 1, background: PENDING, margin: '32px auto' }} />
 
           <div role="status" aria-live="polite">
