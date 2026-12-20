@@ -41,6 +41,7 @@ import {
   resolveCaptureScale,
 } from './compositionPageRaster';
 import { collectPageRasters } from './libraryCaptureResilience';
+import { captureScaleForPage } from './reportCaptureResolution';
 import { renderTextPagesToPdf } from './compositionTextPdf';
 import { PDF_RENDERING, assertPdfArtifact } from './pdfArtifactAuthority';
 import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
@@ -616,9 +617,14 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         }
       }
     }
+    // REPORT-06.2: the three detailed drawing sheets (front, left and right
+    // elevations) are captured at a higher scale, because they are the only
+    // sheets carrying fine technical line work at true installed dimensions.
+    // Every other sheet keeps the report's base scale. The higher scale still
+    // passes through the pixel budget below.
     const scaleOf = (element) => resolveCaptureScale({
       ...pagePixelSize(element),
-      preferredScale: RENDER_SCALE,
+      preferredScale: captureScaleForPage(element, RENDER_SCALE),
     });
     if (bodyClass === 'client-report-printing' && pages.length >= 3 && typeof Worker !== 'undefined') {
       assembly = startReportAssembly(paper, signal);

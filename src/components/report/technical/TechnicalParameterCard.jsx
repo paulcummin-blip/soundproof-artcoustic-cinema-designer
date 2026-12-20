@@ -140,8 +140,12 @@ export default function TechnicalParameterCard({
         pad: "2mm 3.5mm", gap: "0.8mm", brk: true,
         mt1: "0.3mm", mt2: "0.5mm", ptTop: "0.8mm", ptTop2: "0.4mm",
         resultPad: "1mm 2.5mm", metaGap: "0.8mm 2.5mm",
-        fsLabel: "6.5pt", fsCategory: "6pt", fsTitle: "10.5pt",
-        fsValue: "14pt", fsBody: "7.2pt", fsThreshold: "6.8pt",
+        // REPORT-06.2: the printed card's secondary and body sizes are set to the
+        // report's readable hierarchy — a card's product justification is body
+        // copy, not a footnote. The page budget (parameterPageBudget) states the
+        // same measures, so a page still holds what it is given.
+        fsLabel: "7pt", fsCategory: "7pt", fsTitle: "10.5pt",
+        fsValue: "14pt", fsBody: "8pt", fsThreshold: "7.2pt",
       };
 
   return (

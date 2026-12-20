@@ -85,7 +85,7 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
     >
       <div
         style={{
-          fontSize: '6.8pt',
+          fontSize: '7.5pt',
           fontWeight: 600,
           letterSpacing: '0.08em',
           textTransform: 'uppercase',
@@ -112,10 +112,10 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
       {reasoning && (
         <div
           style={{
-            fontSize: '8.5pt',
+            fontSize: '9pt',
             color: '#3E4349',
             fontFamily: BODY_FONT,
-            lineHeight: 1.45,
+            lineHeight: 1.5,
             marginTop: '1mm',
           }}
         >

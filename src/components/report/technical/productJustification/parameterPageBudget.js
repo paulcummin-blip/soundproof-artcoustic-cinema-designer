@@ -42,13 +42,14 @@ const CARD_META_MM = 3.3;
 const CARD_THRESHOLD_MM = 5;
 const CARD_ASDR_FOOTER_MM = 4.5;
 const INNER_GAP_MM = 0.8;
-const BODY_LINE_MM = 3.5;
+// REPORT-06.2: stated for the card's 8 pt body at 1.35 leading (10.8 pt ≈ 3.8 mm).
+const BODY_LINE_MM = 3.8;
 const SEAT_ROW_MM = 10.5;
 const ASSUMPTION_CONTROL_MM = 7;
 const P8_NOTE_MM = 3.5;
 
-/** Conservative characters per printed line at 7.2 pt inside a card. */
-export const CHARS_PER_LINE = 120;
+/** Conservative characters per printed line at 8 pt inside a card. */
+export const CHARS_PER_LINE = 108;
 
 const lines = (text, perLine = CHARS_PER_LINE) => (text ? Math.max(1, Math.ceil(String(text).length / perLine)) : 0);
 
