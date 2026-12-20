@@ -2,35 +2,55 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { REPORT_PRINT_HEADER, REPORT_STRAPLINE } from '@/components/report/reportPrintHeader';
 
 /**
- * The Sound Proof brand lockup — the official logo with its two positioning
- * lines centred directly beneath it.
+ * The single authoritative Sound Proof brand lockup — the official logo with its
+ * two positioning lines centred directly beneath it.
  *
  * The logo's width is set to the rendered width of the
- * "Professional Home Cinema Engineering" line, so the logo and that line share
+ * "PROFESSIONAL HOME CINEMA ENGINEERING" line, so the logo and that line share
  * exactly the same left and right edges. Only the width is set, so the logo
- * keeps its original aspect ratio: no stretching, cropping or distortion.
+ * keeps its original aspect ratio: no stretching, cropping or distortion. The
+ * second line is centred beneath it.
  *
- * When the available space is narrower than that line, the whole arrangement
- * (logo and both lines) scales down together, so it never wraps or clips on a
- * small screen.
- *
- * The typography, tracking and colours of both lines are supplied by the
- * caller, so every surface keeps exactly the styling it already had.
+ * Every typographic value — face, size, weight, case, tracking, colour and the
+ * vertical gaps — is defined here and nowhere else. Callers cannot pass their
+ * own styling, so the main menu, the report generation, completion and failure
+ * screens and every other surface state one identical brand block. When the
+ * available space is narrower than that line, the whole arrangement scales down
+ * together, so it never wraps or clips and its proportions never change.
  */
-export default function SoundProofBrandLockup({
-  titleStyle,
-  subStyle,
-  logoStyle,
-  style,
-  className = '',
-  alt = 'Sound Proof',
-}) {
+const FONT = 'Didact Gothic, Century Gothic, sans-serif';
+
+const TITLE_STYLE = {
+  fontFamily: FONT,
+  fontSize: 10,
+  fontWeight: 600,
+  fontStyle: 'normal',
+  textTransform: 'uppercase',
+  letterSpacing: '0.08em',
+  lineHeight: 1.3,
+  color: '#1B1A1A',
+  textAlign: 'center',
+};
+
+const SUB_STYLE = {
+  fontFamily: FONT,
+  fontSize: 8,
+  fontWeight: 500,
+  fontStyle: 'normal',
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  lineHeight: 1.3,
+  color: '#625143',
+  textAlign: 'center',
+};
+
+const LOGO_GAP_PX = 6;
+const SUB_GAP_PX = 2;
+
+export default function SoundProofBrandLockup({ style, className = '', alt = 'Sound Proof' }) {
   const containerRef = useRef(null);
   const probeRef = useRef(null);
   const [fit, setFit] = useState({ width: null, scale: 1 });
-
-  const titleSize = Number.parseFloat(titleStyle?.fontSize) || 12;
-  const subSize = Number.parseFloat(subStyle?.fontSize) || titleSize * 0.8;
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -72,14 +92,14 @@ export default function SoundProofBrandLockup({
     <div
       ref={containerRef}
       className={className}
+      data-soundproof-brand-lockup="true"
       style={{ position: 'relative', textAlign: 'center', ...style }}
     >
       <span
         ref={probeRef}
         aria-hidden="true"
         style={{
-          ...titleStyle,
-          fontSize: titleSize,
+          ...TITLE_STYLE,
           whiteSpace: 'nowrap',
           position: 'absolute',
           left: 0,
@@ -99,13 +119,12 @@ export default function SoundProofBrandLockup({
           height: 'auto',
           maxWidth: '100%',
           ...(logoWidth ? { width: `${logoWidth}px` } : null),
-          ...logoStyle,
         }}
       />
-      <div style={{ ...titleStyle, fontSize: titleSize * fit.scale, whiteSpace: 'nowrap' }}>
+      <div style={{ ...TITLE_STYLE, fontSize: TITLE_STYLE.fontSize * fit.scale, marginTop: LOGO_GAP_PX }}>
         {REPORT_STRAPLINE.title}
       </div>
-      <div style={{ ...subStyle, fontSize: subSize * fit.scale }}>
+      <div style={{ ...SUB_STYLE, fontSize: SUB_STYLE.fontSize * fit.scale, marginTop: SUB_GAP_PX }}>
         {REPORT_STRAPLINE.sub}
       </div>
     </div>

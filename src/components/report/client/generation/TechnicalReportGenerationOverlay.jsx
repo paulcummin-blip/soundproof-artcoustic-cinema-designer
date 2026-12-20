@@ -176,10 +176,7 @@ export default function TechnicalReportGenerationOverlay({
               directly beneath it: the same lockup the main menu and the report
               covers carry. It is shown in every state of this screen — preparing,
               complete and failed — so the screen never changes identity. */}
-          <SoundProofBrandLockup
-            titleStyle={{ marginTop: 12, fontSize: 13, fontStyle: 'italic', color: TAUPE, letterSpacing: '0.02em', textAlign: 'center' }}
-            subStyle={{ marginTop: 4, fontSize: 10, color: MUTED, letterSpacing: '0.06em', textTransform: 'uppercase', textAlign: 'center' }}
-          />
+          <SoundProofBrandLockup />
           <div style={{ width: 44, height: 1, background: PENDING, margin: '32px auto' }} />
 
           <div role="status" aria-live="polite">

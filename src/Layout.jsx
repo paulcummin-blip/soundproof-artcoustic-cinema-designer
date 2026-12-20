@@ -425,26 +425,7 @@ export default function Layout({ children, currentPageName }) {
           >
             {/* Brand */}
             <div className="p-4" style={{ textAlign: 'center' }}>
-              <SoundProofBrandLockup
-                titleStyle={{
-                  marginTop: 6,
-                  fontSize: 10,
-                  fontWeight: 600,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  color: '#1B1A1A',
-                  textAlign: 'center',
-                }}
-                subStyle={{
-                  marginTop: 2,
-                  fontSize: 8,
-                  fontWeight: 500,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: '#625143',
-                  textAlign: 'center',
-                }}
-              />
+              <SoundProofBrandLockup />
             </div>
 
             {/* Mobile close button */}
