@@ -13,9 +13,39 @@ import { roundWhole } from '@/components/report/reportNumberPresentation';
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
   REPORT_FONT_BODY as BODY_FONT,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const PAGE = { width: 794, height: 1120, margin: 28 };
+
+/* ── Printed type on the screen-wall sheet ──────────────────────────────────
+ *
+ * REPORT-07B.2. This sheet is authored on A4: PAGE.width is 794 units — A4's
+ * 210 mm at 96 dpi — and the sheet is then fitted to the report's printable
+ * width. One user unit therefore prints at about 0.264 mm, i.e. 0.75 pt, and a
+ * label written as fontSize={LABEL} printed at roughly 6 pt: the drawing treated a
+ * user unit as if it were a point. Every label is now stated in POINTS, in the
+ * approved report role, and converted to sheet units exactly once here.
+ *
+ * Nothing about the drawing changes: the wall, screen, cabinets, dimension
+ * chains, acoustic-centre band, positions and the page's own height limit are
+ * untouched. Only the type is set at its true printed size, and the pitches
+ * that stack text grow with it so no line can collide with the one above.
+ */
+const PRINTABLE_WIDTH_MM = 209.5;                    // A4 less the frame's own rule
+const MM_PER_PT = 25.4 / 72;
+const MM_PER_UNIT = PRINTABLE_WIDTH_MM / PAGE.width;
+const UNITS_PER_PT = MM_PER_PT / MM_PER_UNIT;
+
+/** A point size in sheet units. */
+const ptUnits = (pt) => Math.round(pt * UNITS_PER_PT * 100) / 100;
+const rolePt = (role) => parseFloat(reportTypeSize(role));
+
+const LABEL = ptUnits(rolePt('drawingLabel'));       // 9 pt — dimensions, captions, cells
+const CONTENT = ptUnits(rolePt('tableContent'));     // 10 pt — panel rows
+const HEADING = ptUnits(rolePt('pageHeading'));      // 18 pt — the sheet's own title
+/** One stacked text line: the label plus its leading, never less than the text. */
+const LABEL_PITCH = Math.round(LABEL * 1.35 * 100) / 100;
 
 const COLORS = {
   bg: '#ffffff',
@@ -125,7 +155,7 @@ function DimText({ x, y, text, anchor = 'middle', rotate = null, withBackground 
       {withBackground && (
         <rect x={boxX} y={boxY} width={boxWidth} height={boxHeight} fill="#ffffff" fillOpacity="0.92" />
       )}
-      <text x={x} y={y} fontSize="8" fill={COLORS.text} textAnchor={anchor} fontFamily={BODY_FONT}>
+      <text x={x} y={y} fontSize={LABEL} fill={COLORS.text} textAnchor={anchor} fontFamily={BODY_FONT}>
         {lines.map((line, index) => (
           <tspan key={`${line}-${index}`} x={x} dy={index === 0 ? 0 : lineHeight}>
             {line}
@@ -394,23 +424,23 @@ export default function ScreenWallConstructionGraphic({
 
         {showHeader && (
         <g>
-          <text x={PAGE.margin + 18} y={PAGE.margin + 26} fontSize="18" fill={COLORS.text} fontWeight="600" fontFamily={HEADING_FONT}>
+          <text x={PAGE.margin + 18} y={PAGE.margin + 26} fontSize={HEADING} fill={COLORS.text} fontWeight="600" fontFamily={HEADING_FONT}>
             SCREEN WALL
           </text>
           <line x1={PAGE.margin + 18} y1={PAGE.margin + 36} x2={PAGE.width - PAGE.margin - 18} y2={PAGE.margin + 36} stroke={COLORS.extension} strokeWidth="0.8" />
-          <text x={PAGE.margin + 18} y={PAGE.margin + 54} fontSize="10" fill={COLORS.muted} fontFamily={BODY_FONT}>Project</text>
-          <text x={PAGE.margin + 78} y={PAGE.margin + 54} fontSize="10" fill={COLORS.text} fontFamily={BODY_FONT}>{projectName}</text>
-          <text x={PAGE.margin + 18} y={PAGE.margin + 70} fontSize="10" fill={COLORS.muted} fontFamily={BODY_FONT}>Client</text>
-          <text x={PAGE.margin + 78} y={PAGE.margin + 70} fontSize="10" fill={COLORS.text} fontFamily={BODY_FONT}>{clientName}</text>
-          <text x={PAGE.width - PAGE.margin - 200} y={PAGE.margin + 54} fontSize="10" fill={COLORS.muted} fontFamily={BODY_FONT}>Drawing</text>
-          <text x={PAGE.width - PAGE.margin - 120} y={PAGE.margin + 54} fontSize="10" fill={COLORS.text} fontFamily={BODY_FONT}>SW-01</text>
-          <text x={PAGE.width - PAGE.margin - 200} y={PAGE.margin + 70} fontSize="10" fill={COLORS.muted} fontFamily={BODY_FONT}>Status</text>
-          <text x={PAGE.width - PAGE.margin - 120} y={PAGE.margin + 70} fontSize="9" fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">NOT FOR SCALING</text>
+          <text x={PAGE.margin + 18} y={PAGE.margin + 54} fontSize={CONTENT} fill={COLORS.muted} fontFamily={BODY_FONT}>Project</text>
+          <text x={PAGE.margin + 78} y={PAGE.margin + 54} fontSize={CONTENT} fill={COLORS.text} fontFamily={BODY_FONT}>{projectName}</text>
+          <text x={PAGE.margin + 18} y={PAGE.margin + 70} fontSize={CONTENT} fill={COLORS.muted} fontFamily={BODY_FONT}>Client</text>
+          <text x={PAGE.margin + 78} y={PAGE.margin + 70} fontSize={CONTENT} fill={COLORS.text} fontFamily={BODY_FONT}>{clientName}</text>
+          <text x={PAGE.width - PAGE.margin - 200} y={PAGE.margin + 54} fontSize={CONTENT} fill={COLORS.muted} fontFamily={BODY_FONT}>Drawing</text>
+          <text x={PAGE.width - PAGE.margin - 120} y={PAGE.margin + 54} fontSize={CONTENT} fill={COLORS.text} fontFamily={BODY_FONT}>SW-01</text>
+          <text x={PAGE.width - PAGE.margin - 200} y={PAGE.margin + 70} fontSize={CONTENT} fill={COLORS.muted} fontFamily={BODY_FONT}>Status</text>
+          <text x={PAGE.width - PAGE.margin - 120} y={PAGE.margin + 70} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">NOT FOR SCALING</text>
         </g>
         )}
 
         {/* Drawing label */}
-        <text x={wallX + wallPxW / 2} y={Math.max(PAGE.margin + 82, wallY - 90)} fontSize="10" fill={COLORS.muted} textAnchor="middle" fontFamily={BODY_FONT} letterSpacing="1.2">
+        <text x={wallX + wallPxW / 2} y={Math.max(PAGE.margin + 82, wallY - 90)} fontSize={CONTENT} fill={COLORS.muted} textAnchor="middle" fontFamily={BODY_FONT} letterSpacing="1.2">
           FRONT ELEVATION
         </text>
 
@@ -449,7 +479,7 @@ export default function ScreenWallConstructionGraphic({
                isQ45 ? <ProductArtwork backing={{ x, y, width: w, height: h }}><Q45FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
                isQ85 ? <ProductArtwork backing={{ x, y, width: w, height: h }}><Q85FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
                <rect x={x} y={y} width={w} height={h} fill="none" stroke={COLORS.speaker} strokeWidth="1" />}
-              <text x={x + w / 2} y={y - 6} fontSize="8" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">
+              <text x={x + w / 2} y={y - 6} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">
                 {item.role}
               </text>
             </g>
@@ -466,7 +496,7 @@ export default function ScreenWallConstructionGraphic({
           return (
             <g key={`${item.label}-${item.xM}-${item.zM}`}>
               <rect x={x} y={y} width={w} height={h} fill="none" stroke={COLORS.speaker} strokeWidth="1.1" />
-              <text x={x + w / 2} y={y - 6} fontSize="8" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">
+              <text x={x + w / 2} y={y - 6} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">
                 {item.label}
               </text>
             </g>
@@ -483,7 +513,7 @@ export default function ScreenWallConstructionGraphic({
 
         {/* Acoustic centre band (light dashed/tinted) */}
         <rect x={mapX(screenInnerX)} y={mapY(bandTop)} width={screenViewW * scale} height={(bandTop - bandBottom) * scale} fill={COLORS.bandFill} fillOpacity="0.04" stroke={COLORS.bandStroke} strokeWidth="0.5" strokeDasharray="3 3" />
-        <text x={mapX(screenInnerX + screenViewW / 2)} y={mapY(bandTop) - 6} fontSize="7.5" fill={COLORS.muted} textAnchor="middle" fontFamily={BODY_FONT}>
+        <text x={mapX(screenInnerX + screenViewW / 2)} y={mapY(bandTop) - 6} fontSize={LABEL} fill={COLORS.muted} textAnchor="middle" fontFamily={BODY_FONT}>
           Acoustic centre band
         </text>
 
@@ -512,8 +542,8 @@ export default function ScreenWallConstructionGraphic({
 
         {/* Screen data block */}
         <g>
-          <rect x={PAGE.margin + 18} y={670} width={340} height={100} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
-          <text x={PAGE.margin + 28} y={688} fontSize="9" fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">SCREEN DATA</text>
+          <rect x={PAGE.margin + 18} y={670} width={340} height={106} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
+          <text x={PAGE.margin + 28} y={688} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">SCREEN DATA</text>
           {[
             ['Viewable W × H', `${fmtM(screenViewW)} × ${fmtM(screenViewH)}`],
             ['Overall W × H', `${fmtM(screenOuterW)} × ${fmtM(screenOuterH)}`],
@@ -522,45 +552,45 @@ export default function ScreenWallConstructionGraphic({
             ['Screen front plane', fmtM(frontPlane)],
           ].map(([label, value], i) => (
             <g key={label}>
-              <text x={PAGE.margin + 28} y={704 + i * 13} fontSize="8.5" fill={COLORS.muted} fontFamily={BODY_FONT}>{label}</text>
-              <text x={PAGE.margin + 180} y={704 + i * 13} fontSize="8.5" fill={COLORS.text} fontFamily={BODY_FONT}>{value}</text>
+              <text x={PAGE.margin + 28} y={704 + i * LABEL_PITCH} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>{label}</text>
+              <text x={PAGE.margin + 180} y={704 + i * LABEL_PITCH} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT}>{value}</text>
             </g>
           ))}
         </g>
 
         {/* LCR clearance */}
         <g>
-          <rect x={PAGE.width - PAGE.margin - 358} y={670} width={340} height={100} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
-          <text x={PAGE.width - PAGE.margin - 348} y={688} fontSize="9" fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">LCR TO SCREEN CLEARANCE</text>
-          <text x={PAGE.width - PAGE.margin - 348} y={712} fontSize="8.5" fill={COLORS.muted} fontFamily={BODY_FONT}>Actual minimum</text>
-          <text x={PAGE.width - PAGE.margin - 198} y={712} fontSize="8.5" fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{lcrClearance !== null ? fmtMm(lcrClearance) : '—'}</text>
-          <text x={PAGE.width - PAGE.margin - 348} y={730} fontSize="8.5" fill={COLORS.muted} fontFamily={BODY_FONT}>Minimum allowed</text>
-          <text x={PAGE.width - PAGE.margin - 198} y={730} fontSize="8.5" fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{fmtMm(minAllowed)}</text>
+          <rect x={PAGE.width - PAGE.margin - 358} y={670} width={340} height={106} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
+          <text x={PAGE.width - PAGE.margin - 348} y={688} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">LCR TO SCREEN CLEARANCE</text>
+          <text x={PAGE.width - PAGE.margin - 348} y={712} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Actual minimum</text>
+          <text x={PAGE.width - PAGE.margin - 198} y={712} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{lcrClearance !== null ? fmtMm(lcrClearance) : '—'}</text>
+          <text x={PAGE.width - PAGE.margin - 348} y={730} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Minimum allowed</text>
+          <text x={PAGE.width - PAGE.margin - 198} y={730} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{fmtMm(minAllowed)}</text>
         </g>
 
         {/* Equipment schedule */}
         <g>
-          <text x={PAGE.margin + 18} y={790} fontSize="10" fill={COLORS.text} fontFamily={HEADING_FONT} fontWeight="600" letterSpacing="0.8">SCREEN WALL EQUIPMENT SCHEDULE</text>
+          <text x={PAGE.margin + 18} y={790} fontSize={CONTENT} fill={COLORS.text} fontFamily={HEADING_FONT} fontWeight="600" letterSpacing="0.8">SCREEN WALL EQUIPMENT SCHEDULE</text>
           <rect x={tableX} y={tableStartY} width={tableW} height={rowH} fill={COLORS.schedHeader} stroke={COLORS.schedBorder} strokeWidth="0.5" />
           {cols.map((c, i) => (
-            <text key={c.label} x={colX[i] + c.w / 2} y={tableStartY + rowH / 2 + 3} fontSize="8.5" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">{c.label}</text>
+            <text key={c.label} x={colX[i] + c.w / 2} y={tableStartY + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">{c.label}</text>
           ))}
           {scheduleRows.map((row, i) => {
             const y = tableStartY + (i + 1) * rowH;
             return (
               <g key={row.role}>
                 <rect x={tableX} y={y} width={tableW} height={rowH} fill={i % 2 === 0 ? 'none' : COLORS.schedAlt} stroke={COLORS.schedBorder} strokeWidth="0.5" />
-                <text x={colX[0] + cols[0].w / 2} y={y + rowH / 2 + 3} fontSize="9" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">{row.role}</text>
-                <text x={colX[1] + cols[1].w / 2} y={y + rowH / 2 + 3} fontSize="9" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.model}</text>
-                <text x={colX[2] + cols[2].w / 2} y={y + rowH / 2 + 3} fontSize="9" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.dims}</text>
-                <text x={colX[3] + cols[3].w / 2} y={y + rowH / 2 + 3} fontSize="9" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.centreX}</text>
-                <text x={colX[4] + cols[4].w / 2} y={y + rowH / 2 + 3} fontSize="9" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.centreH}</text>
-                <text x={colX[5] + cols[5].w / 2} y={y + rowH / 2 + 3} fontSize="9" fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.yaw}</text>
+                <text x={colX[0] + cols[0].w / 2} y={y + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">{row.role}</text>
+                <text x={colX[1] + cols[1].w / 2} y={y + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.model}</text>
+                <text x={colX[2] + cols[2].w / 2} y={y + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.dims}</text>
+                <text x={colX[3] + cols[3].w / 2} y={y + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.centreX}</text>
+                <text x={colX[4] + cols[4].w / 2} y={y + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.centreH}</text>
+                <text x={colX[5] + cols[5].w / 2} y={y + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT}>{row.yaw}</text>
               </g>
             );
           })}
           {drawnSubs.map((sub, i) => (
-            <text key={sub.label} x={tableX} y={tableStartY + (scheduleRows.length + 1) * rowH + 12 + i * 12} fontSize="8" fill={COLORS.muted} fontFamily={BODY_FONT}>
+            <text key={sub.label} x={tableX} y={tableStartY + (scheduleRows.length + 1) * rowH + LABEL_PITCH + i * LABEL_PITCH} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>
               {sub.label} bottom height: {fmtM(sub.bottomHeightM)}
             </text>
           ))}
@@ -571,13 +601,13 @@ export default function ScreenWallConstructionGraphic({
           {(() => {
             const subNoteLines = drawnSubs.length;
             const subNoteY = subNoteLines > 0
-              ? tableStartY + (scheduleRows.length + 1) * rowH + 12 + subNoteLines * 12
+              ? tableStartY + (scheduleRows.length + 1) * rowH + LABEL_PITCH + subNoteLines * LABEL_PITCH
               : tableStartY + (scheduleRows.length + 1) * rowH;
             const notesGap = 18;
             const dividerY = subNoteY + notesGap;
-            const headingY = dividerY + 14;
-            const firstLineY = headingY + 14;
-            const lastLineY = firstLineY + 44; // 4 × dy=11 after first line
+            const headingY = dividerY + LABEL_PITCH;
+            const firstLineY = headingY + LABEL_PITCH;
+            const lastLineY = firstLineY + LABEL_PITCH * 4; // 4 further lines, one label pitch apart
             const frameBottom = PAGE.height - PAGE.margin;
             const minBottomClearance = 30;
             // If notes would be too close to frame bottom, shift the whole block up
@@ -588,8 +618,8 @@ export default function ScreenWallConstructionGraphic({
             return (
               <g>
                 <line x1={PAGE.margin + 18} y1={adjustedDividerY} x2={PAGE.width - PAGE.margin - 18} y2={adjustedDividerY} stroke={COLORS.extension} strokeWidth="0.8" />
-                <text x={PAGE.margin + 18} y={adjustedHeadingY} fontSize="8" fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">NOTES</text>
-                <text x={PAGE.margin + 18} y={adjustedFirstLineY} fontSize="7.5" fill={COLORS.muted} fontFamily={BODY_FONT}>
+                <text x={PAGE.margin + 18} y={adjustedHeadingY} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">NOTES</text>
+                <text x={PAGE.margin + 18} y={adjustedFirstLineY} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>
                   <tspan x={PAGE.margin + 18} dy="0">Dimensions govern. Verify dimensions on site before construction.</tspan>
                   <tspan x={PAGE.margin + 18} dy="11">Speaker and sub positions are generated from the current design. Acoustic centres should remain within the indicated band where practical.</tspan>
                   <tspan x={PAGE.margin + 18} dy="11">Coordinates refer to speaker and subwoofer centres unless stated otherwise.</tspan>
