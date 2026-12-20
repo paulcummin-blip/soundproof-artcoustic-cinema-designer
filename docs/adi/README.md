@@ -13,6 +13,8 @@ Lightweight, version-controlled, no database, no scheduled jobs, no AI calls.
 
 **Client Proposal writing:** the permanent editorial principles are in `PROPOSAL_EDITORIAL_PRINCIPLES.md`. Read it before changing any proposal writer instruction.
 
+**Application-wide requirements:** typography, pagination, drawings, numerical presentation, System Health, document integrity and change control are recorded in `../SOUND_PROOF_PERMANENT_REQUIREMENTS.md`. Read it before changing any document surface. `../../test/permanent-requirements-guard.test.mjs` keeps the checkable parts of it honest.
+
 **Kept separate:** ADI Design Knowledge (`manageAdiDesignKnowledge`) is design rationale, not engineering method.
 
 **When you confirm a weakness:** add a register entry, a methodology entry once the correction is accepted, and a regression test, then run `node --test test/adi-engineering-register.test.mjs`.
