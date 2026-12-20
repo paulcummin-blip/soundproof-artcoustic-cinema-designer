@@ -11,27 +11,34 @@ import { reportFirstPageMeta } from './reportFirstPageMeta.js';
  * The logo is 1:1 with the FIRST strapline ("Professional Home Cinema
  * Engineering") — that line is the block's width authority, and the second line
  * sits smaller, lighter and centred beneath it. The logo keeps its original
- * aspect ratio (1024 × 480), so at this width it prints at over 400 dpi.
+ * aspect ratio (1024 × 480).
  *
- * The block is a quarter narrower than the previous 75.5 mm arrangement, and the
- * tighter gaps plus the smaller logo make the whole masthead shorter than before,
- * so the refined header never costs the report any page space.
+ * The block is sized so that the strapline — and therefore the logo, which
+ * matches it exactly — renders between 75 mm and 80 mm wide in the printed
+ * page: 9.2 pt of Didact Gothic sets the line at 76 mm. The width is measured,
+ * never assumed: `applyPrintHeaderLogoSizing` reads the strapline in the
+ * document that is printed and sets the logo to that width, so a change of type
+ * size, face or tracking moves the logo with the line.
  *
  * Screen surfaces state the same proportions in pixels (reportBrandingPx), so the
  * preview and the exported PDF are the same design.
  */
 export const REPORT_BRANDING = Object.freeze({
-  /** Logo width — matched to the first strapline's rendered width. */
-  logoWidthMm: 58.5,
+  /**
+   * Logo width — matched to the first strapline's rendered width. This is the
+   * fallback used until the measurement resolves; at 9.2 pt the strapline sets
+   * at 76 mm, so the logo lands in the 75–80 mm masthead range either way.
+   */
+  logoWidthMm: 76,
   logoAspectRatio: 1024 / 480,
   /** Logo → first strapline: tight, so they read as one element. */
   logoGapMm: 1.2,
   /** First strapline: uppercase, bold, generously tracked. */
-  titleSizePt: 7.2,
+  titleSizePt: 9.2,
   titleTrackingEm: 0.1,
   titleWeight: 600,
   /** Second strapline: smaller, lighter, centred beneath the first. */
-  subSizePt: 6.2,
+  subSizePt: 7.8,
   subTrackingEm: 0.06,
   subWeight: 400,
   subGapMm: 0.6,
