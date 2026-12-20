@@ -77,6 +77,13 @@ export function useStraplineLogoWidth() {
     };
 
     measure();
+    // The masthead's own stylesheet is inserted in the same commit as this ref.
+    // A measurement taken before it applies reads the document's default type
+    // size rather than the strapline's, so it is taken again on the next frame —
+    // the baked width then matches the line it is meant to match.
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => { if (!cancelled) measure(); });
+    }
     // Re-measure once web fonts have loaded, since the strapline width depends
     // on the resolved font family (Futura PT Light / Century Gothic / Didact
     // Gothic all have different metrics).

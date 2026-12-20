@@ -471,6 +471,12 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const composer = resolvePageComposer(pageComposer);
     if (composer) await diag.span('pagination', () => composer(scope, { contentHeightMm: paper.heightMm }), ds, { checkpoint: true });
 
+    // The masthead is stated again from the final laid-out pages: the sizing
+    // above runs before pagination so page 1 carries the correct header height,
+    // and this pass makes the logo 1:1 with the strapline as those pages are
+    // finally laid out. No-op when they already agree.
+    diag.spanSync('logo_sizing_final', () => applyPrintHeaderLogoSizing(scope), ds);
+
     onProgress({ stage: 'readiness', message: 'Report pagination complete.' });
     const collected = await diag.span('geometry_collect', () => collectPageFrames(scope, pageSelector), ds, { checkpoint: true });
     diag.note('pages', collected.length, ds);
