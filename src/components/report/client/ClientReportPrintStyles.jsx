@@ -87,7 +87,7 @@ export default function ClientReportPrintStyles() {
         font-size: ${REPORT_PROFILES.a4.header};
         font-weight: 300;
         color: #213428;
-        font-family: "Futura PT Light", "Century Gothic", sans-serif;
+        font-family: "Didact Gothic", "Century Gothic", sans-serif;
         text-transform: uppercase;
         letter-spacing: ${REPORT_TRACKING_HEADING};
         line-height: ${REPORT_LEADING_HEADING};
@@ -216,7 +216,7 @@ export default function ClientReportPrintStyles() {
         font-size: 15pt;
         font-weight: 600;
         color: #213428;
-        font-family: "Futura PT Light", "Century Gothic", sans-serif;
+        font-family: "Didact Gothic", "Century Gothic", sans-serif;
         margin: 0 0 1.5mm 0;
         letter-spacing: 0.01em;
       }
@@ -270,7 +270,7 @@ export default function ClientReportPrintStyles() {
         font-weight: 300;
         color: #213428;
         letter-spacing: 0.01em;
-        font-family: "Futura PT Light", "Century Gothic", sans-serif;
+        font-family: "Didact Gothic", "Century Gothic", sans-serif;
       }
 
       body.client-report-printing .client-report-print-heading__subtitle {
@@ -363,7 +363,7 @@ export default function ClientReportPrintStyles() {
         justify-content: center;
         font-size: 14pt;
         font-weight: 700;
-        font-family: "Futura PT Light", "Century Gothic", sans-serif;
+        font-family: "Didact Gothic", "Century Gothic", sans-serif;
         flex-shrink: 0;
       }
 
@@ -544,7 +544,7 @@ export default function ClientReportPrintStyles() {
           font-size: 15pt;
           font-weight: 600;
           color: #213428;
-          font-family: "Futura PT Light", "Century Gothic", sans-serif;
+          font-family: "Didact Gothic", "Century Gothic", sans-serif;
           margin: 0 0 1.5mm 0;
           letter-spacing: 0.01em;
         }
@@ -596,7 +596,7 @@ export default function ClientReportPrintStyles() {
           font-weight: 300;
           color: #213428;
           letter-spacing: 0.01em;
-          font-family: "Futura PT Light", "Century Gothic", sans-serif;
+          font-family: "Didact Gothic", "Century Gothic", sans-serif;
         }
 
         .client-report-print-heading__subtitle {
@@ -685,7 +685,7 @@ export default function ClientReportPrintStyles() {
           justify-content: center;
           font-size: 14pt;
           font-weight: 700;
-          font-family: "Futura PT Light", "Century Gothic", sans-serif;
+          font-family: "Didact Gothic", "Century Gothic", sans-serif;
           flex-shrink: 0;
         }
 

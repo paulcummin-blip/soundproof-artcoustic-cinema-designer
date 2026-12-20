@@ -222,7 +222,7 @@ export default function ClientSpeakerBalance({
           fontWeight={700}
           textAnchor="middle"
           dominantBaseline="middle"
-          fontFamily="Futura PT Light, Century Gothic, sans-serif"
+          fontFamily="Didact Gothic, Century Gothic, sans-serif"
         >
           {ls.label}
         </text>
@@ -241,7 +241,7 @@ export default function ClientSpeakerBalance({
             fontWeight: 300,
             color: "#213428",
             letterSpacing: "0.01em",
-            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
             textAlign: "center",
           }}>
             Spatial Resolution
@@ -267,7 +267,7 @@ export default function ClientSpeakerBalance({
           fontWeight: 600,
           color: "#213428",
           marginBottom: 8,
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
         }}>
           Speaker Balance Across the Seats
         </div>
@@ -404,7 +404,7 @@ export default function ClientSpeakerBalance({
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
               <svg width={BADGE_W + 4} height={BADGE_H + 4} viewBox={`0 0 ${BADGE_W + 4} ${BADGE_H + 4}`}>
                 <rect x={2} y={2} width={BADGE_W} height={BADGE_H} rx={BADGE_RX} fill="#C1B6AD" stroke="#625143" strokeWidth={1.5} />
-                <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill="#625143" fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Futura PT Light, Century Gothic, sans-serif">L·</text>
+                <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill="#625143" fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Didact Gothic, Century Gothic, sans-serif">L·</text>
               </svg>
               <span style={{ fontSize: 11, color: "#625143", letterSpacing: "0.04em" }}>Screen</span>
             </div>
@@ -415,7 +415,7 @@ export default function ClientSpeakerBalance({
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
               <svg width={BADGE_W + 4} height={BADGE_H + 4} viewBox={`0 0 ${BADGE_W + 4} ${BADGE_H + 4}`}>
                 <rect x={2} y={2} width={BADGE_W} height={BADGE_H} rx={BADGE_RX} fill="#C1B6AD" stroke="#625143" strokeWidth={1.5} />
-                <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill="#625143" fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Futura PT Light, Century Gothic, sans-serif">L·</text>
+                <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill="#625143" fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Didact Gothic, Century Gothic, sans-serif">L·</text>
               </svg>
               <span style={{ fontSize: 11, color: "#625143", letterSpacing: "0.04em" }}>Surround</span>
             </div>
@@ -426,7 +426,7 @@ export default function ClientSpeakerBalance({
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
               <svg width={BADGE_W + 4} height={BADGE_H + 4} viewBox={`0 0 ${BADGE_W + 4} ${BADGE_H + 4}`}>
                 <rect x={2} y={2} width={BADGE_W} height={BADGE_H} rx={BADGE_RX} fill="#C1B6AD" stroke="#625143" strokeWidth={1.5} />
-                <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill="#625143" fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Futura PT Light, Century Gothic, sans-serif">L·</text>
+                <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill="#625143" fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Didact Gothic, Century Gothic, sans-serif">L·</text>
               </svg>
               <span style={{ fontSize: 11, color: "#625143", letterSpacing: "0.04em" }}>Overhead</span>
             </div>
@@ -446,7 +446,7 @@ export default function ClientSpeakerBalance({
               <div key={n} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
                 <svg width={BADGE_W + 4} height={BADGE_H + 4} viewBox={`0 0 ${BADGE_W + 4} ${BADGE_H + 4}`}>
                   <rect x={2} y={2} width={BADGE_W} height={BADGE_H} rx={BADGE_RX} fill={ls.fill} stroke={ls.borderColor} strokeWidth={1.5} />
-                  <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill={ls.textColor} fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Futura PT Light, Century Gothic, sans-serif">{ls.label}</text>
+                  <text x={(BADGE_W + 4) / 2} y={(BADGE_H + 4) / 2 + 1} fill={ls.textColor} fontSize={11} fontWeight={700} textAnchor="middle" dominantBaseline="middle" fontFamily="Didact Gothic, Century Gothic, sans-serif">{ls.label}</text>
                 </svg>
               </div>
             );

@@ -39,8 +39,18 @@
 
 /* ── Fonts ─────────────────────────────────────────────────────────────── */
 
+/**
+ * REPORT-06.1. Didact Gothic is the report family's ONE face.
+ *
+ * The PDF capture embeds Didact Gothic and nothing else (see reportCaptureFont),
+ * so any face named ahead of it in a stack is a face the exported document does
+ * not have: the capture substitutes its own default and the printed typography
+ * stops matching the approved report. The heading token therefore names Didact
+ * Gothic first, exactly as the body token always has, and the hierarchy, sizes,
+ * weights, tracking and leading are unchanged.
+ */
 export const REPORT_FONT_HEADING =
-  "'Futura PT Light', 'Futura PT', 'Century Gothic', 'Didact Gothic', sans-serif";
+  "'Didact Gothic', 'Century Gothic', sans-serif";
 
 export const REPORT_FONT_BODY =
   "'Didact Gothic', 'Century Gothic', sans-serif";

@@ -207,7 +207,7 @@ export default function ClientBestListeningArea({
             fontWeight: 300,
             color: "#213428",
             letterSpacing: "0.01em",
-            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
             textAlign: "center",
           }}>
             Spatial Resolution
@@ -233,7 +233,7 @@ export default function ClientBestListeningArea({
           fontWeight: 600,
           color: "#213428",
           marginBottom: 8,
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
         }}>
           Best Listening Area
         </div>
@@ -412,7 +412,7 @@ export default function ClientBestListeningArea({
           fontWeight: 600,
           color: "#213428",
           textAlign: "center",
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
         }}>
           {countSummary}
         </div>

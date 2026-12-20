@@ -111,7 +111,7 @@ button:focus-visible {
     --brand-green: #213428;
     --brand-slate: #3E4349;
     /* Report typography families (sizes live in the shared typography module) */
-    --font-report-heading: "Futura PT Light", "Futura PT", "Century Gothic", "Didact Gothic", sans-serif;
+    --font-report-heading: "Didact Gothic", "Century Gothic", sans-serif;
     --font-report-body: "Didact Gothic", "Century Gothic", sans-serif;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -156,7 +156,7 @@ button:focus-visible {
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 91.2% 59.8%;
     /* Report typography families (reports are light-output only) */
-    --font-report-heading: "Futura PT Light", "Futura PT", "Century Gothic", "Didact Gothic", sans-serif;
+    --font-report-heading: "Didact Gothic", "Century Gothic", sans-serif;
     --font-report-body: "Didact Gothic", "Century Gothic", sans-serif;
   }
 }

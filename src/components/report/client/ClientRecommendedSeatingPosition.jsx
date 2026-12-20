@@ -156,7 +156,7 @@ export default function ClientRecommendedSeatingPosition({
             fontWeight: 300,
             color: "#213428",
             letterSpacing: "0.01em",
-            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
             textAlign: "center",
           }}>
             Spatial Resolution
@@ -182,7 +182,7 @@ export default function ClientRecommendedSeatingPosition({
           fontWeight: 600,
           color: "#213428",
           marginBottom: 4,
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
         }}>
           Recommended Seating Position
         </div>
