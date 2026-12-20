@@ -4,7 +4,7 @@ import { activeLength } from '@/components/utils/activeLengthText';
 // ---------------------------------------------------------------------------
 // SpeakerPositionPlan
 // A print-ready installer set-out drawing for the RP22 report (Page 6).
-// Adopts Page 18 drawing language: Futura PT Light headings, Didact Gothic body,
+// Adopts Page 18 drawing language: Didact Gothic headings, Didact Gothic body,
 // strong room boundary, restrained dimensions, clean drawing/data separation.
 // Drawings first — no standalone schedule tables.
 // ---------------------------------------------------------------------------

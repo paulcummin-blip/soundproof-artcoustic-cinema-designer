@@ -35,7 +35,7 @@ const COLORS = {
   muted: "#77736B",
 };
 
-const FONT_HEADING = "'Futura PT Light', 'Century Gothic', sans-serif";
+const FONT_HEADING = "'Didact Gothic', 'Century Gothic', sans-serif";
 const FONT_BODY = "'Didact Gothic', 'Century Gothic', sans-serif";
 
 // ── Helpers (display-only, no scoring) ──────────────────────────────

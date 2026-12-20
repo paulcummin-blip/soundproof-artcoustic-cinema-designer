@@ -59,7 +59,7 @@ export default function ClientSplCapabilityResultCard({
           fontSize: 18,
           fontWeight: 700,
           color,
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
           flexShrink: 0,
         }}
       >

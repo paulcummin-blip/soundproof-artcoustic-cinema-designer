@@ -29,7 +29,7 @@ import {
   REPORT_ROUTE,
 } from "@/components/report/reportLibraryContext";
 
-const FONT = "'Futura PT Light', 'Century Gothic', sans-serif";
+const FONT = "'Didact Gothic', 'Century Gothic', sans-serif";
 
 const BTN_BASE = {
   fontFamily: FONT,

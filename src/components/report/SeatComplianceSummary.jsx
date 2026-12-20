@@ -39,7 +39,7 @@ export default function SeatComplianceSummary({ position = 'left' }) {
         <div className="mb-3">
           <h4 
             className="text-xs font-semibold text-[#1B1A1A]"
-            style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+            style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
           >
             {box.title}
           </h4>

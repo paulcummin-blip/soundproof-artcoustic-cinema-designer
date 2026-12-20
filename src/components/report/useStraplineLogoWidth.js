@@ -85,8 +85,8 @@ export function useStraplineLogoWidth() {
       requestAnimationFrame(() => { if (!cancelled) measure(); });
     }
     // Re-measure once web fonts have loaded, since the strapline width depends
-    // on the resolved font family (Futura PT Light / Century Gothic / Didact
-    // Gothic all have different metrics).
+    // on the resolved font family (Didact Gothic and Century Gothic have
+    // different metrics).
     if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
       document.fonts.ready.then(measure).catch(() => {});
     }

@@ -219,7 +219,7 @@ export default function ClientTimbreConsistency({
             fontWeight: 300,
             color: "#213428",
             letterSpacing: "0.01em",
-            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
             textAlign: "center",
           }}>
             Timbre Matching
@@ -411,7 +411,7 @@ export default function ClientTimbreConsistency({
           fontWeight: 600,
           color: "#213428",
           textAlign: "center",
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
         }}>
           {countSummary}
         </div>

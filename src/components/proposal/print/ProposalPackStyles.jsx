@@ -6,7 +6,7 @@
  * Artcoustic visual rules applied here:
  *   - restrained palette: #1B1A1A ink, #F8F8F7 and #F1F0EE surfaces, #DCDBD6
  *     rules, #625143 warm accent, #213428 deep green, #3E4349 body ink
- *   - Futura PT Light / Century Gothic headings, uppercase and tracked
+ *   - Didact Gothic / Century Gothic headings, uppercase and tracked
  *   - Didact Gothic body copy
  *   - generous spacing, no decoration for its own sake
  *
@@ -32,7 +32,7 @@ export default function ProposalPackStyles() {
         --pp-brown: #4A230F;
         --pp-green: #213428;
         --pp-slate: #3E4349;
-        --pp-heading: var(--report-font-heading, "Futura PT Light", "Century Gothic", sans-serif);
+        --pp-heading: var(--report-font-heading, "Didact Gothic", "Century Gothic", sans-serif);
         --pp-body: var(--report-font-body, "Didact Gothic", "Century Gothic", sans-serif);
 
         /* ── ONE SECTION SPACING RHYTHM ─────────────────────────────────────

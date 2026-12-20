@@ -36,7 +36,7 @@ import React, { useMemo } from "react";
 import PerSeatPerformanceRows from "./PerSeatPerformanceRows";
 import { resolveSeatRowLayout } from "./perSeatCardLayout";
 
-const FONT_HEADING = "Futura PT Light, Century Gothic, sans-serif";
+const FONT_HEADING = "Didact Gothic, Century Gothic, sans-serif";
 const FONT_BODY = "Didact Gothic, Century Gothic, sans-serif";
 
 const OUTLINE_KEY = [

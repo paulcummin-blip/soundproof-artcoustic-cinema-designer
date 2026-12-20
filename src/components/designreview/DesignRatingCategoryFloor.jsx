@@ -17,7 +17,7 @@ import React from 'react';
 import RP22GradingPill from '@/components/ui/RP22GradingPill';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 
-const FONT_HEADING = "'Futura PT Light', 'Century Gothic', sans-serif";
+const FONT_HEADING = "'Didact Gothic', 'Century Gothic', sans-serif";
 const FONT_BODY = "'Didact Gothic', 'Century Gothic', sans-serif";
 
 const COLORS = {

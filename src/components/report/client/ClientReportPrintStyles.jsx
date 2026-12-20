@@ -738,7 +738,7 @@ export default function ClientReportPrintStyles() {
          Every family and type ratio in the Visual Report comes from the
          shared typography system. This block is the last word on type:
          it outranks the layout rules above on specificity, so headings
-         are Futura PT Light (Century Gothic fallback) and body copy is
+         are Didact Gothic and body copy is
          Didact Gothic, at the fixed title / header / subheader / body
          relationship. */
 ${buildReportTypographyCss({ scope: ".client-report-page", profile: "a4", prefix: "body.client-report-printing " })}

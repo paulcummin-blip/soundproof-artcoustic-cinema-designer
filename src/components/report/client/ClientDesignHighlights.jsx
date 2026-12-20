@@ -115,7 +115,7 @@ export default function ClientDesignHighlights({ highlights, print, recommendati
                       fontWeight: 600,
                       color: "#213428",
                       marginBottom: 2,
-                      fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                      fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                     }}>
                       {h.title}
                     </div>

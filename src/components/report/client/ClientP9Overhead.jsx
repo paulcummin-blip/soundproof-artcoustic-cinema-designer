@@ -33,7 +33,7 @@ import { buildP9SeatScope } from "./p9SeatScopeAuthority";
 import { buildP9SeatScopeSection } from "./p9SideSectionGeometry";
 
 const FONT_BODY = "Didact Gothic, Century Gothic, sans-serif";
-const FONT_HEADING = "Futura PT Light, Century Gothic, sans-serif";
+const FONT_HEADING = "Didact Gothic, Century Gothic, sans-serif";
 
 function SectionHeading({ children, caption }) {
   return (

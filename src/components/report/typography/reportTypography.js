@@ -13,7 +13,7 @@
  * layout logic. It only decides how type is set.
  *
  * ── FONT RULES ────────────────────────────────────────────────────────────
- *   Headings: Futura PT Light
+ *   Headings: Didact Gothic
  *   Body:     Didact Gothic Regular, Didact Gothic Italic where italics apply
  *   Fallback: Century Gothic when a preferred face is unavailable
  *
@@ -192,7 +192,7 @@ export function reportRoleStyle(role, profile = DEFAULT_REPORT_PROFILE) {
  * The brand recipe for a report SECTION heading — a page title, a section
  * heading or a card heading — at the size the caller's frame can carry.
  *
- * Family (Futura PT Light), weight, tracking (+100), line height (1.2) and case
+ * Family (Didact Gothic), weight, tracking (+100), line height (1.2) and case
  * all come from the tokens above, so no report surface can set its own: the
  * Technical Report, the Visual Report and the proposal pack read this one
  * function. Only the size is the caller's, because the Technical Report's A4

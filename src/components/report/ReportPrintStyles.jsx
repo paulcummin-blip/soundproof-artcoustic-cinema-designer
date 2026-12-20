@@ -11,8 +11,8 @@ export default function ReportPrintStyles() {
             @media print {
                 /* Global typography: the shared report system sets the body
                    face for every element that does not declare its own family.
-                   An element carrying an explicit font-family (the Futura PT
-                   Light headings, the Didact Gothic body copy) keeps it, so a
+                   An element carrying an explicit font-family (the Didact Gothic
+                   headings, the Didact Gothic body copy) keeps it, so a
                    heading is never flattened to the body face. */
                 *:not([style*="font-family"]) {
                     font-family: ${REPORT_FONT_BODY} !important;

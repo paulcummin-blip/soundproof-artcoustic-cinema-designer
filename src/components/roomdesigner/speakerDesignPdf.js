@@ -109,7 +109,7 @@ const SCHEDULE_CSS = `
   color: #625143;
 }
 .speaker-design-schedule h1 {
-  font-family: "Futura PT Light", "Futura PT", "Century Gothic", "Didact Gothic", sans-serif;
+  font-family: "Didact Gothic", "Futura PT", "Century Gothic", "Didact Gothic", sans-serif;
   font-size: 26px;
   font-weight: 400;
   margin: 2px 0 0;

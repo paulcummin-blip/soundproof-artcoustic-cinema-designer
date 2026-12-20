@@ -228,7 +228,7 @@ export default function ReportHeader({
                     disabled={!activeProjectId}
                     className="px-5 py-2.5 border shadow-sm hover:bg-[#F1F0EE] whitespace-nowrap"
                     style={{
-                        fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                        fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                         backgroundColor: "#F9F8F6",
                         borderColor: "#213428",
                         color: "#213428",
@@ -248,7 +248,7 @@ export default function ReportHeader({
                         disabled={!activeProjectId}
                         className="inline-flex items-center justify-center gap-2 whitespace-nowrap flex-shrink-0 px-5 py-2.5 border shadow-sm hover:bg-[#F1F0EE]"
                         style={{
-                            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                             backgroundColor: "#F9F8F6",
                             borderColor: "#625143",
                             color: "#625143",
@@ -267,7 +267,7 @@ export default function ReportHeader({
                     title={exportDisabled ? exportDisabledMessage : "Download Technical Report (PDF)"}
                     className="px-5 py-2.5 border shadow-sm hover:bg-[#F1F0EE] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                     style={{
-                        fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                        fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                         backgroundColor: "#FFFFFF",
                         borderColor: "#625143",
                         color: "#625143",
@@ -288,7 +288,7 @@ export default function ReportHeader({
                         title={cadExportDisabled ? "CAD export is preparing the project data. Please wait." : "Download CAD Overlay (DXF/SVG)"}
                         className="px-5 py-2.5 border shadow-sm hover:bg-[#F1F0EE] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                         style={{
-                            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                             backgroundColor: "#FFFFFF",
                             borderColor: "#625143",
                             color: "#625143",
@@ -340,7 +340,7 @@ export default function ReportHeader({
                                 disabled={cadExportDisabled}
                                 className="w-full mb-2 px-4 py-2 text-sm hover:bg-[#F9F8F6] disabled:cursor-not-allowed disabled:opacity-50"
                                 style={{
-                                    fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                                    fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                                     backgroundColor: "#FFFFFF",
                                     border: '1px solid #E6E4DD',
                                     color: "#1B1A1A",
@@ -355,7 +355,7 @@ export default function ReportHeader({
                                 disabled={cadExportDisabled}
                                 className="w-full px-4 py-2 text-sm hover:bg-[#F9F8F6] disabled:cursor-not-allowed disabled:opacity-50"
                                 style={{
-                                    fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+                                    fontFamily: "Didact Gothic, Century Gothic, sans-serif",
                                     backgroundColor: "#FFFFFF",
                                     border: '1px solid #E6E4DD',
                                     color: "#1B1A1A",

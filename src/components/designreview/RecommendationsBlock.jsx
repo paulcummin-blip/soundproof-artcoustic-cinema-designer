@@ -30,7 +30,7 @@ const COLORS = {
   label: "#9B8E82",
 };
 
-const FONT_HEADING = "'Futura PT Light', 'Century Gothic', sans-serif";
+const FONT_HEADING = "'Didact Gothic', 'Century Gothic', sans-serif";
 const FONT_BODY = "'Didact Gothic', 'Century Gothic', sans-serif";
 
 function formatCurrency(amount, currency) {

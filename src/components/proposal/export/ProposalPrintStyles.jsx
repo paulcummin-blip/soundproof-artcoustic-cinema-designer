@@ -115,7 +115,7 @@ export default function ProposalPrintStyles() {
           border-bottom: 1px solid #DCDBD6;
           break-after: avoid;
           page-break-after: avoid;
-          font-family: "Futura PT Light", "Century Gothic", sans-serif !important;
+          font-family: "Didact Gothic", "Century Gothic", sans-serif !important;
         }
 
         body.proposal-export-mode .proposal-print-section__body {
@@ -130,7 +130,7 @@ export default function ProposalPrintStyles() {
           margin: 6mm 0 2mm;
           break-after: avoid;
           page-break-after: avoid;
-          font-family: "Futura PT Light", "Century Gothic", sans-serif !important;
+          font-family: "Didact Gothic", "Century Gothic", sans-serif !important;
         }
 
         body.proposal-export-mode .proposal-print-section__body h3 {
@@ -461,7 +461,7 @@ ${buildReportTypographyCss({ scope: '.proposal-print-portal', profile: 'a4', pre
 
       /* Screen preview of the proposal document uses the same system. */
       .proposal-print-portal .proposal-print-section__title {
-        font-family: var(--report-font-heading, "Futura PT Light", "Century Gothic", sans-serif);
+        font-family: var(--report-font-heading, "Didact Gothic", "Century Gothic", sans-serif);
         letter-spacing: var(--report-heading-tracking, 0.1em);
         text-transform: uppercase;
       }

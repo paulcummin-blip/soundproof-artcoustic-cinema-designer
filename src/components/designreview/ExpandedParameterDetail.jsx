@@ -30,7 +30,7 @@ import SeatResultLayout from "@/components/designreview/SeatResultLayout";
 import { formatSeatLabel } from "@/components/utils/seatLabel";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
 
-const HEADING_FONT = "'Futura PT Light', 'Century Gothic', sans-serif";
+const HEADING_FONT = "'Didact Gothic', 'Century Gothic', sans-serif";
 const BODY_FONT = "'Didact Gothic', 'Century Gothic', sans-serif";
 
 const fmtIneq = (dir) => {

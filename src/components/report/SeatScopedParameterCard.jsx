@@ -32,7 +32,7 @@ export default function SeatScopedParameterCard({ param, perSeatResults, seatCou
       <CardHeader className="pb-2">
         <CardTitle
           className="text-sm font-semibold text-[#1B1A1A] leading-snug"
-          style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+          style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
         >
           P{param.id} — {param.title}
         </CardTitle>

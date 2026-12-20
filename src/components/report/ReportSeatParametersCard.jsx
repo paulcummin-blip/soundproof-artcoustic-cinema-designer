@@ -96,9 +96,9 @@ export default function ReportSeatParametersCard({
                             >
                                 <Card className="rp22-seat-card border-[#E6E4DD]">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-sm font-semibold text-[#1B1A1A] flex items-center gap-2" style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}>
+                                        <CardTitle className="text-sm font-semibold text-[#1B1A1A] flex items-center gap-2" style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}>
                                             {formatSeatLabel(seatId)}{' '}
-                                            <span className="text-xs font-semibold" style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif', color: suffixColor }}>{suffix}</span>
+                                            <span className="text-xs font-semibold" style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif', color: suffixColor }}>{suffix}</span>
                                         </CardTitle>
                                     </CardHeader>
                                     <CardContent className="space-y-2.5 text-xs">

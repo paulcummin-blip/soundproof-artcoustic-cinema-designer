@@ -220,7 +220,7 @@ export default function ClientSoundAroundListener({ p5Snapshot, seatResults, roo
           fontWeight: 300,
           color: "#213428",
           letterSpacing: "0.01em",
-          fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
         }}>
           Spatial Resolution
         </h1>

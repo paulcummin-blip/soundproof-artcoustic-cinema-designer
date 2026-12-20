@@ -64,7 +64,7 @@ export default function ClientSeatResultRows({
             letterSpacing: "0.06em",
             textTransform: "uppercase",
             textAlign: "center",
-            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
           }}
         >
           {heading}

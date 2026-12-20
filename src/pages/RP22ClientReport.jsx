@@ -1208,7 +1208,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
             fontSize: 22,
             fontWeight: 600,
             color: "#213428",
-            fontFamily: "Futura PT Light, Century Gothic, sans-serif",
+            fontFamily: "Didact Gothic, Century Gothic, sans-serif",
           }}>
             Project Report
           </h1>

@@ -182,7 +182,7 @@ export default function ComplianceReportPrint() {
             />
             <h1 
               className="text-3xl font-bold text-[#1B1A1A] mb-2"
-              style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+              style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
             >
               RP22 Compliance Report
             </h1>
@@ -195,7 +195,7 @@ export default function ComplianceReportPrint() {
             <div>
               <h2 
                 className="text-lg font-semibold text-[#1B1A1A] mb-3"
-                style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+                style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
               >
                 Room Results
               </h2>
@@ -211,7 +211,7 @@ export default function ComplianceReportPrint() {
             <div>
               <h2 
                 className="text-lg font-semibold text-[#1B1A1A] mb-3"
-                style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+                style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
               >
                 Seat Results
               </h2>
@@ -228,7 +228,7 @@ export default function ComplianceReportPrint() {
           <div className="print-page-break-before">
             <h2 
               className="text-2xl font-semibold text-[#1B1A1A] mb-6"
-              style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+              style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
             >
               RP22 Parameters (Room)
             </h2>
@@ -250,7 +250,7 @@ export default function ComplianceReportPrint() {
           <div className="print-page-break-before">
             <h2 
               className="text-2xl font-semibold text-[#1B1A1A] mb-6"
-              style={{ fontFamily: 'Futura PT Light, Century Gothic, sans-serif' }}
+              style={{ fontFamily: 'Didact Gothic, Century Gothic, sans-serif' }}
             >
               RP22 Parameters (Seat)
             </h2>
