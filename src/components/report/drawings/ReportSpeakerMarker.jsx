@@ -27,20 +27,49 @@ import React from 'react';
 
 import { SpeakerIcon, yHalfExtentM_physical } from '@/components/room/rv/RenderPrimitives';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
+import { resolveSpeakerYaw } from '@/components/utils/speakerAimResolver';
+import { getCanonicalRole } from '@/components/utils/surroundRoleMap';
 
-/** The orientation saved with the design, in degrees. Absent reads as 0°. */
-export function savedSpeakerYawDeg(speaker) {
-  const candidates = [
-    speaker?.rotationDeg,
-    speaker?.yawDeg,
-    speaker?.aim?.yawDeg,
-    speaker?.aimYawDeg,
-  ];
-  for (const candidate of candidates) {
-    const value = Number(candidate);
-    if (Number.isFinite(value)) return value;
-  }
-  return 0;
+/**
+ * The installed cabinet's plan orientation, in degrees — resolved by the SAME
+ * authorities the System Designer's plan draws from, never re-derived here.
+ *
+ *   · LCR (FL / FR) — the design's own LCR aim: the angle from the cabinet to
+ *     the reference seat when the LCR aim mode is angled, and 0° when it is
+ *     flat. That is exactly `buildLcrAngleInfo` / RoomVisualisation's memo, so
+ *     the report's front stage can never disagree with the plan.
+ *   · Wides, side and rear surrounds — `resolveSpeakerYaw`, the one aim
+ *     authority the plan view and the P17 engine both call. It resolves the
+ *     WALL-RELATIVE default for each role (SL −90°, SR +90°, LW −90°, RW +90°,
+ *     SBL / SBR 180°, a rear-wall-mounted side surround 180°) and honours the
+ *     design's aim-at-MLP toggles.
+ *
+ * This is why a saved rotation of zero never means "faces the same way on every
+ * wall": a side or rear cabinet's orientation comes from its role and its wall,
+ * not from a stored angle. `rotation.y` is deliberately NOT read — the aim
+ * authority excludes it as an unreliable default object.
+ *
+ * @param {Object} speaker
+ * @param {{ mlpPos?: {x,y}|null, lcrAngleInfo?: {L:number,R:number}|null, appState?: Object }} [context]
+ * @returns {number} yaw in degrees
+ */
+export function savedSpeakerYawDeg(speaker, { mlpPos = null, lcrAngleInfo = null, appState = {} } = {}) {
+  if (!speaker) return 0;
+  const canon = String(getCanonicalRole(speaker?.role) || speaker?.role || '').trim().toUpperCase();
+
+  // LCR: the design's own aim, stated by the LCR angle authority.
+  if (canon === 'FL' || canon === 'L') return Number(lcrAngleInfo?.L) || 0;
+  if (canon === 'FR' || canon === 'R') return Number(lcrAngleInfo?.R) || 0;
+
+  // Everything else: the one aim authority, including its wall-relative defaults.
+  return resolveSpeakerYaw({
+    speaker,
+    mlpPos: mlpPos && Number.isFinite(Number(mlpPos.x)) && Number.isFinite(Number(mlpPos.y))
+      ? { x: Number(mlpPos.x), y: Number(mlpPos.y) }
+      : null,
+    appState,
+    getCanonicalRole,
+  });
 }
 
 const FALLBACK = { widthM: 0.27, heightM: 0.27, depthM: 0.082 };
@@ -93,13 +122,13 @@ export function speakerViewSizeM(speaker, view = 'plan') {
  * pixels. A label placed with this never lands on the artwork, whatever the
  * model's size or the orientation it was saved in.
  */
-export function speakerMarkerHalfExtentPx(speaker, scale, view = 'plan') {
+export function speakerMarkerHalfExtentPx(speaker, scale, view = 'plan', context = {}) {
   const pxPerM = Number(scale);
   if (!(pxPerM > 0)) return 0;
   const dims = speakerCabinetDimsM(speaker);
   if (view !== 'plan') return (speakerViewSizeM(speaker, view).heightM * pxPerM) / 2;
   if (dims.round) return ((dims.diameterM || dims.widthM) * pxPerM) / 2;
-  return yHalfExtentM_physical(dims.depthM, dims.widthM, savedSpeakerYawDeg(speaker)) * pxPerM;
+  return yHalfExtentM_physical(dims.depthM, dims.widthM, savedSpeakerYawDeg(speaker, context)) * pxPerM;
 }
 
 const MIN_BOX_PX = 4;
@@ -172,6 +201,13 @@ export default function ReportSpeakerMarker({
   scale,
   view = 'plan',
   tone = TONE,
+  // The design's own orientation context, supplied by the page that draws it:
+  // the reference seat and the design's aim toggles. Absent, the aim authority
+  // still resolves each role's wall-relative default, so a side or rear cabinet
+  // is never drawn facing the front wall.
+  mlpPos = null,
+  lcrAngleInfo = null,
+  aimState = null,
 }) {
   if (!speaker || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
   if (!(Number(scale) > 0)) return null;
@@ -180,6 +216,7 @@ export default function ReportSpeakerMarker({
   const py = Number(y);
   const pxPerM = Number(scale);
   const dims = speakerCabinetDimsM(speaker);
+  const orientation = { mlpPos, lcrAngleInfo, appState: aimState || {} };
 
   let shape = null;
   if (view === 'front' || view === 'side') {
@@ -213,7 +250,7 @@ export default function ReportSpeakerMarker({
           speaker={speaker}
           canvasX={px}
           canvasY_raw={py}
-          yawDeg={savedSpeakerYawDeg(speaker)}
+          yawDeg={savedSpeakerYawDeg(speaker, orientation)}
           scale={pxPerM}
         />
       )}

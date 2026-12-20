@@ -18,6 +18,9 @@ import { resolveRspLabelPlacement } from "./ClientSpeakerBalance";
 import ReportSpeakerMarker, {
   speakerCabinetDimsM,
 } from "@/components/report/drawings/ReportSpeakerMarker";
+// The design's own LCR aim, from the same authority the System Designer's plan
+// and the CAD export read. The report never re-derives an angle.
+import { buildLcrAngleInfo } from "@/components/roomdesigner/buildProjectCadPayload";
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -72,6 +75,7 @@ export default function ClientP2SystemArchitecture({
   screenFrontPlaneM,
   screenWidthM,
   placedSpeakers,
+  lcrAimMode = null,
   print,
   printPart,
 }) {

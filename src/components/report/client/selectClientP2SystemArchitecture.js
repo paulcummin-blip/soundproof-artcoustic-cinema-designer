@@ -32,10 +32,17 @@ export function selectClientP2SystemArchitecture(engineeringSummary, placedSpeak
 
   const enabledSubs = (Array.isArray(subwooferInstances) ? subwooferInstances : [])
     .filter((sub) => sub?.enabled !== false && sub?.position);
+  // The installed product travels with the position. The drawing sizes each
+  // cabinet from the registry's own figures for the model actually installed
+  // (a SUB2-12 is 500 × 255 mm in plan, not the generic fallback) and orients it
+  // by the rotation saved with the design. Dropping the model here is what made
+  // every subwoofer draw at the fallback size.
   const subwoofers = enabledSubs.map((sub) => ({
     id: sub.id || `sub-${sub.position.x?.toFixed(2)}-${sub.position.y?.toFixed(2)}`,
     x: Number(sub.position.x),
     y: Number(sub.position.y),
+    model: sub.model ?? sub.speakerModel ?? sub.modelKey ?? null,
+    rotationDeg: Number(sub.rotationDeg) || 0,
   }));
 
   return {
