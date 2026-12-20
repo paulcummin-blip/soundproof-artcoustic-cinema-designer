@@ -12,7 +12,7 @@ import { RP22_GRADE_TOKENS } from "@/components/utils/rp22Colors";
 import { isAssessedLevel } from "../visualReportSeatStyle";
 import { Check } from "lucide-react";
 import BassExtensionScale from "../BassExtensionScale";
-import BassResultCallout from "../BassResultCallout";
+import RP22GradingPill from "@/components/ui/RP22GradingPill";
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -143,7 +143,6 @@ export default function PrintBassCapabilityContent({ bassPerformance, heading = 
   const p14TargetBasisLabel = p14?.targetBasisLabel || "Minimum";
   const p14TargetDb = p14?.requestedTargetDb;
 
-  const p18LevelLabel = p18 ? levelToLabel(p18.achievedLevel) : null;
   const p18Hz = p18?.achievedHz;
   const p18BasisLabel = p18?.targetBasisLabel || "Minimum";
 
@@ -201,25 +200,27 @@ export default function PrintBassCapabilityContent({ bassPerformance, heading = 
         {/* P18 */}
         {hasP18 && (
           <div style={{ width: "100%", maxWidth: 460 }}>
+            {/* The parameter heading carries the published RP22 level beside it.
+                The extension scale below states the achieved frequency, so the
+                level is never restated in a second line and the frequency is
+                never repeated as a separate result box. */}
             <div style={{
-              fontSize: 10,
-              fontWeight: 600,
-              color: "#625143",
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              marginBottom: 3,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              marginBottom: 6,
             }}>
-              P18 — Low-Frequency Extension
+              <div style={{
+                fontSize: 10,
+                fontWeight: 600,
+                color: "#625143",
+                textTransform: "uppercase",
+                letterSpacing: "0.06em",
+              }}>
+                P18 — Low-Frequency Extension
+              </div>
+              <RP22GradingPill level={p18?.achievedLevel} variant="printCompact" />
             </div>
-            <div style={{
-              fontSize: 16,
-              fontWeight: 600,
-              color: "#213428",
-              fontFamily: HEADING_FONT,
-            }}>
-              P18 — {p18LevelLabel}
-            </div>
-            <BassResultCallout achievedHz={p18Hz} achievedLevel={p18?.achievedLevel} variant="print" />
             <BassExtensionScale achievedHz={p18Hz} targetBasis={p18?.targetBasis} variant="print" />
             <div style={{ fontSize: 10, color: "#625143", marginTop: 8 }}>
               {p18BasisLabel} grading basis

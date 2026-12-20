@@ -23,7 +23,7 @@ import { RP22_GRADE_TOKENS, resolveGradeToken } from "@/components/utils/rp22Col
 import { isAssessedLevel } from "./visualReportSeatStyle";
 import { Check } from "lucide-react";
 import BassExtensionScale from "./BassExtensionScale";
-import BassResultCallout from "./BassResultCallout";
+import RP22GradingPill from "@/components/ui/RP22GradingPill";
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -181,7 +181,6 @@ export default function ClientBassCapability({ bassPerformance, heading = DEFAUL
   const p14TargetBasisLabel = p14?.targetBasisLabel || "Minimum";
   const p14TargetDb = p14?.requestedTargetDb;
 
-  const p18LevelLabel = p18 ? levelToLabel(p18.achievedLevel) : null;
   const p18Hz = p18?.achievedHz;
   const p18BasisLabel = p18?.targetBasisLabel || "Minimum";
 
@@ -271,27 +270,27 @@ export default function ClientBassCapability({ bassPerformance, heading = DEFAUL
       {/* ── P18 — Low-Frequency Extension ── */}
       {hasP18 && (
         <div style={{ marginBottom: 36 }}>
+          {/* The parameter heading carries the published RP22 level beside it.
+              The extension scale below states the achieved frequency, so the
+              level is never restated in a second line and the frequency is
+              never repeated as a separate result box. */}
           <div style={{
-            fontSize: 11,
-            fontWeight: 600,
-            color: "#625143",
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            marginBottom: 6,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 10,
           }}>
-            P18 — Low-Frequency Extension
+            <div style={{
+              fontSize: 11,
+              fontWeight: 600,
+              color: "#625143",
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+            }}>
+              P18 — Low-Frequency Extension
+            </div>
+            <RP22GradingPill level={p18?.achievedLevel} />
           </div>
-          <div style={{
-            fontSize: 18,
-            fontWeight: 600,
-            color: "#213428",
-            fontFamily: HEADING_FONT,
-          }}>
-            P18 — {p18LevelLabel}
-          </div>
-          {/* Result callout — the P18 result stated plainly, sized to be read
-              at normal PDF viewing size. */}
-          <BassResultCallout achievedHz={p18Hz} achievedLevel={p18?.achievedLevel} />
           {/* Frequency scale — the achieved extension marked and labelled */}
           <BassExtensionScale
             achievedHz={p18Hz}
