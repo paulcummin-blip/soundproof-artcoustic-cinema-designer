@@ -294,14 +294,28 @@ export default function ClientReportPrintStyles() {
         text-align: center;
       }
 
-      /* ── Drawing region — fills remaining space, SVG centred ── */
+      /* ── Drawing region — capped illustration height (REPORT-06) ──
+         A parameter illustration occupies at most 55% of the printable
+         content area, so the result, its supporting detail and the product
+         justification beneath it always have room. The drawing keeps its own
+         aspect ratio and stays centred inside that box: the space it gives up
+         is simply not used, so no geometry, dimension or label is ever
+         stretched, cropped or clipped to make it fit. */
       body.client-report-printing .client-report-print-drawing {
-        flex: 1;
+        flex: 1 1 auto;
+        max-height: 55%;
         min-height: 0;
         display: flex !important;
         align-items: center;
         justify-content: center;
         width: 100%;
+      }
+
+      /* A result stack, not an illustration (the P14/P18 page), keeps the
+         height its own content needs and is never capped. */
+      body.client-report-printing .client-report-print-drawing--flow {
+        flex: 0 0 auto;
+        max-height: none;
       }
 
       body.client-report-printing .client-report-print-svg {
@@ -605,14 +619,25 @@ export default function ClientReportPrintStyles() {
           text-align: center;
         }
 
-        /* ── Drawing region — fills remaining space, SVG centred ── */
+        /* ── Drawing region — capped illustration height (REPORT-06) ──
+           Same 55% cap as the screen composition, so the printed page and the
+           preview agree: illustration above, result and product justification
+           beneath, nothing stretched and nothing clipped. */
         .client-report-print-drawing {
-          flex: 1;
+          flex: 1 1 auto;
+          max-height: 55%;
           min-height: 0;
           display: flex !important;
           align-items: center;
           justify-content: center;
           width: 100%;
+        }
+
+        /* A result stack, not an illustration (the P14/P18 page), keeps the
+           height its own content needs and is never capped. */
+        .client-report-print-drawing--flow {
+          flex: 0 0 auto;
+          max-height: none;
         }
 
         .client-report-print-svg {

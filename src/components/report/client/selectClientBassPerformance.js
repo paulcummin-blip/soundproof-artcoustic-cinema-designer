@@ -40,7 +40,11 @@ export function selectClientBassPerformance(engineeringSummary, seatingPositions
 
   const p18 = p18Result ? {
     achievedLevel: p18Result.level ?? null,
-    achievedHz: finite(p18Result.value),
+    // The published extension is the result's own value. The stated design
+    // frequency is read only when a saved publication carries no numeric
+    // value at all, so the P18 result box can never render empty while the
+    // publication still states a frequency.
+    achievedHz: finite(p18Result.value ?? p18Result.rawValue ?? p18Result.designHz),
     designHz: finite(p18Result.designHz),
     targetBasis: p18Result.targetBasis || null,
     targetBasisLabel: p18Result.targetBasisLabel || (p18Result.targetBasis === "recommended" ? "Recommended" : "Minimum"),

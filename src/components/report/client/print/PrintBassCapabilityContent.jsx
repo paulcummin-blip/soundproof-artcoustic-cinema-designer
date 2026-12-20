@@ -121,7 +121,7 @@ export default function PrintBassCapabilityContent({ bassPerformance, heading = 
           <h1 className="client-report-print-heading__title">{heading}</h1>
           <p className="client-report-print-heading__subtitle">RP22 Parameters 14 &amp; 18 — Output Capability and Low-Frequency Extension</p>
         </div>
-        <div className="client-report-print-drawing" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="client-report-print-drawing client-report-print-drawing--flow" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div style={{
             fontSize: 16,
             color: "#8A8580",
@@ -153,7 +153,7 @@ export default function PrintBassCapabilityContent({ bassPerformance, heading = 
         <h1 className="client-report-print-heading__title">{heading}</h1>
         <p className="client-report-print-heading__subtitle">RP22 Parameters 14 &amp; 18 — Output Capability and Low-Frequency Extension</p>
       </div>
-      <div className="client-report-print-drawing" style={{
+      <div className="client-report-print-drawing client-report-print-drawing--flow" style={{
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
