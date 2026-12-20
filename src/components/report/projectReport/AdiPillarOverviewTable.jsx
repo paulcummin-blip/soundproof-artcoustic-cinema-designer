@@ -1,10 +1,9 @@
 /**
  * AdiPillarOverviewTable
  * ----------------------
- * The compact RP22 Performance Overview table at the foot of the redesigned ADI
- * Design Highlights page: the three RP22 pillars (Spatial Resolution, Dynamic
- * Range, Timbre Matching) with a Primary Seating and Secondary Seating level
- * pill each.
+ * The RP22 Performance Overview table at the foot of the redesigned ADI Design
+ * Highlights page: the three RP22 pillars (Spatial Resolution, Dynamic Range,
+ * Timbre Matching) with a Primary Seating and Secondary Seating level pill each.
  *
  * Each pill reports the WORST valid assessed RP22 level within that pillar for
  * the relevant seating group — the limiting level. It reuses the SAME
@@ -18,7 +17,23 @@
  *   RSP-scoped (P19) → Primary group only, never attributed to secondary.
  * A pillar with no assessed parameter for a group renders a neutral dash.
  *
- * Presentation only. Print-friendly: uses the printCompact pill variant.
+ * ── TYPOGRAPHY ────────────────────────────────────────────────────────────
+ * REPORT-07B.5. This table is a SECTION of the page it sits on, not a footnote
+ * beneath the pillars, so its type comes from the SAME authority the pillar
+ * sections use:
+ *
+ *   section heading   reportTypeRole('sectionHeading')  — the identical call the
+ *                     pillar headings make, so the two can never diverge in size,
+ *                     weight, tracking, leading or case
+ *   table content     reportTypeRole('tableContent')
+ *   column headings   reportTypeRole('tableHeading')
+ *
+ * Each role is taken WHOLE. The component states no point size of its own and
+ * borrows no size from another role, which is what previously let this table
+ * read as fine print while the pillars above it read as headings.
+ *
+ * Presentation only. Print-friendly: uses the printCompact pill variant, whose
+ * label size is the approved performance-pill role.
  */
 
 import React from 'react';
@@ -26,7 +41,7 @@ import RP22GradingPill from '@/components/ui/RP22GradingPill';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
-  REPORT_TYPE_ROLES as ROLES,
+  reportTypeRole,
 } from '@/components/report/typography/reportTypography';
 import {
   PARAM_CATEGORY_COLOURS,
@@ -42,29 +57,39 @@ const DASH = '—';
 export default function AdiPillarOverviewTable({ overview = null, print = false, flow = false }) {
   if (!overview) return null;
 
-  // REPORT-07B.4: the overview prints at its approved roles — table content
-  // 10pt, column headings 9pt — so it reads at the same physical size as every
-  // other table in the report instead of as a footnote beneath the pillars.
-  const labelFont = print ? ROLES.tableContent.size : 10;
-  const headerFont = print ? ROLES.tableHeading.size : 8.5;
-  const cellPad = print ? '2.2mm 1.5mm' : '5px 4px';
+  // The section heading takes the SAME role recipe the pillar headings take.
+  const headingStyle = print
+    ? reportTypeRole('sectionHeading')
+    : {
+        fontFamily: FONT_HEADING, fontSize: 16, fontWeight: 400,
+        letterSpacing: '0.01em', lineHeight: 1.2, textTransform: 'uppercase', color: INK,
+      };
+  const columnHeadingStyle = print
+    ? reportTypeRole('tableHeading')
+    : {
+        fontFamily: FONT_BODY, fontSize: 8.5, fontWeight: 600,
+        letterSpacing: '0.08em', lineHeight: 1.25, textTransform: 'uppercase', color: MUTED,
+      };
+  const cellStyle = print
+    ? reportTypeRole('tableContent')
+    : { fontFamily: FONT_BODY, fontSize: 10, lineHeight: 1.35, color: '#3E4349' };
+
+  // Deliberate page use: every row is the same height and every cell is centred
+  // on it, so the three pillars read as one evenly-set table rather than as three
+  // tightly packed lines.
+  const rowHeight = print ? '9.5mm' : 30;
+  const cellPad = print ? '2.4mm 2mm' : '6px 4px';
 
   return (
     <div data-print-overview="" style={{
       // In the print flow the page's own gap spaces this section from the one above.
       marginTop: flow ? 0 : (print ? '3mm' : 14),
       borderTop: `2px solid ${INK}`,
-      paddingTop: print ? '3mm' : 8,
+      paddingTop: print ? '3.5mm' : 10,
     }}>
       <div style={{
-        fontFamily: FONT_HEADING,
-        fontSize: print ? ROLES.sectionHeading.size : 13,
-        fontWeight: ROLES.sectionHeading.weight,
-        letterSpacing: ROLES.sectionHeading.tracking,
-        lineHeight: ROLES.sectionHeading.leading,
-        textTransform: 'uppercase',
-        color: INK,
-        marginBottom: print ? '2mm' : 6,
+        ...headingStyle,
+        marginBottom: print ? '2.5mm' : 8,
       }}>
         RP22 Performance Overview
       </div>
@@ -73,32 +98,21 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
         width: '100%',
         borderCollapse: 'collapse',
         fontFamily: FONT_BODY,
-        fontSize: labelFont,
       }}>
         <thead>
           <tr>
             <th style={{
+              ...columnHeadingStyle,
               textAlign: 'left',
               padding: cellPad,
-              fontFamily: FONT_BODY,
-              fontSize: headerFont,
-              fontWeight: ROLES.tableHeading.weight,
-              color: MUTED,
-              letterSpacing: ROLES.tableHeading.tracking,
-              textTransform: 'uppercase',
               borderBottom: `1px solid ${RULE}`,
             }}>
               Pillar
             </th>
             <th style={{
+              ...columnHeadingStyle,
               textAlign: 'center',
               padding: cellPad,
-              fontFamily: FONT_BODY,
-              fontSize: headerFont,
-              fontWeight: ROLES.tableHeading.weight,
-              color: MUTED,
-              letterSpacing: ROLES.tableHeading.tracking,
-              textTransform: 'uppercase',
               width: '25%',
               textWrap: 'balance',
               borderBottom: `1px solid ${RULE}`,
@@ -106,14 +120,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
               Primary seats no lower than
             </th>
             <th style={{
+              ...columnHeadingStyle,
               textAlign: 'center',
               padding: cellPad,
-              fontFamily: FONT_BODY,
-              fontSize: headerFont,
-              fontWeight: ROLES.tableHeading.weight,
-              color: MUTED,
-              letterSpacing: ROLES.tableHeading.tracking,
-              textTransform: 'uppercase',
               width: '25%',
               textWrap: 'balance',
               borderBottom: `1px solid ${RULE}`,
@@ -129,9 +138,11 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
             const primaryLevel = data.primary?.level || null;
             const secondaryLevel = data.secondary?.level || null;
             return (
-              <tr key={pillar}>
+              <tr key={pillar} style={{ height: rowHeight }}>
                 <td style={{
+                  ...cellStyle,
                   padding: cellPad,
+                  verticalAlign: 'middle',
                   borderBottom: `1px solid ${RULE}`,
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: print ? '1.5mm' : 6 }}>
@@ -144,8 +155,8 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
                       flexShrink: 0,
                     }} />
                     <span style={{
+                      ...cellStyle,
                       fontFamily: FONT_HEADING,
-                      fontSize: labelFont,
                       color: INK,
                       whiteSpace: 'nowrap',
                     }}>
@@ -154,8 +165,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
                   </div>
                 </td>
                 <td style={{
-                  textAlign: 'center',
                   padding: cellPad,
+                  verticalAlign: 'middle',
+                  textAlign: 'center',
                   borderBottom: `1px solid ${RULE}`,
                 }}>
                   <RP22GradingPill
@@ -164,8 +176,9 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
                   />
                 </td>
                 <td style={{
-                  textAlign: 'center',
                   padding: cellPad,
+                  verticalAlign: 'middle',
+                  textAlign: 'center',
                   borderBottom: `1px solid ${RULE}`,
                 }}>
                   <RP22GradingPill
