@@ -8,9 +8,12 @@
  * underneath stays mounted exactly as the capture pipeline needs it; this screen
  * only covers it. It is screen-only and marked so print styles never carry it.
  *
- * Presentation only. Every status, tick, message and action is supplied by the
- * caller from lifecycle signals the generation page already holds. Nothing here
- * starts, retries, stores or registers anything.
+ * REPORT-05D. Presentation only. The brand block is the one shared Sound Proof
+ * lockup (no local styling), the headline is a deliberate two-line statement,
+ * and the four stages sit on a fixed grid whose reserved message slot means the
+ * screen never jumps as progress advances. Every status, tick, message and
+ * action is still supplied by the caller from lifecycle signals the generation
+ * page already holds. Nothing here starts, retries, stores or registers anything.
  */
 
 import React from 'react';
@@ -36,13 +39,50 @@ const PENDING = '#C3BCA9';
 const BACKGROUND = '#F6F3EE';
 const RULE = '#DCD6CB';
 const FAIL = '#8B4A2B';
-const FAIL_BG = '#F6E7E1';
-const FAIL_BORDER = '#E4C9BC';
 
-const HEADLINE = {
-  [GENERATION_MODE.WORKING]: 'Your cinema design is coming together.',
-  [GENERATION_MODE.READY]: 'Your Technical Report is ready.',
+// One vertical rhythm for the whole screen: every gap is a deliberate step, so
+// the branding, headline, copy, project block, progress and actions relate to
+// each other consistently in every state.
+const GAP = Object.freeze({
+  rule: 26,
+  headline: 26,
+  copy: 14,
+  project: 24,
+  steps: 26,
+  reassurance: 18,
+  timer: 14,
+  action: 24,
+});
+
+// The stage grid: a fixed icon column and a fixed label column, so all four
+// marks and all four labels align on the same axes and stay put.
+const STEP_GRID = {
+  display: 'grid',
+  gridTemplateColumns: '20px minmax(0, 1fr)',
+  columnGap: 14,
+  alignItems: 'start',
 };
+
+// Reserved height for a stage's supplementary message. It is always present, so
+// a message appearing or clearing never moves the stage below it.
+const DETAIL_SLOT_HEIGHT = 18;
+
+// The headline is two deliberate lines: the subject, then the statement, in a
+// slightly smaller and lighter voice. Both stay on one line at every width.
+const HEADLINE = {
+  [GENERATION_MODE.WORKING]: { lead: 'Your Cinema Design', tail: 'is coming together.' },
+  [GENERATION_MODE.READY]: { lead: 'Your Technical Report', tail: 'is ready.' },
+  [GENERATION_MODE.FAILED]: { lead: 'Your Technical Report', tail: 'could not be completed.' },
+};
+
+// Supporting copy states only what the mode genuinely means. Pending, attention
+// and failed states are explained by their own notice, never by process copy.
+const SUPPORT = {
+  [GENERATION_MODE.WORKING]: 'ADI is bringing together your acoustic engineering, product specification and predicted performance to create your Technical Report.',
+  [GENERATION_MODE.READY]: 'Your cinema design, engineering analysis and product specification are complete and saved to your Project Library.',
+};
+
+const COPY_MAX_WIDTH = 420;
 
 function StepMark({ state }) {
   const box = { width: 20, height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
@@ -100,20 +140,21 @@ function Notice({ notice, tone, onRetryItem, onRetryGeneric }) {
     <div
       role={failed ? 'alert' : 'status'}
       style={{
-        marginTop: 28,
+        marginTop: GAP.project,
+        marginLeft: 'auto',
+        marginRight: 'auto',
+        maxWidth: COPY_MAX_WIDTH,
         textAlign: 'left',
-        padding: '16px 18px',
-        borderRadius: 8,
-        background: failed ? FAIL_BG : '#EFEBE3',
-        border: `1px solid ${failed ? FAIL_BORDER : RULE}`,
+        borderLeft: `2px solid ${failed ? FAIL : TAUPE}`,
+        paddingLeft: 16,
       }}
     >
       <div style={{ fontSize: 14, color: failed ? FAIL : CHARCOAL, fontFamily: BODY, fontWeight: 600 }}>{notice.heading}</div>
-      <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.55, color: failed ? FAIL : TAUPE, fontFamily: BODY }}>{notice.message}</p>
+      <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.6, color: failed ? FAIL : TAUPE, fontFamily: BODY, textWrap: 'pretty' }}>{notice.message}</p>
       {notice.items.map((item) => (
         <div key={item.key} style={{ marginTop: 12 }}>
           {item.message && item.message !== notice.message && (
-            <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.5, color: failed ? FAIL : TAUPE, fontFamily: BODY }}>{item.message}</p>
+            <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.6, color: failed ? FAIL : TAUPE, fontFamily: BODY, textWrap: 'pretty' }}>{item.message}</p>
           )}
           {onRetryItem && (
             <button type="button" onClick={() => onRetryItem(item.key)} style={actionButton(true)}>{item.retryLabel}</button>
@@ -149,8 +190,8 @@ export default function TechnicalReportGenerationOverlay({
   const ready = mode === GENERATION_MODE.READY;
   const working = mode === GENERATION_MODE.WORKING;
   const failed = mode === GENERATION_MODE.FAILED;
-  const calm = mode === GENERATION_MODE.PENDING || mode === GENERATION_MODE.ATTENTION;
   const headline = HEADLINE[mode] || HEADLINE[GENERATION_MODE.WORKING];
+  const support = SUPPORT[mode] || null;
   const showReassurance = working && stageSeconds >= REASSURANCE_AFTER_SECONDS;
   const savingStage = steps[2]?.state === STEP_STATE.ACTIVE;
 
@@ -170,54 +211,123 @@ export default function TechnicalReportGenerationOverlay({
         fontFamily: BODY,
       }}
     >
-      <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '56px 24px' }}>
-        <div style={{ width: '100%', maxWidth: 560, textAlign: 'center' }}>
-          {/* The official Sound Proof logo, centred, with both positioning lines
-              directly beneath it: the same lockup the main menu and the report
-              covers carry. It is shown in every state of this screen — preparing,
-              complete and failed — so the screen never changes identity. */}
+      <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+        <div style={{ width: '100%', maxWidth: 520, textAlign: 'center' }}>
+          {/* The one shared Sound Proof brand block — the same component, and the
+              same styling, as the main menu. It is shown in every state of this
+              screen, so the screen never changes identity. */}
           <SoundProofBrandLockup />
-          <div style={{ width: 44, height: 1, background: PENDING, margin: '32px auto' }} />
+
+          <div style={{ width: 44, height: 1, background: RULE, margin: `${GAP.rule}px auto 0` }} />
 
           <div role="status" aria-live="polite">
-            <h1 style={{ margin: 0, fontFamily: HEADING, fontSize: 34, lineHeight: 1.2, fontWeight: 300, color: GREEN, letterSpacing: '0.005em' }}>
-              {headline}
+            <h1
+              style={{
+                margin: `${GAP.headline}px 0 0`,
+                fontFamily: HEADING,
+                fontSize: 'clamp(24px, 5.6vw, 32px)',
+                lineHeight: 1.18,
+                fontWeight: 300,
+                color: GREEN,
+                letterSpacing: '0.005em',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {headline.lead}
             </h1>
-            <p style={{ margin: '18px auto 0', maxWidth: 480, fontSize: 15, lineHeight: 1.65, color: TAUPE }}>
-              {ready
-                ? 'Your cinema design, engineering analysis and product specification are complete and saved to your Project Library.'
-                : 'ADI is preparing your Technical Report, bringing together the acoustic engineering, product specification and predicted performance of your cinema.'}
-            </p>
+            <div
+              style={{
+                marginTop: 4,
+                fontFamily: HEADING,
+                fontSize: 'clamp(19px, 4.4vw, 25px)',
+                lineHeight: 1.24,
+                fontWeight: 300,
+                color: TAUPE,
+                letterSpacing: '0.005em',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {headline.tail}
+            </div>
+
+            {support && (
+              <p
+                style={{
+                  margin: `${GAP.copy}px auto 0`,
+                  maxWidth: COPY_MAX_WIDTH,
+                  fontSize: 15,
+                  lineHeight: 1.65,
+                  color: TAUPE,
+                  textWrap: 'pretty',
+                }}
+              >
+                {support}
+              </p>
+            )}
           </div>
 
           {(projectName || versionLabel) && (
-            <div style={{ marginTop: 26 }}>
-              {projectName && <div style={{ fontSize: 18, color: CHARCOAL, fontWeight: 600 }}>{projectName}</div>}
-              {versionLabel && <div style={{ marginTop: 3, fontSize: 14, color: MUTED }}>{versionLabel}</div>}
+            <div style={{ marginTop: GAP.project }}>
+              {projectName && (
+                <div style={{ fontSize: 17, color: CHARCOAL, fontWeight: 600, lineHeight: 1.3 }}>{projectName}</div>
+              )}
+              {versionLabel && (
+                <div style={{ marginTop: 3, fontSize: 13, color: MUTED, lineHeight: 1.4 }}>{versionLabel}</div>
+              )}
             </div>
           )}
 
-          <ol style={{ listStyle: 'none', margin: '36px auto 0', padding: 0, display: 'inline-flex', flexDirection: 'column', gap: 14, textAlign: 'left' }}>
-            {steps.map((step) => {
+          <ol
+            style={{
+              listStyle: 'none',
+              margin: `${GAP.steps}px auto 0`,
+              padding: 0,
+              width: '100%',
+              maxWidth: 380,
+              textAlign: 'left',
+            }}
+          >
+            {steps.map((step, index) => {
               const active = step.state === STEP_STATE.ACTIVE || step.state === STEP_STATE.ATTENTION || step.state === STEP_STATE.FAILED;
               const done = step.state === STEP_STATE.DONE;
+              const detail = step.state === STEP_STATE.ACTIVE ? secondary : null;
               return (
-                <li key={step.label} aria-current={active ? 'step' : undefined}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <li
+                  key={step.label}
+                  aria-current={active ? 'step' : undefined}
+                  style={{ ...STEP_GRID, paddingTop: index === 0 ? 0 : 10 }}
+                >
+                  <span style={{ height: 22, display: 'inline-flex', alignItems: 'center' }}>
                     <StepMark state={step.state} />
-                    <span style={{
-                      fontSize: 15,
-                      color: step.state === STEP_STATE.FAILED ? FAIL : done || active ? GREEN : PENDING,
-                      fontWeight: active ? 600 : 400,
-                      letterSpacing: '0.01em',
-                    }}
+                  </span>
+                  <span style={{ minWidth: 0 }}>
+                    <span
+                      style={{
+                        display: 'block',
+                        lineHeight: '22px',
+                        fontSize: 15,
+                        color: step.state === STEP_STATE.FAILED ? FAIL : done || active ? GREEN : PENDING,
+                        fontWeight: active ? 600 : 400,
+                        letterSpacing: '0.01em',
+                      }}
                     >
                       {step.label}
                     </span>
-                  </div>
-                  {step.state === STEP_STATE.ACTIVE && secondary && (
-                    <div style={{ margin: '4px 0 0 32px', fontSize: 13, color: TAUPE }}>{secondary}</div>
-                  )}
+                    {/* Reserved, always-present message slot: a message appearing
+                        or clearing never moves the stages beneath it. */}
+                    <span
+                      style={{
+                        display: 'block',
+                        height: DETAIL_SLOT_HEIGHT,
+                        lineHeight: `${DETAIL_SLOT_HEIGHT}px`,
+                        fontSize: 13,
+                        color: TAUPE,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {detail || ''}
+                    </span>
+                  </span>
                 </li>
               );
             })}
@@ -225,20 +335,34 @@ export default function TechnicalReportGenerationOverlay({
 
           {notice && <Notice notice={notice} tone={failed ? 'failed' : 'calm'} onRetryItem={onRetryItem} onRetryGeneric={onRetryGeneric} />}
 
-          {showReassurance && (
-            <div role="status" style={{ marginTop: 26, fontSize: 13, color: TAUPE }}>
-              <div>ADI is still preparing your report.</div>
-              {savingStage && <div style={{ marginTop: 2, color: MUTED }}>Keep this page open while your document is saved.</div>}
-              {waitingDetail && <div style={{ marginTop: 6, color: MUTED }}>{waitingDetail}</div>}
-            </div>
-          )}
+          {/* Reserved reassurance band: the elapsed timer and the actions below
+              keep their exact position whether or not this text is showing. */}
+          <div role="status" style={{ minHeight: 34, marginTop: GAP.reassurance, fontSize: 13, lineHeight: 1.6, color: MUTED }}>
+            {showReassurance && (
+              <>
+                <div style={{ color: TAUPE }}>ADI is still preparing your report.</div>
+                {savingStage && <div>Keep this page open while your document is saved.</div>}
+                {waitingDetail && <div>{waitingDetail}</div>}
+              </>
+            )}
+          </div>
 
-          <div style={{ marginTop: showReassurance ? 14 : 30, fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>
+          <div
+            style={{
+              marginTop: GAP.timer,
+              fontSize: 12,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: MUTED,
+              fontVariantNumeric: 'tabular-nums',
+              fontFeatureSettings: '"tnum"',
+            }}
+          >
             {ready ? 'Completed in' : 'Elapsed'} {formatElapsed(elapsedSeconds)}
           </div>
 
           {ready && onView && (
-            <div style={{ marginTop: 30 }}>
+            <div style={{ marginTop: GAP.action }}>
               <button
                 type="button"
                 onClick={onView}
@@ -250,7 +374,7 @@ export default function TechnicalReportGenerationOverlay({
           )}
 
           {!ready && onBack && (
-            <div style={{ marginTop: calm || failed ? 24 : 34 }}>
+            <div style={{ marginTop: GAP.action }}>
               <button
                 type="button"
                 onClick={onBack}
