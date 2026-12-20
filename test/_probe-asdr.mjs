@@ -1,41 +1,33 @@
 // TEMPORARY diagnostic — ASDR-01.1 verification of the Osprey House summary.
 // Removed once the regression suite is in place.
 import { readFileSync } from 'node:fs';
-import {
-  calculateScopedRoomDesignRating,
-} from '../src/components/report/technical/artcousticSystemDesignRating.js';
-import {
-  getCategoryFloorSummaries,
-  getDesignPerformanceIndex,
-} from '../src/components/report/technical/designRatingPresentation.js';
-import { parameterFloorLevel } from '../src/components/utils/rp22/seatScopeFloorAuthority.js';
+import { summariseEngineeringResults } from '../src/components/engineering/engineeringSummaryAuthority.js';
 
-const data = JSON.parse(readFileSync('/tmp/osprey-authority.json', 'utf8'));
-const parameters = data.parameterAuthority;
-const authority = { parameters, seatIds: data.allSeatIds };
+const fixture = JSON.parse(readFileSync('./test/fixtures/asdr01-1-osprey-publication.json', 'utf8'));
+const seats = fixture.seat_priority_fingerprint.split('|').map((pair) => {
+  const [id, priority] = pair.split(':');
+  return { id, priority };
+});
 
-// Mirrors summariseEngineeringResults exactly: project/rating aliases Primary.
-const primaryRating = calculateScopedRoomDesignRating(authority, data.primarySeatIds);
-const secondaryRating = calculateScopedRoomDesignRating(authority, data.secondarySeatIds);
-const projectRating = primaryRating;
+const summary = summariseEngineeringResults({
+  designRatingAuthority: { parameters: fixture.parameter_authority, seatIds: fixture.scopes.project },
+  seats,
+  seatHudById: {},
+  roomResultsByParameter: {},
+  perSeatRp23: {},
+});
 
-const scopes = {
-  primary: { seatIds: data.primarySeatIds, rating: primaryRating },
-  secondary: { seatIds: data.secondarySeatIds, rating: secondaryRating },
-  project: { seatIds: data.allSeatIds, rating: projectRating },
-};
-
-for (const [scope, { seatIds, rating }] of Object.entries(scopes)) {
-  const cats = getCategoryFloorSummaries(rating, { parameters, seatIds });
-  console.log(`\n── ${scope} (${seatIds.join(', ')})`);
-  console.log(`   DPI now ${getDesignPerformanceIndex(rating)} · stored ${data.stored[scope].dpi}`);
-  for (const cat of cats) {
-    const stored = data.stored[scope].cats.find(c => c.label === cat.label);
-    const drivers = (cat.paramDetails || []).filter(p => p.level === cat.floorLevel).map(p => p.key);
-    console.log(`   ${cat.label}: now ${cat.floorLevel ?? '—'} · stored ${stored?.floor ?? '—'} · driven by ${drivers.join(', ') || '—'}`);
-  }
-  const seatP1 = Object.fromEntries(Object.entries(parameters.p1.seats || {})
-    .filter(([id]) => seatIds.includes(id))
-    .map(([id, s]) => [id, s.level]));
-  console.log(`   P1 seats ${JSON.stringify(seatP1)} → floor ${parameterFloorLevel(parameters.p1, seatIds)}`);
+console.log('DPI', {
+  primary: summary?.primary?.designPerformanceIndex,
+  secondary: summary?.secondary?.designPerformanceIndex,
+  project: summary?.project?.designPerformanceIndex,
+});
+for (const scope of ['primary', 'secondary', 'project']) {
+  const cats = summary?.[scope]?.categories || [];
+  console.log(scope, cats.filter(c => !c.isScreen).map(c => `${c.label}=${c.floorLevel}`).join(' · '));
 }
+console.log('parameterSummaries p1', {
+  primary: summary?.parameterSummaries?.primary?.p1,
+  secondary: summary?.parameterSummaries?.secondary?.p1,
+});
+console.log('p17 contribution', (summary?.project?.scorecard?.contributions || []).find(c => c.key === 'p17'));
