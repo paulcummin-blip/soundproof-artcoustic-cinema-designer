@@ -200,3 +200,61 @@ test('the printed plan pages receive the design aim', () => {
     );
   }
 });
+
+// ── RP22 performance pills ───────────────────────────────────────────────────
+// A pill is a principal visual element: the same achieved level must print at
+// the same physical size, with the same type, on every page of every report.
+test('every printed RP22 pill takes one physical presentation authority', () => {
+  const authority = read('src/components/report/rp22PillAuthority.js');
+
+  // Physical geometry, stated in millimetres, for every field the requirement names.
+  for (const field of ['widthMm', 'heightMm', 'paddingXMm', 'radiusMm', 'borderMm']) {
+    assert.match(
+      authority,
+      new RegExp(`${field}:\\s*[\\d.]+`),
+      `the printed pill authority states no ${field}, so a pill size could drift`,
+    );
+  }
+
+  // Type is the approved performance-pill role, never a local number.
+  assert.equal(REPORT_TYPE_ROLES.performancePill.size, '10pt');
+  assert.match(authority, /fontSize:\s*reportTypeSize\('performancePill'\)/);
+  assert.match(authority, /fontFamily:\s*REPORT_FONT_HEADING/);
+  assert.match(authority, /textAlign:\s*'center'/);
+  assert.match(authority, /fontWeight:\s*700/);
+
+  // The one renderer consumes the authority and keeps no printed pixel box.
+  const pill = read('src/components/ui/RP22GradingPill.jsx');
+  assert.match(pill, /rp22PrintPillStyle/, 'the pill renderer does not read the printed pill authority');
+  assert.doesNotMatch(
+    pill,
+    /printCompact:\s*\{[^}]*height:\s*\d/,
+    'the pill renderer still states a printed pixel height of its own',
+  );
+
+  // Both older print spellings resolve to that one presentation, so a call site
+  // still naming "printCompact" or "report" cannot print at a second size.
+  for (const spelling of ['print', 'printCompact', 'report']) {
+    assert.ok(
+      pill.includes(`"${spelling}"`),
+      `the pill renderer does not accept the print spelling "${spelling}"`,
+    );
+  }
+
+  // No second renderer states its own geometry.
+  const badge = read('src/components/report/technical/TechnicalLevelBadge.jsx');
+  assert.match(badge, /RP22GradingPill/, 'the technical level badge is a parallel pill renderer');
+  assert.doesNotMatch(
+    badge,
+    /fontSize|width:\s*\d/,
+    'the technical level badge still states its own pill dimensions',
+  );
+
+  // The print stylesheet no longer resizes pills.
+  const styles = read('src/components/report/ReportPrintStyles.jsx');
+  assert.doesNotMatch(
+    styles,
+    /\.tech-seat-badge\s*\{/,
+    'the print stylesheet still overrides pill dimensions locally',
+  );
+});

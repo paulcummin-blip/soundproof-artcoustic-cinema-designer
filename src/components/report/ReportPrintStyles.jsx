@@ -427,15 +427,10 @@ export default function ReportPrintStyles() {
                     print-color-adjust: exact !important;
                 }
 
-                /* Compact seat-result pills keep all three parameter panels inside
-                   the A4 frame while remaining easy to scan. */
-                .rp22-report .tech-seat-badge {
-                    width: 36px !important;
-                    height: 24px !important;
-                    min-width: 36px !important;
-                    font-size: 11pt !important;
-                    border-radius: 4px !important;
-                }
+                /* Seat-result pills are NOT resized here. Every printed pill takes
+                   its physical box and type from the shared pill authority
+                   (src/components/report/rp22PillAuthority.js), so a local rule
+                   can no longer make the same level print at a second size. */
             }
 
             @media screen {

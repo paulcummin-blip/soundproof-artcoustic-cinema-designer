@@ -76,6 +76,50 @@ literal Didact Gothic strings, all resolving to the same face. They are
 duplication, not a typography violation, and are consolidated only as part of a
 focused change, never as speculative refactoring.
 
+### RP22 performance pills
+
+An achieved RP22 level is a principal visual element. The same level must be
+immediately recognisable and readable at normal A4 reading size, and must print
+at the same physical size on every page of every report.
+
+- One printed pill presentation authority governs every printed pill:
+  `src/components/report/rp22PillAuthority.js`. It states the physical printed
+  width, height, font family, font size, weight, text alignment, internal
+  padding, corner radius, border thickness, and the approved foreground and
+  background colours (taken from the grade tokens, never restated).
+- Geometry is stated in **millimetres**, because an issued page is a rasterised
+  A4 sheet: a pixel box has no fixed physical meaning and previously printed at
+  different sizes in different frames.
+- The pill label is the approved performance-pill role (10 pt, uppercase).
+  Prominence is achieved through the box, weight and contrast — never by
+  enlarging text beyond the approved hierarchy.
+- Every standard L1-L4 result pill uses that one presentation, throughout the ADI
+  Design Highlights, the RP22 Performance Overview, system and product
+  summaries, illustrated parameter pages, individual result cards, per-seat and
+  room-scoped results, performance summaries and the detailed technical
+  parameter cards.
+- Primary-seat and RSP emphasis keeps the approved border treatment and never
+  changes the standard pill dimensions.
+- No local style, stylesheet override, SVG scaling, page-fit transformation or
+  capture step may produce a materially different pill size.
+- Analytical scales, charts and threshold diagrams keep their necessary
+  structure but must not introduce an alternative style for a standard achieved
+  level.
+- There is one pill renderer. A consumer delegates to it; a parallel pill
+  renderer or independent pill styling system is not permitted.
+- The displayed level is always the authoritative published engineering result.
+  Pill presentation never changes a calculation, grade, threshold, seat identity
+  or ASDR score.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Printed pill geometry, type and alignment | `src/components/report/rp22PillAuthority.js` (`RP22_PILL_PRINT`, `rp22PrintPillStyle`) |
+| The one renderer | `src/components/ui/RP22GradingPill.jsx` |
+| Level colours | `src/components/utils/rp22Colors.jsx` (`RP22_GRADE_TOKENS`) |
+| Consistent printed dimensions | `test/permanent-requirements-guard.test.mjs` ("every printed RP22 pill takes one physical presentation authority") |
+
 ---
 
 ## 2. Document layout and pagination
