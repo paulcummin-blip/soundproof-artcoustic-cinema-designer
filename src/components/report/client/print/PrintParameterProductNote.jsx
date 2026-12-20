@@ -1,0 +1,122 @@
+/**
+ * PrintParameterProductNote
+ * -------------------------
+ * The selected loudspeakers and the short product-selection justification
+ * printed BENEATH the engineering result on an illustrated parameter page.
+ *
+ * The words are not written here. They are the same verified commentary the
+ * detailed RP22 engineering evidence cards already print, built by the one
+ * authority for it (`buildParameterProductNarrative`) from the report's own
+ * product schedule and its published engineering summary. Nothing is
+ * recalculated, re-graded or inferred, and nothing is duplicated at length:
+ * the compact sentence is used, because the page already states the result.
+ *
+ * A parameter that carries no product justification (P1, P7, the seating and
+ * acoustic-treatment pages) yields nothing here, so commentary is never forced
+ * onto a parameter it does not concern. Where a result depends on geometry,
+ * placement or quantity rather than on the loudspeaker model, the authority's
+ * own wording states that distinction — this component never overrides it.
+ */
+
+import React from 'react';
+
+import {
+  REPORT_FONT_HEADING as HEADING_FONT,
+  REPORT_FONT_BODY as BODY_FONT,
+} from '@/components/report/typography/reportTypography';
+import { buildProductFacts } from '@/components/report/technical/productJustification/productFacts';
+import { buildParameterProductNarrative } from '@/components/report/technical/productJustification/productNarrative';
+
+/**
+ * The parameter each illustrated page documents, in the order the page states
+ * them. A page's note is the first of its parameters that carries a
+ * justification. Pages with no RP22 parameter (the seating pages and the
+ * acoustic-treatment page) are absent on purpose.
+ */
+export const PARAMETERS_BY_PAGE_TYPE = Object.freeze({
+  'front-soundstage-dynamic-range': [12],
+  'non-screen-dynamic-range': [13],
+  'bass-capability': [14, 18],
+  'bass-response': [18],
+  'p19-rsp': [19],
+  'per-seat-performance': [20],
+  'timbre-consistency': [17],
+  'best-listening-area': [4],
+  'p5': [5],
+  'p9': [9],
+  'p2-system-architecture': [2],
+});
+
+export default function PrintParameterProductNote({ pageType, productsSelected, engineeringSummary }) {
+  const narrative = React.useMemo(() => {
+    const paramIds = PARAMETERS_BY_PAGE_TYPE[String(pageType || '')];
+    if (!paramIds || !productsSelected || !engineeringSummary) return null;
+    const facts = buildProductFacts(productsSelected);
+    for (const paramId of paramIds) {
+      const built = buildParameterProductNarrative({
+        paramId,
+        facts,
+        systemSummary: productsSelected,
+        engineeringSummary,
+      });
+      if (built && (built.productsLine || built.compact)) return built;
+    }
+    return null;
+  }, [pageType, productsSelected, engineeringSummary]);
+
+  if (!narrative) return null;
+
+  return (
+    <div
+      className="client-report-print-product"
+      data-product-note-parameter={String(pageType || '')}
+      style={{
+        marginTop: '3mm',
+        width: '100%',
+        boxSizing: 'border-box',
+        breakInside: 'avoid',
+        pageBreakInside: 'avoid',
+      }}
+    >
+      <div
+        style={{
+          fontSize: '6.8pt',
+          fontWeight: 600,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: '#625143',
+          fontFamily: BODY_FONT,
+          marginBottom: '1.2mm',
+        }}
+      >
+        Specified loudspeakers
+      </div>
+      {narrative.productsLine && (
+        <div
+          style={{
+            fontSize: '9.5pt',
+            fontWeight: 700,
+            color: '#213428',
+            fontFamily: HEADING_FONT,
+            lineHeight: 1.35,
+          }}
+        >
+          {narrative.productsLine}
+        </div>
+      )}
+      {narrative.compact && (
+        <div
+          style={{
+            fontSize: '8.5pt',
+            color: '#3E4349',
+            fontFamily: BODY_FONT,
+            lineHeight: 1.45,
+            marginTop: '1mm',
+          }}
+        >
+          {narrative.compact}
+        </div>
+      )}
+    </div>
+  );
+}

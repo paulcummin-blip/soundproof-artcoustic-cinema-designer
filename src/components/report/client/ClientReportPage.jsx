@@ -21,6 +21,7 @@ import PrintP2Content from "@/components/report/client/print/PrintP2Content";
 import PrintP7Content from "@/components/report/client/print/PrintP7Content";
 import PrintPerSeatPerformanceContent from "@/components/report/client/print/PrintPerSeatPerformanceContent";
 import PrintAcousticTreatmentContent from "@/components/report/client/print/PrintAcousticTreatmentContent";
+import PrintParameterProductNote from "@/components/report/client/print/PrintParameterProductNote";
 import ClientRecommendedSeatingPosition from "@/components/report/client/ClientRecommendedSeatingPosition";
 import ClientBestListeningArea from "@/components/report/client/ClientBestListeningArea";
 import ClientTimbreConsistency from "@/components/report/client/ClientTimbreConsistency";
@@ -82,6 +83,11 @@ export default function ClientReportPage({
   logoUrl,
   pageId,
   printData,
+  // The product schedule and the published engineering summary the detailed
+  // RP22 evidence cards read. The illustrated parameter page states the same
+  // products and the same verified justification beneath its result.
+  productsSelected = null,
+  engineeringSummary = null,
   version = null,
   // The document's own name — the Project Report. Passed in from the report's
   // identity authority so the masthead can never state an internal report name.
@@ -535,6 +541,17 @@ export default function ClientReportPage({
         {printData?.type === "acoustic-treatment" && (
           <PrintAcousticTreatmentContent {...printData} />
         )}
+        {/* The selected loudspeakers and the short, verified justification for
+            the parameter this page documents, printed beneath its engineering
+            result — the same commentary the detailed RP22 evidence cards carry,
+            at one sentence, so the page explains what the design achieves and
+            why those products are appropriate. A page whose parameter carries
+            no product justification adds nothing here. */}
+        <PrintParameterProductNote
+          pageType={printData?.type}
+          productsSelected={productsSelected}
+          engineeringSummary={engineeringSummary}
+        />
       </div>
 
     </div>

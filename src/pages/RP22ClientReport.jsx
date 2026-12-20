@@ -1397,6 +1397,8 @@ function GenerateClientReport({ reportIntent, onStored }) {
               projectDetails={projectDetails}
               logoUrl={LOGO_URL}
               printData={page.printData}
+              productsSelected={productsSelected}
+              engineeringSummary={engineeringSummary}
               version={reportVersion}
             >
               {page.visual}
