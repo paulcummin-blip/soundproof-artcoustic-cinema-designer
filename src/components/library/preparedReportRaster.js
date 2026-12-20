@@ -10,6 +10,7 @@ import { CanvasRenderer } from 'html2canvas/dist/lib/render/canvas/canvas-render
 import { DocumentCloner, copyCSSStyles } from 'html2canvas/dist/lib/dom/document-cloner.js';
 import { FontMetrics } from 'html2canvas/dist/lib/render/font-metrics.js';
 import { diag } from './exportDiagnostics.js';
+import { rasteriseDrawingPage } from './drawingCaptureRaster.js';
 
 // REPORT-05C. html2canvas copies the full computed style of every SVG element
 // onto its clone in one uninterrupted pass: with a few thousand drawing elements
@@ -135,6 +136,16 @@ export async function prepareReportPages(scope, pages, viewport, prepareClone, c
       checkFrame?.(copy, page);
       return copy;
     });
+  });
+  // REPORT-07B.2: the three detailed drawing sheets carry their own rasterised
+  // line work into the renderer, so their detail is resolved at the capture
+  // scale instead of being enlarged from a layout-resolution bitmap. Every other
+  // sheet, and the source document, are untouched.
+  await diag.span('drawing_raster', async () => {
+    for (let index = 0; index < sheets.length; index += 1) {
+      const replaced = await rasteriseDrawingPage(pages[index], sheets[index]);
+      if (replaced > 0 && checkFrame) checkFrame(sheets[index], pages[index]);
+    }
   });
   const used = new Set();
   return async (pageNumber, scale) => {

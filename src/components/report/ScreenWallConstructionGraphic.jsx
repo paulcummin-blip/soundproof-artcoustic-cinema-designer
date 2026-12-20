@@ -20,21 +20,26 @@ const PAGE = { width: 794, height: 1120, margin: 28 };
 
 /* ── Printed type on the screen-wall sheet ──────────────────────────────────
  *
- * REPORT-07B.2. This sheet is authored on A4: PAGE.width is 794 units — A4's
- * 210 mm at 96 dpi — and the sheet is then fitted to the report's printable
- * width. One user unit therefore prints at about 0.264 mm, i.e. 0.75 pt, and a
- * label written as fontSize={LABEL} printed at roughly 6 pt: the drawing treated a
- * user unit as if it were a point. Every label is now stated in POINTS, in the
- * approved report role, and converted to sheet units exactly once here.
+ * REPORT-07B.2. The sheet is authored in drawing units (PAGE.width 794, the
+ * visible height 1024) and then fitted, whole, into the drawing page's content
+ * rectangle: 190 × 232 mm inside the A4 frame (see ReportPrintStyles'
+ * `.report-drawing-page`). Because the sheet's aspect is narrower than that
+ * rectangle's, the fit is height-limited, so one drawing unit prints at
+ * 232 / 1024 mm and a label written as fontSize={LABEL} printed at roughly 6 pt:
+ * the drawing treated a unit as if it were a point. Every label is now stated in
+ * POINTS, in the approved report role, and converted to sheet units exactly once
+ * here.
  *
  * Nothing about the drawing changes: the wall, screen, cabinets, dimension
- * chains, acoustic-centre band, positions and the page's own height limit are
- * untouched. Only the type is set at its true printed size, and the pitches
- * that stack text grow with it so no line can collide with the one above.
+ * chains, acoustic-centre band and positions are untouched. Only the type is set
+ * at its true printed size, and the pitches that stack text, the panels and the
+ * schedule grow with it so no line can collide with the one above and nothing
+ * leaves the frame.
  */
-const PRINTABLE_WIDTH_MM = 209.5;                    // A4 less the frame's own rule
 const MM_PER_PT = 25.4 / 72;
-const MM_PER_UNIT = PRINTABLE_WIDTH_MM / PAGE.width;
+const CONTENT_HEIGHT_MM = 232;                       // the drawing page's content rectangle
+const VISIBLE_VIEWBOX_HEIGHT = PAGE.height - 96;     // viewBox `0 96 794 1024`
+const MM_PER_UNIT = CONTENT_HEIGHT_MM / VISIBLE_VIEWBOX_HEIGHT;
 const UNITS_PER_PT = MM_PER_PT / MM_PER_UNIT;
 
 /** A point size in sheet units. */
@@ -46,6 +51,36 @@ const CONTENT = ptUnits(rolePt('tableContent'));     // 10 pt — panel rows
 const HEADING = ptUnits(rolePt('pageHeading'));      // 18 pt — the sheet's own title
 /** One stacked text line: the label plus its leading, never less than the text. */
 const LABEL_PITCH = Math.round(LABEL * 1.35 * 100) / 100;
+
+/**
+ * The construction notes, wrapped to the sheet's own text column at the label's
+ * printed size, so every line stays inside the frame instead of running past it.
+ */
+const NOTE_STATEMENTS = [
+  'Dimensions govern. Verify all dimensions on site before construction.',
+  'Speaker and sub positions are generated from the current design.',
+  'Acoustic centres should remain within the indicated band where practical.',
+  'Coordinates refer to speaker and subwoofer centres unless stated otherwise.',
+  'Verify final mounting requirements, and angle speakers toward the RSP where mounting permits.',
+];
+const NOTE_TEXT_WIDTH = PAGE.width - PAGE.margin * 2 - 18;
+const NOTE_MAX_CHARS = Math.max(40, Math.floor(NOTE_TEXT_WIDTH / (LABEL * 0.52)));
+function wrapNote(text) {
+  const lines = [];
+  let line = '';
+  String(text).split(/\s+/).forEach((word) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (candidate.length > NOTE_MAX_CHARS && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+const NOTE_LINES = NOTE_STATEMENTS.flatMap(wrapNote);
 
 const COLORS = {
   bg: '#ffffff',
@@ -143,12 +178,15 @@ function resolveDims(modelName, fallbackMap, defaultDims, orientation) {
 
 function DimText({ x, y, text, anchor = 'middle', rotate = null, withBackground = false }) {
   const lines = Array.isArray(text) ? text : String(text || '').split('\n');
-  const lineHeight = 10;
+  // REPORT-07B.2: the leading and the backing box are taken from the label's own
+  // printed size, so a two-line dimension cannot collide with the line above it
+  // and its white backing always covers the text it sits behind.
+  const lineHeight = LABEL_PITCH;
   const maxChars = lines.reduce((max, line) => Math.max(max, String(line).length), 0);
-  const boxWidth = Math.max(44, maxChars * 4.8 + 10);
-  const boxHeight = Math.max(14, lines.length * lineHeight + 6);
+  const boxWidth = Math.max(44, maxChars * LABEL * 0.52 + 10);
+  const boxHeight = Math.max(14, (lines.length - 1) * lineHeight + LABEL * 1.35);
   const boxX = anchor === 'start' ? x - 3 : anchor === 'end' ? x - boxWidth + 3 : x - boxWidth / 2;
-  const boxY = y - 8;
+  const boxY = y - LABEL * 0.95;
 
   return (
     <g transform={rotate ? `rotate(${rotate} ${x} ${y})` : undefined}>
@@ -403,8 +441,10 @@ export default function ScreenWallConstructionGraphic({
   ];
   const tableX = PAGE.margin + 18;
   const tableW = cols.reduce((s, c) => s + c.w, 0);
-  const rowH = 26;
+  const rowH = 18;
   const tableStartY = 800;
+  /** The sub bottom-height line sits directly under the schedule. */
+  const subNoteOffset = 15;
   const colX = cols.map((c, i) => tableX + cols.slice(0, i).reduce((s, cc) => s + cc.w, 0));
 
   return (
@@ -445,9 +485,11 @@ export default function ScreenWallConstructionGraphic({
         </text>
 
         {/* Top horizontal dimensions (3 nested) */}
-        <DimLine x1={wallX} y1={wallY} x2={wallX + wallPxW} y2={wallY} text={['ROOM WIDTH', fmtM(roomW)]} offset={-62} textBackground />
-        <DimLine x1={mapX(screenOuterX)} y1={wallY} x2={mapX(screenOuterX + screenOuterW)} y2={wallY} text={['OVERALL SCREEN WIDTH', fmtM(screenOuterW)]} offset={-40} textBackground />
-        <DimLine x1={mapX(screenInnerX)} y1={wallY} x2={mapX(screenInnerX + screenViewW)} y2={wallY} text={['VIEWABLE IMAGE WIDTH', fmtM(screenViewW)]} offset={-18} textBackground />
+        {/* One line per dimension: the three chains sit 22 units apart, which holds
+            a single printed line and nothing more. */}
+        <DimLine x1={wallX} y1={wallY} x2={wallX + wallPxW} y2={wallY} text={`ROOM WIDTH ${fmtM(roomW)}`} offset={-62} textBackground />
+        <DimLine x1={mapX(screenOuterX)} y1={wallY} x2={mapX(screenOuterX + screenOuterW)} y2={wallY} text={`OVERALL SCREEN WIDTH ${fmtM(screenOuterW)}`} offset={-40} textBackground />
+        <DimLine x1={mapX(screenInnerX)} y1={wallY} x2={mapX(screenInnerX + screenViewW)} y2={wallY} text={`VIEWABLE IMAGE WIDTH ${fmtM(screenViewW)}`} offset={-18} textBackground />
 
         {/* Room boundary (strong) */}
         <rect x={wallX} y={wallY} width={wallPxW} height={wallPxH} fill="none" stroke={COLORS.wall} strokeWidth="1.4" />
@@ -542,8 +584,8 @@ export default function ScreenWallConstructionGraphic({
 
         {/* Screen data block */}
         <g>
-          <rect x={PAGE.margin + 18} y={670} width={340} height={106} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
-          <text x={PAGE.margin + 28} y={688} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">SCREEN DATA</text>
+          <rect x={PAGE.margin + 18} y={650} width={340} height={123} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
+          <text x={PAGE.margin + 28} y={668} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">SCREEN DATA</text>
           {[
             ['Viewable W × H', `${fmtM(screenViewW)} × ${fmtM(screenViewH)}`],
             ['Overall W × H', `${fmtM(screenOuterW)} × ${fmtM(screenOuterH)}`],
@@ -552,25 +594,25 @@ export default function ScreenWallConstructionGraphic({
             ['Screen front plane', fmtM(frontPlane)],
           ].map(([label, value], i) => (
             <g key={label}>
-              <text x={PAGE.margin + 28} y={704 + i * LABEL_PITCH} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>{label}</text>
-              <text x={PAGE.margin + 180} y={704 + i * LABEL_PITCH} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT}>{value}</text>
+              <text x={PAGE.margin + 28} y={668 + (i + 1) * LABEL_PITCH} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>{label}</text>
+              <text x={PAGE.margin + 180} y={668 + (i + 1) * LABEL_PITCH} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT}>{value}</text>
             </g>
           ))}
         </g>
 
         {/* LCR clearance */}
         <g>
-          <rect x={PAGE.width - PAGE.margin - 358} y={670} width={340} height={106} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
-          <text x={PAGE.width - PAGE.margin - 348} y={688} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">LCR TO SCREEN CLEARANCE</text>
-          <text x={PAGE.width - PAGE.margin - 348} y={712} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Actual minimum</text>
-          <text x={PAGE.width - PAGE.margin - 198} y={712} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{lcrClearance !== null ? fmtMm(lcrClearance) : '—'}</text>
-          <text x={PAGE.width - PAGE.margin - 348} y={730} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Minimum allowed</text>
-          <text x={PAGE.width - PAGE.margin - 198} y={730} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{fmtMm(minAllowed)}</text>
+          <rect x={PAGE.width - PAGE.margin - 358} y={650} width={340} height={123} fill={COLORS.panelBg} stroke={COLORS.panelBorder} strokeWidth="0.5" />
+          <text x={PAGE.width - PAGE.margin - 348} y={668} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600" letterSpacing="0.8">LCR TO SCREEN CLEARANCE</text>
+          <text x={PAGE.width - PAGE.margin - 348} y={668 + LABEL_PITCH} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Actual minimum</text>
+          <text x={PAGE.width - PAGE.margin - 198} y={668 + LABEL_PITCH} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{lcrClearance !== null ? fmtMm(lcrClearance) : '—'}</text>
+          <text x={PAGE.width - PAGE.margin - 348} y={668 + LABEL_PITCH * 2} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Minimum allowed</text>
+          <text x={PAGE.width - PAGE.margin - 198} y={668 + LABEL_PITCH * 2} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">{fmtMm(minAllowed)}</text>
         </g>
 
         {/* Equipment schedule */}
         <g>
-          <text x={PAGE.margin + 18} y={790} fontSize={CONTENT} fill={COLORS.text} fontFamily={HEADING_FONT} fontWeight="600" letterSpacing="0.8">SCREEN WALL EQUIPMENT SCHEDULE</text>
+          <text x={PAGE.margin + 18} y={792} fontSize={CONTENT} fill={COLORS.text} fontFamily={HEADING_FONT} fontWeight="600" letterSpacing="0.8">SCREEN WALL EQUIPMENT SCHEDULE</text>
           <rect x={tableX} y={tableStartY} width={tableW} height={rowH} fill={COLORS.schedHeader} stroke={COLORS.schedBorder} strokeWidth="0.5" />
           {cols.map((c, i) => (
             <text key={c.label} x={colX[i] + c.w / 2} y={tableStartY + rowH / 2 + 3} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">{c.label}</text>
@@ -589,29 +631,35 @@ export default function ScreenWallConstructionGraphic({
               </g>
             );
           })}
-          {drawnSubs.map((sub, i) => (
-            <text key={sub.label} x={tableX} y={tableStartY + (scheduleRows.length + 1) * rowH + LABEL_PITCH + i * LABEL_PITCH} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>
-              {sub.label} bottom height: {fmtM(sub.bottomHeightM)}
+          {drawnSubs.length > 0 && (
+            <text x={tableX} y={tableStartY + (scheduleRows.length + 1) * rowH + subNoteOffset} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>
+              Sub bottom heights: {drawnSubs.map((sub) => `${sub.label} ${fmtM(sub.bottomHeightM)}`).join(' · ')}
             </text>
-          ))}
+          )}
         </g>
 
         {/* Notes — flow after equipment schedule, not bottom-anchored */}
         <g>
           {(() => {
-            const subNoteLines = drawnSubs.length;
-            const subNoteY = subNoteLines > 0
-              ? tableStartY + (scheduleRows.length + 1) * rowH + LABEL_PITCH + subNoteLines * LABEL_PITCH
-              : tableStartY + (scheduleRows.length + 1) * rowH;
-            const notesGap = 18;
+            // The sub bottom heights print as one line, so the block below the
+            // schedule has a fixed shape whatever the subwoofer count.
+            const subNoteLines = drawnSubs.length > 0 ? 1 : 0;
+            const tableBottomY = tableStartY + (scheduleRows.length + 1) * rowH;
+            const subNoteY = tableBottomY + subNoteLines * subNoteOffset;
+            const notesGap = 12;
             const dividerY = subNoteY + notesGap;
             const headingY = dividerY + LABEL_PITCH;
             const firstLineY = headingY + LABEL_PITCH;
-            const lastLineY = firstLineY + LABEL_PITCH * 4; // 4 further lines, one label pitch apart
+            const lastLineY = firstLineY + (NOTE_LINES.length - 1) * LABEL_PITCH;
             const frameBottom = PAGE.height - PAGE.margin;
-            const minBottomClearance = 30;
-            // If notes would be too close to frame bottom, shift the whole block up
-            const shiftUp = Math.max(0, lastLineY + minBottomClearance - frameBottom);
+            const minBottomClearance = 6;
+            // If the notes would sit too close to the frame's bottom rule, lift
+            // the whole block — but never above the schedule it follows.
+            const lowestDividerY = subNoteY + LABEL_PITCH;
+            const shiftUp = Math.min(
+              Math.max(0, lastLineY + minBottomClearance - frameBottom),
+              Math.max(0, dividerY - lowestDividerY),
+            );
             const adjustedDividerY = dividerY - shiftUp;
             const adjustedHeadingY = headingY - shiftUp;
             const adjustedFirstLineY = firstLineY - shiftUp;
@@ -620,11 +668,11 @@ export default function ScreenWallConstructionGraphic({
                 <line x1={PAGE.margin + 18} y1={adjustedDividerY} x2={PAGE.width - PAGE.margin - 18} y2={adjustedDividerY} stroke={COLORS.extension} strokeWidth="0.8" />
                 <text x={PAGE.margin + 18} y={adjustedHeadingY} fontSize={LABEL} fill={COLORS.text} fontFamily={BODY_FONT} fontWeight="600">NOTES</text>
                 <text x={PAGE.margin + 18} y={adjustedFirstLineY} fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>
-                  <tspan x={PAGE.margin + 18} dy="0">Dimensions govern. Verify dimensions on site before construction.</tspan>
-                  <tspan x={PAGE.margin + 18} dy="11">Speaker and sub positions are generated from the current design. Acoustic centres should remain within the indicated band where practical.</tspan>
-                  <tspan x={PAGE.margin + 18} dy="11">Coordinates refer to speaker and subwoofer centres unless stated otherwise.</tspan>
-                  <tspan x={PAGE.margin + 18} dy="11">Verify final mounting requirements before installation.</tspan>
-                  <tspan x={PAGE.margin + 18} dy="11">Angle speakers toward the RSP where mounting permits.</tspan>
+                  {NOTE_LINES.map((line, index) => (
+                    <tspan key={line} x={PAGE.margin + 18} dy={index === 0 ? 0 : LABEL_PITCH}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
               </g>
             );

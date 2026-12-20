@@ -42,6 +42,7 @@ import {
 } from './compositionPageRaster';
 import { collectPageRasters } from './libraryCaptureResilience';
 import { captureScaleForPage } from './reportCaptureResolution';
+import { rasteriseDrawingPage } from './drawingCaptureRaster';
 import { renderTextPagesToPdf } from './compositionTextPdf';
 import { PDF_RENDERING, assertPdfArtifact } from './pdfArtifactAuthority';
 import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
@@ -655,8 +656,11 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
           pageNumber: index + 1,
           pageSelector,
           preparedPage,
-          onclone: prepareClone ? (doc, copy) => {
+          onclone: prepareClone ? async (doc, copy) => {
             prepareClone(doc);
+            // REPORT-07B.2: a drawing sheet is captured from its own rasterised
+            // line work at this page's scale; every other sheet is unchanged.
+            await rasteriseDrawingPage(page, copy, scale);
             checkReportFrame(copy, page);
           } : undefined,
           scale,
