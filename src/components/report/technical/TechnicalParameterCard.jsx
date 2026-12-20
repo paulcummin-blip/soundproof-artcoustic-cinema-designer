@@ -24,6 +24,7 @@
 import React from "react";
 import TechnicalLevelBadge from "./TechnicalLevelBadge";
 import TechnicalSeatGrid from "./TechnicalSeatGrid";
+import AsdrContributionFooter from "./AsdrContributionFooter";
 import SeatScopeBadge from "../SeatScopeBadge";
 import { isP8Number, P8_NOTE } from "@/components/utils/rp22/p8Authority";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
@@ -391,7 +392,7 @@ export default function TechnicalParameterCard({
             letterSpacing: "0.04em",
           }}
         >
-          {asdrFooter}
+          <AsdrContributionFooter lines={asdrFooter} />
         </div>
       )}
     </div>

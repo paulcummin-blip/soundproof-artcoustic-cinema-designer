@@ -27,6 +27,7 @@ import TechnicalLevelBadge from "@/components/report/technical/TechnicalLevelBad
 import SeatScopeBadge from "@/components/report/SeatScopeBadge";
 import SeatDetailTable from "@/components/designreview/SeatDetailTable";
 import SeatResultLayout from "@/components/designreview/SeatResultLayout";
+import AsdrContributionFooter from "@/components/report/technical/AsdrContributionFooter";
 import { formatSeatLabel } from "@/components/utils/seatLabel";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
 
@@ -297,7 +298,7 @@ export default function ExpandedParameterDetail({
             letterSpacing: "0.04em",
           }}
         >
-          {asdrFooter}
+          <AsdrContributionFooter lines={asdrFooter} gap={3} />
         </div>
       )}
     </div>

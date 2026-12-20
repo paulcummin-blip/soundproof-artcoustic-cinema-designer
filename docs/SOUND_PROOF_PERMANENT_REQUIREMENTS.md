@@ -170,6 +170,13 @@ default orientation when the design records one.
 - Performance claims and product selection reasoning are never invented.
 - Reports remain physically plausible, consistent with RP22 intent and credible
   to experienced cinema designers and calibrators.
+- An additive score is stated as earned points. It is never presented as an
+  earned/maximum pair, because the discrete maximum is the ceiling of one
+  component only and the accepted methodology permits credits beyond it.
+- Where a maximum is genuinely useful it names its precise scoring basis.
+- A figure shown as a component of an additive score is presentational: the
+  rounded display never drives a calculation, and the full-precision value is
+  preserved.
 
 **Enforced by**
 
@@ -178,7 +185,38 @@ default orientation when the design records one.
 | Whole-number presentation | `src/components/report/reportNumberPresentation.js`, `src/components/report/viewingAngleDisplay.js` |
 | Product justification evidence | `src/components/report/technical/productJustification/productNarrative.js`, `productFacts.js` |
 | RP22 values and levels | `src/components/utils/rp22/resolveRp22DesignValue.js`, `src/components/utils/rp22LevelDisplay.js` |
+| ASDR contribution presentation | `src/components/report/technical/asdrContributionPresentation.js`, `AsdrContributionFooter.jsx` |
 | Precision discipline | `docs/adi/ADI_ENGINEERING_PRINCIPLES.md` |
+
+### The published engineering evidence is the single source of engineering truth
+
+The authoritative published engineering evidence the live System Designer
+produces is the only source of engineering truth for every downstream document.
+That covers Technical Reports, Visual Reports, Speaker Designs, Client
+Proposals, RP22 summaries, ASDR scorecards, and engineering illustrations and
+their annotations.
+
+- Every document reproduces the verified engineering state for its project,
+  design version and engineering revision at the time of issuance.
+- A report or document component never independently recalculates, reinterprets
+  or reclassifies an engineering result. It reads the published evidence.
+- An equivalent summary states the same authoritative result everywhere: the
+  same assessment scope and the same reduction. A second aggregation rule for
+  the same question is a defect, not an alternative view.
+- A summary stated as "no lower than" is the lowest assessed result in its
+  scope, and never a scoring aggregation of that scope.
+- Previously issued documents are preserved when the live design changes.
+- The engineering fingerprint, and every other relevant calculation fingerprint
+  (bass, seat priorities, evidence revision), identify the exact evidence a
+  document was issued from.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Published engineering authority | `src/components/engineering/engineeringSummaryAuthority.js`, `src/components/report/reportEvidenceAuthority.js` |
+| Equivalent-summary aggregation | `src/components/rp22/performanceOverviewPillarLimits.js`, `src/components/report/technical/designRatingPresentation.js` |
+| Issuance identity | `src/components/report/reportSnapshotAuthority.js`, `src/components/report/useSavedReportFingerprint.js` |
 
 ---
 

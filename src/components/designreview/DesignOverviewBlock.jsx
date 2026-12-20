@@ -21,6 +21,7 @@ import { getHumanTitleForParam } from "@/components/report/technical/technicalPa
 import { normalizeLevel } from "@/components/designreview/needsAttentionAuthority";
 import { getLevelColors } from "@/components/utils/rp22Colors";
 import DesignRatingCategoryFloor from "./DesignRatingCategoryFloor";
+import { formatAsdrScorecardPoints } from "@/components/report/technical/asdrContributionPresentation";
 
 const COLORS = {
   bg: "transparent",
@@ -107,11 +108,11 @@ function levelPillColors(norm) {
   return getLevelColors(n);
 }
 
-function formatPoints(earned, maximum) {
-  if (!Number.isFinite(earned) || !Number.isFinite(maximum)) return "—";
-  const roundedEarned = Math.round(earned * 100) / 100;
-  const roundedMaximum = Math.round(maximum * 100) / 100;
-  return `${roundedEarned} / ${roundedMaximum}`;
+// ASDR-01.1: the column states the earned contribution in points. The discrete
+// maximum is the ceiling of the multiplier term alone, so it is never shown
+// against an additive total as an earned/maximum pair.
+function formatPoints(contribution) {
+  return formatAsdrScorecardPoints(contribution);
 }
 
 // ── Sub-components ───────────────────────────────────────────────────
@@ -264,7 +265,7 @@ function ScorecardGroup({ pillar, contribs }) {
                 fontWeight: 600,
               }}
             >
-              {formatPoints(contrib.earnedPoints, contrib.maximumPoints)}
+              {formatPoints(contrib)}
             </div>
           </div>
         );

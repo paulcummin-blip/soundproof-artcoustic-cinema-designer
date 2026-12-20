@@ -11,6 +11,7 @@ import { readReportParameter } from '@/components/report/reportParameterEvidence
 import { resolveParamThresholds } from "@/components/report/technical/roomParameterLevelAuthority";
 import { formatP7Degrees, isP7Number } from "@/components/utils/rp22/p7DisplayAuthority";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
+import { asdrContributionLines } from "@/components/report/technical/asdrContributionPresentation";
 
 function roomResultFor(engineeringSummary, paramId) {
   return engineeringSummary?.roomResultsByParameter?.[Number(paramId)] || null;
@@ -18,11 +19,6 @@ function roomResultFor(engineeringSummary, paramId) {
 
 function seatRowsFor(engineeringSummary, paramId) {
   return engineeringSummary?.project?.reportCounts?.seatResultRowsByParameter?.[`p${Number(paramId)}`] || [];
-}
-
-function formatAsdrInteger(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? String(Math.round(numeric)) : null;
 }
 
 /**
@@ -95,19 +91,13 @@ export function useParameterGridAuthority({
     return adaptSeatRows(seatRowsFor(engineeringSummary, paramId), positionsById);
   }, [engineeringSummary, positionsById]);
 
+  // ASDR-01.1: the earned contribution is stated in points, with the additive
+  // coverage and aiming credits named on their own line when they apply. The
+  // discrete maximum is the ceiling of the multiplier term alone, so it is
+  // never presented against the additive total as an earned/maximum pair.
   const buildAsdrFooter = React.useCallback((paramId) => {
     const key = paramId === "screen" ? "screen" : `p${paramId}`;
-    const contribution = canonicalContributionsByKey?.[key];
-    if (!contribution) return null;
-    const scoreText = contribution.scope === "seat" ? "Room contribution" : "Score";
-    return [
-      "ASDR",
-      contribution.mode === "recommended" ? "Recommended" : null,
-      contribution.effectiveWeight != null ? `Weight ${formatAsdrInteger(contribution.effectiveWeight)}` : null,
-      contribution.earnedPoints != null && contribution.maximumPoints != null
-        ? `${scoreText} ${formatAsdrInteger(contribution.earnedPoints)} / ${formatAsdrInteger(contribution.maximumPoints)}`
-        : null,
-    ].filter(Boolean).join(" · ");
+    return asdrContributionLines(canonicalContributionsByKey?.[key]);
   }, [canonicalContributionsByKey]);
 
   const p12Mode = roomResultFor(engineeringSummary, 12)?.targetBasis || "minimum";

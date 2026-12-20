@@ -449,10 +449,10 @@ function buildViewingSummary(perSeatRp23, seats, primarySeatIds, secondarySeatId
   };
 }
 
-function buildCategorySummary(rating) {
+function buildCategorySummary(rating, scope = null) {
   const available = !!rating && rating.status !== "NOT_ASSESSED" && rating.status !== "NOT_CONFIGURED";
   const categories = available
-    ? getCategoryFloorSummaries(rating).map((category) => ({
+    ? getCategoryFloorSummaries(rating, scope).map((category) => ({
         ...category,
         limitingParams: category?.isScreen || !category?.floorLevel
           ? []
@@ -549,9 +549,9 @@ export function summariseEngineeringResults({
   }
 
   const categoryFloors = {
-    primary: buildCategorySummary(primaryRating),
-    secondary: buildCategorySummary(secondaryRating),
-    project: buildCategorySummary(projectRating),
+    primary: buildCategorySummary(primaryRating, { parameters: designRatingAuthority.parameters, seatIds: primarySeatIds }),
+    secondary: buildCategorySummary(secondaryRating, { parameters: designRatingAuthority.parameters, seatIds: secondarySeatIds }),
+    project: buildCategorySummary(projectRating, { parameters: designRatingAuthority.parameters, seatIds: allSeatIds }),
   };
   const parameterSummaries = {
     primary: buildParameterScopeSummary(designRatingAuthority.parameters, primarySeatIds),

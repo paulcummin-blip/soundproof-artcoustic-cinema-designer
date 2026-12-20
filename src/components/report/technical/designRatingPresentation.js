@@ -839,6 +839,35 @@ function isAssumedFloorContribution(contrib) {
     || ASSUMED_FLOOR_EXCLUDED_KEYS.includes(String(contrib.key || ""));
 }
 
+/**
+ * The worst assessed level this parameter reaches across the scoped seats.
+ *
+ * ASDR-01.1: the floor statement "Seats — no lower than L2" is a guaranteed
+ * minimum, so it must be the LOWEST assessed seat level in the scope. A seat-
+ * scope contribution's own resultLevel carries the rating core's scoring
+ * aggregation (best seat for every parameter except P17), which is a scoring
+ * rule, not a floor. Reading the per-seat authority here keeps every summary
+ * that states a floor on one reduction — the same min-rank reduction the RP22
+ * Performance Overview performs — so the two can never disagree.
+ *
+ * Returns null when the scope is not supplied or the parameter is not
+ * seat-scoped; the caller then falls back to the contribution's own level.
+ */
+function seatWorstLevelForContribution(contrib, scope) {
+  if (!scope || !Array.isArray(scope.seatIds)) return null;
+  const parameter = scope.parameters?.[contrib?.key];
+  if (!parameter || parameter.scope !== "seat") return null;
+  let worst = null;
+  for (const seatId of scope.seatIds) {
+    const seat = parameter.seats?.[seatId];
+    if (!seat || seat.state !== "scored") continue;
+    const level = worstLevelFromResultLevel(seat.level);
+    if (!level) continue;
+    if (worst == null || levelNum(level) < levelNum(worst)) worst = level;
+  }
+  return worst;
+}
+
 function getFloorGroupForContrib(contrib) {
   if (contrib.key === "screen") return "Screen / Viewing Geometry";
   const num = contrib.parameter;
@@ -890,9 +919,12 @@ export function designRatingSectionForParameterKey(key) {
  * authority and never appears in contributions at all.
  *
  * @param {Object} roomDesignRating — a scoped rating (e.g. scopedRatings.primary)
+ * @param {Object|null} scope — { parameters, seatIds } for the seating group the
+ *   rating was scoped to, so a seat-scope floor is the worst assessed seat in
+ *   that group. Omit it and the contribution's own aggregated level is used.
  * @returns {Array<{ label, hasContribs, isScreen?, screenLevel?, floorLevel?, hasFail?, paramDetails? }>}
  */
-export function getCategoryFloorSummaries(roomDesignRating) {
+export function getCategoryFloorSummaries(roomDesignRating, scope = null) {
   if (!roomDesignRating || roomDesignRating.status === "NOT_ASSESSED" || roomDesignRating.status === "NOT_CONFIGURED") {
     return FLOOR_CATEGORY_RANGES.map((g) => ({ label: g.label, hasContribs: false }));
   }
@@ -926,7 +958,11 @@ export function getCategoryFloorSummaries(roomDesignRating) {
       // The report's assumed parameters never lower the group — and never
       // appear as a limiting parameter either.
       if (isAssumedFloorContribution(c)) continue;
-      const worst = worstLevelFromResultLevel(c.resultLevel);
+      // The floor is the worst assessed seat in the scope, not the scoring
+      // aggregation. Room-scoped parameters have no seats, so they keep their
+      // own room level.
+      const worst = seatWorstLevelForContribution(c, scope)
+        ?? worstLevelFromResultLevel(c.resultLevel);
       if (!worst) continue;
       paramDetails.push({ key: c.key, level: worst });
       if (worst === "FAIL") {
