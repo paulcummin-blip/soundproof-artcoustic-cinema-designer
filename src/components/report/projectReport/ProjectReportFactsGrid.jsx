@@ -18,6 +18,7 @@ import {
   REPORT_FONT_BODY as FONT_BODY,
   REPORT_TYPE_ROLES as ROLES,
 } from '@/components/report/typography/reportTypography';
+import { PAGE_ONE_SPACING_MM } from '@/components/report/projectReport/projectReportPageBudget';
 
 const DASH = '—';
 const LABEL = '#213428';
@@ -27,10 +28,12 @@ const RULE = '#E5E5E5';
 function FactCell({ fact, print }) {
   return (
     <div style={{
-      // REPORT-07B.4: the fact sheet is balanced on the approved measures — a
+      // REPORT-07B.4R: the fact sheet is balanced on the approved measures — a
       // caption label over a specification value, with room between rows for the
-      // grid to read as a designed sheet rather than a list.
-      padding: print ? '3mm 0' : '9px 0',
+      // grid to read as a designed sheet rather than a list. The row's padding and
+      // the label's gap are the page-1 authority's own figures, so the page's
+      // measured height and the estimate that guards it are the same arithmetic.
+      padding: print ? `${PAGE_ONE_SPACING_MM.factCellPad}mm 0` : '9px 0',
       borderBottom: `1px solid ${RULE}`,
     }}>
       <div style={{
@@ -41,14 +44,16 @@ function FactCell({ fact, print }) {
         lineHeight: ROLES.caption.leading,
         textTransform: 'uppercase',
         color: LABEL,
-        marginBottom: print ? '1.2mm' : 4,
+        marginBottom: print ? `${PAGE_ONE_SPACING_MM.factLabelGap}mm` : 4,
       }}>
         {fact.label}
       </div>
       <div style={{
         fontFamily: FONT_BODY,
         fontSize: print ? ROLES.tableContent.size : 12,
-        lineHeight: 1.4,
+        // The value prints at the table-content role's own leading, so the row
+        // height the authority estimates is the row height the page lays out.
+        lineHeight: print ? ROLES.tableContent.leading : 1.4,
         color: VALUE,
       }}>
         {fact.value || DASH}

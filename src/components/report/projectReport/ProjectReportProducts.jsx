@@ -52,7 +52,10 @@ function roleLabel(row) {
  * The RP22 PERFORMANCE column's own width: wide enough for four parameter
  * references with their level pills (the subwoofer row) on one line.
  */
-export const RP22_COLUMN_PRINT = '72mm';
+// Wide enough for the four slots of the RP22 performance cell, whose pills are
+// the approved printed size (11.2 × 8.2mm): 4 × (label 22px + gap 4px + 11.2mm)
+// is 72.3mm, so a 72mm column would have clipped the last slot.
+export const RP22_COLUMN_PRINT = '74mm';
 export const RP22_COLUMN_SCREEN = 300;
 
 export default function ProjectReportProducts({ rows = [], performance = {}, print = false }) {

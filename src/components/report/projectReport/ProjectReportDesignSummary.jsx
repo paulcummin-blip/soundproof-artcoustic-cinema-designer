@@ -51,6 +51,7 @@ import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
 } from '@/components/report/typography/reportTypography';
+import { PAGE_ONE_SPACING_MM } from '@/components/report/projectReport/projectReportPageBudget';
 
 
 
@@ -199,11 +200,20 @@ export default function ProjectReportDesignSummary({
   // The fact sheet's own two columns — every fact stays on the page.
   const columns = factColumns(facts);
 
+  // REPORT-07B.4R: on paper this page is a flow of complete sections under one
+  // heading, so the shared continuation authority can move a section that does
+  // not fit onto its own page rather than let it run past the foot. Nothing is
+  // split, shrunk or dropped, and a page whose content fits is left exactly as
+  // it is. On screen the page is unchanged.
   return (
-    <div style={{ fontFamily: FONT_BODY, color: '#1B1A1A' }}>
-      <div className="client-report-print-heading">
+    <div
+      style={{ fontFamily: FONT_BODY, color: '#1B1A1A' }}
+      {...(print ? { 'data-print-flow': '' } : {})}
+    >
+      <div className="client-report-print-heading" {...(print ? { 'data-print-heading': '' } : {})}>
         <h1
           className="client-report-print-heading__title"
+          {...(print ? { 'data-print-heading-title': '' } : {})}
           style={{
             margin: print ? 0 : '0 0 12px 0',
             fontFamily: FONT_HEADING,
@@ -227,14 +237,14 @@ export default function ProjectReportDesignSummary({
         print={print}
       />
 
-      <div style={{ marginTop: print ? '4mm' : 14 }}>
+      <div style={{ marginTop: print ? `${PAGE_ONE_SPACING_MM.gridGap}mm` : 14 }}>
         <ProjectReportFactsGrid columns={columns} print={print} />
       </div>
 
       {summaryOpening && autoIntentStatus !== AUTO_INTENT.FAILED && (
         <div style={{
-          marginTop: print ? '6mm' : 20,
-          marginBottom: print ? '6mm' : 20,
+          marginTop: print ? `${PAGE_ONE_SPACING_MM.intentGap}mm` : 20,
+          marginBottom: print ? `${PAGE_ONE_SPACING_MM.intentGap}mm` : 20,
         }}>
           <ProjectReportSummaryOpening
             sentence={summaryOpening}

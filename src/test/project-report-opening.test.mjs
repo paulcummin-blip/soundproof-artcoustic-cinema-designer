@@ -37,6 +37,9 @@ import {
 import {
   A4_CONTENT_MM,
   HIGHLIGHT_PILL_HEADROOM_MM,
+  MASTHEAD_MM,
+  PAGE_ONE_MM,
+  PAGE_ONE_PRINTABLE_MM,
   estimateHighlightsMm,
   estimateProjectSummaryMm,
   fitHighlightsToBudget,
@@ -348,11 +351,21 @@ test("page 1 (Project Summary) fits its page and carries no performance sections
   });
   assert.ok(opening && opening.length > 80, "the project-specific paragraph exists");
 
-  const usedMm = estimateProjectSummaryMm({ factCount: 7, paragraph: opening });
+  // REPORT-07B.4R: page 1 is measured AS IT PRINTS — masthead, page heading,
+  // opening statement, fact sheet and Design Intent — against the printable
+  // height of the fixed A4 frame, not a fragment of it. The estimate used to
+  // start below the masthead and charge the fact sheet less than its own padding,
+  // which is how a 6.6mm overflow reached an export.
+  assert.ok(MASTHEAD_MM > 60 && MASTHEAD_MM < 90, `the masthead is charged at ${MASTHEAD_MM}mm`);
+  assert.ok(PAGE_ONE_MM.factRow > 13, `a fact row is charged at ${PAGE_ONE_MM.factRow}mm`);
+  // Eight facts set in two columns: three room facts beside five system facts, so
+  // the sheet prints five rows. The taller column is what the page pays for.
+  const usedMm = estimateProjectSummaryMm({ factRows: 5, paragraph: opening });
   assert.ok(
-    usedMm <= PROJECT_REPORT_PAGE_BUDGET_MM.first,
-    `page 1 uses about ${usedMm}mm of its ${PROJECT_REPORT_PAGE_BUDGET_MM.first}mm budget`,
+    usedMm <= PAGE_ONE_PRINTABLE_MM - 2,
+    `page 1 prints in about ${usedMm}mm of its ${PAGE_ONE_PRINTABLE_MM}mm printable height`,
   );
+  console.log(`[REPORT-07B.4R] page 1: ${usedMm}mm of ${PAGE_ONE_PRINTABLE_MM}mm, masthead ${MASTHEAD_MM}mm`);
 
   const html = renderToStaticMarkup(React.createElement(ProjectReportDesignSummary, {
     projectDetails: fixture.project,

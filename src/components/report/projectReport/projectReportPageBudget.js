@@ -26,10 +26,16 @@
  * Pure module: no React, no DOM, no side effects.
  */
 
-import { REPORT_TYPE_ROLES } from '@/components/report/typography/reportTypography';
+import {
+  REPORT_TYPE_ROLES,
+  REPORT_LEADING_HEADING,
+} from '@/components/report/typography/reportTypography';
+import { REPORT_BRANDING, REPORT_PRINT_HEADER } from '@/components/report/reportPrintHeader';
 
 /** One printed point in millimetres, and one role's line height in millimetres. */
 const PT_TO_MM = 25.4 / 72;
+const PX_TO_MM = 25.4 / 96;
+const mmOfPt = (pt) => pt * PT_TO_MM;
 const rolePt = (role) => Number(String(REPORT_TYPE_ROLES[role].size).replace('pt', ''));
 const roleLineMm = (role) => rolePt(role) * REPORT_TYPE_ROLES[role].leading * PT_TO_MM;
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -40,15 +46,133 @@ export const A4_CONTENT_MM = Object.freeze({ width: 186, height: 271 });
 /** One printed line of body copy: 11pt at 1.4 leading is 15.4pt ≈ 5.4mm. */
 export const BODY_LINE_MM = round1(roleLineMm('body'));
 
+/* ── Page 1 — the Project Summary, measured as it actually prints ──────────
+ * REPORT-07B.4R. Page 1 is the only opening page whose content sits BELOW the
+ * report masthead, and the masthead is the largest block on the sheet. The
+ * estimate that used to guard this page began below the masthead and charged the
+ * fact sheet less than its own padding and leading, so it could never have caught
+ * an overfull page 1: the printed page was composed by a different arithmetic
+ * from the one the authority checked.
+ *
+ * These are now the page's OWN composition measures. The page composes with
+ * them (its fact sheet, its block gaps and its Design Intent spacing read the
+ * values below) and the estimate is built from the same values, so the page and
+ * the authority that guards it cannot disagree.
+ */
+export const PAGE_ONE_SPACING_MM = Object.freeze({
+  /** Above and below every fact row. A ruled sheet, still airy between rows. */
+  factCellPad: 2.2,
+  /** Between a fact's label and the value it introduces: one unit, not two. */
+  factLabelGap: 0.9,
+  /** The fact sheet's own 1px rule. */
+  factRule: 1 * PX_TO_MM,
+  /** Page heading and opening statement → the fact sheet. */
+  gridGap: 3.5,
+  /** The fact sheet → the Design Intent block. */
+  intentGap: 4.5,
+  /** The Design Intent heading's rule: above, and below. */
+  intentRuleTop: 2,
+  intentRuleBottom: 2.5,
+  /** Between two Design Intent paragraphs. */
+  paragraphGap: 2,
+});
+
+/**
+ * The printed masthead, in millimetres: the branding block the report's first
+ * page carries above its content. Derived from the one branding spec and the
+ * masthead's own gaps, so a change to either moves this figure with it.
+ */
+export const MASTHEAD_MM = round1(
+  REPORT_BRANDING.logoWidthMm / REPORT_BRANDING.logoAspectRatio
+  + REPORT_BRANDING.logoGapMm
+  + mmOfPt(REPORT_BRANDING.titleSizePt * 1.25)
+  + REPORT_BRANDING.subGapMm
+  + mmOfPt(REPORT_BRANDING.subSizePt * 1.25)
+  + REPORT_BRANDING.separationMm
+  + PX_TO_MM
+  + 3
+  + mmOfPt(rolePt('documentTitle') * REPORT_LEADING_HEADING)
+  + REPORT_PRINT_HEADER.titleGapMm
+  + mmOfPt(rolePt('caption') * 1.4)
+  + REPORT_PRINT_HEADER.dividerGapMm
+  + PX_TO_MM
+  + REPORT_PRINT_HEADER.bottomGapMm,
+);
+
+/** Every fixed cost of page 1, in millimetres, at the approved measures. */
+export const PAGE_ONE_MM = Object.freeze({
+  /** The fixed A4 frame, and the top grid every page starts below. */
+  frame: 271,
+  topGrid: 6,
+  /** The page heading, with the heading block's own gap beneath it. */
+  heading: round1(roleLineMm('pageHeading')) + 3,
+  /** The project-specific opening statement, with its gap beneath it. */
+  opening: round1(roleLineMm('sectionHeading')) + 2,
+  /** The Design Intent heading and the rule beneath it. */
+  intentHeading: round1(roleLineMm('sectionHeading')),
+  intentRule: round1(PAGE_ONE_SPACING_MM.intentRuleTop + PAGE_ONE_SPACING_MM.factRule + PAGE_ONE_SPACING_MM.intentRuleBottom),
+  /** One fact: its label, its value, its padding, its gap and its rule. */
+  factRow: round1(
+    roleLineMm('caption')
+    + roleLineMm('tableContent')
+    + 2 * PAGE_ONE_SPACING_MM.factCellPad
+    + PAGE_ONE_SPACING_MM.factLabelGap
+    + PAGE_ONE_SPACING_MM.factRule,
+  ),
+});
+
+/** The height a page's content may occupy inside the fixed A4 frame. */
+export const PAGE_ONE_PRINTABLE_MM = round1(PAGE_ONE_MM.frame - PAGE_ONE_MM.topGrid);
+
+/**
+ * The whole of page 1 as it prints: masthead, page heading, opening statement,
+ * the fact sheet and the Design Intent. Nothing on the page is left out, so a
+ * page that fits this estimate fits the paper.
+ *
+ * `factRows` is the number of PRINTED rows — the taller of the fact sheet's two
+ * columns — not the number of facts: the sheet sets two columns side by side, so
+ * eight facts occupy five rows, not eight.
+ *
+ * @param {{factRows?: number, paragraphLines?: number, paragraphCount?: number, headline?: boolean}} content
+ */
+/** The printed rows of the fact sheet: its taller column decides the height. */
+export function factSheetRows(columns = []) {
+  const counts = (Array.isArray(columns) ? columns : [])
+    .map((column) => (Array.isArray(column) ? column.length : 0));
+  return counts.length ? Math.max(...counts) : 0;
+}
+
+export function estimatePageOneMm({
+  factRows = 0,
+  paragraphLines = 0,
+  paragraphCount = 0,
+  headline = true,
+} = {}) {
+  const spacing = PAGE_ONE_SPACING_MM;
+  const gaps = Math.max(0, paragraphCount - 1);
+  return round1(
+    MASTHEAD_MM
+    + PAGE_ONE_MM.heading
+    + (headline ? PAGE_ONE_MM.opening : 0)
+    + spacing.gridGap
+    + Math.max(0, factRows) * PAGE_ONE_MM.factRow
+    + spacing.intentGap
+    + PAGE_ONE_MM.intentHeading
+    + PAGE_ONE_MM.intentRule
+    + Math.max(0, paragraphLines) * BODY_LINE_MM
+    + gaps * spacing.paragraphGap,
+  );
+}
+
 /**
  * The content budget for each opening page, in millimetres, inside that frame.
  * Page 1 carries the report masthead above its content, so it has less room.
  */
 export const PROJECT_REPORT_PAGE_BUDGET_MM = Object.freeze({
-  // The first page carries the report masthead above its content; the second and
-  // third are full-height content pages. Both figures are deliberately below what
-  // the 271mm frame can hold, so a page that fits its budget always fits paper.
-  first: 146,
+  // The first page carries the report masthead above its content, so its content
+  // budget is the printable height less the masthead — derived, never stated.
+  // The second and third pages are full-height content pages.
+  first: round1(PAGE_ONE_PRINTABLE_MM - MASTHEAD_MM),
   page: 228,
 });
 
@@ -123,11 +247,23 @@ export function estimateParagraphMm(text, spacingMm = PAGE_BLOCK_MM.paragraphSpa
   return lines * PAGE_BLOCK_MM.line + spacingMm;
 }
 
-/** Page 1: heading + fact rows + one paragraph. */
-export function estimateProjectSummaryMm({ factCount = 0, paragraph = null } = {}) {
-  return PAGE_BLOCK_MM.heading
-    + Math.max(0, factCount) * PAGE_BLOCK_MM.factRow
-    + estimateParagraphMm(paragraph);
+/**
+ * Page 1's printed height, from the top of the masthead to the last line of the
+ * Design Intent. Kept under this name because the page's own test and the report
+ * page ask for "how tall is page 1"; the answer is now the whole printed page
+ * rather than a fragment of it.
+ */
+export function estimateProjectSummaryMm({ factRows = 0, paragraph = null, headline = true } = {}) {
+  const paragraphs = String(paragraph || '')
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return estimatePageOneMm({
+    factRows,
+    paragraphLines: paragraphs.reduce((total, part) => total + estimateLines(part), 0),
+    paragraphCount: paragraphs.length,
+    headline,
+  });
 }
 
 /** One highlight card's own content, without the space that separates it from the next. */

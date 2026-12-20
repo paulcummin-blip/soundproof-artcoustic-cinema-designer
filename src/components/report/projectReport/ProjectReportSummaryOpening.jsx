@@ -21,6 +21,7 @@ import {
   REPORT_FONT_BODY as FONT_BODY,
   REPORT_TYPE_ROLES as ROLES,
 } from '@/components/report/typography/reportTypography';
+import { PAGE_ONE_SPACING_MM } from '@/components/report/projectReport/projectReportPageBudget';
 
 const LABEL = '#213428';
 const RULE = '#DCDBD6';
@@ -73,7 +74,9 @@ export default function ProjectReportSummaryOpening({
           <div style={{
             height: 1,
             background: RULE,
-            margin: print ? '2mm 0 3mm 0' : '5px 0 10px 0',
+            margin: print
+              ? `${PAGE_ONE_SPACING_MM.intentRuleTop}mm 0 ${PAGE_ONE_SPACING_MM.intentRuleBottom}mm 0`
+              : '5px 0 10px 0',
           }} />
         </>
       )}
@@ -81,7 +84,7 @@ export default function ProjectReportSummaryOpening({
         <p
           key={index}
           style={{
-            margin: index === 0 ? 0 : (print ? '2.5mm 0 0 0' : '10px 0 0 0'),
+            margin: index === 0 ? 0 : (print ? `${PAGE_ONE_SPACING_MM.paragraphGap}mm 0 0 0` : '10px 0 0 0'),
             // Body copy: the approved body size and leading, so this commentary
             // prints at the same physical size as the ADI highlights commentary
             // on the following pages.

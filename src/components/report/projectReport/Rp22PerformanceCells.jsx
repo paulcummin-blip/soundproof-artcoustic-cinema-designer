@@ -19,13 +19,26 @@
 
 import React from 'react';
 import RP22GradingPill from '@/components/ui/RP22GradingPill';
+import { RP22_PILL_PRINT } from '@/components/report/rp22PillAuthority';
 import { ROLE_RP22_PARAMETERS } from '@/components/report/projectReport/systemRp22Performance';
 
 const SLOTS = 4;
+// REPORT-07B.4R: the printed slot is the printed pill's own box. A slot sized to
+// the old 20px pill would leave the approved 8.2mm pill standing outside its row
+// and overlapping the row above it, so the slot takes its height and width from
+// the one pill authority and can never disagree with what it holds.
+const PRINT_PILL_WIDTH = `${RP22_PILL_PRINT.widthMm}mm`;
+const PRINT_PILL_HEIGHT = `${RP22_PILL_PRINT.heightMm}mm`;
 const SIZES = {
-  print: { label: 22, gap: 4, pill: 40, height: 20 },
+  print: { label: 22, gap: 4, pill: PRINT_PILL_WIDTH, height: PRINT_PILL_HEIGHT },
   screen: { label: 28, gap: 5, pill: 40, height: 20 },
 };
+
+/** One slot's full width: the label, the gap and the pill. */
+function slotWidth(size) {
+  const fixed = size.label + size.gap;
+  return typeof size.pill === 'number' ? `${fixed + size.pill}px` : `calc(${fixed}px + ${size.pill})`;
+}
 
 function Slot({ result, size }) {
   return (
@@ -58,7 +71,7 @@ export default function Rp22PerformanceCells({ rowKey, results = [], print = fal
       data-rp22-performance={rowKey}
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(${SLOTS}, ${size.label + size.gap + size.pill}px)`,
+        gridTemplateColumns: `repeat(${SLOTS}, ${slotWidth(size)})`,
         justifyContent: 'space-between',
         alignItems: 'center',
         rowGap: print ? '1.2mm' : 6,
