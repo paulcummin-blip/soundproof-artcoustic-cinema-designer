@@ -32,6 +32,8 @@ import { presentReportNumbers } from "@/components/report/reportNumberPresentati
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
   REPORT_FONT_BODY as BODY_FONT,
+  REPORT_TYPE_ROLES,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const fmtIneq = (dir) => {
@@ -140,12 +142,17 @@ export default function TechnicalParameterCard({
         pad: "2mm 3.5mm", gap: "0.8mm", brk: true,
         mt1: "0.3mm", mt2: "0.5mm", ptTop: "0.8mm", ptTop2: "0.4mm",
         resultPad: "1mm 2.5mm", metaGap: "0.8mm 2.5mm",
-        // REPORT-06.2: the printed card's secondary and body sizes are set to the
-        // report's readable hierarchy — a card's product justification is body
-        // copy, not a footnote. The page budget (parameterPageBudget) states the
-        // same measures, so a page still holds what it is given.
-        fsLabel: "7pt", fsCategory: "7pt", fsTitle: "10.5pt",
-        fsValue: "14pt", fsBody: "8pt", fsThreshold: "7.2pt",
+        // REPORT-07: the printed card takes every size from the approved report
+        // type hierarchy, by role, so a card prints at the same physical size on
+        // every page. A card's justification is body copy, not a footnote. The
+        // page budget (parameterPageBudget) states the same measures, so a page
+        // still holds what it is given.
+        fsLabel: reportTypeSize("caption"),        // 9 pt — labels, metadata, notes
+        fsCategory: reportTypeSize("caption"),     // 9 pt — category, ASDR footer
+        fsTitle: reportTypeSize("parameterTitle"), // 12 pt
+        fsValue: reportTypeSize("keyResult"),      // 16 pt
+        fsBody: reportTypeSize("body"),            // 11 pt
+        fsThreshold: reportTypeSize("tableContent"), // 10 pt
       };
 
   return (
@@ -235,7 +242,7 @@ export default function TechnicalParameterCard({
                 fontWeight: 700,
                 color: "#213428",
                 fontFamily: BODY_FONT,
-                lineHeight: isScreen ? 1.45 : 1.3,
+                lineHeight: isScreen ? 1.45 : REPORT_TYPE_ROLES.body.leading,
               }}
             >
               {productNarrative.productsLine}
@@ -248,7 +255,7 @@ export default function TechnicalParameterCard({
                 fontSize: u.fsBody,
                 color: "#3E4349",
                 fontFamily: BODY_FONT,
-                lineHeight: isScreen ? 1.45 : 1.3,
+                lineHeight: isScreen ? 1.45 : REPORT_TYPE_ROLES.body.leading,
               }}
             >
               {productNarrative.text}
@@ -306,7 +313,7 @@ export default function TechnicalParameterCard({
         style={{
           fontSize: u.fsBody,
           color: "#3E4349",
-          lineHeight: isScreen ? 1.45 : 1.3,
+          lineHeight: isScreen ? 1.45 : REPORT_TYPE_ROLES.body.leading,
           fontFamily: BODY_FONT,
         }}
       >
@@ -321,7 +328,7 @@ export default function TechnicalParameterCard({
             fontSize: u.fsLabel,
             color: "#625143",
             fontFamily: BODY_FONT,
-            lineHeight: isScreen ? 1.45 : 1.25,
+            lineHeight: isScreen ? 1.45 : REPORT_TYPE_ROLES.caption.leading,
             marginTop: u.mt1,
           }}
         >
@@ -338,7 +345,7 @@ export default function TechnicalParameterCard({
           fontSize: u.fsLabel,
           color: "#625143",
           fontFamily: BODY_FONT,
-          lineHeight: isScreen ? 1.3 : 1.15,
+          lineHeight: isScreen ? 1.3 : REPORT_TYPE_ROLES.caption.leading,
         }}
       >
         <span>

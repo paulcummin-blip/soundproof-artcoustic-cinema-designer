@@ -840,7 +840,7 @@ export default function ReportPrintStyles() {
 
               .rp22-report .tech-param-report-title {
                 font-family: var(--report-font-heading), 'Century Gothic', sans-serif !important;
-                font-size: 14pt !important;
+                font-size: var(--report-page-heading-size) !important;
                 font-weight: 400 !important;
                 color: #213428 !important;
                 line-height: 1.1 !important;
@@ -850,7 +850,7 @@ export default function ReportPrintStyles() {
               .rp22-report .tech-param-report-subtitle {
                 margin-top: 0.5mm !important;
                 color: #625143 !important;
-                font-size: 7.5pt !important;
+                font-size: var(--report-caption-size) !important;
                 letter-spacing: 0.08em !important;
                 text-transform: uppercase !important;
               }
@@ -942,7 +942,7 @@ export default function ReportPrintStyles() {
               }
 
               .rp22-report .tech-param-report-title {
-              font-size: var(--report-subheader-size) !important;
+              font-size: var(--report-page-heading-size) !important;
               }
 
               .rp22-report .tech-param-report-subtitle,

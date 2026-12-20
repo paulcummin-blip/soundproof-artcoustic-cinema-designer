@@ -29,11 +29,42 @@ be checked against the same place rather than against memory.
 - The logo is never distorted, stretched or aspect-ratio altered.
 - Branding is identical in preview, published application and exported document.
 
+### The approved A4 printed hierarchy
+
+REPORT-07. Type is chosen by ROLE, never by component. The role table in
+`reportTypography.js` (`REPORT_TYPE_ROLES`, read through `reportTypeRole` /
+`reportTypeSize`) is the single authority; a component names the role its text
+serves and states no size of its own.
+
+| Role | Size | Case |
+|---|---|---|
+| Document title | 24 pt | uppercase |
+| Page heading | 18 pt | uppercase |
+| Section heading | 14 pt | uppercase |
+| Parameter title | 12 pt | sentence |
+| Key engineering result | 16 pt | sentence |
+| Body text | 11 pt | sentence |
+| Product selection justification | 11 pt | sentence |
+| Specified product names | 11 pt, emphasised | sentence |
+| Table content | 10 pt | sentence |
+| Table headings | 9 pt | uppercase |
+| RP22 performance pills | 10 pt | uppercase |
+| Drawing labels and dimensions | 9 pt | sentence |
+| Secondary captions and metadata | 9 pt | sentence |
+
+Text serving the same function prints at the same physical size on every page.
+Where a page cannot carry its content at these sizes it gains a continuation
+page or carries shorter wording: **the approved size is never reduced to make
+content fit**. Weight, tracking and spacing are stated per role in the same
+table; arbitrary combinations of size, bold, uppercase and letter spacing are
+not acceptable.
+
 **Enforced by**
 
 | Concern | Authority |
 |---|---|
-| Roles, sizes, tracking, colours | `src/components/report/typography/reportTypography.js` |
+| Roles, sizes, tracking, colours | `src/components/report/typography/reportTypography.js` (`REPORT_TYPE_ROLES`, `reportTypeRole`, `reportTypeSize`) |
+| The hierarchy itself | `test/report07-typography-hierarchy.test.mjs` |
 | Face tokens | `src/index.css` (`--font-report-heading`, `--font-report-body`) |
 | Proposal typography | `src/components/proposal/typography/proposalTypography.js` |
 | Logo width = strapline width | `src/components/report/useStraplineLogoWidth.js`, `src/components/report/printHeaderLogoSizing.js`, `test/print-header-logo-sizing.test.mjs` |
@@ -89,6 +120,29 @@ the budget together**, or the planner becomes optimistic and pages overflow.
   of collisions.
 - Drawing improvements never alter authoritative engineering geometry.
 
+### Authoritative drawing geometry
+
+REPORT-07. There is ONE drawing authority. A report illustration reuses the
+System Designer's own drawing components, model dimensions, saved positions and
+saved rotations; it never invents a parallel drawing system and never infers a
+default orientation when the design records one.
+
+- The installed model's published cabinet dimensions set the drawn extent.
+- The saved position and saved rotation place the cabinet; every speaker is not
+  drawn horizontally.
+- The representation matches the viewpoint: plan uses width and depth at the
+  room's geometric scale, elevation and section use the dimensions projected
+  into that view.
+- Front, rear, side and overhead cabinets match the live System Designer.
+- Analytical overlays, angle lines, performance colours and parameter-specific
+  speaker visibility are preserved.
+- A small analytical position marker may sit inside the real cabinet, but never
+  replaces it.
+- No speaker is added to an illustration that the parameter does not concern.
+- Annotations are positioned from the rotated cabinet's actual extent, so a
+  label never overlaps a cabinet, another label or an overlay. A label collision
+  is corrected by moving the label, never the speaker.
+
 **Enforced by**
 
 | Concern | Authority |
@@ -98,6 +152,8 @@ the budget together**, or the planner becomes optimistic and pages overflow.
 | Capture resolution | `src/components/library/reportCaptureResolution.js`, `test/report06-2-drawing-capture-resolution.test.mjs` |
 | Annotation lanes | `src/components/room/frontElevationAnnotationLayout.js` |
 | Geometry authority (read only) | `src/components/engineering/savedGeometryAuthority.js` |
+| One drawing authority | The report reuses `src/components/room/FrontElevation.jsx`, `src/components/room/SideElevation.jsx` and the plan capture; illustrations draw through `ReportSpeakerMarker` on the model registry's dimensions and the saved rotation |
+| Illustration height on a parameter page | `src/components/report/technical/productJustification/parameterPageBudget.js` (50–55% of the printable content area) |
 
 ---
 

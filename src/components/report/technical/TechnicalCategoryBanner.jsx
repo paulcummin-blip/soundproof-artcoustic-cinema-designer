@@ -32,6 +32,7 @@ import {
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
   REPORT_FONT_BODY as BODY_FONT,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 /**
@@ -71,7 +72,7 @@ export default function TechnicalCategoryBanner({
         style={{
           fontFamily: HEADING_FONT,
           fontWeight: 700,
-          fontSize: "12pt",
+          fontSize: reportTypeSize("sectionHeading"),
           lineHeight: 1.12,
           letterSpacing: "0.06em",
           textTransform: "uppercase",
@@ -83,7 +84,7 @@ export default function TechnicalCategoryBanner({
       <span
         style={{
           fontFamily: BODY_FONT,
-          fontSize: "6.5pt",
+          fontSize: reportTypeSize("caption"),
           letterSpacing: "0.14em",
           textTransform: "uppercase",
           color: "rgba(255,255,255,0.72)",

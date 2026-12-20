@@ -73,6 +73,130 @@ export const REPORT_LEADING_BODY = 1.4;
  */
 export const REPORT_MASTHEAD_TITLE_LEAD = '25pt';
 
+/* ── THE approved Technical Report type hierarchy ──────────────────────── */
+/**
+ * REPORT-07. The approved A4 printed hierarchy, by ROLE.
+ *
+ * This table is the single authority for report type roles. A component names
+ * the role its text serves and reads the size, weight, tracking, leading, case
+ * and colour from here; it never states a number of its own. Equivalent text
+ * therefore prints at the same physical size on every page, whatever frame it
+ * sits in, and a future change to the hierarchy is one edit rather than a
+ * search for scattered point sizes.
+ *
+ * Sizes are the approved standard:
+ *   document title 24 · page heading 18 · section heading 14 · parameter title 12
+ *   key result 16 · body 11 · product justification 11 · product name 11
+ *   table content 10 · table heading 9 · performance pill 10
+ *   drawing label 9 · caption 9
+ *
+ * Case is deliberate, not decorative: headings may carry the restrained
+ * uppercase treatment, body copy and ordinary supporting information stay in
+ * sentence case.
+ */
+export const REPORT_TYPE_ROLES = Object.freeze({
+  /** The document's own title, on its masthead. */
+  documentTitle: Object.freeze({
+    size: '24pt', weight: 400, tracking: '0.1em', leading: 1.15,
+    transform: 'uppercase', colour: '#213428', family: REPORT_FONT_HEADING,
+  }),
+  /** A page's main heading, e.g. RP22 PARAMETERS. */
+  pageHeading: Object.freeze({
+    size: '18pt', weight: 400, tracking: '0.08em', leading: 1.2,
+    transform: 'uppercase', colour: '#213428', family: REPORT_FONT_HEADING,
+  }),
+  /** A section or category heading within a page. */
+  sectionHeading: Object.freeze({
+    size: '14pt', weight: 400, tracking: '0.08em', leading: 1.25,
+    transform: 'uppercase', colour: '#213428', family: REPORT_FONT_HEADING,
+  }),
+  /** A parameter card's title. Sentence case: it names a subject, not a section. */
+  parameterTitle: Object.freeze({
+    size: '12pt', weight: 400, tracking: '0.005em', leading: 1.2,
+    transform: 'none', colour: '#213428', family: REPORT_FONT_HEADING,
+  }),
+  /** The parameter's own achieved result — the one emphasised number on a card. */
+  keyResult: Object.freeze({
+    size: '16pt', weight: 700, tracking: '0.02em', leading: 1.1,
+    transform: 'none', colour: '#213428', family: REPORT_FONT_HEADING,
+  }),
+  /** Ordinary body copy and technical explanation. */
+  body: Object.freeze({
+    size: '11pt', weight: 400, tracking: '0.01em', leading: 1.4,
+    transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
+  }),
+  /** The product selection justification beneath a result. */
+  productJustification: Object.freeze({
+    size: '11pt', weight: 400, tracking: '0.01em', leading: 1.35,
+    transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
+  }),
+  /** A specified product name — the same size as its justification, emphasised. */
+  productName: Object.freeze({
+    size: '11pt', weight: 700, tracking: '0.01em', leading: 1.35,
+    transform: 'none', colour: '#213428', family: REPORT_FONT_BODY,
+  }),
+  /** Table cell content. */
+  tableContent: Object.freeze({
+    size: '10pt', weight: 400, tracking: '0.01em', leading: 1.35,
+    transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
+  }),
+  /** Table column and row headings. */
+  tableHeading: Object.freeze({
+    size: '9pt', weight: 600, tracking: '0.08em', leading: 1.25,
+    transform: 'uppercase', colour: '#625143', family: REPORT_FONT_BODY,
+  }),
+  /** An RP22 performance pill's label. */
+  performancePill: Object.freeze({
+    size: '10pt', weight: 600, tracking: '0.04em', leading: 1,
+    transform: 'uppercase', colour: '#FFFFFF', family: REPORT_FONT_HEADING,
+  }),
+  /** Drawing labels, dimensions and annotations. */
+  drawingLabel: Object.freeze({
+    size: '9pt', weight: 400, tracking: '0.02em', leading: 1.2,
+    transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
+  }),
+  /** Secondary captions, metadata and small supporting lines. */
+  caption: Object.freeze({
+    size: '9pt', weight: 400, tracking: '0.04em', leading: 1.35,
+    transform: 'none', colour: '#625143', family: REPORT_FONT_BODY,
+  }),
+});
+
+/** Every role name, in document order. */
+export const REPORT_TYPE_ROLE_NAMES = Object.freeze(Object.keys(REPORT_TYPE_ROLES));
+
+/**
+ * The full type recipe for one role, as a style object.
+ *
+ * @param {string} role - a key of REPORT_TYPE_ROLES
+ * @param {Object} [overrides] - colour or spacing only; never size, weight or case
+ * @returns {React.CSSProperties}
+ */
+export function reportTypeRole(role, overrides = {}) {
+  const token = REPORT_TYPE_ROLES[role] || REPORT_TYPE_ROLES.body;
+  return {
+    fontFamily: token.family,
+    fontSize: token.size,
+    fontWeight: token.weight,
+    letterSpacing: token.tracking,
+    lineHeight: token.leading,
+    textTransform: token.transform,
+    color: token.colour,
+    ...overrides,
+  };
+}
+
+/**
+ * The approved printed size of one role — for the places that must state a
+ * size without the rest of the recipe (a CSS string, an SVG attribute).
+ *
+ * @param {string} role
+ * @returns {string}
+ */
+export function reportTypeSize(role) {
+  return (REPORT_TYPE_ROLES[role] || REPORT_TYPE_ROLES.body).size;
+}
+
 /* ── Section heading gap ───────────────────────────────────────────────── */
 
 /**
@@ -146,6 +270,17 @@ export function reportTypographyVars(profile = DEFAULT_REPORT_PROFILE) {
     '--report-body-tracking': REPORT_TRACKING_BODY,
     '--report-heading-leading': String(REPORT_LEADING_HEADING),
     '--report-body-leading': String(REPORT_LEADING_BODY),
+    // The approved role sizes, so a stylesheet states the ROLE and never a number.
+    '--report-document-title-size': REPORT_TYPE_ROLES.documentTitle.size,
+    '--report-page-heading-size': REPORT_TYPE_ROLES.pageHeading.size,
+    '--report-section-heading-size': REPORT_TYPE_ROLES.sectionHeading.size,
+    '--report-parameter-title-size': REPORT_TYPE_ROLES.parameterTitle.size,
+    '--report-key-result-size': REPORT_TYPE_ROLES.keyResult.size,
+    '--report-table-content-size': REPORT_TYPE_ROLES.tableContent.size,
+    '--report-table-heading-size': REPORT_TYPE_ROLES.tableHeading.size,
+    '--report-pill-size': REPORT_TYPE_ROLES.performancePill.size,
+    '--report-drawing-label-size': REPORT_TYPE_ROLES.drawingLabel.size,
+    '--report-caption-size': REPORT_TYPE_ROLES.caption.size,
   };
 }
 

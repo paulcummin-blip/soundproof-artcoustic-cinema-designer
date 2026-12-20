@@ -32,24 +32,28 @@ export const PAGE_SAFETY_MM = 6;
 
 const PAGE_PADDING_MM = 0.8;
 const FIRST_PAGE_HEADING_MM = 16;
-const BANNER_MM = 6.2;
+const BANNER_MM = 8;
 const SEGMENT_GAP_MM = 2;
 const CARD_GAP_MM = 3;
 const CARD_CHROME_MM = 4.5;
-const CARD_HEADER_MM = 8.5;
-const CARD_RESULT_MM = 10;
-const CARD_META_MM = 3.3;
-const CARD_THRESHOLD_MM = 5;
-const CARD_ASDR_FOOTER_MM = 4.5;
+const CARD_HEADER_MM = 10.5;
+const CARD_RESULT_MM = 12;
+const CARD_META_MM = 4.2;
+const CARD_THRESHOLD_MM = 6.5;
+const CARD_ASDR_FOOTER_MM = 5.5;
 const INNER_GAP_MM = 0.8;
-// REPORT-06.2: stated for the card's 8 pt body at 1.35 leading (10.8 pt ≈ 3.8 mm).
-const BODY_LINE_MM = 3.8;
-const SEAT_ROW_MM = 10.5;
-const ASSUMPTION_CONTROL_MM = 7;
-const P8_NOTE_MM = 3.5;
+// REPORT-07: stated for the card's 11 pt body at 1.4 leading (15.4 pt ≈ 5.4 mm).
+// The card prints at the approved body size and this budget states the same
+// measure, so a page still holds what it is given. A page that no longer fits
+// its justification carries a shorter tier or a continuation page — the body
+// size is never reduced to make content fit.
+export const BODY_LINE_MM = 5.4;
+const SEAT_ROW_MM = 12;
+const ASSUMPTION_CONTROL_MM = 8;
+const P8_NOTE_MM = 4.5;
 
-/** Conservative characters per printed line at 8 pt inside a card. */
-export const CHARS_PER_LINE = 108;
+/** Conservative characters per printed line at 11 pt inside a card. */
+export const CHARS_PER_LINE = 78;
 
 const lines = (text, perLine = CHARS_PER_LINE) => (text ? Math.max(1, Math.ceil(String(text).length / perLine)) : 0);
 

@@ -8,7 +8,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { REPORT_FONT_HEADING, REPORT_FONT_BODY } from '../src/components/report/typography/reportTypography.js';
+import { REPORT_FONT_HEADING, REPORT_FONT_BODY, REPORT_TYPE_ROLES } from '../src/components/report/typography/reportTypography.js';
 import { CHARS_PER_LINE } from '../src/components/report/technical/productJustification/parameterPageBudget.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,26 +76,44 @@ test('Didact Gothic is the single report face', () => {
 
 // §1 and §2. A printed card's body is body copy, not a footnote, and the page
 // budget must model that same measure so the planner never overfills a page.
+// §1. REPORT-07. The printed card takes its sizes from the approved role
+// hierarchy, so equivalent text prints at the same physical size on every page.
 test('the printed parameter card keeps a readable body hierarchy', () => {
   const card = read(CARD);
-  const body = numberIn(card, /fsBody:\s*"([\d.]+)pt"/, 'card body size');
-  const label = numberIn(card, /fsLabel:\s*"([\d.]+)pt"/, 'card label size');
-  const category = numberIn(card, /fsCategory:\s*"([\d.]+)pt"/, 'card category size');
+  const role = (name) => {
+    const token = REPORT_TYPE_ROLES[name];
+    assert.ok(token, `the report type hierarchy is missing the "${name}" role`);
+    return Number(String(token.size).replace('pt', ''));
+  };
 
-  assert.ok(body >= 8, `card body has fallen below 8pt (${body}pt)`);
-  assert.ok(label >= 7, `card label has fallen below 7pt (${label}pt)`);
-  assert.ok(category >= 7, `card category has fallen below 7pt (${category}pt)`);
+  const body = role('body');
+  const label = role('caption');
+  const category = role('caption');
+  const title = role('parameterTitle');
+  const result = role('keyResult');
+
+  assert.ok(body >= 11, `card body has fallen below 11pt (${body}pt)`);
+  assert.ok(label >= 9, `card label has fallen below 9pt (${label}pt)`);
+  assert.ok(category >= 9, `card category has fallen below 9pt (${category}pt)`);
   assert.ok(label < body, 'the label must sit below the body in the hierarchy');
+  assert.ok(title > body && result > title, 'title and result must outrank body copy');
+
+  // The card names the roles instead of stating its own point sizes.
+  for (const name of ['body', 'caption', 'parameterTitle', 'keyResult', 'tableContent']) {
+    assert.ok(card.includes(`reportTypeSize("${name}")`), `the card must take the ${name} role`);
+  }
+  assert.doesNotMatch(card, /fsBody:\s*"[\d.]+pt"/, 'the card states a local body size again');
 });
 
 test('the page budget measures the same body size the card prints', () => {
-  const card = read(CARD);
   const budget = read(BUDGET);
-  const bodyPt = numberIn(card, /fsBody:\s*"([\d.]+)pt"/, 'card body size');
+  const bodyPt = Number(String(REPORT_TYPE_ROLES.body.size).replace('pt', ''));
+  const leading = Number(REPORT_TYPE_ROLES.body.leading);
 
-  // 8 pt at 1.35 leading is 10.8 pt, which is 3.81 mm.
-  const actualLineMm = (bodyPt * 1.35 * 25.4) / 72;
-  const budgetLineMm = numberIn(budget, /const BODY_LINE_MM = ([\d.]+)/, 'budget line height');
+  // The card prints the body role at the role's own leading; the budget must
+  // never assume less space per line than the card actually uses.
+  const actualLineMm = (bodyPt * leading * 25.4) / 72;
+  const budgetLineMm = numberIn(budget, /BODY_LINE_MM = ([\d.]+)/, 'budget line height');
   assert.ok(
     budgetLineMm >= actualLineMm * 0.97,
     `the budget assumes ${budgetLineMm}mm per line but the card prints ${actualLineMm.toFixed(2)}mm, so pages can overflow`,
