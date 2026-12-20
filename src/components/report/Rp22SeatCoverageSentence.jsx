@@ -13,7 +13,10 @@
 
 import React from "react";
 
-import { REPORT_FONT_BODY as FONT_BODY } from '@/components/report/typography/reportTypography';
+import {
+  REPORT_FONT_BODY as FONT_BODY,
+  reportTypeSize,
+} from '@/components/report/typography/reportTypography';
 
 function renderSentenceWithBoldLevels(sentence) {
   return String(sentence)
@@ -35,7 +38,7 @@ export default function Rp22SeatCoverageSentence({
   const style =
     variant === "cover"
       ? {
-          fontSize: "10pt",
+          fontSize: reportTypeSize("body"),
           color: "#3E4349",
           fontFamily: FONT_BODY,
           lineHeight: 1.55,
@@ -43,7 +46,7 @@ export default function Rp22SeatCoverageSentence({
         }
       : variant === "print"
         ? {
-            fontSize: "9pt",
+            fontSize: reportTypeSize("body"),
             color: "#3E4349",
             fontFamily: FONT_BODY,
             lineHeight: 1.5,

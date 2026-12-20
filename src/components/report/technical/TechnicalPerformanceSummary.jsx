@@ -27,6 +27,7 @@ import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
   reportSectionHeadingStyle,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const COLORS = {
@@ -55,7 +56,7 @@ function LevelCountBlock({ level, count }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "3mm" }}>
       <TechnicalLevelBadge level={level} size="small" />
-      <span style={{ fontSize: "10pt", color: COLORS.body, fontFamily: FONT_BODY }}>
+      <span style={{ fontSize: reportTypeSize("tableContent"), color: COLORS.body, fontFamily: FONT_BODY }}>
         × {count}
       </span>
     </div>
@@ -96,7 +97,7 @@ export default function TechnicalPerformanceSummary({
           Marked so the Technical Report's one section-heading rule sets the
           gap below it in the exported PDF as well as on screen. */}
       <div data-report-section-heading="true" style={{ marginBottom: "6mm" }}>
-        <div style={reportSectionHeadingStyle("18pt", { color: COLORS.primary })}>
+        <div style={reportSectionHeadingStyle(reportTypeSize("pageHeading"), { color: COLORS.primary })}>
           RP22 PERFORMANCE SUMMARY
         </div>
       </div>
@@ -127,7 +128,7 @@ export default function TechnicalPerformanceSummary({
           </span>
           <span
             style={{
-              fontSize: "9pt",
+              fontSize: reportTypeSize("caption"),
               color: COLORS.secondary,
               fontFamily: FONT_BODY,
             }}
@@ -170,7 +171,7 @@ export default function TechnicalPerformanceSummary({
           <span style={reportSectionHeadingStyle("12pt", { fontWeight: 600, color: COLORS.primary })}>
             SEAT PARAMETERS
           </span>
-          <span style={{ fontSize: "9pt", color: COLORS.secondary, fontFamily: FONT_BODY }}>
+          <span style={{ fontSize: reportTypeSize("caption"), color: COLORS.secondary, fontFamily: FONT_BODY }}>
             {totalSeatParameters} parameters · {reportCounts.seatCalculatedParamCount || 0} calculated · {reportCounts.seatsEvaluated || 0} seats
           </span>
         </div>
@@ -202,7 +203,7 @@ export default function TechnicalPerformanceSummary({
           a design with a strong reference-position response and a low
           seat-to-seat bass result states that limitation here. */}
       {seatScopeConclusion ? (
-        <div style={{ marginTop: "2.5mm", fontSize: "8.5pt", color: COLORS.secondary, fontFamily: FONT_BODY, fontStyle: "italic" }}>
+        <div style={{ marginTop: "2.5mm", fontSize: reportTypeSize("caption"), color: COLORS.secondary, fontFamily: FONT_BODY, fontStyle: "italic" }}>
           {seatScopeConclusion.statement}
         </div>
       ) : null}
@@ -213,7 +214,7 @@ export default function TechnicalPerformanceSummary({
           marginTop: "3mm",
           paddingTop: "3mm",
           borderTop: `1px solid ${COLORS.border}`,
-          fontSize: "8.5pt",
+          fontSize: reportTypeSize("caption"),
           color: COLORS.secondary,
           fontFamily: FONT_BODY,
           lineHeight: 1.5,

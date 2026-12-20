@@ -22,6 +22,7 @@ import TechnicalLevelBadge from "@/components/report/technical/TechnicalLevelBad
 import {
   REPORT_FONT_BODY,
   REPORT_FONT_HEADING,
+  reportTypeSize,
 } from "@/components/report/typography/reportTypography";
 
 /** Stated in place of the graph whenever the post-EQ RSP evidence is missing. */
@@ -47,7 +48,7 @@ function Legend({ series }) {
               strokeDasharray={entry.strokeDasharray || undefined}
             />
           </svg>
-          <span style={{ fontFamily: REPORT_FONT_BODY, fontSize: "9pt", color: "#3E4349" }}>
+          <span style={{ fontFamily: REPORT_FONT_BODY, fontSize: reportTypeSize("caption"), color: "#3E4349" }}>
             {entry.label}
           </span>
         </div>
@@ -70,7 +71,7 @@ function P19ResultRow({ result }) {
         <div
           style={{
             fontFamily: REPORT_FONT_HEADING,
-            fontSize: "11pt",
+            fontSize: reportTypeSize("body"),
             fontWeight: 600,
             color: "#213428",
             letterSpacing: "0.02em",
@@ -78,7 +79,7 @@ function P19ResultRow({ result }) {
         >
           P19 — Bass response at the reference seating position
         </div>
-        <div style={{ fontFamily: REPORT_FONT_BODY, fontSize: "9pt", color: "#3E4349", lineHeight: 1.5 }}>
+        <div style={{ fontFamily: REPORT_FONT_BODY, fontSize: reportTypeSize("caption"), color: "#3E4349", lineHeight: 1.5 }}>
           {result.valueText
             ? `${result.valueText} deviation from the target response.`
             : "Assessed against the target response."}
@@ -123,7 +124,7 @@ export default function P19RspGraphContent({
         <div
           style={{
             fontFamily: REPORT_FONT_BODY,
-            fontSize: "9pt",
+            fontSize: reportTypeSize("caption"),
             color: MUTED,
             background: "#F5F4F1",
             border: "1px solid #D9D5CE",

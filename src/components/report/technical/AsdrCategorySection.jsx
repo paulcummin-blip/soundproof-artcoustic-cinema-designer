@@ -21,6 +21,7 @@ import RP22GradingPill from "@/components/ui/RP22GradingPill";
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
+  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const COLORS = {
@@ -49,10 +50,10 @@ function ScopeLine({ scope, isPrimary, isScreen }) {
   if (!scope?.hasContribs) {
     return (
       <div style={rowStyle}>
-        <span style={{ fontSize: "8pt", fontWeight: 600, color: COLORS.muted, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
+        <span style={{ fontSize: reportTypeSize("tableHeading"), fontWeight: 600, color: COLORS.muted, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
           {isPrimary ? "Primary Seats" : "Secondary Seats"}
         </span>
-        <span style={{ fontSize: "9pt", color: COLORS.muted, fontFamily: FONT_BODY }}>—</span>
+        <span style={{ fontSize: reportTypeSize("caption"), color: COLORS.muted, fontFamily: FONT_BODY }}>—</span>
       </div>
     );
   }
@@ -63,10 +64,10 @@ function ScopeLine({ scope, isPrimary, isScreen }) {
     if (!lvl) {
       return (
         <div style={rowStyle}>
-          <span style={{ fontSize: "8pt", fontWeight: 600, color: COLORS.muted, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
+          <span style={{ fontSize: reportTypeSize("tableHeading"), fontWeight: 600, color: COLORS.muted, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
             {isPrimary ? "Primary Seats" : "Secondary Seats"}
           </span>
-          <span style={{ fontSize: "9pt", color: COLORS.muted, fontFamily: FONT_BODY }}>—</span>
+          <span style={{ fontSize: reportTypeSize("caption"), color: COLORS.muted, fontFamily: FONT_BODY }}>—</span>
         </div>
       );
     }
@@ -77,7 +78,7 @@ function ScopeLine({ scope, isPrimary, isScreen }) {
     const pillLabel = isFail ? "RP23 FAIL" : `RP23 L${levelNum(lvl)}`;
     return (
       <div style={rowStyle}>
-        <span style={{ fontSize: "8pt", fontWeight: 600, color: COLORS.secondary, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
+        <span style={{ fontSize: reportTypeSize("tableHeading"), fontWeight: 600, color: COLORS.secondary, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
           {lead}
         </span>
         <RP22GradingPill level={lvl} variant="printCompact">{pillLabel}</RP22GradingPill>
@@ -91,7 +92,7 @@ function ScopeLine({ scope, isPrimary, isScreen }) {
     const lead = isPrimary ? "Primary Seats" : "Secondary Seats";
     return (
       <div style={rowStyle}>
-        <span style={{ fontSize: "8pt", fontWeight: 600, color: COLORS.secondary, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
+        <span style={{ fontSize: reportTypeSize("tableHeading"), fontWeight: 600, color: COLORS.secondary, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
           {lead}
         </span>
         <RP22GradingPill level="FAIL" variant="printCompact" />
@@ -103,11 +104,11 @@ function ScopeLine({ scope, isPrimary, isScreen }) {
   const pill = floor ? (
     <RP22GradingPill level={floor} variant="printCompact" />
   ) : (
-    <span style={{ fontSize: "9pt", color: COLORS.muted, fontFamily: FONT_BODY }}>—</span>
+    <span style={{ fontSize: reportTypeSize("caption"), color: COLORS.muted, fontFamily: FONT_BODY }}>—</span>
   );
   return (
     <div style={rowStyle}>
-      <span style={{ fontSize: "8pt", fontWeight: 600, color: COLORS.secondary, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
+      <span style={{ fontSize: reportTypeSize("tableHeading"), fontWeight: 600, color: COLORS.secondary, letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: FONT_BODY }}>
         {lead}
       </span>
       {pill}
@@ -131,7 +132,7 @@ export default function AsdrCategorySection({ label, primary, secondary }) {
     >
       <div
         style={{
-          fontSize: "12pt",
+          fontSize: reportTypeSize("sectionHeading"),
           fontWeight: 700,
           color: COLORS.primary,
           letterSpacing: "0.08em",

@@ -13,7 +13,6 @@ import { roundWhole } from '@/components/report/reportNumberPresentation';
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
   REPORT_FONT_BODY as BODY_FONT,
-  reportTypeSize,
 } from '@/components/report/typography/reportTypography';
 
 const PAGE = { width: 794, height: 1120, margin: 28 };
