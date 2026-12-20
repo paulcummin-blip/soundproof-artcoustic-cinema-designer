@@ -137,7 +137,10 @@ async function storeCompanionDocument({ params }) {
   if (result.status === 'blocked') {
     return { ok: false, error: result.reason || 'This version has no speaker design to export yet.' };
   }
-  return { ok: false, error: result.error || 'The Speaker Design PDF could not be stored.' };
+  // The failing step travels on, so the Speaker Design's own failure is named as
+  // a creation or a storage failure from its own evidence — never inferred from
+  // the Technical Report beside it.
+  return { ok: false, error: result.error || 'The Speaker Design PDF could not be stored.', stage: result.stage || null, code: result.code || null };
 }
 
 /**

@@ -135,6 +135,11 @@ export function measurePageContent(frame) {
   for (const element of Array.from(frame.querySelectorAll('*'))) {
     const tag = String(element.tagName || '').toLowerCase();
     if (element.closest?.('svg') && tag !== 'svg') continue;
+    // The capture-only RP22 label overlay is not content: it is a paint duplicate
+    // of the pill's own text, injected so html2canvas inks the label at the
+    // browser's baseline. The pill that owns it IS measured, so a genuinely
+    // over-wide row still fails; a paint artefact can never fail a page that fits.
+    if (element.hasAttribute?.('data-rp22-label-image')) continue;
     const leaf = LEAF_TAGS.has(tag) || element.childElementCount === 0 || hasOwnText(element);
     if (!leaf) continue;
     const style = styleOf(element, win, cache);

@@ -54,6 +54,11 @@ function deferSvgStyleCopy(view, state) {
   return () => { view.getComputedStyle = original; };
 }
 
+// A MessageChannel task lets the script continue but does NOT give the browser a
+// frame. On Safari the whole copy therefore ran without the page painting, so the
+// generation screen and its elapsed timer stood still for the length of the copy.
+// The periodic yield goes through a frame instead, which guarantees a paint (and
+// its timers) at a fixed cadence while the copy continues in short slices.
 function yieldToBrowser(macrotask) {
   if (!macrotask && typeof MessageChannel !== 'undefined') {
     return new Promise((resolve) => {
@@ -62,7 +67,15 @@ function yieldToBrowser(macrotask) {
       channel.port2.postMessage(0);
     });
   }
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => { if (!settled) { settled = true; resolve(); } };
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
+    if (raf) raf(() => setTimeout(done, 0));
+    // A hidden tab never paints, so a frame alone could wait forever: the copy
+    // always continues, and simply paints whenever the tab is visible again.
+    setTimeout(done, 50);
+  });
 }
 
 async function copyStylesInSlices(jobs) {

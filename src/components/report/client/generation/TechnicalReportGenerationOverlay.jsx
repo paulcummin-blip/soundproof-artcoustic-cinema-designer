@@ -26,6 +26,7 @@ import {
   STEP_STATE,
   formatElapsed,
 } from './technicalReportGeneration';
+import { REPORT_PRINT_HEADER, REPORT_STRAPLINE } from '@/components/report/reportPrintHeader';
 
 const GREEN = '#213428';
 const CHARCOAL = '#1B1A1A';
@@ -171,11 +172,20 @@ export default function TechnicalReportGenerationOverlay({
     >
       <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '56px 24px' }}>
         <div style={{ width: '100%', maxWidth: 560, textAlign: 'center' }}>
-          <div style={{ fontFamily: HEADING, fontSize: 20, letterSpacing: '0.42em', color: GREEN, fontWeight: 400, paddingLeft: '0.42em' }}>
-            SOUND PROOF
+          {/* The official Sound Proof logo, centred, with both positioning lines
+              directly beneath it: the same lockup the main menu and the report
+              covers carry. It is shown in every state of this screen — preparing,
+              complete and failed — so the screen never changes identity. */}
+          <img
+            src={REPORT_PRINT_HEADER.logoUrl}
+            alt="Sound Proof"
+            style={{ display: 'block', width: 220, maxWidth: '70%', height: 'auto', margin: '0 auto' }}
+          />
+          <div style={{ marginTop: 12, fontSize: 13, fontStyle: 'italic', color: TAUPE, letterSpacing: '0.02em', textAlign: 'center' }}>
+            {REPORT_STRAPLINE.title}
           </div>
-          <div style={{ marginTop: 8, fontSize: 13, fontStyle: 'italic', color: TAUPE, letterSpacing: '0.02em' }}>
-            Professional Home Cinema Engineering
+          <div style={{ marginTop: 4, fontSize: 10, color: MUTED, letterSpacing: '0.06em', textTransform: 'uppercase', textAlign: 'center' }}>
+            {REPORT_STRAPLINE.sub}
           </div>
           <div style={{ width: 44, height: 1, background: PENDING, margin: '32px auto' }} />
 

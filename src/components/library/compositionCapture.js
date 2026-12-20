@@ -694,9 +694,24 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     signal.throwIfAborted();
     let pageCount = assembled ? pageRasters.length : 0;
     for (let index = 0; !assembled && index < pageRasters.length; index += 1) {
-      // Let input and paint run between PNG compression batches.
-      if (index && index % 3 === 0 && globalThis.scheduler?.yield) {
-        await globalThis.scheduler.yield();
+      // Let input and paint run between PNG embedding batches. `scheduler.yield`
+      // exists only in some browsers (not Safari), so this path used to embed a
+      // whole long document without ever yielding there — freezing the screen and
+      // its elapsed timer until assembly finished. The same cadence now yields
+      // through a frame wherever the document runs.
+      if (index && index % 3 === 0) {
+        if (globalThis.scheduler?.yield) {
+          await globalThis.scheduler.yield();
+        } else {
+          await new Promise((resolve) => {
+            let settled = false;
+            const done = () => { if (!settled) { settled = true; resolve(); } };
+            const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
+            if (raf) raf(() => setTimeout(done, 0));
+            // A hidden tab never paints: assembly always continues.
+            setTimeout(done, 50);
+          });
+        }
         signal.throwIfAborted();
       }
       const raster = pageRasters[index];

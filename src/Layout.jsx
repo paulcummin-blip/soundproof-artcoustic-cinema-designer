@@ -50,6 +50,7 @@ import PriceSummary from "@/components/pricing/PriceSummary";
 import DesignRatingSummary from "@/components/pricing/DesignRatingSummary";
 import LiveRP22PerformanceSummary from "@/components/rp22/LiveRP22PerformanceSummary";
 import RP22PerformanceOverview from "@/components/rp22/RP22PerformanceOverview";
+import { REPORT_PRINT_HEADER, REPORT_STRAPLINE } from "@/components/report/reportPrintHeader";
 import { PartnerPortalIdentityProvider } from "@/components/providers/PartnerPortalIdentityProvider";
 import DealerIdentityDiagnostic from "@/components/dev/DealerIdentityDiagnostic";
 import DealerHero from "@/components/ui/HeroBanner";
@@ -423,14 +424,16 @@ export default function Layout({ children, currentPageName }) {
             style={isMobile ? undefined : { width: sidebarWidth, flexShrink: 0, position: 'relative' }}
           >
             {/* Brand */}
-            <div className="p-4">
+            <div className="p-4" style={{ textAlign: 'center' }}>
               <img
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/a8e555dac_Screenshot2025-08-31at135313.jpg"
+                src={REPORT_PRINT_HEADER.logoUrl}
                 alt="Sound Proof"
                 style={{
                   width: 300,
+                  maxWidth: '100%',
                   display: 'block',
                   objectFit: 'contain',
+                  margin: '0 auto',
                 }}
               />
               <div style={{ marginTop: 6 }}>
@@ -441,9 +444,10 @@ export default function Layout({ children, currentPageName }) {
                     letterSpacing: '0.08em',
                     textTransform: 'uppercase',
                     color: '#1B1A1A',
+                    textAlign: 'center',
                   }}
                 >
-                  Professional Home Cinema Engineering
+                  {REPORT_STRAPLINE.title}
                 </div>
                 <div
                   style={{
@@ -453,9 +457,10 @@ export default function Layout({ children, currentPageName }) {
                     textTransform: 'uppercase',
                     color: '#625143',
                     marginTop: 2,
+                    textAlign: 'center',
                   }}
                 >
-                  Powered by Artcoustic Design Intelligence (ADI)
+                  {REPORT_STRAPLINE.sub}
                 </div>
               </div>
             </div>

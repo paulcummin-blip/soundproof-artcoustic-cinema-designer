@@ -263,7 +263,9 @@ async function runEnsureSpeakerDesign({
   } catch (error) {
     const reason = describeError(error);
     completeSpeakerDesignGeneration(projectId, versionId, reason);
-    return { status: 'failed', error: reason };
+    // The step that failed travels with the failure, so a schedule that could not
+    // be CREATED is reported as a generation failure rather than a storage one.
+    return { status: 'failed', error: reason, stage: error?.stage || null, code: error?.code || null };
   }
 }
 

@@ -49,5 +49,8 @@ export function monitorFailureFor(failure, documentKind, fit = null) {
       failure_stage: 'generation',
     };
   }
-  return { error_code: 'STORAGE_FAILED', diagnostic_summary: 'Document storage incomplete.', document_kind: documentKind };
+  // Named per document, so a companion failure reads as the Speaker Design's own
+  // and never as the Technical Report's.
+  const label = documentKind === 'speaker_design' ? 'Speaker Design' : 'Technical Report';
+  return { error_code: 'STORAGE_FAILED', diagnostic_summary: `${label} storage incomplete.`, document_kind: documentKind };
 }

@@ -61,7 +61,14 @@ export function centreCapturedRp22Labels(scope) {
     image.setAttribute('aria-hidden', 'true');
     image.alt = '';
     image.src = src;
-    image.style.cssText = `position:absolute;left:0;top:0;width:${width}px;height:${height}px;max-width:none;margin:0;padding:0;border:0;display:block;`;
+    // The overlay fills the pill's OWN padding box rather than a pixel size taken
+    // from the rect measured here. A snapshot in pixels goes stale the moment the
+    // pill's box changes after this point (a section moved onto a continuation
+    // page, a row re-flowed, a narrower column), and the stale image then ran past
+    // the page edge and was read as page overflow by the integrity check — the
+    // intermittent page 4 failure. Filling the box can never be wider than the
+    // pill, and the ink was drawn at the pill's size, so it stays 1:1.
+    image.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:0;border:0;display:block;';
     pill.style.position = 'relative';
     pill.style.color = 'transparent';
     pill.appendChild(image);
