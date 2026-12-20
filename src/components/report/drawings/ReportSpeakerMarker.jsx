@@ -27,7 +27,7 @@ import React from 'react';
 
 import { SpeakerIcon, yHalfExtentM_physical } from '@/components/room/rv/RenderPrimitives';
 import { getSpeakerModelMeta } from '@/components/models/speakers/registry';
-import { resolveSpeakerYaw } from '@/components/utils/speakerAimResolver';
+import { resolveSpeakerYaw, resolveLcrYawDeg } from '@/components/utils/speakerAimResolver';
 import { getCanonicalRole } from '@/components/utils/surroundRoleMap';
 
 /**
@@ -53,13 +53,19 @@ import { getCanonicalRole } from '@/components/utils/surroundRoleMap';
  * @param {{ mlpPos?: {x,y}|null, lcrAngleInfo?: {L:number,R:number}|null, appState?: Object }} [context]
  * @returns {number} yaw in degrees
  */
-export function savedSpeakerYawDeg(speaker, { mlpPos = null, lcrAngleInfo = null, appState = {} } = {}) {
+export function savedSpeakerYawDeg(speaker, { mlpPos = null, lcrAngleInfo = null, lcrAimMode = null, appState = {} } = {}) {
   if (!speaker) return 0;
   const canon = String(getCanonicalRole(speaker?.role) || speaker?.role || '').trim().toUpperCase();
 
-  // LCR: the design's own aim, stated by the LCR angle authority.
-  if (canon === 'FL' || canon === 'L') return Number(lcrAngleInfo?.L) || 0;
-  if (canon === 'FR' || canon === 'R') return Number(lcrAngleInfo?.R) || 0;
+  // LCR: the design's own aim. A page may hand over the resolved pair angles,
+  // or the design's aim mode with the reference seat — either way the yaw comes
+  // from the one LCR authority, never from a default of "straight".
+  if (canon === 'FL' || canon === 'L') {
+    return lcrAngleInfo ? (Number(lcrAngleInfo?.L) || 0) : resolveLcrYawDeg({ speaker, mlpPos, lcrAimMode });
+  }
+  if (canon === 'FR' || canon === 'R') {
+    return lcrAngleInfo ? (Number(lcrAngleInfo?.R) || 0) : resolveLcrYawDeg({ speaker, mlpPos, lcrAimMode });
+  }
 
   // Everything else: the one aim authority, including its wall-relative defaults.
   return resolveSpeakerYaw({
@@ -207,6 +213,9 @@ export default function ReportSpeakerMarker({
   // is never drawn facing the front wall.
   mlpPos = null,
   lcrAngleInfo = null,
+  // The design's own LCR aim mode, for a page that has the reference seat but
+  // has not resolved the pair angles itself.
+  lcrAimMode = null,
   aimState = null,
 }) {
   if (!speaker || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
@@ -216,7 +225,7 @@ export default function ReportSpeakerMarker({
   const py = Number(y);
   const pxPerM = Number(scale);
   const dims = speakerCabinetDimsM(speaker);
-  const orientation = { mlpPos, lcrAngleInfo, appState: aimState || {} };
+  const orientation = { mlpPos, lcrAngleInfo, lcrAimMode, appState: aimState || {} };
 
   let shape = null;
   if (view === 'front' || view === 'side') {

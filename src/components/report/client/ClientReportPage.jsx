@@ -300,6 +300,7 @@ export default function ClientReportPage({
                   screenFrontPlaneM={printData.screenFrontPlaneM}
                   screenWidthM={printData.screenWidthM}
                   placedSpeakers={printData.placedSpeakers}
+                  lcrAimMode={printData.lcrAimMode}
                   fl={printData.fl}
                   fc={printData.fc}
                   fr={printData.fr}
@@ -346,6 +347,7 @@ export default function ClientReportPage({
                   screenFrontPlaneM={printData.screenFrontPlaneM}
                   screenWidthM={printData.screenWidthM}
                   placedSpeakers={printData.placedSpeakers}
+                  lcrAimMode={printData.lcrAimMode}
                   speakerSplValues={printData.speakerSplValues}
                   minimum={printData.minimum}
                   level={printData.level}
@@ -432,6 +434,7 @@ export default function ClientReportPage({
             screenWidthM={printData.screenWidthM}
             placedSpeakers={printData.placedSpeakers}
             subwooferInstances={printData.subwooferInstances}
+            lcrAimMode={printData.lcrAimMode}
           />
         )}
         {printData?.type === "p7-front-wides" && (

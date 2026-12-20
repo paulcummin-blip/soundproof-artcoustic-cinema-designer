@@ -380,7 +380,11 @@ export default function ClientSoundAroundListener({ p5Snapshot, seatResults, roo
             // The installed model itself, so the plan draws its own footprint in
             // the orientation it was saved in — never a generic dot.
             const speaker = { ...item.speaker, role: item.canon };
-            const halfExtent = speakerMarkerHalfExtentPx(speaker, SCALE, "plan");
+            // The design's own LCR aim, carried with the snapshot: the front pair
+            // is drawn at the authoritative orientation, exactly as the printed
+            // page draws it.
+            const aimContext = { mlpPos: p5Snapshot?.rsp, lcrAimMode: p5Snapshot?.lcrAimMode ?? null };
+            const halfExtent = speakerMarkerHalfExtentPx(speaker, SCALE, "plan", aimContext);
             return (
               <g key={`spk-${i}`}>
                 <ReportSpeakerMarker
@@ -390,6 +394,8 @@ export default function ClientSoundAroundListener({ p5Snapshot, seatResults, roo
                   scale={SCALE}
                   view="plan"
                   tone={color}
+                  mlpPos={p5Snapshot?.rsp}
+                  lcrAimMode={p5Snapshot?.lcrAimMode ?? null}
                 />
                 {/* Role label — clear of the cabinet, whatever its size */}
                 <text

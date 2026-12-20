@@ -28,7 +28,7 @@
  */
 
 import { resolveEffectiveViewableDimsM } from "@/components/models/screen/resolveEffectiveScreen";
-import { safeYawToMLP } from "@/components/room/rv/RenderPrimitives";
+import { resolveLcrYawDeg } from "@/components/utils/speakerAimResolver";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 import { bassInputAdapter } from "@/components/utils/subwooferInstanceMigration";
 
@@ -86,18 +86,15 @@ export function buildScreenMetrics(screen) {
  * the canonical RSP using the same shared maths function.
  */
 export function buildLcrAngleInfo({ placedSpeakers, mlp, lcrAimMode }) {
-  if (String(lcrAimMode || "flat") !== "angled") return { L: 0, R: 0 };
-
   const list = Array.isArray(placedSpeakers) ? placedSpeakers : [];
-  if (!mlp || !Number.isFinite(mlp.x) || !Number.isFinite(mlp.y)) return { L: 0, R: 0 };
-
-  const target = { x: mlp.x, y: mlp.y };
   const fl = list.find((s) => getCanonicalRole(s?.role) === "FL");
   const fr = list.find((s) => getCanonicalRole(s?.role) === "FR");
 
+  // One LCR yaw authority for the whole application: the plan, the CAD export,
+  // P7 and every other report illustration resolve FL / FR through it.
   return {
-    L: fl?.position ? safeYawToMLP(fl.position, target) : 0,
-    R: fr?.position ? safeYawToMLP(fr.position, target) : 0,
+    L: resolveLcrYawDeg({ speaker: fl, mlpPos: mlp, lcrAimMode }),
+    R: resolveLcrYawDeg({ speaker: fr, mlpPos: mlp, lcrAimMode }),
   };
 }
 

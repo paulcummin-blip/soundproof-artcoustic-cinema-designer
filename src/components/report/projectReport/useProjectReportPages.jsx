@@ -290,6 +290,9 @@ export function useProjectReportPages({
           screenWidthM,
           placedSpeakers,
           subwooferInstances,
+          // The same design aim the screen drawing reads, so the printed page
+          // draws the front pair at the design's own LCR aim.
+          lcrAimMode: appState?.lcrAimMode,
         },
       });
     }
@@ -450,6 +453,7 @@ export function useProjectReportPages({
             targetBasisLabel={frontSoundstage.targetBasisLabel}
             resultHeading={frontSoundstage.resultHeading}
             resultExplanation={frontSoundstage.resultExplanation}
+            lcrAimMode={appState?.lcrAimMode}
           />
         ),
         printData: {
@@ -470,6 +474,7 @@ export function useProjectReportPages({
           targetBasisLabel: frontSoundstage.targetBasisLabel,
           resultHeading: frontSoundstage.resultHeading,
           resultExplanation: frontSoundstage.resultExplanation,
+          lcrAimMode: appState?.lcrAimMode,
         },
       });
     }
@@ -492,6 +497,7 @@ export function useProjectReportPages({
             targetBasisLabel={nonScreenSoundstage.targetBasisLabel}
             resultHeading={nonScreenSoundstage.resultHeading}
             resultExplanation={nonScreenSoundstage.resultExplanation}
+            lcrAimMode={appState?.lcrAimMode}
           />
         ),
         printData: {
@@ -508,6 +514,7 @@ export function useProjectReportPages({
           targetBasisLabel: nonScreenSoundstage.targetBasisLabel,
           resultHeading: nonScreenSoundstage.resultHeading,
           resultExplanation: nonScreenSoundstage.resultExplanation,
+          lcrAimMode: appState?.lcrAimMode,
         },
       });
     }

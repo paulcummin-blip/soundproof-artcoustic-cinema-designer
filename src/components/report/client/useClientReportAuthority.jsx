@@ -452,8 +452,12 @@ export function useClientReportAuthority(projectId, requestedVersionId = null, {
       sortedSurrounds: ringGaps.sortedSurrounds,
       speakersWithAzimuth,
       eligibleSurroundCount: ringGaps.sortedSurrounds.length,
+      // The design's own LCR aim travels with the snapshot, so the screen page
+      // and the printed page draw the front pair at the same authoritative
+      // orientation without either of them inventing an angle.
+      lcrAimMode: app?.lcrAimMode ?? null,
     };
-  }, [rsp, analysisSpeakers, rspSourceLabel]);
+  }, [rsp, analysisSpeakers, rspSourceLabel, app?.lcrAimMode]);
 
   // ── 7) Ear height ───────────────────────────────────────────────────────
   const earHeightM = useMemo(() => {

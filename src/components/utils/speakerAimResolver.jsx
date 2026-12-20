@@ -123,3 +123,24 @@ export function resolveSpeakerYaw({ speaker, mlpPos, appState, getCanonicalRole 
 
   return 0;
 }
+
+/**
+ * The design's LCR aim for ONE front cabinet — the single LCR yaw authority.
+ *
+ * Flat aim is exactly 0°: a front stage saved flat stays square to the screen.
+ * Angled aim is the yaw from that cabinet to the reference seat, using the same
+ * maths the System Designer's plan, the P17 engine, the CAD export and P7 use.
+ *
+ * Every report consumer resolves FL / FR through this, so a page can never draw
+ * a front pair straight while the authoritative design has it angled.
+ *
+ * @param {{ speaker?: object, mlpPos?: {x,y}|null, lcrAimMode?: string|null }} input
+ * @returns {number} yaw in degrees
+ */
+export function resolveLcrYawDeg({ speaker, mlpPos, lcrAimMode } = {}) {
+  if (String(lcrAimMode || 'flat').trim().toLowerCase() !== 'angled') return 0;
+  const pos = speaker?.position || speaker;
+  if (!pos || !mlpPos) return 0;
+  if (!isNum(pos.x) || !isNum(pos.y) || !isNum(mlpPos.x) || !isNum(mlpPos.y)) return 0;
+  return _yawFromTo(pos, mlpPos) ?? 0;
+}

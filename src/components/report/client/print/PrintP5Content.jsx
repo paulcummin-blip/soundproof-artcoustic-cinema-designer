@@ -69,6 +69,9 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
   });
 
   const rsp = p5Snapshot?.rsp;
+  // The design's own LCR aim, carried with the snapshot: the front pair draws at
+  // the authoritative orientation, exactly as the plan and P7 draw it.
+  const lcrAimMode = p5Snapshot?.lcrAimMode ?? null;
   const speakersWithAzimuth = p5Snapshot?.speakersWithAzimuth || [];
   const gaps = p5Snapshot?.gaps || [];
   const level = p5Snapshot?.level || "—";
@@ -248,7 +251,8 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
             // at its published dimensions and in its saved orientation. Never a
             // generic dot.
             const speaker = { ...item.speaker, role: item.canon };
-            const halfExtent = speakerMarkerHalfExtentPx(speaker, SCALE, "plan");
+            const aimContext = { mlpPos: rsp, lcrAimMode };
+            const halfExtent = speakerMarkerHalfExtentPx(speaker, SCALE, "plan", aimContext);
             return (
               <g key={`spk-${i}`}>
                 <ReportSpeakerMarker
@@ -258,6 +262,8 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
                   scale={SCALE}
                   view="plan"
                   tone={color}
+                  mlpPos={rsp}
+                  lcrAimMode={lcrAimMode}
                 />
                 {/* Role label — clear of the cabinet, whatever its size */}
                 <text x={sp.px} y={sp.py - halfExtent - 6}

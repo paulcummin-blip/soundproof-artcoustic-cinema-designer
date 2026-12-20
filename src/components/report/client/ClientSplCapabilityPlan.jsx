@@ -64,6 +64,9 @@ export default function ClientSplCapabilityPlan({
   placedSpeakers,
   mode, // "screen" | "non-screen"
   level,
+  // The design's own LCR aim, so the front pair is drawn at the authoritative
+  // orientation on this plan exactly as it is on the System Designer's plan.
+  lcrAimMode = null,
   print,
 }) {
   const W = Number(roomDims?.widthM) || 4.5;
@@ -222,7 +225,14 @@ export default function ClientSplCapabilityPlan({
         const speakerColor = ROLE_COLORS[spk.role] || "#625143";
         return (
           <g key={`spk-${i}`}>
-            <ReportSpeakerMarker speaker={spk.speaker} x={sp.px} y={sp.py} scale={SCALE} />
+            <ReportSpeakerMarker
+              speaker={spk.speaker}
+              x={sp.px}
+              y={sp.py}
+              scale={SCALE}
+              mlpPos={rsp}
+              lcrAimMode={lcrAimMode}
+            />
             <text
               x={sp.px}
               y={sp.py - 16}

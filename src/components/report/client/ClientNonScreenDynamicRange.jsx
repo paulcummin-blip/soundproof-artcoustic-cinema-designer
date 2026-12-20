@@ -31,6 +31,7 @@ export default function ClientNonScreenDynamicRange({
   targetBasisLabel,
   resultHeading,
   resultExplanation,
+  lcrAimMode = null,
   print,
 }) {
   // In print mode, render ONLY the SVG (heading + result are in ClientReportPage)
@@ -45,6 +46,7 @@ export default function ClientNonScreenDynamicRange({
         placedSpeakers={placedSpeakers}
         mode="non-screen"
         level={level}
+        lcrAimMode={lcrAimMode}
         print
       />
     );
@@ -100,6 +102,7 @@ export default function ClientNonScreenDynamicRange({
           placedSpeakers={placedSpeakers}
           mode="non-screen"
           level={level}
+          lcrAimMode={lcrAimMode}
         />
       </div>
 
