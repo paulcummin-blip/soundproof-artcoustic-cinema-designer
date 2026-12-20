@@ -216,6 +216,7 @@ their annotations.
 |---|---|
 | Published engineering authority | `src/components/engineering/engineeringSummaryAuthority.js`, `src/components/report/reportEvidenceAuthority.js` |
 | Equivalent-summary aggregation | `src/components/rp22/performanceOverviewPillarLimits.js`, `src/components/report/technical/designRatingPresentation.js` |
+| Seat-scope floor reduction | `src/components/utils/rp22/seatScopeFloorAuthority.js` (the single reduction every floor statement uses), `test/asdr01-1-contribution-presentation.test.mjs` |
 | Issuance identity | `src/components/report/reportSnapshotAuthority.js`, `src/components/report/useSavedReportFingerprint.js` |
 
 ---

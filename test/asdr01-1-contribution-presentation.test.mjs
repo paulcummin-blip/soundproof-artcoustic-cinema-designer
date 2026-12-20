@@ -73,7 +73,8 @@ check("presentation does not mutate the contribution", JSON.stringify(p17) === J
 console.log("\n2. P17 displays 83 points");
 check("earned points display as 83", formatAsdrPoints(p17.earnedPoints) === "83", formatAsdrPoints(p17.earnedPoints));
 check("scorecard column states 83", formatAsdrScorecardPoints(p17) === "83", formatAsdrScorecardPoints(p17));
-check("line 1 states the earned contribution", p17Lines?.[0] === "ASDR · Weight 5 · Contribution 83 points", p17Lines?.[0]);
+check("line 1 states the earned room contribution",
+  p17Lines?.[0] === "ASDR · Weight 5 · Room contribution 83 points", p17Lines?.[0]);
 
 console.log("\n3. Base and additive coverage credits are presented correctly");
 check("line 2 names the base score and the coverage credit",
@@ -96,7 +97,8 @@ check("the discrete maximum is not imposed on the displayed points", formatAsdrS
 console.log("\n5. Parameters without additive credits state one line");
 const p1Lines = asdrContributionLines(p1);
 check("P1 states exactly one line", p1Lines?.length === 1, p1Lines);
-check("P1 states 48 points", p1Lines?.[0] === "ASDR · Weight 6 · Contribution 48 points", p1Lines?.[0]);
+check("P1 states 48 points as a room contribution",
+  p1Lines?.[0] === "ASDR · Weight 6 · Room contribution 48 points", p1Lines?.[0]);
 
 const roomContribution = { key: "screen", scope: "room", mode: "recommended", multiplier: 4, effectiveWeight: 3, earnedPoints: 12, maximumPoints: 36 };
 const roomLines = asdrContributionLines(roomContribution);
@@ -165,22 +167,56 @@ check("P1's floor is the worst assessed seat (L1)",
 check("the floor and the scoring aggregation are different metrics",
   secondaryP1Contribution?.resultLevel !== summary?.parameterSummaries?.secondary?.p1?.level);
 
-console.log("\n10. Equivalent summaries agree with the authoritative evidence");
+console.log("\n10. Every summary floor is the minimum of the published per-seat evidence");
 const RANK = { FAIL: 0, L1: 1, L2: 2, L3: 3, L4: 4 };
+// The parameters the report marks ASSUMED (P8 fixed rule, P15 noise floor,
+// P21 early reflections) stay visible but never lower a group.
+const ASSUMED = new Set(["p8", "p15", "p21"]);
+const worstOf = (levels) =>
+  levels.reduce((low, level) => (RANK[level] < RANK[low] ? level : low), levels[0]);
+
+// The expected floor is derived here from the published evidence alone, so it
+// cannot inherit the summary's own reduction.
+function expectedFloors(scopeKey) {
+  const seatIds = fixture.scopes[scopeKey] || [];
+  const byCategory = {};
+  for (const [key, entry] of Object.entries(fixture.parameter_authority)) {
+    if (ASSUMED.has(key) || key === "screen" || !entry?.scope) continue;
+    const category = getCategoryForParam(Number(key.replace(/^p/, "")));
+    let level = null;
+    if (entry.scope === "seat") {
+      const levels = seatIds
+        .map((seatId) => entry.seats?.[seatId]?.level)
+        .filter((value) => value && RANK[value] !== undefined);
+      level = levels.length ? worstOf(levels) : null;
+    } else {
+      level = entry.level || null;
+    }
+    if (!level) continue;
+    byCategory[category] = byCategory[category] ? worstOf([byCategory[category], level]) : level;
+  }
+  return byCategory;
+}
+
 for (const scope of ["primary", "secondary", "project"]) {
+  const expected = expectedFloors(scope);
   for (const category of summary?.[scope]?.categories || []) {
-    if (category.isScreen || !category.floorLevel) continue;
-    const members = Object.entries(summary?.parameterSummaries?.[scope] || {})
-      .filter(([key, entry]) => entry?.scope === "seat"
-        && entry?.level
-        && getCategoryForParam(Number(String(key).replace(/^p/, ""))) === category.label)
-      .map(([, entry]) => entry.level);
-    if (members.length === 0) continue;
-    const lowest = members.reduce((worst, level) => (RANK[level] < RANK[worst] ? level : worst), members[0]);
-    check(`${scope} · ${category.label}: the category floor is the lowest assessed parameter level`,
-      category.floorLevel === lowest, { floor: category.floorLevel, lowest });
+    if (category.isScreen) continue;
+    const want = expected[category.label];
+    if (!want) continue;
+    check(`${scope} · ${category.label}: the stated floor is the lowest assessed level in the category`,
+      category.floorLevel === want, { stated: category.floorLevel, evidence: want });
     check(`${scope} · ${category.label}: every limiting parameter states the category floor`,
       (category.limitingParams || []).every((parameter) => parameter.level === category.floorLevel));
+  }
+}
+
+console.log("\n11. Assumed parameters never drive a floor");
+for (const scope of ["primary", "secondary", "project"]) {
+  for (const category of summary?.[scope]?.categories || []) {
+    const drivers = (category.limitingParams || []).map((parameter) => parameter.key);
+    check(`${scope} · ${category.label}: no assumed parameter is a floor driver`,
+      drivers.every((key) => !ASSUMED.has(key)), drivers);
   }
 }
 
