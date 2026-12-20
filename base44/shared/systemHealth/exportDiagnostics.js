@@ -90,6 +90,21 @@ export function sanitizeExportDiagnostics(raw) {
   const env = raw.env && typeof raw.env === 'object' ? raw.env : {};
   const pre = raw.pre && typeof raw.pre === 'object' ? raw.pre : {};
   const slowest = raw.slowest && typeof raw.slowest === 'object' ? { p: clamp(raw.slowest.p, 1e5), ms: clamp(raw.slowest.ms) } : null;
+  // REPORT-06: the periods in which the page did not paint. Stage names and
+  // durations only, exactly like the long-task evidence beside it.
+  const fgRaw = raw.fg && typeof raw.fg === 'object' ? raw.fg : {};
+  const frameGapEntry = (entry) => {
+    if (!entry || typeof entry !== 'object') return null;
+    const ms = clamp(entry.ms);
+    if (ms === null) return null;
+    return {
+      ms,
+      at: clamp(entry.at),
+      st: (Array.isArray(entry.st) ? entry.st : []).slice(0, 6).map((name) => identifier(name)).filter(Boolean),
+    };
+  };
+  const frameGapTop = (Array.isArray(fgRaw.top) ? fgRaw.top : []).slice(0, 6).map(frameGapEntry).filter(Boolean);
+  const frameGapWorst = frameGapEntry(fgRaw.worst);
 
   const summary = {
     v: 1,
@@ -107,6 +122,14 @@ export function sanitizeExportDiagnostics(raw) {
     open: (Array.isArray(raw.open) ? raw.open : []).slice(0, 8).map((name) => identifier(name)).filter(Boolean),
     st: stages,
     lt: { ok: lt.ok === true, n: clamp(lt.n, 1e6), ms: clamp(lt.ms), max: clamp(lt.max), un: clamp(lt.un, 1e6), top, longest },
+    fg: {
+      ok: fgRaw.ok === true,
+      n: clamp(fgRaw.n, 1e6),
+      ms: clamp(fgRaw.ms),
+      max: clamp(fgRaw.max),
+      worst: frameGapWorst,
+      top: frameGapTop,
+    },
     env: { b: label(env.b, 24), v0: flag(env.v0), v1: flag(env.v1), hn: clamp(env.hn, 1e4), hms: clamp(env.hms) },
     pre: {
       iso_ready: flag(pre.iso_ready),
@@ -125,6 +148,7 @@ export function sanitizeExportDiagnostics(raw) {
 
   // Stay compact whatever the browser sends: drop the optional detail first.
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) summary.cp = [];
+  if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES && summary.fg) summary.fg.top = [];
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) {
     summary.st = Object.fromEntries(Object.entries(summary.st).slice(0, 24));
   }

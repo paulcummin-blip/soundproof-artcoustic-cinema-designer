@@ -10,9 +10,17 @@
  *            ends in a failure or in the verified completion. A new attempt after a
  *            failure starts the clock again from zero.
  *   stageKey identifies the current stage; the stage clock restarts when it changes.
+ *
+ * REPORT-06: the clock holds NO ticking state. It used to keep the current time in
+ * a state of the generation page, so every second re-rendered that page — and with
+ * it the entire mounted report — while the export was already occupying the main
+ * thread. The values are read on demand instead (getElapsedSeconds,
+ * getStageSeconds), and the one small component that displays them ticks on its
+ * own, outside the report composition. The clock still reads the real system
+ * clock: nothing catches up, and nothing is simulated.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 export default function useGenerationClock({ running, stageKey }) {
   const startRef = useRef(Date.now());
@@ -21,7 +29,6 @@ export default function useGenerationClock({ running, stageKey }) {
   const wasRunning = useRef(running);
   const runningRef = useRef(running);
   runningRef.current = running;
-  const [now, setNow] = useState(() => Date.now());
 
   if (stageRef.current.key !== stageKey) stageRef.current = { key: stageKey, at: Date.now() };
 
@@ -34,13 +41,10 @@ export default function useGenerationClock({ running, stageKey }) {
         stageRef.current = { key: stageKey, at: startRef.current };
       }
       wasRunning.current = true;
-      setNow(Date.now());
-      const timer = setInterval(() => setNow(Date.now()), 1000);
-      return () => clearInterval(timer);
+      return undefined;
     }
     if (wasRunning.current) {
       endRef.current = Date.now();
-      setNow(endRef.current);
     }
     wasRunning.current = false;
     return undefined;
@@ -48,15 +52,17 @@ export default function useGenerationClock({ running, stageKey }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
-  const end = running ? now : (endRef.current ?? now);
-  const elapsedSeconds = Math.max(0, Math.floor((end - startRef.current) / 1000));
-  const stageSeconds = Math.max(0, Math.floor((end - stageRef.current.at) / 1000));
-
   /** The exact elapsed whole seconds at this moment (or frozen at the end of the attempt). */
   const getElapsedSeconds = useCallback(() => {
     const stop = runningRef.current ? Date.now() : (endRef.current ?? Date.now());
     return Math.max(0, Math.floor((stop - startRef.current) / 1000));
   }, []);
 
-  return { elapsedSeconds, stageSeconds, getElapsedSeconds };
+  /** The whole seconds the current stage has been active (frozen with the attempt). */
+  const getStageSeconds = useCallback(() => {
+    const stop = runningRef.current ? Date.now() : (endRef.current ?? Date.now());
+    return Math.max(0, Math.floor((stop - stageRef.current.at) / 1000));
+  }, []);
+
+  return { getElapsedSeconds, getStageSeconds, running };
 }

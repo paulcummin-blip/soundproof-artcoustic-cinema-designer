@@ -36,7 +36,18 @@ export function describeExportTiming(d) {
   }
   lines.push(d.lt?.ok
     ? `  Browser long tasks: ${d.lt.n} (longest ${seconds(d.lt.max)}, total ${seconds(d.lt.ms)})${d.lt.longest?.st?.length ? `; longest overlapped ${d.lt.longest.st.join(', ')}` : ''}`
-    : '  Browser long tasks: not reported by this browser, so page blocking cannot be judged.');
+    : '  Browser long tasks: not reported by this browser.');
+  // REPORT-06: the periods in which the page did not paint at all. This is the
+  // blocking evidence that exists in every browser, including Safari, where the
+  // Long Tasks API is unavailable.
+  if (d.fg?.ok) {
+    const worst = d.fg.worst;
+    lines.push(`  Page not painting: ${d.fg.n === 0
+      ? 'no pause of 0.25 s or more'
+      : `${d.fg.n} pauses, longest ${seconds(d.fg.max)}${worst ? ` from ${seconds(worst.at)}${worst.st?.length ? ` during ${worst.st.join(', ')}` : ''}` : ''}, ${seconds(d.fg.ms)} in total`}`);
+  } else {
+    lines.push('  Page not painting: not observed (frame timing unavailable in this browser).');
+  }
   lines.push(`  Browser: ${d.env?.b || 'Unknown'} · tab hidden for ${seconds(d.env?.hms)}${d.env?.hn ? ` (${d.env.hn} visibility changes)` : ''}`);
   if (d.pre && (d.pre.iso_ready !== null || d.pre.iso_render_ms != null)) {
     lines.push(`  Illustration: ${d.pre.iso_ready === null ? 'readiness unknown' : d.pre.iso_ready ? 'ready before export' : 'not ready at export start'}`

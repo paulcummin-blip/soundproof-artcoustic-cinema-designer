@@ -16,7 +16,7 @@
  * page already holds. Nothing here starts, retries, stores or registers anything.
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Check } from 'lucide-react';
 import {
@@ -177,6 +177,7 @@ export default function TechnicalReportGenerationOverlay({
   notice = null,
   elapsedSeconds = 0,
   stageSeconds = 0,
+  clock = null,
   projectName = null,
   versionLabel = null,
   waitingDetail = null,
@@ -185,14 +186,30 @@ export default function TechnicalReportGenerationOverlay({
   onBack = null,
   onView = null,
 }) {
+  const ready = mode === GENERATION_MODE.READY;
+  const failed = mode === GENERATION_MODE.FAILED;
+
+  // REPORT-06: this screen keeps its own one-second tick. It is portaled into
+  // document.body, outside the report composition, so a tick repaints the clock
+  // and this screen alone — never the mounted report, and never the capture
+  // running underneath it. What it shows is the real elapsed time, read from the
+  // clock at the moment it paints: nothing catches up and nothing is simulated.
+  const ticking = Boolean(clock) && !ready && !failed;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!ticking) return undefined;
+    const timer = setInterval(() => setTick((count) => count + 1), 1000);
+    return () => clearInterval(timer);
+  }, [ticking]);
+
   if (typeof document === 'undefined') return null;
 
-  const ready = mode === GENERATION_MODE.READY;
   const working = mode === GENERATION_MODE.WORKING;
-  const failed = mode === GENERATION_MODE.FAILED;
+  const liveElapsedSeconds = clock ? clock.getElapsedSeconds() : elapsedSeconds;
+  const liveStageSeconds = clock ? clock.getStageSeconds() : stageSeconds;
   const headline = HEADLINE[mode] || HEADLINE[GENERATION_MODE.WORKING];
   const support = SUPPORT[mode] || null;
-  const showReassurance = working && stageSeconds >= REASSURANCE_AFTER_SECONDS;
+  const showReassurance = working && liveStageSeconds >= REASSURANCE_AFTER_SECONDS;
   const savingStage = steps[2]?.state === STEP_STATE.ACTIVE;
 
   const overlay = (
@@ -358,7 +375,7 @@ export default function TechnicalReportGenerationOverlay({
               fontFeatureSettings: '"tnum"',
             }}
           >
-            {ready ? 'Completed in' : 'Elapsed'} {formatElapsed(elapsedSeconds)}
+            {ready ? 'Completed in' : 'Elapsed'} {formatElapsed(liveElapsedSeconds)}
           </div>
 
           {ready && onView && (

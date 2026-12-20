@@ -16,7 +16,7 @@
  * unfinished report, and their existing panels remain the way to recover.
  */
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import useGenerationClock from './useGenerationClock';
 import {
   GENERATION_MODE,
@@ -68,6 +68,14 @@ export default function useGenerationScreen({
 
   const running = experience.mode !== GENERATION_MODE.FAILED && experience.mode !== GENERATION_MODE.READY;
   const clock = useGenerationClock({ running, stageKey: experience.stageKey });
+  // REPORT-06: the display reads the clock on demand. Handing the values over as
+  // props would make every second a re-render of this page and the whole report
+  // beneath it; the generation screen ticks itself instead, outside the report.
+  const elapsedClock = useMemo(() => ({
+    running: clock.running,
+    getElapsedSeconds: clock.getElapsedSeconds,
+    getStageSeconds: clock.getStageSeconds,
+  }), [clock.running, clock.getElapsedSeconds, clock.getStageSeconds]);
   const versionLabel = buildVersionLabel(versionNumber, versionName);
 
   const completion = () => ({ elapsedSeconds: clock.getElapsedSeconds(), projectName, versionLabel });
@@ -90,8 +98,7 @@ export default function useGenerationScreen({
     steps: experience.steps,
     secondary: experience.secondary,
     notice: experience.notice,
-    elapsedSeconds: clock.elapsedSeconds,
-    stageSeconds: clock.stageSeconds,
+    clock: elapsedClock,
     projectName,
     versionLabel,
     waitingDetail: experience.mode === GENERATION_MODE.WORKING ? waitingDetail : null,

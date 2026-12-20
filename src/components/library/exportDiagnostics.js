@@ -34,6 +34,14 @@ const MAX_TASKS = 120;
 const MAX_STAGE_KEYS = 48;
 const MAX_CHECKPOINT_LOG = 20;
 const MAX_RUN_MS = 15 * 60 * 1000;
+/**
+ * REPORT-06. A gap between two frames at or above this is a period in which the
+ * page did not paint: the elapsed counter and every other live display stood
+ * still for that long. It is the blocking evidence available in every browser,
+ * including Safari, which does not implement the Long Tasks API.
+ */
+export const FRAME_GAP_MS = 250;
+const MAX_FRAME_GAPS = 40;
 /** The companion document (Speaker Design) is summarised by these coarse stages only. */
 const COMPANION_STAGES = new Set(['raster_all', 'assemble', 'upload', 'verify', 'register']);
 
@@ -102,6 +110,42 @@ function defaultYield() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * REPORT-06. Frame-gap observation: the page is asked for a frame every frame, and
+ * the interval between two frames is the period in which it could not paint. It
+ * only observes — it schedules nothing beyond the next frame, changes no export
+ * behaviour and stops with the recorder. A hidden tab never paints, so time spent
+ * hidden is never counted as a gap.
+ */
+function defaultFrameGap(onGap, isVisible) {
+  if (typeof requestAnimationFrame !== 'function') return null;
+  let last = null;
+  let id = null;
+  let stopped = false;
+  const tick = (time) => {
+    if (stopped) return;
+    if (!isVisible()) {
+      last = null;
+      id = requestAnimationFrame(tick);
+      return;
+    }
+    if (last !== null) {
+      const gap = time - last;
+      if (gap >= FRAME_GAP_MS) onGap(gap, last);
+    }
+    last = time;
+    id = requestAnimationFrame(tick);
+  };
+  id = requestAnimationFrame(tick);
+  return {
+    stop: () => {
+      stopped = true;
+      if (id !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id);
+      id = null;
+    },
+  };
+}
+
 const newRunId = () => {
   try {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -127,6 +171,7 @@ export function createExportDiagnostics({
   now = defaultClock,
   epoch = () => Date.now(),
   observer = defaultObserver,
+  frameGap = defaultFrameGap,
   visibility = defaultVisibility(),
   yieldFn = defaultYield,
   ua,
@@ -189,6 +234,37 @@ export function createExportDiagnostics({
       if (visible && hiddenSince !== null) { hiddenMs += now() - hiddenSince; hiddenSince = null; hiddenChanges += 1; }
     }) || (() => {});
   } catch { /* unsupported */ }
+
+  /* frame gaps — the blocking evidence that does not need the Long Tasks API */
+  const frameGaps = { supported: false, n: 0, ms: 0, max: 0, worst: null, top: [] };
+  const openStageNames = () => {
+    const names = [];
+    for (const token of open) if (!names.includes(token.key)) names.push(token.key);
+    return names;
+  };
+  let frameMonitor = null;
+  const ingestGap = (duration, startedAt) => {
+    const ms = round(duration);
+    // The stages open when the page stopped painting: this names the work the
+    // pause fell inside without recording any document content.
+    const entry = { ms, at: round(startedAt - t0), st: openStageNames() };
+    frameGaps.n += 1;
+    frameGaps.ms += ms;
+    if (ms > frameGaps.max) frameGaps.max = ms;
+    if (!frameGaps.worst || ms > frameGaps.worst.ms) frameGaps.worst = entry;
+    frameGaps.top.push(entry);
+    frameGaps.top.sort((a, b) => b.ms - a.ms);
+    if (frameGaps.top.length > MAX_FRAME_GAPS) frameGaps.top.length = MAX_FRAME_GAPS;
+  };
+  try {
+    frameMonitor = frameGap(ingestGap, () => {
+      try { return visibility.isVisible(); } catch { return true; }
+    }) || null;
+    frameGaps.supported = Boolean(frameMonitor);
+  } catch {
+    frameMonitor = null;
+    frameGaps.supported = false;
+  }
 
   const family = (() => { try { return browserFamily(ua); } catch { return 'Unknown'; } })();
   const iso = readPreparation('isometric');
@@ -306,6 +382,15 @@ export function createExportDiagnostics({
           }
           : null,
       },
+      // REPORT-06: the periods in which the page did not paint while the export ran.
+      fg: {
+        ok: frameGaps.supported,
+        n: frameGaps.n,
+        ms: round(frameGaps.ms),
+        max: round(frameGaps.max),
+        worst: frameGaps.worst,
+        top: frameGaps.top.slice(0, 6),
+      },
       env: { b: family, v0: startedVisible, v1: visibleNow, hn: hiddenChanges, hms: round(hidden) },
       pre: {
         iso_ready: isometricReadyAtStart,
@@ -375,6 +460,7 @@ export function createExportDiagnostics({
     finished = true;
     clearTimeout(watchdog);
     try { longTaskObserver?.disconnect?.(); } catch { /* ignore */ }
+    try { frameMonitor?.stop?.(); } catch { /* ignore */ }
     try { unsubscribeVisibility(); } catch { /* ignore */ }
     if (active === api) active = null;
     try { console.info('[ReportExport] diagnostics', result); } catch { /* ignore */ }
