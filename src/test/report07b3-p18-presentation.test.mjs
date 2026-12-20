@@ -106,12 +106,6 @@ check("the scale still marks the achieved extension", screen.includes("26 Hz"));
 
 console.log("\n4. The level and frequency are read, never hardcoded");
 const other = printHtml("L4", 31.6);
-// The P14 progression always draws L1 to L4, so the pill is read from the P18
-// block itself rather than from the whole page.
-const p18Block = (html) => {
-  const index = html.indexOf("P18 — Low-Frequency Extension");
-  return index === -1 ? "" : html.slice(index, index + 600);
-};
 check("a different published level reaches the pill", p18Block(other).includes(">L4<"), p18Block(other));
 check("the earlier project's level is absent from the P18 block",
   p18Block(other).includes(">L2<") === false, p18Block(other));
