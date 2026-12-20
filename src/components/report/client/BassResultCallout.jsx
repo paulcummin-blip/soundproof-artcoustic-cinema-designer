@@ -34,8 +34,13 @@ export default function BassResultCallout({ achievedHz, achievedLevel, variant =
 
   return (
     <div style={{
-      display: "inline-flex",
-      flexDirection: "column",
+      // A block-level box sized to its own content. It lays out identically on
+      // screen and in print, and it keeps its own text in the clone the PDF
+      // export rasterises: an inline-level flex box takes its baseline and
+      // shrink behaviour from the parent, which the capture clone does not
+      // reproduce, so the box could print with its value missing.
+      display: "block",
+      width: "fit-content",
       gap: isPrint ? 2 : 4,
       minWidth: isPrint ? 150 : 170,
       marginTop: isPrint ? 12 : 16,
