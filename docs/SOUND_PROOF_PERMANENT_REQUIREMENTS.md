@@ -295,6 +295,86 @@ before the platform knows something went wrong.
 
 ---
 
+## 8. Single source of drawing and engineering truth
+
+The System Designer is the authoritative source for the physical cinema design.
+The published engineering evidence is the authoritative source for the calculated
+performance of that design. Every downstream document, report, illustration and
+proposal consumes those two authorities, and never becomes a second source of
+either.
+
+### Drawing authority
+
+A downstream report reuses the System Designer's existing drawing components,
+primitives, artwork and geometry authorities. That covers:
+
+- Room dimensions and proportions.
+- Loudspeaker and subwoofer model-specific artwork.
+- Actual cabinet dimensions and proportions.
+- Physical positions and mounting heights.
+- Cabinet rotation, aiming, toe-in and tilt.
+- In-ceiling and surface-mounted installation geometry.
+- Seating positions, identities and physical ordering.
+- Screen, projector and acoustic treatment geometry.
+
+An analytical report illustration may selectively display the relevant elements
+and add measurement lines, angular overlays, performance annotations and RP22
+results. It never independently recreates, approximates or misrepresents the
+underlying physical design.
+
+- A generic placeholder never replaces an available model-specific
+  representation.
+- Where an already-correct System Designer drawing and a report illustration
+  disagree, the downstream report consumer is corrected. The authoritative
+  drawing is not.
+- The drawing itself is never changed to make a report layout fit.
+
+### Engineering authority
+
+- Every downstream engineering value, RP22 result, ASDR contribution, product
+  selection and seat assessment agrees with the authoritative published
+  engineering evidence for the corresponding design version (§4).
+- No independent report calculation, duplicate scoring method or alternative
+  interpretation of an established engineering result is introduced.
+- Previously issued documents retain their original engineering revision and
+  remain immutable.
+
+### Presentation and export
+
+Composition, typography, annotation placement, drawing scale and export
+resolution are the downstream document's own decisions. They never alter the
+underlying design or engineering evidence, and they preserve original artwork
+quality, approved branding, the printed typography hierarchy (§1) and document
+integrity (§6).
+
+### Implementation principle — reuse before recreating
+
+One drawing authority. One cabinet dimension authority. One geometry authority.
+One engineering authority. One scoring authority. One typography authority.
+Where a suitable authoritative implementation already exists, no parallel
+implementation is created.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Physical design drawings | `src/components/room/FrontElevation.jsx`, `src/components/room/SideElevation.jsx`, `src/components/report/PlanViewDrawing.jsx` (plan capture through `src/components/report/usePlanCapture.js`); report illustrations draw through `src/components/report/drawings/ReportSpeakerMarker.jsx` |
+| Cabinet dimensions and model artwork | `src/components/models/speakers/registry.jsx`, `src/components/roomdesigner/utils/getModelDimsM.jsx`, `src/components/utils/subwooferDrawingAuthority.js` |
+| Saved geometry (read only) | `src/components/engineering/savedGeometryAuthority.js` |
+| Published engineering evidence | `src/components/engineering/engineeringSummaryAuthority.js`, `src/components/engineering/versionedEngineeringAuthority.js`, `src/components/engineering/readPublicationMap.js`, `base44/functions/publishEngineering`, `base44/functions/readPublishedEngineering` |
+| Report evidence reads | `src/components/report/reportEvidenceAuthority.js`, `src/components/report/reportParameterEvidence.js` |
+| One scoring authority | `src/components/utils/rp22/seatScopeFloorAuthority.js`, `src/components/report/technical/asdrContributionPresentation.js` |
+| One typography authority | `src/components/report/typography/reportTypography.js` (§1) |
+| Issued-document immutability | `src/components/report/reportSnapshotAuthority.js`, `src/components/library/issuedDocument/` |
+| Regression protection | `test/permanent-requirements-guard.test.mjs`, `test/report07-typography-hierarchy.test.mjs`, `test/report06-2-drawing-capture-resolution.test.mjs`, `test/report04-product-justification.test.mjs` |
+
+This section records a standard the application already holds itself to. It is
+not a mandate for a refactoring exercise: an existing parallel implementation is
+consolidated only as part of a focused change that needs it, never as
+speculative refactoring (§7).
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

@@ -26,8 +26,8 @@ const numberIn = (source, pattern, label) => {
   return Number(match[1]);
 };
 
-// §1, §2, §3, §4, §5, §6, §7 must all remain recorded.
-test('the permanent requirements register exists with all seven sections', () => {
+// §1, §2, §3, §4, §5, §6, §7 and §8 must all remain recorded.
+test('the permanent requirements register exists with all eight sections', () => {
   assert.equal(existsSync(join(root, REGISTER)), true);
   const doc = read(REGISTER);
   for (const heading of [
@@ -38,6 +38,7 @@ test('the permanent requirements register exists with all seven sections', () =>
     '## 5. System Health and application responsiveness',
     '## 6. Document integrity and verification',
     '## 7. Regression and change control',
+    '## 8. Single source of drawing and engineering truth',
   ]) {
     assert.ok(doc.includes(heading), `${heading} is missing from the register`);
   }
@@ -48,7 +49,7 @@ test('the permanent requirements register exists with all seven sections', () =>
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  assert.equal(sections.length, 7);
+  assert.equal(sections.length, 8);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),
