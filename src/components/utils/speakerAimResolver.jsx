@@ -142,5 +142,7 @@ export function resolveLcrYawDeg({ speaker, mlpPos, lcrAimMode } = {}) {
   const pos = speaker?.position || speaker;
   if (!pos || !mlpPos) return 0;
   if (!isNum(pos.x) || !isNum(pos.y) || !isNum(mlpPos.x) || !isNum(mlpPos.y)) return 0;
-  return _yawFromTo(pos, mlpPos) ?? 0;
+  // `+ 0` normalises a negative zero (a cabinet exactly at the reference seat)
+  // to a plain 0°, so a legitimate zero stays a zero everywhere downstream.
+  return (_yawFromTo(pos, mlpPos) ?? 0) + 0;
 }

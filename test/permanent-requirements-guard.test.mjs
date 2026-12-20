@@ -174,3 +174,29 @@ test('the print renderers consume the model artwork authority', () => {
     'the P5 print page draws a generic loudspeaker marker again',
   );
 });
+
+// §8 and §9. REPORT-07B.3R.3. Sharing the marker is not enough: every printed
+// plan page must also supply the design's own orientation, or the front pair is
+// drawn straight while the authoritative design has it angled.
+test('the printed plan pages receive the design aim', () => {
+  const markerWithAim = /<ReportSpeakerMarker[\s\S]{0,400}?lcrAimMode/;
+
+  assert.ok(
+    markerWithAim.test(read('src/components/report/client/print/PrintP5Content.jsx')),
+    'the printed P5 page draws loudspeakers without the design LCR aim',
+  );
+  assert.ok(
+    markerWithAim.test(read('src/components/report/client/ClientSplCapabilityPlan.jsx')),
+    'the P12 / P13 plan draws loudspeakers without the design LCR aim',
+  );
+
+  const pages = read('src/components/report/projectReport/useProjectReportPages.jsx');
+  for (const page of ['p2-system-architecture', 'front-soundstage-dynamic-range', 'non-screen-dynamic-range']) {
+    const at = pages.indexOf(`type: "${page}"`);
+    assert.ok(at > 0, `${page} print data is missing from the document`);
+    assert.ok(
+      /lcrAimMode:/.test(pages.slice(at, at + 900)),
+      `${page} print data carries no design LCR aim, so the printed page cannot match the design`,
+    );
+  }
+});

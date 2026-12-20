@@ -20,7 +20,7 @@ import { buildProductsSelected } from '@/components/report/reportProductsSelecte
 import { computeScreenMetrics } from '../components/utils/screenMetrics';
 import { resolveEffectiveViewableDimsM } from '../components/models/screen/resolveEffectiveScreen';
 import { calculateViewingAngle } from '../components/utils/viewingAngleUtils';
-import { safeYawToMLP } from '@/components/room/rv/RenderPrimitives';
+import { buildLcrAngleInfo } from '@/components/roomdesigner/buildProjectCadPayload';
 import { deriveSubwoofersFromCfg } from '@/components/utils/deriveSubwoofersFromCfg';
 import { hydrateProjectIntoAppState } from '@/components/utils/hydrateProjectIntoAppState';
 import { mergeProjectAndVersion } from '@/lib/versionAuthority';
@@ -1278,21 +1278,11 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                         setIsPrinting={setIsPrinting}
                         exportDisabled={!reportAuthority.geometryVerified || !savedReport.resolved || !filenameIdentity.ready || reportHydrating || (explicitProjectId && reportReadyProjectId !== explicitProjectId) || authorityReportPending || bassReportPending || bassRestoreFailed || reportDataIncomplete || recommendationsPending || !designAssessmentComplete || !isometricReportImageReady}
                         exportDisabledMessage={!reportAuthority.geometryVerified ? "Verify the saved room and seating before printing" : reportDataIncomplete ? reportDataIncompleteReason : (!designAssessmentComplete ? "Complete assessment to export PDF" : (authorityReportPending ? "Engineering summary loading" : (recommendationsPending ? "Recommendations evaluating" : (isometricCaptureFailed ? "Illustration needed" : "Report loading"))))}
-                        lcrAngleInfo={(() => {
-                            // Compute LCR angles exactly as Plan View does:
-                            // lcrAimMode === 'angled' → compute yaw from speaker position to MLP
-                            // lcrAimMode === 'flat'   → L=0, R=0
-                            const lcrAimMode = app?.lcrAimMode || 'flat';
-                            const info = { L: 0, R: 0 };
-                            if (lcrAimMode === 'angled' && primarySeatingPosition) {
-                                const mlpTarget = { x: primarySeatingPosition.x, y: primarySeatingPosition.y };
-                                const fl = placedSpeakers.find(s => { const c = String(s?.role || '').toUpperCase(); return (c === 'FL' || c === 'L') && s?.position; });
-                                const fr = placedSpeakers.find(s => { const c = String(s?.role || '').toUpperCase(); return (c === 'FR' || c === 'R') && s?.position; });
-                                if (fl?.position) info.L = safeYawToMLP(fl.position, mlpTarget) ?? 0;
-                                if (fr?.position) info.R = safeYawToMLP(fr.position, mlpTarget) ?? 0;
-                            }
-                            return info;
-                        })()}
+                        lcrAngleInfo={buildLcrAngleInfo({
+                            placedSpeakers,
+                            mlp: primarySeatingPosition,
+                            lcrAimMode: app?.lcrAimMode,
+                        })}
                         aimToggles={{
                             aimFrontWidesAtMLP:    !!app?.aimFrontWidesAtMLP,
                             aimSideSurroundsAtMLP: !!app?.aimSideSurroundsAtMLP,

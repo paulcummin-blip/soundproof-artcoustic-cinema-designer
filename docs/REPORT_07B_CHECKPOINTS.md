@@ -212,3 +212,92 @@ tests.
   ordering.
 - **B.4** — page composition (pages 3 and 39), the sub-floor typography blocks
   listed under B.1, and the pagination that follows.
+
+---
+
+## REPORT-07B.3R.3 — Consistent loudspeaker orientation authority
+
+### Accepted from B.3R.2 (must be preserved)
+
+P5 model-specific cabinet icons; P7 complete LCR representation and annotation
+correction; P9 recessed ceiling cabinet representation and acoustic reference
+point leaders; page 24 rear speaker annotation layout; P18 result presentation;
+improved elevation artwork quality. The other 42 pages were pixel-for-pixel
+unchanged.
+
+### The defect
+
+The same cinema design was drawn with two different front-stage orientations:
+
+- P12 (page 6), P2 (page 8) and P5 (page 9) drew the front left and right
+  cabinets square to the screen.
+- P7 (page 10) and the technical room plans (pages 22–24) drew them angled.
+
+### The demonstrated cause
+
+The shared marker (`ReportSpeakerMarker`) already resolved orientation, but a
+front cabinet's yaw came from a resolved `lcrAngleInfo` pair that each consumer
+had to supply. Only P7 was given it:
+
+- P2's **print** page data omitted `lcrAimMode` entirely (the screen page had it),
+  so `buildLcrAngleInfo` returned `{L:0,R:0}` and the printed front pair drew flat.
+- The P5 snapshot and the P12 plan carried no aim context at all, so the marker's
+  LCR branch fell through to `0°`.
+
+Every consumer had the installed model and the reference seat; only the design's
+aim was missing, and its absence was indistinguishable from a genuinely flat
+design.
+
+### The correction (one authority, not per-illustration patching)
+
+- **One LCR yaw authority.** `resolveLcrYawDeg` in
+  `src/components/utils/speakerAimResolver.jsx` resolves a single front cabinet:
+  flat aim is exactly `0°`, angled aim is the yaw from that cabinet to the
+  reference seat on the application's existing yaw convention. It normalises a
+  negative zero, so a legitimate zero stays a zero.
+- **No second calculation.** `buildLcrAngleInfo` (`buildProjectCadPayload.js`),
+  which P7, the CAD export and the plan already read, now delegates to it.
+- **The marker cannot default to straight.** `savedSpeakerYawDeg` accepts either
+  the resolved pair or the design's aim mode with the reference seat, and resolves
+  FL / FR through the same authority.
+- **The design's aim now travels with the printed page.** `lcrAimMode` is carried
+  into the P2 print data, the front-soundstage and non-screen print data, the P5
+  snapshot (so screen and print pages share it) and through
+  `ClientSplCapabilityPlan` to the P12 / P13 plan.
+
+Unchanged: System Designer geometry and aim settings, engineering calculations,
+saved designs, published evidence, artwork, dimensions, annotation layouts,
+typography, branding, drawing proportions, capture resolution and export
+architecture. Side / rear / wide orientation still comes from the wall-relative
+aim authority, unchanged.
+
+### Verification
+
+- **Orientation parity, measured.** For FL at (−2, 0.30) m and FR at (+2, 0.30) m
+  with the RSP at (0, 4.00) m and the design angled: P7's pair authority and the
+  marker both resolve `L = −28.3930°`, `R = +28.3930°` (identical to 1e−12).
+  Flat aim: `0°` on both paths. A side surround keeps its wall-flat `−90°`.
+- **`test/lcr-orientation-parity.test.mjs`** (new) — 5/5: angled aim equals the
+  authoritative yaw and is not straight; flat aim is exactly zero; angled aim with
+  no reference seat invents no angle; the pair is equal and opposite; a cabinet at
+  the reference seat resolves to `0°`, never NaN.
+- **`permanent-requirements-guard`** — 8/8, including a new §8/§9 check that the
+  printed P5 and P12 plan markers carry the design aim and that the P2, P12 and
+  P13 print data carry it.
+- **`report07b3-p18-presentation`, `report07b2-drawing-capture`** — pass.
+- `project-report-presentation-fixes` and `print-header-logo-sizing` cannot run in
+  this environment (they import `vitest`, which is not installed); unrelated to
+  this change.
+
+### Performance observation (recorded, not investigated)
+
+The latest export completed in 67 s (previous: 55 s and 57 s). The visible
+progress timer paused at nine seconds before resuming. Recorded against the
+existing **REPORT-05E** progress-responsiveness issue. No export performance work
+was started in this checkpoint.
+
+### Outstanding — visual acceptance only
+
+The actual newly exported Technical Report must be inspected for orientation
+parity on P12, P2, P5 and P7 against the live System Designer plan. No claim of
+visual acceptance is made from source inspection, parity measurement or tests.
