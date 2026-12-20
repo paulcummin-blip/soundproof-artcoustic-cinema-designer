@@ -838,13 +838,12 @@ export default function ReportPrintStyles() {
                 margin: 0 0 1mm 0 !important;
               }
 
+              /* REPORT-07: the title's family, size, weight, tracking and leading
+                 are stated once, by the canonical report typography block below
+                 (page-heading role). This rule carries only the brand colour, so
+                 no second set of type values can compete with the authority. */
               .rp22-report .tech-param-report-title {
-                font-family: var(--report-font-heading), 'Century Gothic', sans-serif !important;
-                font-size: var(--report-page-heading-size) !important;
-                font-weight: 400 !important;
                 color: #213428 !important;
-                line-height: 1.1 !important;
-                letter-spacing: 0.01em !important;
               }
 
               .rp22-report .tech-param-report-subtitle {

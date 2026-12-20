@@ -1,6 +1,7 @@
 import React from 'react';
 import { activeLength } from '@/components/utils/activeLengthText';
 import ReportSpeakerMarker from '@/components/report/drawings/ReportSpeakerMarker';
+import { reportTypeSize } from '@/components/report/typography/reportTypography';
 
 export default function ElevationDrawing({ 
   wall, 
@@ -80,13 +81,13 @@ export default function ElevationDrawing({
       <svg viewBox={`0 0 ${drawingWidth} ${drawingHeight}`} className="w-full h-auto">
         <rect x={margin} y={margin} width={config.wallWidth * scale} height={config.wallHeight * scale} fill="#f8f9fa" stroke="#333" strokeWidth="1" />
         <line x1={margin} y1={margin + config.wallHeight * scale} x2={margin + config.wallWidth * scale} y2={margin + config.wallHeight * scale} stroke="#333" strokeWidth="2" />
-        <text x={drawingWidth / 2} y={drawingHeight - margin + 25} textAnchor="middle" fontSize="10" fill="#666">{activeLength(config.wallWidth)}</text>
-        <text x={margin - 25} y={drawingHeight / 2} textAnchor="middle" fontSize="10" fill="#666" transform={`rotate(-90, ${margin - 25}, ${drawingHeight/2})`}>{activeLength(config.wallHeight)}</text>
+        <text x={drawingWidth / 2} y={drawingHeight - margin + 25} textAnchor="middle" fontSize={reportTypeSize('drawingLabel')} fill="#666">{activeLength(config.wallWidth)}</text>
+        <text x={margin - 25} y={drawingHeight / 2} textAnchor="middle" fontSize={reportTypeSize('drawingLabel')} fill="#666" transform={`rotate(-90, ${margin - 25}, ${drawingHeight/2})`}>{activeLength(config.wallHeight)}</text>
         
         {isScreenOnThisWall() && screenSize && (
           <g>
             <rect x={margin + (config.wallWidth - screenWidthMeters) * scale / 2} y={margin + (height - screenHeight - screenHeightMeters) * scale} width={screenWidthMeters * scale} height={screenHeightMeters * scale} fill="#4a5568" />
-            <text x={drawingWidth/2} y={margin + (height - screenHeight) * scale - 5} textAnchor="middle" fontSize="8" fill="#000">{screenSize}" Screen</text>
+            <text x={drawingWidth/2} y={margin + (height - screenHeight) * scale - 5} textAnchor="middle" fontSize={reportTypeSize('drawingLabel')} fill="#000">{screenSize}" Screen</text>
           </g>
         )}
 
@@ -98,7 +99,7 @@ export default function ElevationDrawing({
             <g key={index}>
               {/* An elevation shows the cabinet's width × height, never a plan footprint. */}
               <ReportSpeakerMarker speaker={speaker} x={cx} y={cy} scale={scale} view="front" tone="#c53030" />
-              <text x={cx} y={cy - 10} textAnchor="middle" fontSize="8">{String(speaker.role ?? 'Spk').replace(/_/g, ' ')}</text>
+              <text x={cx} y={cy - 10} textAnchor="middle" fontSize={reportTypeSize('drawingLabel')}>{String(speaker.role ?? 'Spk').replace(/_/g, ' ')}</text>
             </g>
           )
         })}

@@ -216,7 +216,7 @@ export default function ProjectReportSystemOverview({
             // Centred, so each row's level pill sits on the same line as the
             // seat count and viewing angle beside it.
             alignItems: 'center',
-            fontSize: print ? 9 : 12,
+            fontSize: print ? reportTypeSize('body') : 12,
             color: '#3E4349',
           }}>
             <div style={geometryHeading}>Row</div>
