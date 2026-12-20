@@ -1,5 +1,6 @@
 import React from 'react';
 import { activeLength } from '@/components/utils/activeLengthText';
+import ReportSpeakerMarker from '@/components/report/drawings/ReportSpeakerMarker';
 
 export default function ElevationDrawing({ 
   wall, 
@@ -95,7 +96,8 @@ export default function ElevationDrawing({
           const cy = margin + (height - wallZ) * scale;
           return (
             <g key={index}>
-              <circle cx={cx} cy={cy} r="6" fill="#c53030" />
+              {/* An elevation shows the cabinet's width × height, never a plan footprint. */}
+              <ReportSpeakerMarker speaker={speaker} x={cx} y={cy} scale={scale} view="front" tone="#c53030" />
               <text x={cx} y={cy - 10} textAnchor="middle" fontSize="8">{String(speaker.role ?? 'Spk').replace(/_/g, ' ')}</text>
             </g>
           )

@@ -58,7 +58,6 @@ import AdminOnlyRoute from '@/components/AdminOnlyRoute';
 import { defaultPathForUser } from '@/lib/accountAccess';
 import ProjectHydrationProvider from '@/components/state/ProjectHydrationProvider';
 import ProjectGate from '@/components/state/ProjectGate';
-import TmpReport05cProbe from './pages/TmpReport05cProbe';
 
 // LIBRARY-02: loaded on demand so the library, and the engineering sources only it
 // imports, never join the bundle a dealer session downloads.
@@ -200,7 +199,6 @@ const AuthenticatedApp = () => {
         <Route path="/admin/speaker-publication-reconciliation" element={<AccessGate masterAdmin><AdminSpeakerPublicationReconciliation /></AccessGate>} />
         <Route path="/admin/audit-log" element={<AccessGate masterAdmin><AdminPlaceholderPage title="Audit Log" description="Track changes made across the platform." /></AccessGate>} />
         <Route path="/admin/billing" element={<AccessGate masterAdmin><AdminPlaceholderPage title="Billing" description="Subscription plans and payment configuration." /></AccessGate>} />
-        <Route path="/admin/tmp-report05c" element={<AccessGate masterAdmin><ProjectGate><TmpReport05cProbe /></ProjectGate></AccessGate>} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </LayoutWrapper>

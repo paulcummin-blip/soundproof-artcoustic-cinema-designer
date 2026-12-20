@@ -1,5 +1,6 @@
 import React from 'react';
 import { activeLength } from '@/components/utils/activeLengthText';
+import ReportSpeakerMarker from '@/components/report/drawings/ReportSpeakerMarker';
 
 export default function PlanViewDrawing({
   roomDimensions,
@@ -57,7 +58,16 @@ export default function PlanViewDrawing({
         {(placedSpeakers || []).map((speaker, index) => {
           const cx = margin + (speaker.x ?? 0) * scale;
           const cy = margin + (speaker.y ?? 0) * scale;
-          return <circle key={`spk-${index}`} cx={cx} cy={cy} r="6" fill="#c53030" />;
+          // The installed cabinet's own footprint, at its published dimensions.
+          return (
+            <ReportSpeakerMarker
+              key={`spk-${index}`}
+              speaker={speaker}
+              x={cx}
+              y={cy}
+              scale={scale}
+            />
+          );
         })}
       </svg>
     </div>

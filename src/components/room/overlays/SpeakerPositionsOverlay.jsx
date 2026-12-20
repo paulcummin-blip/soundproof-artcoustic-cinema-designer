@@ -548,7 +548,7 @@ export default function SpeakerPositionsOverlay({
     if (!backGroup.length) return null;
 
     const scale = roomRect.width / W;
-    const rulerYpx = roomRect.y + roomRect.height + (TOP_CLEAR_M * scale);
+    const rulerYpxBase = roomRect.y + roomRect.height + (TOP_CLEAR_M * scale);
 
     const xLeftPx = roomRect.x;
     const xRightPx = roomRect.x + roomRect.width;
@@ -556,20 +556,47 @@ export default function SpeakerPositionsOverlay({
     // Build label slots for dynamic font sizing
     const wallYpx = roomRect.y + roomRect.height;
     const labelYpx = wallYpx + 16;
-    const distTextY = Math.min(rulerYpx + 12, wallYpx + 34);
-    
+    const distTextY = Math.min(rulerYpxBase + 12, wallYpx + 34);
+
+    // Crowded rear pairs: the second speaker of a close pair moves its distance
+    // figures down one annotation lane, exactly as the side-wall rulers already
+    // stagger theirs. The ruler itself steps down by the same lane so the moved
+    // figures never meet it, and the extra lane stays inside the drawing's own
+    // bottom gutter. No measurement is dropped and no speaker is moved.
+    const BACK_CROWD_GAP_PX = 110;
+    const BACK_LANE_STEP_PX = 16;
+
+    const laneByIndex = [];
+    backGroup.forEach((s, idx) => {
+      if (idx === 0) {
+        laneByIndex.push(0);
+        return;
+      }
+      const xPx = meterToCanvasX(s.xM);
+      const prevXPx = meterToCanvasX(backGroup[idx - 1].xM);
+      laneByIndex.push(
+        Math.abs(xPx - prevXPx) < BACK_CROWD_GAP_PX
+          ? (laneByIndex[idx - 1] + 1) % 2
+          : 0
+      );
+    });
+    const anyStaggered = laneByIndex.some((lane) => lane > 0);
+    const rulerYpx = rulerYpxBase + (anyStaggered ? BACK_LANE_STEP_PX : 0);
+    const distTextYFor = (idx) => distTextY + (laneByIndex[idx] || 0) * BACK_LANE_STEP_PX;
+
     const distanceLabels = [];
     const roleLabels = [];
-    
+
     backGroup.forEach((s, idx) => {
       const xPx = meterToCanvasX(s.xM);
       const leftDistCm = mToCm(s.xM);
       const rightDistCm = mToCm(W - s.xM);
       const hCm = speakerHeightCm(s);
+      const laneY = distTextYFor(idx);
 
       distanceLabels.push(
-        { x: xPx - 14, y: distTextY, text: `${leftDistCm}`, textAnchor: 'end' },
-        { x: xPx + 14, y: distTextY, text: `${rightDistCm}`, textAnchor: 'start' }
+        { x: xPx - 14, y: laneY, text: `${leftDistCm}`, textAnchor: 'end' },
+        { x: xPx + 14, y: laneY, text: `${rightDistCm}`, textAnchor: 'start' }
       );
       
       roleLabels.push(
@@ -600,6 +627,7 @@ export default function SpeakerPositionsOverlay({
         {backGroup.map((s, idx) => {
           const xPx = meterToCanvasX(s.xM);
           const hCm = speakerHeightCm(s);
+          const laneY = distTextYFor(idx);
 
           return (
             <g key={`back-dim-${s.role}-${idx}`}>
@@ -608,7 +636,7 @@ export default function SpeakerPositionsOverlay({
               {/* Left distance (below the line, kept visible) */}
               <text
                 x={xPx - 14}
-                y={distTextY}
+                y={laneY}
                 textAnchor="end"
                 fontFamily={fontFamily}
                 fontSize={fontSize}
@@ -620,7 +648,7 @@ export default function SpeakerPositionsOverlay({
               {/* Right distance (below the line, kept visible) */}
               <text
                 x={xPx + 14}
-                y={distTextY}
+                y={laneY}
                 textAnchor="start"
                 fontFamily={fontFamily}
                 fontSize={fontSize}

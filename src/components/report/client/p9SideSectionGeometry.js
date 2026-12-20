@@ -132,7 +132,9 @@ function collectRowSpeakers(speakers) {
   for (const spk of speakers) {
     const key = `${spk.y.toFixed(2)}|${spk.z.toFixed(2)}`;
     if (!seen.has(key)) {
-      seen.set(key, { y: spk.y, z: spk.z, roles: [] });
+      // The installed model travels with the position so the section can draw
+      // the cabinet's real depth × height rather than a generic symbol.
+      seen.set(key, { y: spk.y, z: spk.z, roles: [], model: spk.model ?? null });
     }
     seen.get(key).roles.push(spk.role);
   }
@@ -204,6 +206,7 @@ export function buildP9SeatScopeSection({ p9Snapshot, seatScope, roomDims }) {
       y: Number(pos.y),
       z: Number(pos.z),
       role: String(spk.role || "").toUpperCase(),
+      model: spk?.model ?? spk?.speaker_model ?? null,
     });
   }
 

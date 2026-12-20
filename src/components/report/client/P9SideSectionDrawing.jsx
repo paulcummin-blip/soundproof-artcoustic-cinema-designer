@@ -20,6 +20,7 @@
 import React from "react";
 import { getSeatGradeColors } from "./visualReportSeatStyle";
 import { formatReportAngle } from "@/components/report/reportNumberPresentation";
+import ReportSpeakerMarker from "@/components/report/drawings/ReportSpeakerMarker";
 import {
   P9_SIDE_FONT_FAMILY,
   P9_WEDGE_FILL_OPACITY,
@@ -51,7 +52,7 @@ function formatAngle(angle) {
 export default function P9SideSectionDrawing({ geometry, className, style }) {
   if (!geometry) return null;
 
-  const { svgW, svgH, toPx, lengthM, heightM, rows, views } = geometry;
+  const { svgW, svgH, toPx, lengthM, heightM, rows, views, scale } = geometry;
 
   const floorLeft = toPx(0, 0);
   const floorRight = toPx(lengthM, 0);
@@ -160,14 +161,15 @@ export default function P9SideSectionDrawing({ geometry, className, style }) {
       {rows.map((row) => (
         <g key={`p9-row-${row.rowName}`}>
           {row.speakers.map((spk) => (
-            <circle
+            /* A section shows each overhead cabinet's real depth × height. */
+            <ReportSpeakerMarker
               key={`${row.rowName}-${spk.px.px.toFixed(1)}-${spk.px.py.toFixed(1)}`}
-              cx={spk.px.px}
-              cy={spk.px.py}
-              r={6}
-              fill={row.color}
-              stroke="#F8F8F7"
-              strokeWidth={1.5}
+              speaker={{ role: row.rowName, model: spk.model }}
+              x={spk.px.px}
+              y={spk.px.py}
+              scale={scale}
+              view="side"
+              tone={row.color}
             />
           ))}
           <text

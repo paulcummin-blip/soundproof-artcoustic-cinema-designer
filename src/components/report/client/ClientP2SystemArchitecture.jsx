@@ -15,6 +15,9 @@ import React from "react";
 import { resolveGradeToken } from "@/components/utils/rp22Colors";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 import { resolveRspLabelPlacement } from "./ClientSpeakerBalance";
+import ReportSpeakerMarker, {
+  speakerCabinetDimsM,
+} from "@/components/report/drawings/ReportSpeakerMarker";
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -132,7 +135,14 @@ export default function ClientP2SystemArchitecture({
     .filter((s) => s?.position && Number.isFinite(s.position.x) && Number.isFinite(s.position.y))
     .map((s) => {
       const canon = getCanonicalRole(s.role);
-      return { role: canon, x: Number(s.position.x), y: Number(s.position.y) };
+      // The installed speaker travels with the position so the plan draws its
+      // real cabinet footprint and saved orientation, not a generic symbol.
+      return {
+        role: canon,
+        x: Number(s.position.x),
+        y: Number(s.position.y),
+        speaker: { ...s, role: canon },
+      };
     });
 
   const showDrawing = !print || printPart !== "support";
@@ -259,6 +269,12 @@ export default function ClientP2SystemArchitecture({
             if (isOverheadRole(spk.role)) speakerColor = OVERHEAD_COLOR;
             if (isSubwooferRole(spk.role)) speakerColor = SUB_COLOR;
             const isOverhead = isOverheadRole(spk.role);
+            // An overhead cabinet is round, so its plan footprint is a circle of
+            // the model's real diameter; the dashed stroke is the height cue.
+            const overheadDims = isOverhead ? speakerCabinetDimsM(spk.speaker) : null;
+            const overheadR = overheadDims
+              ? Math.max(5, ((overheadDims.diameterM ?? overheadDims.widthM) / 2) * SCALE)
+              : 6;
             return (
               <g key={`spk-${i}`}>
                 {isOverhead ? (
@@ -267,7 +283,7 @@ export default function ClientP2SystemArchitecture({
                     <circle
                       cx={sp.px}
                       cy={sp.py}
-                      r={6}
+                      r={overheadR}
                       fill="none"
                       stroke={speakerColor}
                       strokeWidth={1.5}
@@ -287,13 +303,12 @@ export default function ClientP2SystemArchitecture({
                   </>
                 ) : (
                   <>
-                    <circle
-                      cx={sp.px}
-                      cy={sp.py}
-                      r={6}
-                      fill={speakerColor}
-                      stroke="#F8F8F7"
-                      strokeWidth={1.5}
+                    {/* The installed cabinet's own footprint and orientation. */}
+                    <ReportSpeakerMarker
+                      speaker={spk.speaker}
+                      x={sp.px}
+                      y={sp.py}
+                      scale={SCALE}
                     />
                     <text
                       x={sp.px}
@@ -345,8 +360,10 @@ export default function ClientP2SystemArchitecture({
               the rendered icon offset shifts so the outer edge touches the wall. */}
           {(Array.isArray(subwoofers) ? subwoofers : []).map((sub, i) => {
             const sp = toPx(sub.x, sub.y);
-            const SUB_W = 14;
-            const SUB_H = 10;
+            // The installed subwoofer's own footprint, at its published dimensions.
+            const subDims = speakerCabinetDimsM({ model: sub.model });
+            const SUB_W = Math.max(10, subDims.widthM * SCALE);
+            const SUB_H = Math.max(8, subDims.depthM * SCALE);
             const WALL_THRESH_M = 0.5;
             const sx = Number(sub.x);
             const sy = Number(sub.y);
