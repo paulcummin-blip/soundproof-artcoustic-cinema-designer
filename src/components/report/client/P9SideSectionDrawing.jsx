@@ -20,7 +20,7 @@
 import React from "react";
 import { getSeatGradeColors } from "./visualReportSeatStyle";
 import { formatReportAngle } from "@/components/report/reportNumberPresentation";
-import ReportSpeakerMarker from "@/components/report/drawings/ReportSpeakerMarker";
+import ReportSpeakerMarker, { speakerViewSizeM } from "@/components/report/drawings/ReportSpeakerMarker";
 import {
   P9_SIDE_FONT_FAMILY,
   P9_WEDGE_FILL_OPACITY,
@@ -59,6 +59,36 @@ export default function P9SideSectionDrawing({ geometry, className, style }) {
   const ceilingLeft = toPx(0, heightM);
   const ceilingRight = toPx(lengthM, heightM);
 
+  // ── In-ceiling cabinets, drawn as the System Designer draws them ──────────
+  // Each overhead cabinet is an insert in the ceiling: its baffle sits at the
+  // ceiling line and its body extends up into the ceiling void. The recess is the
+  // installed model's own published depth, from the same registry authority the
+  // System Designer reads. The acoustic centre the rays are measured from is
+  // untouched — this is the cabinet's representation, not its position.
+  const CEILING_INSERT_GAP_PX = 1.5;
+  const ceilingSpeakerFor = (row, spk) => ({ role: row.rowName, model: spk.model });
+  const recessPxFor = (row, spk) => Math.max(3, speakerViewSizeM(ceilingSpeakerFor(row, spk), "side").heightM * scale);
+  const deepestRecessPx = rows.reduce(
+    (deepest, row) => Math.max(deepest, ...row.speakers.map((spk) => recessPxFor(row, spk))),
+    0,
+  );
+
+  // Row labels sit above the deepest cabinet, so no label ever lands on the
+  // artwork or crosses the ceiling line. Two rows close together take one label
+  // lane each — the same lane step the speaker-position plan uses — and the
+  // CEILING annotation is placed above the highest lane, so the ceiling label can
+  // never meet a row label.
+  const ROW_LABEL_LANE_PX = 11;
+  const ROW_LABEL_CROWD_PX = 70;
+  const rowLane = rows.reduce((lanes, row, index) => {
+    if (index === 0) return [0];
+    const crowded = Math.abs(row.px.px - rows[index - 1].px.px) < ROW_LABEL_CROWD_PX;
+    return [...lanes, crowded ? (lanes[index - 1] + 1) % 2 : 0];
+  }, []);
+  const labelBaselinePx = ceilingLeft.py - deepestRecessPx - 18;
+  const labelTopPx = labelBaselinePx - ROW_LABEL_LANE_PX;
+  const ceilingLabelY = labelTopPx - 8;
+
   return (
     <svg
       viewBox={`0 0 ${svgW} ${svgH}`}
@@ -76,7 +106,7 @@ export default function P9SideSectionDrawing({ geometry, className, style }) {
       </text>
 
       <line x1={ceilingLeft.px} y1={ceilingLeft.py} x2={ceilingRight.px} y2={ceilingRight.py} stroke={ROOM_EDGE} strokeWidth={2} strokeDasharray="6 4" />
-      <text x={ceilingRight.px - 4} y={ceilingLeft.py - 8} fill={LABEL_MUTED} fontSize={10} textAnchor="end" fontFamily={P9_SIDE_FONT_FAMILY} letterSpacing="0.08em">
+      <text x={ceilingRight.px - 4} y={ceilingLabelY} fill={LABEL_MUTED} fontSize={10} textAnchor="end" fontFamily={P9_SIDE_FONT_FAMILY} letterSpacing="0.08em">
         CEILING
       </text>
 
@@ -158,43 +188,51 @@ export default function P9SideSectionDrawing({ geometry, className, style }) {
       ))}
 
       {/* ── Real installed overhead speakers, at their real positions ── */}
-      {rows.map((row) => (
-        <g key={`p9-row-${row.rowName}`}>
-          {row.speakers.map((spk) => (
-            /* A section shows each overhead cabinet's real depth × height. */
-            <ReportSpeakerMarker
-              key={`${row.rowName}-${spk.px.px.toFixed(1)}-${spk.px.py.toFixed(1)}`}
-              speaker={{ role: row.rowName, model: spk.model }}
-              x={spk.px.px}
-              y={spk.px.py}
-              scale={scale}
-              view="side"
-              tone={row.color}
-            />
-          ))}
-          <text
-            x={row.px.px}
-            y={row.px.py - 12}
-            fill={row.color}
-            fontSize={9}
-            textAnchor="middle"
-            fontFamily={P9_SIDE_FONT_FAMILY}
-            letterSpacing="0.1em"
-          >
-            {row.displayName}
-          </text>
-          <text
-            x={row.px.px}
-            y={row.px.py - 24}
-            fill={LABEL_MUTED}
-            fontSize={9}
-            textAnchor="middle"
-            fontFamily={P9_SIDE_FONT_FAMILY}
-          >
-            {row.roleLabel}
-          </text>
-        </g>
-      ))}
+      {rows.map((row, rowIndex) => {
+        const laneOffset = (rowLane[rowIndex] || 0) * ROW_LABEL_LANE_PX;
+        return (
+          <g key={`p9-row-${row.rowName}`}>
+            {row.speakers.map((spk) => {
+              /* The cabinet as it is installed in the ceiling: its body in the
+                 void, its baffle at the ceiling line, drawn at the model's own
+                 depth × width. */
+              const recessPx = recessPxFor(row, spk);
+              return (
+                <ReportSpeakerMarker
+                  key={`${row.rowName}-${spk.px.px.toFixed(1)}-${spk.px.py.toFixed(1)}`}
+                  speaker={ceilingSpeakerFor(row, spk)}
+                  x={spk.px.px}
+                  y={ceilingLeft.py + CEILING_INSERT_GAP_PX - recessPx / 2}
+                  scale={scale}
+                  view="side"
+                  tone={row.color}
+                />
+              );
+            })}
+            <text
+              x={row.px.px}
+              y={labelBaselinePx - laneOffset}
+              fill={row.color}
+              fontSize={9}
+              textAnchor="middle"
+              fontFamily={P9_SIDE_FONT_FAMILY}
+              letterSpacing="0.1em"
+            >
+              {row.displayName}
+            </text>
+            <text
+              x={row.px.px}
+              y={labelBaselinePx - laneOffset + 11}
+              fill={LABEL_MUTED}
+              fontSize={9}
+              textAnchor="middle"
+              fontFamily={P9_SIDE_FONT_FAMILY}
+            >
+              {row.roleLabel}
+            </text>
+          </g>
+        );
+      })}
 
       {/* ── Each seating row's own listening point and published result ── */}
       {views.map((view) => {

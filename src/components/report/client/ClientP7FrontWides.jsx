@@ -21,6 +21,7 @@ import {
 import P7PlacementGuidance from "./P7PlacementGuidance";
 import ReportSpeakerMarker, { speakerMarkerHalfExtentPx } from "@/components/report/drawings/ReportSpeakerMarker";
 import { formatP7Degrees } from "@/components/utils/rp22/p7DisplayAuthority";
+import { buildLcrAngleInfo } from "@/components/roomdesigner/buildProjectCadPayload";
 
 import {
   REPORT_FONT_HEADING as HEADING_FONT,
@@ -52,6 +53,10 @@ export default function ClientP7FrontWides({
   roomDims,
   screenFrontPlaneM,
   screenWidthM,
+  // The design's own installed speakers and LCR aim mode, so the front stage is
+  // drawn at the orientation the System Designer draws it.
+  placedSpeakers = null,
+  lcrAimMode = null,
   print,
   printPart,
 }) {
@@ -79,6 +84,13 @@ export default function ClientP7FrontWides({
 
   const levelLabel = levelToLabel(level);
   const color = levelColor(level);
+
+  // The design's own LCR aim, from the one authority the System Designer's plan,
+  // the CAD export and P2 all read. Flat aim is 0°, so a flat front stage draws
+  // square to the screen; an angled stage draws at its real saved angles. The
+  // same context places every label clear of the cabinet it belongs to.
+  const lcrAngleInfo = buildLcrAngleInfo({ placedSpeakers, mlp: rsp, lcrAimMode });
+  const aimContext = { mlpPos: rsp, lcrAngleInfo };
 
   // Result-card copy comes from the shared Visual Report authority: the pill
   // carries the level, so the card speaks it as a word and never repeats the
@@ -356,10 +368,12 @@ export default function ClientP7FrontWides({
                 scale={SCALE}
                 view="plan"
                 tone={SURROUND_COLOR}
+                mlpPos={rsp}
+                lcrAngleInfo={lcrAngleInfo}
               />
               <text
                 x={surround.px}
-                y={surround.py - speakerMarkerHalfExtentPx(surround.speaker, SCALE, "plan") - 6}
+                y={surround.py - speakerMarkerHalfExtentPx(surround.speaker, SCALE, "plan", aimContext) - 6}
                 fill={SURROUND_COLOR}
                 fontSize={10}
                 textAnchor="middle"
@@ -374,16 +388,16 @@ export default function ClientP7FrontWides({
           {/* FL / FR speakers */}
           {flPx && (
             <g>
-              <ReportSpeakerMarker speaker={flSpeaker} x={flPx.px} y={flPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} />
-              <text x={flPx.px} y={flPx.py - speakerMarkerHalfExtentPx(flSpeaker, SCALE, "plan") - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+              <ReportSpeakerMarker speaker={flSpeaker} x={flPx.px} y={flPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} mlpPos={rsp} lcrAngleInfo={lcrAngleInfo} />
+              <text x={flPx.px} y={flPx.py - speakerMarkerHalfExtentPx(flSpeaker, SCALE, "plan", aimContext) - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
                 FL
               </text>
             </g>
           )}
           {frPx && (
             <g>
-              <ReportSpeakerMarker speaker={frSpeaker} x={frPx.px} y={frPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} />
-              <text x={frPx.px} y={frPx.py - speakerMarkerHalfExtentPx(frSpeaker, SCALE, "plan") - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+              <ReportSpeakerMarker speaker={frSpeaker} x={frPx.px} y={frPx.py} scale={SCALE} view="plan" tone={FL_FR_COLOR} mlpPos={rsp} lcrAngleInfo={lcrAngleInfo} />
+              <text x={frPx.px} y={frPx.py - speakerMarkerHalfExtentPx(frSpeaker, SCALE, "plan", aimContext) - 6} fill={FL_FR_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
                 FR
               </text>
             </g>
@@ -415,16 +429,16 @@ export default function ClientP7FrontWides({
 
           {/* LW speaker */}
           <g>
-            <ReportSpeakerMarker speaker={lwSpeaker} x={lwPx.px} y={lwPx.py} scale={SCALE} view="plan" tone={LW_RW_COLOR} />
-            <text x={lwPx.px} y={lwPx.py - speakerMarkerHalfExtentPx(lwSpeaker, SCALE, "plan") - 6} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+            <ReportSpeakerMarker speaker={lwSpeaker} x={lwPx.px} y={lwPx.py} scale={SCALE} view="plan" tone={LW_RW_COLOR} mlpPos={rsp} lcrAngleInfo={lcrAngleInfo} />
+            <text x={lwPx.px} y={lwPx.py - speakerMarkerHalfExtentPx(lwSpeaker, SCALE, "plan", aimContext) - 6} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
               LW
             </text>
           </g>
 
           {/* RW speaker */}
           <g>
-            <ReportSpeakerMarker speaker={rwSpeaker} x={rwPx.px} y={rwPx.py} scale={SCALE} view="plan" tone={LW_RW_COLOR} />
-            <text x={rwPx.px} y={rwPx.py - speakerMarkerHalfExtentPx(rwSpeaker, SCALE, "plan") - 6} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
+            <ReportSpeakerMarker speaker={rwSpeaker} x={rwPx.px} y={rwPx.py} scale={SCALE} view="plan" tone={LW_RW_COLOR} mlpPos={rsp} lcrAngleInfo={lcrAngleInfo} />
+            <text x={rwPx.px} y={rwPx.py - speakerMarkerHalfExtentPx(rwSpeaker, SCALE, "plan", aimContext) - 6} fill={LW_RW_COLOR} fontSize={11} textAnchor="middle" fontFamily={BODY_FONT} fontWeight={600}>
               RW
             </text>
           </g>

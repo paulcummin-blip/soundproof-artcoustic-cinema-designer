@@ -327,6 +327,8 @@ export function useProjectReportPages({
             roomDims={roomDims}
             screenFrontPlaneM={screenFrontPlaneM}
             screenWidthM={screenWidthM}
+            placedSpeakers={placedSpeakers}
+            lcrAimMode={appState?.lcrAimMode}
           />
         ),
         printData: {
@@ -335,6 +337,10 @@ export function useProjectReportPages({
           roomDims,
           screenFrontPlaneM,
           screenWidthM,
+          // The same design inputs the screen drawing reads, so the printed page
+          // draws the front stage at the design's own LCR aim.
+          placedSpeakers,
+          lcrAimMode: appState?.lcrAimMode,
         },
       });
     }
@@ -685,7 +691,7 @@ export function useProjectReportPages({
       ...summaryPages,
       ...closingPages,
     ];
-  }, [p19Graph, p5Snapshot, p5SeatResults, p9Snapshot, p9Overhead, bestListeningArea, timbreConsistency, frontSoundstage, nonScreenSoundstage, highlights, screenSeating, hasSeatingPosition, recommendedSeatingPosition, bassPerformance, roomDims, rsp, rspSourceLabel, screenFrontPlaneM, screenWidthM, screen, placedSpeakers, appState?.acousticTreatmentEnabled, appState?.selectedAbfuserQty, appState?.abfuserQtySource, coverageSentence, reportGeometry, reportSystem, perSeatPerformance, projectId, overheadLayerInstalled]);
+  }, [p19Graph, p5Snapshot, p5SeatResults, p9Snapshot, p9Overhead, bestListeningArea, timbreConsistency, frontSoundstage, nonScreenSoundstage, highlights, screenSeating, hasSeatingPosition, recommendedSeatingPosition, bassPerformance, roomDims, rsp, rspSourceLabel, screenFrontPlaneM, screenWidthM, screen, placedSpeakers, appState?.acousticTreatmentEnabled, appState?.selectedAbfuserQty, appState?.abfuserQtySource, appState?.lcrAimMode, coverageSentence, reportGeometry, reportSystem, perSeatPerformance, projectId, overheadLayerInstalled]);
 
   // ── The Project Report's composition ────────────────────────────────────
   // The document is an EDIT of the two reports, not a third one: the merged

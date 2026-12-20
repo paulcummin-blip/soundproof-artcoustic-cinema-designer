@@ -440,6 +440,8 @@ export default function ClientReportPage({
             roomDims={printData.roomDims}
             screenFrontPlaneM={printData.screenFrontPlaneM}
             screenWidthM={printData.screenWidthM}
+            placedSpeakers={printData.placedSpeakers}
+            lcrAimMode={printData.lcrAimMode}
           />
         )}
         {printData?.type === "seating-position" && (

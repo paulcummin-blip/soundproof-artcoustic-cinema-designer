@@ -18,6 +18,10 @@ export default function PrintP7Content({
   roomDims,
   screenFrontPlaneM,
   screenWidthM,
+  // The design's installed speakers and LCR aim mode, so the printed drawing is
+  // the same orientation as the screen drawing.
+  placedSpeakers,
+  lcrAimMode,
 }) {
   if (!p7Data) return null;
 
@@ -33,6 +37,8 @@ export default function PrintP7Content({
           roomDims={roomDims}
           screenFrontPlaneM={screenFrontPlaneM}
           screenWidthM={screenWidthM}
+          placedSpeakers={placedSpeakers}
+          lcrAimMode={lcrAimMode}
           print
           printPart="drawing"
         />
@@ -43,6 +49,8 @@ export default function PrintP7Content({
           roomDims={roomDims}
           screenFrontPlaneM={screenFrontPlaneM}
           screenWidthM={screenWidthM}
+          placedSpeakers={placedSpeakers}
+          lcrAimMode={lcrAimMode}
           print
           printPart="support"
         />
