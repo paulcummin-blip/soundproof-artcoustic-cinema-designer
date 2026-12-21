@@ -1,0 +1,10 @@
+import {ADI_SELECTION_FIXTURES,proposalInputFor} from './test/fixtures/adiSelectionFixtures.mjs';
+import {buildProjectRelevance} from './base44/shared/adiLanguage/projectRelevance.js';
+import {selectAdiKnowledge} from './base44/shared/adiLanguage/adiKnowledge.js';
+const f=ADI_SELECTION_FIXTURES.find(x=>x.id==='A');
+const input=proposalInputFor(f);
+const r=buildProjectRelevance(input);
+const sections=input.section_requirements.map(e=>e.section);
+const picks=selectAdiKnowledge({sections,signals:r.signals,stated:r.stated});
+console.log(picks.map(p=>p.id+':'+p.text.length).join(' '));
+console.log('total',picks.reduce((t,p)=>t+p.text.length+3,0));

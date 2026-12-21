@@ -534,6 +534,40 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     exceptions: 'A genuine shortfall against the selected target is stated plainly, and the conditions the capability was assessed under may be explained.',
     revision: v1('REPORT-08E, subwoofer reserve and equalisation allowance'),
   },
+  {
+    id: 'ADI-LANG-031',
+    subject: '10',
+    title: 'Separate how loud from how deep, in plain words',
+    status: 'approved',
+    documents: BOTH,
+    sections: ['dynamic_range', 'timbre_matching', 'overall_design', 'decision_summary'],
+    // Relevance only: a design with subwoofers and published bass output reaches
+    // this lesson more often. It gates nothing.
+    signals: ['multiple_subwoofers', 'strong_bass_output', 'bass_priority'],
+    less_desirable: 'The subwoofers deliver deep, powerful bass with plenty of extension and impact throughout the room.',
+    preferred: 'The bass reaches the extension this design is assessed at, and there is enough output at the seating to give a soundtrack its weight.',
+    lesson: 'How loud the bass will go and how deep it reaches are two separate questions, and each has its own listening consequence. A system can reach a low note quietly, and it can play loudly without reaching that note at all. Explain the two as the two answers they are, in words a customer already understands: the weight behind an explosion, and the low rumble underneath it. Never let one figure stand for both, never join them into a single claim about the bass, and take both from the published evidence at its own scope. Where only one of the two is established, say only that one.',
+    principle: 'Impact and reach are different answers, so they are never written as one.',
+    conditions: 'Where the published evidence states an output capability, an extension, or both. The wording changes; no figure is derived.',
+    exceptions: 'A design assessed at a single bass parameter receives that one answer, stated plainly, with no compensating remark about the other.',
+    revision: v1('ADI-KNOW-03, from the Education Library note E-USE-03'),
+  },
+  {
+    id: 'ADI-LANG-032',
+    subject: '04',
+    title: 'Put the decisions before the expenditure',
+    status: 'approved',
+    documents: BOTH,
+    sections: ['decision_summary', 'presented_options', 'overall_design', 'what_changes'],
+    signals: ['architectural_priority'],
+    less_desirable: 'Before you commit to the equipment, it is worth considering the room, the seating and the cable routes, which can all still be changed at this stage.',
+    preferred: 'The seating and the screen position were settled first, which is why the system suits this room rather than being fitted around it afterwards.',
+    lesson: 'A physical choice the customer already understands carries the value of deciding early: where the seats sit, where the screen hangs, where the cables run, how deep the front wall is built. Explain that resolving these on paper costs nothing and constrains everything that follows, and that the system was then chosen for the room that resulted. Keep it to the decision this project actually recorded. Never promise a saving, a discount or a figure, never present early decisions as a reason to postpone anything, and never imply the design work exists to reduce the customer\'s spend.',
+    principle: 'The cheapest moment to change the geometry is before it is built.',
+    conditions: 'A recorded decision about seating, screen position, front wall construction or services. No cost basis is ever stated.',
+    exceptions: 'Where the geometry is fixed by the building, the constraint is explained as the reason for the design, not as a saving.',
+    revision: v1('ADI-KNOW-03, from the Education Library note E-VAL-01'),
+  },
 ]);
 
 /**
@@ -585,6 +619,8 @@ export const ADI_LANGUAGE_LESSON_WEIGHTS = Object.freeze({
   'ADI-LANG-028': 2,
   'ADI-LANG-029': 3,
   'ADI-LANG-030': 2,
+  'ADI-LANG-031': 2,
+  'ADI-LANG-032': 2,
 });
 
 /** One lesson's declared editorial weight, or 0. */
