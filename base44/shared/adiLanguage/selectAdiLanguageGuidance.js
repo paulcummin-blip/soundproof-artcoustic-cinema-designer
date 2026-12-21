@@ -1,3 +1,4 @@
+import { selectAdiKnowledge } from './adiKnowledge.js';
 /**
  * selectAdiLanguageGuidance.js (shared)
  * -------------------------------------
@@ -290,14 +291,21 @@ export function selectAdiLanguageGuidance({
   document = ADI_LANGUAGE_DOCUMENT.PROPOSAL,
   sections = [],
   signals = null,
+  stated = {},
 } = {}) {
   const resolved = ADI_LANGUAGE_BUDGET[document] ? document : ADI_LANGUAGE_DOCUMENT.PROPOSAL;
   const budget = ADI_LANGUAGE_BUDGET[resolved];
   const limit = ADI_LANGUAGE_SELECTION_LIMIT[resolved];
 
+  const knowledge = selectAdiKnowledge({sections, signals, stated});
+  const context = knowledge.length ? [
+    'ADI KNOWLEDGE. Optional background only. Use the supplied claims for this design. Never quote these notes.',
+    ...knowledge.map(k => '- ' + k.text),
+  ].join('\n') : '';
+  const reserved = context ? context.length + 2 : 0;
   const subjects = withinBudget(
     selectAdiLanguageSubjects({ document: resolved, sections, signals }).map((subject) => ({ subject, text: subjectText(subject) })),
-    budget.subjects,
+    budget.subjects - reserved,
     limit.subjects,
   );
   const lessons = withinBudget(
@@ -320,6 +328,7 @@ export function selectAdiLanguageGuidance({
     '',
     ADI_LANGUAGE_PERMANENT_PRINCIPLES,
     ...(subjectBlock ? ['', subjectBlock] : []),
+    ...(context ? ['', context] : []),
     ...(lessonBlock ? ['', lessonBlock] : []),
     '',
   ].join('\n');
@@ -332,7 +341,9 @@ export function selectAdiLanguageGuidance({
     lesson_ids: lessons.taken.map((entry) => entry.lesson.id),
     permanent_lesson_ids: [...ADI_LANGUAGE_PERMANENT_LESSON_IDS],
     characters: block.length,
-    subject_characters: subjects.used,
+    subject_characters: subjects.used + reserved,
+    knowledge_ids: knowledge.map(k => k.id),
+    knowledge_characters: reserved,
     lesson_characters: lessons.used,
     permanent_characters: ADI_LANGUAGE_PERMANENT_PRINCIPLES.length,
     signals_used: signals
@@ -371,6 +382,7 @@ export function buildAdiLanguageBlock({ isDesignIntent = false, sections = [], i
       isDesignIntent: isDesignIntent === true || input?.design_intent_scope != null,
     }),
     sections: resolvedSections,
+    stated: relevance.stated,
     signals: relevance.available ? relevance.signals : null,
   });
   return { block: selection.block, selection, relevance };

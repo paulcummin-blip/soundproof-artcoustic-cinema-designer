@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.4';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.5';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
