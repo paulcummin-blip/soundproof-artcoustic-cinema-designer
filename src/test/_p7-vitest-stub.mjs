@@ -45,6 +45,13 @@ function matchers(value, negated) {
       try { assert.deepStrictEqual(value, expected); } catch { equal = false; }
       return check(equal, `strictly deep equal ${show(expected)}, got ${show(value)}`);
     },
+    // Vitest/Jest semantics: the received object must match every key stated in
+    // the expected object, recursively; keys the expectation does not name are
+    // ignored. Arrays must match in length, element by element.
+    toMatchObject: (expected) => check(
+      matchesObject(value, expected),
+      `to match object ${show(expected)}, got ${show(value)}`,
+    ),
     toMatch: (pattern) => check(
       typeof value === "string" && (pattern instanceof RegExp
         ? pattern.test(value)
@@ -83,6 +90,24 @@ function matchers(value, negated) {
 
 export function expect(value) {
   return matchers(value, false);
+}
+
+/**
+ * `toMatchObject` subset matching: every key the expectation states must match
+ * the received value, recursively; unstated keys are ignored. An expected array
+ * must match a received array of the same length, element by element. A stated
+ * primitive must be identical (Object.is), so null, undefined and 0 are not
+ * interchangeable.
+ */
+function matchesObject(received, expected) {
+  if (expected === null || typeof expected !== "object") return Object.is(received, expected);
+  if (received === null || typeof received !== "object") return false;
+  if (Array.isArray(expected)) {
+    if (!Array.isArray(received) || received.length !== expected.length) return false;
+    return expected.every((entry, index) => matchesObject(received[index], entry));
+  }
+  if (Array.isArray(received)) return false;
+  return Object.entries(expected).every(([key, entry]) => matchesObject(received[key], entry));
 }
 
 /** "$name" · "$0" · "%s" — the case-name template forms the suites use. */

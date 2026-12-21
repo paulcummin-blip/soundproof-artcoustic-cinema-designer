@@ -58,7 +58,7 @@ describe('A. No writing contract requires a recommendation opening', () => {
 
   it('closes the proposal on the design intent rather than a recommendation', () => {
     const overall = writerSection('overall_design');
-    expect(overall.requirement_single).toMatch(/designer's own considered judgement/);
+    expect(overall.requirement_single).toMatch(/designer's own closing judgement/);
     expect(overall.requirement_single).not.toMatch(/End with a confident recommendation/i);
     expect(overall.requirement).toMatch(/states the design intent without one/);
     expect(overall.requirement).not.toMatch(/recommendation claims the pack allows/);
@@ -66,7 +66,10 @@ describe('A. No writing contract requires a recommendation opening', () => {
 
   it('closes the System Design Summary on the design rather than a recommendation', () => {
     const summary = Object.values(SYSTEM_SUMMARY_SECTION_PROMPTS).join('\n');
-    expect(summary).toMatch(/bringing the design together/);
+    // The summary sections describe the design itself; a recommendation is a claim
+    // the pack may or may not carry, never a closing the sections mandate.
+    expect(SYSTEM_SUMMARY_SECTION_PROMPTS.system_design_summary).toMatch(/Open the report by describing the design/i);
+    expect(summary).not.toMatch(/End with a confident recommendation/i);
     expect(summary).not.toMatch(/confident professional recommendation/);
   });
 

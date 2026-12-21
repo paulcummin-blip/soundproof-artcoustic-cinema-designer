@@ -185,7 +185,17 @@ describe('REPORT-07D.2 — the Design Intent brief', () => {
 // ── 3. The commentary follows the design's own strengths ────────────────────
 
 describe('REPORT-07D.2 — the pillar commentary selects from this design’s own evidence', () => {
-  it('a design whose strength is bass consistency says so, and says it once', () => {
+  /** A paragraph is one complete observation, written in full, not a joined clause. */
+  const assertCompleteObservation = (text, pillar) => {
+    assert.ok(text, `${pillar} carries a commentary`);
+    assert.ok(text.endsWith('.'), `${pillar} ends as a sentence: ${text}`);
+    assert.ok((text.match(/\.\s/g) || []).length >= 1, `${pillar} is more than one bare statement: ${text}`);
+  };
+
+  /** The three closing clauses the rejected clause-assembly produced. */
+  const REJECTED_CLOSINGS = /nothing pulls attention away|arrive from the same system|so a soundtrack can use the width and height of the room/i;
+
+  it('a design whose strength is bass consistency across two rows says so, once', () => {
     const summary = design({
       parameters: {
         p20: { level: 'L4', scope: 'seat', weight: 12 },
@@ -194,9 +204,14 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       roomResults: { 18: { level: 'L4', formatted: '20 Hz' } },
       seatRows: { p20: rowsAt('L4', { rows: [1, 2] }) },
     });
-    const copy = commentaries(summary);
-    assert.match(copy['Timbre Matching'], /bass consistency holds across the seats/i);
-    assert.match(copy['Timbre Matching'], /bass system extends low/i);
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
+    assertCompleteObservation(copy['Timbre Matching'], 'Timbre Matching');
+    assert.match(copy['Timbre Matching'], /Achieving consistent bass across two seating rows/);
+    assert.match(copy['Timbre Matching'], /both rows benefiting from the depth and consistency of the twin-subwoofer system/);
+    assert.ok(
+      !/bass system extends low/i.test(copy['Timbre Matching']),
+      'one observation is made, not two joined together',
+    );
   });
 
   it('a design whose strength is screen-channel tonal consistency says so', () => {
@@ -208,7 +223,9 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       seatRows: { p17: rowsAt('L4', { rows: [1, 2] }), p16: rowsAt('L3', { rows: [1, 2] }) },
     });
     const copy = commentaries(summary);
-    assert.match(copy['Timbre Matching'], /tonal consistency holds around and above the seating/i);
+    assertCompleteObservation(copy['Timbre Matching'], 'Timbre Matching');
+    assert.match(copy['Timbre Matching'], /Voices stay natural/);
+    assert.match(copy['Timbre Matching'], /consistent tonal character across both seating rows/);
   });
 
   it('a design whose strength is overhead positioning says so in Spatial Resolution', () => {
@@ -220,10 +237,12 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       seatRows: { p10: rowsAt('L4', { rows: [1, 2] }), p9: rowsAt('L4', { rows: [1, 2] }) },
     });
     const copy = commentaries(summary);
-    assert.match(copy['Spatial Resolution'], /overhead/i);
+    assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
+    assert.match(copy['Spatial Resolution'], /Effects that belong above the listener arrive from above/);
+    assert.match(copy['Spatial Resolution'], /overhead loudspeakers/);
   });
 
-  it('a design with high predicted output talks about scale, not about two groups’ maxima', () => {
+  it('high output is described as contrast and weight, never as sound moving around the room', () => {
     const summary = design({
       parameters: {
         p12: { level: 'L4', scope: 'room', weight: 10 },
@@ -232,22 +251,39 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       roomResults: { 12: { level: 'L4', formatted: '105 dBC' }, 13: { level: 'L4', formatted: '102 dBC' } },
     });
     const copy = commentaries(summary);
-    assert.match(copy['Dynamic Range'], /scale a film soundtrack asks for/i);
-    assert.match(copy['Dynamic Range'], /screen stage carries dialogue, music and effects at the front/i);
-    // The two groups' maximum output is never the observation.
-    assert.ok(!/non-screen|screen group|maximum output/i.test(copy['Dynamic Range']));
+    const dynamic = copy['Dynamic Range'];
+    assertCompleteObservation(dynamic, 'Dynamic Range');
+    assert.match(dynamic, /change level constantly/);
+    assert.match(dynamic, /demanding transient effects/);
+    assert.match(dynamic, /full weight of a film score/);
+    // Dynamic Range keeps its own subject: no description of sound moving around
+    // the room, and no comparison of two loudspeaker groups' maximum output.
+    assert.ok(!/surround|overhead|around the room|moves around/i.test(dynamic), dynamic);
+    assert.ok(!/same system/i.test(dynamic), dynamic);
+    assert.ok(!/non-screen|screen group|maximum output/i.test(dynamic), dynamic);
+  });
+
+  it('channel count alone is never offered as proof of precise placement', () => {
+    const summary = design({
+      parameters: { p2: { level: 'L4', scope: 'room', weight: 8 } },
+      roomResults: { 2: { level: 'L4', formatted: '16 channels' } },
+    });
+    const copy = commentaries(summary);
+    assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
+    assert.match(copy['Spatial Resolution'], /places loudspeakers around the seating/);
+    assert.ok(!/precision/i.test(copy['Spatial Resolution']), copy['Spatial Resolution']);
   });
 
   it('a design that performs across several rows says so', () => {
     const summary = design({
-      parameters: {
-        p4: { level: 'L4', scope: 'seat', weight: 9 },
-        p6: { level: 'L4', scope: 'seat', weight: 7 },
-      },
-      seatRows: { p4: rowsAt('L4', { rows: [1, 2, 3] }), p6: rowsAt('L4', { rows: [1, 2, 3] }) },
+      parameters: { p4: { level: 'L4', scope: 'seat', weight: 9 } },
+      seatRows: { p4: rowsAt('L4', { rows: [1, 2, 3] }) },
     });
     const copy = commentaries(summary);
-    assert.match(copy['Spatial Resolution'], /matched in level/i);
+    assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
+    assert.match(copy['Spatial Resolution'], /front stage holds together across the width of the screen/);
+    assert.match(copy['Spatial Resolution'], /holds across all three seating rows/);
+    assert.ok(!/matched in level/i.test(copy['Spatial Resolution']), 'no joined engineering clause');
   });
 
   it('a modest design is described by what it contributes, never praised as a strong one', () => {
@@ -261,23 +297,50 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       seatRows: { p4: rowsAt('L2'), p17: rowsAt('L2') },
     });
     const copy = commentaries(summary);
-    assert.match(copy['Spatial Resolution'], /The layout gives effects clear positions in this room\./);
-    assert.ok(!/real precision/i.test(copy['Spatial Resolution']), 'no praise the evidence does not support');
-    assert.match(copy['Dynamic Range'], /covers the range a film soundtrack asks for/i);
-    assert.ok(!/scale a film soundtrack asks for/i.test(copy['Dynamic Range']));
+    assert.match(copy['Spatial Resolution'], /places loudspeakers around the seating/);
+    assert.ok(!/precision/i.test(copy['Spatial Resolution']), 'no praise the evidence does not support');
+    assert.match(copy['Dynamic Range'], /covers the range of levels/);
+    assert.ok(!/change level constantly|full weight of a film score/i.test(copy['Dynamic Range']));
+    assert.match(copy['Timbre Matching'], /consistent tonal character/);
+    assert.ok(!/particularly encouraging/i.test(copy['Timbre Matching']));
+    for (const [pillar, text] of Object.entries(copy)) {
+      assertCompleteObservation(text, pillar);
+    }
   });
 
-  it('a pillar with no qualifying strength states that plainly, and never raises a limiting result', () => {
+  it('a pillar with no qualifying result carries no commercial sentence at all', () => {
     const summary = design({
       parameters: { p1: { level: 'L1', scope: 'seat', weight: 4 } },
       seatRows: { p1: rowsAt('L1') },
     });
     const copy = commentaries(summary);
-    assert.equal(
-      copy['Spatial Resolution'],
-      'The detail behind Spatial Resolution is set out in the technical assessment that follows.',
-    );
-    assert.ok(!ROUTINE_NEGATIVE.test(copy['Spatial Resolution']));
+    for (const [pillar, text] of Object.entries(copy)) {
+      assert.equal(text, '', `${pillar} carries no commentary`);
+    }
+    for (const text of Object.values(copy)) {
+      assert.ok(!/no strengths|insufficient|nothing to say|set out in the technical assessment/i.test(text));
+      assert.ok(!ROUTINE_NEGATIVE.test(text));
+    }
+  });
+
+  it('no paragraph closes on one of the rejected generic conclusions', () => {
+    const summary = design({
+      parameters: {
+        p4: { level: 'L4', scope: 'seat', weight: 9 },
+        p10: { level: 'L4', scope: 'seat', weight: 11 },
+        p12: { level: 'L3', scope: 'room', weight: 10 },
+        p17: { level: 'L3', scope: 'seat', weight: 10 },
+        p20: { level: 'L4', scope: 'seat', weight: 12 },
+      },
+      roomResults: { 12: { level: 'L3', formatted: '102 dBC' } },
+      seatRows: {
+        p4: rowsAt('L4'), p10: rowsAt('L4'), p17: rowsAt('L3'), p20: rowsAt('L4', { rows: [1, 2] }),
+      },
+    });
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
+    for (const [pillar, text] of Object.entries(copy)) {
+      assert.ok(!REJECTED_CLOSINGS.test(text), `${pillar} closes on a rejected conclusion: ${text}`);
+    }
   });
 
   it('two designs with the same configuration but different strengths read differently', () => {
@@ -364,7 +427,9 @@ describe('REPORT-07D.2 — the System & Products introduction', () => {
       parameters: { p20: { level: 'L4', scope: 'seat', weight: 12 } },
       seatRows: { p20: rowsAt('L4', { rows: [1, 2] }) },
     });
-    for (const commentary of Object.values(commentaries(summary))) {
+    // A pillar with no qualifying result carries no commentary, so only the
+    // paragraphs this design actually states are compared.
+    for (const commentary of Object.values(commentaries(summary)).filter(Boolean)) {
       assert.ok(!text.includes(commentary), 'the products page never restates a pillar commentary');
     }
   });

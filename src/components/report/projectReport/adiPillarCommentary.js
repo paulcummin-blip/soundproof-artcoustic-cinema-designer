@@ -132,19 +132,24 @@ const SPATIAL_RESOLUTION = Object.freeze([
     when: (ctx) => ctx.best([3, 4, 7]) >= 3,
     text: (ctx) => {
       const wides = ctx.best([7]) >= 3;
+      const rows = ctx.rows([3, 4]);
       return 'The front of the room is where a soundtrack does most of its work. The screen loudspeakers '
         + 'are placed so that dialogue stays anchored to the picture and the front stage holds together '
         + 'across the width of the screen'
         + (wides
           ? ', with dedicated wide loudspeakers carrying the soundtrack out towards the side walls.'
-          : '.');
+          : '.')
+        + (rows >= 2
+          ? ` The same balance holds across ${rowPhrase(rows)}, so dialogue stays centred wherever you sit.`
+          : '');
     },
   },
   {
     id: 'layout',
     when: (ctx) => ctx.bestOfPillar() >= 2,
-    text: () => 'This design places loudspeakers around the seating rather than at the front alone, so '
-      + 'effects have somewhere to go when the soundtrack moves away from the picture.',
+    text: () => 'This design places loudspeakers around the seating rather than at the front alone. That '
+      + 'gives effects somewhere to go when the soundtrack moves away from the picture, which is what '
+      + 'separates a cinema from a large television.',
   },
 ]);
 
@@ -210,8 +215,9 @@ const TIMBRE_MATCHING = Object.freeze([
   {
     id: 'bass_consistency',
     when: (ctx) => ctx.best([20]) >= 3,
-    text: (ctx) => 'The predicted bass response holds its depth and consistency across the seating, so the low '
-      + 'end of the soundtrack stays even from seat to seat instead of favouring one position in the room.',
+    text: () => 'The predicted bass response holds its depth and consistency across the seating, so the low '
+      + 'end of the soundtrack stays even from seat to seat instead of favouring one position in the room. '
+      + 'That evenness is what lets a deep effect land with the same weight wherever you are sitting.',
   },
   {
     id: 'bass_extension',
@@ -234,7 +240,8 @@ const TIMBRE_MATCHING = Object.freeze([
     id: 'character',
     when: (ctx) => ctx.bestOfPillar() >= 2,
     text: () => 'The loudspeakers share a consistent tonal character, so the soundtrack keeps its balance as it '
-      + 'moves between the screen, the surrounds and the overheads.',
+      + 'moves between the screen, the surrounds and the overheads. That consistency is what keeps a voice '
+      + 'sounding like the same person from one side of the room to the other.',
   },
 ]);
 
@@ -242,6 +249,31 @@ const PILLAR_PARAGRAPHS = Object.freeze({
   'spatial-resolution': SPATIAL_RESOLUTION,
   'dynamic-range': DYNAMIC_RANGE,
   'timbre-matching': TIMBRE_MATCHING,
+});
+
+/**
+ * WHICH OBSERVATION LEADS, when a pillar holds more than one genuine strength.
+ * The page prints its strongest, highest-weight result first, so the paragraph
+ * describes that same result's subject first rather than whichever candidate
+ * happens to sit at the top of the list. A pillar's remaining candidates are
+ * still tried in order when the leading subject has nothing to say.
+ */
+const PREFERRED_BY_LEADING_PARAMETER = Object.freeze({
+  9: 'overhead_placement',
+  10: 'overhead_placement',
+  5: 'surround_placement',
+  6: 'surround_placement',
+  11: 'surround_placement',
+  3: 'front_soundstage',
+  4: 'front_soundstage',
+  7: 'front_soundstage',
+  12: 'contrast_and_weight',
+  13: 'contrast_and_weight',
+  14: 'capability',
+  16: 'capability',
+  20: 'bass_across_rows',
+  18: 'bass_extension',
+  17: 'tonal_character',
 });
 
 /**
@@ -262,7 +294,11 @@ export function buildPillarCommentary(pillarTitle, parameters, sources = {}) {
   if (!candidates || selected.length === 0) return '';
 
   const ctx = buildContext(selected, sources);
-  const match = candidates.find((candidate) => candidate.when(ctx));
+  const preferred = PREFERRED_BY_LEADING_PARAMETER[Number(selected[0]?.id)];
+  const ordered = preferred
+    ? [...candidates].sort((a, b) => (a.id === preferred ? -1 : 0) - (b.id === preferred ? -1 : 0))
+    : candidates;
+  const match = ordered.find((candidate) => candidate.when(ctx));
   return match ? match.text(ctx).trim() : '';
 }
 
