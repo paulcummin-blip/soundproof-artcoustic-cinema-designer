@@ -67,6 +67,15 @@ import {
   ADI_PRIORITY_RELEVANCE_SIGNALS,
   buildProjectRelevance,
 } from './projectRelevance.js';
+// ADI-KNOW-03. WHICH COMMERCIALLY INTERESTING SUBJECTS THIS DESIGN OFFERS, and
+// which document leads with each one. The plan distributes editorial emphasis
+// between the two complementary documents; it states no fact, authorises no claim
+// and requires no subject to appear.
+import {
+  adiSubjectDocumentBonus,
+  buildCommercialPlan,
+  commercialEmphasisLines,
+} from './commercialSubjects.js';
 
 /** The documents ADI Language governs today. */
 export const ADI_LANGUAGE_DOCUMENT = Object.freeze({
@@ -223,6 +232,34 @@ function lessonText(lesson) {
 }
 
 /**
+ * The sections a lesson can chiefly serve, as a writer reads them. ADI-KNOW-03.
+ *
+ * The label is a presentation aid only: it tells the writer which section of this
+ * particular task the guidance below is most useful in. It adds no rule, and a
+ * lesson is never withheld because its section was not requested.
+ */
+const SECTION_LABEL = Object.freeze({
+  decision_summary: 'Decision Summary',
+  overall_design: 'Overall Design',
+  spatial_resolution: 'Spatial Resolution',
+  dynamic_range: 'Dynamic Range',
+  timbre_matching: 'Timbre Matching',
+  key_performance_highlights: 'Key Performance Highlights',
+  what_changes: 'What Changes',
+  what_stays_same: 'What Stays the Same',
+  presented_options: 'Presented Options',
+});
+
+/**
+ * The section one lesson chiefly serves: the first section it names that this
+ * writer was given. A lesson that names no requested section is general.
+ */
+function primaryLessonSection(lesson, wanted) {
+  const listed = Array.isArray(lesson.sections) ? lesson.sections : [];
+  return listed.find((id) => wanted.includes(id)) || 'general';
+}
+
+/**
  * The subjects that apply to this task, in priority order.
  *
  * The always-on subjects come first so the shared identity is never crowded out
@@ -298,13 +335,25 @@ export function rankAdiLanguageLessons({ document, sections = [], signals = null
     .filter((entry) => passesRelevanceGates(entry.lesson, signals))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => {
+      // ADI-KNOW-03. The document bonus lets the two complementary documents lead
+      // with different subjects for the same cinema: picture scale, the experience
+      // and how the system fits the room in the Client Proposal; dynamic range in
+      // the Technical Report. It sharpens guidance that is ALREADY responding to a
+      // stated fact about this cinema, so a subject's document preference can never
+      // promote a lesson this design states nothing about, and it is smaller than
+      // one verified characteristic.
+      const documentBonus = (entry) => (entry.relevance > 0
+        ? adiSubjectDocumentBonus(entry.lesson.subject, document)
+        : 0);
       const totalA = (a.score * 10)
         + (a.relevance * ADI_LANGUAGE_RELEVANCE_WEIGHT)
         + (adiLanguageLessonWeight(a.lesson.id) * 3)
+        + documentBonus(a)
         + evidenceCoverageCredit(a.lesson, signals);
       const totalB = (b.score * 10)
         + (b.relevance * ADI_LANGUAGE_RELEVANCE_WEIGHT)
         + (adiLanguageLessonWeight(b.lesson.id) * 3)
+        + documentBonus(b)
         + evidenceCoverageCredit(b.lesson, signals);
       return (totalB - totalA) || (stableTieRank(a.lesson.id) - stableTieRank(b.lesson.id));
     })
@@ -416,11 +465,44 @@ export function selectAdiLanguageGuidance({
     ? rankedLessons.coverage_lesson_id
     : null;
 
+  // ADI-KNOW-03. The commercial emphasis lines are fitted into what the subject
+  // budget has left AFTER the subjects and the knowledge, so the plan can never
+  // displace guidance: it adds emphasis where there is room and is omitted where
+  // there is not. It states no fact about the design and requires no subject to
+  // appear, so nothing in the copy depends on it.
+  const plan = buildCommercialPlan({ signals, document: resolved });
+  const planRoom = budget.subjects - subjects.used - reserved;
+  let planText = '';
+  let planSubjects = [];
+  for (const maxLines of [3, 2, 1]) {
+    const candidate = commercialEmphasisLines(plan, { maxLines }).join('\n');
+    if (candidate && candidate.length + 2 <= planRoom) {
+      planText = candidate;
+      planSubjects = plan.subjects.slice(0, maxLines).map((subject) => subject.id);
+      break;
+    }
+  }
+
+  const wantedSections = adiLanguageSections(sections);
+  // ADI-KNOW-03. Each selected lesson is labelled with the section it chiefly
+  // serves, but only where the task writes more than one section and the label fits
+  // the remaining lesson budget. A label therefore never costs a lesson: it is
+  // dropped before the guidance it would have described.
+  let labelRoom = budget.lessons - lessons.used;
+  const presented = lessons.taken.map(({ lesson, text }) => {
+    const section = primaryLessonSection(lesson, wantedSections);
+    const label = wantedSections.length > 1 && section !== 'general' ? SECTION_LABEL[section] : null;
+    const suffix = label ? ` [${label}]` : '';
+    if (!suffix || suffix.length > labelRoom) return { lesson, text, section };
+    labelRoom -= suffix.length;
+    return { lesson, text: text.replace('\n', `${suffix}\n`), section };
+  });
+
   const subjectBlock = subjects.taken.length > 0
     ? ['--- EDITORIAL SUBJECTS THAT APPLY TO THIS TASK ---', ...subjects.taken.map((entry) => entry.text)].join('\n\n')
     : '';
-  const lessonBlock = lessons.taken.length > 0
-    ? ['--- EDITORIAL LESSONS FOR THIS TASK ---', ...lessons.taken.map((entry) => entry.text)].join('\n\n')
+  const lessonBlock = presented.length > 0
+    ? ['--- EDITORIAL LESSONS FOR THIS TASK ---', ...presented.map((entry) => entry.text)].join('\n\n')
     : '';
 
   const block = [
@@ -430,6 +512,7 @@ export function selectAdiLanguageGuidance({
     '',
     ADI_LANGUAGE_PERMANENT_PRINCIPLES,
     ...(subjectBlock ? ['', subjectBlock] : []),
+    ...(planText ? ['', planText] : []),
     ...(context ? ['', context] : []),
     ...(lessonBlock ? ['', lessonBlock] : []),
     '',
@@ -441,13 +524,15 @@ export function selectAdiLanguageGuidance({
     subject_ids: subjects.taken.map((entry) => entry.subject.id),
     subject_titles: subjects.taken.map((entry) => entry.subject.title),
     lesson_ids: lessons.taken.map((entry) => entry.lesson.id),
+    lesson_sections: presented.map((entry) => ({ id: entry.lesson.id, section: entry.section })),
     coverage_lesson_id: coverageLessonId,
     permanent_lesson_ids: [...ADI_LANGUAGE_PERMANENT_LESSON_IDS],
+    commercial_subjects: planSubjects,
     characters: block.length,
-    subject_characters: subjects.used + reserved,
+    subject_characters: subjects.used + reserved + (planText ? planText.length + 2 : 0),
     knowledge_ids: lines.slice(1).map(k => k.id),
     knowledge_characters: reserved,
-    lesson_characters: lessons.used,
+    lesson_characters: budget.lessons - labelRoom,
     permanent_characters: ADI_LANGUAGE_PERMANENT_PRINCIPLES.length,
     signals_used: signals
       ? Object.keys(signals).filter((id) => signals[id] === true)

@@ -78,7 +78,10 @@ describe('ADI-LANGUAGE-01B: permanent editorial principles', () => {
     // described as a headroom or allowance the customer still holds. The bound
     // rises by exactly that line and no further, so the block still cannot grow
     // into a second lesson catalogue.
-    assert.ok(ADI_LANGUAGE_PERMANENT_PRINCIPLES.length < 1100, 'the permanent block stays short');
+    // ADI-KNOW-03 added one permanent commercial principle: the two documents are
+    // complementary and each stands alone. The bound rises by exactly that line,
+    // 191 characters including its newline, and no further.
+    assert.ok(ADI_LANGUAGE_PERMANENT_PRINCIPLES.length < 1250, 'the permanent block stays short');
   });
 
   it('never let a permanent principle occupy a conditional lesson position', () => {

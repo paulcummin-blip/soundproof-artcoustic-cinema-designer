@@ -7,7 +7,15 @@
  * master reference in docs/ADI_KNOWLEDGE.md records far more than is executable
  * here: a record being written down does not make it active knowledge. A record
  * becomes executable only when it is listed in this catalogue, and section 12 of
- * that reference states which records are approved for writer integration.
+ * that reference states which records are approved for writer integration, which
+ * are consolidated into a record here, and which are deliberately withheld.
+ *
+ * ADI-KNOW-03 ACTIVATION. Section 12 reconciles the two lists record by record.
+ * Every record added here was already written and reviewed in the master
+ * reference; what changed is only that it is now executable. A record whose
+ * evidence is outstanding, whose source is unverified, that states a project
+ * result, that describes the software, or that merely restates a product identity
+ * held in the catalogue is not added, and section 12 says which and why.
  *
  * WHAT EACH RECORD IS. Editorial context, never evidence. A record explains why a
  * design decision matters, or what a technology is for, so the writer can explain
@@ -221,6 +229,16 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     text: 'Extra bass positions can help manage differences between seats. Only the seat results establish consistency.',
   },
   {
+    id: 'K-A08-04',
+    klass: 'K4',
+    source: 'BAS p. 4',
+    topic: 'routing',
+    weight: 1,
+    sections: [CHANGES, OPTIONS],
+    signals: ['multiple_subwoofers', 'front_rear_subwoofers'],
+    text: 'Two sockets can share one feed, and relative arrival times affect summation. Symmetry may suit a shared feed; only the recorded routing shows it.',
+  },
+  {
     id: 'K-A11-01',
     klass: 'K1',
     source: 'ADI-LANG-001 conditions, D06',
@@ -294,6 +312,51 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     text: 'Where the centre sits inside the picture, dialogue stays with the face. Say this only for a confirmed behind-screen centre.',
   },
 
+  // ---- ADI-KNOW-03 ACTIVATION: the reviewed records that were documented and
+  // not yet executable. Each one was already written and reviewed in section 5 or
+  // 6 of docs/ADI_KNOWLEDGE.md; nothing here restates a withheld or unverified
+  // claim, and no record below asserts a performance characteristic.
+  {
+    id: 'K-A02-02',
+    klass: 'K4',
+    source: 'SCR p. 3',
+    topic: 'clearance_picture',
+    weight: 1,
+    sections: [CHANGES, OVERALL],
+    signals: ['front_stage_behind_screen'],
+    text: 'A subwoofer placed against the screen can move the fabric. Say this only where the design records that position, and claim no immunity from vibration.',
+  },
+  {
+    id: 'K-A02-03',
+    klass: 'K4',
+    source: 'SPA p. 3',
+    topic: 'objects',
+    weight: 1,
+    sections: [SPATIAL],
+    signals: ['additional_equipment'],
+    text: 'The layout supplies the positions and the format decides how they are used. More cabinets on a shared feed add no independent position.',
+  },
+  {
+    id: 'K-A04-04',
+    klass: 'K4',
+    source: 'SPA p. 5',
+    topic: 'electronics',
+    weight: 1,
+    sections: [OPTIONS, CHANGES],
+    signals: ['additional_equipment'],
+    text: 'Rendered channels, available outputs and powered channels can differ. Explain an amplifier as part of the design rather than an add-on.',
+  },
+  {
+    id: 'K-B09-01',
+    klass: 'K1',
+    source: 'ART p. 3; DIA p. 2',
+    topic: 'dialogue_foundation',
+    weight: 1,
+    sections: [SUMMARY, OVERALL, TIMBRE],
+    signals: ['family_shared_use'],
+    text: 'Following dialogue is fundamental whatever the display or the channel count. Explain the arrangement, and claim no intelligibility result.',
+  },
+
   // ---- DIALOGUE, TIMBRE AND THE TWO HALVES OF THE SYSTEM ---------------------
   {
     id: 'K-A03-04',
@@ -334,6 +397,16 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     sections: [TIMBRE],
     signals: ['identical_screen_speakers', 'mixed_screen_models'],
     text: 'A sound that moves should keep its character between loudspeakers. Identical screen models help, but only the assessed result shows what each seat hears.',
+  },
+  {
+    id: 'K-A06-02',
+    klass: 'K1',
+    source: 'USE pp. 3, 7',
+    topic: 'coverage_scope',
+    weight: 1,
+    sections: [TIMBRE],
+    signals: ['mixed_screen_models', 'different_sizes_across_roles'],
+    text: 'A coverage result cannot reconstruct in-room tone. Explain coverage as coverage, and never as tonal equivalence between loudspeaker groups.',
   },
   {
     id: 'K-B10-01',
@@ -661,6 +734,26 @@ function passesGates(record, signals) {
 }
 
 /**
+ * ADI-KNOW-03. How many records may name the same section in one selection.
+ *
+ * Without a limit the four positions could all be spent on the section that ranks
+ * highest, and the document would read as though only one of its subjects had any
+ * understanding behind it. Two is enough for a section to be developed properly and
+ * few enough that the remaining positions reach a different subject.
+ */
+export const ADI_KNOWLEDGE_SECTION_CAP = 2;
+
+/**
+ * The section a record is chiefly about: the first section it names that this
+ * writer was actually given. A broad record that names no requested section is
+ * grouped as general, so it never displaces a record written for a real section.
+ */
+function primarySection(record, wanted) {
+  const listed = Array.isArray(record.sections) ? record.sections : [];
+  return listed.find((id) => wanted.has(id)) || 'general';
+}
+
+/**
  * Select the knowledge this writing task receives.
  *
  * A record is eligible when it matches a section this writer was given, or when
@@ -718,20 +811,44 @@ export function selectAdiKnowledge({ sections = [], signals: s, stated = {} } = 
 
   candidates.sort((a, b) => (b.score - a.score) || (stableRank(a.record.id) - stableRank(b.record.id)));
 
-  // One record per topic: two records must never spend two positions on one idea.
+  const take = (record, section) => ({
+    id: record.id,
+    topic: record.topic,
+    klass: record.klass,
+    source: record.source,
+    section,
+    text: record.text,
+  });
+
+  // ADI-KNOW-03. Two passes, both deterministic and both scored by the same
+  // ranking, so the writer's understanding is spread across the document rather
+  // than spent four times on the section that happens to rank highest.
+  //
+  // Pass one: one record per topic, and at most ADI_KNOWLEDGE_SECTION_CAP records
+  // that name the same section. Pass two fills any remaining position from the
+  // same ranking without the section cap, so a document that requests a single
+  // section (the Design Intent) still receives its full allowance. Nothing is
+  // promoted, nothing leaves score order, and the first position is untouched.
   const picks = [];
   const topics = new Set();
+  const perSection = new Map();
   for (const { record } of candidates) {
     if (picks.length >= ADI_KNOWLEDGE_SELECTION_LIMIT) break;
     if (topics.has(record.topic)) continue;
+    const section = primarySection(record, wanted);
+    const used = perSection.get(section) || 0;
+    if (used >= ADI_KNOWLEDGE_SECTION_CAP) continue;
     topics.add(record.topic);
-    picks.push({
-      id: record.id,
-      topic: record.topic,
-      klass: record.klass,
-      source: record.source,
-      text: record.text,
-    });
+    perSection.set(section, used + 1);
+    picks.push(take(record, section));
+  }
+  if (picks.length < ADI_KNOWLEDGE_SELECTION_LIMIT) {
+    for (const { record } of candidates) {
+      if (picks.length >= ADI_KNOWLEDGE_SELECTION_LIMIT) break;
+      if (topics.has(record.topic)) continue;
+      topics.add(record.topic);
+      picks.push(take(record, primarySection(record, wanted)));
+    }
   }
   return picks;
 }

@@ -32,6 +32,20 @@ export {
   buildProjectRelevance,
 } from './projectRelevance.js';
 
+// ADI-KNOW-03. The commercial subject plan: which of this design's own achievements
+// are worth leading with, and which document leads with each one.
+export {
+  ADI_COMMERCIAL_EMPHASIS,
+  ADI_COMMERCIAL_EMPHASIS_WEIGHT,
+  ADI_COMMERCIAL_SUBJECT_IDS,
+  ADI_COMMERCIAL_SUBJECTS,
+  ADI_SUBJECT_DOCUMENT_EMPHASIS,
+  ADI_SUBJECT_DOCUMENT_EMPHASIS_WEIGHT,
+  adiSubjectDocumentBonus,
+  buildCommercialPlan,
+  commercialEmphasisLines,
+} from './commercialSubjects.js';
+
 export {
   ADI_LANGUAGE_SUBJECT_IDS,
   ADI_LANGUAGE_SUBJECTS,

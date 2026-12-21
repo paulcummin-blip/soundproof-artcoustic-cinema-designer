@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.9';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.10';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -101,6 +101,11 @@ export const ADI_LANGUAGE_PERMANENT_PRINCIPLES = [
   // in ADI-LANG-030 and knowledge record K-A07-05.
   '- Never describe the difference between a published output target and the predicted post-equalisation capability as unused playback headroom, spare capacity or a numerical equalisation allowance.',
   '- Lead with a benefit the evidence supports. Explain technical terms only to clarify a choice or answer the brief.',
+  // ADI-KNOW-03. The permanent commercial principle: the two documents are
+  // complementary, each stands alone, and confidence is earned by the evidence. It
+  // is a statement of purpose, so it belongs in the block that never competes for a
+  // conditional position, and it carries no claim of its own.
+  '- The Client Proposal and the Technical Report are complementary documents, each standing alone: both build confidence in the design, and every reason to invest is one the evidence supports.',
   '- A genuine shortfall against a requirement the customer has already agreed is stated once, plainly, in its own technical context.',
 ].join('\n');
 
