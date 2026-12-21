@@ -97,3 +97,32 @@ and are indexed by `docs/adi/ADI_KNOWLEDGE_SOURCE_REVIEW.md`.
 observation, cite its source, check it against the existing records, consolidate
 rather than duplicate, state its conditions and exclusions, and approve it
 explicitly before it can ever be used.
+
+## Report capture and storage integrity
+
+Section 16 of the register records REPORT-08A.
+
+Drawing sheets are rasterised from the outermost drawing only, so nested SVG,
+embedded images, definitions and transforms survive inside that raster; a failed
+outer raster falls back to the nested drawings, and a sheet whose every raster
+fails is captured untouched. Capture resolution, layout box and printed sizes are
+unchanged. `src/components/library/drawingCaptureRaster.js` owns the raster step
+and `src/components/library/preparedReportRaster.js` owns page preparation.
+
+Capture yields to the browser on a time budget (`src/components/library/browserYield.js`),
+skips the frame wait in a non-painting tab, and resumes exactly once when a frame
+and a timeout race.
+
+Every storage failure names the request that threw — private upload, upload
+receipt reconciliation, stored-PDF verification, Library asset lookup or Library
+record write — with endpoint, HTTP status, sanitised backend error, correlation
+and export identities, receipt states, held-PDF state and build identities.
+HTTP 409 and a missing upload acknowledgement are ambiguous outcomes, never
+evidence of a failed upload. `exportStorageFailure.js` owns the stages, reasons
+and evidence; `issuedExportDurability.js` owns recovery, so a retry reuses the
+captured PDF and original operation identity and never uploads a second copy or
+creates a second Library row.
+
+Protected by `test/report08a-drawing-capture.test.mjs`,
+`test/report08a-browser-yield.test.mjs` and
+`test/report08a-storage-diagnostics.test.mjs`.

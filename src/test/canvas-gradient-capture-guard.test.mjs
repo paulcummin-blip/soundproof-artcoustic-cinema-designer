@@ -232,7 +232,7 @@ test('TEST G — a repeated entry for one export is stored once and reported onc
     record.includes('if (shownAt && Date.now() - shownAt < FAILURE_NOTICE_WINDOW_MS) return;'),
     'the same failure is not announced twice while its notice is on screen',
   );
-  assert.ok(record.includes('failureNoticesShown.delete(noticeKey);'), 'dismissing the notice clears it, so a retry can still report');
+  assert.ok(record.includes('failureNoticesShown.delete(noticeKey)'), 'dismissing the notice clears it, so a retry can still report');
 
   // The failure still names the real reason and still offers its retry. The
   // notice itself is built by the one notice authority: compact on screen, with

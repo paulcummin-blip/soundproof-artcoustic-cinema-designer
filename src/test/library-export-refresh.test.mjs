@@ -62,9 +62,14 @@ test('TEST 1b — one failing listener cannot silence the others', () => {
 // ── TEST 2 — the announcement follows the write ────────────────────────────
 test('TEST 2 — the Library row is created before the Library is told', () => {
   const source = read('src/components/library/issuedDocument/recordIssuedExport.js');
-  const stored = source.indexOf('await storeIssuedDocument(');
-  const announced = source.indexOf('notifyIssuedExportStored(');
+  assert.ok(source.includes('notifyIssuedExportStored('), 'storing it is announced');
 
+  // The requirement is the order inside the one storage path, not where the
+  // module's import of the signal sits: the row is created by persistHeldPdf,
+  // and the Library is told only afterwards.
+  const body = source.slice(source.indexOf('async function storeIssuedDocumentOnce('));
+  const stored = body.indexOf('await persistHeldPdf(');
+  const announced = body.indexOf('notifyIssuedExportStored(');
   assert.ok(stored > -1, 'the issued document is stored');
   assert.ok(announced > -1, 'storing it is announced');
   assert.ok(stored < announced, 'nothing is announced before the row exists');
@@ -84,7 +89,10 @@ test('TEST 3 — a stored document makes an open Library read again', () => {
     source.includes('storedProjectId !== projectId'),
     'only this project\'s exports refresh this Library',
   );
-  assert.ok(source.includes('if (inFlight.current) return;'), 'reads never overlap');
+  // Overlap is prevented by the one request authority: a new read supersedes the
+  // one in flight, and the superseded read never commits its result.
+  assert.ok(source.includes('requestRead(refreshStateRef.current'), 'reads never overlap');
+  assert.ok(source.includes('onReadEnd(refreshStateRef.current'), 'a superseded read never commits');
 });
 
 // ── TEST 4 — returning to the tab reads again ──────────────────────────────

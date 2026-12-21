@@ -61,7 +61,7 @@ describe('ExportedDocumentRow layout', () => {
       'order is status, then Open',
     );
     assert.ok(
-      openButton < source.indexOf("run(downloadIssuedDocument"),
+      openButton < source.indexOf("run(downloadIssued"),
       'order is Open, then Download',
     );
   });

@@ -896,6 +896,91 @@ Artcoustic technology, product knowledge and experienced designer judgement. The
 
 ---
 
+## 16. Report capture and issued-document storage integrity
+
+REPORT-08A. These requirements govern how the report's drawing sheets are
+rasterised and how a captured document reaches private storage and the Project
+Library. They constrain capture and storage only: they change no engineering
+value, no published result, no geometry and no document content.
+
+### 16.1 Outermost rasterisation, nested artwork preserved
+
+A drawing sheet is rasterised from its outermost drawing only. Everything drawn
+inside that outer drawing — nested `<svg>`, embedded `<image>` artwork, `<defs>`
+and `<clipPath>` definitions, transforms and stroke widths — must survive inside
+the raster, because the outer drawing already contains it.
+
+- Rasterising nested artwork a second time is prohibited: it duplicates work and
+  can redraw artwork at the wrong scale inside an already-scaled parent.
+- When the outermost raster fails, the nested drawings are the fallback, and the
+  sheet is never left blank.
+- When every raster fails, the original vector sheet is captured untouched. A
+  failed raster is never presented as a degraded drawing.
+- Capture resolution, the exact layout box and the printed size of every
+  annotation, dimension and RP22 pill are unchanged. Rasterisation must not
+  become a second, independent drawing system.
+
+### 16.2 Responsive browser yielding
+
+Capture yields to the browser on a time budget rather than after a fixed number
+of elements, so a sheet with many small elements cannot monopolise the main
+thread.
+
+- The yield is measured against elapsed time since the last yield.
+- A non-painting tab does not wait for a frame that will not arrive.
+- A frame and a timeout may race; exactly one resume follows, never two.
+
+### 16.3 Endpoint-specific storage failure diagnostics
+
+Every storage failure names the request that actually threw: the private upload,
+the upload receipt reconciliation, the stored-PDF verification, the Library asset
+lookup, or the Library record write. A failure carries the operation, endpoint,
+HTTP status, sanitised backend error, correlation and export identities, receipt
+states, whether a PDF is still held, and the build identities.
+
+- HTTP 409 and a missing upload acknowledgement are ambiguous outcomes, never
+  evidence of a failed upload, and are reported as uncertain rather than failed.
+- Receipt, recovery and duplicate-prevention facts travel with the diagnostic.
+- No credential, token, signed URL, PDF content or unnecessary customer data is
+  ever recorded.
+
+### 16.4 Same-operation recovery and duplicate prevention
+
+A retry reuses the captured PDF and the original operation identity. It
+reconciles the upload receipt and the Library record before writing anything.
+
+- An upload whose acknowledgement was lost is recovered from its receipt; a
+  second copy of the PDF is never uploaded for the same attempt.
+- A Library row that already exists is reconciled, never duplicated.
+- Two rows for one document stop the storage attempt instead of choosing one.
+- Genuine conflict and permission failures are preserved, not retried away.
+
+### 16.5 Document quality and engineering integrity
+
+These requirements never justify reduced document quality. Full A4 composition,
+typography, drawings, engineering evidence, page-fit and integrity guards,
+private storage and iPad readiness are preserved exactly.
+
+Capture and storage must not add an engineering calculation, a provider call, an
+additional capture pass, a resolution change or a report-generation pass, and
+must not publish engineering, alter a live project or modify an issued document.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Outermost rasterisation and nested preservation | `src/components/library/drawingCaptureRaster.js` |
+| Raster slice cloning and page preparation | `src/components/library/preparedReportRaster.js` |
+| Capture resolution policy | `src/components/library/reportCaptureResolution.js` |
+| Responsive yielding | `src/components/library/browserYield.js` |
+| Storage failure stages, reasons and evidence | `src/components/library/issuedDocument/exportStorageFailure.js` |
+| Storage failure logging | `src/components/library/issuedDocument/exportStorageDiagnosticLog.js` |
+| Upload, verification and row durability | `src/components/library/issuedDocument/issuedExportDurability.js` |
+| System Health forwarding | `src/components/systemHealth/reportDocumentFailure.js`, `base44/shared/systemHealth/documentFailureReport.js` |
+| Requirements recorded | `test/report08a-drawing-capture.test.mjs`, `test/report08a-browser-yield.test.mjs`, `test/report08a-storage-diagnostics.test.mjs` |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

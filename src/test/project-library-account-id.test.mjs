@@ -174,7 +174,9 @@ test('an admin-owned project resolves to no account, and never fabricates one', 
 });
 
 test('the shared path reads ownership from the project, through the one reader', () => {
-  assert.match(STORAGE_PATH, /readProject: readProjectOwnership/,
+  // Ownership comes from the project, through the one reader: the default path
+  // reads it directly, and a shared project reads it through the shared reader.
+  assert.match(STORAGE_PATH, /:\s*readProjectOwnership,/,
     'the shared path consults the project ownership authority');
   const ownershipRead = read('src/components/library/issuedDocument/projectOwnershipRead.js');
   assert.match(ownershipRead, /entities\.Project\.filter\(/, 'the account is read from the project record');
@@ -191,22 +193,32 @@ test('D. the uploaded file path is held with the attempt for the retry', () => {
   const held = peekPendingExport(key);
   assert.ok(held, 'the attempt is held');
 
-  // The shared path holds the uploaded path as soon as the upload returns.
-  assert.match(STORAGE_PATH, /updatePendingExport\(pendingKey, \{ fileUri: stored\.file_uri \}\)/,
+  // The shared path holds the uploaded path as soon as the upload returns, in
+  // the durability module that owns the held attempt, and a retry reuses it:
+  // the upload block only runs when no file path is held.
+  const durability = read('src/components/library/issuedDocument/issuedExportDurability.js');
+  assert.match(durability, /entry\.fileUri = result\.file_uri;\s*\n\s*update\(\{ fileUri: entry\.fileUri \}\)/,
     'the uploaded file path is held with the attempt');
-  assert.match(STORAGE_PATH, /const fileUri = entry\.fileUri\s*\|\|/,
+  assert.match(durability, /if \(!entry\.fileUri\) \{/,
     'a retry reuses that file instead of uploading a second copy');
 
   clearPendingExport(key);
 });
 
 test('D. one insert path stores both the Project Report and the Speaker Design', () => {
-  assert.match(STORAGE_PATH, /ProjectAssetExport\.create\(buildIssuedDocumentRow\(/, 'one insert, one payload authority');
-  assert.equal((STORAGE_PATH.match(/ProjectAssetExport\.create\(/g) || []).length, 1,
+  // One insert, one payload authority: the shared path reaches the entity
+  // through a single adapter, and the row itself comes from the one builder.
+  const durability = read('src/components/library/issuedDocument/issuedExportDurability.js');
+  assert.match(STORAGE_PATH, /create: row => base44\.entities\.ProjectAssetExport\.create\(row\)/,
+    'one insert, one payload authority');
+  assert.equal(((STORAGE_PATH + durability).match(/ProjectAssetExport\.create\(/g) || []).length, 1,
     'there is exactly one ProjectAssetExport.create in the shared path');
+  assert.match(durability, /buildIssuedDocumentRow\(/, 'the row comes from the one payload builder');
   for (const file of [
     'src/components/report/speakerDesign/speakerDesignIssuedDocument.js',
-    'src/components/report/client/useClientReportPdfExport.js',
+    // The Project Report's storage authority lives with its print path; the
+    // capture hook no longer stores anything itself.
+    'src/components/report/technical/useTechnicalReportPrint.js',
   ]) {
     assert.match(read(file), /recordIssuedExportInBackground/, `${file} uses the shared path`);
   }
