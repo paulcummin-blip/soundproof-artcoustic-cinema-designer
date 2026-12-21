@@ -63,6 +63,19 @@ revision can never invalidate a fingerprint, a stored narrative or an issued
 document. Selection is deterministic and budgeted, so the catalogue can grow without
 the prompt growing with it.
 
+ADI-LANGUAGE-01B makes the conditional guidance project-aware. The identity, the
+example rule and the permanent editorial principles are always sent and never
+consume one of the three specialist lesson positions. The specialist lessons are
+ranked from a compact, allow-listed summary of the verified facts the writer already
+holds (`projectRelevance.js`): seating, subwoofer deployment, channel and product
+configuration, screen and room, published results, and recorded customer or dealer
+priorities. Only a stated fact can exclude a lesson, relevance authorises no claim,
+and array technology follows only the product owner's approved list.
+
+Three suites protect it: `test/adi-lang01b-project-aware-selection.test.mjs`,
+`test/adi-lang01b-customer-brief-influence.test.mjs` and
+`test/adi-lang01b-product-and-evidence-relevance.test.mjs`.
+
 `docs/ADI_LANGUAGE.md` is the permanent reference. "Add this to ADI Language" is a
 recognised development instruction: record the lesson, extract the principle, set
 its scope and conditions, approve it, and add it to the catalogue in one place.

@@ -63,10 +63,15 @@ export const ADI_LANGUAGE_DOCUMENT = Object.freeze({
  *
  * Measured in characters of the block's own subject and lesson sections, so the
  * limits mean the same thing however the text is later refined.
+ *
+ * The lesson ceiling is sized so that the three specialist positions can all be
+ * filled by real lessons. The longest approved lesson is roughly 1,500 characters,
+ * so a smaller ceiling would silently reduce every task to two lessons and leave
+ * the third position decorative.
  */
 export const ADI_LANGUAGE_BUDGET = Object.freeze({
-  [ADI_LANGUAGE_DOCUMENT.PROPOSAL]: { subjects: 9000, lessons: 3200 },
-  [ADI_LANGUAGE_DOCUMENT.REPORT_DESIGN_INTENT]: { subjects: 5200, lessons: 2400 },
+  [ADI_LANGUAGE_DOCUMENT.PROPOSAL]: { subjects: 9000, lessons: 3600 },
+  [ADI_LANGUAGE_DOCUMENT.REPORT_DESIGN_INTENT]: { subjects: 5200, lessons: 3400 },
 });
 
 /** How many subjects and lessons a single task may ever receive, per document. */

@@ -282,7 +282,10 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     title: 'Movement needs a mechanism',
     status: 'approved',
     documents: BOTH,
+    // ADI-LANGUAGE-01B: offered where the design's own published spatial results
+    // are strong. The signal only ranks this lesson; it authorises no claim.
     sections: ['spatial_resolution', 'decision_summary'],
+    signals: ['strong_spatial_resolution'],
     less_desirable: 'The system delivers a convincing sense of movement and a truly immersive soundfield.',
     preferred: 'With surrounds along both side walls and four overheads above the seating, an effect can travel from the screen, past the audience and over their heads without a gap.',
     lesson: 'Never claim a convincing sense of movement, immersion or a soundfield unless the channel count, position or spacing that creates it is stated in the same sentence or the one before it.',

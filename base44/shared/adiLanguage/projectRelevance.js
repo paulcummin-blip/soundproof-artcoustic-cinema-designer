@@ -72,6 +72,7 @@ export const ADI_RELEVANCE_SIGNAL_IDS = Object.freeze([
   'additional_equipment',
   'strong_dynamic_range',
   'strong_bass_output',
+  'strong_spatial_resolution',
   'exceptional_bass_consistency',
   'notable_strength',
   'modest_evidence',
@@ -320,6 +321,21 @@ export function buildProjectRelevance(input) {
     set('strong_dynamic_range', isStrong(levels.p12) || isStrong(levels.p13));
     set('strong_bass_output', isStrong(levels.p14));
     set('exceptional_bass_consistency', isExceptional(levels.p20));
+  }
+  // Spatial resolution is graded by its own parameters (adjacent surround angles,
+  // surround and upper SPL differences, wide speaker deviation). They are read as
+  // published, and kept in their own group so they never change the output-based
+  // modest-evidence reading below.
+  const spatial = {
+    p5: levelFor(facts, 5),
+    p6: levelFor(facts, 6),
+    p9: levelFor(facts, 9),
+    p10: levelFor(facts, 10),
+  };
+  const statedSpatial = Object.entries(spatial).filter(([, level]) => level);
+  if (statedSpatial.length > 0) {
+    stated.spatial_levels = Object.fromEntries(statedSpatial);
+    set('strong_spatial_resolution', statedSpatial.some(([, level]) => isStrong(level)));
   }
   // The ranked strength stories are the existing commercial authority for what
   // this design is strongest at. They are read, never re-ranked.

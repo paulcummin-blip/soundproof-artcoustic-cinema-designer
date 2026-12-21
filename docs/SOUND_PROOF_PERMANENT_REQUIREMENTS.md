@@ -768,16 +768,51 @@ permanent human-readable reference.
   published engineering evidence owns every value, and every eligibility, scope,
   product, privacy and validation rule stays where it is.
 
+### Project-aware selection and the permanent principles (ADI-LANGUAGE-01B)
+
+- **Universal principles are always available.** The editorial identity, the example
+  rule and the permanent editorial principles are sent with every writing task. They
+  never compete for one of the three conditional specialist lesson positions, and no
+  permanent lesson may ever be returned as a conditional selection.
+- **Conditional guidance responds to the cinema.** Selection reads a compact,
+  allow-listed, read-only summary of verified facts the writer already holds: seating,
+  subwoofer deployment, channel and product configuration, screen and room, published
+  results, and recorded customer or dealer priorities. Two designs requesting
+  identical sections must be able to receive different guidance.
+- **Only a stated fact can exclude guidance.** Relevance is tri-state. An absent fact
+  excludes nothing, so an unknown project receives the full eligible set.
+- **Relevance is not a second engineering authority.** The summary calculates nothing,
+  grades nothing, rounds nothing and mints no claim. It reads published values as
+  published, and it never alters a published result, an eligibility rule or a
+  fingerprint.
+- **Selection is deterministic and fair.** Order depends on the document, the
+  sections, the verified facts, a declared editorial weight and a stable hash of the
+  lesson's own id, never on catalogue position or a clock. A candidate that does not
+  fit the budget is skipped so a later suitable one can still be sent.
+- **Array technology is claimed only for confirmed array models.** The classification
+  is the product owner's approved list, matched exactly against the model recorded in
+  the frozen product schedule. Nothing is inferred from a driver count, a name, a
+  family or an appearance, and no independent product database exists. No lesson may
+  require an array, so no array claim can be manufactured for another loudspeaker, and
+  array and non-array specifications receive identical, equally positive guidance.
+- **Customer wording never becomes a fact or an instruction.** A recorded priority is
+  reduced to booleans inside the relevance module. No customer sentence, product,
+  figure or level may enter a prompt, and no priority may authorise a claim.
+- **No growth in the provider call.** Project-aware selection adds no provider call, no
+  generation stage, no output section and no writer input field. Measured across both
+  documents, it changes which guidance is sent, not materially how much.
+
 **Enforced by**
 
 | Concern | Authority |
 |---|---|
 | Editorial identity and authority version | `base44/shared/adiLanguage/adiLanguageIdentity.js` |
 | Sixteen editorial subjects | `base44/shared/adiLanguage/adiLanguageSubjects.js` |
-| Lesson catalogue, status and revision | `base44/shared/adiLanguage/adiLanguageLessons.js` |
-| Deterministic budgeted selection | `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` |
+| Lesson catalogue, status, revision and declared weight | `base44/shared/adiLanguage/adiLanguageLessons.js` |
+| Deterministic budgeted, project-aware selection | `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` |
+| Verified relevance summary and approved array list | `base44/shared/adiLanguage/projectRelevance.js` |
 | Prompt connection, both writers | `base44/shared/proposalWriter/writerPromptBuilder.js` |
-| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs` |
+| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs`, `test/adi-lang01b-project-aware-selection.test.mjs`, `test/adi-lang01b-customer-brief-influence.test.mjs`, `test/adi-lang01b-product-and-evidence-relevance.test.mjs` |
 | Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
 | Permanent reference | `docs/ADI_LANGUAGE.md` |
 

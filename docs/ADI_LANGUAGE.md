@@ -2,7 +2,11 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21.2`.
+ADI-LANG-01. Authority version `adi-language-2026-12-21.3`.
+
+ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
+the verified characteristics of the cinema being written about, not only to the
+document type and the section names. See §12.
 
 ---
 
@@ -40,9 +44,14 @@ evidence rule disagree, the evidence rule wins, always.
 | `base44/shared/adiLanguage/adiLanguageIdentity.js` | The editorial identity, the example rule and the authority version. |
 | `base44/shared/adiLanguage/adiLanguageSubjects.js` | The sixteen editorial subjects and their consolidated principles. |
 | `base44/shared/adiLanguage/adiLanguageLessons.js` | The editorial lesson catalogue, with status and revision. |
-| `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` | Deterministic, budgeted selection for one writing task. |
+| `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` | Deterministic, budgeted, project-aware selection for one writing task. |
+| `base44/shared/adiLanguage/projectRelevance.js` | The compact, allow-listed relevance summary: what this cinema actually is. |
 | `base44/shared/adiLanguage/index.js` | The public surface. |
-| `test/adi-lang01-language-authority.test.mjs` | Regression protection. |
+| `test/adi-lang01-language-authority.test.mjs` | Regression protection for the catalogue and the writers. |
+| `test/adi-lang01b-project-aware-selection.test.mjs` | Regression protection for project-aware selection. |
+| `test/adi-lang01b-customer-brief-influence.test.mjs` | Proves a recorded customer priority changes the guidance. |
+| `test/adi-lang01b-product-and-evidence-relevance.test.mjs` | Proves product and published-evidence relevance, and its limits. |
+| `test/fixtures/adiSelectionFixtures.mjs`, `test/fixtures/adiRelevanceFixtures.mjs` | Disposable cinemas used by those suites. Never production templates. |
 
 ### Existing authorities ADI Language consolidates rather than replaces
 
@@ -118,6 +127,10 @@ by the example rule in the identity, so it is never selected into a prompt twice
 Each subject states editorial direction only. None of them carries a figure, a
 product, a performance claim or an eligibility rule.
 
+A subject may also name the verified project characteristics it is most useful for
+(§12). That only moves it up or down the block: it never changes what the subject
+says, and a subject is never withheld because a fact is unknown.
+
 ---
 
 ## 5. The lesson catalogue
@@ -168,6 +181,12 @@ judgement and is never a sentence to reproduce.
 | ADI-LANG-026 | 05 | **Rejected:** a parameter table as a strength | rejected |
 | ADI-LANG-027 | 12 | The scalability of the Artcoustic range | approved |
 | ADI-LANG-028 | 12 | Artcoustic sensitivity and efficiency | approved |
+| ADI-LANG-029 | 12 | Celebrate the specified product on its own merits | approved, **permanent** |
+
+ADI-LANG-029 is the first lesson delivered through the permanent principles block.
+It holds its stable id, its subject and its history, and the selector never returns
+it as a conditional lesson, so it can never occupy one of the three specialist
+positions.
 
 The full text of every lesson, with its conditions and revision, is in
 `adiLanguageLessons.js`. The first eight were supplied directly in the REPORT-07E
@@ -296,8 +315,8 @@ Selection is deterministic, bounded and cheap:
 1. The identity and the example rule are always sent, in full.
 2. The subjects that apply to this document and to the sections the writer was
    actually given are sent in priority order until a character budget is reached.
-3. The approved lessons matching those sections are sent, best match first, until
-   their own budget is reached.
+3. The approved lessons matching those sections, and the verified characteristics of
+   this cinema, are sent best match first, until their own budget is reached.
 
 **The budget is the ceiling, not the catalogue.** A lesson or subject that does not
 fit is simply not sent; it stays available to a task it does fit. That is what lets
@@ -305,21 +324,27 @@ the library grow substantially without the prompt growing with it.
 
 | Document | Subject budget | Lesson budget | Max subjects | Max lessons |
 |---|---|---|---|---|
-| Client Proposal | 9,000 chars | 3,200 chars | 10 | 3 |
-| Report Design Intent | 5,200 chars | 2,400 chars | 6 | 3 |
+| Client Proposal | 9,000 chars | 3,600 chars | 10 | 3 |
+| Report Design Intent | 5,200 chars | 3,400 chars | 6 | 3 |
+
+The lesson ceiling is sized so that all three specialist positions can be filled by
+real lessons. The longest approved lesson is roughly 1,500 characters, so a smaller
+ceiling would quietly reduce every task to two lessons and leave the third position
+decorative.
 
 ### Measured contribution
 
-Measured against a representative prompt carrying a 180,000-character evidence
-pack, with the full proposal section set:
+Measured across the eight disposable cinemas of the ADI-LANGUAGE-01B fixtures, in
+both documents, against the same prompts built without project-aware selection:
 
-| Document | ADI Language block | Baseline prompt | Growth | Subjects sent | Lessons sent |
+| Document | ADI Language block | Total prompt | Change in total prompt | Subjects sent | Lessons sent |
 |---|---|---|---|---|---|
-| Client Proposal | 13,142 chars | 340,334 chars | **3.9 %** | 01, 05, 14, 16, 06, 07, 08, 10, 03, 09 | 005, 010, 013 |
-| Report Design Intent | 9,525 chars | 289,464 chars | **3.3 %** | 01, 05, 14, 16, 02, 03 | 001, 002 |
+| Client Proposal | 14,813 to 15,695 chars | 296,236 to 298,638 chars | −0.12 % to +0.17 % | 10 | 2 to 3 |
+| Report Design Intent | 10,792 to 11,682 chars | 234,447 to 235,433 chars | −0.15 % to +0.23 % | 5 to 6 | 2 to 3 |
 
-No provider call, generation stage, output section or storage schema is added. The
-block is composed into the prompt and nowhere else.
+Project-aware selection is therefore free in prompt size: it changes WHICH guidance
+is sent far more than how much. No provider call, generation stage, output section
+or storage schema is added. The block is composed into the prompt and nowhere else.
 
 ### Why the writer input is untouched
 
@@ -392,6 +417,7 @@ in source is not available in Production until the app is published.
 |---|---|---|
 | `adi-language-2026-12-21` | 2026-12-21 | ADI-LANG-01. The authority is established: identity, sixteen subjects, twenty-six lessons, deterministic budgeted selection, and connection to both existing writers. |
 | `adi-language-2026-12-21.2` | 2026-12-21 | Section 1C. Two conditional Artcoustic product knowledge lessons added: ADI-LANG-027, the scalability of the range, and ADI-LANG-028, sensitivity and efficiency. Subject 12 gains the same understanding as standing guidance and is extended to the Design Intent and Dynamic Range sections. No engineering calculation, product selection rule or evidence rule changed. |
+| `adi-language-2026-12-21.3` | 2026-12-21 | ADI-LANGUAGE-01B. Selection becomes project-aware: it reads a compact allow-listed summary of the verified facts the writer already holds. Universal principles move into a permanent block that never competes for a specialist position. ADI-LANG-029 records the permanent principle that the specified product is celebrated on its own merits. Declared editorial weights and a stable id tie-break replace catalogue order. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
 
 A revision bumps `ADI_LANGUAGE_VERSION` and adds a row here. The version is recorded
 in the generation's own audit metadata and is never part of an evidence fingerprint.
@@ -437,3 +463,200 @@ evidence.
 - no em dash reaches a prompt;
 - the block is composed into both writers' prompts, and the writer input is not
   mutated, so no fingerprint, stored narrative or issued document can be affected.
+
+`test/adi-lang01b-project-aware-selection.test.mjs` proves:
+
+- the permanent principles reach both writers for every fixture, and a permanent
+  lesson never appears as a conditional selection;
+- designs requesting identical sections receive different guidance;
+- a stated fact excludes a lesson and an absent fact never does;
+- selection is deterministic, bounded, independent of section order and of
+  catalogue position, and a candidate that does not fit is skipped rather than
+  fatal;
+- the rejected lessons stay unselectable, the report-only lesson stays report-only,
+  and every stable id survives;
+- no claim, figure or other project's product reaches a prompt, and no provider
+  call, generation stage or request field is added.
+
+`test/adi-lang01b-customer-brief-influence.test.mjs` proves that one cinema with one
+different recorded priority receives different guidance, in both documents, without
+any customer sentence, product, figure or level entering the prompt.
+
+`test/adi-lang01b-product-and-evidence-relevance.test.mjs` proves that array
+classification comes only from the owner-supplied list, that no lesson can require
+an array, that an array and a non-array specification receive identical lessons and
+identical permanent principles, and that each published strength changes the
+specialist guidance while modest evidence attracts no exceptional lesson.
+
+---
+
+## 12. Project-aware selection (ADI-LANGUAGE-01B)
+
+### Why it was needed
+
+ADI-LANGUAGE-01A selected from the document type and the requested section names.
+Measured across the eight disposable cinemas of the regression fixtures, that meant
+every cinema received the same guidance: the same two proposal lessons
+(ADI-LANG-027, ADI-LANG-028) and the same three Design Intent lessons
+(ADI-LANG-001, ADI-LANG-003, ADI-LANG-002), whatever the room, the products, the
+customer's priorities or the published results.
+
+01B adds one input: a compact, allow-listed summary of the verified facts the
+writer was already given.
+
+### The relevance summary
+
+`projectRelevance.js` reads the writer input and states it as booleans. It
+calculates nothing, grades nothing, rounds nothing, and mints no claim. It never
+mutates the input, the evidence pack or any stored project.
+
+Every signal is **tri-state**: true, false, or absent.
+
+- **true** can promote guidance;
+- **false** can exclude guidance that requires the fact;
+- **absent** excludes nothing.
+
+An unknown project therefore receives the full eligible set, exactly as it did
+before this change. Only a stated fact can remove a lesson.
+
+| Group | Signals |
+|---|---|
+| Seating | `single_seating_row`, `multiple_seating_rows` |
+| Subwoofers | `single_subwoofer`, `multiple_subwoofers`, `multiple_bass_sources`, `front_rear_subwoofers` |
+| Channels and products | `identical_screen_speakers`, `mixed_screen_models`, `different_sizes_across_roles`, `array_model_specified`, `additional_equipment` |
+| Screen and room | `front_projection_screen`, `acoustically_transparent_screen`, `front_stage_behind_screen`, `large_screen`, `long_listening_distance`, `compact_room` |
+| Published results | `strong_dynamic_range`, `strong_bass_output`, `strong_spatial_resolution`, `exceptional_bass_consistency`, `notable_strength`, `modest_evidence` |
+| Recorded intent | `dialogue_priority`, `family_shared_use`, `architectural_priority`, `bass_priority`, `recorded_customer_priority` |
+| Derived | `output_demand`, `specification_scalability` |
+
+The two derived signals combine facts that are already stated. They never introduce
+one: `output_demand` is true only for a stated long listening distance, a stated
+strong published dynamic result, or three or more bass sources. A room merely having
+four overhead loudspeakers is not an output demand.
+
+The customer's own words are read for keyword presence and never leave the module.
+Only booleans travel onward, so no customer wording can become an instruction to a
+selection rule.
+
+### How a candidate is ranked
+
+1. **Section match**: a subject that owns a section the writer was given scores 10,
+   plus 1 for each further section it lists.
+2. **Project relevance**: 1 for each matched signal, 3 for each matched *priority*
+   signal. The priority signals are `dialogue_priority`, `family_shared_use`,
+   `architectural_priority`, `bass_priority`, `recorded_customer_priority`,
+   `exceptional_bass_consistency` and `modest_evidence`.
+3. **Declared editorial weight**: 0 to 3, stated once per lesson in
+   `ADI_LANGUAGE_LESSON_WEIGHTS`. This is an editorial property, never catalogue
+   chronology.
+4. **Stable id tie-break**: a hash of the lesson's own id, so reordering the
+   catalogue changes nothing and no lesson is advantaged by when it was written.
+
+A candidate that does not fit the remaining budget is skipped, and a later candidate
+that does fit is still considered, so one long lesson cannot deny the writer every
+remaining relevant one.
+
+### Permanent versus conditional
+
+| Kind | Where it lives | Competes for a specialist position |
+|---|---|---|
+| Editorial identity | The identity block, always sent | No |
+| Example rule | The template rule, always sent | No |
+| Permanent editorial principles | The permanent block, always sent | No |
+| Permanent lesson (ADI-LANG-029) | The permanent block | **No** |
+| Conditional specialist lesson | The three conditional positions | Yes |
+| Subject guidance | The subject block, within its budget | No |
+
+The permanent block carries the universal commercial principles in concise form:
+celebrate the specified product on its own merits, never present it as an entry
+point or a compromise, never turn another product's lack of a capability into a
+criticism, state a genuine material shortfall once and plainly, and never invent a
+characteristic, a figure or a comparison. It is deliberately short, carries no
+example and no product, and is not a template.
+
+Universal principles therefore reach every task without ever consuming one of the
+three specialist positions, and the illustrative lessons stay conditional, so the
+prompt does not grow with the catalogue.
+
+### Array classification authority
+
+The only product classification in ADI Language is the approved array list, held in
+`ADI_ARRAY_MODELS`:
+
+| Approved array product |
+|---|
+| `EVOLVE 4-2` |
+| `EVOLVE 6-3` |
+| `EVOLVE 8-4` |
+| `SPITFIRE Q` |
+
+The authority is the product owner's own statement of the complete list. Matching is
+exact on the model name recorded in the frozen product schedule: `SPITFIRE Q` matches
+`Spitfire Q6`, and `EVOLVE 3-1` matches nothing. Nothing is inferred from a driver
+count, a naming pattern, a family, a price or an appearance, and there is no
+independent product database.
+
+Array classification can only ever promote subject 12, Artcoustic product knowledge
+and selection. **No lesson requires an array**, so no array technology claim can be
+manufactured for a model that is not on the list, and an array and a non-array
+specification receive identical lessons and identical permanent principles. Other
+loudspeakers are described on their own characteristics.
+
+### What project-aware selection may never do
+
+- It may not calculate, grade, re-grade or round a result. Published levels are read
+  as published.
+- It may not authorise a claim. Every eligibility, scope, product, privacy and
+  validation rule stays where it was; the lessons shape how an eligible observation
+  is expressed.
+- It may not require that a subject or lesson appears in the finished narrative.
+- It may not carry one project's facts into another project's prompt.
+- It may not add a provider call, a generation stage or a writer input field.
+
+### Measured evidence
+
+One cinema, one different recorded customer priority at a time. Same room, same
+products, same published results, same requested sections.
+
+| Priority | Selected subject ids (proposal) | Selected lessons (proposal) | Selected lessons (Design Intent) |
+|---|---|---|---|
+| Dialogue clarity | 14, 16, 05, 01, **09**, 10, 08, 07, 06, 12 | **024**, 027, 009 | **024**, 027, 001 |
+| Discreet integration | 14, 16, 05, 01, **13**, 10, 08, 07, 06, 12 | 027, 009, 013 | 027, 009, 008 |
+| Impact and dynamic performance | 14, 16, 05, 01, 10, 08, 07, 06, 12, 09 | **002**, 027, 013 | **002**, 027 |
+| No recorded priority | 14, 16, 05, 01, 10, 08, 07, 06, 12, 09 | 027, 009, 013 | 027, 009, 008 |
+
+One cinema, one different screen loudspeaker identity at a time.
+
+| Screen model | Array | Subject 12 position | Selected lessons (proposal) |
+|---|---|---|---|
+| `EVOLVE 3-1` | no | 9th | 027, 009, 013 |
+| `EVOLVE 2-1` | no | 9th | 027, 009, 013 |
+| `EVOLVE 4-2` | yes | 5th | 027, 009, 013 |
+| `EVOLVE 8-4` | yes | 5th | 027, 009, 013 |
+| `Spitfire Q6` | yes | 5th | 027, 009, 013 |
+
+One cinema, one different set of published results at a time.
+
+| Published strength | Selected lessons (proposal) | Selected lessons (Design Intent) |
+|---|---|---|
+| Exceptional bass consistency (P20 L4) | **005**, **012**, 027 | **012**, 005, 027 |
+| Strong dynamic range (P12, P13 L3) | 027, **028** | 027, **003**, 024 |
+| Strong spatial performance (P5, P6, P9, P10 L3) | 027, 009, **015** | 027, 009, 008 |
+| Modest performance (all L2) | 027, 009, 013 | 027, 009, 008 |
+
+Every stated strength changes the specialist guidance. Modest evidence attracts no
+exceptional-result lesson, and still receives guidance.
+
+### ADI Knowledge (recorded requirement, not implemented)
+
+ADI-LANG-02 has not been started and nothing from the Education Library or the
+Partner Portal has been ingested. The agreed constraints are recorded here so the
+future work cannot drift:
+
+- ADI Knowledge uses Education Library principles for specialist understanding,
+  design reasoning and commercial explanation, and never reproduces whole documents.
+- Current approved engineering evidence, product specifications and calculation
+  rules take precedence over any educational principle.
+- An educational principle can never establish a project-specific performance claim.
+- ADI Language remains the editorial authority; ADI Knowledge is a separate
+  knowledge authority and does not become a second writing standard.
