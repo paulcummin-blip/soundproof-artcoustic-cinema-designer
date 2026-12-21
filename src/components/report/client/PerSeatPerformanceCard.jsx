@@ -145,10 +145,10 @@ export default function PerSeatPerformanceCard({ seat, layout, print }) {
             <RP22GradingPill level={row.level} variant="printCompact" />
             {tier.showValues && (
               <span style={{
+                // The whole published value, unit included, at its approved
+                // size: no ellipsis and no clipping (REPORT-08D).
                 marginLeft: "auto",
-                minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                flexShrink: 0,
                 whiteSpace: "nowrap",
                 fontSize: lineSize(card.valueSize),
                 color: "#8A7B6A",
