@@ -86,24 +86,25 @@ export async function rasteriseDrawingPage(sourcePage, clonedPage, scale = HIGH_
 
   const factor = Number(scale) > 1 ? Number(scale) : HIGH_RESOLUTION_CAPTURE_SCALE;
   const doc = clonedPage.ownerDocument;
-  let replaced = 0;
 
-  for (let index = 0; index < sourceDrawings.length; index += 1) {
-    const box = sourceDrawings[index].getBoundingClientRect();
+  /** Replace one drawing with an image of its own raster, in the same box. */
+  async function replaceDrawing(source, clone) {
+    if (!source || !clone || clone.isConnected === false) return false;
+    const box = source.getBoundingClientRect();
     const width = Math.round(box.width);
     const height = Math.round(box.height);
-    if (!(width > 8 && height > 8)) continue;
+    if (!(width > 8 && height > 8)) return false;
     const bounded = Math.min(factor, MAX_DRAWING_RASTER_PX / Math.max(width, height));
-    if (!(bounded > 1)) continue;
+    if (!(bounded > 1)) return false;
     try {
       const dataUrl = await rasteriseSvgToDataUrl(
-        clonedDrawings[index],
+        clone,
         Math.round(width * bounded),
         Math.round(height * bounded),
       );
       const image = doc.createElement('img');
       image.setAttribute('src', dataUrl);
-      const className = clonedDrawings[index].getAttribute('class');
+      const className = clone.getAttribute('class');
       if (className) image.setAttribute('class', className);
       image.setAttribute('width', String(width));
       image.setAttribute('height', String(height));
@@ -111,11 +112,43 @@ export async function rasteriseDrawingPage(sourcePage, clonedPage, scale = HIGH_
       image.style.width = `${width}px`;
       image.style.height = `${height}px`;
       image.style.maxWidth = 'none';
-      clonedDrawings[index].replaceWith(image);
-      replaced += 1;
+      clone.replaceWith(image);
+      return true;
     } catch {
       // The drawing keeps its original inline SVG, so the established capture
       // path still produces the sheet exactly as it does today.
+      return false;
+    }
+  }
+
+  // REPORT-08A. A drawing sheet is ONE drawing: the elevation `<svg>`, with the
+  // speaker faces drawn inside it as nested `<svg>` artwork. Rasterising a nested
+  // drawing on its own produced an image that was discarded the moment its parent
+  // was replaced — the node was already detached, so `replaceWith` did nothing —
+  // yet the serialise, decode, canvas and PNG-encode cost was paid in full for
+  // every one of them. Only the outermost drawings are rasterised now. The pixels
+  // are identical: the outer drawing already contains everything inside it.
+  const roots = [];
+  const nested = [];
+  for (let index = 0; index < sourceDrawings.length; index += 1) {
+    const source = sourceDrawings[index];
+    const clone = clonedDrawings[index];
+    if (!source || !clone) continue;
+    (source.ownerSVGElement || clone.ownerSVGElement ? nested : roots).push([source, clone]);
+  }
+
+  let replaced = 0;
+  let rootFailed = false;
+  for (const [source, clone] of roots) {
+    if (await replaceDrawing(source, clone)) replaced += 1;
+    else rootFailed = true;
+  }
+  // Only when an outer drawing could not be rasterised does the established
+  // fallback need its nested artwork: the outer SVG is still in the clone, so
+  // replacing the drawings inside it still sharpens the sheet.
+  if (rootFailed) {
+    for (const [source, clone] of nested) {
+      if (await replaceDrawing(source, clone)) replaced += 1;
     }
   }
   return replaced;

@@ -18,6 +18,12 @@ export const EXPORT_STORAGE_STAGE = Object.freeze({
   COMPOSITION: 'composition',
   CAPTURE: 'capture',
   STORAGE_UPLOAD: 'storage_upload',
+  // REPORT-08A. Reconciling the outcome of an earlier upload is its own step: an
+  // upload whose acknowledgement was lost is NOT a rejected upload, and calling it
+  // one hid the real question (did the file land?) behind the wrong answer.
+  STORAGE_RECONCILE: 'storage_reconcile',
+  // Reading the stored PDF back to prove it is the document that was captured.
+  STORED_VERIFICATION: 'stored_verification',
   ASSET_RECORD: 'asset_record',
   UNKNOWN: 'unknown',
 });
@@ -28,6 +34,8 @@ export const EXPORT_STORAGE_STAGE_LABEL = Object.freeze({
   composition: 'Print composition',
   capture: 'PDF capture',
   storage_upload: 'File upload',
+  storage_reconcile: 'Upload reconciliation',
+  stored_verification: 'Stored PDF verification',
   asset_record: 'Project Library record',
   unknown: 'Unknown step',
 });
@@ -45,6 +53,11 @@ export const EXPORT_STORAGE_REASON = Object.freeze({
   RECORD_INVALID: 'The Project Library record was rejected as invalid by storage.',
   RECORD_PERMISSION: 'Permission denied while creating the Project Library record.',
   RECORD_DUPLICATE: 'An export for this version already exists.',
+  // REPORT-08A. The three outcomes that used to be reported as "upload failed"
+  // even though nothing rejected the upload.
+  UPLOAD_UNCONFIRMED: 'The upload could not be confirmed. The completed PDF is held and the same upload is checked on retry.',
+  UPLOAD_RECONCILE_FAILED: 'The earlier upload could not be reconciled, so nothing was stored again.',
+  VERIFY_FAILED: 'The stored PDF could not be verified against the captured report.',
   UNKNOWN: 'Storage failed for an unknown reason. Check the export log.',
 });
 
@@ -120,6 +133,12 @@ export class ExportStorageError extends Error {
     backendMessage = null,
     attemptKind = 'initial',
     facts = null,
+    // REPORT-08A. Which request failed and what it answered, so a future failure
+    // can be attributed to one endpoint instead of a whole stage. All optional:
+    // an absent value is recorded as unknown, never guessed.
+    httpStatus = null,
+    correlationId = null,
+    exportRunId = null,
   } = {}) {
     super(reason);
     this.name = 'ExportStorageError';
@@ -139,6 +158,9 @@ export class ExportStorageError extends Error {
     this.backendMessage = backendMessage;
     this.attemptKind = attemptKind;
     this.facts = facts && typeof facts === 'object' ? facts : null;
+    this.httpStatus = Number.isFinite(Number(httpStatus)) && Number(httpStatus) > 0 ? Number(httpStatus) : null;
+    this.correlationId = correlationId ? String(correlationId).slice(0, 100) : null;
+    this.exportRunId = exportRunId ? String(exportRunId).slice(0, 60) : null;
   }
 }
 
@@ -213,6 +235,7 @@ export function classifyUploadFailure(error) {
       reasonCode: 'upload_too_large',
       reason: EXPORT_STORAGE_REASON.UPLOAD_TOO_LARGE,
       classification: STORAGE_FAILURE_CLASSIFICATION.STORAGE,
+      httpStatus: status,
     };
   }
   if (status === 401 || status === 403 || /permission|denied|unauthor|forbidden/.test(text)) {
@@ -220,6 +243,7 @@ export function classifyUploadFailure(error) {
       reasonCode: 'upload_permission',
       reason: EXPORT_STORAGE_REASON.UPLOAD_PERMISSION,
       classification: STORAGE_FAILURE_CLASSIFICATION.PERMISSION,
+      httpStatus: status,
     };
   }
   if (status === 408 || status === 504 || /timed?\s?out|timeout|aborted|abort/.test(text)) {
@@ -227,6 +251,7 @@ export function classifyUploadFailure(error) {
       reasonCode: 'upload_timeout',
       reason: EXPORT_STORAGE_REASON.UPLOAD_TIMEOUT,
       classification: STORAGE_FAILURE_CLASSIFICATION.NETWORK,
+      httpStatus: status,
     };
   }
   if (/failed to fetch|networkerror|network error|econnreset|enotfound|offline/.test(text)) {
@@ -234,12 +259,26 @@ export function classifyUploadFailure(error) {
       reasonCode: 'upload_unreachable',
       reason: EXPORT_STORAGE_REASON.UPLOAD_UNREACHABLE,
       classification: STORAGE_FAILURE_CLASSIFICATION.NETWORK,
+      httpStatus: status,
+    };
+  }
+  // REPORT-08A. An explicit status IS a rejection by the upload endpoint, whatever
+  // it says. No status and no recognisable refusal means the upload's outcome is
+  // simply unconfirmed — a lost acknowledgement, not a refused file — and that is
+  // reported as the different thing it is.
+  if (!status) {
+    return {
+      reasonCode: 'upload_unconfirmed',
+      reason: EXPORT_STORAGE_REASON.UPLOAD_UNCONFIRMED,
+      classification: STORAGE_FAILURE_CLASSIFICATION.NETWORK,
+      httpStatus: null,
     };
   }
   return {
-    reasonCode: 'upload_failed',
+    reasonCode: 'upload_rejected',
     reason: EXPORT_STORAGE_REASON.UPLOAD_FAILED,
     classification: STORAGE_FAILURE_CLASSIFICATION.STORAGE,
+    httpStatus: status,
   };
 }
 
@@ -307,6 +346,7 @@ export function buildAssetRecordFailure({ error, issued = {}, fileUri = null, at
     detail: message ? message.slice(0, 400) : null,
     backendCode: backendErrorCode(error),
     backendMessage: message,
+    httpStatus: classified.httpStatus ?? statusOf(error),
     storagePath: fileUri,
     partial: 'file_without_row',
     attemptKind,
@@ -319,6 +359,107 @@ export function buildAssetRecordFailure({ error, issued = {}, fileUri = null, at
       asset_record_created: false,
     },
   });
+}
+
+/**
+ * REPORT-08A. Which step inside the durable storage path threw.
+ *
+ * The storage path is one function, but it is four different requests: the upload,
+ * the reconciliation of an earlier upload's receipt, the read-back that proves the
+ * stored file is the captured report, and the Project Library row. Without this
+ * marker every one of them arrived as an unnamed failure and was reported as
+ * "the upload failed" — which is how a 409 during reconciliation was mistaken for
+ * a refused upload.
+ */
+export const DURABILITY_STEP = Object.freeze({
+  UPLOAD_RECONCILE: 'upload_reconcile',
+  STORED_VERIFICATION: 'stored_verification',
+  ASSET_LOOKUP: 'asset_lookup',
+  ASSET_RECORD: 'asset_record',
+});
+
+/** Mark a failure thrown inside the durable storage path with the step it came from. */
+export function markDurabilityStep(error, step, facts = null) {
+  try {
+    if (error && typeof error === 'object') {
+      error.storageStep = step;
+      if (facts && typeof facts === 'object') error.storageFacts = { ...(error.storageFacts || {}), ...facts };
+    }
+  } catch { /* a marker that could not be attached never replaces the real failure */ }
+  return error;
+}
+
+/**
+ * Read whatever the durable storage path threw as an identified storage failure,
+ * naming the step, the request and the receipt state it failed with.
+ *
+ * Pure: it classifies, and nothing else. An already-identified failure is passed
+ * through unchanged, so the upload's own richer classification is never flattened.
+ */
+export function translateDurabilityFailure(error, { issued = {}, fileUri = null, receipts = null, attemptKind = 'initial' } = {}) {
+  if (isExportStorageError(error)) return error;
+  const step = error?.storageStep || null;
+  const status = statusOf(error);
+  const message = backendErrorMessage(error);
+  const facts = { ...(receipts && typeof receipts === 'object' ? receipts : {}), ...(error?.storageFacts || {}) };
+  const base = {
+    cause: error,
+    backendCode: backendErrorCode(error),
+    backendMessage: message,
+    httpStatus: status,
+    correlationId: error?.correlationId || null,
+    attemptKind,
+    facts,
+    detail: message ? message.slice(0, 400) : null,
+    storagePath: fileUri || null,
+  };
+
+  if (step === DURABILITY_STEP.UPLOAD_RECONCILE) {
+    return new ExportStorageError({
+      ...base,
+      stage: EXPORT_STORAGE_STAGE.STORAGE_RECONCILE,
+      operation: 'UploadPrivateFile receipt',
+      reasonCode: 'upload_reconcile_failed',
+      reason: EXPORT_STORAGE_REASON.UPLOAD_RECONCILE_FAILED,
+      classification: STORAGE_FAILURE_CLASSIFICATION.NETWORK,
+      partial: 'unknown',
+    });
+  }
+  if (step === DURABILITY_STEP.STORED_VERIFICATION) {
+    return new ExportStorageError({
+      ...base,
+      stage: EXPORT_STORAGE_STAGE.STORED_VERIFICATION,
+      operation: 'CreateFileSignedUrl + stored PDF read',
+      reasonCode: 'stored_verify_failed',
+      reason: EXPORT_STORAGE_REASON.VERIFY_FAILED,
+      classification: STORAGE_FAILURE_CLASSIFICATION.STORAGE,
+      partial: 'file_unverified',
+    });
+  }
+  if (step === DURABILITY_STEP.ASSET_LOOKUP) {
+    return new ExportStorageError({
+      ...base,
+      stage: EXPORT_STORAGE_STAGE.ASSET_RECORD,
+      operation: 'ProjectAssetExport.filter',
+      reasonCode: 'asset_lookup_failed',
+      reason: EXPORT_STORAGE_REASON.RECORD_FAILED,
+      classification: STORAGE_FAILURE_CLASSIFICATION.NETWORK,
+      partial: 'file_without_row',
+    });
+  }
+  if (step === DURABILITY_STEP.ASSET_RECORD) {
+    const classified = classifyRecordFailure(error);
+    return new ExportStorageError({
+      ...base,
+      stage: EXPORT_STORAGE_STAGE.ASSET_RECORD,
+      operation: 'ProjectAssetExport.create',
+      reasonCode: classified.reasonCode,
+      reason: classified.reason,
+      classification: classified.classification,
+      partial: 'file_without_row',
+    });
+  }
+  return asExportStorageError(error);
 }
 
 /**
@@ -393,6 +534,21 @@ export function buildExportStorageDiagnostic({
       || STORAGE_FAILURE_CLASSIFICATION_LABEL[STORAGE_FAILURE_CLASSIFICATION.UNKNOWN],
     backend_error_code: identified.backendCode || null,
     backend_error_message: identified.backendMessage || identified.cause?.message || null,
+    // REPORT-08A. Which request failed and what it answered, so the next failure
+    // can be attributed to one endpoint instead of a whole stage. Never a signed
+    // URL, a token or any document content.
+    endpoint: identified.operation || null,
+    http_status: identified.httpStatus ?? null,
+    correlation_id: identified.correlationId || null,
+    export_run_id: identified.exportRunId || null,
+    // What the attempt had already achieved, stated rather than inferred.
+    upload_receipt_state: facts.upload_receipt_state ?? null,
+    registration_receipt_state: facts.registration_receipt_state ?? null,
+    authority_state: facts.authority_state ?? null,
+    existing_asset_found: flag(facts.existing_asset_found),
+    pdf_available_for_recovery: flag(facts.pdf_available_for_recovery),
+    frontend_build_id: facts.frontend_build_id ?? null,
+    source_revision: facts.source_revision ?? null,
     account_id_supplied: facts.account_id_supplied ?? null,
     account_id_empty: flag(facts.account_id_empty),
     private_upload_succeeded: flag(facts.private_upload_succeeded),

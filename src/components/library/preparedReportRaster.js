@@ -20,7 +20,17 @@ import { rasteriseDrawingPage } from './drawingCaptureRaster.js';
 // timing changes. It runs in short measured slices so the page keeps painting
 // and the elapsed timer keeps counting.
 const SLICE_MS = 8;
-const MACROTASK_EVERY_MS = 40;
+/**
+ * REPORT-08A. How much copying may run between two painted frames.
+ *
+ * The page must keep painting so the generation screen and its elapsed timer stay
+ * live — that is what the slicing exists for. But a painted frame costs about
+ * 17 ms in Safari, and asking for one every 40 ms spent more time waiting than
+ * copying. 100 ms keeps the page at roughly 10 fps, far inside the 250 ms frame
+ * gap that counts as a freeze (FRAME_GAP_MS in exportDiagnostics.js), and hands
+ * most of the copy back to the work itself instead of to the waiting.
+ */
+const MACROTASK_EVERY_MS = 100;
 
 const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
@@ -60,21 +70,31 @@ function deferSvgStyleCopy(view, state) {
 // generation screen and its elapsed timer stood still for the length of the copy.
 // The periodic yield goes through a frame instead, which guarantees a paint (and
 // its timers) at a fixed cadence while the copy continues in short slices.
+function handTurnBack() {
+  if (typeof MessageChannel === 'undefined') return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+    channel.port2.postMessage(0);
+  });
+}
+
 function yieldToBrowser(macrotask) {
-  if (!macrotask && typeof MessageChannel !== 'undefined') {
-    return new Promise((resolve) => {
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
-      channel.port2.postMessage(0);
-    });
-  }
+  // REPORT-08A. A hidden tab cannot paint, so waiting for a frame there is pure
+  // loss: the frame never arrives, the fallback timeout below is paid on every
+  // slice, and the SAME document copied several times slower than it does in a
+  // visible tab. That is the whole difference between one export's copy taking a
+  // few seconds and another taking tens of seconds on the same design. A tab that
+  // is not painting gets the turn back without waiting for a frame.
+  const canPaint = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  if (!macrotask || !canPaint) return handTurnBack();
   return new Promise((resolve) => {
     let settled = false;
     const done = () => { if (!settled) { settled = true; resolve(); } };
     const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
     if (raf) raf(() => setTimeout(done, 0));
-    // A hidden tab never paints, so a frame alone could wait forever: the copy
-    // always continues, and simply paints whenever the tab is visible again.
+    // Safari can also stop delivering frames to a window it is not compositing
+    // even while the document reports itself visible: the copy always continues.
     setTimeout(done, 50);
   });
 }

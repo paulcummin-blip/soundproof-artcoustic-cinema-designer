@@ -1,4 +1,5 @@
 import { buildIssuedDocumentRow } from './issuedDocumentRowPayload.js';
+import { DURABILITY_STEP, markDurabilityStep } from './exportStorageFailure.js';
 
 // A deadline ends the UI wait, not the request. Retain the original promise:
 // retry must observe/reconcile it, never issue a second uncertain write.
@@ -47,6 +48,24 @@ export async function boundedExportRead(start, label, timeoutMs = 45000) {
   } finally { clearTimeout(timer); }
 }
 
+/**
+ * REPORT-08A. A bounded read that names the step it belongs to, so a failure in
+ * the storage path arrives already identified instead of being reported as
+ * whichever step the caller happened to assume.
+ */
+function stepRead(start, label, timeoutMs, step) {
+  return boundedExportRead(start, label, timeoutMs).catch((error) => {
+    throw markDurabilityStep(error, step);
+  });
+}
+
+/** Report a failure that this module states in its own words, against its own step. */
+function stepFailure(message, step, cause = null) {
+  const error = new Error(message);
+  if (cause) error.cause = cause;
+  throw markDurabilityStep(error, step);
+}
+
 function stable(value) {
   if (Array.isArray(value)) return JSON.stringify(value.map(v => JSON.parse(stable(v))));
   if (value && typeof value === 'object') return JSON.stringify(Object.fromEntries(
@@ -67,7 +86,7 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
   entry.uploadReceiptRecovery = Boolean(api.reconcileUpload);
   if (!entry.fileUri && api.reconcileUpload) {
     progress('reconcile_upload', 'Checking the previous PDF upload…');
-    const receipt = await boundedExportRead(() => api.reconcileUpload(), 'Upload receipt', timeoutMs);
+    const receipt = await stepRead(() => api.reconcileUpload(), 'Upload receipt', timeoutMs, DURABILITY_STEP.UPLOAD_RECONCILE);
     if (receipt.state === 'stored') {
       entry.fileUri = receipt.file_uri;
       update({ fileUri: entry.fileUri });
@@ -75,14 +94,14 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
       // A fresh request is safe only behind the server's atomic claim. Even a
       // delayed earlier request cannot claim this same operation a second time.
       entry.uploadOperation = null;
-    } else throw new Error('Upload outcome remains uncertain. No second upload was started.');
+    } else stepFailure('Upload outcome remains uncertain. No second upload was started.', DURABILITY_STEP.UPLOAD_RECONCILE);
   }
   // STEP-5: true only when THIS attempt's own upload returned an acknowledged storage
   // reference (and, for a receipt upload, a stored receipt matching the PDF's digest and
   // size). A reference recovered or reloaded after an uncertain outcome is never marked.
   let uploadAcknowledged = false;
   if (!entry.fileUri) {
-    if (!api.reconcileUpload && entry.uploadStarted && !entry.uploadOperation) throw new Error('The previous upload has no confirmed file path after reload. Its outcome must be reconciled before another upload.');
+    if (!api.reconcileUpload && entry.uploadStarted && !entry.uploadOperation) stepFailure('The previous upload has no confirmed file path after reload. Its outcome must be reconciled before another upload.', DURABILITY_STEP.UPLOAD_RECONCILE);
     if (!entry.blob) throw new Error('The captured PDF is unavailable. No new export was started.');
     progress('upload', 'Uploading PDF to private storage…');
     entry.uploadStarted = true;
@@ -121,13 +140,13 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
   });
   const read = async () => {
     progress('reconcile', 'Checking the saved asset record…');
-    const result = await boundedExportRead(() => api.find({
+    const result = await stepRead(() => api.find({
       project_id: expected.project_id, document_type: expected.document_type,
       version_id: expected.version_id, file_uri: entry.fileUri,
-    }), 'Asset record readback', timeoutMs);
+    }), 'Asset record readback', timeoutMs, DURABILITY_STEP.ASSET_LOOKUP);
     const rows = Array.isArray(result) ? result : result?.items || [];
-    if (rows.length > 1) throw new Error('Multiple records reference this PDF. Storage was stopped for reconciliation.');
-    if (rows.length && !matchesIssuedRow(rows[0], expected)) throw new Error('The saved PDF record does not match this report/version. No replacement was created.');
+    if (rows.length > 1) stepFailure('Multiple records reference this PDF. Storage was stopped for reconciliation.', DURABILITY_STEP.ASSET_LOOKUP);
+    if (rows.length && !matchesIssuedRow(rows[0], expected)) stepFailure('The saved PDF record does not match this report/version. No replacement was created.', DURABILITY_STEP.ASSET_LOOKUP);
     return rows[0] || null;
   };
   // STEP-5: a PDF this attempt has just uploaded has a storage reference no record can
