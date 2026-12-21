@@ -37,8 +37,18 @@
  * headroom, spare output or an EQ allowance, and the report's own permanent
  * protections are untouched.
  *
+ * THE DESIGN INTENT KEEPS THE REPORT'S OWN BRIEF (ADI-LANG-02, item 1). Its
+ * requirement is the accepted report-only brief in designIntentBrief.js, not the
+ * Client Proposal's `decision_summary` requirement: the proposal's text speaks of
+ * a proposal and of a Design Overview section the report does not have, and it
+ * invites a recommendation opening the report's own brief forbids. The report
+ * brief is therefore carried whole, and only the coordinated conciseness rule is
+ * appended to it. No original editorial protection is dropped or weakened.
+ *
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
+
+import { DESIGN_INTENT_REQUIREMENT } from './designIntentBrief.js';
 
 /** Identifies this coordinated-narrative revision without touching stored records. */
 export const COMMERCIAL_NARRATIVE_VERSION = 'report-commercial-narrative-2026-12-21';
@@ -190,12 +200,17 @@ export const COMMERCIAL_NARRATIVE_SCOPE_RULE = [
 
 /* ─────────────────────────── THE SIX BRIEFS ─────────────────────────── */
 
-/** A. Design Intent. */
-const DESIGN_INTENT_REPORT_BRIEF = [
-  'THE DESIGN INTENT is the commercial introduction to this particular cinema: the overall concept, the most interesting design decisions and the experience the designer intends to create.',
-  'Lead with the cinema and the reason for the recommendation. Use the customer brief and the dealer intentions naturally, and recognise a significant engineering or architectural achievement where the evidence supports it.',
-  'Do not open on seating orientation, room measurements, viewing angles, boundary conditions or a list of equipment, and never explain the software or the assessment process. The reader should understand immediately what is special about this cinema.',
-].join(' ');
+/**
+ * A. Design Intent — the report's own accepted brief, imported above.
+ *
+ * There is deliberately no second brief for this section here. DESIGN_INTENT_REQUIREMENT
+ * already states the purpose the block serves, the project facts it is written from,
+ * the plain register, the words it never uses, the length it may run to and every
+ * factual protection the report has accumulated. A second, shorter brief beside it
+ * would either repeat it or, worse, contradict it: an earlier draft of this file
+ * asked the writer to lead with "the reason for the recommendation", which the
+ * report's own brief forbids as an opening. One authority, quoted whole.
+ */
 
 /** B. Spatial Resolution. */
 const SPATIAL_RESOLUTION_REPORT_BRIEF = [
@@ -235,7 +250,7 @@ const SUBWOOFER_SYSTEM_REPORT_BRIEF = [
 /** The report brief for one commercial section, or null. */
 export function commercialSectionBrief(sectionId) {
   switch (sectionId) {
-    case DESIGN_INTENT_SECTION: return DESIGN_INTENT_REPORT_BRIEF;
+    case DESIGN_INTENT_SECTION: return DESIGN_INTENT_REQUIREMENT;
     case 'spatial_resolution': return SPATIAL_RESOLUTION_REPORT_BRIEF;
     case 'dynamic_range': return DYNAMIC_RANGE_REPORT_BRIEF;
     case 'timbre_matching': return TIMBRE_MATCHING_REPORT_BRIEF;
@@ -262,12 +277,18 @@ export function commercialSectionRequirements(contractSections = []) {
   const listed = Array.isArray(contractSections) ? contractSections : [];
   return COMMERCIAL_SECTIONS.map((entry) => {
     const contract = listed.find((row) => row?.section === entry.section) || null;
+    const designIntent = entry.section === DESIGN_INTENT_SECTION;
     const brief = commercialSectionBrief(entry.section);
     return {
       ...(contract || {}),
       section: entry.section,
       title: contract?.title || entry.label,
-      requirement: [brief, COMMERCIAL_CONCISENESS_RULE, contract?.requirement].filter(Boolean).join(' '),
+      // The Design Intent carries the report's own brief and the coordinated
+      // conciseness rule, and never the Client Proposal's decision_summary
+      // requirement: that text is written for a proposal and would conflict with
+      // the report brief it would sit beside.
+      requirement: [brief, COMMERCIAL_CONCISENESS_RULE, designIntent ? null : contract?.requirement]
+        .filter(Boolean).join(' '),
       word_limit: entry.word_limit,
       target_words: entry.target,
       optional: entry.optional,

@@ -1,0 +1,14 @@
+import { buildProposalEvidence } from './base44/shared/proposalEvidence/proposalEvidenceBuilder.js';
+import { EVIDENCE_AT, option } from './test/fixtures/proposalEvidenceFixtures.mjs';
+import { DESIGN_INTENT_REQUIREMENT, DESIGN_INTENT_WORD_LIMIT, DESIGN_INTENT_SECTION } from './base44/shared/reportDesignIntent/designIntentBrief.js';
+import { buildDesignIntentWriterInput } from './base44/shared/reportDesignIntent/buildDesignIntentWriterInput.js';
+const pack = buildProposalEvidence({ versions: [option('a')], generatedAt: EVIDENCE_AT });
+const input = buildDesignIntentWriterInput({ pack });
+const di = input.section_requirements.find(e => e.section === DESIGN_INTENT_SECTION);
+console.log('ids:', input.section_requirements.map(e => e.section).join(','));
+console.log('limit:', di.word_limit, 'expected', DESIGN_INTENT_WORD_LIMIT, 'optional', di.optional);
+console.log('containsBase:', di.requirement.includes(DESIGN_INTENT_REQUIREMENT));
+console.log('indexOfBase:', di.requirement.indexOf(DESIGN_INTENT_REQUIREMENT));
+console.log('len:', di.requirement.length, 'baselen:', DESIGN_INTENT_REQUIREMENT.length);
+console.log('head:', JSON.stringify(di.requirement.slice(0, di.requirement.indexOf(DESIGN_INTENT_REQUIREMENT))));
+console.log('tail:', JSON.stringify(di.requirement.slice(di.requirement.indexOf(DESIGN_INTENT_REQUIREMENT)+DESIGN_INTENT_REQUIREMENT.length)));
