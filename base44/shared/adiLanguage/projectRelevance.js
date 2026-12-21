@@ -85,6 +85,25 @@ export const ADI_RELEVANCE_SIGNAL_IDS = Object.freeze([
   'specification_scalability',
 ]);
 
+/**
+ * THE PRIORITY SIGNALS. A recorded customer priority, a recorded architectural or
+ * bass priority, or a genuinely exceptional published result says far more about
+ * what this copy should be good at than a structural count does. Every design with
+ * four overhead loudspeakers has additional equipment; only this customer has told
+ * us dialogue matters. Selection therefore weighs these signals above the rest, so
+ * a lesson that answers this customer's own priority outranks a generic lesson that
+ * merely lists more sections.
+ */
+export const ADI_PRIORITY_RELEVANCE_SIGNALS = Object.freeze([
+  'dialogue_priority',
+  'family_shared_use',
+  'architectural_priority',
+  'bass_priority',
+  'recorded_customer_priority',
+  'exceptional_bass_consistency',
+  'modest_evidence',
+]);
+
 function asText(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

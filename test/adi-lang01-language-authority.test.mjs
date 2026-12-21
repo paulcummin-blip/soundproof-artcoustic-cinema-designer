@@ -31,7 +31,9 @@ import {
   ADI_LANGUAGE_IDENTITY,
   ADI_LANGUAGE_LESSONS,
   ADI_LANGUAGE_LESSON_IDS,
+  ADI_LANGUAGE_PERMANENT_PRINCIPLES,
   ADI_LANGUAGE_SELECTABLE_STATUSES,
+  ADI_LANGUAGE_TEMPLATE_RULE,
   ADI_LANGUAGE_SUBJECT_IDS,
   ADI_LANGUAGE_SUBJECTS,
   ADI_LANGUAGE_VERSION,
@@ -161,8 +163,18 @@ describe('ADI Language: selection', () => {
       // Far fewer lessons than the catalogue holds: selection, never the whole library.
       assert.ok(selection.lesson_ids.length < ADI_LANGUAGE_LESSONS.length);
       // The budget is the ceiling, not the catalogue: a far larger library still
-      // produces this same bounded block.
-      assert.ok(selection.characters <= 14000, `${document} block stays bounded (${selection.characters})`);
+      // produces this same bounded block. The bound is the fixed blocks (identity,
+      // example rule, permanent principles) plus the two budgets plus separators.
+      // ADI-LANGUAGE-01B added the permanent principles block, so the bound is
+      // derived from the source rather than hard-coded, and still cannot grow with
+      // the catalogue.
+      const ceiling = ADI_LANGUAGE_IDENTITY.length
+        + ADI_LANGUAGE_TEMPLATE_RULE.length
+        + ADI_LANGUAGE_PERMANENT_PRINCIPLES.length
+        + ADI_LANGUAGE_BUDGET[document].subjects
+        + ADI_LANGUAGE_BUDGET[document].lessons
+        + 600;
+      assert.ok(selection.characters <= ceiling, `${document} block stays bounded (${selection.characters} <= ${ceiling})`);
       assert.ok(selection.subject_characters <= ADI_LANGUAGE_BUDGET[document].subjects);
       assert.ok(selection.lesson_characters <= ADI_LANGUAGE_BUDGET[document].lessons);
     }

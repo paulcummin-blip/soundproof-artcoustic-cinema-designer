@@ -49,7 +49,7 @@ import {
 } from './adiLanguageIdentity.js';
 import { ADI_LANGUAGE_SUBJECTS } from './adiLanguageSubjects.js';
 import { ADI_LANGUAGE_LESSONS, adiLanguageLessonWeight, isSelectableLesson } from './adiLanguageLessons.js';
-import { buildProjectRelevance } from './projectRelevance.js';
+import { ADI_PRIORITY_RELEVANCE_SIGNALS, buildProjectRelevance } from './projectRelevance.js';
 
 /** The documents ADI Language governs today. */
 export const ADI_LANGUAGE_DOCUMENT = Object.freeze({
@@ -144,7 +144,13 @@ function sectionScore(entry, sections) {
 function relevanceScore(entry, signals) {
   if (!signals) return 0;
   const listed = Array.isArray(entry.signals) ? entry.signals : [];
-  return listed.filter((id) => signals[id] === true).length;
+  return listed.reduce((total, id) => {
+    if (signals[id] !== true) return total;
+    // A recorded customer priority or an exceptional published result counts for
+    // three structural signals, so this customer's own priority outranks a lesson
+    // that merely matches more section names.
+    return total + (ADI_PRIORITY_RELEVANCE_SIGNALS.includes(id) ? 3 : 1);
+  }, 0);
 }
 
 /**
@@ -187,10 +193,15 @@ function lessonText(lesson) {
  * The always-on subjects come first so the shared identity is never crowded out
  * by a specialist subject, then the subjects whose sections this writer was given.
  */
-export function selectAdiLanguageSubjects({ document, sections = [] } = {}) {
+export function selectAdiLanguageSubjects({ document, sections = [], signals = null } = {}) {
   const wanted = adiLanguageSections(sections);
   return ADI_LANGUAGE_SUBJECTS
-    .map((subject) => ({ subject, score: subject.always === true ? 1000 : sectionScore(subject, wanted) }))
+    .map((subject) => ({
+      subject,
+      score: subject.always === true
+        ? 1000
+        : sectionScore(subject, wanted) + (relevanceScore(subject, signals) * 5),
+    }))
     .filter((entry) => entry.subject.prompt !== false)
     .filter((entry) => matchesDocument(entry.subject, document))
     .filter((entry) => entry.score > 0)
@@ -280,7 +291,7 @@ export function selectAdiLanguageGuidance({
   const limit = ADI_LANGUAGE_SELECTION_LIMIT[resolved];
 
   const subjects = withinBudget(
-    selectAdiLanguageSubjects({ document: resolved, sections }).map((subject) => ({ subject, text: subjectText(subject) })),
+    selectAdiLanguageSubjects({ document: resolved, sections, signals }).map((subject) => ({ subject, text: subjectText(subject) })),
     budget.subjects,
     limit.subjects,
   );
@@ -351,7 +362,9 @@ export function buildAdiLanguageBlock({ isDesignIntent = false, sections = [], i
   const resolvedSections = explicit.length > 0 ? explicit : adiLanguageSections(fromInput);
   const relevance = input ? buildProjectRelevance(input) : { available: false, signals: {}, stated: {} };
   const selection = selectAdiLanguageGuidance({
-    document: adiLanguageDocumentFor({ isDesignIntent }),
+    document: adiLanguageDocumentFor({
+      isDesignIntent: isDesignIntent === true || input?.design_intent_scope != null,
+    }),
     sections: resolvedSections,
     signals: relevance.available ? relevance.signals : null,
   });

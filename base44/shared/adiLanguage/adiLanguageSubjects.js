@@ -55,6 +55,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal', 'report_design_intent'],
     sections: ['decision_summary', 'what_stays_same', 'what_changes', 'overall_design', 'presented_options'],
+    signals: ['recorded_customer_priority', 'family_shared_use'],
     lines: [
       'The customer is investing a significant sum in an experience, not buying a list of equipment. What they care about is how a film will feel in that room.',
       'Personalisation comes from understanding the room, the requirements and the intended use, and it stays proportionate to what the brief actually records. An ordinary requirement is not dressed up as a distinctive motivation.',
@@ -69,6 +70,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal', 'report_design_intent'],
     sections: ['decision_summary', 'spatial_resolution', 'overall_design', 'key_performance_highlights'],
+    signals: ['family_shared_use'],
     lines: [
       'These are cinemas. The default subject is films: dialogue, atmosphere, a score, a quiet scene, a demanding one, and the pleasure of watching a film properly in a room built for it.',
       'Describe the experience the design makes possible, then the design decision that makes it possible. Never the reverse.',
@@ -164,6 +166,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal', 'report_design_intent'],
     sections: ['decision_summary', 'spatial_resolution', 'timbre_matching', 'overall_design'],
+    signals: ['dialogue_priority'],
     lines: [
       'Dialogue is what the audience follows the film with. Clear, natural speech from the picture is a fundamental design objective, not a technical footnote.',
       'Explain why a dedicated centre loudspeaker behind an acoustically transparent screen matters: the voice comes from the face on screen, at the right height, and stays there as the scene moves.',
@@ -179,6 +182,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     documents: ['proposal', 'report_design_intent'],
     owns: ['dynamic_range'],
     sections: ['dynamic_range', 'decision_summary', 'what_changes'],
+    signals: ['bass_priority', 'multiple_bass_sources'],
     lines: [
       'Bass gives a soundtrack its weight, its depth and much of its physical impact, and it is where the room itself contributes most.',
       'Multiple subwoofers are usually the most commercially interesting decision in the design. Explain what the arrangement buys, and choose the benefit this design actually supports: consistency across the seats, output, extension, integration with the room, or another evidenced advantage.',
@@ -193,6 +197,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal', 'report_design_intent'],
     sections: ['decision_summary', 'overall_design', 'spatial_resolution'],
+    signals: ['large_screen'],
     lines: [
       'The picture is half the cinema. Describe the scale and presence of the image in everyday terms, and what that does for a film.',
       'Viewing angles, throw distances and screen geometry substantiate the design and belong in the technical assessment. The commercial copy translates them into the experience.',
@@ -207,6 +212,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal', 'report_design_intent'],
     sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options'],
+    signals: ['array_model_specified', 'different_sizes_across_roles'],
     lines: [
       'We are proud of the loudspeakers we specify and confident in the engineering behind them. That confidence is stated through the reason each product was chosen for its job.',
       'The range is scalable, and intelligent specification means choosing the model that achieves the intended result for this room. Scale the specification to the screen, the installation space, the listening distance, the room, the required output and the performance objective, then explain that reasoning. A larger or more expensive model is not automatically the better recommendation, and a smaller model that comfortably fulfils the brief is an equally positive design decision.',
@@ -223,6 +229,7 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal'],
     sections: ['presented_options', 'what_stays_same', 'overall_design'],
+    signals: ['architectural_priority'],
     lines: [
       'A cinema has to live in a room and in a house. Discretion, finish, sightlines and the way the equipment sits in the architecture are part of what the customer is buying.',
       'Explain an integration decision as a benefit the customer lives with: the room still looks like a room, the screen disappears when the film ends, the loudspeakers do not intrude on the interior.',

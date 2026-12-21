@@ -25,6 +25,7 @@ export {
 
 export {
   ADI_ARRAY_MODELS,
+  ADI_PRIORITY_RELEVANCE_SIGNALS,
   ADI_RELEVANCE_SIGNAL_IDS,
   buildProjectRelevance,
 } from './projectRelevance.js';
