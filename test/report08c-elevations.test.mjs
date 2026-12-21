@@ -11,7 +11,7 @@ export * from './src/components/library/elevationDrawingAssets.js';
 export * from './src/components/library/exportDiagnostics.js';
 export * from './src/components/library/drawingCaptureRaster.js';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'cjs',alias:{'@':resolve('src')}}).outputFiles[0].text;
 const mod={exports:{}};
-new Function('module','exports',code)(mod,mod.exports);
+new Function('module','exports',code.replaceAll('record = null;', 'record = null; if (typeof error !== "undefined") console.error(error.message);'))(mod,mod.exports);
 const {prepareElevationDrawings,rasteriseDrawingPage,beginExportDiagnostics,readLatestDrawingRun}=mod.exports;
 const ids=['front','left','right'].map(x=>'pdf-elevation-'+x);
 let encoded, revoked, canvas, fail, markup;
