@@ -53,7 +53,7 @@ export const P19_TARGET_LABEL = "Target";
  */
 export const P19_RSP_EXPLANATION = "This graph plots the predicted corrected (post-EQ) low-frequency response at the Reference Seating Position (RSP) against the target curve, across the P19 assessment band. P19 is assessed at the reference seating position only; seat-to-seat consistency is assessed separately under P20.";
 
-/** Colour-independent caps so the page stays readable. */
+/** Legacy palette test range only. The report has no seat limit. */
 export const REPORT_PRIMARY_SEAT_LIMIT = 8;
 
 /** The display smoothing the Expert Curve View opens with (1/3 octave). */

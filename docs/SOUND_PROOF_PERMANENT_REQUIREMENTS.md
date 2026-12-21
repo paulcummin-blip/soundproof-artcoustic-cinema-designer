@@ -992,3 +992,9 @@ must not publish engineering, alter a live project or modify an issued document.
    evidence is stated as missing, never implied to be present.
 
 **REPORT-08C.1 — Elevation preparation.** In the disposable Technical Report capture, prepare front, left and right elevations once before generic cloning. A completed image replaces its SVG in the same box. Never expand its internal styles or rasterise its artwork again during generic capture. Preserve artwork, annotations, fonts, geometry, clipping, stroke weights and the shared 3× resolution and pixel safety limits. On preparation failure retain the original drawing for the established capture path. Restrict reuse to compatible retry snapshots and release on completion. System Health must include preparation in total elapsed time through storage and report per-sheet timings separately from SVG copy, drawing raster and observed foreground gaps. Verify actual PDF fidelity and responsiveness in Safari before visual or performance sign-off. Enforced by elevationDrawingAssets.js, compositionCapture.js, reportRetry.js and test/report08c-elevations.test.mjs.
+
+### Technical Report seat comparison and export presentation
+
+The seat comparison uses every available saved post-EQ seat curve. Preserve the separate P19 reference graph. Group matching traces at the same priority only, retain every seat label, distinguish primary and secondary line weights and flag absent curves. Never assume symmetry from layout. Enforced by bassResponseGraphAuthority.js and src/test/technical-report-bass-graphs.test.mjs.
+
+Keep elapsed reassurance visible throughout active report creation and storage. Omit the standalone saved DSP sheet while retaining the underlying evidence and cabinet checks.
