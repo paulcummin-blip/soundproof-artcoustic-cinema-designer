@@ -49,6 +49,7 @@ import {
   DESIGN_INTENT_SECTION,
   commercialSectionsForRecord,
   commercialSectionsFromDraft,
+  missingCommercialSections,
 } from './commercialNarrative.js';
 import { commercialSectionViolations } from './commercialSectionGuards.js';
 import { buildDesignIntentWriterInput } from './buildDesignIntentWriterInput.js';
@@ -73,6 +74,14 @@ export const DESIGN_INTENT_REFUSAL = Object.freeze({
    * this is an acceptance failure, and it is stated as one.
    */
   ACCEPTED_TEXT_MISSING: 'accepted_text_missing',
+  /**
+   * The provider returned a draft that stopped before answering every section.
+   * A section PRESENT with empty text is a legitimate omission; a section ABSENT
+   * from the response means the answer was cut short. An incomplete draft is
+   * never accepted as a complete narrative, is never corrected with a further
+   * provider call, and never replaces wording the designer already accepted.
+   */
+  INCOMPLETE_RESPONSE: 'incomplete_response',
 });
 
 /**
@@ -447,7 +456,28 @@ export async function runReportDesignIntent({
       violations: [...(validation?.violations || []), ...guards],
     };
   };
+  // ADI-LANG-02: THE RESPONSE MUST BE COMPLETE. All six sections are requested
+  // together and every one is answered, even where the answer is empty. A section
+  // PRESENT with empty text is a legitimate omission and is left out of the
+  // document; a section ABSENT from the response means the answer stopped early,
+  // and an incomplete draft is never accepted as a complete narrative. This is a
+  // completeness failure, not a wording one, so it is deliberately NOT eligible
+  // for the bounded correction: no further provider call is made for it.
+  const applyCompleteness = () => {
+    const missing = missingCommercialSections(canonicalDraft);
+    if (missing.length === 0) return;
+    validation = {
+      ...(validation || {}),
+      valid: false,
+      violations: [...(validation?.violations || []), {
+        code: 'commercial_sections_incomplete',
+        section: missing[0],
+        detail: `The writer's response stopped before answering ${missing.length} of the six sections (${missing.join(', ')}), so it was not accepted as a complete narrative.`,
+      }],
+    };
+  };
   applyGuards();
+  applyCompleteness();
   const checkCoverage = async () => {
     if (validation?.valid !== true) return;
     coverage = await reviewDesignIntentCoverage({
@@ -482,6 +512,8 @@ export async function runReportDesignIntent({
       // text that would now be accepted. Nothing is carried over from the first
       // pass, and a correction that reintroduces a protected phrase is refused.
       applyGuards();
+      // A corrected draft is a new response, so its completeness is read again.
+      applyCompleteness();
       coverage = null;
       await checkCoverage();
       correction.succeeded = validation?.valid === true;
@@ -525,10 +557,16 @@ export async function runReportDesignIntent({
     // read "validation failed" beside a validation that passed.
     const passedValidation = validation?.valid === true;
     const first = Array.isArray(validation?.violations) ? validation.violations[0] : null;
+    // A response that stopped early is stated as exactly that, whatever else the
+    // validator said about the part it did receive.
+    const incomplete = (validation?.violations || [])
+      .find((entry) => entry?.code === 'commercial_sections_incomplete') || null;
     const code = passedValidation
       ? DESIGN_INTENT_REFUSAL.ACCEPTED_TEXT_MISSING
-      : DESIGN_INTENT_REFUSAL.VALIDATION_FAILED;
-    const detail = passedValidation
+      : (incomplete ? DESIGN_INTENT_REFUSAL.INCOMPLETE_RESPONSE : DESIGN_INTENT_REFUSAL.VALIDATION_FAILED);
+    const detail = incomplete
+      ? incomplete.detail
+      : passedValidation
       ? `The validator passed this draft with no violations, but no text could be read for the ${DESIGN_INTENT_SECTION} section, so nothing was saved.`
       : (first ? `${first.rejection || first.code || 'rejected'}${first.detail ? `: ${first.detail}` : ''}` : 'The draft was not validated.');
 

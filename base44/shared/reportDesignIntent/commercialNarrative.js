@@ -56,6 +56,32 @@ export const REPORT_ONLY_SECTION_IDS = Object.freeze(['system_products', 'subwoo
  * the review panel and the name used in every record. `optional` means the
  * section is legitimately empty when this design has no eligible observation: it
  * is then omitted from the document rather than filled with praise.
+ *
+ * WHERE THE BUDGETS COME FROM (ADI-LANG-02, page capacity). The first revision
+ * assigned these numbers during implementation; they are now derived from the
+ * space each section's page actually has, measured in millimetres by
+ * src/test/reportPageWordBudget.mjs from the printing components themselves.
+ *
+ *   - THE THREE PILLARS SHARE ONE PAGE with the parameter rows and the RP22
+ *     Performance Overview. At three stated parameters per pillar the engineering
+ *     content alone already fills the page, and the page continues under the
+ *     existing REPORT-05B continuation authority, which moves whole sections and
+ *     never shrinks or clips anything. A continuation page carries 263 mm; the
+ *     overview table (50.7 mm), a repeated heading (11.75 mm) and one gap (4 mm)
+ *     leave 196.5 mm, which is 65.5 mm and therefore about 151 words per pillar
+ *     even at the absolute ceiling. The hard limit of 90 words per pillar sits
+ *     well inside that, and the 45 to 70 word target keeps the three commentaries
+ *     at 65 to 98 mm together — a third of one page.
+ *   - THE DESIGN INTENT KEEPS ITS 200 WORD LIMIT, which is the limit the
+ *     single-section Design Intent was already written and accepted to, and its
+ *     page has always carried it.
+ *   - SYSTEM & PRODUCTS and THE SUBWOOFER SYSTEM each share their page with a
+ *     schedule, a viewing-geometry table or the P14 and P18 assessments. Both are
+ *     set close to the copy those pages already print today (about 60 to 70
+ *     words), because that is the length those pages are composed for.
+ *
+ * The targets are GUIDANCE, NOT QUOTAS: see COMMERCIAL_CONCISENESS_RULE. The hard
+ * limits are the page protection and are not negotiable.
  */
 export const COMMERCIAL_SECTIONS = Object.freeze([
   {
@@ -70,40 +96,40 @@ export const COMMERCIAL_SECTIONS = Object.freeze([
     section: 'spatial_resolution',
     key: 'spatial_resolution',
     label: 'Spatial Resolution',
-    target: '90 to 120',
-    word_limit: 150,
+    target: '45 to 70',
+    word_limit: 90,
     optional: true,
   },
   {
     section: 'dynamic_range',
     key: 'dynamic_range',
     label: 'Dynamic Range',
-    target: '90 to 120',
-    word_limit: 150,
+    target: '45 to 70',
+    word_limit: 90,
     optional: true,
   },
   {
     section: 'timbre_matching',
     key: 'timbre_matching',
     label: 'Timbre Matching',
-    target: '80 to 110',
-    word_limit: 140,
+    target: '45 to 70',
+    word_limit: 90,
     optional: true,
   },
   {
     section: 'system_products',
     key: 'system_products',
     label: 'System & Products',
-    target: '100 to 140',
-    word_limit: 170,
+    target: '50 to 80',
+    word_limit: 110,
     optional: true,
   },
   {
     section: 'subwoofer_system',
     key: 'subwoofer_system',
     label: 'The Subwoofer System',
-    target: '110 to 150',
-    word_limit: 180,
+    target: '55 to 85',
+    word_limit: 110,
     optional: true,
   },
 ]);
@@ -132,6 +158,17 @@ export const COMMERCIAL_COORDINATION_RULE = [
   'Where this design genuinely achieves something impressive in a section\'s own subject, say so plainly and move on. Do not manufacture a limitation, a compromise or a negative comparison to sound balanced, and do not add praise a section has no evidence for.',
   'Every section must cite the claim IDs that establish what it says. A section with no eligible observation for this design is returned with an EMPTY text string and an empty claim_ids list: it is then left out of the document entirely. Never write a sentence announcing that no strength was found, and never fill an empty section with general praise.',
   'The Client Proposal is a separate document written for its own purpose from the same evidence. Do not write a proposal, do not summarise the report, and do not explain the assessment, the software or the writing process.',
+].join(' ');
+
+/**
+ * CONCISENESS. The word targets are guidance for how much room a section has, not
+ * a length to be filled. A commercially useful observation can be complete in
+ * forty words, and a section that has said what it needs to say stops there.
+ */
+export const COMMERCIAL_CONCISENESS_RULE = [
+  'WORD TARGETS ARE GUIDANCE, NOT QUOTAS. Each section is given a target range because that is roughly how much room it has on the page; it is not a length to be filled.',
+  'Write the observation and stop. Where the engineering explanation is already complete in forty words, forty words is the right answer: a short, complete section is better than a padded one, and a section is never extended to reach the bottom of its range.',
+  'Do not pad with a restatement of the section\'s own opening, a second example making the same point, a generic closing sentence about the cinema experience, or praise the evidence does not carry. The hard maximum is a page protection and is never approached deliberately.',
 ].join(' ');
 
 /**
@@ -223,7 +260,7 @@ export function commercialSectionRequirements(contractSections = []) {
       ...(contract || {}),
       section: entry.section,
       title: contract?.title || entry.label,
-      requirement: [brief, contract?.requirement].filter(Boolean).join(' '),
+      requirement: [brief, COMMERCIAL_CONCISENESS_RULE, contract?.requirement].filter(Boolean).join(' '),
       word_limit: entry.word_limit,
       target_words: entry.target,
       optional: entry.optional,
@@ -287,6 +324,30 @@ export function commercialSectionsFromDraft(draft) {
     if (text) sections[entry.key] = text;
   }
   return { sections, returned };
+}
+
+/**
+ * THE SECTIONS THE WRITER DID NOT RETURN AT ALL.
+ *
+ * This distinguishes the two things an apparently short draft can mean, and they
+ * are not the same:
+ *
+ *   - a section PRESENT with empty text is a legitimate omission: this design has
+ *     no eligible observation for it, and the document leaves it out;
+ *   - a section ABSENT from the response is a response that stopped early. Every
+ *     section id is requested together and every one is answered, even when the
+ *     answer is empty, so a missing id means the draft is incomplete.
+ *
+ * An incomplete draft is never accepted as a complete narrative, and it never
+ * replaces wording the designer already accepted.
+ *
+ * @param {Object|null} draft — the draft the writer returned
+ * @returns {Array<string>} the requested section ids the draft does not carry
+ */
+export function missingCommercialSections(draft) {
+  const listed = Array.isArray(draft?.sections) ? draft.sections : [];
+  const present = new Set(listed.map((row) => row?.section).filter(Boolean));
+  return COMMERCIAL_SECTION_IDS.filter((id) => !present.has(id));
 }
 
 /**

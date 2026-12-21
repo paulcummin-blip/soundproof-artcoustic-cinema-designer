@@ -157,17 +157,58 @@ describe('ADI-LANG-02: the six sections in the one assembled writer request', ()
     expect(prompt.toLowerCase()).toMatch(/timbre/);
   });
 
-  it('reports the configured budgets and the assembled prompt size', () => {
+  it('states the conciseness rule in every section and in the assembled prompt', () => {
     const input = writerInput();
     const prompt = assembledPrompt(input);
+    expect(prompt).toContain(COMMERCIAL_CONCISENESS_RULE);
+    expect(prompt).toContain('WORD TARGETS ARE GUIDANCE, NOT QUOTAS');
+    expect(prompt).toContain('forty words is the right answer');
+    for (const entry of COMMERCIAL_SECTIONS) {
+      const requirement = input.section_requirements.find((item) => item.section === entry.section);
+      expect(requirement.requirement).toContain('WORD TARGETS ARE GUIDANCE, NOT QUOTAS');
+    }
+  });
+
+  it('derives its budgets from the page each section prints on, not from a reading length', () => {
+    const input = writerInput();
+    const prompt = assembledPrompt(input);
+
+    // THE THREE PILLARS. Where the engineering content fills the page, the page
+    // continues under REPORT-05B: the overview table, a repeated heading and one
+    // gap come off the top of the continuation page, and the three commentaries
+    // share what is left. The hard limit of each pillar must fit inside that.
+    const continuationMm = FLOW_HEIGHT_MM - OVERVIEW_MM - PAGE_HEADING_MM - PAGE.sectionGapMm;
+    const perPillarCeiling = wordsForHeight(continuationMm / 3, PILLAR_TEXT_WIDTH_MM);
+    expect(perPillarCeiling).toBeGreaterThan(0);
+    for (const key of ['spatial_resolution', 'dynamic_range', 'timbre_matching']) {
+      const entry = COMMERCIAL_SECTIONS.find((item) => item.key === key);
+      expect(entry.word_limit).toBeLessThanOrEqual(perPillarCeiling);
+      // The target keeps the three commentaries together inside one page's worth.
+      expect(Number(String(entry.target).split('to').pop().trim())).toBeLessThanOrEqual(perPillarCeiling);
+    }
+
+    // The engineering content of the page, with the three commentaries at their
+    // targets, is a bounded composition: it is stated in millimetres, and the
+    // three targets together never exceed one continuation page.
+    const pillarTargetMax = ['spatial_resolution', 'dynamic_range', 'timbre_matching']
+      .reduce((total, key) => total
+        + Number(String(COMMERCIAL_SECTIONS.find((item) => item.key === key).target).split('to').pop().trim()), 0);
+    expect(pillarTargetMax).toBeLessThanOrEqual(perPillarCeiling * 3);
+
+    // The Design Intent keeps the limit the single-section Design Intent was
+    // already written to; it has always had its own page.
+    expect(COMMERCIAL_SECTIONS.find((item) => item.key === 'design_intent').word_limit).toBe(200);
+
+    // The whole narrative is bounded, and each hard limit still exceeds its target.
     const targetMax = COMMERCIAL_SECTIONS
       .reduce((total, entry) => total + Number(String(entry.target).split('to').pop().trim()), 0);
     const limitTotal = COMMERCIAL_SECTIONS
       .reduce((total, entry) => total + entry.word_limit, 0);
     expect(limitTotal).toBeGreaterThan(targetMax);
-    expect(targetMax).toBeGreaterThanOrEqual(590);
-    expect(targetMax).toBeLessThanOrEqual(830);
-    expect(limitTotal).toBeLessThanOrEqual(1000);
+    expect(targetMax).toBeGreaterThanOrEqual(370);
+    expect(targetMax).toBeLessThanOrEqual(560);
+    expect(limitTotal).toBeLessThanOrEqual(690);
+
     // The request stays a bounded one: the six sections add their briefs, not a
     // second document.
     expect(prompt.length).toBeGreaterThan(4000);
