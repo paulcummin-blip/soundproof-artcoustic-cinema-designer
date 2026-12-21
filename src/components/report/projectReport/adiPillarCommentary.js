@@ -335,7 +335,7 @@ const TIMBRE_MATCHING = Object.freeze([
     // therefore states consistency alone: it does not claim bass depth (P18), an
     // output capability (P14) or an identical subjective weight at every seat.
     when: (ctx) => ctx.level(20) >= 3,
-    text: () => 'The design predicts consistent bass from seat to seat. That matters when watching together, because the balance of bass in the soundtrack changes very little across the assessed seating.',
+    text: () => 'The predicted consistency of bass across the seating is particularly valuable when watching together. A change of seat should make little difference to the balance of bass in the score.',
   },
   {
     ref: 'TM-3',

@@ -41,3 +41,12 @@ test('all source keys resolve and exclude withheld records',()=>{
   assert.ok(keys.length>0);
   for(const id of keys) assert.match(doc.split('#### '+id+' ·')[1]?.split('\n')[1]||'',/Class\*\* K[1-4]/,id);
 });
+
+test('report opening sells verified strengths without routine geometry instructions',()=>{
+  const f=ADI_SELECTION_FIXTURES[0];
+  const prompt=buildWriterPrompt({input:designIntentInputFor(f)});
+  assert.match(prompt,/commercial opening of the Technical Report/);
+  assert.match(prompt,/Leave angles, grades and wall clearances/);
+  assert.doesNotMatch(prompt,/State the figure, then the benefit|not a salesperson selling it|SEATING CLEARANCE \(RP22 Parameter 1\)/);
+  assert.match(buildWriterPrompt({input:proposalInputFor(f)}),/SEATING CLEARANCE \(RP22 Parameter 1\)/);
+});
