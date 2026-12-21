@@ -316,7 +316,7 @@ export function buildReportBassGraphs({
       plottedSeatCount: plottedIds.length - missing.length,
       capped: false,
       note: [
-        traces.some(t => t.ids.length > 1) && "Seats with matching plotted responses share a line.",
+        traces.some(t => t.ids?.length > 1) && "Seats with matching plotted responses share a line.",
         missing.length && "No saved response for " + missing.join(", ") + ".",
       ].filter(Boolean).join(" "),
     },
