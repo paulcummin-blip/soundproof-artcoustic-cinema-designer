@@ -231,7 +231,7 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     weight: 2,
     broad: true,
     sections: [OPTIONS, OVERALL, SAME, CHANGES],
-    signals: ['long_listening_distance', 'compact_room', 'large_screen', 'specification_scalability'],
+    signals: ['long_listening_distance', 'compact_room', 'large_screen'],
     text: 'Consider screen width, listening distance and space when explaining model choice. Only attribute a reason the designer recorded.',
   },
   {
