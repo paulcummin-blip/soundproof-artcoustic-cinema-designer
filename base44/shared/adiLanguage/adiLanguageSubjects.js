@@ -206,9 +206,11 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     title: 'Artcoustic product knowledge and selection',
     always: false,
     documents: ['proposal', 'report_design_intent'],
-    sections: ['what_changes', 'what_stays_same', 'overall_design', 'presented_options'],
+    sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options'],
     lines: [
       'We are proud of the loudspeakers we specify and confident in the engineering behind them. That confidence is stated through the reason each product was chosen for its job.',
+      'The range is scalable, and intelligent specification means choosing the model that achieves the intended result for this room. Scale the specification to the screen, the installation space, the listening distance, the room, the required output and the performance objective, then explain that reasoning. A larger or more expensive model is not automatically the better recommendation, and a smaller model that comfortably fulfils the brief is an equally positive design decision.',
+      'High-sensitivity designs reach substantial cinema sound levels without making unreasonable demands of the amplification, and that is often part of the reason a model was chosen. Explain the relationship between sensitivity, amplifier power, listening distance and the level required. Never derive extra headroom, lower distortion or better sound from sensitivity alone.',
       'Explain the value of a deliberate product choice, not the fact of its presence. A customer who understands why the centre is that model, or why the surrounds are that one, understands what they are paying for.',
       'Product facts come only from the frozen evidence and the authoritative product data. Never invent a characteristic, a material, a technology, a finish or a comparison.',
       'Identical product schedules do not need different prose. Explain the actual deployment, and never manufacture a difference to make two similar designs read differently.',

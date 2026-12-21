@@ -25,6 +25,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   ADI_LANGUAGE_IDENTITY,
@@ -179,6 +180,38 @@ describe('ADI Language: selection', () => {
   });
 });
 
+describe('ADI Language: Section 1C Artcoustic product knowledge', () => {
+  const SECTION_1C_IDS = ['ADI-LANG-027', 'ADI-LANG-028'];
+
+  it('records both lessons as approved Artcoustic product knowledge', () => {
+    for (const id of SECTION_1C_IDS) {
+      const lesson = ADI_LANGUAGE_LESSONS.find((entry) => entry.id === id);
+      assert.ok(lesson, `${id} is in the catalogue`);
+      assert.equal(lesson.status, 'approved', `${id} is authorised`);
+      assert.equal(lesson.subject, '12', `${id} belongs to Artcoustic product knowledge`);
+      assert.ok(lesson.principle, `${id} states its principle`);
+      assert.ok(lesson.conditions, `${id} states when it applies`);
+      assert.ok(lesson.preferred, `${id} records a preferred direction`);
+    }
+  });
+
+  it('is offered for the commercial writing Section 1C names, and not elsewhere', () => {
+    for (const id of SECTION_1C_IDS) {
+      const offered = selectAdiLanguageLessons({
+        document: ADI_LANGUAGE_DOCUMENT.PROPOSAL,
+        sections: ['what_changes'],
+      }).map((entry) => entry.id);
+      assert.ok(offered.includes(id), `${id} is offered where product selection is written`);
+
+      const unrelated = selectAdiLanguageLessons({
+        document: ADI_LANGUAGE_DOCUMENT.PROPOSAL,
+        sections: ['timbre_matching'],
+      }).map((entry) => entry.id);
+      assert.equal(unrelated.includes(id), false, `${id} is not offered for an unrelated section`);
+    }
+  });
+});
+
 describe('ADI Language: the reference cannot drift from the source', () => {
   it('documents every subject and every lesson the source holds', () => {
     const doc = readFileSync(new URL('../docs/ADI_LANGUAGE.md', import.meta.url), 'utf8');
@@ -191,6 +224,8 @@ describe('ADI Language: the reference cannot drift from the source', () => {
     }
   });
 });
+
+describe('ADI Language: reaches both existing writers', () => {
   it('is composed into the proposal prompt, and leaves the writer input untouched', () => {
     const input = fixtureInput();
     const before = JSON.stringify(input);

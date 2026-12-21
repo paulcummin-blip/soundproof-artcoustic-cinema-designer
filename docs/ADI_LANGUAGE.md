@@ -2,7 +2,7 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21`.
+ADI-LANG-01. Authority version `adi-language-2026-12-21.2`.
 
 ---
 
@@ -166,12 +166,108 @@ judgement and is never a sentence to reproduce.
 | ADI-LANG-024 | 09 | Dialogue comes from the picture | approved |
 | ADI-LANG-025 | 12 | **Rejected:** every channel as a dedicated claim | rejected |
 | ADI-LANG-026 | 05 | **Rejected:** a parameter table as a strength | rejected |
+| ADI-LANG-027 | 12 | The scalability of the Artcoustic range | approved |
+| ADI-LANG-028 | 12 | Artcoustic sensitivity and efficiency | approved |
 
 The full text of every lesson, with its conditions and revision, is in
 `adiLanguageLessons.js`. The first eight were supplied directly in the REPORT-07E
 review. ADI-LANG-013 to ADI-LANG-023 are consolidated from principles already
 stated in `soundProofWritingAuthority.js`, PROPOSAL-05 and the natural writing
-standard. ADI-LANG-024 was supplied in the same review.
+standard. ADI-LANG-024 was supplied in the same review. ADI-LANG-027 and
+ADI-LANG-028 were supplied in the Section 1C review of Artcoustic product
+knowledge and commercial understanding.
+
+> **Numbering note.** Section 1C asked for these two lessons as `ADI-LANG-013` and
+> `ADI-LANG-014`. Those ids were already assigned, and a stable id is never
+> renumbered, so both were recorded under the next free ids with the requested
+> titles unchanged. Their subject and their editorial meaning are exactly as
+> supplied.
+
+### Section 1C: how we sell an Artcoustic cinema
+
+Two lessons hold permanent, conditional Artcoustic product knowledge: the
+understanding ADI should have and draw on where it is relevant. Neither is a
+compulsory selling point, and neither is a paragraph that appears in every
+proposal.
+
+**ADI-LANG-027, the scalability of the Artcoustic range.** Artcoustic offers a
+scalable range, which allows the designer to select an appropriate model for the
+individual cinema, taking account of the screen size and available installation
+space, the listening distance, the room dimensions, the required SPL capability,
+the selected RP22 performance objectives, the brief and budget, the architectural
+and aesthetic requirements, and the available amplification. A customer may
+require Level 2 SPL performance, and the appropriate model then depends on the
+listening distance and the requirements of that particular project.
+
+The commercial principle is intelligent specification: we select the appropriate
+product from the range to achieve the intended result for the individual cinema. A
+larger or more expensive loudspeaker is not automatically the better
+recommendation, and a smaller model that comfortably fulfils the design brief is
+an equally valid and positive design decision. Where appropriate, the copy
+communicates the confidence that comes from selecting equipment specifically for
+the room and the customer's requirements.
+
+Illustrative editorial direction, recorded as the shape of the intended commercial
+understanding and never as fixed production sentences:
+
+> The Artcoustic range allows us to tailor the loudspeaker specification to the
+> size of the screen, the listening distance and the performance required in each
+> individual cinema.
+
+> The models specified here have been selected to provide the output required at
+> the listening position, while making efficient use of the space available behind
+> the screen.
+
+The supplied example named a product family. A lesson never carries a product, so
+the recorded preferred direction keeps the shape of the sentence and leaves the
+model to the evidence of the project being written.
+
+**ADI-LANG-028, Artcoustic sensitivity and efficiency.** ADI understands the
+importance of Artcoustic's high-sensitivity loudspeaker designs and their ability
+to achieve substantial sound pressure levels with relatively modest amplifier
+power requirements. It understands the relationship between loudspeaker
+sensitivity, available amplifier power, listening distance, the required sound
+pressure level, loudspeaker output capability and the dynamic demands of film
+soundtracks. This is an important part of the rationale behind an Artcoustic
+loudspeaker selection.
+
+Where it is commercially relevant and supported by the actual product
+specification, the copy may explain that high sensitivity allows impressive cinema
+sound levels to be achieved without unnecessarily demanding amplification
+requirements.
+
+> One of the advantages of Artcoustic's high-sensitivity loudspeaker designs is
+> their ability to deliver substantial cinema sound levels with relatively modest
+> amplifier power requirements.
+
+> The efficiency of the selected loudspeakers is particularly valuable in a cinema
+> of this size, allowing us to achieve the required sound levels with a practical
+> amplification solution.
+
+Neither lesson permits a claim of additional dynamic headroom, lower distortion,
+reduced compression, lower electricity consumption or superior sound quality from
+sensitivity alone, and neither permits an invented sensitivity figure, amplifier
+rating or performance comparison. Any statement that a specific model achieves a
+particular performance target rests on the existing authoritative product
+assessment and the published engineering evidence. Unlimited listening distance,
+universal suitability and guaranteed achievement of a target are never claimed
+where the engineering does not support them.
+
+**Where both lessons may be used.** They are available to all relevant commercial
+writing: Why This Specification, product selection explanations, Design Overview,
+Design Intent, Dynamic Range, System and Products, and relevant system comparisons
+and upgrade explanations. They are used selectively and naturally, where they add
+meaningful value to the customer's understanding. High sensitivity, scalability,
+amplification and SPL targets are not repeated across sections when another design
+benefit would be more interesting to the customer.
+
+Both lessons are in the ordinary selection framework. They carry subject 12,
+Artcoustic product knowledge and selection, and the writer sections listed above,
+so they are offered where that guidance is offered and are subject to the same
+budget as every other lesson. Neither adds an engineering calculation, changes
+product selection logic, or widens what may be claimed. Subject 12 carries the same
+understanding as standing guidance, so the knowledge is present even when neither
+lesson is selected.
 
 ### Rejected material
 
@@ -295,6 +391,7 @@ in source is not available in Production until the app is published.
 | Version | Date | Change |
 |---|---|---|
 | `adi-language-2026-12-21` | 2026-12-21 | ADI-LANG-01. The authority is established: identity, sixteen subjects, twenty-six lessons, deterministic budgeted selection, and connection to both existing writers. |
+| `adi-language-2026-12-21.2` | 2026-12-21 | Section 1C. Two conditional Artcoustic product knowledge lessons added: ADI-LANG-027, the scalability of the range, and ADI-LANG-028, sensitivity and efficiency. Subject 12 gains the same understanding as standing guidance and is extended to the Design Intent and Dynamic Range sections. No engineering calculation, product selection rule or evidence rule changed. |
 
 A revision bumps `ADI_LANGUAGE_VERSION` and adds a row here. The version is recorded
 in the generation's own audit metadata and is never part of an evidence fingerprint.
