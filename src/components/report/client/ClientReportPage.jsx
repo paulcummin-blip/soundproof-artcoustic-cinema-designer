@@ -206,6 +206,9 @@ export default function ClientReportPage({
             rows={printData.rows}
             systemFormat={printData.systemFormat}
             commercialIntroduction={printData.commercialIntroduction || null}
+            commercialIntroductionProvenance={printData.commercialIntroductionProvenance || null}
+            narrativePresent={printData.narrativePresent === true}
+            legacyRecord={printData.legacyRecord === true}
             print
           />
         )}
@@ -558,6 +561,7 @@ export default function ClientReportPage({
           pageType={printData?.type}
           productsSelected={productsSelected}
           engineeringSummary={engineeringSummary}
+          commercialCommentaryPresent={Boolean(printData?.commercialNarrative)}
           bassPerformance={printData?.bassPerformance ?? null}
         />
       </div>

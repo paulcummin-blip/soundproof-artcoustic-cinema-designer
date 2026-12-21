@@ -1,0 +1,274 @@
+/**
+ * writerEvaluationRunner.js (shared)
+ * ----------------------------------
+ * ADI-WRITER-02. THE CONTROLLED COMPARISON, and how it is made inert.
+ *
+ * One call evaluates one candidate against one fixture: it builds the writer input
+ * from the frozen pack with the REAL builders, builds the prompt for that
+ * candidate's profile, makes ONE provider call through the injected transport,
+ * reads the result with the REAL validator, and optionally runs the senior editorial
+ * pass over that same draft.
+ *
+ * IT MAKES NO CALL OF ITS OWN. A provider must be injected. With no transport — or
+ * no credential for a direct candidate — the candidate is reported as `skipped`
+ * with the reason, so the whole comparison can be assembled, tested and inspected
+ * without a single chargeable request.
+ *
+ * THE ORIGINAL DRAFT IS KEPT BESIDE THE EDITED ONE. Candidate E reviews D's own
+ * original draft rather than regenerating it, and both are returned, so the effect
+ * of the editorial pass can be measured as a difference rather than inferred.
+ *
+ * NOTHING IS WRITTEN. No entity, no file, no project, no narrative record. The
+ * result is returned to the caller and to nobody else.
+ *
+ * Pure apart from the injected transports: no React, no SDK, no runtime-specific APIs.
+ */
+
+import { buildDesignIntentWriterInput } from '../reportDesignIntent/buildDesignIntentWriterInput.js';
+import { buildWriterPrompt } from '../proposalWriter/writerPromptBuilder.js';
+import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
+import { COMMERCIAL_SECTIONS } from '../reportDesignIntent/commercialNarrative.js';
+import { buildConciseWriterInput, measureWriterPayload, CONCISE_WRITER_PROFILE } from './conciseWriterInput.js';
+import { buildConciseWriterPrompt } from './conciseWriterPrompt.js';
+import { PROMPT_PROFILE, EVALUATION_PROVIDER, evaluationCandidate, verifyCandidate } from './writerEvaluationCatalogue.js';
+import { callOpenAiProvider } from './openAiProvider.js';
+import { runEditorialReview, EDITORIAL_OUTCOME } from './editorialReviewStage.js';
+import { buildSectionProvenance } from './writerProvenance.js';
+import { commercialSectionsFromDraft } from '../reportDesignIntent/commercialNarrative.js';
+
+/** The published rates used to report cost where usage is returned. */
+export const DEFAULT_PRICING = Object.freeze({
+  'gpt-6.3-astra': { input_per_million: 8, output_per_million: 40, source: 'OpenAI published API pricing, short-context' },
+});
+
+function requestSections() {
+  return COMMERCIAL_SECTIONS.map((entry) => entry.section);
+}
+
+/** The writer input and the prompt for one candidate's profile. */
+function prepareCandidate({ pack, candidate }) {
+  const writerInput = buildDesignIntentWriterInput({ pack, reportLabel: 'Project Report' });
+  if (candidate.promptProfile === PROMPT_PROFILE.CONCISE) {
+    const conciseInput = buildConciseWriterInput({
+      writerInput,
+      documentKind: 'technical_report',
+    });
+    if (!conciseInput) return null;
+    return {
+      input: conciseInput,
+      prompt: buildConciseWriterPrompt({ input: conciseInput }),
+      profile: CONCISE_WRITER_PROFILE,
+    };
+  }
+  return {
+    input: writerInput,
+    prompt: buildWriterPrompt({ input: writerInput }),
+    profile: 'production-full',
+  };
+}
+
+/** Cost, where usage was returned and a published rate exists. */
+export function estimateCost({ model = null, usage = null, pricing = DEFAULT_PRICING } = {}) {
+  const rate = model ? pricing[model] : null;
+  const inputTokens = Number(usage?.input_tokens);
+  const outputTokens = Number(usage?.output_tokens);
+  if (!rate || !Number.isFinite(inputTokens) || !Number.isFinite(outputTokens)) {
+    return { available: false, reason: rate ? 'usage_not_returned' : 'no_published_rate_for_this_model' };
+  }
+  const input = (inputTokens / 1_000_000) * rate.input_per_million;
+  const output = (outputTokens / 1_000_000) * rate.output_per_million;
+  return {
+    available: true,
+    currency: 'USD',
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    input_cost: Number(input.toFixed(6)),
+    output_cost: Number(output.toFixed(6)),
+    total_cost: Number((input + output).toFixed(6)),
+    rate_source: rate.source,
+  };
+}
+
+/** One provider call, through whichever transport the candidate names. */
+async function callCandidate({ candidate, prompt, providers }) {
+  if (candidate.provider === EVALUATION_PROVIDER.OPENAI_DIRECT) {
+    return callOpenAiProvider({
+      apiKey: providers?.openai?.apiKey ?? null,
+      fetchImpl: providers?.openai?.fetchImpl ?? null,
+      prompt,
+      model: candidate.model,
+      reasoningEffort: candidate.reasoningEffort || 'high',
+    });
+  }
+  const gateway = providers?.gateway;
+  if (typeof gateway !== 'function') {
+    return { received: false, provider_error: 'no_transport: no gateway transport was supplied.', provider: null, usage: null };
+  }
+  const startedAt = Date.now();
+  try {
+    const raw = await gateway({ prompt, model: candidate.model });
+    const output = typeof raw === 'string' ? raw : (raw?.output ?? raw ?? null);
+    return {
+      output: output === null ? null : output,
+      received: output !== null,
+      provider_error: null,
+      provider: {
+        provider: EVALUATION_PROVIDER.GATEWAY,
+        requested_model: candidate.model,
+        returned_model: raw?.model ?? candidate.model ?? null,
+        duration_ms: Date.now() - startedAt,
+      },
+      usage: raw?.usage ?? null,
+    };
+  } catch (error) {
+    return {
+      received: false,
+      provider_error: String(error?.message || 'The gateway call failed.').slice(0, 500),
+      provider: { provider: EVALUATION_PROVIDER.GATEWAY, requested_model: candidate.model, duration_ms: Date.now() - startedAt },
+      usage: null,
+    };
+  }
+}
+
+/**
+ * Evaluate one candidate against one fixture.
+ *
+ * @param {Object} input
+ * @param {Object} input.fixture — a COMPARISON_FIXTURES entry
+ * @param {string} input.candidateId — A to F
+ * @param {Object} [input.providers] — { gateway, openai: { apiKey, fetchImpl } }
+ * @param {Object|null} [input.originalDraft] — for an editorial candidate, the
+ *   original draft to review (candidate E reviews D's)
+ * @returns {Promise<Object>} the record
+ */
+export async function runEvaluationCandidate({ fixture, candidateId, providers = {}, originalDraft = null } = {}) {
+  const candidate = evaluationCandidate(candidateId);
+  if (!candidate || !fixture?.pack) {
+    return { candidate_id: candidateId, fixture_id: fixture?.id ?? null, skipped: true, reason: 'unknown_candidate_or_fixture' };
+  }
+
+  const prepared = prepareCandidate({ pack: fixture.pack, candidate });
+  if (!prepared) {
+    return { candidate_id: candidateId, fixture_id: fixture.id, skipped: true, reason: 'brief_unavailable' };
+  }
+
+  const verification = verifyCandidate(candidate, {
+    openAiCredentialPresent: typeof providers?.openai?.apiKey === 'string' && providers.openai.apiKey.trim().length > 0,
+  });
+
+  const base = {
+    candidate_id: candidateId,
+    fixture_id: fixture.id,
+    label: candidate.label,
+    provider: candidate.provider,
+    requested_model: candidate.model,
+    prompt_profile: candidate.promptProfile,
+    reasoning_effort: candidate.reasoningEffort ?? null,
+    prompt_size: measureWriterPayload(prepared.prompt),
+    input_size: measureWriterPayload(prepared.input),
+    verified: verification.usable,
+    verification_reasons: verification.reasons,
+  };
+
+  // ── THE EDITORIAL CANDIDATES REVIEW AN EXISTING DRAFT, THEY NEVER REGENERATE ──
+  if (candidate.editorial === true) {
+    if (!originalDraft) {
+      return { ...base, skipped: true, reason: 'no_original_draft_to_review' };
+    }
+    const review = await runEditorialReview({
+      draft: originalDraft,
+      brief: prepared.input.commercial_brief,
+      disclosures: prepared.input.commercial_brief?.material_disclosures || [],
+      purpose: prepared.input.commercial_brief?.purpose || null,
+      invokeEditor: async (prompt) => {
+        const called = await callCandidate({ candidate, prompt, providers });
+        if (!called.received) throw new Error(called.provider_error || 'no_review');
+        return called.output;
+      },
+      validate: (revised) => {
+        const checked = validateWriterOutput({ input: prepared.input, output: revised });
+        return { ok: checked.valid === true, violations: checked.violations };
+      },
+    });
+    return {
+      ...base,
+      skipped: false,
+      editorial_outcome: review.outcome,
+      editorial_findings: review.findings,
+      editorial_violations: review.violations,
+      improved: review.outcome === EDITORIAL_OUTCOME.IMPROVED,
+      original: review.original,
+      draft: review.outcome === EDITORIAL_OUTCOME.IMPROVED ? review.revised : review.original,
+    };
+  }
+
+  if (!verification.usable) {
+    return { ...base, skipped: true, reason: 'candidate_unverified' };
+  }
+
+  const called = await callCandidate({ candidate, prompt: prepared.prompt, providers });
+  if (!called.received) {
+    return { ...base, skipped: false, provider_failed: true, provider_error: called.provider_error, provider_metadata: called.provider ?? null };
+  }
+
+  const validation = validateWriterOutput({ input: prepared.input, output: called.output });
+  const draft = validation.output ?? called.output;
+  const sections = validation.valid === true
+    ? commercialSectionsFromDraft(draft).sections
+    : null;
+
+  return {
+    ...base,
+    skipped: false,
+    provider_failed: false,
+    provider_metadata: called.provider ?? null,
+    usage: called.usage ?? null,
+    cost: estimateCost({ model: called.provider?.returned_model ?? candidate.model, usage: called.usage ?? null }),
+    valid: validation.valid === true,
+    violations: validation.violations || [],
+    sections,
+    provenance: buildSectionProvenance({
+      requested: requestSections(),
+      sections: sections || {},
+      returned: validation.valid === true ? commercialSectionsFromDraft(draft) : null,
+      corrected: false,
+      accepted: validation.valid === true,
+    }),
+    draft,
+  };
+}
+
+/**
+ * Evaluate a whole round: every candidate against every fixture.
+ *
+ * @param {Object} input
+ * @param {Array<Object>} [input.fixtures] — defaults to the four comparison fixtures
+ * @param {Array<string>} [input.candidateIds] — defaults to the draft candidates
+ * @param {Object} [input.providers]
+ * @returns {Promise<{ records: Array<Object>, generated_at: string }>}
+ */
+export async function runEvaluationRound({ fixtures = [], candidateIds = [], providers = {} } = {}) {
+  const records = [];
+  const draftsByFixture = new Map();
+
+  for (const fixture of fixtures) {
+    for (const candidateId of candidateIds) {
+      const candidate = evaluationCandidate(candidateId);
+      // An editorial candidate reviews the original draft it names, and only that.
+      const basis = candidate?.editorialBasis;
+      const originalDraft = basis && draftsByFixture.get(fixture.id)?.get(basis)
+        ? draftsByFixture.get(fixture.id).get(basis)
+        : null;
+      const record = await runEvaluationCandidate({ fixture, candidateId, providers, originalDraft });
+      records.push(record);
+      if (!candidate?.editorial && record.draft) {
+        if (!draftsByFixture.has(fixture.id)) draftsByFixture.set(fixture.id, new Map());
+        draftsByFixture.get(fixture.id).set(candidateId, record.draft);
+      }
+    }
+  }
+
+  return { records, generated_at: new Date().toISOString() };
+}
+
+export default runEvaluationCandidate;

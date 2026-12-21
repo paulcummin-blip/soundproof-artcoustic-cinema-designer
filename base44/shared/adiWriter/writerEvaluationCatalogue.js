@@ -1,0 +1,161 @@
+/**
+ * writerEvaluationCatalogue.js (shared)
+ * -------------------------------------
+ * ADI-WRITER-02. THE SIX COMPARISON CANDIDATES, and the check that decides whether
+ * a candidate can actually be run.
+ *
+ * A candidate is a PROVIDER, a MODEL and a PROMPT PROFILE. Nothing else. Two
+ * candidates that differ only in prompt measure the prompt; two that differ only in
+ * provider measure the provider. The catalogue states each one exactly, so a result
+ * can never be attributed to the wrong variable.
+ *
+ * A GATEWAY ALIAS IS NOT A MODEL IDENTIFIER. The gateway reports the alias it was
+ * asked for. The direct OpenAI adapter reports the model the provider says it used.
+ * Those are different statements, and a result is only ever labelled with the one
+ * its own path actually returned.
+ *
+ * Pure: no React, no SDK, no runtime-specific APIs.
+ */
+
+/** The prompt profiles a candidate may use. */
+export const PROMPT_PROFILE = Object.freeze({
+  CURRENT_FULL: 'current_full',
+  CONCISE: 'concise',
+});
+
+/** The providers a candidate may use. */
+export const EVALUATION_PROVIDER = Object.freeze({
+  GATEWAY: 'base44-ai-gateway',
+  OPENAI_DIRECT: 'openai',
+});
+
+/**
+ * The model identifiers the platform currently documents for its AI gateway. A
+ * candidate that names an id outside this list is reported as unverified rather
+ * than silently attempted: an unlisted id is not evidence that a model exists.
+ */
+export const VERIFIED_GATEWAY_MODELS = Object.freeze([
+  'automatic',
+  'gemini_3_8_flash',
+  'gpt_6_luna',
+  'claude-sonnet-5',
+  'claude_opus_5_5',
+  'gpt_6_sol',
+  'claude_fable_5_1',
+  'glm_5_2',
+  'gpt_6_3_astra',
+]);
+
+/**
+ * THE SIX CANDIDATES.
+ *
+ * A — the production baseline: the gateway's default writer model, the full
+ *     current prompt. This is the control, and it is never changed by this work.
+ * B — the same model with the concise brief: the prompt experiment on its own.
+ * C — an explicitly selected premium gateway model with the concise brief: the
+ *     gateway-model experiment on its own.
+ * D — a direct premium OpenAI GPT with the concise brief and high reasoning: the
+ *     provider-and-model experiment.
+ * E — D's own original draft, then a separate editorial review: the second-pass
+ *     experiment, measured against D's draft rather than against a fresh one.
+ * F — the strongest Base44 comparison draft (B or C, decided by the blind score),
+ *     then the same editorial review: the second-pass experiment on the gateway.
+ */
+export const EVALUATION_CANDIDATES = Object.freeze([
+  {
+    id: 'A',
+    label: 'Current gateway, current prompt',
+    provider: EVALUATION_PROVIDER.GATEWAY,
+    model: null,
+    modelNote: 'the writer default; the gateway is asked without an explicit override',
+    promptProfile: PROMPT_PROFILE.CURRENT_FULL,
+    editorial: false,
+  },
+  {
+    id: 'B',
+    label: 'Current gateway, concise brief',
+    provider: EVALUATION_PROVIDER.GATEWAY,
+    model: null,
+    modelNote: 'the writer default; the gateway is asked without an explicit override',
+    promptProfile: PROMPT_PROFILE.CONCISE,
+    editorial: false,
+  },
+  {
+    id: 'C',
+    label: 'Premium gateway model, concise brief',
+    provider: EVALUATION_PROVIDER.GATEWAY,
+    model: 'gpt_6_3_astra',
+    modelNote: 'explicitly selected from the platform gateway model list',
+    promptProfile: PROMPT_PROFILE.CONCISE,
+    editorial: false,
+  },
+  {
+    id: 'D',
+    label: 'Direct OpenAI premium GPT, concise brief, high reasoning',
+    provider: EVALUATION_PROVIDER.OPENAI_DIRECT,
+    model: 'gpt-6.3-astra',
+    modelNote: 'direct API model identifier; not assumed identical to any gateway alias',
+    promptProfile: PROMPT_PROFILE.CONCISE,
+    reasoningEffort: 'high',
+    editorial: false,
+  },
+  {
+    id: 'E',
+    label: 'Direct OpenAI premium GPT, then senior editorial review',
+    provider: EVALUATION_PROVIDER.OPENAI_DIRECT,
+    model: 'gpt-6.3-astra',
+    modelNote: 'the editorial pass reviews D\'s own original draft, never a regenerated one',
+    promptProfile: PROMPT_PROFILE.CONCISE,
+    reasoningEffort: 'high',
+    editorial: true,
+    editorialBasis: 'D',
+  },
+  {
+    id: 'F',
+    label: 'Strongest gateway draft, then senior editorial review',
+    provider: EVALUATION_PROVIDER.GATEWAY,
+    model: null,
+    modelNote: 'the editorial pass reviews the higher-scoring gateway draft (B or C)',
+    promptProfile: PROMPT_PROFILE.CONCISE,
+    editorial: true,
+    editorialBasis: 'B_or_C',
+  },
+]);
+
+/** One candidate by id, or null. */
+export function evaluationCandidate(id) {
+  return EVALUATION_CANDIDATES.find((entry) => entry.id === id) || null;
+}
+
+/** The candidates that make exactly one provider call. */
+export const DRAFT_CANDIDATES = Object.freeze(
+  EVALUATION_CANDIDATES.filter((entry) => entry.editorial !== true).map((entry) => entry.id),
+);
+
+/**
+ * Whether a candidate can be run, and why not where it cannot.
+ *
+ * @param {Object} candidate
+ * @param {Object} [input]
+ * @param {boolean} [input.openAiCredentialPresent] — whether the secret is configured
+ * @param {Array<string>} [input.gatewayModels] — the models the platform documents
+ * @returns {{ usable: boolean, reasons: Array<string> }}
+ */
+export function verifyCandidate(candidate, { openAiCredentialPresent = false, gatewayModels = VERIFIED_GATEWAY_MODELS } = {}) {
+  const reasons = [];
+  if (!candidate) return { usable: false, reasons: ['no_candidate'] };
+
+  if (candidate.provider === EVALUATION_PROVIDER.OPENAI_DIRECT) {
+    if (!openAiCredentialPresent) reasons.push('openai_credential_absent');
+  } else if (candidate.provider === EVALUATION_PROVIDER.GATEWAY) {
+    if (candidate.model && !gatewayModels.includes(candidate.model)) {
+      reasons.push(`gateway_model_unverified:${candidate.model}`);
+    }
+  } else {
+    reasons.push(`unknown_provider:${candidate.provider}`);
+  }
+
+  return { usable: reasons.length === 0, reasons };
+}
+
+export default EVALUATION_CANDIDATES;

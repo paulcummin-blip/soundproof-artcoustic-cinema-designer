@@ -43,6 +43,8 @@ import { reviewDesignIntentCoverage, CONTEXT_COVERAGE_MISSING } from './designIn
 import { isEligibleForWordingCorrection } from '../proposalWriter/writerCorrectionPolicy.js';
 import { buildCorrectionPromptBlock } from '../proposalWriter/writerCorrectionPrompt.js';
 import { callWriterProvider } from '../proposalWriter/writerProvider.js';
+import { COMMERCIAL_SECTIONS } from './commercialNarrative.js';
+import { buildSectionProvenance } from '../adiWriter/writerProvenance.js';
 import { validateWriterOutput, parseWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { validatorProvenance } from '../proposalWriter/validatorProvenance.js';
 import {
@@ -556,6 +558,21 @@ export async function runReportDesignIntent({
   const acceptedSections = validation?.valid === true
     ? commercialSectionsForRecord(commercialSectionsFromDraft(acceptedDraft).sections)
     : null;
+  // ADI-WRITER-02 (defect E): WHAT HAPPENED TO EACH SECTION, recorded beside the
+  // words. A rendered page shows text; it does not show whether a section was
+  // accepted as written, repaired by the bounded correction, or deliberately
+  // returned empty — and those are different facts. Diagnostic metadata only: no
+  // copy, no prompt, no provider response, no client detail.
+  const draftSections = validation?.valid === true
+    ? commercialSectionsFromDraft(acceptedDraft)
+    : null;
+  const sectionProvenance = buildSectionProvenance({
+    requested: COMMERCIAL_SECTIONS.map((entry) => entry.section),
+    sections: acceptedSections || {},
+    returned: draftSections,
+    corrected: correction?.succeeded === true,
+    accepted: validation?.valid === true,
+  });
   const provenance = validatorProvenance();
 
   const providerIdentity = {
@@ -635,6 +652,9 @@ export async function runReportDesignIntent({
     // Design Intent and the five sections the report prints after it, from one
     // draft and one request.
     sections: acceptedSections,
+    // ADI-WRITER-02 (defect E): the per-section account, so a later reader can
+    // establish which sections were written, corrected or deliberately omitted.
+    sectionProvenance,
     sourceFingerprints,
     evidencePackFingerprint: pack.pack_fingerprint ?? null,
     inputFingerprint: writerInput.input_fingerprint ?? null,
