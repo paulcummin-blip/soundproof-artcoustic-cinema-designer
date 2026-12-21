@@ -45,6 +45,7 @@ test('the permanent requirements register exists with every accepted section', (
     '## 12. Physical design integrity and intentional editing',
     '## 13. Commercial editorial standard for client documents',
     '## 14. ADI Language: the shared editorial authority',
+    '## 15. ADI Knowledge: specialist understanding, never authority',
   ]) {
     assert.ok(doc.includes(heading), `${heading} is missing from the register`);
   }
@@ -55,7 +56,7 @@ test('the permanent requirements register exists with every accepted section', (
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  assert.equal(sections.length, 14);
+  assert.equal(sections.length, 15);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),
