@@ -29,7 +29,7 @@
  */
 
 /** The generation of this authority, so a refinement is always traceable. */
-export const REPORT_COMMERCIAL_AUTHORITY_VERSION = 'report-commercial-writing-2026-12-21';
+export const REPORT_COMMERCIAL_AUTHORITY_VERSION = 'report-commercial-writing-2026-12-21.2';
 
 export const REPORT_COMMERCIAL_WRITING_AUTHORITY = [
   '=== THE PROJECT REPORT OPENS AS A COMMERCIAL INTRODUCTION, PROVED BY THE ENGINEERING ===',

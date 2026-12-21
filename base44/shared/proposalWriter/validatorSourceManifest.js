@@ -46,7 +46,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '51728318dbb3b4eba525cb7d5b4b6bb22efedc3e12ae9b27fac09321224423ef',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '80ca21f23115470e485825c58c74762ea30fc22abf26d127cf82a9939044fdc9',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
   // The cinema sound editorial knowledge: the opening and overview direction and the

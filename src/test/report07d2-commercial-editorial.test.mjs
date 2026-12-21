@@ -260,7 +260,7 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
     });
     const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
-    assert.match(copy['Spatial Resolution'], /Effects that belong above the listener arrive from above/);
+    assert.match(copy['Spatial Resolution'], /spacing and level matching of the overhead loudspeakers/);
     assert.match(copy['Spatial Resolution'], /overhead loudspeakers/);
   });
 

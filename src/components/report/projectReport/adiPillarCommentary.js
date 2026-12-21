@@ -204,10 +204,7 @@ const SPATIAL_RESOLUTION = Object.freeze([
     // Angular spacing (P9) AND level matching (P10): the paragraph claims both,
     // and neither result establishes the other. The overheads must be installed.
     when: (ctx) => ctx.counts.overheads >= 1 && ctx.all([[9, 3], [10, 3]]),
-    text: () => 'Effects that belong above the listener arrive from above. The overhead loudspeakers are '
-      + 'placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a '
-      + 'position of their own in the room rather than being pulled towards the screen, and that sense of '
-      + 'height holds across the seating.',
+    text: () => 'The spacing and level matching of the overhead loudspeakers help you follow a sound as it moves above you. Think of the footsteps of someone crossing the floor upstairs.',
   },
   {
     ref: 'SR-2',
@@ -338,9 +335,7 @@ const TIMBRE_MATCHING = Object.freeze([
     // therefore states consistency alone: it does not claim bass depth (P18), an
     // output capability (P14) or an identical subjective weight at every seat.
     when: (ctx) => ctx.level(20) >= 3,
-    text: () => 'The predicted bass response holds its consistency across the seating, so the low end of the '
-      + 'soundtrack stays even from seat to seat instead of favouring one position in the room. That evenness '
-      + 'is what keeps the bass balanced wherever you are sitting.',
+    text: () => 'The design predicts consistent bass from seat to seat. That matters when watching together, because the balance of bass in the soundtrack changes very little across the assessed seating.',
   },
   {
     ref: 'TM-3',
