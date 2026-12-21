@@ -34,7 +34,9 @@ const TICK_MARKS = [15, 20, 25, 30, 35];
 // generous on the PDF but never crowds the scale it sits on.
 const VARIANT_GEOMETRY = {
   screen: {
-    maxWidth: 500,
+    // REPORT-08E: the scale states the published thresholds, so it is drawn to
+    // the content width of the assessment above it rather than to a fixed box.
+    maxWidth: "100%",
     padding: "0 12px",
     marginTop: 20,
     labelRowHeight: 26,
@@ -44,11 +46,13 @@ const VARIANT_GEOMETRY = {
     dotBorder: 3,
     trackHeight: 3,
     boundaryHeight: 12,
+    gradeLabelRowHeight: 16,
+    gradeLabelFontSize: 10,
     tickRowHeight: 18,
     tickFontSize: 10,
   },
   print: {
-    maxWidth: 430,
+    maxWidth: "100%",
     padding: "0 10px",
     marginTop: 18,
     labelRowHeight: 22,
@@ -58,10 +62,19 @@ const VARIANT_GEOMETRY = {
     dotBorder: 2.5,
     trackHeight: 2,
     boundaryHeight: 10,
+    gradeLabelRowHeight: 12,
+    gradeLabelFontSize: 8,
     tickRowHeight: 14,
     tickFontSize: 8,
   },
 };
+
+/** Keeps a boundary label inside the scale at either end. */
+function boundaryLabelTransform(pct) {
+  if (pct <= 8) return "translateX(0)";
+  if (pct >= 92) return "translateX(-100%)";
+  return "translateX(-50%)";
+}
 
 /** Keeps the label beside the marker without pushing it off either end. */
 function markerLabelTransform(pct) {
@@ -158,6 +171,29 @@ export default function BassExtensionScale({ achievedHz, targetBasis, variant = 
             zIndex: 2,
           }} />
         )}
+      </div>
+
+      {/* The published thresholds, named. Each boundary tick above is labelled
+          with the RP22 level it marks on the target basis actually used, so the
+          scale states the published performance thresholds rather than showing
+          three unexplained marks. */}
+      <div style={{ position: "relative", height: geometry.gradeLabelRowHeight, marginTop: 2 }}>
+        {boundaryMarks.map((mark) => (
+          <div key={`label-${mark.level}`} style={{
+            position: "absolute",
+            left: `${mark.pct}%`,
+            transform: boundaryLabelTransform(mark.pct),
+            fontSize: geometry.gradeLabelFontSize,
+            fontWeight: 600,
+            letterSpacing: "0.04em",
+            color: "#625143",
+            fontFamily: HEADING_FONT,
+            whiteSpace: "nowrap",
+            lineHeight: 1,
+          }}>
+            {mark.level}
+          </div>
+        ))}
       </div>
 
       {/* Tick labels */}
