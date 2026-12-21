@@ -350,6 +350,10 @@ Selection is deterministic, bounded and cheap:
    actually given are sent in priority order until a character budget is reached.
 3. The approved lessons matching those sections, and the verified characteristics of
    this cinema, are sent best match first, until their own budget is reached.
+4. Every lesson is teaching material. The example rule sent with it states that the
+   weaker passage, the preferred direction, the reason and the principle are read for
+   the judgement they demonstrate and are never copy: a principle is a thing to look
+   for, not a sentence to place in the document.
 
 **The budget is the ceiling, not the catalogue.** A lesson or subject that does not
 fit is simply not sent; it stays available to a task it does fit. That is what lets
