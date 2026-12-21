@@ -31,8 +31,7 @@ import {
 } from './technicalReportGeneration';
 import SoundProofBrandLockup from '@/components/branding/SoundProofBrandLockup';
 
-function ReportProgressMessage({ seconds, preparing }) {
-  if (!preparing) return null;
+function ReportProgressMessage({ seconds }) {
   if (seconds < 15) return <>ADI is preparing your report.</>;
   const still = seconds >= 40 ? <strong style={{ fontWeight: 700 }}>STILL</strong>
     : seconds >= 30 ? <em style={{ fontStyle: 'italic' }}>still</em> : 'still';
@@ -364,7 +363,7 @@ export default function TechnicalReportGenerationOverlay({
               keep their exact position whether or not this text is showing. */}
           <div role="status" style={{ minHeight: 34, marginTop: GAP.reassurance, fontSize: 13, lineHeight: 1.6, color: MUTED }}>
             {working && <div style={{ color: TAUPE }}>
-              <ReportProgressMessage seconds={liveElapsedSeconds} preparing={steps[0]?.state === STEP_STATE.ACTIVE} />
+              <ReportProgressMessage seconds={liveElapsedSeconds} />
             </div>}
             {showReassurance && (
               <>

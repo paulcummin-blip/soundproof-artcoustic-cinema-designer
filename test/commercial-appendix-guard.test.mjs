@@ -8,7 +8,7 @@ function mounted({summary='Summary',project='P',version='V',fingerprint='E',rati
  const blocks={
    'performance-summary':{textContent:summary,dataset:{reportProject:project, reportVersion:version,reportEngineering:fingerprint}},
    'asdr-scorecard':rating?{textContent:'Rating'}:null,
-   'saved-dsp':rows?{querySelectorAll:sel=>sel==='tbody tr'?{length:rows}:[]}:null
+   'cabinet-count':rows?{dataset:{activeCabinets:String(rows)}}:null
  };
  const appendix={querySelector:sel=>blocks[sel.match(/"([^"]+)"/)?.[1]]};
  return {querySelector:sel=>sel==='.project-report-technical-document'?appendix:null};

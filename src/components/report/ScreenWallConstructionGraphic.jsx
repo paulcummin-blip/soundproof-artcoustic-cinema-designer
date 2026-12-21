@@ -143,7 +143,7 @@ function fmtM(v) {
 }
 
 function fmtMm(m) {
-  return `${Math.round(num(m) * 1000)}mm`;
+  return `${Math.round(num(m) * 1000)} mm`;
 }
 
 function fmtDeg(deg) {
@@ -213,7 +213,7 @@ function DimLine({ x1, y1, x2, y2, text, offset = 0, vertical = false, textOffse
         <line x1={x1} y1={y1} x2={dimX} y2={y1} stroke={COLORS.extension} strokeWidth="0.5" />
         <line x1={x2} y1={y2} x2={dimX} y2={y2} stroke={COLORS.extension} strokeWidth="0.5" />
         <line x1={dimX} y1={y1} x2={dimX} y2={y2} stroke={COLORS.dimension} strokeWidth="0.7" />
-        <DimText x={dimX + textOffset} y={midY - 4} text={text} anchor="start" rotate={textRotate} withBackground={textBackground} />
+        <DimText x={dimX + textOffset} y={midY - 4} text={text} anchor="middle" rotate={textRotate} withBackground={textBackground} />
       </g>
     );
   }
@@ -495,12 +495,20 @@ export default function ScreenWallConstructionGraphic({
         <rect x={wallX} y={wallY} width={wallPxW} height={wallPxH} fill="none" stroke={COLORS.wall} strokeWidth="1.4" />
 
 
-        {/* Right vertical dimensions (5 staggered) */}
-        <DimLine x1={wallX + wallPxW} y1={mapY(0)} x2={wallX + wallPxW} y2={mapY(roomH)} text={['ROOM HEIGHT', fmtM(roomH)]} offset={40} vertical textOffset={8} textY={mapY(roomH / 2)} textRotate={-90} textBackground />
-        <DimLine x1={mapX(screenOuterX + screenOuterW)} y1={mapY(screenOuterY)} x2={mapX(screenOuterX + screenOuterW)} y2={mapY(screenOuterTop)} text={['OVERALL SCREEN HEIGHT', fmtM(screenOuterH)]} offset={80} vertical textOffset={8} textY={mapY((screenOuterY + screenOuterTop) / 2)} textRotate={-90} textBackground />
-        <DimLine x1={mapX(screenInnerX + screenViewW)} y1={mapY(screenInnerBottom)} x2={mapX(screenInnerX + screenViewW)} y2={mapY(screenInnerTop)} text={['VIEWABLE IMAGE HEIGHT', fmtM(screenViewH)]} offset={120} vertical textOffset={8} textY={mapY((screenInnerBottom + screenInnerTop) / 2)} textRotate={-90} textBackground />
-        <DimLine x1={wallX + wallPxW} y1={mapY(0)} x2={wallX + wallPxW} y2={mapY(screenTop)} text={['SCREEN TOP', fmtM(screenTop)]} offset={160} vertical textOffset={8} textY={mapY(screenTop / 2)} textRotate={-90} textBackground />
-        <DimLine x1={wallX + wallPxW} y1={mapY(0)} x2={wallX + wallPxW} y2={mapY(screenBottom)} text={['SCREEN BOTTOM', fmtM(screenBottom)]} offset={200} vertical textOffset={8} textY={mapY(screenBottom / 2)} textRotate={-90} textBackground />
+        {/* Wall-relative dimension rails. Short references stay legible on narrow screens. */}
+        {[
+          [mapX(screenInnerX + screenViewW), screenInnerBottom, screenInnerTop, 'Image', screenViewH],
+          [mapX(screenOuterX + screenOuterW), screenOuterY, screenOuterTop, 'Frame', screenOuterH],
+          [wallX + wallPxW, 0, screenBottom, 'Sill', screenBottom],
+          [wallX + wallPxW, 0, screenTop, 'Top', screenTop],
+          [wallX + wallPxW, 0, roomH, 'Room', roomH],
+        ].map(([edge, bottom, top, label, value], i) => (
+          <DimLine key={label} x1={edge} x2={edge} y1={mapY(bottom)} y2={mapY(top)}
+            text={label === 'Sill' ? fmtM(value) : label + '  ' + fmtM(value)}
+            offset={wallX + wallPxW + 32 + i * 42 - edge} vertical textOffset={-6}
+            textY={Math.min(mapY((bottom + top) / 2), wallY + wallPxH - 40)}
+            textRotate={-90} textBackground />
+        ))}
 
         {/* Speakers */}
         {drawnSpeakers.map((item) => {
@@ -555,9 +563,10 @@ export default function ScreenWallConstructionGraphic({
 
         {/* Acoustic centre band (light dashed/tinted) */}
         <rect x={mapX(screenInnerX)} y={mapY(bandTop)} width={screenViewW * scale} height={(bandTop - bandBottom) * scale} fill={COLORS.bandFill} fillOpacity="0.04" stroke={COLORS.bandStroke} strokeWidth="0.5" strokeDasharray="3 3" />
-        <text x={mapX(screenInnerX + screenViewW / 2)} y={mapY(bandTop) - 6} fontSize={LABEL} fill={COLORS.muted} textAnchor="middle" fontFamily={BODY_FONT}>
-          Acoustic centre band
-        </text>
+        <g transform="translate(557 610)">
+          <rect width="20" height="12" fill={COLORS.bandFill} fillOpacity="0.08" stroke={COLORS.bandStroke} strokeDasharray="3 3" />
+          <text x="27" y="11" fontSize={LABEL} fill={COLORS.muted} fontFamily={BODY_FONT}>Acoustic centre band</text>
+        </g>
 
         {/* Bottom horizontal positioning chain */}
         {sortedByX.length > 0 && (() => {
@@ -574,7 +583,7 @@ export default function ScreenWallConstructionGraphic({
             const dist = p2.x - p1.x;
             if (dist < 1) continue;
             const distM = dist / scale;
-            const offset = i % 2 === 0 ? 28 : 48;
+            const offset = dist < 60 && i % 2 ? 48 : 28;
             chain.push(
               <DimLine key={`chain-${i}`} x1={p1.x} y1={baseY} x2={p2.x} y2={baseY} text={fmtM(distM)} offset={offset} textBackground />
             );
