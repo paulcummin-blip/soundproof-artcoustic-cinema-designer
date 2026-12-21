@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ADI_SELECTION_FIXTURES, designIntentInputFor, proposalInputFor} from './fixtures/adiSelectionFixtures.mjs';
 import {buildAdiLanguageBlock, ADI_LANGUAGE_BUDGET} from '../base44/shared/adiLanguage/index.js';
-import {selectAdiKnowledge} from '../base44/shared/adiLanguage/adiKnowledge.js';
+import {selectAdiKnowledge, ADI_KNOWLEDGE_SELECTION_LIMIT} from '../base44/shared/adiLanguage/adiKnowledge.js';
 import {buildWriterPrompt} from '../base44/shared/proposalWriter/writerPromptBuilder.js';
 for (const f of ADI_SELECTION_FIXTURES) for (const make of [proposalInputFor, designIntentInputFor]) {
   test(make.name+' '+f.id+' receives bounded context',()=>{
@@ -12,7 +12,7 @@ for (const f of ADI_SELECTION_FIXTURES) for (const make of [proposalInputFor, de
     const prompt=buildWriterPrompt({input});
     assert.ok(prompt.includes(block));
     assert.equal(prompt.split('ADI KNOWLEDGE. Optional background').length,2);
-    assert.ok(s.knowledge_ids.length>0 && s.knowledge_ids.length<=3);
+    assert.ok(s.knowledge_ids.length>0 && s.knowledge_ids.length<=ADI_KNOWLEDGE_SELECTION_LIMIT);
     assert.ok(s.subject_characters<=ADI_LANGUAGE_BUDGET[s.document].subjects);
     assert.equal(JSON.stringify(input),before);
     assert.equal(buildAdiLanguageBlock({input}).block,block);
@@ -22,15 +22,21 @@ for (const f of ADI_SELECTION_FIXTURES) for (const make of [proposalInputFor, de
   });
 }
 const ids=(signals,stated={},sections=['decision_summary'])=>selectAdiKnowledge({signals,stated,sections}).map(k=>k.id);
+// A record that depends on a recorded product is never offered on the strength
+// of a claimed signal: 'unknown' and a model the catalogue does not know leave
+// no product fact, so no product-dependent record may reach the writer.
+const PRODUCT_DEPENDENT = ['K-B02-01','K-B04-01','K-B04-02','K-B04-03','K-C01-05','K-B08-01'];
 test('product facts require recognised models',()=>{
   const signals={compact_room:true,array_model_specified:true};
-  assert.deepEqual(ids(signals,{models:['unknown','SUB9-99'],subwoofers:1}),[]);
+  const unrecorded=ids(signals,{models:['unknown','SUB9-99'],subwoofers:1});
+  assert.deepEqual(unrecorded.filter(id=>PRODUCT_DEPENDENT.includes(id)),[]);
   assert.ok(!ids(signals,{models:['EVOLVE 3-1']}).includes('K-B04-02'));
   assert.ok(ids(signals,{models:['EVOLVE 4-2']}).includes('K-B04-02'));
   assert.ok(ids(signals,{models:['SUB2-12'],subwoofers:1}).includes('K-C01-05'));
 });
 test('dialogue without projection and missing context',()=>{
-  assert.deepEqual(ids({dialogue_priority:true}),['K-A01-03']);
+  // The recorded priority leads the selection; general principles may follow it.
+  assert.equal(ids({dialogue_priority:true})[0],'K-A01-03');
   assert.deepEqual(ids(null),[]);
   assert.deepEqual(ids({dialogue_priority:true},{},['presented_options']),[]);
 });

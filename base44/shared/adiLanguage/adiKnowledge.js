@@ -129,7 +129,7 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     klass: 'K1',
     source: 'BAS p. 3',
     topic: 'bass',
-    weight: 2,
+    weight: 3,
     broad: true,
     sections: [TIMBRE, DYNAMIC, CHANGES],
     signals: ['exceptional_bass_consistency', 'multiple_subwoofers'],
@@ -163,6 +163,7 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     source: 'ART p. 1',
     topic: 'array',
     weight: 2,
+    broad: true,
     fact: 'arrays',
     sections: [SPATIAL, CHANGES, OPTIONS],
     signals: ['array_model_specified'],
@@ -196,6 +197,7 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     source: 'product owner confirmation 21 Dec 2026; ART p. 2; SCR p. 4',
     topic: 'enclosure',
     weight: 2,
+    broad: true,
     fact: 'subs',
     sections: [CHANGES, OVERALL],
     signals: ['architectural_priority', 'bass_priority', 'compact_room'],
@@ -230,6 +232,7 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     topic: 'product',
     weight: 2,
     broad: true,
+    fact: 'products',
     sections: [OPTIONS, OVERALL, SAME, CHANGES],
     signals: ['long_listening_distance', 'compact_room', 'large_screen'],
     text: 'Consider screen width, listening distance and space when explaining model choice. Only attribute a reason the designer recorded.',
@@ -275,7 +278,6 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     topic: 'behind_screen',
     weight: 1,
     requires: ['front_stage_behind_screen'],
-    excludes: ['front_stage_behind_screen'],
     sections: [SPATIAL, OVERALL, SUMMARY, CHANGES],
     signals: ['front_stage_behind_screen', 'acoustically_transparent_screen'],
     text: 'Where the centre sits inside the picture, dialogue stays with the face. Say this only for a confirmed behind-screen centre.',
@@ -671,6 +673,9 @@ export function selectAdiKnowledge({ sections = [], signals: s, stated = {} } = 
   const facts = {
     arrays: products.some((product) => product.array === true),
     subs: products.some((product) => product.kind === 'subwoofer') && stated.subwoofers > 0,
+    // A record about explaining model choice is offered only when a model was
+    // actually recorded: a claimed signal is never enough.
+    products: products.length > 0,
   };
 
   const candidates = [];
@@ -683,7 +688,17 @@ export function selectAdiKnowledge({ sections = [], signals: s, stated = {} } = 
       return total + (PRIORITY_SIGNALS.includes(id) ? 3 : 1);
     }, 0);
     const broad = record.broad === true && general;
-    if (sectionMatch === 0 && signalMatch === 0 && !broad) continue;
+    // The record's own section list is the gate: it is offered for a section it
+    // names, or — when it is broad — for a document that makes a general
+    // statement about the cinema. A record is never offered for a section it
+    // does not name.
+    if (sectionMatch === 0 && !broad) continue;
+    // A record that declares the characteristics it is about is offered only
+    // when this cinema states one of them. A record that declares none is a
+    // general principle, and only a broad one reaches a general statement.
+    if (record.signals && record.signals.length > 0) {
+      if (signalMatch === 0) continue;
+    } else if (!broad) continue;
     candidates.push({
       record,
       score: (sectionMatch * 10) + (signalMatch * 45) + ((record.weight || 0) * 3) + (broad ? 2 : 0),
