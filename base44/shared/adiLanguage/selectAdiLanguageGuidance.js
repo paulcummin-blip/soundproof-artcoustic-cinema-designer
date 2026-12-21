@@ -10,32 +10,46 @@
  *
  * So selection is deterministic, cheap and bounded:
  *
- *   - the identity and the example rule are always sent, in full;
+ *   - the identity, the example rule and the permanent editorial principles are
+ *     always sent, in full;
  *   - the subjects that apply to this document and to the sections the writer was
  *     actually given are sent, in priority order, until a character budget is
  *     reached;
- *   - the approved lessons that match those sections are sent, best match first,
- *     until their own budget is reached.
+ *   - the approved lessons that match those sections AND this cinema's own
+ *     verified characteristics are sent, best match first, until their own
+ *     budget is reached.
  *
- * A lesson or a subject that does not fit the budget is simply not sent. It stays
- * in the catalogue, available to a task it does fit. That is what lets the library
- * grow substantially without the prompt growing with it: the budget is the ceiling,
- * not the library size.
+ * ADI-LANGUAGE-01B. Selection used to consider the document and the section names
+ * only, so every cinema requesting the same sections received the same guidance.
+ * It now also reads a compact, allow-listed relevance summary built from facts the
+ * writer was already given (projectRelevance.js). A lesson may require a verified
+ * characteristic, and may be excluded by one. An absent fact never excludes
+ * anything: only a stated fact can.
  *
- * Nothing here is random, nothing depends on a clock, and the same document and
- * section set always produce the same selection, so a generation can always be
- * traced to the guidance it was given.
+ * FAIRNESS. A candidate that does not fit the remaining budget is skipped, and a
+ * later candidate that does fit is still considered. Ties are broken by a stable
+ * hash of the lesson's own id, never by catalogue position, so reordering the
+ * catalogue cannot create a permanent selection advantage and no lesson gains one
+ * from when it was written. Nothing here is random and nothing depends on a clock.
  *
  * It changes no evidence rule. Every eligibility, scope, product, privacy and
  * validation rule stays exactly where it was: the lessons shape how an eligible
- * observation is expressed and never widen what may be claimed.
+ * observation is expressed and never widen what may be claimed. Selection informs
+ * the writer; it never authorises a claim and never requires that a subject appears
+ * in the finished narrative.
  *
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
-import { ADI_LANGUAGE_IDENTITY, ADI_LANGUAGE_TEMPLATE_RULE, ADI_LANGUAGE_VERSION } from './adiLanguageIdentity.js';
+import {
+  ADI_LANGUAGE_IDENTITY,
+  ADI_LANGUAGE_PERMANENT_PRINCIPLES,
+  ADI_LANGUAGE_TEMPLATE_RULE,
+  ADI_LANGUAGE_VERSION,
+} from './adiLanguageIdentity.js';
 import { ADI_LANGUAGE_SUBJECTS } from './adiLanguageSubjects.js';
-import { ADI_LANGUAGE_LESSONS, isSelectableLesson } from './adiLanguageLessons.js';
+import { ADI_LANGUAGE_LESSONS, adiLanguageLessonWeight, isSelectableLesson } from './adiLanguageLessons.js';
+import { buildProjectRelevance } from './projectRelevance.js';
 
 /** The documents ADI Language governs today. */
 export const ADI_LANGUAGE_DOCUMENT = Object.freeze({
@@ -60,6 +74,9 @@ export const ADI_LANGUAGE_SELECTION_LIMIT = Object.freeze({
   [ADI_LANGUAGE_DOCUMENT.PROPOSAL]: { subjects: 10, lessons: 3 },
   [ADI_LANGUAGE_DOCUMENT.REPORT_DESIGN_INTENT]: { subjects: 6, lessons: 3 },
 });
+
+/** How much one verified project characteristic is worth against one section match. */
+export const ADI_LANGUAGE_RELEVANCE_WEIGHT = 45;
 
 /** The document ADI Language is being composed for, from the writer input. */
 export function adiLanguageDocumentFor({ isDesignIntent = false } = {}) {
@@ -86,6 +103,23 @@ function matchesDocument(entry, document) {
 }
 
 /**
+ * A stable, order-independent tie rank derived from the entry's own id.
+ *
+ * Catalogue position is deliberately not used: a lesson added today must not be
+ * permanently disadvantaged against one added a year ago, and reordering the file
+ * must change nothing. The hash is deterministic for a given id.
+ */
+export function stableTieRank(id) {
+  const text = String(id || '');
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
  * How relevant one entry is to the sections this writer was given.
  *
  * A subject that OWNS a section the writer was given outranks one that merely
@@ -99,6 +133,36 @@ function sectionScore(entry, sections) {
   const matched = listed.filter((id) => sections.includes(id)).length;
   const owned = (Array.isArray(entry.owns) ? entry.owns : []).filter((id) => sections.includes(id)).length;
   return (owned * 10) + matched;
+}
+
+/**
+ * How many of the entry's own relevance signals this cinema states as true.
+ *
+ * A signal is only counted when the project states it. An absent fact scores
+ * nothing and excludes nothing.
+ */
+function relevanceScore(entry, signals) {
+  if (!signals) return 0;
+  const listed = Array.isArray(entry.signals) ? entry.signals : [];
+  return listed.filter((id) => signals[id] === true).length;
+}
+
+/**
+ * Whether this cinema's stated characteristics allow the entry at all.
+ *
+ * `requires` excludes the entry only when the project STATES the signal false.
+ * `excludes` excludes it only when the project STATES the signal true. An unknown
+ * project therefore receives the full eligible set, exactly as before this change.
+ */
+function passesRelevanceGates(entry, signals) {
+  if (!signals) return true;
+  for (const id of (Array.isArray(entry.requires) ? entry.requires : [])) {
+    if (signals[id] === false) return false;
+  }
+  for (const id of (Array.isArray(entry.excludes) ? entry.excludes : [])) {
+    if (signals[id] === true) return false;
+  }
+  return true;
 }
 
 /** The text one subject contributes to a prompt. */
@@ -126,40 +190,71 @@ function lessonText(lesson) {
 export function selectAdiLanguageSubjects({ document, sections = [] } = {}) {
   const wanted = adiLanguageSections(sections);
   return ADI_LANGUAGE_SUBJECTS
-    .map((subject, index) => ({ subject, index, score: subject.always === true ? 1000 : sectionScore(subject, wanted) }))
+    .map((subject) => ({ subject, score: subject.always === true ? 1000 : sectionScore(subject, wanted) }))
     .filter((entry) => entry.subject.prompt !== false)
     .filter((entry) => matchesDocument(entry.subject, document))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => (b.score - a.score) || (a.index - b.index))
+    .sort((a, b) => (b.score - a.score) || (stableTieRank(a.subject.id) - stableTieRank(b.subject.id)))
     .map((entry) => entry.subject);
 }
 
 /**
- * The approved lessons that apply to this task, best section match first.
+ * The approved lessons that apply to this task, best match first.
  *
  * Rejected, proposed and superseded lessons can never be returned: the filter is
  * the catalogue's own isSelectableLesson, so there is no second list to keep in
- * step with it.
+ * step with it. Permanent principles are delivered by the permanent block and are
+ * never returned here, so they cannot occupy a conditional position.
+ *
+ * @param {Object} input
+ * @param {string} input.document
+ * @param {Array<string>} [input.sections]
+ * @param {Object|null} [input.signals] — the project's verified relevance signals
  */
-export function selectAdiLanguageLessons({ document, sections = [] } = {}) {
+export function selectAdiLanguageLessons({ document, sections = [], signals = null } = {}) {
   const wanted = adiLanguageSections(sections);
   return ADI_LANGUAGE_LESSONS
-    .map((lesson, index) => ({ lesson, index, score: sectionScore(lesson, wanted) }))
+    .map((lesson) => ({
+      lesson,
+      score: sectionScore(lesson, wanted),
+      relevance: relevanceScore(lesson, signals),
+    }))
     .filter((entry) => isSelectableLesson(entry.lesson))
+    .filter((entry) => entry.lesson.permanent !== true)
     .filter((entry) => matchesDocument(entry.lesson, document))
+    .filter((entry) => passesRelevanceGates(entry.lesson, signals))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => (b.score - a.score) || (a.index - b.index))
+    .sort((a, b) => {
+      const totalA = (a.score * 10)
+        + (a.relevance * ADI_LANGUAGE_RELEVANCE_WEIGHT)
+        + (adiLanguageLessonWeight(a.lesson.id) * 3);
+      const totalB = (b.score * 10)
+        + (b.relevance * ADI_LANGUAGE_RELEVANCE_WEIGHT)
+        + (adiLanguageLessonWeight(b.lesson.id) * 3);
+      return (totalB - totalA) || (stableTieRank(a.lesson.id) - stableTieRank(b.lesson.id));
+    })
     .map((entry) => entry.lesson);
 }
 
-/** Fill a list of texts up to a budget, and stop cleanly at the boundary. */
+/** Every permanent principle lesson id, in catalogue order. */
+export const ADI_LANGUAGE_PERMANENT_LESSON_IDS = Object.freeze(
+  ADI_LANGUAGE_LESSONS.filter((lesson) => lesson.permanent === true).map((lesson) => lesson.id),
+);
+
+/**
+ * Fill a list of texts up to a budget, and stop cleanly at the boundary.
+ *
+ * A candidate that does not fit is SKIPPED, not fatal: a shorter later candidate
+ * may still fit, so one long lesson can never deny the writer every remaining
+ * relevant one.
+ */
 function withinBudget(entries, budget, limit) {
   const taken = [];
   let used = 0;
   for (const entry of entries) {
     if (taken.length >= limit) break;
     const cost = entry.text.length + 2;
-    if (used + cost > budget) break;
+    if (used + cost > budget) continue;
     taken.push(entry);
     used += cost;
   }
@@ -172,9 +267,14 @@ function withinBudget(entries, budget, limit) {
  * @param {Object} input
  * @param {string} input.document — ADI_LANGUAGE_DOCUMENT
  * @param {Array<string>} [input.sections] — the sections this writer was given
- * @returns {{version, document, subject_ids, subject_titles, lesson_ids, characters, subject_characters, lesson_characters, block}}
+ * @param {Object|null} [input.signals] — the project's verified relevance signals
+ * @returns {{version, document, subject_ids, subject_titles, lesson_ids, permanent_lesson_ids, characters, subject_characters, lesson_characters, permanent_characters, signals_used, block}}
  */
-export function selectAdiLanguageGuidance({ document = ADI_LANGUAGE_DOCUMENT.PROPOSAL, sections = [] } = {}) {
+export function selectAdiLanguageGuidance({
+  document = ADI_LANGUAGE_DOCUMENT.PROPOSAL,
+  sections = [],
+  signals = null,
+} = {}) {
   const resolved = ADI_LANGUAGE_BUDGET[document] ? document : ADI_LANGUAGE_DOCUMENT.PROPOSAL;
   const budget = ADI_LANGUAGE_BUDGET[resolved];
   const limit = ADI_LANGUAGE_SELECTION_LIMIT[resolved];
@@ -185,7 +285,7 @@ export function selectAdiLanguageGuidance({ document = ADI_LANGUAGE_DOCUMENT.PRO
     limit.subjects,
   );
   const lessons = withinBudget(
-    selectAdiLanguageLessons({ document: resolved, sections }).map((lesson) => ({ lesson, text: lessonText(lesson) })),
+    selectAdiLanguageLessons({ document: resolved, sections, signals }).map((lesson) => ({ lesson, text: lessonText(lesson) })),
     budget.lessons,
     limit.lessons,
   );
@@ -201,6 +301,8 @@ export function selectAdiLanguageGuidance({ document = ADI_LANGUAGE_DOCUMENT.PRO
     `${ADI_LANGUAGE_IDENTITY} (version ${ADI_LANGUAGE_VERSION})`,
     '',
     ADI_LANGUAGE_TEMPLATE_RULE,
+    '',
+    ADI_LANGUAGE_PERMANENT_PRINCIPLES,
     ...(subjectBlock ? ['', subjectBlock] : []),
     ...(lessonBlock ? ['', lessonBlock] : []),
     '',
@@ -212,9 +314,14 @@ export function selectAdiLanguageGuidance({ document = ADI_LANGUAGE_DOCUMENT.PRO
     subject_ids: subjects.taken.map((entry) => entry.subject.id),
     subject_titles: subjects.taken.map((entry) => entry.subject.title),
     lesson_ids: lessons.taken.map((entry) => entry.lesson.id),
+    permanent_lesson_ids: [...ADI_LANGUAGE_PERMANENT_LESSON_IDS],
     characters: block.length,
     subject_characters: subjects.used,
     lesson_characters: lessons.used,
+    permanent_characters: ADI_LANGUAGE_PERMANENT_PRINCIPLES.length,
+    signals_used: signals
+      ? Object.keys(signals).filter((id) => signals[id] === true)
+      : [],
     block,
   };
 }
@@ -223,17 +330,32 @@ export function selectAdiLanguageGuidance({ document = ADI_LANGUAGE_DOCUMENT.PRO
  * The block a writer prompt carries. This is the one function a prompt builder
  * needs, and it is the only way ADI Language reaches a provider request.
  *
+ * The sections and the project's relevance signals are read from the input the
+ * writer was actually given, so a scoped Design Intent request is selected for its
+ * own one section and the same call serves both writers. The input is never
+ * mutated: the relevance summary is derived, read-only, and never written back.
+ *
  * @param {Object} input
  * @param {boolean} [input.isDesignIntent] — true for the report Design Intent path
  * @param {Array<string>} [input.sections] — the writer sections the input carries
+ * @param {Object|null} [input.input] — the writer input, for its own relevance facts
  * @returns {{block: string, selection: Object}}
  */
-export function buildAdiLanguageBlock({ isDesignIntent = false, sections = [] } = {}) {
+export function buildAdiLanguageBlock({ isDesignIntent = false, sections = [], input = null } = {}) {
+  const explicit = adiLanguageSections(sections);
+  const fromInput = input
+    ? (Array.isArray(input.section_requirements) ? input.section_requirements : [])
+      .map((entry) => entry?.section)
+      .filter(Boolean)
+    : [];
+  const resolvedSections = explicit.length > 0 ? explicit : adiLanguageSections(fromInput);
+  const relevance = input ? buildProjectRelevance(input) : { available: false, signals: {}, stated: {} };
   const selection = selectAdiLanguageGuidance({
     document: adiLanguageDocumentFor({ isDesignIntent }),
-    sections,
+    sections: resolvedSections,
+    signals: relevance.available ? relevance.signals : null,
   });
-  return { block: selection.block, selection };
+  return { block: selection.block, selection, relevance };
 }
 
 export default selectAdiLanguageGuidance;

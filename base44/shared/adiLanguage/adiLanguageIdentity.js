@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.2';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.3';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -75,6 +75,27 @@ export const ADI_LANGUAGE_TEMPLATE_RULE = [
   'Read them for the judgement they demonstrate, then write this project\'s own copy from this project\'s own evidence.',
   'Never reproduce an example sentence, its structure or its specific details. Two cinemas must never read as the same cinema with different numbers.',
   'An example shows what good looks like. It is never wording to reuse, and it never authorises a claim: the evidence you were given decides every fact, figure, level, product and scope, exactly as before.',
+].join('\n');
+
+/**
+ * THE PERMANENT EDITORIAL PRINCIPLES. ADI-LANGUAGE-01B.
+ *
+ * These are the universal commercial principles every task needs. They used to
+ * depend entirely on winning one of the three conditional lesson positions, which
+ * meant a project could be written without them. They are now always sent, in
+ * concise form, and they never compete for a lesson slot.
+ *
+ * This block is deliberately short. It is a statement of principle, never an
+ * example, and it carries no figure, product, claim or eligibility rule. The
+ * illustrative lessons stay conditional, so the prompt does not grow with the
+ * catalogue.
+ */
+export const ADI_LANGUAGE_PERMANENT_PRINCIPLES = [
+  '=== PERMANENT EDITORIAL PRINCIPLES (always in force) ===',
+  '- Explain why the specified design is appropriate, desirable and worth the investment. Celebrate what the customer is getting, on its own merits.',
+  '- Never diminish the equipment being recommended, and never present the specified system as an entry point, a stepping stone, a compromise or a future upgrade. An appropriately specified smaller cinema is a complete cinema in its own right.',
+  '- A capability is celebrated where it is relevant and verified. The absence of a capability in another product is never turned into a criticism of the one specified.',
+  '- A genuine shortfall against a requirement the customer has already agreed is stated once, plainly, in its own technical context.',
 ].join('\n');
 
 export default ADI_LANGUAGE_IDENTITY;

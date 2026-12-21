@@ -63,6 +63,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['decision_summary', 'overall_design', 'spatial_resolution'],
+    signals: ['large_screen'],
     less_desirable: 'The single seating row faces a 120-inch 16:9 projection screen at a 57.5-degree viewing angle, giving the picture a substantial presence in the viewer\'s field of vision.',
     preferred: 'A projected image over three metres wide gives films a wonderful sense of scale and makes the most of the space available in this room.',
     lesson: 'Translate the viewing geometry into the experience the customer will appreciate. The angle substantiates the design and belongs in the technical assessment, where it adds genuine value. The commercial copy says what the size of the image does for a film in this room.',
@@ -78,6 +79,8 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['dynamic_range', 'decision_summary', 'what_changes'],
+    requires: ['multiple_subwoofers'],
+    signals: ['front_rear_subwoofers', 'bass_priority'],
     less_desirable: 'Two subwoofers at the front and two at the rear distribute bass sources through the room.',
     preferred: 'One of the most worthwhile investments in this cinema is the inclusion of four subwoofers. Their positioning gives us greater control over the bass response throughout the seating area, allowing everyone to appreciate the weight and impact of the soundtrack.',
     lesson: 'Recognise the opportunity to explain why additional equipment is worth specifying. Select the benefit this design actually supports: consistency across the seats, output capability, extension, integration with the room, or another evidenced advantage. Do not assume every multi-subwoofer system was specified for the same reason, and do not claim a benefit the evidence does not state.',
@@ -93,6 +96,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['dynamic_range', 'decision_summary'],
+    signals: ['strong_dynamic_range'],
     less_desirable: 'The front stage remains the limiting loudspeaker layer.',
     preferred: 'A great film soundtrack can move from the quietest conversation to an explosion of sound in a fraction of a second. The loudspeakers have been selected to reproduce that contrast and bring the excitement of the soundtrack into the cinema.',
     lesson: 'Describe the experience dynamic performance makes possible: the contrast between a quiet scene and a demanding one, and the composure to carry it. A routine comparison between engineering results does not belong in a commercial introduction. A genuine material shortfall against a requirement the customer has already agreed is stated once, plainly, in its own technical context.',
@@ -108,6 +112,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['decision_summary', 'timbre_matching', 'spatial_resolution'],
+    requires: ['identical_screen_speakers'],
     less_desirable: 'Three matching loudspeakers are installed across the screen channels.',
     preferred: 'One of the advantages of a dedicated cinema is the opportunity to use three identical loudspeakers across the screen. As the action moves across the picture, each channel benefits from the same loudspeaker design.',
     lesson: 'Help the customer appreciate the reason behind a deliberate product choice, because they rarely know why it matters. Use the verified model and quantity evidence. Never turn the fact of three identical loudspeakers into a complete timbre matching claim, and never claim every seat hears the same thing.',
@@ -123,6 +128,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['key_performance_highlights', 'decision_summary', 'spatial_resolution', 'dynamic_range', 'timbre_matching'],
+    signals: ['strong_dynamic_range', 'strong_bass_output', 'exceptional_bass_consistency'],
     less_desirable: 'The strongest results are P2, P4, P9 and P10, with the limiting result at L3.',
     preferred: 'The inclusion of six overhead loudspeakers gives this cinema a particularly convincing sense of height and space, allowing sound to travel above the audience as well as around them.',
     lesson: 'Interpret the achievement. A customer should gain an understanding they could not obtain by reading the numerical results, and the copy should never read as a parameter table. Parameter codes, grades and limiting results stay in the technical pages.',
@@ -183,6 +189,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary'],
+    signals: ['additional_equipment'],
     less_desirable: 'The specification includes front wide loudspeakers and six overhead loudspeakers.',
     preferred: 'The front wides bridge the gap between the screen and the side surrounds, so a sound moving across the front of the room stays continuous rather than jumping to the wall. The overheads place effects above the seating, which is where a modern soundtrack increasingly puts them.',
     lesson: 'Where the dealer has specified additional equipment, recognise the opportunity to explain its purpose: dedicated front wides, six overhead loudspeakers, additional subwoofers, larger screen loudspeakers, or a specialist installation product. The explanation must be relevant to the actual design and supported by the verified product and engineering evidence.',
@@ -228,6 +235,9 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['key_performance_highlights', 'dynamic_range', 'decision_summary'],
+    requires: ['notable_strength'],
+    excludes: ['modest_evidence'],
+    signals: ['exceptional_bass_consistency', 'strong_dynamic_range'],
     less_desirable: 'Bass consistency achieves Level 4.',
     preferred: 'The bass holds together right across the seating, so the impact of a soundtrack is felt the same way wherever you sit.',
     lesson: 'Where an exceptional result genuinely supports a significant purchasing decision, explain the achievement in accessible language, at exactly the scope the evidence states. Do not routinely list parameter codes, scores and grades through the commercial narrative, and do not infer a performance improvement against an alternative design that has not been assessed.',
@@ -288,6 +298,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['decision_summary', 'overall_design'],
+    signals: ['recorded_customer_priority', 'family_shared_use'],
     less_desirable: 'This cinema has been created for the family to gather together and share precious evenings of entertainment and memories.',
     preferred: 'The brief asked for a room that works for films on a Friday night and for the children during the day, so the seating is arranged to keep the screen comfortable from both rows.',
     lesson: 'Personalisation comes from understanding the room, the requirements and the circumstances, and explaining why the design suits them. An ordinary requirement is not presented as an unusual motivation. Do not keep returning to the family, their evenings together or their emotional relationship with watching films. Where the customer has a genuinely specific requirement, explain how it shaped the design.',
@@ -318,6 +329,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['decision_summary', 'overall_design', 'timbre_matching', 'dynamic_range'],
+    excludes: ['single_seating_row'],
     less_desirable: 'The front row achieves a higher result than the rear row, which is slightly weaker across the assessed parameters.',
     preferred: 'Both rows sit within a comfortable distance of the screen, and the loudspeaker layout covers the whole seating area rather than favouring one part of the room.',
     lesson: 'Where the evidence supports it, describe performance across the listening area as a whole. Do not repeatedly distinguish front from rear rows, or primary from secondary seats, simply because the engineering data does. Discuss an individual seat or group only where there is a genuine design reason or a material difference the customer should understand.',
@@ -408,6 +420,8 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['decision_summary', 'timbre_matching', 'overall_design'],
+    requires: ['front_stage_behind_screen'],
+    signals: ['dialogue_priority'],
     less_desirable: 'The centre channel reproduces dialogue.',
     preferred: 'Because the centre loudspeaker sits behind the screen, a voice comes from the face on screen rather than from somewhere below or beside it, and it stays there as the scene moves.',
     lesson: 'Dialogue is what the audience follows the film with. Explain why the centre loudspeaker and the acoustically transparent screen matter to that, and never claim intelligibility or dialogue stability the evidence does not establish.',
@@ -453,6 +467,7 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options'],
+    signals: ['different_sizes_across_roles', 'mixed_screen_models', 'long_listening_distance', 'compact_room', 'large_screen'],
     less_desirable: 'The larger, more expensive loudspeaker is the better recommendation because it has the greater output capability.',
     preferred: 'The range allows the loudspeaker specification to be tailored to the size of the screen, the listening distance and the performance required in this cinema, so the models specified here provide the output required at the seats while making efficient use of the space available behind the screen.',
     lesson: 'The Artcoustic range is scalable, and intelligent specification means choosing the model that achieves the intended result for this particular room. Scale the specification to the screen size, the installation space, the listening distance, the room, the required output and the performance objective, then explain that reasoning. A larger or more expensive model is not automatically the better recommendation, and a smaller model that comfortably fulfils the brief is an equally positive design decision. Where a statement is made that a model achieves a particular performance target, it rests on the authoritative product assessment and the published evidence. Never claim unlimited listening distance, universal suitability or a guaranteed target.',
@@ -468,6 +483,8 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options'],
+    requires: ['output_demand'],
+    signals: ['output_demand', 'long_listening_distance'],
     less_desirable: 'Because Artcoustic loudspeakers are highly sensitive, the system has greater dynamic headroom, lower distortion and better sound quality than the alternatives.',
     preferred: 'One of the advantages of Artcoustic high-sensitivity loudspeaker designs is their ability to deliver substantial cinema sound levels with relatively modest amplifier power requirements.',
     lesson: 'Sensitivity relates loudspeaker output to amplifier power at a given listening distance, and it is part of the rationale behind an Artcoustic selection. Where the actual specification supports it, explain that a high-sensitivity design reaches the required cinema sound levels without making unreasonable demands of the amplification. Do not derive extra headroom, lower distortion, reduced compression, lower electricity consumption or superior sound quality from sensitivity alone. Never invent a sensitivity figure, an amplifier rating or a comparison, and take every figure from the authoritative product and engineering evidence.',
@@ -476,7 +493,82 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     exceptions: 'Where the amplification is genuinely modest for the output achieved, that is worth one sentence. It is not worth repeating in every section.',
     revision: v1('Section 1C, Artcoustic sensitivity and efficiency'),
   },
+  {
+    id: 'ADI-LANG-029',
+    subject: '12',
+    title: 'Celebrate the specified product on its own merits',
+    status: 'approved',
+    documents: BOTH,
+    // PERMANENT: this principle is delivered with every writing task in the
+    // permanent principles block, so it never competes for one of the three
+    // conditional lesson positions. The record keeps its stable id, its scope and
+    // its history, and the selector never returns it as a conditional lesson.
+    permanent: true,
+    sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options'],
+    less_desirable: 'This system is an excellent starting point, a straightforward entry into the Artcoustic range that leaves room to grow later.',
+    preferred: 'The loudspeakers specified here were chosen for this room, and they do what this cinema asks of them.',
+    lesson: 'The purpose of commercial writing is to explain why the selected product is appropriate, desirable and worth the customer investment. Any additional capability may be celebrated where it is relevant and verified. The absence of that capability in another product is never automatically turned into a criticism, a compromise or an implied deficiency. An appropriately specified smaller cinema is a successful and complete cinema in its own right. Avoid suggesting that the specified system is an entry point, a basic solution, a stepping stone, a compromise or a future upgrade opportunity. Apply the principle across loudspeaker models, arrays, cabinet sizes, amplification, subwoofer quantities, speaker layouts, seating arrangements and performance levels. It never overrides the requirement to report a genuine material shortfall against an agreed customer requirement.',
+    principle: 'A product is recommended because it suits this cinema. Nothing about that is provisional.',
+    conditions: 'Every design. It is a permanent editorial principle, and it authorises no claim.',
+    exceptions: 'A genuine material shortfall against an agreed customer requirement is still stated once, plainly.',
+    revision: v1('ADI-LANG-01B, commercial positioning of the specified product'),
+  },
 ]);
+
+/**
+ * THE EDITORIAL WEIGHT of a lesson. ADI-LANGUAGE-01B.
+ *
+ * When two lessons are equally relevant to the sections and to the cinema, the
+ * writer still has to choose which three it receives. That choice must not fall to
+ * the order of this file: a lesson added today would then be permanently beaten by
+ * one added last year. So the author states, once, how central each lesson is:
+ *
+ *   3  the lesson the document is usually strongest for (picture scale, bass,
+ *      dynamic range, identical screen loudspeakers, dialogue)
+ *   2  a frequent, broadly useful commercial lesson
+ *   1  a narrower or more situational lesson
+ *   0  no declared weight (the default)
+ *
+ * This is a declared editorial property, not catalogue chronology. It is stable
+ * when the catalogue is reordered, and equal weights are still broken by a stable
+ * hash of the id, so nothing depends on position.
+ */
+export const ADI_LANGUAGE_LESSON_WEIGHTS = Object.freeze({
+  'ADI-LANG-001': 3,
+  'ADI-LANG-002': 3,
+  'ADI-LANG-003': 3,
+  'ADI-LANG-004': 3,
+  'ADI-LANG-005': 2,
+  'ADI-LANG-006': 2,
+  'ADI-LANG-007': 2,
+  'ADI-LANG-008': 1,
+  'ADI-LANG-009': 2,
+  'ADI-LANG-010': 2,
+  'ADI-LANG-011': 2,
+  'ADI-LANG-012': 2,
+  'ADI-LANG-013': 2,
+  'ADI-LANG-014': 1,
+  'ADI-LANG-015': 1,
+  'ADI-LANG-016': 1,
+  'ADI-LANG-017': 1,
+  'ADI-LANG-018': 1,
+  'ADI-LANG-019': 1,
+  'ADI-LANG-020': 1,
+  'ADI-LANG-021': 2,
+  'ADI-LANG-022': 1,
+  'ADI-LANG-023': 1,
+  'ADI-LANG-024': 3,
+  'ADI-LANG-025': 0,
+  'ADI-LANG-026': 0,
+  'ADI-LANG-027': 2,
+  'ADI-LANG-028': 2,
+  'ADI-LANG-029': 3,
+});
+
+/** One lesson's declared editorial weight, or 0. */
+export function adiLanguageLessonWeight(id) {
+  return ADI_LANGUAGE_LESSON_WEIGHTS[id] ?? 0;
+}
 
 /** Every lesson id, in catalogue order. */
 export const ADI_LANGUAGE_LESSON_IDS = Object.freeze(ADI_LANGUAGE_LESSONS.map((entry) => entry.id));

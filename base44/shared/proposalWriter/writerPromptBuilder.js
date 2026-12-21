@@ -241,16 +241,13 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     : buildProposalWritingAuthority();
 
   // ADI LANGUAGE. The document decides the document-specific guidance; the
-  // sections this input actually carries decide the specialist subjects and the
-  // editorial lessons. Both are read from the input the writer was GIVEN, so a
-  // scoped Design Intent request receives the Design Intent guidance and a
-  // proposal receives its own, from the one shared authority.
-  const adiLanguage = buildAdiLanguageBlock({
-    isDesignIntent,
-    sections: (Array.isArray(input.section_requirements) ? input.section_requirements : [])
-      .map((entry) => entry?.section)
-      .filter(Boolean),
-  });
+  // sections this input actually carries decide the specialist subjects, and the
+  // verified project facts the writer was already given decide which conditional
+  // lessons this cinema actually needs (ADI-LANGUAGE-01B). All three are read from
+  // the input the writer was GIVEN, so a scoped Design Intent request receives the
+  // Design Intent guidance and a proposal receives its own, from the one shared
+  // authority. The input is never mutated: selection is derived and read-only.
+  const adiLanguage = buildAdiLanguageBlock({ isDesignIntent, input });
 
   const recommendationAuthority = input.editorial_rules?.recommendation_authority
     || NATURAL_RECOMMENDATION_RULE;

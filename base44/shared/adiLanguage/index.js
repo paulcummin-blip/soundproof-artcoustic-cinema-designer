@@ -18,9 +18,16 @@
 export {
   ADI_LANGUAGE_AUTHORITY,
   ADI_LANGUAGE_IDENTITY,
+  ADI_LANGUAGE_PERMANENT_PRINCIPLES,
   ADI_LANGUAGE_TEMPLATE_RULE,
   ADI_LANGUAGE_VERSION,
 } from './adiLanguageIdentity.js';
+
+export {
+  ADI_ARRAY_MODELS,
+  ADI_RELEVANCE_SIGNAL_IDS,
+  buildProjectRelevance,
+} from './projectRelevance.js';
 
 export {
   ADI_LANGUAGE_SUBJECT_IDS,
@@ -30,15 +37,19 @@ export {
 
 export {
   ADI_LANGUAGE_LESSON_IDS,
+  ADI_LANGUAGE_LESSON_WEIGHTS,
   ADI_LANGUAGE_LESSONS,
   ADI_LANGUAGE_SELECTABLE_STATUSES,
   adiLanguageLesson,
+  adiLanguageLessonWeight,
   isSelectableLesson,
 } from './adiLanguageLessons.js';
 
 export {
   ADI_LANGUAGE_BUDGET,
   ADI_LANGUAGE_DOCUMENT,
+  ADI_LANGUAGE_PERMANENT_LESSON_IDS,
+  ADI_LANGUAGE_RELEVANCE_WEIGHT,
   ADI_LANGUAGE_SELECTION_LIMIT,
   adiLanguageDocumentFor,
   adiLanguageSections,
@@ -46,4 +57,5 @@ export {
   selectAdiLanguageGuidance,
   selectAdiLanguageLessons,
   selectAdiLanguageSubjects,
+  stableTieRank,
 } from './selectAdiLanguageGuidance.js';
