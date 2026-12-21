@@ -106,7 +106,11 @@ output target and the post-equalisation capability, never merely because a desig
 owns a subwoofer. The prohibition on reading that allowance as spare output is a
 permanent protection in the ADI Language principles block, so the protection and the
 explanation reach a writer independently. `test/report08e-equalisation-allowance.test.mjs`
-proves both halves against the assembled prompt.
+proves both halves against the assembled prompt. The completed implementation, its
+verification state and its restorable revision are recorded in
+`docs/REPORT_08E_COMPLETION.md`; the ADI-LANG-012 selection limit it confirmed is an
+outstanding requirement for ADI-KNOW-03, recorded in section 15 of
+`docs/ADI_KNOWLEDGE.md`.
 
 ## Report capture and storage integrity
 
