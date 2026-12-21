@@ -297,17 +297,32 @@ export function selectAdiLanguageGuidance({
   const budget = ADI_LANGUAGE_BUDGET[resolved];
   const limit = ADI_LANGUAGE_SELECTION_LIMIT[resolved];
 
-  const knowledge = selectAdiKnowledge({sections, signals, stated});
-  const context = knowledge.length ? [
-    'ADI KNOWLEDGE. Optional background only. Use the supplied claims for this design. Never quote these notes.',
-    ...knowledge.map(k => '- ' + k.text),
-  ].join('\n') : '';
-  const reserved = context ? context.length + 2 : 0;
   const subjects = withinBudget(
     selectAdiLanguageSubjects({ document: resolved, sections, signals }).map((subject) => ({ subject, text: subjectText(subject) })),
-    budget.subjects - reserved,
+    budget.subjects,
     limit.subjects,
   );
+  // Keep subject priority and membership independent of knowledge selection.
+  const knowledge = selectAdiKnowledge({ sections, signals, stated });
+  const lines = [];
+  if (knowledge.length) {
+    for (const entry of subjects.taken) {
+      if (!entry.subject.conciseLines) continue;
+      const shorter = subjectText({ ...entry.subject, lines: entry.subject.conciseLines });
+      subjects.used += shorter.length - entry.text.length;
+      entry.text = shorter;
+    }
+    const header = 'ADI KNOWLEDGE. Optional background only. Use only supplied claims. Never quote these notes.';
+    let available = budget.subjects - subjects.used - header.length - 2;
+    for (const item of knowledge) {
+      if (item.text.length + 3 > available) continue;
+      lines.push(item);
+      available -= item.text.length + 3;
+    }
+    if (lines.length) lines.unshift({ text: header });
+  }
+  const context = lines.map((item, i) => i ? '- ' + item.text : item.text).join('\n');
+  const reserved = context ? context.length + 2 : 0;
   const lessons = withinBudget(
     selectAdiLanguageLessons({ document: resolved, sections, signals }).map((lesson) => ({ lesson, text: lessonText(lesson) })),
     budget.lessons,
@@ -342,7 +357,7 @@ export function selectAdiLanguageGuidance({
     permanent_lesson_ids: [...ADI_LANGUAGE_PERMANENT_LESSON_IDS],
     characters: block.length,
     subject_characters: subjects.used + reserved,
-    knowledge_ids: knowledge.map(k => k.id),
+    knowledge_ids: lines.slice(1).map(k => k.id),
     knowledge_characters: reserved,
     lesson_characters: lessons.used,
     permanent_characters: ADI_LANGUAGE_PERMANENT_PRINCIPLES.length,
