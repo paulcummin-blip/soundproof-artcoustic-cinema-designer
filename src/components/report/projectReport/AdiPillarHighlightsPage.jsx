@@ -165,12 +165,17 @@ function PillarSection({ pillar, print = false }) {
           </div>
         )}
 
-        <div style={{
-          ...commentaryStyle,
-          marginTop: print ? '1.5mm' : 6,
-        }}>
-          {pillar.commentary}
-        </div>
+        {/* A pillar with no qualifying result carries no commercial sentence at
+            all: the page prints its results and its overview row and stops. It
+            never announces that a pillar has nothing worth saying. */}
+        {pillar.commentary ? (
+          <div style={{
+            ...commentaryStyle,
+            marginTop: print ? '1.5mm' : 6,
+          }}>
+            {pillar.commentary}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -45,8 +45,14 @@ import { buildSystemProductsIntroduction } from '../components/report/projectRep
 /** The marker sentence the commercial opening authority opens with. */
 const COMMERCIAL_MARKER = 'COMMERCIAL INTRODUCTION, PROVED BY THE ENGINEERING';
 
-/** Every observation a client must never read in this copy. */
-const INTERNAL_LANGUAGE = /\bP\d{1,2}\b|\bL[1-4]\b|weight|score|ASDR|parameter|evidence|assessed|measured|verified|dB/i;
+/**
+ * Every observation a client must never read in this copy: a parameter code, a
+ * performance level, ASDR or grading vocabulary, and any measurement. The bare
+ * words "weight" and "score" are ordinary English in client copy ("the full
+ * weight of a film score") and are therefore not banned on their own; the
+ * grading vocabulary they belong to is banned explicitly instead.
+ */
+const INTERNAL_LANGUAGE = /\bP\d{1,2}\b|\bL[1-4]\b|\bASDR\b|\bparameter\b|\bevidence\b|\bassessed\b|\bmeasured\b|\bverified\b|\bweighting\b|\bweighted\b|\bscore of\b|\d\s*dB\b/i;
 
 /** Every routine negative observation this copy must never carry. */
 const ROUTINE_NEGATIVE = /limiting|compromise|weakest|falls short|shortfall|weaker seat|trade-off/i;
@@ -106,10 +112,13 @@ function rowsAt(level, { rows = [1], perRow = 3 } = {}) {
 }
 
 /** The three pillar commentaries of one design, keyed by pillar title. */
-function commentaries(summary) {
-  const { pillars } = buildAdiPillarHighlights({ engineeringSummary: summary });
+function commentaries(summary, sources = {}) {
+  const { pillars } = buildAdiPillarHighlights({ engineeringSummary: summary, ...sources });
   return Object.fromEntries(pillars.map((pillar) => [pillar.title, pillar.commentary]));
 }
+
+/** A product schedule stating one subwoofer model in a stated quantity. */
+const schedule = (subwoofers) => ({ rows: [{ key: 'subwoofers', value: subwoofers }] });
 
 // ── 1. The authority governs the report opening, and nothing else ───────────
 
