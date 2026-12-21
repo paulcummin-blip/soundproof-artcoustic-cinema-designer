@@ -18,11 +18,18 @@
  *   same allowance twice (permanent requirement, register section 4).
  *
  * P18 — LOW-FREQUENCY EXTENSION
- *   The predicted extension, the −3 dB assessment reference and the published
- *   grade, on the scale that carries the published thresholds of the target
- *   basis actually used. The scale never suggests that the P14 output
- *   capability is available at the extension frequency: they are different
- *   assessments of the same system.
+ *   Three columns: the predicted extension in Hz, the −3 dB assessment
+ *   reference, and the published RP22 performance level as the standard compact
+ *   grading pill. The minimum or recommended basis the level was graded on is
+ *   retained as supporting text beneath the level, so it explains the grade
+ *   without displacing it or dominating the assessment. The scale carries the
+ *   published thresholds of the basis actually used, and it never suggests that
+ *   the P14 output capability is available at the extension frequency: they are
+ *   different assessments of the same system.
+ *
+ *   The level therefore appears once per parameter: in its own column for P18,
+ *   and at the heading for P14, whose three columns are the target, the
+ *   capability and the attainment rather than the grade.
  *
  * Every figure is read from the published engineering summary through
  * selectClientBassPerformance. Nothing here recalculates, re-grades or infers,
@@ -80,14 +87,15 @@ const GEOMETRY = {
 };
 
 /**
- * The parameter heading and its published grade. Both assessments state their
- * result this way, so P14 and P18 carry equal visual status.
+ * The parameter heading, with its published grade where the grade belongs to the
+ * heading. P14 states its grade here; P18 states its grade in the third column
+ * of its own assessment, so a level is never printed twice on one block.
  */
-function ParameterHeading({ title, level, geometry }) {
+function ParameterHeading({ title, level = null, geometry }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: geometry.headingGap, width: '100%' }}>
       <div style={{ ...geometry.heading, flex: 1, minWidth: 0 }}>{title}</div>
-      <RP22GradingPill level={level} variant={geometry.pillVariant} />
+      {level ? <RP22GradingPill level={level} variant={geometry.pillVariant} /> : null}
     </div>
   );
 }
@@ -151,15 +159,17 @@ export default function BassCapabilityAssessment({ bassPerformance, variant = 's
       supporting: 'After equalisation and the applicable safety margin',
     },
     {
-      label: 'Assessment',
+      label: 'Target attainment',
       value: p14Attainment,
-      supporting: 'Selected design target',
+      supporting: 'At the reference position',
     },
   ];
 
-  // P18 — the extension itself, the reference it is measured against, and the
-  // basis the published grade was awarded on. The grade is the pill above.
+  // P18 — the extension itself, the reference it is assessed against, and the
+  // published RP22 performance level. The grading basis explains the level; it
+  // never stands in place of it.
   const p18Hz = Number(p18?.achievedHz);
+  const p18BasisLabel = p18?.targetBasisLabel || 'Minimum';
   const p18Columns = [
     {
       label: 'Predicted extension',
@@ -172,9 +182,9 @@ export default function BassCapabilityAssessment({ bassPerformance, variant = 's
       supporting: 'From the in-room reference level',
     },
     {
-      label: 'Target basis',
-      value: p18?.targetBasisLabel || 'Minimum',
-      supporting: 'Published thresholds shown on the scale',
+      label: 'RP22 performance level',
+      value: <RP22GradingPill level={p18?.achievedLevel} variant={geometry.pillVariant} />,
+      supporting: `Graded on the ${p18BasisLabel.toLowerCase()} basis`,
     },
   ];
 
@@ -186,7 +196,8 @@ export default function BassCapabilityAssessment({ bassPerformance, variant = 's
       </div>
 
       <div style={{ marginTop: geometry.blockGap }}>
-        <ParameterHeading title="P18 — Low-Frequency Extension" level={p18?.achievedLevel} geometry={geometry} />
+        {/* The published level is stated once, in the third column below. */}
+        <ParameterHeading title="P18 — Low-Frequency Extension" geometry={geometry} />
         {hasP18 ? (
           <>
             <AssessmentColumns columns={p18Columns} geometry={geometry} />

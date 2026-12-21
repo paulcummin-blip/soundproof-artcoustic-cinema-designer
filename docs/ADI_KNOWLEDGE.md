@@ -396,6 +396,15 @@ Fourteen subjects from the Education Library. Software operating instructions ar
 - **Qualifications** A prediction is not an installed measurement.
 - **Surfaces** Report intent · **Status** Proposed
 
+#### K-A07-05 · Reserve already spent is not spare output
+- **Class** K4 · **Source** REPORT-08E · **Lesson** 030
+- **Principle** A published output capability is assessed after the positive equalisation demand and the applicable safety margin have already been deducted. The difference between that capability and the selected target is therefore not spare playback headroom, spare capacity or a reserve the customer still holds.
+- **ADI understanding** An allowance that has already been spent is never described as something still available. The target is stated as met or not met, and the published capability stands on its own where the technical page states it.
+- **Customer relevance** Prevents the same allowance being counted twice and the system being described as having output it does not have in reserve.
+- **Evidence** The published selected target, the published post-EQ capability and the target attainment, with their assessment conditions.
+- **Qualifications** Applies where both a target and a capability are published. It never derives an output claim from the gap, never attaches a figure to it, and never suggests the output capability is available at the extension frequency: extension and output are separate assessments of the same system. A genuine shortfall against the target is still stated plainly.
+- **Surfaces** Report intent · Proposal · **Status** Approved, permanent
+
 ### A08 · Multiple subwoofers and bass consistency
 
 #### K-A08-01 · Consistency versus capacity
@@ -945,6 +954,7 @@ Every manufacturer claim reviewed in ADI-KNOW-02A, with its standing.
 | Flush-mounted loudspeakers cannot be angled | K4 conditional | Depends on the actual mounting |
 | On-wall installation guarantees lower cost | X-excluded | Project-specific cost evidence required |
 | Treatment removes boundary interaction entirely | X-excluded | Treatment alters interaction; it does not remove it |
+| Spare playback headroom derived from the target and capability gap | X-excluded | The gap is the allowance already spent. See K-A07-05 and lesson 030 |
 
 ### Conflicts and overlaps recorded, not resolved by adoption
 
@@ -1072,3 +1082,4 @@ Recorded so they are not mistaken for resolved. ADI-LANG-01B is not reopened by 
 | ADI-KNOW-01B · Draft 3 | 2026-12-21 | Product owner confirmed bandpass construction across all current Artcoustic subwoofers. |
 | ADI-KNOW-01B · Draft 4 | 2026-12-21 | Product owner confirmed sixth-order bandpass construction for all current Artcoustic subwoofers. |
 | ADI-KNOW-03 | 2026-12-21 | Connected selected background principles to both writer prompts. |
+| ADI-KNOW-04 | 2026-12-21 | REPORT-08E. K-A07-05 records that a published output capability is assessed after the equalisation demand and safety margin are deducted, so the gap to the selected target is never spare playback headroom, spare capacity or a reserve still in hand, and output capability is never presented as available at the extension frequency. Approved and permanent, offered as background context for bass writing. Registered as X-excluded in section 9. No engineering calculation, product selection rule or published result changed. |

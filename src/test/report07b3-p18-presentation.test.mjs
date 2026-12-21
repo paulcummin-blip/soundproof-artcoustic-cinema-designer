@@ -5,7 +5,9 @@
 //
 // The page states the parameter once:
 //   · the heading "P18 — LOW-FREQUENCY EXTENSION"
-//   · the standard RP22 level pill beside it (L2 in this project)
+//   · three columns: the predicted extension in Hz, the −3 dB assessment
+//     reference, and the published RP22 level as the standard compact pill
+//     (L2 in this project), with the grading basis as supporting text beneath it
 //   · the extension scale, which already states the achieved frequency
 //
 // It must not restate the level as a second line, must not repeat the frequency
@@ -79,11 +81,18 @@ const screenHtml = (level, hz) => renderToStaticMarkup(
 );
 
 // The P14 progression always draws L1 to L4, so the P18 level is read from the
-// P18 block itself rather than from the whole page.
+// P18 block itself rather than from the whole page. The block runs from its own
+// heading to the end of the page, so a level stated anywhere inside it is read.
 const p18Block = (html) => {
   const index = html.indexOf("P18 — Low-Frequency Extension");
-  return index === -1 ? "" : html.slice(index, index + 600);
+  return index === -1 ? "" : html.slice(index);
 };
+
+// The achieved level is the one printed by the standard pill. The scale below it
+// prints the published threshold labels (L1 to L4) as scale marks, which are the
+// grading boundaries, never the achieved result, so they are not read here.
+const p18PillLevels = (html) => [...p18Block(html).matchAll(/data-rp22-capture-label=""[^>]*>(L[1-4])<\/span>/g)]
+  .map((match) => match[1]);
 
 console.log("\n1. The printed page states the level once, as the standard RP22 pill");
 const printed = printHtml("L2", P18_RAW_HZ);
@@ -106,9 +115,9 @@ check("the scale still marks the achieved extension", screen.includes("26 Hz"));
 
 console.log("\n4. The level and frequency are read, never hardcoded");
 const other = printHtml("L4", 31.6);
-check("a different published level reaches the pill", p18Block(other).includes(">L4<"), p18Block(other));
+check("a different published level reaches the pill", p18PillLevels(other).join(",") === "L4", p18PillLevels(other));
 check("the earlier project's level is absent from the P18 block",
-  p18Block(other).includes(">L2<") === false, p18Block(other));
+  p18PillLevels(other).includes("L2") === false, p18PillLevels(other));
 check("the earlier project's frequency is absent", other.includes("26 Hz") === false);
 check("the published frequency reaches the scale", other.includes("31 Hz"), other.match(/3[0-9]\s*Hz/g));
 

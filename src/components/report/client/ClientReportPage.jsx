@@ -556,6 +556,7 @@ export default function ClientReportPage({
           pageType={printData?.type}
           productsSelected={productsSelected}
           engineeringSummary={engineeringSummary}
+          bassPerformance={printData?.bassPerformance ?? null}
         />
       </div>
 

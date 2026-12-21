@@ -270,7 +270,6 @@ function p14(f, level, summary) {
   const capability = Number(row.achievedCapabilityDb);
   const requested = Number(row.requestedTargetDb);
   const selected = Number(row.selectedLevel);
-  const headroom = Number(row.headroomOrShortfallDb);
   const hasCapability = Number.isFinite(capability);
   let first;
   if (hasCapability) {
@@ -286,11 +285,14 @@ function p14(f, level, summary) {
   let second = null;
   if (Number.isFinite(requested) && selected >= 1 && selected <= 4) {
     const target = `the selected Level ${selected} target of ${roundWhole(requested)} dBC`;
+    // REPORT-08E. The published capability has already had the positive
+    // equalisation demand and the applicable safety margin deducted, so the
+    // difference between it and the target is never stated as headroom: naming
+    // it would count the same allowance twice (permanent requirement, register
+    // section 4). The paragraph states the target and whether it was met.
     second = row.pass === false
       ? `This falls short of ${target}.`
-      : `The design is assessed against ${target}${Number.isFinite(headroom) && headroom > 0
-        ? `, with approximately ${roundWhole(headroom)} dB of predicted headroom`
-        : ''}.`;
+      : `The design meets ${target}.`;
   }
   const third = 'Output reflects the subwoofer model, their quantity and their placement.';
   return sentences([first, second, third]);

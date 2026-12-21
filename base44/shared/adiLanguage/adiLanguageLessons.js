@@ -516,6 +516,24 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     exceptions: 'A genuine material shortfall against an agreed customer requirement is still stated once, plainly.',
     revision: v1('ADI-LANG-01B, commercial positioning of the specified product'),
   },
+  {
+    id: 'ADI-LANG-030',
+    subject: '05',
+    title: 'Reserve already spent is not spare output',
+    status: 'approved',
+    documents: BOTH,
+    sections: ['dynamic_range', 'timbre_matching', 'overall_design', 'decision_summary'],
+    // Relevance only: a design with subwoofers and published bass output reaches
+    // this lesson more often. It gates nothing, so a modest result still receives it.
+    signals: ['multiple_subwoofers', 'strong_bass_output'],
+    less_desirable: 'The subwoofers give useful headroom above the selected target, so the system has spare output to draw on when a soundtrack demands it.',
+    preferred: 'The subwoofers are specified to meet the selected output target at the reference position, allowing for the equalisation this room needs and the safety margin the assessment applies.',
+    lesson: 'A published output capability is assessed after the positive equalisation demand and the applicable safety margin have already been deducted. The difference between that capability and the selected target is therefore not spare playback headroom, spare capacity or a reserve the customer still has in hand, and describing it as one counts the same allowance twice and overstates what is being supplied. State that the selected target is met, and let the published capability stand on its own where the technical page states it. Never derive an output claim from the gap, never attach a figure to it, and never suggest that the output capability is available at the extension frequency: extension and output are separate assessments of the same system.',
+    principle: 'An allowance that has already been spent is never described as something still available.',
+    conditions: 'Where a selected output target and a predicted post-EQ capability are both published. The level, the target and the capability are stated exactly as published, and the lesson changes wording only.',
+    exceptions: 'A genuine shortfall against the selected target is stated plainly, and the conditions the capability was assessed under may be explained.',
+    revision: v1('REPORT-08E, subwoofer reserve and equalisation allowance'),
+  },
 ]);
 
 /**
@@ -566,6 +584,7 @@ export const ADI_LANGUAGE_LESSON_WEIGHTS = Object.freeze({
   'ADI-LANG-027': 2,
   'ADI-LANG-028': 2,
   'ADI-LANG-029': 3,
+  'ADI-LANG-030': 2,
 });
 
 /** One lesson's declared editorial weight, or 0. */

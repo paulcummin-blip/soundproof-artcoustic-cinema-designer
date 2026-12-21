@@ -30,6 +30,15 @@ import {
   buildParameterProductNarrative,
   combinedSeatObservation,
 } from '@/components/report/technical/productJustification/productNarrative';
+import { bassSystemStatement, subwooferSystemLines } from './subwooferSystemNote';
+
+/**
+ * The page that assesses the subwoofer system's output and extension states the
+ * system once: the products, where the schedule says they are deployed, and one
+ * factual sentence about the published result. On every other page this note
+ * keeps the products and the verified justification it has always printed.
+ */
+const SUBWOOFER_SYSTEM_PAGE = 'bass-capability';
 
 /**
  * The parameter each illustrated page documents, in the order the page states
@@ -51,7 +60,12 @@ export const PARAMETERS_BY_PAGE_TYPE = Object.freeze({
   'p2-system-architecture': [2],
 });
 
-export default function PrintParameterProductNote({ pageType, productsSelected, engineeringSummary }) {
+export default function PrintParameterProductNote({
+  pageType,
+  productsSelected,
+  engineeringSummary,
+  bassPerformance = null,
+}) {
   const narratives = React.useMemo(() => {
     const paramIds = PARAMETERS_BY_PAGE_TYPE[String(pageType || '')];
     if (!paramIds || !productsSelected || !engineeringSummary) return [];
@@ -66,7 +80,21 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
       .filter((built) => built && (built.productsLine || built.compact));
   }, [pageType, productsSelected, engineeringSummary]);
 
-  if (!narratives.length) return null;
+  // The subwoofer system, on the page that assesses it: the models and
+  // quantities, the deployment the schedule itself states, and one factual
+  // sentence about the published result. Nothing is inferred from a quantity,
+  // and no side is stated that the schedule does not state.
+  const subwooferSystem = React.useMemo(() => {
+    if (String(pageType || '') !== SUBWOOFER_SYSTEM_PAGE || !productsSelected) return null;
+    const lines = subwooferSystemLines(buildProductFacts(productsSelected));
+    if (!lines.count) return null;
+    return {
+      ...lines,
+      statement: bassSystemStatement({ bassPerformance, count: lines.count }),
+    };
+  }, [pageType, productsSelected, bassPerformance]);
+
+  if (!narratives.length && !subwooferSystem) return null;
 
   // A page may document more than one parameter: the Best Listening Area page
   // states P4, P6 and P10 together. Their products are stated once, and the
@@ -103,26 +131,58 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
           marginBottom: '1.2mm',
         }}
       >
-        Specified loudspeakers
+        {subwooferSystem ? 'The subwoofer system' : 'Specified loudspeakers'}
       </div>
-      {productsLine && (
-        <div
-          style={{
-            ...reportTypeRole('productName'),
-          }}
-        >
-          {productsLine}
-        </div>
-      )}
-      {reasoning && (
-        <div
-          style={{
-            ...reportTypeRole('productJustification'),
-            marginTop: '1mm',
-          }}
-        >
-          {reasoning}
-        </div>
+      {subwooferSystem ? (
+        <>
+          {subwooferSystem.productsLine && (
+            <div style={reportTypeRole('productName')}>
+              {subwooferSystem.productsLine}
+            </div>
+          )}
+          {subwooferSystem.deploymentLine && (
+            <div
+              style={{
+                ...reportTypeRole('caption'),
+                marginTop: '0.8mm',
+              }}
+            >
+              {subwooferSystem.deploymentLine}
+            </div>
+          )}
+          {subwooferSystem.statement && (
+            <div
+              style={{
+                ...reportTypeRole('productJustification'),
+                marginTop: '1mm',
+              }}
+            >
+              {subwooferSystem.statement}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {productsLine && (
+            <div
+              style={{
+                ...reportTypeRole('productName'),
+              }}
+            >
+              {productsLine}
+            </div>
+          )}
+          {reasoning && (
+            <div
+              style={{
+                ...reportTypeRole('productJustification'),
+                marginTop: '1mm',
+              }}
+            >
+              {reasoning}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

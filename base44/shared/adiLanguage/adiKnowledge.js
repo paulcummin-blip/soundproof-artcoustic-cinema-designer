@@ -41,5 +41,10 @@ export function selectAdiKnowledge({sections, signals: s, stated = {}}) {
     'Explain the scale of the picture from the seating. Projection screen size always means image width.');
   offer('K-B02-01','fit',kit && products.length && (s.long_listening_distance || s.compact_room || s.large_screen),
     'Consider screen width, listening distance and space when explaining model choice. Only attribute a reason the designer recorded.');
+  // REPORT-08E. The published capability already has the equalisation demand and
+  // the safety margin deducted, so the gap to the target is not spare output.
+  // Offered last so it can never displace the bass context a design already needs.
+  offer('K-A07-05','reserve',bass && subs && (s.multiple_subwoofers || s.strong_bass_output),
+    'A published capability is assessed after the equalisation demand and safety margin are deducted. Never describe the gap to the target as spare headroom, and never suggest the output capability is available at the extension frequency.');
   return picks;
 }
