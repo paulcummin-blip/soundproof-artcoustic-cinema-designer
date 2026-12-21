@@ -1,6 +1,6 @@
 # ADI Knowledge — master reference
 
-**ADI-KNOW-01B · Draft 2 · 21 December 2026 · Prepared for human review**
+**ADI-KNOW-01B · Draft 3 · 21 December 2026 · Prepared for human review**
 
 | | |
 |---|---|
@@ -136,7 +136,7 @@ Eleven records, 72 pages. Issue 04 is unlocated: no such record exists in the li
 |---|---|
 | [TEC · Artcoustic Technology](adi/knowledge-review/TEC.md) | All eleven topics summarised from authenticated page text. Internal review only. Model data, illustrations and videos remain separate. |
 | Manufacturer model-specific array data | Not supplied. No per-model polar, coverage or time-alignment data is held. |
-| Manufacturer bandpass model list | Not supplied. The document describes the construction without naming the models that use it. |
+| Bandpass construction | Confirmed by the product owner on 21 December 2026 for all current Artcoustic subwoofers. See K-C01-05. |
 | Education Issue 04 | Does not exist in the library. |
 | GET pp. 2–3 | Not fully read; the available extract is partial. |
 
@@ -760,7 +760,7 @@ Manufacturer knowledge, from ART and the existing product authority. Every recor
 - **Class** K2 · **Source** ART p. 2 · **Lesson** 002
 - **Principle** The manufacturer describes a bandpass arrangement in which the driver works inside an enclosure and its output passes through a tuned acoustic filter, so the useful band is shaped by the enclosure as well as the driver.
 - **ADI understanding** Enclosure design is a way of shaping the working band.
-- **Evidence** Verified model construction; the document names no models.
+- **Evidence** K-C01-05 confirms bandpass construction across the current range. Check model data separately for filter order, port geometry and installation clearances.
 - **Qualifications** Enclosure type establishes no extension, output, distortion, durability or consistency advantage.
 - **Surfaces** Proposal · Report intent · **Status** Proposed
 
@@ -895,10 +895,10 @@ The catalogue at `base44/shared/proposalProductCatalogue.js` is the product iden
 - **Status** Structure only.
 
 #### K-C01-05 · Subwoofers
-- **Class** K3 · **Source** catalogue, ART p. 2, SCR p. 4 · **Lesson** 002
-- **Known** Three 12-inch models; SUB3-12 is the reference footprint used by Stage 1 feasibility.
-- **Missing** Which models use the bandpass construction described in ART p. 2, and the manufacturer's installation and venting guidance per model.
-- **Status** Structure only. Bass performance remains with P14, P18, P19 and P20.
+- **Class** K3 · **Source** product owner confirmation (21 December 2026), catalogue, ART p. 2, SCR p. 4 · **Lesson** 002
+- **Known** All current Artcoustic subwoofers use bandpass enclosures. Three 12-inch models; SUB3-12 is the reference footprint used by Stage 1 feasibility.
+- **Missing** Manufacturer installation and venting guidance per model.
+- **Status** Construction confirmed. Bass performance remains with P14, P18, P19 and P20.
 
 #### K-C01-06 · Treatment
 - **Class** K3 · **Source** catalogue · **Lesson** 009
@@ -906,7 +906,7 @@ The catalogue at `base44/shared/proposalProductCatalogue.js` is the product iden
 - **Missing** Manufacturer performance data for the treatment itself.
 - **Status** Structure only.
 
-**Precise information the manufacturer or product owner could supply:** the model list for the bandpass construction; per-model polar and coverage data; application guidance distinguishing the soundbar formats; installation depth and venting requirements per subwoofer. See section 13 for outstanding permissions and product scope.
+**Precise information the manufacturer or product owner could supply:** per-model polar and coverage data; application guidance distinguishing the soundbar formats; installation depth and venting requirements per subwoofer. See section 13 for outstanding permissions and product scope.
 
 ---
 
@@ -1029,15 +1029,14 @@ The constraint that must survive any implementation: knowledge makes an eligible
 ## 13. Missing sources and questions for the product owner
 
 1. TEC covers all eleven titles. Check original graphics or videos before relying on details beyond the reviewed text.
-2. Which subwoofer models use the bandpass construction described in ART p. 2.
-3. Per-model polar, coverage and directivity data for the seven array models, and whether any two share a cabinet or array geometry.
-4. Current model-specific Dolby tool listings if needed for client copy.
-5. Approved customer wording and applicable models for design heritage and hand manufacture.
-6. Application boundaries between the six soundbar products.
-7. Installation depth and venting requirements per subwoofer and per in-wall product.
-8. GET pp. 2–3 of the published-size edition, to complete the workflow read.
-9. Visual passes outstanding: DYN pp. 3–7, SPA pp. 2–4, SCR pp. 2–4, ARR pp. 2–5, FOC pp. 2–5, USE pp. 3–18, WAL cover, GET pp. 2–6.
-10. Whether Education Issue 04 exists at all; nothing in the library or the sources establishes it.
+1. Per-model polar, coverage and directivity data for the seven array models, and whether any two share a cabinet or array geometry.
+2. Current model-specific Dolby tool listings if needed for client copy.
+3. Approved customer wording and applicable models for design heritage and hand manufacture.
+4. Application boundaries between the six soundbar products.
+5. Installation depth and venting requirements per subwoofer and per in-wall product.
+6. GET pp. 2–3 of the published-size edition, to complete the workflow read.
+7. Visual passes outstanding: DYN pp. 3–7, SPA pp. 2–4, SCR pp. 2–4, ARR pp. 2–5, FOC pp. 2–5, USE pp. 3–18, WAL cover, GET pp. 2–6.
+8. Whether Education Issue 04 exists at all; nothing in the library or the sources establishes it.
 
 ---
 
@@ -1077,5 +1076,6 @@ Recorded so they are not mistaken for resolved. ADI-LANG-01B is not reopened by 
 |---|---|---|
 | ADI-KNOW-01B · Draft 1 | 2026-12-21 | Master reference established. Part A from eleven Education publications, Part B from the manufacturer report and the product authority, Part C product structure, Part D ten approved designer principles, claim qualification register, maintenance procedure. Documentation only. |
 | ADI-KNOW-01B · Draft 2 | 2026-12-21 | Added TEC source notes and conditional context for B11–B13. No new approved claims. |
+| ADI-KNOW-01B · Draft 3 | 2026-12-21 | Product owner confirmed bandpass construction across all current Artcoustic subwoofers. |
 
 A revision adds a row here and updates the affected record. Nothing in this file changes production writing behaviour until a later implementation stage is separately approved.

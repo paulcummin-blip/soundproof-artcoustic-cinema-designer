@@ -66,7 +66,7 @@ The manufacturer describes a bandpass arrangement in which the driver works insi
 
 **Design and dealer use**  Explain the arrangement as a design decision, not as a guarantee of a result.
 
-**Required evidence and limits**  Verified model construction. The document does not name the models that use it.
+**Required evidence and limits**  The PDF names no models. See K-C01-05 for the subsequent product owner confirmation across the current range.
 
 ### K-ART-07 · Compact enclosure and placement freedom
 
