@@ -685,8 +685,19 @@ export function contractSectionsOf(input) {
     return WRITER_SECTIONS.filter((entry) => !isRetiredWriterSection(entry.section)).map((entry) => ({ ...entry }));
   }
   return known.map((entry) => {
-    const limit = Number(listed.find((row) => row?.section === entry.section)?.word_limit);
-    return { ...entry, word_limit: Number.isFinite(limit) ? limit : entry.word_limit };
+    const declared = listed.find((row) => row?.section === entry.section);
+    const limit = Number(declared?.word_limit);
+    return {
+      ...entry,
+      word_limit: Number.isFinite(limit) ? limit : entry.word_limit,
+      // ADI-LANG-02: the request itself declares which sections may legitimately
+      // come back empty. That declaration is what the validator reads, so an
+      // optional observation this design has nothing to say about is an omission
+      // rather than a missing answer — while the mandatory opening section is
+      // still refused when it arrives with no text. An input that declares no
+      // optionality keeps the section's own rule unchanged.
+      ...(typeof declared?.optional === 'boolean' ? { optional: declared.optional } : {}),
+    };
   });
 }
 

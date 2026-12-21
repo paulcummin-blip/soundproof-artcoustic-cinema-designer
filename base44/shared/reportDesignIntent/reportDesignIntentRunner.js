@@ -82,6 +82,15 @@ export const DESIGN_INTENT_REFUSAL = Object.freeze({
    * provider call, and never replaces wording the designer already accepted.
    */
   INCOMPLETE_RESPONSE: 'incomplete_response',
+  /**
+   * The provider returned something that is not a structured draft at all:
+   * truncated JSON, a bare paragraph, or a JSON array. This is stated separately
+   * from a draft that parsed and then stopped before answering a section, because
+   * the two are different failures and are answered differently — but neither is
+   * corrected with a further provider call, and neither replaces wording the
+   * designer already accepted.
+   */
+  UNREADABLE_RESPONSE: 'unreadable_response',
 });
 
 /**
@@ -441,7 +450,15 @@ export async function runReportDesignIntent({
   // the accepted text is read from the SAME object, so one response can never be
   // read two ways.
   let canonicalDraft = canonicalDesignIntentDraft(provider.output);
-  let validation = validate({ input: writerInput, output: canonicalDraft });
+  // A response that cannot be read as a structured draft AT ALL is refused as
+  // unreadable, before any section rule is applied: there are no sections to judge.
+  // It is kept distinct from a draft that parsed and then stopped early, which is
+  // reported as incomplete below.
+  const unreadable = !(canonicalDraft && typeof canonicalDraft === 'object' && !Array.isArray(canonicalDraft));
+  if (unreadable) canonicalDraft = null;
+  let validation = unreadable
+    ? { valid: false, violations: [{ code: 'output_not_readable', section: null, detail: 'output_is_not_a_structured_draft' }] }
+    : validate({ input: writerInput, output: canonicalDraft });
   let coverage = null;
   let correction = null;
   // The report's own section protections, applied to the same canonical draft the
@@ -563,8 +580,12 @@ export async function runReportDesignIntent({
       .find((entry) => entry?.code === 'commercial_sections_incomplete') || null;
     const code = passedValidation
       ? DESIGN_INTENT_REFUSAL.ACCEPTED_TEXT_MISSING
-      : (incomplete ? DESIGN_INTENT_REFUSAL.INCOMPLETE_RESPONSE : DESIGN_INTENT_REFUSAL.VALIDATION_FAILED);
-    const detail = incomplete
+      : (incomplete
+        ? (unreadable ? DESIGN_INTENT_REFUSAL.UNREADABLE_RESPONSE : DESIGN_INTENT_REFUSAL.INCOMPLETE_RESPONSE)
+        : DESIGN_INTENT_REFUSAL.VALIDATION_FAILED);
+    const detail = unreadable
+      ? 'The writer returned a response that could not be read as a structured draft, so nothing was accepted.'
+      : incomplete
       ? incomplete.detail
       : passedValidation
       ? `The validator passed this draft with no violations, but no text could be read for the ${DESIGN_INTENT_SECTION} section, so nothing was saved.`

@@ -29,10 +29,23 @@ import { buildDesignIntentWriterInput } from '../../base44/shared/reportDesignIn
 import {
   COMMERCIAL_SECTIONS,
   COMMERCIAL_SECTION_IDS,
+  COMMERCIAL_CONCISENESS_RULE,
   COMMERCIAL_COORDINATION_RULE,
   DESIGN_INTENT_SECTION,
+  missingCommercialSections,
 } from '../../base44/shared/reportDesignIntent/commercialNarrative.js';
-import { runReportDesignIntent } from '../../base44/shared/reportDesignIntent/reportDesignIntentRunner.js';
+import {
+  FLOW_HEIGHT_MM,
+  OVERVIEW_MM,
+  PAGE,
+  PAGE_HEADING_MM,
+  PILLAR_TEXT_WIDTH_MM,
+  wordsForHeight,
+} from './reportPageWordBudget.mjs';
+import {
+  DESIGN_INTENT_REFUSAL,
+  runReportDesignIntent,
+} from '../../base44/shared/reportDesignIntent/reportDesignIntentRunner.js';
 import {
   DESIGN_INTENT_STATUS,
   buildDesignIntentRecord,
@@ -293,6 +306,79 @@ describe('ADI-LANG-02: an omitted observation stays omitted', () => {
     expect(sections.dynamic_range).toBeUndefined();
     expect(sections.spatial_resolution).toBe(paragraph('Spatial'));
     expect(sections.design_intent).toBe(ACCEPTED);
+  });
+});
+
+describe('ADI-LANG-02: an incomplete provider response is never accepted', () => {
+  /** The six sections as the writer returns them, with one section overridden. */
+  const draftWith = (overrides = {}) => draftJson(COMMERCIAL_SECTIONS.map((entry) => ({
+    section: entry.section,
+    text: SECTION_COPY[entry.key],
+    claim_ids: [CLAIM_ID()],
+    ...(overrides[entry.key] || {}),
+  })));
+
+  const draftWithout = (key) => draftJson(COMMERCIAL_SECTIONS
+    .filter((entry) => entry.key !== key)
+    .map((entry) => ({ section: entry.section, text: SECTION_COPY[entry.key], claim_ids: [CLAIM_ID()] })));
+
+  it('accepts a valid, intentionally empty optional section and leaves it out of the record', async () => {
+    let calls = 0;
+    const attempt = await run(async () => { calls += 1; return draftWith({ dynamic_range: { text: '' } }); });
+    expect(calls).toBe(1);
+    expect(attempt.record.status).toBe(DESIGN_INTENT_STATUS.ACCEPTED);
+    // The observation is genuinely absent: nothing is invented to fill it, and no
+    // fallback paragraph is printed in its place.
+    expect(attempt.record.sections.dynamic_range).toBeUndefined();
+    expect(attempt.record.sections.spatial_resolution).toBe(SECTION_COPY.spatial_resolution);
+  });
+
+  it('refuses an empty mandatory Design Intent, and does not call it a truncated response', async () => {
+    let calls = 0;
+    const attempt = await run(async () => { calls += 1; return draftWith({ design_intent: { text: '   ' } }); });
+    expect(calls).toBe(1);
+    expect(attempt.ok).toBe(false);
+    expect(attempt.record.status).not.toBe(DESIGN_INTENT_STATUS.ACCEPTED);
+    expect(attempt.text).toBe(null);
+    // The response arrived complete; its opening section is simply empty. That is a
+    // different failure from an answer that stopped early.
+    expect(attempt.code).not.toBe(DESIGN_INTENT_REFUSAL.INCOMPLETE_RESPONSE);
+    expect(attempt.code).not.toBe(DESIGN_INTENT_REFUSAL.UNREADABLE_RESPONSE);
+  });
+
+  it('refuses a response that is missing a section key, and never corrects it with a second call', async () => {
+    let calls = 0;
+    const attempt = await run(async () => { calls += 1; return draftWithout('timbre_matching'); });
+    // A completeness failure is not a wording failure: no corrected draft is asked for.
+    expect(calls).toBe(1);
+    expect(attempt.code).toBe(DESIGN_INTENT_REFUSAL.INCOMPLETE_RESPONSE);
+    expect(attempt.text).toBe(null);
+    expect(attempt.detail).toContain('timbre_matching');
+  });
+
+  it('refuses a truncated or malformed response as unreadable, distinctly from a missing section', async () => {
+    const truncated = sixSectionDraft().slice(0, 220);
+    let calls = 0;
+    const attempt = await run(async () => { calls += 1; return truncated; });
+    expect(calls).toBe(1);
+    expect(attempt.code).toBe(DESIGN_INTENT_REFUSAL.UNREADABLE_RESPONSE);
+    expect(attempt.text).toBe(null);
+
+    // The same for a response that is not a structured draft at all.
+    const arrayAttempt = await run(async () => JSON.stringify([{ section: 'decision_summary', text: ACCEPTED }]));
+    expect(arrayAttempt.code).toBe(DESIGN_INTENT_REFUSAL.UNREADABLE_RESPONSE);
+  });
+
+  it('never lets a refused response carry wording that could replace what was accepted', async () => {
+    const attempt = await run(async () => draftWithout('dynamic_range'));
+    expect(attempt.ok).toBe(false);
+    // Nothing accepted, nothing to write: the previously accepted narrative stands.
+    expect(attempt.text).toBe(null);
+    expect(Object.keys(attempt.record.sections || {})).toEqual([]);
+    expect(attempt.record.status).toBe(DESIGN_INTENT_STATUS.REJECTED);
+    // The refusal carries its own reason, so the retained wording is identifiable
+    // as retained rather than as a partial acceptance.
+    expect(attempt.record.rejection?.code).toBe(DESIGN_INTENT_REFUSAL.INCOMPLETE_RESPONSE);
   });
 });
 

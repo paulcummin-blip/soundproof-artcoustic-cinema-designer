@@ -22,6 +22,7 @@ import {
   DESIGN_INTENT_WORD_LIMIT,
 } from '../base44/shared/reportDesignIntent/designIntentBrief.js';
 import { buildDesignIntentWriterInput } from '../base44/shared/reportDesignIntent/buildDesignIntentWriterInput.js';
+import { COMMERCIAL_SECTION_IDS } from '../base44/shared/reportDesignIntent/commercialNarrative.js';
 import {
   DESIGN_INTENT_STATUS,
   buildDesignIntentRecord,
@@ -53,12 +54,20 @@ const ACCEPTED_TEXT = [
   'Every part of the design answers the same brief: a cinema that feels effortless on the first evening and every evening after it.',
 ].join(' ');
 
-/** The contract's own returned draft: one section, in the writer's output shape. */
+/**
+ * The contract's own returned draft: all six sections, in the writer's output shape.
+ * The five optional observations are returned EMPTY, which is a legitimate omission:
+ * the answer is complete, and the report prints nothing for them.
+ */
 function draft(text, claimIds = []) {
   return JSON.stringify({
     contract_version: 2,
     pack_fingerprint: reportPack().pack_fingerprint,
-    sections: [{ section: DESIGN_INTENT_SECTION, text, claim_ids: claimIds }],
+    sections: [
+      { section: DESIGN_INTENT_SECTION, text, claim_ids: claimIds },
+      ...['spatial_resolution', 'dynamic_range', 'timbre_matching', 'system_products', 'subwoofer_system']
+        .map((section) => ({ section, text: '', claim_ids: [] })),
+    ],
   });
 }
 
@@ -177,20 +186,27 @@ describe('the Design Intent brief', () => {
     }
   });
 
-  it('scopes the real writer input to the one Design Intent section', () => {
+  it('scopes the real writer input to the six coordinated sections, opening with the Design Intent', () => {
     const pack = reportPack();
     const input = buildDesignIntentWriterInput({ pack });
 
-    expect(input.section_requirements).toHaveLength(1);
-    expect(input.section_requirements[0].section).toBe(DESIGN_INTENT_SECTION);
-    expect(input.section_requirements[0].word_limit).toBe(DESIGN_INTENT_WORD_LIMIT);
+    // ADI-LANG-02: the request asks for the whole coordinated narrative in ONE call,
+    // and the Design Intent is the section this test's brief governs.
+    expect(input.section_requirements.map((entry) => entry.section))
+      .toEqual([...COMMERCIAL_SECTION_IDS]);
+    const designIntent = input.section_requirements
+      .find((entry) => entry.section === DESIGN_INTENT_SECTION);
+    expect(designIntent.word_limit).toBe(DESIGN_INTENT_WORD_LIMIT);
+    expect(designIntent.optional).toBe(false);
     // The tightened brief is the requirement the writer is actually called with,
     // never a second copy of it.
-    expect(input.section_requirements[0].requirement).toBe(DESIGN_INTENT_REQUIREMENT);
-    expect(input.section_requirements[0].requirement).toMatch(/design choices/i);
-    expect(input.section_requirements[0].requirement).toMatch(/NEVER REPEAT THE SUMMARY ABOVE THIS BLOCK/);
-    expect(Object.keys(input.word_limits)).toEqual([DESIGN_INTENT_SECTION]);
-    expect(input.output.sections).toHaveLength(1);
+    expect(designIntent.requirement).toBe(DESIGN_INTENT_REQUIREMENT);
+    expect(designIntent.requirement).toMatch(/design choices/i);
+    expect(designIntent.requirement).toMatch(/NEVER REPEAT THE SUMMARY ABOVE THIS BLOCK/);
+    // Every section the request asks for has its own word limit, including the two
+    // the report asks for and the Client Proposal never does.
+    expect(Object.keys(input.word_limits)).toEqual([...COMMERCIAL_SECTION_IDS]);
+    expect(input.output.sections.map((entry) => entry.section)).toEqual([...COMMERCIAL_SECTION_IDS]);
     expect(input.design_intent_scope.section).toBe(DESIGN_INTENT_SECTION);
     // The frozen evidence travels whole, and the scope is its own identity.
     expect(input.evidence_pack.pack_fingerprint).toBe(pack.pack_fingerprint);
@@ -203,7 +219,17 @@ describe('one attempt', () => {
   it('accepts a validated draft and records the evidence it was written from', async () => {
     const pack = reportPack();
     const attempt = await baseAttempt({
-      validate: () => ({ valid: true, output: { sections: [{ section: DESIGN_INTENT_SECTION, text: ACCEPTED_TEXT, claim_ids: ['claim_1'] }] }, violations: [] }),
+      validate: () => ({
+        valid: true,
+        output: {
+          sections: COMMERCIAL_SECTION_IDS.map((section) => ({
+            section,
+            text: section === DESIGN_INTENT_SECTION ? ACCEPTED_TEXT : '',
+            claim_ids: section === DESIGN_INTENT_SECTION ? ['claim_1'] : [],
+          })),
+        },
+        violations: [],
+      }),
     });
 
     expect(attempt.ok).toBe(true);
@@ -264,7 +290,9 @@ describe('one attempt', () => {
       invokeLLM: async () => 'I have written the design intent for you.',
     });
     expect(attempt.ok).toBe(false);
-    expect(attempt.reason).toBe(DESIGN_INTENT_REFUSAL.VALIDATION_FAILED);
+    // ADI-LANG-02: prose that is not a structured draft is stated as unreadable,
+    // distinctly from a draft that parsed and then stopped before a section.
+    expect(attempt.reason).toBe(DESIGN_INTENT_REFUSAL.UNREADABLE_RESPONSE);
     expect(attempt.text).toBe(null);
   });
 

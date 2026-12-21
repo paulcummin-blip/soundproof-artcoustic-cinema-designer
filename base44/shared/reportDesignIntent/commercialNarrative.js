@@ -63,15 +63,22 @@ export const REPORT_ONLY_SECTION_IDS = Object.freeze(['system_products', 'subwoo
  * src/test/reportPageWordBudget.mjs from the printing components themselves.
  *
  *   - THE THREE PILLARS SHARE ONE PAGE with the parameter rows and the RP22
- *     Performance Overview. At three stated parameters per pillar the engineering
- *     content alone already fills the page, and the page continues under the
- *     existing REPORT-05B continuation authority, which moves whole sections and
- *     never shrinks or clips anything. A continuation page carries 263 mm; the
- *     overview table (50.7 mm), a repeated heading (11.75 mm) and one gap (4 mm)
- *     leave 196.5 mm, which is 65.5 mm and therefore about 151 words per pillar
- *     even at the absolute ceiling. The hard limit of 90 words per pillar sits
- *     well inside that, and the 45 to 70 word target keeps the three commentaries
- *     at 65 to 98 mm together — a third of one page.
+ *     Performance Overview. That page is a print FLOW, not a fixed box: it is
+ *     marked data-print-flow, so when a composition does not fit, the existing
+ *     REPORT-05B continuation authority moves WHOLE sections to a continuation
+ *     page, repeating the page heading and never shrinking, clipping or
+ *     splitting anything. A pillar is one section, so a pillar's heading, its
+ *     results and its observation always travel together.
+ *   - A PILLAR'S HARD LIMIT IS THE PAGE CAPACITY OF THE LIGHTEST COMPOSITION.
+ *     With one stated parameter per pillar — the shortest design this page ever
+ *     prints — 103.8 mm is left for the three observations, which is 34.6 mm and
+ *     therefore 75 words each. 75 is the hard limit for that reason: at the hard
+ *     limit the lightest composition still prints on ONE page, so the writer can
+ *     never add a page to a short design by writing more. A heavier composition
+ *     (two or three stated parameters per pillar, or seat-scoped rows whose pills
+ *     wrap) leaves less room than the observations need; the page then continues
+ *     and carries its sections over whole. Nothing is dropped, and no eligible
+ *     observation is suppressed to save a page.
  *   - THE DESIGN INTENT KEEPS ITS 200 WORD LIMIT, which is the limit the
  *     single-section Design Intent was already written and accepted to, and its
  *     page has always carried it.
@@ -97,7 +104,7 @@ export const COMMERCIAL_SECTIONS = Object.freeze([
     key: 'spatial_resolution',
     label: 'Spatial Resolution',
     target: '45 to 70',
-    word_limit: 90,
+    word_limit: 75,
     optional: true,
   },
   {
@@ -105,7 +112,7 @@ export const COMMERCIAL_SECTIONS = Object.freeze([
     key: 'dynamic_range',
     label: 'Dynamic Range',
     target: '45 to 70',
-    word_limit: 90,
+    word_limit: 75,
     optional: true,
   },
   {
@@ -113,7 +120,7 @@ export const COMMERCIAL_SECTIONS = Object.freeze([
     key: 'timbre_matching',
     label: 'Timbre Matching',
     target: '45 to 70',
-    word_limit: 90,
+    word_limit: 75,
     optional: true,
   },
   {
