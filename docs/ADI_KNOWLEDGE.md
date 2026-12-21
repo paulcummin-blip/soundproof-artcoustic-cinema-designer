@@ -1,15 +1,13 @@
 # ADI Knowledge — master reference
 
-**ADI-KNOW-01B · Draft 4 · 21 December 2026 · Prepared for human review**
+**ADI-KNOW-03 · Writer integration · 21 December 2026 · Prepared for human review**
 
 | | |
 |---|---|
 | Accepted implementation checkpoint | `e9f8a00aa0e3a0b96586c54a13be82333f852261` |
-| Editorial authority | `adi-language-2026-12-21.3` |
-| Production effect | **None.** No code, prompt, selector, provider call, engineering authority, stored narrative, approval, fingerprint or issued document is touched by this document. |
-| Status of content | Proposed knowledge for review. Nothing here is selectable, and nothing here authorises a claim. |
-
-This is the cumulative, navigable reference for ADI Knowledge: the specialist understanding an experienced Artcoustic cinema designer brings to a project. It is documentation only. It holds no executable selector, database, vector store, provider integration or runtime retrieval, and it never reaches a writer until a later, separately approved implementation stage.
+| Editorial authority | `adi-language-2026-12-21.5` |
+| Writer scope | Client Proposal and Technical Report Design Intent. See section 12. |
+| Status | Selected principles inform explanation only. No claim is authorised by this reference. |
 
 ---
 
@@ -1013,14 +1011,9 @@ Two genuinely distinct candidates are recorded for separate future approval, bot
 
 ## 12. Future selection and production integration
 
-Not implemented, not authorised by this document, and deliberately unspecified in code.
+The shared writer uses short, reviewed guidance derived from these records only: K-A01-03, K-B14-01, K-A08-01, K-B07-02, K-A05-01, K-B04-02, K-A04-01, K-A10-03, K-C01-05, K-A08-03, K-A11-01, K-B02-01.
 
-When a later stage is approved, the existing mechanisms are sufficient:
-
-- **Relevance signals.** `projectRelevance.js` already states the verified facts these records depend on: seating rows, subwoofer count and deployment, channel counts, product models and the array flag, screen type and width, distances, published levels, and recorded priorities. No new signal is required for Part A or B records.
-- **Classification.** Each record's K class maps to a condition type the existing selector already understands: always eligible (K1, K2), product-gated (K3), condition-gated (K4), and never independently selectable (K5, which must accompany a published result).
-- **Selection.** The existing deterministic, budgeted selector and the declared editorial weights remain the only ranking mechanism. Knowledge would enter as specialist content inside the existing envelopes, not as a second allowance, and it would never add a provider call, a generation stage or a writer input field.
-- **Surfaces.** Proposal and Report Design Intent, at the sections each record names. Workflow records never reach either.
+The local module `base44/shared/adiLanguage/adiKnowledge.js` uses the existing project signals and catalogue. Up to three relevant notes fit inside the existing subject budget by condensing repeated voice and document guidance. Subject membership and lesson slots stay independent. No document is fetched at runtime. New records require explicit review and a selection test.
 
 The constraint that must survive any implementation: knowledge makes an eligible observation better explained. It never makes an ineligible one eligible.
 
@@ -1078,5 +1071,4 @@ Recorded so they are not mistaken for resolved. ADI-LANG-01B is not reopened by 
 | ADI-KNOW-01B · Draft 2 | 2026-12-21 | Added TEC source notes and conditional context for B11–B13. No new approved claims. |
 | ADI-KNOW-01B · Draft 3 | 2026-12-21 | Product owner confirmed bandpass construction across all current Artcoustic subwoofers. |
 | ADI-KNOW-01B · Draft 4 | 2026-12-21 | Product owner confirmed sixth-order bandpass construction for all current Artcoustic subwoofers. |
-
-A revision adds a row here and updates the affected record. Nothing in this file changes production writing behaviour until a later implementation stage is separately approved.
+| ADI-KNOW-03 | 2026-12-21 | Connected selected background principles to both writer prompts. |

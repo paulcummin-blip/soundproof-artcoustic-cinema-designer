@@ -89,9 +89,7 @@ experienced Artcoustic designer brings to a project, classified K1 to K5 and kep
 strictly subordinate to the engineering evidence, commercial intelligence and ADI
 Language authorities.
 
-It is documentation only. No selector, database, provider call or runtime document
-retrieval exists, and nothing in it reaches a writer until a later implementation
-stage is separately approved. Its per-publication source notes, including the
+Selected explanations reach both writers through `base44/shared/adiLanguage/adiKnowledge.js` within the existing subject budget. See section 12 of the master reference. Its per-publication source notes, including the
 Education Library and the manufacturer report, live in `docs/adi/knowledge-review/`
 and are indexed by `docs/adi/ADI_KNOWLEDGE_SOURCE_REVIEW.md`.
 

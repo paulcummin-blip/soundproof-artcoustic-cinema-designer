@@ -830,8 +830,7 @@ permanent human-readable reference.
 
 ADI-KNOW-01. `docs/ADI_KNOWLEDGE.md` is the cumulative master reference for the
 specialist understanding behind a design decision: cinema design principles,
-Artcoustic technology, product knowledge and experienced designer judgement. It is
-documentation only.
+Artcoustic technology, product knowledge and experienced designer judgement. The reference itself stays outside runtime.
 
 - **Four authorities stay separate.** Engineering evidence establishes truth,
   Commercial Intelligence selects what deserves emphasis, ADI Language governs
@@ -848,9 +847,7 @@ documentation only.
 - **No second authority is created.** The product catalogue remains the only product
   identity and array classification, the Speaker Data Library remains the only
   specification authority, and no product database is reproduced.
-- **Nothing is in production.** No selector, database, vector store, provider call or
-  runtime document retrieval exists. Knowledge reaches a writer only through a
-  separately approved implementation using the existing budgeted selection.
+- **Writer integration.** Only reviewed explanations from adiKnowledge.js may reach Proposal and Report Design Intent. Preserve claim grounding, subject limits and input identities. No runtime source retrieval or new calls. Covered by test/adi-knowledge-writers.test.mjs.
 - **Manufacturer material is not engineering evidence.** Published manufacturer
   claims are qualified or withheld in the reference's claim register, and no acoustic
   correction, threshold or performance value is derived from an illustration.
