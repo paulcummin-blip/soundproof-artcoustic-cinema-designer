@@ -31,6 +31,7 @@ import {
 import { buildComplianceBassPresentation } from "@/components/room/bass/bassCompliancePresentation";
 import { statesBassResultEntry } from "@/components/engineering/versionedEngineeringAuthority";
 import { summariseEngineeringResults } from "@/components/engineering/engineeringSummaryAuthority";
+import { resolvePublishedResultText } from "@/components/utils/rp22/publishedResultPresentation";
 import { describeBassReconciliationStaleness, readBassReconciliationStatus } from "@/components/room/bass/bassReconciliationStatus";
 import {
   LEVEL_MULTIPLIERS,
@@ -321,7 +322,9 @@ export function applyRestoredBassAuthority(summary, { projectId, versionId, comp
             if (!seat || !Number.isFinite(raw)) return row;
             return {
               ...row,
-              valueFormatted: `±${raw.toFixed(1)} dB`,
+              // The restored row states the same canonical deviation text the
+              // seat HUD and the issued report state for this evidence.
+              valueFormatted: resolvePublishedResultText('p20', { rawValue: raw }) ?? row.valueFormatted,
               level: Number.isFinite(Number(seat.level)) ? `L${Math.max(1, Number(seat.level))}` : row.level,
               value: raw,
               authority_fingerprint: authority.currentFingerprint,

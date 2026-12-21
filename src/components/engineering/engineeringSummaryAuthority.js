@@ -23,6 +23,7 @@ import {
 import { getLowestPerformanceResults } from "@/components/designreview/needsAttentionAuthority";
 import { getCategoryForParam } from "@/components/report/technical/technicalParameterMeta";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
+import { resolvePublishedResultText } from "@/components/utils/rp22/publishedResultPresentation";
 import { isSeatScopedParameterKey } from "@/components/utils/rp22ParameterPresentation";
 import { buildRp22SeatCoverageResult } from "@/components/utils/rp22SeatCoverageSentence";
 import { getScopedSeatIds, buildSeatPriorityFingerprint } from "@/components/utils/seatScopeAuthority";
@@ -138,7 +139,7 @@ function buildComplianceSummary(parameters) {
     // P8 is an assigned Sound Proof authority (always L4) and reads with the
     // same "Assumed" naming as the other assumed parameters.
     const presentationStatus = state === "scored"
-      ? ((key === "p15" || key === "p21" || key === "p8") ? "assumed" : "calculated")
+      ? (assessmentClassification(key) === "calculated" ? "calculated" : "assumed")
       : state === "na"
         ? "not_applicable"
         : "not_verified";
@@ -175,6 +176,19 @@ function buildComplianceSummary(parameters) {
   };
 }
 
+// The published assessment classification of one scored parameter. P8 is the
+// fixed Sound Proof rule (always Level 4, never calculated); P15 and P21 are the
+// designer's own design assumptions. Everything else is calculated from the
+// design. Counts are always derived from this classification, never written as
+// a fixed claim.
+const FIXED_RULE_PARAMETER_KEYS = new Set(["p8"]);
+const DESIGN_ASSUMPTION_PARAMETER_KEYS = new Set(["p15", "p21"]);
+function assessmentClassification(key) {
+  if (FIXED_RULE_PARAMETER_KEYS.has(key)) return "fixed";
+  if (DESIGN_ASSUMPTION_PARAMETER_KEYS.has(key)) return "assumed";
+  return "calculated";
+}
+
 function buildReportCounts(parameters, seats, seatHudById) {
   const roomLevelCounts = { L4: 0, L3: 0, L2: 0, L1: 0, fail: 0, unassessed: 0, notApplicable: 0 };
   // Seat counting follows the canonical RP22 catalogue scope. P19 is RSP-scoped
@@ -186,7 +200,10 @@ function buildReportCounts(parameters, seats, seatHudById) {
   const roomParameterEntries = Object.entries(parameters || {})
     .filter(([key, parameter]) => key !== "screen" && parameter?.scope !== "seat");
 
-  for (const [, parameter] of roomParameterEntries) {
+  // How many room-scope results are calculated, assumed and fixed, taken from the
+  // published classification of each parameter rather than a fixed claim.
+  const roomStatusCounts = { calculated: 0, assumed: 0, fixed: 0 };
+  for (const [key, parameter] of roomParameterEntries) {
     const level = parameterAggregateLevel(parameter);
     if (level === "L4" || level === "L3" || level === "L2" || level === "L1") roomLevelCounts[level] += 1;
     else if (level === "FAIL") roomLevelCounts.fail += 1;
@@ -194,6 +211,7 @@ function buildReportCounts(parameters, seats, seatHudById) {
     // it is never reported as unassessed.
     else if (parameter?.state === "na") roomLevelCounts.notApplicable += 1;
     else roomLevelCounts.unassessed += 1;
+    if (level) roomStatusCounts[assessmentClassification(key)] += 1;
   }
 
   const seatLevelCounts = (Array.isArray(seats) ? seats : []).map((seat) => {
@@ -277,16 +295,20 @@ function buildReportCounts(parameters, seats, seatHudById) {
       const row = Number(seat?.row ?? seat?.rowNumber ?? fallbackMatch?.[1]) || 1;
       const column = Number(seat?.indexInRow ?? seat?.column ?? fallbackMatch?.[2]) || fallbackIndex + 1;
       const rawValue = seatAuthority?.rawValue ?? metric?.value ?? metric?.valueDb ?? null;
-      const isBassDeviation = (key === "p19" || key === "p20") && Number.isFinite(Number(rawValue));
       return {
         seatId: seat?.id,
         row,
         column,
         priority: String(seat?.priority || "").toLowerCase() === "secondary" ? "secondary" : "primary",
         isPrimary: seat?.isPrimary === true || String(seat?.priority || "").toLowerCase() !== "secondary",
-        valueFormatted: isBassDeviation
-          ? `±${Number(rawValue).toFixed(1)} dB`
-          : firstStatedPrimitive([metric?.formatted, metric?.hudLabel, rawValue], "—"),
+        // One published result, stated once. P19/P20 deviations are resolved
+        // through the design-value authority (floored to the whole decibel) so a
+        // seat row can never carry a differently rounded figure than the seat
+        // HUD, the parameter card or the issued report for the same evidence.
+        valueFormatted: resolvePublishedResultText(key, {
+          rawValue,
+          statedText: firstStatedPrimitive([metric?.formatted, metric?.hudLabel, rawValue], "—"),
+        }),
         // A not-applicable seat states N/A — never a blank dash, and never a
         // missing result. It is excluded from the level counts above.
         level: seatAuthority?.state === "scored"
@@ -383,7 +405,9 @@ function buildReportCounts(parameters, seats, seatHudById) {
 
   return {
     roomLevelCounts,
-    roomCalculatedCount: roomLevelCounts.L4 + roomLevelCounts.L3 + roomLevelCounts.L2 + roomLevelCounts.L1 + roomLevelCounts.fail,
+    roomCalculatedCount: roomStatusCounts.calculated,
+    roomAssumedCount: roomStatusCounts.assumed,
+    roomFixedCount: roomStatusCounts.fixed,
     roomParameterCount: roomParameterEntries.length,
     seatParameterCount: seatParameterEntries.length,
     seatsEvaluated: seatLevelCounts.length,

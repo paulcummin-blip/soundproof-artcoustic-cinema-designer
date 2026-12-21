@@ -15,7 +15,8 @@ export default function ViewModeLayout({
     return (
       <div
         style={{
-          flex: "1 1 auto",
+          flex: "0 0 auto",
+          height: "var(--workspace-height)",
           minWidth: 0,
           minHeight: 0,
           overflow: "hidden",
@@ -34,7 +35,8 @@ export default function ViewModeLayout({
     return (
       <div
         style={{
-          flex: "1 1 auto",
+          flex: "0 0 auto",
+          height: "var(--workspace-height)",
           minWidth: 0,
           minHeight: 0,
           overflow: "hidden",

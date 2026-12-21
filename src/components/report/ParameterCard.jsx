@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import RP22GradingPill from '../ui/RP22GradingPill';
 import { P8_NOTE } from '@/components/utils/rp22/p8Authority';
 import { formatP7Degrees } from '@/components/utils/rp22/p7DisplayAuthority';
+import { resolvePublishedResultText } from '@/components/utils/rp22/publishedResultPresentation';
 import {
   resolveAssumedP15Level,
   resolveAssumedP21Level,
@@ -32,6 +33,11 @@ export default function ParameterCard({ parameter, roomResult, seatResults = [],
     const getDisplayText = ({ formattedValue, rawValue, fallback = 'Not Calculated' }) => {
         if (formattedValue === '—') return 'N/A';
         if (formattedValue != null && formattedValue !== '') return String(formattedValue);
+        // A published display value is stated once. Where only the raw value
+        // exists, a deviation parameter is still resolved by the design-value
+        // authority rather than a local toFixed.
+        const published = resolvePublishedResultText(parameter?.id, { rawValue });
+        if (published) return published;
         if (rawValue != null && rawValue !== undefined) return formatValue(rawValue);
         return fallback;
     };

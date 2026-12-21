@@ -294,6 +294,25 @@ before the platform knows something went wrong.
 
 ---
 
+### Outer application scrolling and workspace height
+
+- The System Designer workspace always contributes one full viewport of
+  genuine layout height, so the outer application page always has the scroll
+  range it needs to move the upper branding, project information, document
+  controls and engineering status out of view, letting the designer maximise
+  the working area and scroll back up naturally at any time.
+- The workspace height is never derived from the current scroll position or
+  from measured visible space: such a calculation can permanently prevent the
+  workspace reaching the top of the available viewport.
+- Independent left, right and navigation panel scrolling, linked centre-handle
+  scrolling, divider resizing, all three view modes and the stacked fallback are
+  preserved. No artificial spacers, additional scrollbars, global wheel or touch
+  interception, per-screen pixel compensation or body-wide overflow changes.
+- Authority: `--workspace-height` in `src/index.css`, consumed by
+  `ViewModeLayout` and `ResizableTwoColumnLayout`.
+
+---
+
 ## 6. Document integrity and verification
 
 - Preview, issued PDF, downloaded PDF and Project Library document represent the
@@ -466,6 +485,110 @@ document, never against the surface where the defect was noticed.
 | Plan-page annotation path | `src/components/room/overlays/SpeakerPositionsOverlay.jsx` |
 | Issuance and revision identity | `src/components/library/issuedDocument/`, `src/components/report/reportSnapshotAuthority.js` (§6) |
 | Regression protection | `test/permanent-requirements-guard.test.mjs` |
+
+---
+
+## 10. Single authoritative RP22 design result and consumer parity
+
+- Every parameter result, and every applicable seat, room or RSP result, is
+  resolved once by the existing engineering authority and stated once.
+- The shared presentation authority
+  (`src/components/utils/rp22/publishedResultPresentation.js`) consumes the
+  authoritative design value and delegates every quantisation decision to the
+  existing parameter authority (`resolveRp22DesignValue`). It is not a second
+  calculation, rounding or grading authority: it never grades, never recomputes
+  and never converts a formatted display string back into a number.
+- Lower-is-better values round down at each parameter's approved resolution
+  (P20 at 3.99 dB is 3 dB, never 4 dB). Higher-is-better ceilings, the half-dB
+  P16/P17 resolution, P19's sub-1 dB statement and the absolute-deviation
+  treatment are all preserved.
+- One frozen engineering publication produces identical resolved results in the
+  live application, a saved version, a restored publication and an issued
+  document. Conflicting raw and pre-formatted evidence can never change the
+  published result.
+- P17 is stated from its published loudspeaker coverage assessment. The
+  diagnostic seat-versus-RSP response difference never establishes its grade
+  and is never quoted as a response-variance figure in dealer or client copy.
+- Detailed P17 diagnostics (seat evidence, speaker breakdown, coverage
+  calculations, interventions) stay in the internal engineering area, including
+  the expanded parameter tooltip.
+- Authority: `publishedResultPresentation.js` over `resolveRp22DesignValue.js`,
+  guarded by `src/test/report07c3-published-result-authority.test.mjs`.
+
+**Enforced by** the shared presentation authority
+(`src/components/utils/rp22/publishedResultPresentation.js`) delegating every
+quantisation decision to `src/components/utils/rp22/resolveRp22DesignValue.js`,
+and by `src/test/report07c3-published-result-authority.test.mjs` plus the §10 check
+in `test/permanent-requirements-guard.test.mjs`.
+
+---
+
+## 11. iPad readiness and touch-first compatibility
+
+IPAD-00. Sound Proof is scheduled for dedicated iPad development and commercial
+validation in **January 2027**. Every change from this point forward preserves
+that objective. This is a compatibility constraint on new work, not a mandate for
+a responsive redesign: nothing established for desktop is changed in its name.
+
+- **One application, one set of authorities.** Device-specific presentation and
+  interaction adaptations never establish separate business logic, geometry,
+  calculations, published results, product specifications, project data,
+  collaboration controls, document generation or access permissions. A project
+  created or edited on iPad stays fully compatible with desktop Sound Proof, and
+  the reverse.
+- **One viewport-height authority.** `--workspace-height` in `src/index.css`,
+  stated as `100dvh` behind a `100vh` fallback. `100vh` is never treated as the
+  usable visible screen area. No second competing viewport-height authority, and
+  no fixed height derived from desktop browser behaviour, is introduced.
+- **Responsive to the space given.** No desktop-only fixed dimension where
+  responsive sizing is appropriate, no hard-coded resolution assumption, no
+  layout requiring an exceptionally wide monitor, no control that becomes
+  unreachable as space reduces, and no unnecessary horizontal scrolling.
+  Existing responsive and stacked behaviour is preserved.
+- **Natural scrolling.** Touch scrolling, access to the complete page and
+  recovery of upper information are preserved. Nested scroll containers have a
+  clear purpose and never become touch-scroll traps. No scrolling implementation
+  depends solely on mouse wheels, desktop scrollbars or trackpad events.
+- **Every input method.** Interactive features work with touch, mouse, trackpad,
+  Apple Pencil where appropriate and external keyboards; shared pointer-event
+  implementations are preferred over mouse-only handlers. Essential information
+  and essential actions remain accessible without hover. Primary interactive
+  controls aim for roughly 44 CSS pixels of touch target without unnecessarily
+  enlarging the desktop interface.
+- **One geometric authority for every input method.** The System Designer keeps
+  a touch-friendly path for design, speaker and seating selection and movement,
+  RSP selection, subwoofer positioning, measurement tools, plan, elevation,
+  isometric and 3D views, zoom and pan, divider resizing, independent and linked
+  panel scrolling, and ADI controls. Drawing interaction distinguishes deliberate
+  editing, drawing navigation and ordinary page scrolling, and native touch
+  gestures are never globally suppressed.
+- **Forms.** Numeric entry, dropdowns, sliders, dialogues and selection controls
+  allow touch use, and future responsive layouts can keep the active field, its
+  confirmation control and its validation message reachable while the on-screen
+  keyboard is open.
+- **Documents are device-independent.** The issued document keeps the same
+  content, A4 composition, typography, drawing dimensions, resolution,
+  performance results and professional quality whichever device generated it.
+  Responsive application styling stays separate from physical print composition,
+  and PDF quality is never reduced to suit a smaller screen. Generation, viewing,
+  retrieval, sharing and download remain available on iPad.
+- **Honest verification.** A desktop browser resized to tablet dimensions is
+  useful responsive evidence but is **not** iPadOS Safari acceptance. iPad
+  compatibility is never claimed without device-level verification. Unavoidable
+  tablet-specific limitations are recorded for the January programme rather than
+  silently accepted.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Viewport-height authority | `src/index.css` (`--workspace-height`, `100dvh` with a `100vh` fallback) |
+| Workspace height consumers | `src/components/roomdesigner/ViewModeLayout.jsx`, `src/components/ui/ResizableTwoColumnLayout.jsx` |
+| Outer scrolling and workspace height | §5 above; `test/scroll01a-workspace-scrolling.test.mjs` |
+| Single engineering authority for every device | §8 and §10 above |
+| Issued-document independence from the device | §6 and §9 above |
+| Requirement and README recorded | `test/permanent-requirements-guard.test.mjs` ("§11 is recorded and the register stays one application") |
+| Known limitations for the January programme | `docs/IPAD_READINESS.md` |
 
 ---
 

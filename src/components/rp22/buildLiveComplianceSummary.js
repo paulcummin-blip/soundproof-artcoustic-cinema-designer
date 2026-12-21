@@ -40,9 +40,9 @@ import {
 } from "@/components/utils/rp22/bassGradingAuthority";
 import { getScopedSeatIds } from "@/components/utils/seatScopeAuthority";
 import { resolveAssumedParameterResult } from "@/components/utils/assumedParameterAuthority";
+import { resolvePublishedResultText } from "@/components/utils/rp22/publishedResultPresentation";
 import { P8_NUMBER, buildP8RoomResult } from "@/components/utils/rp22/p8Authority";
 import { buildComplianceBassPresentation } from "@/components/room/bass/bassCompliancePresentation";
-import { roundDbValue } from "@/components/utils/splDisplayFormatter";
 
 const ASSUMED_PARAM_KEYS = new Set(["p8", "p15", "p21"]);
 const isAssumedKey = (key) => ASSUMED_PARAM_KEYS.has(key);
@@ -119,7 +119,7 @@ export function withCurrentVerifiedBass(analysisResult, bassResults, seats) {
       ...previous,
       rp22: {
         ...(previous.rp22 || {}),
-        20: { level, value, formatted: `±${roundDbValue(value)} dB`, status: "complete", resultFingerprint: fingerprint },
+        20: { level, value, formatted: resolvePublishedResultText('p20', { rawValue: value }), status: "complete", resultFingerprint: fingerprint },
       },
     };
   }
@@ -194,7 +194,6 @@ export function buildLiveComplianceSummary({ analysisResult, bassResults = null,
       const metric = seatHudById?.[seat.id]?.rp22?.[key] || null;
       const { row, column } = seatRowColumn(seat, fallbackIndex);
       const rawValue = metric?.value ?? metric?.valueDb ?? metric?.valueM ?? metric?.valueDeg ?? null;
-      const isBassDeviation = (key === "p20") && Number.isFinite(Number(rawValue));
       const level = liveLevel(metric)
         || (isNaMetric(metric) ? "N/A" : "—");
       return {
@@ -203,9 +202,12 @@ export function buildLiveComplianceSummary({ analysisResult, bassResults = null,
         column,
         priority: String(seat?.priority || "").toLowerCase() === "secondary" ? "secondary" : "primary",
         isPrimary: seat?.isPrimary === true || String(seat?.priority || "").toLowerCase() !== "secondary",
-        valueFormatted: isBassDeviation
-          ? `±${roundDbValue(rawValue)} dB`
-          : firstStatedPrimitive([metric?.formatted, metric?.hudLabel, rawValue], "—"),
+        // One published result, stated once (REPORT-07C.3): the deviation is
+        // resolved through the design-value authority, never re-rounded here.
+        valueFormatted: resolvePublishedResultText(key, {
+          rawValue,
+          statedText: firstStatedPrimitive([metric?.formatted, metric?.hudLabel, rawValue], "—"),
+        }),
         level,
         status: metric?.status || null,
         value: rawValue,

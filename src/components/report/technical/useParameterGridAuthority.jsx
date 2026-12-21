@@ -12,6 +12,7 @@ import { resolveParamThresholds } from "@/components/report/technical/roomParame
 import { formatP7Degrees, isP7Number } from "@/components/utils/rp22/p7DisplayAuthority";
 import { firstStatedPrimitive } from "@/components/utils/renderSafe";
 import { asdrContributionLines } from "@/components/report/technical/asdrContributionPresentation";
+import { resolvePublishedResultText } from "@/components/utils/rp22/publishedResultPresentation";
 
 function roomResultFor(engineeringSummary, paramId) {
   return engineeringSummary?.roomResultsByParameter?.[Number(paramId)] || null;
@@ -26,7 +27,7 @@ function seatRowsFor(engineeringSummary, paramId) {
  * each seat's room position so the map can lay the row out in its physical order
  * (the map itself does that ordering). No value, level or priority is altered.
  */
-function adaptSeatRows(rows, positionsById) {
+function adaptSeatRows(paramId, rows, positionsById) {
   return rows.map((row) => ({
     row: row.row,
     seats: (row.seats || []).map((seat) => {
@@ -36,7 +37,12 @@ function adaptSeatRows(rows, positionsById) {
         id: seat.seatId,
         indexInRow: seat.column,
         level: seat.level,
-        value: seat.valueFormatted,
+        // The seat value is the published result, stated by the one presentation
+        // authority — the report grid never formats or re-rounds it itself.
+        value: resolvePublishedResultText(paramId, {
+          rawValue: seat.value,
+          statedText: seat.valueFormatted,
+        }) ?? seat.valueFormatted,
         isPrimary: seat.isPrimary,
         priority: seat.priority,
         x: Number.isFinite(x) ? x : null,
@@ -88,7 +94,7 @@ export function useParameterGridAuthority({
     // P19 is RSP-only: it has no per-seat result, so no seat grid is ever built
     // for it, whatever a legacy publication stores against it.
     if (Number(paramId) === 19) return [];
-    return adaptSeatRows(seatRowsFor(engineeringSummary, paramId), positionsById);
+    return adaptSeatRows(paramId, seatRowsFor(engineeringSummary, paramId), positionsById);
   }, [engineeringSummary, positionsById]);
 
   // ASDR-01.1: the earned contribution is stated in points, with the additive

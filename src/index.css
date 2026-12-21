@@ -217,3 +217,19 @@ button:focus-visible {
 @container (min-width: 560px) {
   .loudspeaker-group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* SCROLL-01A — System Designer workspace height.
+   The workspace occupies one full viewport of genuine layout height. Combined
+   with a content-sized designer page, the outer application page always has
+   the scroll range it needs to move the upper branding, project information,
+   document controls and engineering status out of view, and the workspace then
+   fills the available viewport. Presentation only: no calculation, no JS
+   measurement and no per-screen pixel compensation. */
+:root {
+  --workspace-height: 100vh;
+}
+@supports (height: 100dvh) {
+  :root {
+    --workspace-height: 100dvh;
+  }
+}

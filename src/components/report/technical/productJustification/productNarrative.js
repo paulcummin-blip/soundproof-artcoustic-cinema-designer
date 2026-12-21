@@ -33,7 +33,7 @@
 
 import { readReportParameter } from '@/components/report/reportParameterEvidence';
 import { capitalCountWord, countWord, joinList, productsLineFor } from './productFacts';
-import { presentReportNumbers, roundWhole } from '@/components/report/reportNumberPresentation';
+import { roundWhole } from '@/components/report/reportNumberPresentation';
 
 const SCORED_STATES = new Set([null, 'scored']);
 
@@ -132,13 +132,16 @@ function p14(f, level, summary) {
   if (!subs) return null;
   const row = roomRow(summary, 14) || {};
   const capability = Number(row.achievedCapabilityDb);
-  const achieved = Number(row.achievedLevel);
   const requested = Number(row.requestedTargetDb);
   const selected = Number(row.selectedLevel);
+  const headroom = Number(row.headroomOrShortfallDb);
   const hasCapability = Number.isFinite(capability);
   let first;
-  if (hasCapability && achieved >= 1 && achieved <= 4) {
-    first = `${subs} ${f.subs.count === 1 && f.subs.identical ? 'gives' : 'give'} a calculated post-EQ capability of ${roundWhole(capability)} dBC at the reference position, equivalent to Level ${achieved}.`;
+  if (hasCapability) {
+    // The published P14 result is the grade of the selected target. Predicted
+    // available capability is stated separately, with its conditions, and is
+    // never presented as a competing performance level for the same assessment.
+    first = `${subs} ${f.subs.count === 1 && f.subs.identical ? 'gives' : 'give'} a predicted post-EQ capability of ${roundWhole(capability)} dBC at the reference position, calculated from the specified subwoofers at their designed positions.`;
   } else {
     first = level.fail
       ? `${subs} ${f.subs.count === 1 ? 'does' : 'do'} not reach the Level 1 LFE capability at the reference position.`
@@ -146,9 +149,12 @@ function p14(f, level, summary) {
   }
   let second = null;
   if (Number.isFinite(requested) && selected >= 1 && selected <= 4) {
+    const target = `the selected Level ${selected} target of ${roundWhole(requested)} dBC`;
     second = row.pass === false
-      ? `This falls short of the selected Level ${selected} target of ${roundWhole(requested)} dBC.`
-      : `The design is assessed against the selected Level ${selected} target of ${roundWhole(requested)} dBC.`;
+      ? `This falls short of ${target}.`
+      : `The design is assessed against ${target}${Number.isFinite(headroom) && headroom > 0
+        ? `, with approximately ${roundWhole(headroom)} dB of predicted headroom`
+        : ''}.`;
   }
   const third = 'Output reflects the subwoofer model, their quantity and their placement.';
   return sentences([first, second, third]);
@@ -177,7 +183,7 @@ function p18(f, level, summary) {
   const row = roomRow(summary, 18) || {};
   const value = row.valueText || row.formatted || null;
   const first = value
-    ? `${subs} extend the in-room response down to ${presentReportNumbers(String(value))} (\u22123 dB), ${level.fail ? 'short of Level 1' : `reaching ${levelText(level)}`}.`
+    ? `${subs} extend the in-room response down to ${String(value)} (\u22123 dB), ${level.fail ? 'short of Level 1' : `reaching ${levelText(level)}`}.`
     : `${subs} ${level.fail ? 'do not reach Level 1' : `support ${levelText(level)}`} bass extension in the room.`;
   const second = 'Extension comes from the low-frequency output of the subwoofer model together with their quantity and placement in the room.';
   return sentences([first, second]);

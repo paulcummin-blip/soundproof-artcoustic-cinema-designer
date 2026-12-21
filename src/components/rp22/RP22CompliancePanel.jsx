@@ -13,6 +13,7 @@ import P17SeatEvidencePanel from "@/components/rp22/P17SeatEvidencePanel";
 import P17SpeakerBreakdownTable from "@/components/rp22/P17SpeakerBreakdownTable";
 import { getOfficialRp22Title } from "@/components/utils/rp22OfficialTitles";
 import P15P21AssumptionControl from "@/components/report/P15P21AssumptionControl";
+import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 import {
   NO_OVERHEAD_LAYER_REASON,
   isOverheadOnlyParameter,
@@ -220,6 +221,12 @@ export default function RP22CompliancePanel({
   onAssumedP15Change = null,
   onAssumedP21Change = null,
 }) {
+  // P17's detailed engineering diagnostics (limiting speaker, per-speaker
+  // off-axis working, estimated coverage windows, saved-version comparison) are
+  // internal engineering evidence. They are reachable only from Engineering
+  // Mode; ordinary dealer results show the published seat grades and description.
+  const { engineeringMode } = useEngineeringMode();
+
   // Threshold presentation follows the same target basis published with the
   // authoritative engineering result; this panel never resolves modes locally.
   const p12Mode = engineeringSummary?.roomResultsByParameter?.[12]?.targetBasis || "minimum";
@@ -354,7 +361,7 @@ export default function RP22CompliancePanel({
           return resolveSeatMetric(seatId, `p${p.id}`);
         })()
       : null;
-    const debugText = getMetricDebugText(p.id, debugMetric);
+    const debugText = engineeringMode ? getMetricDebugText(p.id, debugMetric) : "";
 
     // An overhead-only parameter (P9/P10) that this design does not have reads
     // N/A with its reason stated here — the designer never has to infer why.
@@ -569,8 +576,12 @@ export default function RP22CompliancePanel({
         summary={engineeringSummary?.project?.compliance || null}
       />
 
-      {/* P17 evidence — read-only diagnostic (no calculation, no writes) */}
-      <P17SeatEvidencePanel engineeringSummary={engineeringSummary} seats={seats} />
+      {/* P17 engineering diagnostics — internal evidence only, reached from
+          Engineering Mode. Read-only: no calculation, no writes. It never
+          appears in the ordinary dealer interface or in any issued document. */}
+      {engineeringMode && (
+        <P17SeatEvidencePanel engineeringSummary={engineeringSummary} seats={seats} />
+      )}
     </div>
   );
 }

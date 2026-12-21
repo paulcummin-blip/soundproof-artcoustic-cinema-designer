@@ -11,6 +11,7 @@
  */
 
 import { CONFIDENCE, withConfidence, notCalculated, SOURCE } from './confidence';
+import { resolveRp22DesignValue } from '@/components/utils/rp22/resolveRp22DesignValue';
 
 const LEVEL_MEANINGS = {
   L4: 'exceeds reference-grade standards',
@@ -38,6 +39,16 @@ function levelConfidence(paramId) {
 function fmtVal(value, unit, decimals = 1) {
   if (!Number.isFinite(Number(value))) return '—';
   return `${Number(value).toFixed(decimals)}${unit ? ' ' + unit : ''}`;
+}
+
+/**
+ * A variance parameter stated at its approved design resolution, so the copy can
+ * never quote a figure the design-value authority would have floored differently.
+ */
+function designVal(paramId, value, unit) {
+  const resolved = resolveRp22DesignValue(paramId, Number(value));
+  if (!Number.isFinite(resolved)) return '—';
+  return `${resolved}${unit ? ' ' + unit : ''}`;
 }
 
 // ─── P1: Seat-to-wall distance ───────────────────────────────────
@@ -169,7 +180,7 @@ export function interpretP13(metric) {
 // ─── P16: Screen FR variance ─────────────────────────────────────
 export function interpretP16(metric) {
   if (!metric || !metric.level || metric.level === 'N/A') return notCalculated('Screen speaker frequency response variance not calculated.');
-  const val = fmtVal(metric.value, 'dB');
+  const val = designVal(16, metric.value, 'dB');
   const meanings = {
     L4: `Screen wall speaker frequency response varies by no more than ${val} across all seats, ensuring consistent tonal balance throughout the listening area.`,
     L3: `Screen wall speaker frequency response varies by no more than ${val} across all seats, providing good tonal consistency.`,
@@ -180,16 +191,19 @@ export function interpretP16(metric) {
   return withConfidence(meanings[metric.level] || meanings.L1, levelConfidence(16), SOURCE.RP22_CALCULATION);
 }
 
-// ─── P17: Surround FR variance ───────────────────────────────────
+// ─── P17: Surround and overhead coverage ─────────────────────────
+// The published loudspeaker coverage assessment establishes this grade. The
+// seat-versus-RSP response difference is a diagnostic and never establishes the
+// grade, so it is never quoted here as a response-variance figure: the copy
+// states the published assessment and its actual basis, and no more.
 export function interpretP17(metric) {
-  if (!metric || !metric.level || metric.level === 'N/A') return notCalculated('Surround speaker frequency response variance not calculated.');
-  const val = fmtVal(metric.value, 'dB');
+  if (!metric || !metric.level || metric.level === 'N/A') return notCalculated('Surround and overhead coverage assessment not calculated.');
   const meanings = {
-    L4: `Surround and overhead speaker frequency response varies by no more than ${val} across all seats, ensuring consistent envelopment throughout the listening area.`,
-    L3: `Surround and overhead speaker frequency response varies by no more than ${val} across all seats, providing good tonal consistency.`,
-    L2: `Surround and overhead speaker frequency response varies by up to ${val} across seats; some tonal variation may be perceptible.`,
-    L1: `Surround and overhead speaker frequency response varies by up to ${val} across seats; tonal variation may be noticeable.`,
-    FAIL: `Surround speaker frequency response variation of ${val} exceeds acceptable limits.`,
+    L4: 'The published loudspeaker coverage assessment places the surround and overhead channels at the highest level, so the seating area is served consistently across the listening area.',
+    L3: 'The published loudspeaker coverage assessment places the surround and overhead channels at a good level, providing consistent envelopment for the listening area.',
+    L2: 'The published loudspeaker coverage assessment places the surround and overhead channels at a basic level; tonal variation may be perceptible towards the edges of the seating.',
+    L1: 'The published loudspeaker coverage assessment places the surround and overhead channels at the entry level; tonal variation may be noticeable across the seating.',
+    FAIL: 'The published loudspeaker coverage assessment places the surround and overhead channels below Level 1.',
   };
   return withConfidence(meanings[metric.level] || meanings.L1, levelConfidence(17), SOURCE.RP22_CALCULATION);
 }

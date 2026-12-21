@@ -2166,7 +2166,10 @@ function RoomDesignerWithState() {
           onRecommendationsChange={setDesignRecommendations}
         />
       )}
-      <div className="flex flex-col bg-[#F8F8F7]" style={{ height: "100%", minHeight: 0 }}>
+      {/* SCROLL-01A — content-sized, never capped at one viewport: the page must
+          be able to grow past the visible height so the outer application page
+          can scroll the upper information away from the workspace. */}
+      <div className="flex flex-col bg-[#F8F8F7]" style={{ minHeight: "100%" }}>
         <style>{`
           .brand-btn{
             background:#213428 !important;

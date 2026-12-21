@@ -27,7 +27,7 @@ const numberIn = (source, pattern, label) => {
 };
 
 // §1 to §9 must all remain recorded.
-test('the permanent requirements register exists with all nine sections', () => {
+test('the permanent requirements register exists with all eleven sections', () => {
   assert.equal(existsSync(join(root, REGISTER)), true);
   const doc = read(REGISTER);
   for (const heading of [
@@ -40,6 +40,8 @@ test('the permanent requirements register exists with all nine sections', () => 
     '## 7. Regression and change control',
     '## 8. Single source of drawing and engineering truth',
     '## 9. Issued-document rendering path verification',
+    '## 10. Single authoritative RP22 design result and consumer parity',
+    '## 11. iPad readiness and touch-first compatibility',
   ]) {
     assert.ok(doc.includes(heading), `${heading} is missing from the register`);
   }
@@ -50,7 +52,7 @@ test('the permanent requirements register exists with all nine sections', () => 
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  assert.equal(sections.length, 9);
+  assert.equal(sections.length, 11);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),
@@ -257,4 +259,73 @@ test('every printed RP22 pill takes one physical presentation authority', () => 
     /\.tech-seat-badge\s*\{/,
     'the print stylesheet still overrides pill dimensions locally',
   );
+});
+
+// §10 — single authoritative RP22 design result and consumer parity.
+test('§10 is recorded and the published result authority is not a second authority', async () => {
+  const doc = read(REGISTER);
+  assert.match(doc, /## 10\. Single authoritative RP22 design result and consumer parity/);
+
+  const { resolvePublishedResultText } = await import('../src/components/utils/rp22/publishedResultPresentation.js');
+  const { resolveRp22DesignValue } = await import('../src/components/utils/rp22/resolveRp22DesignValue.js');
+
+  // Lower-is-better rounding stays floored: 3.99 dB is 3 dB, never 4 dB.
+  assert.equal(resolvePublishedResultText(20, { rawValue: 3.99 }), '±3 dB');
+  // A conflicting pre-formatted string can never win over the design value.
+  assert.equal(resolvePublishedResultText(20, { rawValue: 3.99, statedText: '±4 dB' }), '±3 dB');
+  // The presentation authority adds no rounding rule of its own.
+  assert.equal(resolveRp22DesignValue(20, 3.99), 3);
+  assert.equal(resolveRp22DesignValue(12, 104.2), 105);
+});
+
+// §11 — IPAD-00. iPad readiness. Sound Proof is scheduled for dedicated iPad
+// development in January 2027, so new work must not make that objective harder.
+// These are compatibility constraints on new work, not a responsive redesign:
+// nothing here changes established desktop behaviour.
+test('§11 is recorded and the register stays one application', () => {
+  const doc = read(REGISTER);
+  assert.match(doc, /## 11\. iPad readiness and touch-first compatibility/);
+  assert.match(doc, /January 2027/);
+
+  // The requirement's teeth: device-level verification is required, touch
+  // targets have a stated size, and tablet adaptations never fork the
+  // engineering authorities into a second application.
+  assert.match(doc, /\*\*not\*\* iPadOS Safari acceptance/);
+  assert.match(doc, /44 CSS\s+pixels/);
+  assert.match(doc, /never establish separate business logic/);
+
+  // One viewport-height authority, stated with a dynamic-viewport fallback.
+  const css = read(CSS);
+  assert.match(css, /--workspace-height:\s*100vh;/);
+  assert.match(css, /@supports \(height: 100dvh\)/);
+  assert.match(css, /--workspace-height:\s*100dvh;/);
+
+  // Neither workspace layout states a viewport height of its own, so a second
+  // competing authority (and a desktop-only fixed height) cannot be introduced
+  // through them.
+  for (const path of [
+    'src/components/roomdesigner/ViewModeLayout.jsx',
+    'src/components/ui/ResizableTwoColumnLayout.jsx',
+  ]) {
+    const source = read(path);
+    assert.doesNotMatch(
+      source,
+      /height:\s*["']?100vh/,
+      `${path} states its own fixed viewport height instead of the shared authority`,
+    );
+    assert.doesNotMatch(
+      source,
+      /\bdvh\b/,
+      `${path} states a second dynamic viewport authority`,
+    );
+    assert.ok(
+      source.includes('var(--workspace-height)'),
+      `${path} no longer consumes the shared workspace height`,
+    );
+  }
+
+  // The developer README points at the requirement.
+  const readme = read('README.md');
+  assert.match(readme, /iPad/);
+  assert.match(readme, /Section 11/);
 });

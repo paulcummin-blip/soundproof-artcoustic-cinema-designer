@@ -1,6 +1,7 @@
 import { formatP19Display } from '@/components/utils/rp22/resolveRp22DesignValue';
 import { firstStatedPrimitive } from '@/components/utils/renderSafe';
 import { formatP7Degrees, isP7Number } from '@/components/utils/rp22/p7DisplayAuthority';
+import { resolvePublishedResultText } from '@/components/utils/rp22/publishedResultPresentation';
 
 const normaliseLevel = value => String(value) === '0' ? 'FAIL' : /^[1-4]$/.test(String(value)) ? 'L' + value : value;
 const rank = value => value === 'FAIL' ? 0 : /^L[1-4]$/.test(String(value)) ? Number(String(value).slice(1)) : -1;
@@ -63,7 +64,13 @@ export function readReportParameter(summary, id, { scope = 'project', seatId = n
   const display = isP7Number(id)
     ? formatP7Degrees(rawValue ?? row?.formatted) ?? '—'
     : firstStatedPrimitive([row?.formatted, row?.valueFormatted, row?.hudLabel, rawValue], '—');
-  const value = id === 19 ? formatP19Display(row?.rawValue ?? rawValue, display) : display;
+  // P19/P20 deviations are stated once, by the design-value authority: a stored
+  // display string is never re-rounded and never trusted over the published value.
+  const value = id === 19
+    ? formatP19Display(row?.rawValue ?? rawValue, display)
+    : id === 20
+      ? (resolvePublishedResultText(20, { rawValue, statedText: display }) ?? display)
+      : display;
   return {
     key: 'P' + id, parameter_id: id, scope: resultScope,
     raw_value: rawValue, value, unit: row?.unit ?? (id === 10 || id === 20 ? 'dB' : null),

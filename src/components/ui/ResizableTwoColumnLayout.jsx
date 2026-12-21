@@ -45,8 +45,6 @@ export default function ResizableTwoColumnLayout({
   const leftPanelRef = React.useRef(null);
   const rightPanelRef = React.useRef(null);
   const [containerWidth, setContainerWidth] = React.useState(0);
-  const [viewportHeight, setViewportHeight] = React.useState(null);
-  const [stickyInset, setStickyInset] = React.useState(0);
   const [requestedLeftWidth, setRequestedLeftWidth] = React.useState(initialLeftWidth);
   const [isDragging, setIsDragging] = React.useState(false);
   const [isHovering, setIsHovering] = React.useState(false);
@@ -100,28 +98,13 @@ export default function ResizableTwoColumnLayout({
     const container = containerRef.current;
     if (!container) return undefined;
 
-    // The app shell is content-sized, so percentage heights cannot establish
-    // the workspace viewport. Measure actual visible space instead. Sticky
-    // positioning keeps the split toolbar at the viewport top when the page
-    // header is scrolled away; the drawing retains its own scroll container.
+    // SCROLL-01A — the workspace height is the shared viewport height token, so
+    // only width is measured here. Nothing derives the workspace height from
+    // the current scroll position, so the workspace always contributes genuine
+    // layout height and the outer page can scroll its upper information away.
     const measure = () => {
       const next = container.clientWidth;
       setContainerWidth((previous) => (previous === next ? previous : next));
-      const viewport = window.visualViewport;
-      const top = viewport?.offsetTop || 0;
-      const bottom = top + (viewport?.height || window.innerHeight);
-      // Sticky offsets are relative to the nearest scrolling ancestor, which
-      // itself can be above the viewport after the outer document scrolls.
-      let scroller = container.parentElement;
-      while (scroller && !/(auto|scroll|hidden)/.test(getComputedStyle(scroller).overflowY)) {
-        scroller = scroller.parentElement;
-      }
-      const inset = scroller ? Math.max(0, top - scroller.getBoundingClientRect().top - scroller.clientTop) : 0;
-      setStickyInset((previous) => previous === inset ? previous : inset);
-      const available = Math.max(160, Math.floor(
-        bottom - Math.max(top, container.getBoundingClientRect().top)
-      ));
-      setViewportHeight((previous) => previous === available ? previous : available);
     };
     let frame = 0;
     const scheduleMeasure = (event) => {
@@ -134,8 +117,6 @@ export default function ResizableTwoColumnLayout({
 
     measure();
     window.addEventListener("resize", scheduleMeasure);
-    window.addEventListener("scroll", scheduleMeasure, true);
-    window.visualViewport?.addEventListener("resize", scheduleMeasure);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleMeasure);
     observer?.observe(container);
     if (container.parentElement) {
@@ -151,8 +132,6 @@ export default function ResizableTwoColumnLayout({
       cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener("resize", scheduleMeasure);
-      window.removeEventListener("scroll", scheduleMeasure, true);
-      window.visualViewport?.removeEventListener("resize", scheduleMeasure);
     };
   }, []);
 
@@ -284,9 +263,10 @@ export default function ResizableTwoColumnLayout({
         display: "grid",
         gridTemplateColumns: `${effectiveLeftWidth}px ${dividerWidth}px minmax(${minRightWidth}px, 1fr)`,
         gridTemplateRows: "minmax(0, 1fr)",
-        position: "sticky",
-        top: stickyInset,
-        height: viewportHeight ?? undefined,
+        // SCROLL-01A — a full viewport of genuine layout height in ordinary
+        // flow. The workspace reaches the top of the viewport by the page's own
+        // scroll, so no sticky travel is needed and no space is left behind it.
+        height: "var(--workspace-height)",
         "--split-controls-overscroll": "contain",
         columnGap: gap,
         overflowX: "hidden",

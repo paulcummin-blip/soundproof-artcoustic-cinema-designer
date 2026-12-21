@@ -71,7 +71,11 @@ export default function TechnicalPerformanceSummary({
   if (!engineeringSummary) return null;
   const reportCounts = engineeringSummary.project?.reportCounts || {};
   const roomLevelCounts = reportCounts.roomLevelCounts || {};
+  // Calculated, assumed and fixed counts are the published assessment
+  // classification of each parameter, never a fixed claim.
   const roomCalculatedCount = reportCounts.roomCalculatedCount || 0;
+  const roomAssumedCount = reportCounts.roomAssumedCount || 0;
+  const roomFixedCount = reportCounts.roomFixedCount || 0;
   const totalRoomParameters = reportCounts.roomParameterCount || 0;
   const totalSeatParameters = reportCounts.seatParameterCount || 0;
   const primaryCategories = engineeringSummary.primary?.categories || [];
@@ -133,7 +137,9 @@ export default function TechnicalPerformanceSummary({
               fontFamily: FONT_BODY,
             }}
           >
-            {totalRoomParameters} parameters · {roomCalculatedCount ?? 0} calculated
+            {totalRoomParameters} parameters · {roomCalculatedCount} calculated
+            {roomAssumedCount ? ` · ${roomAssumedCount} design assumptions` : ''}
+            {roomFixedCount ? ` · ${roomFixedCount} fixed rule` : ''}
           </span>
         </div>
         <div

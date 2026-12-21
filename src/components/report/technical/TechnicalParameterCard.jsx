@@ -286,9 +286,11 @@ export default function TechnicalParameterCard({
               </div>
             )}
             <div style={{ fontSize: u.fsValue, fontWeight: 700, color: "#213428" }}>
+              {/* The resolved design result is already the authoritative display
+                  value: no second numerical formatter may touch it. */}
               {assumed && Number(param?.id) === 21
                 ? "Level 2 design assumption"
-                : presentReportNumbers(firstStatedPrimitive([achievedValue], assumed ? "L2 design assumption" : "—"))}
+                : firstStatedPrimitive([achievedValue], assumed ? "L2 design assumption" : "—")}
             </div>
           </div>
         )}
