@@ -435,3 +435,18 @@ test('TEST 13 — seat traces differ in colour AND line style, muted and on bran
   assert.equal(reference.color, REPORT_RSP_STYLE.color, 'the reference line wears the RSP style');
   assert.equal(target.strokeDasharray, REPORT_TARGET_STYLE.strokeDasharray, 'the target line wears the target style');
 });
+test('All seats, shared curves, mixed priorities and missing evidence', () => {
+  const curve = spl => [20,30,40,60,80,100,150].map(frequency=>({frequency,spl}));
+  const seats = Array.from({length:11},(_,i)=>({id:'seat-r1-c'+(i+1),priority:i===2?'primary':'secondary'}));
+  const contract = {graphPayload:{postEqRspCurve:curve(100),correctionCurve:curve(0),roomResponseCurve:curve(99),productionHouseCurveTarget:curve(102),correctionStartHz:20,correctionEndHz:150,designEqFitProfile:'identity',operatingLevelOffsetDb:0,
+    postEqPerSeatCurves:seats.slice(0,10).map(({id},i)=>({seatId:id,responseData:curve([95,96,100,96,95.1][i] ?? 100+i)}))}};
+  const g=buildReportBassGraphs({contract,authoritative:true,seats}).primary;
+  assert.equal(g.plottedSeatCount,10);
+  const lines=g.series.filter(e=>e.kind==='post-eq');
+  assert.equal(lines.length,9);
+  assert.equal(new Set(lines.map(e=>e.color)).size,9);
+  assert.ok(lines.find(e=>e.seatId==='rsp').label.includes('R1S3'));
+  assert.ok(lines.some(e=>e.label==='R1S2 / R1S4'));
+  assert.ok(lines.find(e=>e.primary).strokeWidth>lines.find(e=>!e.primary).strokeWidth);
+  assert.ok(g.note.includes('R1S11'));
+});

@@ -182,8 +182,8 @@ export default function BassResponseGraphSection({
       <GraphPage
         id="pdf-bass-response-primary-seats"
         blockName="bass-response-primary-seats"
-        title="PRIMARY SEATS BASS RESPONSE"
-        explanation="This graph shows how the main listening seats are predicted to compare against the target and against each other. Each trace is one seat's predicted response. Seat-to-seat consistency is a separate parameter — the published P20 result states the measured difference from the reference response at every seat."
+        title="BASS RESPONSE ACROSS THE SEATING"
+        explanation="Compare the predicted bass response after equalisation at each seat. Bold lines show primary seats and finer lines show secondary seats. RSP marks the reference position. The dashed grey line shows the target."
         graph={{ ...graphs.primary, markers: shared }}
         note={graphs.primary.note}
         first={false}

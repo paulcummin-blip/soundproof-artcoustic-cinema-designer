@@ -233,10 +233,10 @@ export function buildReportBassGraphs({
   const p19 = buildP19RspGraph({ contract, authoritative, roomDims });
   const rspCorrected = p19.series.find((entry) => entry?.kind === "post-eq") || null;
 
-  // ── Primary seats: only Primary seats, never Secondary ones ──
+  // ── All seats with saved curves, preserving each priority ──
   const primarySeats = getPrimarySeats(seats);
   const primaryIds = primarySeats.map((seat) => seat?.id).filter(Boolean);
-  const plottedIds = primaryIds.slice(0, REPORT_PRIMARY_SEAT_LIMIT);
+  const plottedIds = [...new Set((seats || []).map(s => s?.id).filter(id => id && id !== "rsp"))];
   const seatBuilt = plottedIds.length
     ? buildBassGraphSeries({
       designEqEnabled: true,
@@ -260,28 +260,37 @@ export function buildReportBassGraphs({
   const reference = rspCorrected
     ? pickSeries([{ ...rspCorrected, label: "RSP (reference)" }], ["post-eq"])[0]
     : null;
-  // Style by seat order, so a plotted Primary seat keeps its own colour and dash
-  // pattern whatever order the builders return its curve in.
-  const seatOrder = new Map(plottedIds.map((seatId, index) => [String(seatId), index]));
-  const styledSeats = seatSeries
-    .filter((entry) => entry.kind === "post-eq" && entry.seatId !== "rsp")
-    .map((entry, index) => ({
-      ...entry,
-      ...reportSeatStyle(seatOrder.has(String(entry.seatId)) ? seatOrder.get(String(entry.seatId)) : index),
-    }));
-  const styledTarget = seatSeries
-    .filter((entry) => entry.kind === "house-curve")
-    .slice(0, 1)
-    .map((entry) => ({ ...entry, ...REPORT_TARGET_STYLE }));
-
-  const primarySeries = [
-    ...(reference ? [{ ...reference, ...REPORT_RSP_STYLE }] : []),
-    ...styledSeats,
-    ...styledTarget,
-  ];
-
-  // The canonical seat label the bass graph itself uses (seat-r1-c1 → R1S1).
-  const primarySeatLabel = (seatId) => formatSeatPillLabel(seatId);
+  const traces = reference ? [{ ...reference, ...REPORT_RSP_STYLE, ids: [], label: "RSP" }] : [];
+  const missing = [];
+  const sameCurve = (a,b) => a.length === b.length && a.every((p,i) =>
+    p.frequency === b[i].frequency && Math.abs(p.spl - b[i].spl) < 1e-7);
+  const colours = ["#255B99","#B54E20","#794B92","#007D86","#963859","#806008","#344657","#57761F"];
+  let slot = 0;
+  for (const id of plottedIds) {
+    const row = seatSeries.find(e => e.kind === "post-eq" && e.seatId === id);
+    const name = formatSeatPillLabel(id);
+    if (!row || !row.data.every(p => finite(p.frequency) && finite(p.spl))) {
+      missing.push(name);
+      continue;
+    }
+    const primary = primaryIds.includes(id);
+    const match = traces.find(t => (t.primary == null || t.primary === primary) && sameCurve(t.data,row.data));
+    if (match) {
+      match.ids.push(id);
+      match.label += " / " + name;
+      match.primary = primary;
+      match.strokeWidth = primary ? 3.5 : 1.8;
+      continue;
+    }
+    const style = reportSeatStyle(slot);
+    traces.push({...row, ...style, primary, ids:[id], label:name,
+      color:colours[slot] || 'hsl(' + ((slot*137.508)%360) + ',55%,36%)',
+      strokeWidth:primary ? 3.5 : 1.8});
+    slot++;
+  }
+  const target = seatSeries.find(e => e.kind === "house-curve") || p19.series.find(e => e.kind === "house-curve");
+  const primarySeries = traces.sort((a,b) => a.strokeWidth-b.strokeWidth);
+  if (target) primarySeries.push({...target,...REPORT_TARGET_STYLE,label:"Target"});
 
   // A page is drawn from whatever curve it actually has: a saved contract
   // without the post-EQ RSP curve must not hide the Primary Seats page.
@@ -302,16 +311,14 @@ export function buildReportBassGraphs({
     primary: {
       xDomain: resolveXDomain(primarySeries.length ? primarySeries : p19.series),
       yDomain: REPORT_BASS_GRAPH_Y_DOMAIN,
-      series: primarySeries.map((entry) => ({
-        ...entry,
-        label: entry.kind === "house-curve" ? "Target" : entry.seatId === "rsp" ? "RSP (reference)" : primarySeatLabel(entry.seatId),
-      })),
+      series: primarySeries,
       primarySeatCount: primaryIds.length,
-      plottedSeatCount: plottedIds.length,
-      capped: primaryIds.length > plottedIds.length,
-      note: primaryIds.length > plottedIds.length
-        ? `Showing ${plottedIds.length} of ${primaryIds.length} Primary seats for legibility. Secondary seats are not plotted on this page.`
-        : "Primary seats only. Secondary seats are not plotted on this page.",
+      plottedSeatCount: plottedIds.length - missing.length,
+      capped: false,
+      note: [
+        traces.some(t => t.ids.length > 1) && "Seats with matching plotted responses share a line.",
+        missing.length && "No saved response for " + missing.join(", ") + ".",
+      ].filter(Boolean).join(" "),
     },
   };
 }
