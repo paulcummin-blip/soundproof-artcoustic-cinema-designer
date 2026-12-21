@@ -44,6 +44,17 @@ function asText(value) {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/** The section map, trimmed, with no empty section carried. */
+function cleanSections(sections) {
+  if (!sections || typeof sections !== 'object' || Array.isArray(sections)) return null;
+  const out = {};
+  for (const [key, value] of Object.entries(sections)) {
+    const text = asText(value);
+    if (text) out[key] = text;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /** The frozen-evidence identity a narrative is saved against, in canonical shape. */
 export function designIntentEvidenceFingerprints(sourceFingerprints = null) {
   const given = (sourceFingerprints && typeof sourceFingerprints === 'object') ? sourceFingerprints : {};
@@ -114,7 +125,11 @@ export function readAcceptedDesignIntent(saved, currentFingerprints = null, {
     return { displayable: false, reason: 'visual_context_moved', text: null };
   }
 
-  return { displayable: true, reason: null, text };
+  // ADI-LANG-02: the record's other commercial sections travel with the Design
+  // Intent, so one read decides what the whole report may show. A record written
+  // before this existed carries none, and reads as the Design Intent alone.
+  const sections = cleanSections(record.sections) || { design_intent: text };
+  return { displayable: true, reason: null, text, sections };
 }
 
 /**
@@ -165,6 +180,13 @@ export function isCompleteNarrative(text) {
 export function buildDesignIntentRecord({
   status,
   text = null,
+  // ADI-LANG-02: the coordinated commercial narrative, keyed by record key
+  // (design_intent, spatial_resolution, dynamic_range, timbre_matching,
+  // system_products, subwoofer_system). An optional section with no eligible
+  // observation is absent rather than empty. `text` above remains the Design
+  // Intent, so every record written before this existed still reads exactly as it
+  // did, and a record written now is readable by both readers.
+  sections = null,
   sourceFingerprints = null,
   evidencePackFingerprint = null,
   inputFingerprint = null,
@@ -182,6 +204,9 @@ export function buildDesignIntentRecord({
     status: typeof status === 'string' ? status : DESIGN_INTENT_STATUS.FAILED,
     // Never stored beside a refusal: an unaccepted draft carries no text at all.
     text: accepted ? asText(text) : null,
+    // The other commercial sections, on the same rule: an unaccepted draft
+    // carries none of them.
+    sections: accepted ? cleanSections(sections) : null,
     evidence_fingerprints: designIntentEvidenceFingerprints(sourceFingerprints),
     evidence_pack_fingerprint: asText(evidencePackFingerprint),
     input_fingerprint: asText(inputFingerprint),

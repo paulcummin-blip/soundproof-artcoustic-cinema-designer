@@ -45,7 +45,13 @@ import { buildCorrectionPromptBlock } from '../proposalWriter/writerCorrectionPr
 import { callWriterProvider } from '../proposalWriter/writerProvider.js';
 import { validateWriterOutput, parseWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { validatorProvenance } from '../proposalWriter/validatorProvenance.js';
-import { DESIGN_INTENT_SECTION } from './designIntentBrief.js';
+import {
+  COMMERCIAL_SECTIONS,
+  DESIGN_INTENT_SECTION,
+  commercialSectionsForRecord,
+  commercialSectionsFromDraft,
+} from './commercialNarrative.js';
+import { commercialSectionViolations } from './commercialSectionGuards.js';
 import { buildDesignIntentWriterInput } from './buildDesignIntentWriterInput.js';
 import {
   visualContextIdentity,
@@ -167,12 +173,20 @@ export function canonicalDesignIntentDraft(output) {
   return parseWriterOutput(output).output;
 }
 
-/** The accepted section text, or null when the draft carries none. */
+/** The accepted Design Intent text, or null when the draft carries none. */
 export function designIntentTextFromOutput(output) {
-  const sections = Array.isArray(output?.sections) ? output.sections : [];
-  const entry = sections.find((row) => row?.section === DESIGN_INTENT_SECTION) || null;
-  const text = typeof entry?.text === 'string' ? entry.text.trim() : '';
-  return text.length > 0 ? text : null;
+  return commercialSectionsFromDraft(output).sections.design_intent || null;
+}
+
+/**
+ * ADI-LANG-02: the report's own protections, applied to the sections that reach
+ * the page. They are deterministic and they are not correctable: a draft that
+ * breaks one is refused, the previous narrative stands, and nothing partial is
+ * written.
+ */
+function commercialGuardViolations(draft) {
+  const listed = Array.isArray(draft?.sections) ? draft.sections : [];
+  return listed.flatMap((row) => commercialSectionViolations({ section: row?.section, text: row?.text }));
 }
 
 /**
@@ -422,6 +436,19 @@ export async function runReportDesignIntent({
   let validation = validate({ input: writerInput, output: canonicalDraft });
   let coverage = null;
   let correction = null;
+  // The report's own section protections, applied to the same canonical draft the
+  // validator read. A protection that fires makes the draft invalid exactly as a
+  // validation violation does, so nothing downstream can accept it.
+  const applyGuards = () => {
+    const guards = commercialGuardViolations(canonicalDraft);
+    if (guards.length === 0) return;
+    validation = {
+      ...(validation || {}),
+      valid: false,
+      violations: [...(validation?.violations || []), ...guards],
+    };
+  };
+  applyGuards();
   const checkCoverage = async () => {
     if (validation?.valid !== true) return;
     coverage = await reviewDesignIntentCoverage({

@@ -190,7 +190,15 @@ export function assertWriterInputCarriesNoLiveState(input) {
  * nine section IDs — so the request cannot describe a shape the validator would
  * then refuse.
  */
-export function writerOutputJsonSchema() {
+export function writerOutputJsonSchema(sections = null) {
+  // The section IDs the schema allows are the ones THIS input asks for, where the
+  // caller states them: the report's coordinated commercial narrative carries two
+  // sections a proposal never has, and the schema must describe the shape the
+  // validator will read rather than a proposal's.
+  const listed = Array.isArray(sections)
+    ? sections.filter((id) => typeof id === 'string' && id.trim().length > 0)
+    : [];
+  const sectionIds = listed.length > 0 ? listed : [...ACTIVE_WRITER_SECTION_IDS];
   return {
     type: 'object',
     properties: {
@@ -201,7 +209,7 @@ export function writerOutputJsonSchema() {
         items: {
           type: 'object',
           properties: {
-            section: { type: 'string', enum: [...ACTIVE_WRITER_SECTION_IDS] },
+            section: { type: 'string', enum: sectionIds },
             text: { type: 'string' },
             claim_ids: { type: 'array', items: { type: 'string' } },
           },
@@ -235,6 +243,14 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
   // section guidance. The proposal path and every other proposal section are
   // unchanged.
   const isDesignIntent = !!input.design_intent_scope;
+  // The sections THIS request asks for. A proposal asks for its own set; the
+  // report's coordinated commercial narrative asks for six, two of which a
+  // proposal never carries, so the instruction and the schema both read the
+  // request rather than a global list.
+  const askedSections = (Array.isArray(input.section_requirements) ? input.section_requirements : [])
+    .map((entry) => (typeof entry?.section === 'string' ? entry.section : null))
+    .filter(Boolean);
+  const sectionIdList = askedSections.length > 0 ? askedSections : [...ACTIVE_WRITER_SECTION_IDS];
   const cinema = cinemaReading(input);
   const writingAuthority = isDesignIntent
     ? buildDesignIntentWritingAuthority()
@@ -497,7 +513,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     `Top-level keys: ${['contract_version', 'pack_fingerprint', 'sections'].join(', ')}.`,
     'contract_version is the input\'s contract_version. pack_fingerprint is the input\'s evidence_pack.pack_fingerprint, copied exactly.',
     'sections holds every section this contract requires, each as { section, text, claim_ids }, with section one of: '
-      + `${ACTIVE_WRITER_SECTION_IDS.join(', ')}.`,
+      + `${sectionIdList.join(', ')}.`,
     'Return no markdown, no code fences, no commentary and no extra keys.',
   ].join('\n');
 }
@@ -517,7 +533,10 @@ export function buildWriterProviderRequest({ input, model = null, briefRevision 
 
   return {
     prompt: buildWriterPrompt({ input, briefRevision, correction }),
-    response_json_schema: writerOutputJsonSchema(),
+    response_json_schema: writerOutputJsonSchema(
+      (Array.isArray(input?.section_requirements) ? input.section_requirements : [])
+        .map((entry) => entry?.section),
+    ),
     model: typeof model === 'string' && model.trim().length > 0 ? model.trim() : WRITER_DEFAULT_MODEL,
     // THE MULTIMODAL IMAGE INPUT, where the caller has pictures to attach: the
     // fetch addresses of the images the writer's own visual block describes. The

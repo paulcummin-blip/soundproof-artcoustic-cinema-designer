@@ -561,7 +561,33 @@ export const WRITER_SECTIONS = Object.freeze([
     word_limit: 200,
     requirement: 'Note the report evidence the pack was built from, with no performance claim.',
   },
+  // ── ADI-LANG-02: THE TWO SECTIONS ONLY THE TECHNICAL REPORT ASKS FOR ──
+  // The Client Proposal has never carried a System & Products or a subwoofer
+  // section, and it never will: both are marked report_only, so every proposal
+  // section set, word-limit table and requirement list is exactly what it was.
+  // They are declared here so the one validator recognises their IDs and reads
+  // their word limits, and so a report draft is validated against the same
+  // agreement it was written under.
+  {
+    section: 'system_products',
+    title: 'System & Products',
+    word_limit: 170,
+    report_only: true,
+    requirement: 'Explain why these particular products were specified for this cinema, from the schedule and the roles the design records.',
+  },
+  {
+    section: 'subwoofer_system',
+    title: 'The Subwoofer System',
+    word_limit: 180,
+    report_only: true,
+    requirement: 'Explain the reasons behind this subwoofer specification, quantity and deployment, and what the client gains from it.',
+  },
 ]);
+
+/** The sections only the Technical Report carries. Never a proposal section. */
+export const REPORT_ONLY_WRITER_SECTION_IDS = Object.freeze(
+  WRITER_SECTIONS.filter((entry) => entry.report_only === true).map((entry) => entry.section),
+);
 
 /** The section IDs, in order. */
 export const WRITER_SECTION_IDS = Object.freeze(WRITER_SECTIONS.map((entry) => entry.section));
@@ -585,7 +611,8 @@ export function isRetiredWriterSection(sectionId) {
 
 /** The sections a new draft carries and the editor lists, in contract order. */
 export const ACTIVE_WRITER_SECTION_IDS = Object.freeze(
-  WRITER_SECTION_IDS.filter((id) => !RETIRED_WRITER_SECTION_IDS.includes(id)),
+  WRITER_SECTION_IDS.filter((id) => !RETIRED_WRITER_SECTION_IDS.includes(id)
+    && !REPORT_ONLY_WRITER_SECTION_IDS.includes(id)),
 );
 
 /** The proposal modes a frozen pack may carry. */
@@ -606,7 +633,9 @@ export function isSingleOptionPack(mode) {
  */
 export function writerSectionsForMode(mode = 'comparison') {
   const single = isSingleOptionPack(mode);
-  return WRITER_SECTIONS.filter((entry) => !isRetiredWriterSection(entry.section)).map((entry) => (single
+  return WRITER_SECTIONS
+    .filter((entry) => !isRetiredWriterSection(entry.section) && entry.report_only !== true)
+    .map((entry) => (single
     ? {
       ...entry,
       title: entry.title_single || entry.title,
@@ -617,7 +646,9 @@ export function writerSectionsForMode(mode = 'comparison') {
 
 /** The word limit of every section, keyed by section ID. */
 export function writerWordLimits() {
-  return Object.fromEntries(WRITER_SECTIONS.map((entry) => [entry.section, entry.word_limit]));
+  return Object.fromEntries(WRITER_SECTIONS
+    .filter((entry) => entry.report_only !== true)
+    .map((entry) => [entry.section, entry.word_limit]));
 }
 
 /**

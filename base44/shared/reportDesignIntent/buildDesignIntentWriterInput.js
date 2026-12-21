@@ -1,20 +1,22 @@
 /**
  * buildDesignIntentWriterInput.js (shared)
  * ----------------------------------------
- * THE Project Report Design Intent's writer input: the existing Astra writer input
- * with its contract SCOPED to the one section the Design Intent is written as.
+ * THE Project Report's commercial narrative writer input: the existing Astra
+ * writer input with its contract SCOPED to the sections the report asks ADI to
+ * write.
  *
  * The full writer input is built first, by the one Phase 2 builder, so the pack,
- * the nine-section contract, the interpretation, the designer's brief, the writing
- * rules, the allowed and blocked claims and the grounding rule all arrive exactly
- * as a proposal's would. Nothing about the writing rules changes here.
+ * the contract, the interpretation, the designer's brief, the writing rules, the
+ * allowed and blocked claims and the grounding rule all arrive exactly as a
+ * proposal's would. Nothing about the writing rules changes here.
  *
- * This module then narrows that input to a single section: the section set, the
- * word limits and the output schema are reduced to the Design Intent, and the
- * scope is stated where the writer reads its contract. The validator already reads
- * the section set from the input the writer was GIVEN, which is why a scoped input
- * validates against exactly the agreement it was issued with and no second
- * authority is needed.
+ * ADI-LANG-02: the scope is now SIX sections written in one request — the Design
+ * Intent and the five commercial sections that follow it — rather than the Design
+ * Intent alone. The section set, the word limits and the output schema are stated
+ * for all six, the report's own brief is attached to each, and the scope rule and
+ * the coordination rule travel with them. The validator reads the section set from
+ * the input the writer was GIVEN, so a draft is validated against exactly the
+ * agreement it was issued with and no second authority is needed.
  *
  * The fingerprint is recomputed with the same content authority the builder uses,
  * so a scoped input is identified exactly as the pack it came from is, and a saved
@@ -29,14 +31,19 @@ import { writerGeometryBlock } from './reportGeometryContext.js';
 import { writerVisualBlock } from './reportVisualContext.js';
 import {
   DESIGN_INTENT_BRIEF_VERSION,
-  DESIGN_INTENT_SCOPE_RULE,
-  DESIGN_INTENT_SECTION,
-  DESIGN_INTENT_WORD_LIMIT,
-  designIntentSection,
 } from './designIntentBrief.js';
+import {
+  COMMERCIAL_COORDINATION_RULE,
+  COMMERCIAL_NARRATIVE_SCOPE_RULE,
+  COMMERCIAL_NARRATIVE_VERSION,
+  COMMERCIAL_SECTIONS,
+  DESIGN_INTENT_SECTION,
+  commercialSectionRequirements,
+} from './commercialNarrative.js';
 
 /**
- * Build the section-scoped writer input for one Project Report Design Intent.
+ * Build the section-scoped writer input for one Project Report commercial
+ * narrative.
  *
  * @param {Object} input
  * @param {Object} input.pack — the frozen report evidence pack the writer reads
@@ -75,7 +82,6 @@ export function buildDesignIntentWriterInput({
     designContext,
   });
 
-  const section = designIntentSection(full.section_requirements);
   const { input_fingerprint: _ignored, ...core } = full;
   // The report's own saved geometry, where the caller holds it. It states no
   // result and no level and it is design context only, but it is the only way the
@@ -88,29 +94,44 @@ export function buildDesignIntentWriterInput({
   // changes no rule, and states no figure, level, product or result.
   const visualBlock = writerVisualBlock(visualContext);
 
+  // THE SIX SECTIONS the report asks for, each with its own report brief, word
+  // limit and optionality. A section with no eligible observation for this design
+  // comes back empty and is left out of the document.
+  const sections = commercialSectionRequirements(core.section_requirements);
+  const labels = Object.fromEntries(sections.map((entry) => [entry.section, entry.title]));
+  const limits = Object.fromEntries(sections.map((entry) => [entry.section, entry.word_limit]));
+
   const scoped = {
     ...core,
     ...(geometryBlock ? { design_geometry_context: geometryBlock } : {}),
     ...(visualBlock ? { design_visual_context: visualBlock } : {}),
-    // The scope, stated where the writer reads its contract: one section, this
-    // report's Design Intent, and nothing else in the draft.
+    // The scope, stated where the writer reads its contract: the six commercial
+    // sections of this report, written together, and nothing else in the draft.
     design_intent_scope: {
       report: reportLabel,
       brief_version: DESIGN_INTENT_BRIEF_VERSION,
+      narrative_version: COMMERCIAL_NARRATIVE_VERSION,
       section: DESIGN_INTENT_SECTION,
-      rule: DESIGN_INTENT_SCOPE_RULE,
+      sections: COMMERCIAL_SECTIONS.map((entry) => ({
+        section: entry.section,
+        label: entry.label,
+        target_words: entry.target,
+        optional: entry.optional,
+      })),
+      rule: COMMERCIAL_NARRATIVE_SCOPE_RULE,
+      coordination: COMMERCIAL_COORDINATION_RULE,
       ...(Array.isArray(recordedDesignReasons) ? { required_saved_reasons: recordedDesignReasons.filter(reason => typeof reason === 'string' && reason.trim()) } : {}),
       ...(typeof projectContext === 'string' && projectContext.trim() ? { project_context: projectContext.trim() } : {}),
     },
     section_structure: {
       ...(core.section_structure || {}),
-      labels: { [DESIGN_INTENT_SECTION]: section.title },
+      labels,
     },
-    word_limits: { [DESIGN_INTENT_SECTION]: DESIGN_INTENT_WORD_LIMIT },
-    section_requirements: [section],
+    word_limits: limits,
+    section_requirements: sections,
     output: {
       ...(core.output || {}),
-      sections: [{ ...section }],
+      sections: sections.map((entry) => ({ ...entry })),
     },
   };
 

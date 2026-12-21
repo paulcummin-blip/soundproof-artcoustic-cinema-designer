@@ -245,8 +245,8 @@ export function validateWriterOutput({ input, output } = {}) {
     // an empty answer is the refusal — a page whose lead copy was never
     // written and never validated.
     const optionalEmpty = text.trim().length === 0
-      && spec.optional_without_guidance === true
-      && !guidanceRequired;
+      && (spec.optional === true
+        || (spec.optional_without_guidance === true && !guidanceRequired));
     if (text.trim().length === 0) {
       if (!optionalEmpty) {
         violations.push(violation(
