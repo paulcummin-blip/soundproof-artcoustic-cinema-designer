@@ -27,6 +27,9 @@ test('a page raster excludes sibling sheets while retaining its own content and 
   let source = await fs.readFile(new URL('../components/library/compositionPageRaster.js', import.meta.url), 'utf8');
   source = source.replace("import capturePagePng, { inspectCanvasPng } from '@/components/library/capturePagePng';",
     'const capturePagePng = async (element, number, options) => options; const inspectCanvasPng = () => ({});');
+  // A data URL has no Vite alias resolver. Load the real resolution module.
+  source = source.replace('@/components/library/reportCaptureResolution',
+    new URL('../components/library/reportCaptureResolution.js', import.meta.url).href);
   const { rasterisePage } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   const child = { matches: () => true, contains: () => false };
   const page = { matches: () => true, contains: node => node === child };
