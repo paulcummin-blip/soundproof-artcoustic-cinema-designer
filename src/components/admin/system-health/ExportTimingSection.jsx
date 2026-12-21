@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { readExportTimings, subscribeExportTimings } from "@/components/library/capturePerformanceTelemetry";
 
+import { readLatestDrawingRun } from "@/components/library/exportDiagnostics";
+import { describeExportTiming } from "./exportTimingBrief";
+
 const BRAND = {
   text: "#1B1A1A",
   subtext: "#3E4349",
@@ -34,6 +37,7 @@ export default function ExportTimingSection() {
   }, []);
 
   const latest = timings[0];
+  const drawingRun = readLatestDrawingRun();
 
   return (
     <div style={{
@@ -46,6 +50,12 @@ export default function ExportTimingSection() {
       }}>
         PDF Export Performance
       </div>
+      {drawingRun && (
+        <details style={{ padding: 16, fontSize: 13 }}>
+          <summary>Last elevation capture in this session · {new Date(drawingRun.started).toLocaleString()}</summary>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{describeExportTiming(drawingRun).join("\n")}</pre>
+        </details>
+      )}
       {!latest ? (
         <div style={{ padding: "16px", fontSize: 13, color: BRAND.subtext }}>
           No export timings recorded yet. Export a Project Report to see performance data.

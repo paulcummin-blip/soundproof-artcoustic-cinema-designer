@@ -99,7 +99,7 @@ function compactDrawings(value) {
   return (Array.isArray(value) ? value : []).slice(0, MAX_DRAWINGS).map((entry) => {
     if (!entry || typeof entry !== 'object') return null;
     const id = String(entry.id || '').replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 32);
-    if (!id) return null;
+    if (!/^pdf-elevation-(front|left|right)$/.test(id)) return null;
     return {
       id,
       i: clampNumber(entry.i),
@@ -507,7 +507,10 @@ export function createExportDiagnostics({
     try { longTaskObserver?.disconnect?.(); } catch { /* ignore */ }
     try { frameMonitor?.stop?.(); } catch { /* ignore */ }
     try { unsubscribeVisibility(); } catch { /* ignore */ }
-    if (active === api) active = null;
+    if (active === api) {
+      if (result?.st?.drawing_prepare) latestDrawingRun = result;
+      active = null;
+    }
     try { console.info('[ReportExport] diagnostics', result); } catch { /* ignore */ }
     return result;
   }
@@ -519,6 +522,8 @@ export function createExportDiagnostics({
 /* ── Process-wide active recorder + no-op-safe facade ─────────────────────── */
 
 let active = null;
+let latestDrawingRun = null;
+export function readLatestDrawingRun() { return latestDrawingRun; }
 
 /** Create the recorder for one export and make it the active one. */
 export function beginExportDiagnostics(options) {

@@ -126,3 +126,5 @@ creates a second Library row.
 Protected by `test/report08a-drawing-capture.test.mjs`,
 `test/report08a-browser-yield.test.mjs` and
 `test/report08a-storage-diagnostics.test.mjs`.
+
+**REPORT-08C.1** — See docs/SOUND_PROOF_PERMANENT_REQUIREMENTS.md. Prepared elevation images bypass generic SVG style expansion and drawing rasterisation. Run node --test test/report08c-elevations.test.mjs. In System Health → PDF Export Performance inspect the last elevation capture in the same session, including elapsed time through registration and the longest foreground pause. Compare all three sheets at A4 and enlarged against the same verified design before accepting rendered quality.
