@@ -379,7 +379,13 @@ const TIMBRE_MATCHING = Object.freeze([
     // schedule stating two different models across three channels does not qualify.
     // The paragraph explains why that arrangement is worth having; it measures
     // nothing and claims no equivalence between any other loudspeakers.
-    when: (ctx) => ctx.counts.surrounds >= 1 && ctx.frontThree && ctx.level(17) >= 2,
+    //
+    // The configuration fact stands on its own: it needs no coverage result (P17)
+    // and no installed surrounds, because neither establishes nor withholds it. The
+    // pillar's own evidence discipline still applies upstream — selectPillarParagraph
+    // reports no paragraph at all unless this pillar carries a published, non-assumed
+    // result — so a design with nothing assessed here stays silent.
+    when: (ctx) => ctx.frontThree,
     text: () => 'The three screen loudspeakers are the same model, so the front of the soundtrack is '
       + 'reproduced by an identical set of drivers from the left of the screen to the right. Keeping the '
       + 'front three identical is the conventional arrangement for a cinema, and it is what allows the front '
@@ -439,7 +445,7 @@ export const PILLAR_ELIGIBILITY_MATRIX = Object.freeze([
   { ref: 'TM-2', id: 'bass_consistency', pillar: 'Timbre Matching', requires: [[20, 3]], claim: 'predicted seat-to-seat bass consistency only', whenMissing: 'none' },
   { ref: 'TM-3', id: 'bass_extension', pillar: 'Timbre Matching', requires: [[18, 3]], configuration: ['subwoofers'], claim: 'bass extension into the lowest octaves', whenMissing: 'none' },
   { ref: 'TM-4', id: 'tonal_character', pillar: 'Timbre Matching', requires: [[17, 3]], configuration: ['surrounds'], claim: 'the assessed coverage of the non-screen group reaching the seating (never tonal equivalence between loudspeakers)', whenMissing: 'TM-5 or none' },
-  { ref: 'TM-5', id: 'character', pillar: 'Timbre Matching', requires: [[17, 2]], configuration: ['surrounds', 'identicalFrontThree'], claim: 'three identical screen loudspeakers, verified by model and quantity in the schedule (design fact)', whenMissing: 'none' },
+  { ref: 'TM-5', id: 'character', pillar: 'Timbre Matching', requires: [], configuration: ['identicalFrontThree'], claim: 'three identical screen loudspeakers, verified by model and quantity in the schedule (design fact: no parameter result and no surround installation required)', whenMissing: 'none' },
 ]);
 
 /**

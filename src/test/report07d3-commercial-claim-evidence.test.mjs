@@ -109,10 +109,12 @@ describe('REPORT-07D.3 · confirmed evidence-selection defects', () => {
 
   it('P18 alone (L2) produces no tonal-matching claim', () => {
     // P18 is bass extension. It provides no evidence of loudspeaker tonal
-    // matching, so the Timbre Matching pillar stays silent.
+    // matching, so with no other verified fact in the pillar the Timbre Matching
+    // pillar stays silent.
     const params = [param(18, 'L2', { weight: 10 })];
-    assert.equal(ref(TIMBRE, params), null);
-    assert.equal(text(TIMBRE, params), '');
+    const sources = { productsSelected: schedule({ lcr: 2 }) };
+    assert.equal(ref(TIMBRE, params, sources), null);
+    assert.equal(text(TIMBRE, params, sources), '');
   });
 
   it('P18 alone (L4) claims extension only, never tonal matching', () => {
@@ -170,10 +172,15 @@ describe('REPORT-07D.3 · isolated parameter evidence', () => {
     13: [DYNAMIC, NO_OBSERVATION],
     14: [DYNAMIC, NO_OBSERVATION],
     16: [DYNAMIC, NO_OBSERVATION],
-    17: [TIMBRE, { L1: null, L2: 'TM-5', L3: 'TM-4', L4: 'TM-4' }],
-    18: [TIMBRE, { L1: null, L2: null, L3: 'TM-3', L4: 'TM-3' }],
-    19: [TIMBRE, NO_OBSERVATION],
-    20: [TIMBRE, { L1: null, L2: null, L3: 'TM-2', L4: 'TM-2' }],
+    // TM-5 is a verified CONFIGURATION FACT (three screen channels of one model),
+    // so it is available whenever this pillar carries a published result at all and
+    // is the floor for every Timbre Matching row. It is never a claim about the
+    // parameter listed, which is why the rows below still assert the specific
+    // observation each parameter establishes once its own evidence reaches it.
+    17: [TIMBRE, { L1: 'TM-5', L2: 'TM-5', L3: 'TM-4', L4: 'TM-4' }],
+    18: [TIMBRE, { L1: 'TM-5', L2: 'TM-5', L3: 'TM-3', L4: 'TM-3' }],
+    19: [TIMBRE, { L1: 'TM-5', L2: 'TM-5', L3: 'TM-5', L4: 'TM-5' }],
+    20: [TIMBRE, { L1: 'TM-5', L2: 'TM-5', L3: 'TM-2', L4: 'TM-2' }],
   };
 
   for (const id of Object.keys(EXPECTED).map(Number)) {
@@ -306,12 +313,21 @@ describe('REPORT-07D.3 · claims that name a channel group need the group instal
   it('no installed surrounds means neither a surround claim nor a layout claim', () => {
     const surround = [param(5, 'L4', { weight: 12 }), param(6, 'L4', { weight: 11 })];
     assert.equal(ref(SPATIAL, surround, { productsSelected: schedule({ surrounds: 0 }) }), null);
-    assert.equal(ref(TIMBRE, [param(17, 'L4')], { productsSelected: schedule({ surrounds: 0 }) }), null);
+    // Coverage needs the group installed, so TM-4 is withheld; the front-three
+    // configuration fact does not depend on it and is stated instead.
+    assert.equal(ref(TIMBRE, [param(17, 'L4')], { productsSelected: schedule({ surrounds: 0 }) }), 'TM-5');
   });
 
   it('no installed subwoofers means no bass claim', () => {
-    assert.equal(ref(TIMBRE, [param(18, 'L4')], { productsSelected: schedule({ subwoofers: 0 }) }), null);
-    assert.equal(ref(TIMBRE, [param(20, 'L4', { rows: rowSet('L4') })], { productsSelected: schedule({ subwoofers: 0 }) }), 'TM-2');
+    // P18 cannot claim extension without installed subwoofers. The pillar falls to
+    // the front-three configuration fact, which makes no bass claim of any kind.
+    const noSubs = schedule({ subwoofers: 0 });
+    assert.equal(ref(TIMBRE, [param(18, 'L4')], { productsSelected: noSubs }), 'TM-5');
+    assert.doesNotMatch(
+      text(TIMBRE, [param(18, 'L4')], { productsSelected: noSubs }),
+      /bass|subwoofer|octave|depth|low end/i,
+    );
+    assert.equal(ref(TIMBRE, [param(20, 'L4', { rows: rowSet('L4') })], { productsSelected: noSubs }), 'TM-2');
   });
 
   it('no schedule at all means no commentary', () => {
@@ -374,7 +390,8 @@ describe('REPORT-07D.3 · P17 supports coverage, never tonal equivalence', () =>
   });
 
   it('the identical-front-three observation needs three channels of one verified model', () => {
-    const params = [param(17, 'L2', { weight: 12 })];
+    // P19 carries no paragraph of its own, so this isolates the configuration fact.
+    const params = [param(19, 'L4', { weight: 12 })];
     // One model across three screen channels: the configuration fact is verified.
     assert.equal(ref(TIMBRE, params, { productsSelected: schedule({ lcr: 3 }) }), 'TM-5');
     // Two models across three channels is not an identical front three.
@@ -387,6 +404,21 @@ describe('REPORT-07D.3 · P17 supports coverage, never tonal equivalence', () =>
     assert.equal(ref(TIMBRE, params, { productsSelected: mixed }), null);
     // One model, but four channels, is not the front three.
     assert.equal(ref(TIMBRE, params, { productsSelected: schedule({ lcr: 4 }) }), null);
+  });
+
+  it('the identical-front-three observation needs neither a coverage result nor installed surrounds', () => {
+    // REPORT-07D.3 correction. Three identical screen loudspeakers is a verified
+    // configuration fact. P17 does not establish it and surround installation does
+    // not withhold it, so neither may be an eligibility dependency. The verified
+    // model and quantity requirements, and the pillar's own evidence discipline,
+    // are unchanged.
+    const noCoverage = [param(19, 'L4', { weight: 12 })];
+    const noSurrounds = schedule({ surrounds: 0, overheads: 0 });
+    assert.equal(ref(TIMBRE, noCoverage, { productsSelected: noSurrounds }), 'TM-5');
+    // Model and quantity are still verified without them.
+    assert.equal(ref(TIMBRE, noCoverage, { productsSelected: schedule({ lcr: 4, surrounds: 0 }) }), null);
+    // A pillar carrying no published result at all still reports nothing.
+    assert.equal(ref(TIMBRE, [], { productsSelected: noSurrounds }), null);
   });
 
   it('the identical-front-three observation measures nothing', () => {
@@ -442,7 +474,11 @@ describe('REPORT-07D.3 · P16 and P19 keep their place in commercial observation
 
   it('neither substantiates a pillar paragraph', () => {
     assert.equal(ref(DYNAMIC, [param(16, 'L4', { weight: 12, rows: rowSet('L4') })]), null);
-    assert.equal(ref(TIMBRE, [param(19, 'L4', { weight: 12 })]), null);
+    // With no identical front three to state, P19 alone substantiates nothing.
+    assert.equal(
+      ref(TIMBRE, [param(19, 'L4', { weight: 12 })], { productsSelected: schedule({ lcr: 2 }) }),
+      null,
+    );
   });
 
   it('both are declared available to the Design Intent', () => {
