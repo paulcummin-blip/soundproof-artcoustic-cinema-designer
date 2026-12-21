@@ -30,12 +30,10 @@
  */
 
 import {
+  drawingRasterPixels,
   isHighResolutionPage,
   HIGH_RESOLUTION_CAPTURE_SCALE,
 } from './reportCaptureResolution.js';
-
-/** A single drawing's raster is never larger than this on its longer edge. */
-const MAX_DRAWING_RASTER_PX = 3200;
 
 /** The SVG drawn at the given pixel size, as a PNG data URL. */
 async function rasteriseSvgToDataUrl(svg, widthPx, heightPx) {
@@ -93,15 +91,13 @@ export async function rasteriseDrawingPage(sourcePage, clonedPage, scale = HIGH_
     const box = source.getBoundingClientRect();
     const width = Math.round(box.width);
     const height = Math.round(box.height);
-    if (!(width > 8 && height > 8)) return false;
-    const bounded = Math.min(factor, MAX_DRAWING_RASTER_PX / Math.max(width, height));
-    if (!(bounded > 1)) return false;
+    // REPORT-08C.1: the raster size comes from the shared resolution authority, so
+    // a drawing prepared ahead of the page capture and one rasterised here are
+    // always drawn at exactly the same pixel size.
+    const raster = drawingRasterPixels({ widthPx: width, heightPx: height }, factor);
+    if (!raster) return false;
     try {
-      const dataUrl = await rasteriseSvgToDataUrl(
-        clone,
-        Math.round(width * bounded),
-        Math.round(height * bounded),
-      );
+      const dataUrl = await rasteriseSvgToDataUrl(clone, raster.width, raster.height);
       const image = doc.createElement('img');
       image.setAttribute('src', dataUrl);
       const className = clone.getAttribute('class');

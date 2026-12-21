@@ -35,14 +35,13 @@ import { waitForCapturePaint, withCaptureDeadline, reportGrace } from './capture
 import { pageCaptureFailure } from '@/components/library/capturePagePng';
 import {
   captureViewport,
-  pagePixelSize,
+  pageCaptureScale,
   rasteriseCompositionPages,
   rasterisePage,
-  resolveCaptureScale,
 } from './compositionPageRaster';
 import { collectPageRasters } from './libraryCaptureResilience';
-import { captureScaleForPage } from './reportCaptureResolution';
 import { rasteriseDrawingPage } from './drawingCaptureRaster';
+import { clearElevationDrawingAssets, prepareElevationDrawings } from './elevationDrawingAssets';
 import { renderTextPagesToPdf } from './compositionTextPdf';
 import { PDF_RENDERING, assertPdfArtifact } from './pdfArtifactAuthority';
 import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
@@ -585,6 +584,20 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const pageContainer = proposalRoot || pages[0]?.parentElement || scope.body || null;
     const viewport = diag.spanSync('geometry_viewport', () => captureViewport(frame, pages), ds);
     const authored = isReport ? diag.spanSync('style.drawings', () => preserveReportDrawingStyles(scope), ds) : null;
+    // REPORT-08C.1: the three detailed elevation drawings are prepared ONCE, here,
+    // from their own clean approved representation — before the generic document
+    // clone exists. Each becomes a completed image in exactly the box it occupied,
+    // so the clone below treats it as an image: it never expands its internal SVG
+    // styles, never serialises its artwork again and never rasterises it a second
+    // time. The drawings are unchanged: same artwork, same dimensions, same
+    // annotations, same 3× resolution. A drawing that cannot be prepared keeps its
+    // inline SVG and the established in-capture path still sharpens that sheet.
+    // A fresh export starts with nothing held; a storage retry of the same export
+    // reuses the drawings it already prepared.
+    if (isReport && pages.length >= 3) {
+      if (!retrySnapshot) clearElevationDrawingAssets();
+      await diag.span('drawing_prepare', () => prepareElevationDrawings(scope, { authored, signal }), ds, { checkpoint: true });
+    }
     // html2canvas creates a second document. Screen styles can become active
     // again at its viewport size. Clear wrapper scaling again before the
     // renderer reads word positions and draws them with the original fonts.
@@ -623,10 +636,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // sheets carrying fine technical line work at true installed dimensions.
     // Every other sheet keeps the report's base scale. The higher scale still
     // passes through the pixel budget below.
-    const scaleOf = (element) => resolveCaptureScale({
-      ...pagePixelSize(element),
-      preferredScale: captureScaleForPage(element, RENDER_SCALE),
-    });
+    const scaleOf = (element) => pageCaptureScale(element, RENDER_SCALE);
     if (bodyClass === 'client-report-printing' && pages.length >= 3 && typeof Worker !== 'undefined') {
       assembly = startReportAssembly(paper, signal);
     }

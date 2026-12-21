@@ -47,6 +47,13 @@ export const HIGH_RESOLUTION_PAGE_IDS = Object.freeze([
 export const HIGH_RESOLUTION_CAPTURE_SCALE = 3;
 
 /**
+ * A single drawing's raster is never larger than this on its longer edge, whatever
+ * the sheet's capture scale asks for. It is the drawing's own pixel budget, and it
+ * is shared by every path that rasterises a detailed drawing.
+ */
+export const MAX_DRAWING_RASTER_PX = 3200;
+
+/**
  * Whether this composition page is one of the detailed drawing sheets. Matched
  * on the page's own id, which the report composition sets, so the decision can
  * never be made by a stylesheet class that another page happens to share.
@@ -54,6 +61,27 @@ export const HIGH_RESOLUTION_CAPTURE_SCALE = 3;
 export function isHighResolutionPage(element) {
   const id = element?.id || '';
   return HIGH_RESOLUTION_PAGE_IDS.includes(id);
+}
+
+/**
+ * REPORT-08C.1. A single drawing's raster size, at the drawing sheet's capture
+ * scale. This is the ONE place that decides how many pixels a detailed elevation
+ * is drawn at, so a drawing prepared ahead of the page capture and a drawing
+ * rasterised inside it can never disagree about resolution.
+ *
+ * The layout box is the drawing's own rendered size, and the scale is bounded so
+ * an unusually large sheet can never ask for a canvas the browser refuses.
+ * Returns null when the box measures nothing (nothing to draw) or when the bound
+ * would leave the drawing at or below layout resolution.
+ */
+export function drawingRasterPixels({ widthPx = 0, heightPx = 0 } = {}, scale = HIGH_RESOLUTION_CAPTURE_SCALE) {
+  const width = Math.round(Number(widthPx) || 0);
+  const height = Math.round(Number(heightPx) || 0);
+  if (!(width > 8 && height > 8)) return null;
+  const factor = Number(scale) > 1 ? Number(scale) : HIGH_RESOLUTION_CAPTURE_SCALE;
+  const bounded = Math.min(factor, MAX_DRAWING_RASTER_PX / Math.max(width, height));
+  if (!(bounded > 1)) return null;
+  return { width: Math.round(width * bounded), height: Math.round(height * bounded), scale: bounded };
 }
 
 /** The capture scale for one page: the higher scale on a drawing sheet, the base scale everywhere else. */

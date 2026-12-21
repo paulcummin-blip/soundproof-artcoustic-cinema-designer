@@ -29,6 +29,7 @@
  */
 
 import capturePagePng, { inspectCanvasPng } from '@/components/library/capturePagePng';
+import { captureScaleForPage } from '@/components/library/reportCaptureResolution';
 
 /** A canvas this large is safe in every browser the app supports (16 MP). */
 export const MAX_CAPTURE_PIXELS = 16 * 1024 * 1024;
@@ -66,6 +67,20 @@ export function resolveCaptureScale({
   if (budget >= preferred) return preferred;
   if (budget <= minScale) return minScale;
   return Math.round(budget * 100) / 100;
+}
+
+/**
+ * The render scale of one composition page, within the pixel budget: the
+ * preferred scale, the higher drawing-sheet scale on a detailed elevation, and
+ * never a canvas the browser will refuse to allocate. This is the ONE place the
+ * page scale is decided, so a drawing prepared ahead of the page capture and the
+ * page that then holds it always agree.
+ */
+export function pageCaptureScale(element, baseScale = PREFERRED_RENDER_SCALE) {
+  return resolveCaptureScale({
+    ...pagePixelSize(element),
+    preferredScale: captureScaleForPage(element, baseScale),
+  });
 }
 
 /**

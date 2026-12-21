@@ -85,6 +85,42 @@ export function browserFamily(ua = typeof navigator !== 'undefined' ? navigator.
     || 'Unknown';
 }
 
+/**
+ * REPORT-08C.1. The bounded per-drawing evidence for the detailed elevation
+ * sheets. Fixed keys, clamped numbers and a fixed identifier only — never drawing
+ * content, SVG markup, image data or a customer name.
+ */
+const MAX_DRAWINGS = 6;
+function compactDrawings(value) {
+  const clampNumber = (raw) => {
+    const number = Number(raw);
+    return Number.isFinite(number) ? Math.max(0, Math.round(number)) : null;
+  };
+  return (Array.isArray(value) ? value : []).slice(0, MAX_DRAWINGS).map((entry) => {
+    if (!entry || typeof entry !== 'object') return null;
+    const id = String(entry.id || '').replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 32);
+    if (!id) return null;
+    return {
+      id,
+      i: clampNumber(entry.i),
+      src: entry.src === 'cached' ? 'cached' : 'prepared',
+      el: clampNumber(entry.el),
+      wr: clampNumber(entry.wr),
+      kb: clampNumber(entry.kb),
+      rw: clampNumber(entry.rw),
+      rh: clampNumber(entry.rh),
+      clone: clampNumber(entry.clone),
+      ser: clampNumber(entry.ser),
+      dec: clampNumber(entry.dec),
+      cv: clampNumber(entry.cv),
+      enc: clampNumber(entry.enc),
+      inst: clampNumber(entry.inst),
+      gap: clampNumber(entry.gap),
+      ms: clampNumber(entry.ms),
+    };
+  }).filter(Boolean);
+}
+
 function defaultObserver(onEntries) {
   if (typeof PerformanceObserver === 'undefined'
     || !PerformanceObserver.supportedEntryTypes?.includes('longtask')) return null;
@@ -194,6 +230,10 @@ export function createExportDiagnostics({
   let slowest = null;
   // REPORT-05B.1: the page-fit measurement of a refused export (page, direction, distance, element names).
   let fit = null;
+  // REPORT-08C.1: the bounded per-drawing preparation evidence for the detailed
+  // elevation sheets (identity, element and style-write counts, markup size, raster
+  // size and each preparation stage's duration). Numbers and fixed identifiers only.
+  let drawings = [];
 
   /* long tasks */
   const tasks = [];
@@ -401,6 +441,7 @@ export function createExportDiagnostics({
       },
       cp: checkpointLog.slice(),
       ...(fit ? { fit } : {}),
+      ...(drawings.length ? { dr: drawings } : {}),
     };
     lastSnapshot = result;
     return result;
@@ -438,6 +479,10 @@ export function createExportDiagnostics({
     if (key === 'fit') {
       const compact = compactFit(value);
       fit = compact.length ? compact : null;
+    }
+    if (key === 'drawings') {
+      const compact = compactDrawings(value);
+      if (compact.length) drawings = compact;
     }
   }
 

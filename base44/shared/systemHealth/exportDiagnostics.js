@@ -59,6 +59,36 @@ function sanitizeFit(raw) {
   };
 }
 
+/**
+ * REPORT-08C.1: the bounded per-drawing preparation evidence for the detailed
+ * elevation sheets. Fixed keys and clamped numbers only; the identifier is a page
+ * id, never drawing content, markup or image data.
+ */
+function sanitizeDrawing(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = identifier(raw.id, 32);
+  if (!id) return null;
+  const source = raw.src === 'cached' ? 'cached' : 'prepared';
+  return {
+    id,
+    i: clamp(raw.i, 1e4),
+    src: source,
+    el: clamp(raw.el, 1e6),
+    wr: clamp(raw.wr, 1e7),
+    kb: clamp(raw.kb, 1e6),
+    rw: clamp(raw.rw, 1e5),
+    rh: clamp(raw.rh, 1e5),
+    clone: clamp(raw.clone),
+    ser: clamp(raw.ser),
+    dec: clamp(raw.dec),
+    cv: clamp(raw.cv),
+    enc: clamp(raw.enc),
+    inst: clamp(raw.inst),
+    gap: clamp(raw.gap),
+    ms: clamp(raw.ms),
+  };
+}
+
 /** @returns {Object|null} */
 export function sanitizeExportDiagnostics(raw) {
   if (!raw || typeof raw !== 'object' || Number(raw.v) !== 1) return null;
@@ -146,9 +176,14 @@ export function sanitizeExportDiagnostics(raw) {
   const fit = (Array.isArray(raw.fit) ? raw.fit : []).slice(0, 3).map(sanitizeFit).filter(Boolean);
   if (fit.length) summary.fit = fit;
 
+  const drawings = (Array.isArray(raw.dr) ? raw.dr : []).slice(0, 6).map(sanitizeDrawing).filter(Boolean);
+  if (drawings.length) summary.dr = drawings;
+
   // Stay compact whatever the browser sends: drop the optional detail first.
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) summary.cp = [];
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES && summary.fg) summary.fg.top = [];
+  if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES && summary.dr) summary.dr = summary.dr.slice(0, 3);
+  if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES && summary.dr) delete summary.dr;
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) {
     summary.st = Object.fromEntries(Object.entries(summary.st).slice(0, 24));
   }
