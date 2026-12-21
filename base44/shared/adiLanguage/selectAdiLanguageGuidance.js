@@ -245,6 +245,10 @@ const SECTION_LABEL = Object.freeze({
   spatial_resolution: 'Spatial Resolution',
   dynamic_range: 'Dynamic Range',
   timbre_matching: 'Timbre Matching',
+  // ADI-LANG-02: the two sections the Technical Report asks for and the Client
+  // Proposal never does. Presentation aid only.
+  system_products: 'System & Products',
+  subwoofer_system: 'The Subwoofer System',
   key_performance_highlights: 'Key Performance Highlights',
   what_changes: 'What Changes',
   what_stays_same: 'What Stays the Same',

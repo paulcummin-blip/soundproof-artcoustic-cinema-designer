@@ -271,6 +271,15 @@ export function buildAdiPillarHighlights(sources = {}) {
   const evidence = collectEligibleEvidence(engineeringSummary);
   const eligible = evidence.eligible || [];
 
+  // ADI-LANG-02: whether this report is carrying an ACCEPTED narrative at all.
+  // It is the difference between "ADI chose not to make this observation" and "ADI
+  // has not written for this design". Where a narrative exists, a pillar whose own
+  // section came back empty is OMITTED: it never falls back to the pre-authored
+  // paragraph, because that would print an observation the writer deliberately did
+  // not make. The deterministic floor applies only where no narrative exists.
+  const hasAcceptedNarrative = sources.commercialSections != null
+    && typeof sources.commercialSections === 'object';
+
   const pillars = ADI_PILLARS.map((pillar) => {
     const selected = selectPillarParameters(eligible, pillar.title);
     const parameters = selected
@@ -281,8 +290,9 @@ export function buildAdiPillarHighlights(sources = {}) {
       title: pillar.title,
       colour: pillar.colour,
       parameters,
-      commentary: acceptedPillarCommentary(pillar, sources.commercialSections)
-        || buildPillarCommentary(pillar.title, parameters, sources),
+      commentary: hasAcceptedNarrative
+        ? acceptedPillarCommentary(pillar, sources.commercialSections)
+        : buildPillarCommentary(pillar.title, parameters, sources),
       hasEvidence: parameters.length > 0,
     };
   });

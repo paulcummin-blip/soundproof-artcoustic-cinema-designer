@@ -185,7 +185,9 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     always: false,
     documents: ['proposal', 'report_design_intent'],
     owns: ['dynamic_range'],
-    sections: ['dynamic_range', 'decision_summary', 'what_changes'],
+    // ADI-LANG-02: the Technical Report's own subwoofer section is the natural home
+    // for this subject, so its guidance is credited to that section as well.
+    sections: ['dynamic_range', 'decision_summary', 'what_changes', 'subwoofer_system'],
     signals: ['bass_priority', 'multiple_bass_sources'],
     lines: [
       'Bass gives a soundtrack its weight, its depth and much of its physical impact, and it is where the room itself contributes most.',
@@ -215,7 +217,9 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     title: 'Artcoustic product knowledge and selection',
     always: false,
     documents: ['proposal', 'report_design_intent'],
-    sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options'],
+    // ADI-LANG-02: the Technical Report's System & Products section is where the
+    // model-by-model explanation belongs, so this subject is credited to it.
+    sections: ['what_changes', 'what_stays_same', 'overall_design', 'decision_summary', 'dynamic_range', 'presented_options', 'system_products'],
     signals: ['array_model_specified', 'different_sizes_across_roles'],
     lines: [
       'We are proud of the loudspeakers we specify and confident in the engineering behind them. That confidence is stated through the reason each product was chosen for its job.',

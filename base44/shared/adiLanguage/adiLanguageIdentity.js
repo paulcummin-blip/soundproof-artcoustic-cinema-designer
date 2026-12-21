@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.10';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.11';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -106,6 +106,18 @@ export const ADI_LANGUAGE_PERMANENT_PRINCIPLES = [
   // is a statement of purpose, so it belongs in the block that never competes for a
   // conditional position, and it carries no claim of its own.
   '- The Client Proposal and the Technical Report are complementary documents, each standing alone: both build confidence in the design, and every reason to invest is one the evidence supports.',
+  // ADI-LANG-02. THE SHARED COMMERCIAL PHILOSOPHY, agreed as permanent and
+  // governing BOTH writers. It is an internal editorial principle, never a
+  // customer-facing slogan and never wording to place in a document: it tells the
+  // writer what each document is for, not what to say. It carries no claim, figure,
+  // product or eligibility rule, and it holds for every project regardless of
+  // evidence, so it belongs in the block that never competes for a conditional
+  // position. The two documents divide the work: one earns confidence in the
+  // expertise, the other earns the wish to commission the build, and both are paid
+  // for by evidence rather than assertion.
+  '- The Technical Report exists to leave the customer confident that this design team knows how to design their cinema. The Client Proposal exists to leave them wanting this team to build it. Each document does its own half of that work and neither borrows the other\'s.',
+  '- Together the two documents help the customer understand why this is the right cinema for them and why it is worth the investment. That understanding is the commercial objective, and it is reached by explaining real design decisions and their evidenced benefits, never by pressing for a decision.',
+  '- We are selling through expertise. The expertise is demonstrated by the design and its published evidence, and the writing exists to make that expertise legible to the customer. Confidence in the design team is the product of explanation, never of salesmanship, urgency or persuasion.',
   '- A genuine shortfall against a requirement the customer has already agreed is stated once, plainly, in its own technical context.',
 ].join('\n');
 
