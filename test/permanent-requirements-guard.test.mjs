@@ -26,8 +26,8 @@ const numberIn = (source, pattern, label) => {
   return Number(match[1]);
 };
 
-// §1 to §9 must all remain recorded.
-test('the permanent requirements register exists with all twelve sections', () => {
+// Every accepted requirement section must remain recorded.
+test('the permanent requirements register exists with every accepted section', () => {
   assert.equal(existsSync(join(root, REGISTER)), true);
   const doc = read(REGISTER);
   for (const heading of [
@@ -44,6 +44,7 @@ test('the permanent requirements register exists with all twelve sections', () =
     '## 11. iPad readiness and touch-first compatibility',
     '## 12. Physical design integrity and intentional editing',
     '## 13. Commercial editorial standard for client documents',
+    '## 14. ADI Language: the shared editorial authority',
   ]) {
     assert.ok(doc.includes(heading), `${heading} is missing from the register`);
   }
@@ -54,7 +55,7 @@ test('the permanent requirements register exists with all twelve sections', () =
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  assert.equal(sections.length, 13);
+  assert.equal(sections.length, 14);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),

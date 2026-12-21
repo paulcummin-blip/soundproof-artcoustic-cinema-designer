@@ -68,6 +68,13 @@ import {
   WRITER_OUTPUT_MODE,
   ACTIVE_WRITER_SECTION_IDS,
 } from './writerContractSchema.js';
+// ADI LANGUAGE (ADI-LANG-01): the one shared editorial authority. It governs HOW
+// an eligible observation is expressed, and it is selected deterministically for
+// the document and the sections this writer was given, so the same task always
+// receives the same guidance and the catalogue can grow without the prompt
+// growing with it. It adds no fact, no claim and no rule: every evidence, scope,
+// product and validation rule below and in the contract is unchanged.
+import { buildAdiLanguageBlock } from '../adiLanguage/selectAdiLanguageGuidance.js';
 
 /** The provider the writer is called on. Never named in the browser. */
 export const WRITER_PROVIDER = 'base44-ai-gateway';
@@ -233,6 +240,18 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     ? buildDesignIntentWritingAuthority()
     : buildProposalWritingAuthority();
 
+  // ADI LANGUAGE. The document decides the document-specific guidance; the
+  // sections this input actually carries decide the specialist subjects and the
+  // editorial lessons. Both are read from the input the writer was GIVEN, so a
+  // scoped Design Intent request receives the Design Intent guidance and a
+  // proposal receives its own, from the one shared authority.
+  const adiLanguage = buildAdiLanguageBlock({
+    isDesignIntent,
+    sections: (Array.isArray(input.section_requirements) ? input.section_requirements : [])
+      .map((entry) => entry?.section)
+      .filter(Boolean),
+  });
+
   const recommendationAuthority = input.editorial_rules?.recommendation_authority
     || NATURAL_RECOMMENDATION_RULE;
   const naturalVoiceRule = recommendationAuthority.startsWith('RECOMMENDATION AUTHORITY:')
@@ -255,6 +274,12 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     // authority. For the Design Intent, the proposal-sales authority is excluded
     // so the block is briefed as design intent, not as a sales document.
     writingAuthority,
+    '',
+    // ADI LANGUAGE: the shared editorial identity, the subjects that apply to this
+    // task and the approved lessons that match the sections being written. It is
+    // editorial direction only: it states no fact, grants no claim and relaxes no
+    // rule stated above or in the contract below.
+    adiLanguage.block,
     '',
     // THE PROFESSIONAL JUDGEMENT the copy is allowed to explain: the Sound Proof
     // design philosophy, carried whole as its own block. It adds no claim, changes

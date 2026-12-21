@@ -46,3 +46,23 @@ review: every selectable paragraph with its stable reference and eligibility
 condition, the deterministic fallback path for Design Intent, the System &
 Products wording options, and the eight review fixtures with the exact customer
 text the application produces. Review copy there rather than in the report.
+
+## ADI Language
+
+Section 14 of the register records ADI-LANG-01. `base44/shared/adiLanguage/` is the
+single shared editorial authority for intelligent customer-facing text: the voice,
+the sixteen editorial subjects and a cumulative catalogue of approved editorial
+lessons. It governs how an eligible observation is expressed. It never decides what
+is true (ADI Engineering Evidence) or what is worth saying (ADI Commercial
+Intelligence, which REPORT-07D.3's eligibility rules and PROPOSAL-05's strength
+selection own).
+
+It is composed into the prompt of both existing writers, the Client Proposal and the
+Technical Report Design Intent, and never into the writer input, so an editorial
+revision can never invalidate a fingerprint, a stored narrative or an issued
+document. Selection is deterministic and budgeted, so the catalogue can grow without
+the prompt growing with it.
+
+`docs/ADI_LANGUAGE.md` is the permanent reference. "Add this to ADI Language" is a
+recognised development instruction: record the lesson, extract the principle, set
+its scope and conditions, approve it, and add it to the catalogue in one place.

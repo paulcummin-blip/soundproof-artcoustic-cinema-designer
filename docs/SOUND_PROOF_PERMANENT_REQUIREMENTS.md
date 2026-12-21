@@ -720,6 +720,69 @@ Rules that follow.
 
 ---
 
+## 14. ADI Language: the shared editorial authority
+
+ADI-LANG-01. `base44/shared/adiLanguage/` is the single shared editorial authority
+for all intelligent customer-facing ADI text: the Client Proposal, the Technical
+Report and any future approved ADI communication. It governs vocabulary, tone,
+personality, phrasing and editorial judgement. `docs/ADI_LANGUAGE.md` is its
+permanent human-readable reference.
+
+- **Three authorities stay distinct.** ADI Engineering Evidence establishes what is
+  true. ADI Commercial Intelligence selects which eligible observations are worth
+  communicating, and remains REPORT-07D.3's eligibility rules and PROPOSAL-05's
+  strength selection. ADI Language governs how those observations are expressed. A
+  language rule can never widen what may be claimed; where a language rule and an
+  evidence rule disagree, the evidence rule wins.
+- **One identity, selected guidance, no growth in the prompt.** Every writing task
+  receives the full editorial identity and the example rule. The subjects that
+  apply to the document and to the sections the writer was given, and the approved
+  lessons that match them, are selected deterministically within a character
+  budget. The budget is the ceiling, not the catalogue: a larger library does not
+  produce a larger prompt.
+- **Examples teach judgement, never sentences.** An approved lesson records a
+  weaker passage, a preferred direction and the reason the preferred direction is
+  better. No lesson is ever a template, and two cinemas must never read as the same
+  cinema with different numbers.
+- **Only approved lessons are selectable.** `rejected`, `proposed` and `superseded`
+  lessons are retained for recognition and regression but can never reach a writer.
+  Deterministic Technical Report paragraphs are never promoted to approved examples:
+  several were explicitly rejected. The REPORT-07D.3 eligibility work remains valid
+  independently of the quality of any paragraph.
+- **Editorial revision is not engineering revision.** ADI Language is composed into
+  the prompt and never into the writer input, so an editorial revision cannot alter
+  an evidence or input fingerprint, invalidate an issued document, modify a stored
+  narrative or replace dealer-approved copy. A deliberate regeneration still uses
+  the latest approved editorial revision. No provider call and no generation stage
+  is added.
+- **No project context enters the shared authority.** A dealer edit, a customer
+  requirement or a one-off correction stays with that project. Only a deliberately
+  authorised and generalised lesson enters the catalogue.
+- **"Add this to ADI Language" is a permanent development instruction.** It means:
+  capture the observation, identify the preferred direction, extract the
+  transferable principle, establish its scope and evidence conditions, check it
+  against existing guidance, approve it, add it centrally with a revision entry, and
+  add regression protection where the behaviour is testable. The lesson is then
+  available to both documents without editing either document's instructions.
+- **Permanent factual rules stay factual.** Projection screen sizes are WIDTH, the
+  published engineering evidence owns every value, and every eligibility, scope,
+  product, privacy and validation rule stays where it is.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Editorial identity and authority version | `base44/shared/adiLanguage/adiLanguageIdentity.js` |
+| Sixteen editorial subjects | `base44/shared/adiLanguage/adiLanguageSubjects.js` |
+| Lesson catalogue, status and revision | `base44/shared/adiLanguage/adiLanguageLessons.js` |
+| Deterministic budgeted selection | `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` |
+| Prompt connection, both writers | `base44/shared/proposalWriter/writerPromptBuilder.js` |
+| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs` |
+| Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
+| Permanent reference | `docs/ADI_LANGUAGE.md` |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.
