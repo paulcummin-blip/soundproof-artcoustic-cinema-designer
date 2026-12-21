@@ -84,7 +84,7 @@ A record moves from a withheld state to a K class only on explicit approval, and
 
 Every substantive record carries: stable reference · title · class · source (document, page or section) · the specialist principle · what ADI should understand · customer relevance · applicable products or configurations · conditions required before use · evidence required for any project-specific statement · qualifications and exclusions · related ADI Language lessons · appropriate writing surfaces · approval status · revision.
 
-Source keys are stable and shared with the source notes in `docs/adi/knowledge-review/`: BAS, WAL, DYN, DIA, SPA, SCR, ARR, FOC, VAL, USE, GET and ART. Authority letters (B, G, D, P, I, R, V) are defined in [`ADI_KNOWLEDGE_SOURCE_REVIEW.md`](ADI_KNOWLEDGE_SOURCE_REVIEW.md). Three-digit numbers are ADI Language lesson ids in `base44/shared/adiLanguage/adiLanguageLessons.js`.
+Source keys are stable and shared with the source notes in `docs/adi/knowledge-review/`: BAS, WAL, DYN, DIA, SPA, SCR, ARR, FOC, VAL, USE, GET and ART. Authority letters (B, G, D, P, I, R, V) are defined in [`ADI_KNOWLEDGE_SOURCE_REVIEW.md`](adi/ADI_KNOWLEDGE_SOURCE_REVIEW.md). Three-digit numbers are ADI Language lesson ids in `base44/shared/adiLanguage/adiLanguageLessons.js`.
 
 Records are deliberately short. Where several sources support one principle the knowledge is consolidated once and every source is cited, rather than repeated per document.
 
@@ -98,17 +98,17 @@ All eleven published records in the Education Library were inventoried from the 
 
 | Key | Publication | Cover or edition date | Pages | Extraction | Note |
 |---|---|---|---:|---|---|
-| BAS | Issue 1 — Designing for Better Bass | Apr 2023 | 5 | Text + visual | [BAS](knowledge-review/BAS.md) |
-| WAL | Issue 2 — The Cinema Baffle Wall | May 2023 | 6 | Text + visual | [WAL](knowledge-review/WAL.md) |
-| DYN | Issue 3 — Dynamic Range | Jun 2023 | 7 | Text | [DYN](knowledge-review/DYN.md) |
-| DIA | Issue 5 — Dialogue Clarity | Aug 2023 | 5 | Text + visual | [DIA](knowledge-review/DIA.md) |
-| SPA | Issue 6 — Spatial Resolution | Sep 2023 | 5 | Text | [SPA](knowledge-review/SPA.md) |
-| SCR | Behind the Screen | May 2024 | 4 | Text | [SCR](knowledge-review/SCR.md) |
-| ARR | David vs Goliath | Jun 2024 | 5 | Text | [ARR](knowledge-review/ARR.md) |
-| FOC | Stay Focussed | Oct 2024 | 5 | Text | [FOC](knowledge-review/FOC.md) |
-| VAL | The Free Part of RP22 | Sep 2026 | 6 | Text + visual | [VAL](knowledge-review/VAL.md) |
-| USE | How to Use Sound Proof | Nov 2026, Revision 2 | 18 | Text | [USE](knowledge-review/USE.md) |
-| GET | Getting Started with Sound Proof | Dec 2026 | 6 | Partial (pp. 4–6) | [GET](knowledge-review/GET.md) |
+| BAS | Issue 1 — Designing for Better Bass | Apr 2023 | 5 | Text + visual | [BAS](adi/knowledge-review/BAS.md) |
+| WAL | Issue 2 — The Cinema Baffle Wall | May 2023 | 6 | Text + visual | [WAL](adi/knowledge-review/WAL.md) |
+| DYN | Issue 3 — Dynamic Range | Jun 2023 | 7 | Text | [DYN](adi/knowledge-review/DYN.md) |
+| DIA | Issue 5 — Dialogue Clarity | Aug 2023 | 5 | Text + visual | [DIA](adi/knowledge-review/DIA.md) |
+| SPA | Issue 6 — Spatial Resolution | Sep 2023 | 5 | Text | [SPA](adi/knowledge-review/SPA.md) |
+| SCR | Behind the Screen | May 2024 | 4 | Text | [SCR](adi/knowledge-review/SCR.md) |
+| ARR | David vs Goliath | Jun 2024 | 5 | Text | [ARR](adi/knowledge-review/ARR.md) |
+| FOC | Stay Focussed | Oct 2024 | 5 | Text | [FOC](adi/knowledge-review/FOC.md) |
+| VAL | The Free Part of RP22 | Sep 2026 | 6 | Text + visual | [VAL](adi/knowledge-review/VAL.md) |
+| USE | How to Use Sound Proof | Nov 2026, Revision 2 | 18 | Text | [USE](adi/knowledge-review/USE.md) |
+| GET | Getting Started with Sound Proof | Dec 2026 | 6 | Partial (pp. 4–6) | [GET](adi/knowledge-review/GET.md) |
 
 Eleven records, 72 pages. Issue 04 is unlocated: no such record exists in the library, and no evidence establishes a publication, title or number. It is not interpolated.
 
@@ -116,7 +116,7 @@ Eleven records, 72 pages. Issue 04 is unlocated: no such record exists in the li
 
 | Key | Document | Pages | Review |
 |---|---|---:|---|
-| ART | The Art of Sound Reproduction — Audio Analysis Report, Artcoustic Loudspeakers | 5 | [ART](knowledge-review/ART.md) — text, captions and the four page 4 diagrams |
+| ART | The Art of Sound Reproduction — Audio Analysis Report, Artcoustic Loudspeakers | 5 | [ART](adi/knowledge-review/ART.md) — text, captions and the four page 4 diagrams |
 
 ### 4.3 Existing authorities consulted, not duplicated
 
