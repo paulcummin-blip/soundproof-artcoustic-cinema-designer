@@ -857,8 +857,20 @@ permanent human-readable reference.
   still earns its place against the rest of the catalogue, only a positively stated
   classification counts, and no ceiling, character budget, declared weight, relevance
   signal, eligibility rule, engineering calculation, fingerprint or writer input
-  changed. Recorded as preparatory to the wider ADI-KNOW-03 workstream, which remains
-  open; it approves no further knowledge and activates no Education Library content.
+  changed. Recorded as preparatory to the wider ADI-KNOW-03 workstream, which has since
+  completed (see §15); it approved no further knowledge and activated no Education
+  Library content.
+- **A lesson is an internal teaching note, never copy.** The catalogue exists to teach a
+  judgement, so none of its wording is customer-facing. The weaker passage, the preferred
+  direction and the stated principle are read for the judgement they demonstrate, and the
+  rule sent with every lesson says so: no example sentence, structure or specific detail
+  is reproduced, and a lesson's stated principle is a thing to look for rather than a
+  sentence to place in the document. A maxim of the kind used to explain a subject to a
+  writer — a considered cinema being one whose parts were thought about together is the
+  clearest case — is teaching language and must never become stock customer copy. The
+  principle influences the writing through the judgement it describes, and no lesson,
+  subject or principle is ever reused verbatim. Covered by
+  `test/adi-lang01-language-authority.test.mjs`.
 
 **Enforced by**
 

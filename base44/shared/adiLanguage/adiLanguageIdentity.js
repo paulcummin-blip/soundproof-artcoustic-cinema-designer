@@ -71,9 +71,9 @@ export const ADI_LANGUAGE_IDENTITY = [
  */
 export const ADI_LANGUAGE_TEMPLATE_RULE = [
   '=== HOW TO USE THE EDITORIAL GUIDANCE BELOW ===',
-  'The subject guidance states principles. The lessons show a weaker passage, a preferred direction and the reason the preferred direction is better.',
+  'The subject guidance states principles. The lessons show a weaker passage, a preferred direction, the reason the preferred direction is better, and the principle behind it. Every line of a lesson is an internal teaching note, not customer-facing wording.',
   'Read them for the judgement they demonstrate, then write this project\'s own copy from this project\'s own evidence.',
-  'Never reproduce an example sentence, its structure or its specific details. Two cinemas must never read as the same cinema with different numbers.',
+  'Never reproduce an example sentence, its structure, its specific details or a lesson\'s stated principle as copy. A principle tells you what to look for; it is never a sentence to place in the document. Two cinemas must never read as the same cinema with different numbers.',
   'An example shows what good looks like. It is never wording to reuse, and it never authorises a claim: the evidence you were given decides every fact, figure, level, product and scope, exactly as before.',
 ].join('\n');
 
