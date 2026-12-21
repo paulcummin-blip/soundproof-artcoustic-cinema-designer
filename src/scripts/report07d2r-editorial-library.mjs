@@ -1,19 +1,28 @@
 /**
- * REPORT-07D.2R — editorial review harness.
+ * REPORT-07D.2R / 07D.3 — editorial review harness.
  *
  * Renders the ACTUAL implemented deterministic authorities for eight review
- * fixtures and prints, verbatim, the commentary the application produces. It
- * also runs the two structural guarantees the review asks for:
+ * fixtures and prints, verbatim, the commentary the application produces, with the
+ * paragraph reference that produced it.
  *
- *   - no multi-row observation can be selected for a single-row design;
- *   - the front/rear subwoofer statement needs the schedule's own deployment
- *     wording and can never be produced from quantity alone.
+ * REPORT-07D.3: each fixture now carries the COMPLETE evidence its design
+ * publishes. A design with surrounds and subwoofers publishes P12, P13 and P14
+ * together, and a design with paired placement measures publishes both halves
+ * (P9/P10 overheads, P5/P6 surrounds). A fixture that published only one half of a
+ * pair could not be held to the corrected eligibility rule, which requires the
+ * evidence for every claim a paragraph makes.
+ *
+ * F7 is a 9.2.4 design: a 9.4.6 format carries four subwoofers, and this fixture
+ * states two, so the format label was corrected to the physical deployment the
+ * fixture actually describes. Its purpose is unchanged: a full-capability
+ * SINGLE-ROW design, which must select no multi-row observation.
  *
  * Read-only: no provider call, no entity write, no engineering recalculation.
  */
 
-import { buildAdiPillarHighlights } from '../src/components/report/projectReport/adiPillarHighlights.js';
-import { buildSystemProductsIntroduction } from '../src/components/report/projectReport/systemProductsIntroduction.js';
+import { buildAdiPillarHighlights } from '../components/report/projectReport/adiPillarHighlights.js';
+import { selectPillarParagraph } from '../components/report/projectReport/adiPillarCommentary.js';
+import { buildSystemProductsIntroduction } from '../components/report/projectReport/systemProductsIntroduction.js';
 
 const entry = ({ key, level, weight, scope, seats = null }) => ({
   key, state: 'scored', level, scope, weight, effectiveWeight: weight, seats,
@@ -77,8 +86,8 @@ const FIXTURES = [
     name: '5.1.2 compact, single row',
     config: { dolby: '5.1.2', rows: 1, seatsPerRow: [5], subwoofers: 1, deployment: 'front only', overheads: 2 },
     summary: design({
-      parameters: { p2: { level: 'L3', weight: 12 }, p3: { level: 'L3', weight: 11 }, p5: { level: 'L3', weight: 10 }, p9: { level: 'L3', weight: 9 }, p12: { level: 'L3', weight: 12 }, p17: { level: 'L3', weight: 10 }, p18: { level: 'L3', weight: 9 }, p20: { level: 'L2', weight: 9 } },
-      seatRows: { p3: rowsAt('L3', { perRow: 5 }), p5: rowsAt('L3', { perRow: 5 }), p9: rowsAt('L3', { perRow: 5 }), p17: rowsAt('L3', { perRow: 5 }), p20: rowsAt('L2', { perRow: 5 }) },
+      parameters: { p9: { level: 'L3', weight: 12 }, p10: { level: 'L3', weight: 11 }, p5: { level: 'L3', weight: 10 }, p6: { level: 'L3', weight: 10 }, p12: { level: 'L3', weight: 12 }, p13: { level: 'L3', weight: 11 }, p14: { level: 'L3', weight: 10 }, p17: { level: 'L3', weight: 12 }, p18: { level: 'L3', weight: 11 }, p20: { level: 'L2', weight: 10 } },
+      seatRows: { p9: rowsAt('L3', { perRow: 5 }), p10: rowsAt('L3', { perRow: 5 }), p5: rowsAt('L3', { perRow: 5 }), p6: rowsAt('L3', { perRow: 5 }), p17: rowsAt('L3', { perRow: 5 }), p20: rowsAt('L2', { perRow: 5 }) },
     }),
     products: schedule({ lcr: 3, surrounds: 2, overheads: 2, subwoofers: 1 }),
   },
@@ -87,8 +96,8 @@ const FIXTURES = [
     name: '5.2.4 compact, two rows',
     config: { dolby: '5.2.4', rows: 2, seatsPerRow: [3, 3], subwoofers: 2, deployment: 'front pair', overheads: 4 },
     summary: design({
-      parameters: { p2: { level: 'L3', weight: 12 }, p3: { level: 'L3', weight: 11 }, p5: { level: 'L3', weight: 10 }, p9: { level: 'L3', weight: 9 }, p12: { level: 'L2', weight: 12 }, p17: { level: 'L3', weight: 10 }, p18: { level: 'L3', weight: 9 }, p20: { level: 'L2', weight: 9 } },
-      seatRows: { p3: rowsAt('L3', { rows: [1, 2] }), p5: rowsAt('L3', { rows: [1, 2] }), p9: rowsAt('L3', { rows: [1, 2] }), p17: rowsAt('L3', { rows: [1, 2] }), p20: rowsAt('L2', { rows: [1, 2] }) },
+      parameters: { p9: { level: 'L3', weight: 12 }, p10: { level: 'L3', weight: 11 }, p5: { level: 'L3', weight: 10 }, p6: { level: 'L3', weight: 10 }, p12: { level: 'L2', weight: 12 }, p13: { level: 'L2', weight: 11 }, p14: { level: 'L2', weight: 10 }, p17: { level: 'L3', weight: 12 }, p18: { level: 'L3', weight: 11 }, p20: { level: 'L2', weight: 10 } },
+      seatRows: { p9: rowsAt('L3', { rows: [1, 2] }), p10: rowsAt('L3', { rows: [1, 2] }), p5: rowsAt('L3', { rows: [1, 2] }), p6: rowsAt('L3', { rows: [1, 2] }), p17: rowsAt('L3', { rows: [1, 2] }), p20: rowsAt('L2', { rows: [1, 2] }) },
     }),
     products: schedule({ lcr: 3, surrounds: 2, overheads: 4, subwoofers: 2 }),
   },
@@ -97,8 +106,8 @@ const FIXTURES = [
     name: '7.1.4 family, single row',
     config: { dolby: '7.1.4', rows: 1, seatsPerRow: [7], subwoofers: 1, deployment: 'front only', overheads: 4 },
     summary: design({
-      parameters: { p2: { level: 'L4', weight: 12 }, p3: { level: 'L4', weight: 11 }, p5: { level: 'L3', weight: 10 }, p7: { level: 'L3', weight: 10 }, p9: { level: 'L4', weight: 9 }, p12: { level: 'L3', weight: 12 }, p17: { level: 'L4', weight: 10 }, p18: { level: 'L3', weight: 9 }, p20: { level: 'L3', weight: 9 } },
-      seatRows: { p3: rowsAt('L4', { perRow: 7 }), p5: rowsAt('L3', { perRow: 7 }), p7: rowsAt('L3', { perRow: 7 }), p9: rowsAt('L4', { perRow: 7 }), p17: rowsAt('L4', { perRow: 7 }), p20: rowsAt('L3', { perRow: 7 }) },
+      parameters: { p5: { level: 'L3', weight: 12 }, p6: { level: 'L3', weight: 11 }, p11: { level: 'L3', weight: 10 }, p9: { level: 'L3', weight: 9 }, p12: { level: 'L3', weight: 12 }, p13: { level: 'L3', weight: 11 }, p14: { level: 'L3', weight: 10 }, p17: { level: 'L4', weight: 12 }, p18: { level: 'L3', weight: 11 }, p20: { level: 'L3', weight: 10 } },
+      seatRows: { p5: rowsAt('L3', { perRow: 7 }), p6: rowsAt('L3', { perRow: 7 }), p11: rowsAt('L3', { perRow: 7 }), p9: rowsAt('L3', { perRow: 7 }), p17: rowsAt('L4', { perRow: 7 }), p20: rowsAt('L3', { perRow: 7 }) },
     }),
     products: schedule({ lcr: 3, surrounds: 4, overheads: 4, subwoofers: 1 }),
   },
@@ -107,8 +116,8 @@ const FIXTURES = [
     name: '7.2.4 family, two rows',
     config: { dolby: '7.2.4', rows: 2, seatsPerRow: [4, 4], subwoofers: 2, deployment: 'front pair', overheads: 4 },
     summary: design({
-      parameters: { p4: { level: 'L4', weight: 11 }, p10: { level: 'L3', weight: 12 }, p3: { level: 'L4', weight: 10 }, p6: { level: 'L3', weight: 10 }, p12: { level: 'L3', weight: 12 }, p18: { level: 'L4', weight: 9 }, p20: { level: 'L4', weight: 9 }, p17: { level: 'L3', weight: 10 } },
-      seatRows: { p4: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p10: rowsAt('L3', { rows: [1, 2], perRow: 4 }), p3: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p6: rowsAt('L3', { rows: [1, 2], perRow: 4 }), p20: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p17: rowsAt('L3', { rows: [1, 2], perRow: 4 }) },
+      parameters: { p10: { level: 'L3', weight: 12 }, p9: { level: 'L3', weight: 11 }, p4: { level: 'L4', weight: 10 }, p6: { level: 'L3', weight: 9 }, p12: { level: 'L3', weight: 12 }, p13: { level: 'L3', weight: 11 }, p14: { level: 'L3', weight: 10 }, p17: { level: 'L3', weight: 12 }, p18: { level: 'L4', weight: 11 }, p20: { level: 'L4', weight: 10 } },
+      seatRows: { p10: rowsAt('L3', { rows: [1, 2], perRow: 4 }), p9: rowsAt('L3', { rows: [1, 2], perRow: 4 }), p4: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p6: rowsAt('L3', { rows: [1, 2], perRow: 4 }), p17: rowsAt('L3', { rows: [1, 2], perRow: 4 }), p20: rowsAt('L4', { rows: [1, 2], perRow: 4 }) },
     }),
     products: schedule({ lcr: 3, surrounds: 4, overheads: 4, subwoofers: 2 }),
   },
@@ -117,8 +126,8 @@ const FIXTURES = [
     name: '7.2.4 family, two rows, front and rear bass',
     config: { dolby: '7.2.4', rows: 2, seatsPerRow: [4, 4], subwoofers: 4, deployment: 'front and rear', overheads: 4 },
     summary: design({
-      parameters: { p10: { level: 'L4', weight: 12 }, p4: { level: 'L4', weight: 11 }, p3: { level: 'L4', weight: 10 }, p6: { level: 'L4', weight: 10 }, p12: { level: 'L4', weight: 12 }, p20: { level: 'L4', weight: 9 }, p18: { level: 'L4', weight: 9 }, p17: { level: 'L4', weight: 10 } },
-      seatRows: { p10: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p4: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p3: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p6: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p20: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p17: rowsAt('L4', { rows: [1, 2], perRow: 4 }) },
+      parameters: { p9: { level: 'L4', weight: 13 }, p10: { level: 'L4', weight: 12 }, p4: { level: 'L4', weight: 11 }, p3: { level: 'L4', weight: 10 }, p12: { level: 'L4', weight: 12 }, p13: { level: 'L4', weight: 11 }, p14: { level: 'L4', weight: 10 }, p17: { level: 'L4', weight: 12 }, p20: { level: 'L4', weight: 11 }, p18: { level: 'L4', weight: 10 } },
+      seatRows: { p9: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p10: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p4: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p3: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p17: rowsAt('L4', { rows: [1, 2], perRow: 4 }), p20: rowsAt('L4', { rows: [1, 2], perRow: 4 }) },
     }),
     products: schedule({ lcr: 3, surrounds: 4, overheads: 4, subwoofers: 4, subWording: 'SUB3-12 × 2 (front), SUB3-12 × 2 (rear)' }),
   },
@@ -127,20 +136,20 @@ const FIXTURES = [
     name: '9.4.6 dedicated, three rows',
     config: { dolby: '9.4.6', rows: 3, seatsPerRow: [4, 4, 4], subwoofers: 4, deployment: 'front and rear', overheads: 6 },
     summary: design({
-      parameters: { p10: { level: 'L4', weight: 12 }, p9: { level: 'L4', weight: 11 }, p2: { level: 'L4', weight: 11 }, p13: { level: 'L4', weight: 12 }, p12: { level: 'L4', weight: 12 }, p17: { level: 'L4', weight: 10 }, p20: { level: 'L4', weight: 9 }, p18: { level: 'L4', weight: 9 } },
+      parameters: { p10: { level: 'L4', weight: 12 }, p9: { level: 'L4', weight: 11 }, p2: { level: 'L4', weight: 11 }, p13: { level: 'L4', weight: 12 }, p12: { level: 'L4', weight: 12 }, p14: { level: 'L4', weight: 11 }, p17: { level: 'L4', weight: 10 }, p20: { level: 'L4', weight: 9 }, p18: { level: 'L4', weight: 9 } },
       seatRows: { p10: rowsAt('L4', { rows: [1, 2, 3], perRow: 4 }), p9: rowsAt('L4', { rows: [1, 2, 3], perRow: 4 }), p13: rowsAt('L4', { rows: [1, 2, 3], perRow: 4 }), p17: rowsAt('L4', { rows: [1, 2, 3], perRow: 4 }), p20: rowsAt('L4', { rows: [1, 2, 3], perRow: 4 }) },
     }),
     products: schedule({ lcr: 3, surrounds: 6, overheads: 6, subwoofers: 4, subWording: 'SUB3-12 × 2 (front), SUB3-12 × 2 (rear)' }),
   },
   {
     id: 'F7',
-    name: '9.4.6 dedicated, single row (multi-row control)',
-    config: { dolby: '9.4.6', rows: 1, seatsPerRow: [5], subwoofers: 2, deployment: 'front pair', overheads: 6 },
+    name: '9.2.4 dedicated, single row (multi-row control)',
+    config: { dolby: '9.2.4', rows: 1, seatsPerRow: [5], subwoofers: 2, deployment: 'front pair', overheads: 4 },
     summary: design({
-      parameters: { p10: { level: 'L4', weight: 12 }, p9: { level: 'L4', weight: 11 }, p13: { level: 'L4', weight: 12 }, p17: { level: 'L4', weight: 10 }, p20: { level: 'L4', weight: 9 }, p18: { level: 'L4', weight: 9 }, p12: { level: 'L4', weight: 12 } },
-      seatRows: { p10: rowsAt('L4', { perRow: 5 }), p9: rowsAt('L4', { perRow: 5 }), p13: rowsAt('L4', { perRow: 5 }), p17: rowsAt('L4', { perRow: 5 }), p20: rowsAt('L4', { perRow: 5 }) },
+      parameters: { p10: { level: 'L4', weight: 12 }, p9: { level: 'L4', weight: 11 }, p4: { level: 'L4', weight: 10 }, p6: { level: 'L4', weight: 9 }, p12: { level: 'L4', weight: 12 }, p13: { level: 'L4', weight: 11 }, p14: { level: 'L4', weight: 10 }, p17: { level: 'L4', weight: 12 }, p20: { level: 'L4', weight: 11 }, p18: { level: 'L4', weight: 10 } },
+      seatRows: { p10: rowsAt('L4', { perRow: 5 }), p9: rowsAt('L4', { perRow: 5 }), p4: rowsAt('L4', { perRow: 5 }), p6: rowsAt('L4', { perRow: 5 }), p17: rowsAt('L4', { perRow: 5 }), p20: rowsAt('L4', { perRow: 5 }) },
     }),
-    products: schedule({ lcr: 3, surrounds: 6, overheads: 6, subwoofers: 2 }),
+    products: schedule({ lcr: 3, surrounds: 6, overheads: 4, subwoofers: 2 }),
   },
   {
     id: 'F8',
@@ -167,11 +176,15 @@ for (const f of FIXTURES) {
     rows: f.config.rows,
     subwoofers: f.config.subwoofers,
     deployment: f.config.deployment,
-    pillars: pillars.map((p) => ({
-      title: p.title,
-      parameters: (p.parameters || []).map((row) => row.id),
-      commentary: p.commentary || '',
-    })),
+    pillars: pillars.map((p) => {
+      const selected = selectPillarParagraph(p.title, p.parameters || [], { productsSelected: f.products });
+      return {
+        title: p.title,
+        parameters: (p.parameters || []).map((row) => row.id),
+        ref: selected?.ref ?? null,
+        commentary: p.commentary || '',
+      };
+    }),
     systemProducts: buildSystemProductsIntroduction({ productsSelected: f.products }),
   });
 }
@@ -213,13 +226,17 @@ out.checks.push({
   check: 'a design with no qualifying result carries no commercial commentary',
   pass: out.fixtures.find((f) => f.id === 'F8').pillars.every((p) => p.commentary === ''),
 });
+out.checks.push({
+  check: 'F7 states a format whose subwoofer count matches its deployment',
+  pass: Number(String(out.fixtures.find((f) => f.id === 'F7').config.dolby).split('.')[1]) === out.fixtures.find((f) => f.id === 'F7').subwoofers,
+});
 
 import { writeFileSync } from 'node:fs';
 writeFileSync('tmp-acceptance/report07d2r-library.json', JSON.stringify(out, null, 2));
 
 for (const f of out.fixtures) {
   console.log(`\n${f.id} — ${f.name} | ${f.config.dolby} | rows ${f.rows} | seats ${f.seats} | subs ${f.subwoofers} | ${f.deployment}`);
-  for (const p of f.pillars) console.log(`  [${p.title}]\n  ${p.commentary || '(no commentary)'}`);
+  for (const p of f.pillars) console.log(`  [${p.title}${p.ref ? ` · ${p.ref}` : ''}]\n  ${p.commentary || '(no commentary)'}`);
   console.log(`  [System & Products]\n  ${f.systemProducts}`);
 }
 console.log('\nCHECKS');

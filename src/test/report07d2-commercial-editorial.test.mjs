@@ -117,8 +117,20 @@ function commentaries(summary, sources = {}) {
   return Object.fromEntries(pillars.map((pillar) => [pillar.title, pillar.commentary]));
 }
 
-/** A product schedule stating one subwoofer model in a stated quantity. */
-const schedule = (subwoofers) => ({ rows: [{ key: 'subwoofers', value: subwoofers }] });
+/**
+ * A product schedule stating the design's own layers. REPORT-07D.3: the commentary
+ * requires the verified configuration for every channel group it names, so a
+ * fixture that omits its surrounds, overheads or screen channels describes a design
+ * that does not have them.
+ */
+const schedule = (subwoofers, { lcr = 3, surrounds = 4, overheads = 4 } = {}) => ({
+  rows: [
+    lcr ? { key: 'lcr', value: `SL-6 × ${lcr}` } : null,
+    surrounds ? { key: 'surrounds', value: `C4-6 × ${surrounds}` } : null,
+    overheads ? { key: 'overheads', value: `C4-6 × ${overheads}` } : null,
+    subwoofers ? { key: 'subwoofers', value: subwoofers } : null,
+  ].filter(Boolean),
+});
 
 // ── 1. The authority governs the report opening, and nothing else ───────────
 
@@ -214,7 +226,11 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
     );
   });
 
-  it('a design whose strength is screen-channel tonal consistency says so', () => {
+  it('a design whose strength is the non-screen coverage assessment says so', () => {
+    // REPORT-07D.3: P17 is the coverage assessment of the non-screen group, so the
+    // observation speaks for that group and requires those channels to be installed.
+    // P16 is the screen group's own variance and substantiates no dynamic-range
+    // observation at all.
     const summary = design({
       parameters: {
         p17: { level: 'L4', scope: 'seat', weight: 10 },
@@ -222,10 +238,12 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       },
       seatRows: { p17: rowsAt('L4', { rows: [1, 2] }), p16: rowsAt('L3', { rows: [1, 2] }) },
     });
-    const copy = commentaries(summary);
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assertCompleteObservation(copy['Timbre Matching'], 'Timbre Matching');
     assert.match(copy['Timbre Matching'], /Voices stay natural/);
     assert.match(copy['Timbre Matching'], /consistent tonal character across both seating rows/);
+    assert.doesNotMatch(copy['Timbre Matching'], /screen channels hold/i);
+    assert.equal(copy['Dynamic Range'], '', 'P16 substantiates no dynamic-range claim');
   });
 
   it('a design whose strength is overhead positioning says so in Spatial Resolution', () => {
@@ -236,7 +254,7 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       },
       seatRows: { p10: rowsAt('L4', { rows: [1, 2] }), p9: rowsAt('L4', { rows: [1, 2] }) },
     });
-    const copy = commentaries(summary);
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
     assert.match(copy['Spatial Resolution'], /Effects that belong above the listener arrive from above/);
     assert.match(copy['Spatial Resolution'], /overhead loudspeakers/);
@@ -247,10 +265,15 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       parameters: {
         p12: { level: 'L4', scope: 'room', weight: 10 },
         p13: { level: 'L4', scope: 'room', weight: 9 },
+        p14: { level: 'L4', scope: 'room', weight: 8 },
       },
-      roomResults: { 12: { level: 'L4', formatted: '105 dBC' }, 13: { level: 'L4', formatted: '102 dBC' } },
+      roomResults: {
+        12: { level: 'L4', formatted: '105 dBC' },
+        13: { level: 'L4', formatted: '102 dBC' },
+        14: { level: 'L4', formatted: '108 dBC' },
+      },
     });
-    const copy = commentaries(summary);
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     const dynamic = copy['Dynamic Range'];
     assertCompleteObservation(dynamic, 'Dynamic Range');
     assert.match(dynamic, /change level constantly/);
@@ -268,7 +291,8 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       parameters: { p2: { level: 'L4', scope: 'room', weight: 8 } },
       roomResults: { 2: { level: 'L4', formatted: '16 channels' } },
     });
-    const copy = commentaries(summary);
+    // The layout observation states the installed configuration, never precision.
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
     assert.match(copy['Spatial Resolution'], /places loudspeakers around the seating/);
     assert.ok(!/precision/i.test(copy['Spatial Resolution']), copy['Spatial Resolution']);
@@ -276,10 +300,16 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
 
   it('a design that performs across several rows says so', () => {
     const summary = design({
-      parameters: { p4: { level: 'L4', scope: 'seat', weight: 9 } },
+      // The rows clause belongs to the front-stage observation, which is selected by
+      // screen-speaker placement (P3) and states its balance across rows only where
+      // screen level matching (P4) was assessed across them.
+      parameters: {
+        p3: { level: 'L4', scope: 'room', weight: 10 },
+        p4: { level: 'L4', scope: 'seat', weight: 9 },
+      },
       seatRows: { p4: rowsAt('L4', { rows: [1, 2, 3] }) },
     });
-    const copy = commentaries(summary);
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assertCompleteObservation(copy['Spatial Resolution'], 'Spatial Resolution');
     assert.match(copy['Spatial Resolution'], /front stage holds together across the width of the screen/);
     assert.match(copy['Spatial Resolution'], /holds across all three seating rows/);
@@ -291,12 +321,13 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
       parameters: {
         p4: { level: 'L2', scope: 'seat', weight: 9 },
         p12: { level: 'L2', scope: 'room', weight: 10 },
+        p14: { level: 'L2', scope: 'room', weight: 8 },
         p17: { level: 'L2', scope: 'seat', weight: 10 },
       },
-      roomResults: { 12: { level: 'L2', formatted: '96 dBC' } },
+      roomResults: { 12: { level: 'L2', formatted: '96 dBC' }, 14: { level: 'L2', formatted: '101 dBC' } },
       seatRows: { p4: rowsAt('L2'), p17: rowsAt('L2') },
     });
-    const copy = commentaries(summary);
+    const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assert.match(copy['Spatial Resolution'], /places loudspeakers around the seating/);
     assert.ok(!/precision/i.test(copy['Spatial Resolution']), 'no praise the evidence does not support');
     assert.match(copy['Dynamic Range'], /covers the range of levels/);
@@ -344,16 +375,29 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
   });
 
   it('two designs with the same configuration but different strengths read differently', () => {
+    // REPORT-07D.3: each design is described by the evidence it actually carries.
+    // The bass design carries consistency and extension; the overhead design carries
+    // angular spacing and level matching. Neither inherits the other's claim.
+    const products = { productsSelected: schedule('SUB4-12 × 2') };
     const bass = commentaries(design({
-      parameters: { p20: { level: 'L4', scope: 'seat', weight: 12 } },
+      parameters: {
+        p20: { level: 'L4', scope: 'seat', weight: 12 },
+        p18: { level: 'L4', scope: 'room', weight: 9 },
+      },
       seatRows: { p20: rowsAt('L4', { rows: [1, 2] }) },
-    }));
+    }), products);
     const overhead = commentaries(design({
-      parameters: { p10: { level: 'L4', scope: 'seat', weight: 12 } },
-      seatRows: { p10: rowsAt('L4', { rows: [1, 2] }) },
-    }));
+      parameters: {
+        p10: { level: 'L4', scope: 'seat', weight: 12 },
+        p9: { level: 'L4', scope: 'seat', weight: 11 },
+      },
+      seatRows: { p10: rowsAt('L4', { rows: [1, 2] }), p9: rowsAt('L4', { rows: [1, 2] }) },
+    }), products);
     assert.notEqual(bass['Timbre Matching'], overhead['Timbre Matching']);
     assert.notEqual(bass['Spatial Resolution'], overhead['Spatial Resolution']);
+    assert.match(bass['Timbre Matching'], /bass/i);
+    assert.doesNotMatch(overhead['Timbre Matching'], /bass/i);
+    assert.match(overhead['Spatial Resolution'], /overhead loudspeakers/i);
   });
 });
 
@@ -365,15 +409,21 @@ describe('REPORT-07D.2 — customer-facing copy carries no internal language', (
       p4: { level: 'L4', scope: 'seat', weight: 9 },
       p10: { level: 'L4', scope: 'seat', weight: 11 },
       p12: { level: 'L3', scope: 'room', weight: 10 },
+      p13: { level: 'L3', scope: 'room', weight: 9 },
+      p14: { level: 'L3', scope: 'room', weight: 8 },
       p17: { level: 'L3', scope: 'seat', weight: 10 },
       p20: { level: 'L4', scope: 'seat', weight: 12 },
     },
-    roomResults: { 12: { level: 'L3', formatted: '102 dBC' } },
+    roomResults: {
+      12: { level: 'L3', formatted: '102 dBC' },
+      13: { level: 'L3', formatted: '102 dBC' },
+      14: { level: 'L3', formatted: '105 dBC' },
+    },
     seatRows: {
       p4: rowsAt('L4'), p10: rowsAt('L4'), p17: rowsAt('L3'), p20: rowsAt('L4', { rows: [1, 2] }),
     },
   });
-  const copy = commentaries(summary);
+  const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
 
   it('names no parameter code, level, weight, score or measurement', () => {
     for (const [pillar, text] of Object.entries(copy)) {
