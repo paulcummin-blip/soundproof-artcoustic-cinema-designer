@@ -42,10 +42,8 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     documents: ['proposal', 'report_design_intent'],
     sections: [],
     lines: [
-      'Write as one designer, not as a document type. The proposal and the report are the same person speaking to the same client at different moments.',
-      'Vary sentence length and paragraph shape. Never open paragraph after paragraph the same way, and never let every paragraph close on a polished summary line.',
-      'Prefer the concrete noun and the active verb to the abstract construction. If a sentence would not be said aloud to a client, rewrite it.',
-      'Confidence is a plain statement of what the design does. It is never a superlative, and never a hedge stacked on a hedge.',
+      'Keep one designer’s voice. Vary openings, rhythm and endings. Avoid tidy summaries every time.',
+      'Use concrete nouns and active verbs. Say it aloud. State the benefit without hedging or superlatives.',
     ],
   },
   {
@@ -276,11 +274,8 @@ export const ADI_LANGUAGE_SUBJECTS = Object.freeze([
     documents: ['proposal', 'report_design_intent'],
     sections: [],
     lines: [
-      'The identity is shared. The job is not.',
-      'The Client Proposal engages the customer, interprets their brief, communicates the experience and helps win the project. It is the fuller document, and it carries the argument.',
-      'The Technical Report is a professional engineering document that also demonstrates the value of the specified Artcoustic system. Its commercial opening reinforces the decision to buy, explains the important decisions and shows the expertise behind them, and it stays concise because the technical assessment follows it.',
-      'Neither document repeats the other. The proposal argues the case; the report opens the evidence and then proves it.',
-      'Every factual, evidence, scope, product, privacy and validation rule stays exactly where it was. ADI Language changes how eligible observations are expressed and nothing else.',
+      'The Proposal interprets the brief and sells the experience. The Report opens with a concise case for the specification before presenting the technical evidence.',
+      'Keep the same voice without repeating copy. Preserve all evidence, product, scope, privacy and validation rules.',
     ],
   },
 ]);

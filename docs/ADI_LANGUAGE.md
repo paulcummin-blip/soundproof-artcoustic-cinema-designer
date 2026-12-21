@@ -2,7 +2,7 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21.4`.
+ADI-LANG-01. Authority version `adi-language-2026-12-21.5`.
 
 ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
 the verified characteristics of the cinema being written about, not only to the
@@ -421,6 +421,7 @@ in source is not available in Production until the app is published.
 |---|---|---|
 | `adi-language-2026-12-21` | 2026-12-21 | ADI-LANG-01. The authority is established: identity, sixteen subjects, twenty-six lessons, deterministic budgeted selection, and connection to both existing writers. |
 | `adi-language-2026-12-21.2` | 2026-12-21 | Section 1C. Two conditional Artcoustic product knowledge lessons added: ADI-LANG-027, the scalability of the range, and ADI-LANG-028, sensitivity and efficiency. Subject 12 gains the same understanding as standing guidance and is extended to the Design Intent and Dynamic Range sections. No engineering calculation, product selection rule or evidence rule changed. |
+| `adi-language-2026-12-21.5` | 2026-12-21 | Selected specialist context for both writers within the subject budget. Condensed subjects 01 and 16. |
 | `adi-language-2026-12-21.4` | 2026-12-21 | Know the engineering. Sell the experience. Lead with what the client will hear, see or gain in this room. Use technical terms only when they clarify a decision or answer an interest expressed in the brief. Explain them plainly. Every benefit needs support from the supplied evidence. |
 | `adi-language-2026-12-21.3` | 2026-12-21 | ADI-LANGUAGE-01B. Selection becomes project-aware: it reads a compact allow-listed summary of the verified facts the writer already holds. Universal principles move into a permanent block that never competes for a specialist position. ADI-LANG-029 records the permanent principle that the specified product is celebrated on its own merits. Declared editorial weights and a stable id tie-break replace catalogue order. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
 
