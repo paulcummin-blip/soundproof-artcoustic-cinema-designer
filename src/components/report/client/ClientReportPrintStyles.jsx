@@ -338,6 +338,17 @@ export default function ClientReportPrintStyles() {
         margin-bottom: 4mm;
       }
 
+      /* A page whose support region IS its content (Per-Seat Performance) takes
+         the page's remaining height instead of overflowing it. The seat cards
+         are laid out by their own layout authority; this only gives them the
+         room the page has left, which the heading and the splitter above already
+         budgeted. Nothing is scaled: the cards keep their approved size. */
+      body.client-report-printing .client-report-print-support--content {
+        flex: 1 1 auto;
+        min-height: 0;
+        justify-content: flex-start;
+      }
+
       /* ── Product note — the page's last block ──
          REPORT-08D. The illustrated page is a fixed A4 height, and this note is
          its final block. It used to be the only item in that column that could
@@ -671,6 +682,13 @@ export default function ClientReportPrintStyles() {
           width: 100%;
           box-sizing: border-box;
           margin-bottom: 4mm;
+        }
+
+        /* A page whose support region IS its content (Per-Seat Performance). */
+        .client-report-print-support--content {
+          flex: 1 1 auto;
+          min-height: 0;
+          justify-content: flex-start;
         }
 
         /* ── Product note — the page's last block (REPORT-08D) ── */

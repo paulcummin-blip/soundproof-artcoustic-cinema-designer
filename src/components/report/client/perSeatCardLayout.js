@@ -208,6 +208,14 @@ export function tierForMaxSeats(maxSeatsInRow) {
  * A card's own height at a tier, from that tier's own metrics — never a
  * hand-written guess, so the page budget below cannot drift from the card.
  */
+/**
+ * REPORT-08D. A parameter row prints the label and the level pill on one line,
+ * and the published value beneath them when it does not fit beside them. The
+ * estimate must cover that second line, or a dense seating grid could be
+ * approved for a page it does not actually fit.
+ */
+const VALUE_WRAP_LINE_HEIGHT = 1.3;
+
 export function estimateCardHeightPx(tierName, { hasSpl = true } = {}) {
   const tier = CARD_TIERS[tierName] || CARD_TIERS.standard;
   const card = tier.card;
@@ -217,7 +225,8 @@ export function estimateCardHeightPx(tierName, { hasSpl = true } = {}) {
     (card.badgeSize * 1.4 + 2 * card.badgePaddingY + BADGE_BORDER_PX);
   // Every parameter row carries a printed level pill, so a row is as tall as the
   // pill whenever the pill is taller than the tier's own minimum.
-  const rowHeight = Math.max(card.rowMinHeight, PILL_HEIGHT_PX);
+  const valueLine = tier.showValues ? card.valueSize * VALUE_WRAP_LINE_HEIGHT : 0;
+  const rowHeight = Math.max(card.rowMinHeight, PILL_HEIGHT_PX) + valueLine;
   const rows = PARAMETER_ROW_COUNT * rowHeight + (PARAMETER_ROW_COUNT - 1) * card.rowGap;
   const spl = hasSpl ? 1 + card.splPaddingTop + card.splSize * 1.4 : 0;
   return card.paddingTop + card.paddingBottom + header + card.gap + rows + spl;

@@ -32,7 +32,9 @@ export default function PrintPerSeatPerformanceContent({ rows, rsp }) {
           RP22 and RP23 results by seating position
         </p>
       </div>
-      <div className="client-report-print-support">
+      {/* This page's content IS its support region, so it takes the page's
+          remaining height rather than overflowing it (REPORT-08D). */}
+      <div className="client-report-print-support client-report-print-support--content">
         <ClientPerSeatPerformance rows={seatRows} rsp={rsp} print />
       </div>
     </>
