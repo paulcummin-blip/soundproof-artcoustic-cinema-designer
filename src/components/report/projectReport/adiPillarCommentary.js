@@ -36,10 +36,23 @@
  *        or the pillar carries no commercial commentary at all.
  *
  *   Where a paragraph's core subject IS supported but one of its clauses is not,
- *   the clause is removed. Two observations were narrowed on that basis: the
- *   seat-to-seat bass observation now states consistency alone (never depth or
- *   identical subjective weight), and the tonal observations now speak for the
- *   surround and overhead group the coverage assessment actually assesses.
+ *   the clause is removed. The seat-to-seat bass observation now states
+ *   consistency alone, never depth or identical subjective weight.
+ *
+ *   REPORT-07D.3 FINAL — P17 SUPPORTS COVERAGE, NOT TONAL EQUIVALENCE
+ *   The surround frequency-response parameter is graded by the published
+ *   loudspeaker COVERAGE assessment. Coverage establishes that the intended
+ *   listening area is covered. It does not establish that different loudspeaker
+ *   models sound the same, that a voice keeps an identical character as it passes
+ *   between channels, or that the complete system is tonally matched. The
+ *   observations built on it therefore state intended coverage and nothing more,
+ *   and no observation anywhere in this library claims tonal equivalence between
+ *   loudspeakers.
+ *
+ *   The one tonal claim this library makes is a CONFIGURATION FACT, not a
+ *   performance result: three identical screen loudspeakers, verified from the
+ *   design's own schedule by model and quantity. It is never inferred from a
+ *   coverage result.
  *
  * WHAT EACH PARAMETER ESTABLISHES
  *   P1  distance to nearest wall            no commercial observation
@@ -59,13 +72,17 @@
  *   P13 non-screen SPL capability           surround and overhead output
  *   P14 LFE SPL capability                  bass output
  *   P15 background noise floor              assumed — never commercial evidence
- *   P16 screen frequency response variance  screen-group tonal consistency (no
- *                                           dynamic-range observation exists for it)
- *   P17 surround frequency response variance non-screen-group tonal consistency,
- *                                           on its coverage-assessment basis only
+ *   P16 screen frequency response variance  screen-group tonal consistency. No
+ *                                           pillar paragraph: stated by the Design
+ *                                           Intent and the product narrative where
+ *                                           the published result supports it
+ *   P17 surround frequency response variance the assessed COVERAGE of the non-screen
+ *                                           group — never tonal equivalence between
+ *                                           loudspeakers
  *   P18 bass extension                      bass extension (never tonal matching)
- *   P19 bass response vs target             reference-seat bass response (no
- *                                           commercial observation in this library)
+ *   P19 bass response vs target             reference-seat bass response. No pillar
+ *                                           paragraph: stated by the Design Intent
+ *                                           where the published result supports it
  *   P20 bass seat-to-seat consistency       seat-to-seat bass consistency only
  *   P21 early reflections                   assumed — never commercial evidence
  *
@@ -80,7 +97,7 @@
  */
 
 import { levelRank } from './adiHighlightImportance';
-import { buildSpecificationConnections } from './adiDesignHighlights';
+import { buildSpecificationConnections, productEntries } from './adiDesignHighlights';
 
 const NUMBER_WORDS = Object.freeze([
   'no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
@@ -117,6 +134,23 @@ function layerWord(counts) {
 }
 
 /**
+ * Three identical screen loudspeakers, verified from the design's own schedule:
+ * exactly three screen channels, and every one of them the same stated model.
+ *
+ * This is a CONFIGURATION FACT, not a performance result. It is never inferred
+ * from a coverage assessment, and a schedule that states three channels of two
+ * different models does not satisfy it.
+ */
+function identicalFrontThree(productsSelected) {
+  const entries = productEntries(productsSelected, 'lcr');
+  const total = entries.reduce((sum, entry) => sum + entry.count, 0);
+  const models = new Set(
+    entries.map((entry) => String(entry.name || '').trim().toLowerCase()).filter(Boolean),
+  );
+  return total === 3 && models.size === 1;
+}
+
+/**
  * One design's commentary context.
  *
  * `counts` and `wides` are the VERIFIED configuration facts — the installed
@@ -145,6 +179,8 @@ function buildContext(parameters, sources) {
     counts,
     subwoofers,
     wides,
+    /** Verified: three screen channels, all the same stated model. */
+    frontThree: identicalFrontThree(sources?.productsSelected),
     /** This parameter's published level rank, or 0 when it carries no result. */
     level: (id) => rankOf(byId.get(id)),
     /** Every named parameter must reach its own minimum. */
@@ -260,11 +296,14 @@ const DYNAMIC_RANGE = Object.freeze([
   {
     ref: 'DR-4',
     id: 'range',
+    // Screen output (P12) and bass output (P14) at a modest level. Neither result
+    // establishes the customer's intended listening level, so this observation
+    // states the design's own contrast and never asserts that a requirement has
+    // been met.
     when: (ctx) => ctx.subwoofers != null && ctx.all([[12, 2], [14, 2]]),
-    text: (ctx) => 'This system covers the range of levels the room needs at ordinary listening levels, '
-      + 'reproducing the contrast between quiet dialogue and the louder passages of a soundtrack. The screen '
-      + 'loudspeakers carry the front of the soundtrack and ' + subwooferPhrase(ctx.subwoofers) + ' give the '
-      + 'low end its own weight.',
+    text: (ctx) => 'This system reproduces the contrast at the heart of a film soundtrack, between quiet '
+      + 'dialogue and the louder passages around it. The screen loudspeakers carry the front of the '
+      + 'soundtrack and ' + subwooferPhrase(ctx.subwoofers) + ' give the low end its own weight.',
   },
 ]);
 
@@ -316,28 +355,35 @@ const TIMBRE_MATCHING = Object.freeze([
   {
     ref: 'TM-4',
     id: 'tonal_character',
-    // P17 is the coverage assessment of the non-screen group. It is not evidence of
-    // measured tonal matching across the whole system, so this observation speaks
-    // for the group it assesses, and requires that group to be installed.
+    // P17 is the COVERAGE assessment of the non-screen group. Coverage establishes
+    // that the intended listening area is covered. It does not establish that
+    // different loudspeaker models sound alike, that a voice keeps an identical
+    // character between channels, or that the system is tonally matched — so this
+    // observation states coverage, and claims no tonal equivalence at all.
     when: (ctx) => ctx.counts.surrounds >= 1 && ctx.level(17) >= 3,
     text: (ctx) => {
       const layer = layerWord(ctx.counts);
       const rows = ctx.rows([17]);
-      return `Voices stay natural as the soundtrack moves out into the ${layer} channels. The ${layer} `
-        + 'loudspeakers hold a consistent tonal character across ' + (rows >= 2 ? rowPhrase(rows) : 'the seating')
-        + ', so a voice or an instrument keeps its own sound as the mix passes it between them.';
+      return `The ${layer} loudspeakers are arranged so that their coverage extends across `
+        + (rows >= 2 ? rowPhrase(rows) : 'the seating')
+        + ' rather than being concentrated towards one part of the room. That coverage is assessed seat by '
+        + 'seat, so what arrives from the side of the room is a considered part of the design rather than a '
+        + 'by-product of where the loudspeakers happened to fit.';
     },
   },
   {
     ref: 'TM-5',
     id: 'character',
-    when: (ctx) => ctx.counts.surrounds >= 1 && ctx.level(17) >= 2,
-    text: (ctx) => {
-      const layer = layerWord(ctx.counts);
-      return `The ${layer} loudspeakers hold a consistent tonal character across the seating, so a voice or an `
-        + 'instrument keeps its own sound as the mix moves between them. That consistency is what keeps the '
-        + 'soundtrack balanced from one side of the room to the other.';
-    },
+    // A CONFIGURATION FACT, not a performance result: three screen channels, all the
+    // same verified model. It is never inferred from the coverage assessment, and a
+    // schedule stating two different models across three channels does not qualify.
+    // The paragraph explains why that arrangement is worth having; it measures
+    // nothing and claims no equivalence between any other loudspeakers.
+    when: (ctx) => ctx.counts.surrounds >= 1 && ctx.frontThree && ctx.level(17) >= 2,
+    text: () => 'The three screen loudspeakers are the same model, so the front of the soundtrack is '
+      + 'reproduced by an identical set of drivers from the left of the screen to the right. Keeping the '
+      + 'front three identical is the conventional arrangement for a cinema, and it is what allows the front '
+      + 'stage to be designed as a single continuous presentation rather than three separate loudspeakers.',
   },
 ]);
 
@@ -388,12 +434,12 @@ export const PILLAR_ELIGIBILITY_MATRIX = Object.freeze([
   { ref: 'DR-1', id: 'contrast_and_weight', pillar: 'Dynamic Range', requires: [[12, 4], [13, 4], [14, 3]], configuration: ['subwoofers'], claim: 'screen, non-screen and bass output together reproducing contrast and weight', whenMissing: 'narrower observation or none' },
   { ref: 'DR-2', id: 'scale', pillar: 'Dynamic Range', requires: [[12, 3], [13, 3], [14, 3]], configuration: ['subwoofers'], claim: 'the system reproducing the range of levels a soundtrack asks for', whenMissing: 'narrower observation or none' },
   { ref: 'DR-3', id: 'capability', pillar: 'Dynamic Range', requires: [[14, 3]], either: [[12, 3], [13, 3]], configuration: ['subwoofers'], claim: 'loud passages and deep effects reproduced with the weight the mix asks for', whenMissing: 'narrower observation or none' },
-  { ref: 'DR-4', id: 'range', pillar: 'Dynamic Range', requires: [[12, 2], [14, 2]], configuration: ['subwoofers'], claim: 'the range of levels the room needs at ordinary listening levels', whenMissing: 'none' },
+  { ref: 'DR-4', id: 'range', pillar: 'Dynamic Range', requires: [[12, 2], [14, 2]], configuration: ['subwoofers'], claim: 'the design reproducing the contrast between quiet dialogue and louder passages (never an assumed listening requirement)', whenMissing: 'none' },
   { ref: 'TM-1', id: 'bass_across_rows', pillar: 'Timbre Matching', requires: [[18, 3], [20, 3]], rows: 2, configuration: ['subwoofers'], claim: 'predicted depth and consistency of bass across two or more seating rows', whenMissing: 'TM-2, TM-3 or none' },
   { ref: 'TM-2', id: 'bass_consistency', pillar: 'Timbre Matching', requires: [[20, 3]], claim: 'predicted seat-to-seat bass consistency only', whenMissing: 'none' },
   { ref: 'TM-3', id: 'bass_extension', pillar: 'Timbre Matching', requires: [[18, 3]], configuration: ['subwoofers'], claim: 'bass extension into the lowest octaves', whenMissing: 'none' },
-  { ref: 'TM-4', id: 'tonal_character', pillar: 'Timbre Matching', requires: [[17, 3]], configuration: ['surrounds'], claim: 'tonal consistency within the assessed surround and overhead group', whenMissing: 'TM-5 or none' },
-  { ref: 'TM-5', id: 'character', pillar: 'Timbre Matching', requires: [[17, 2]], configuration: ['surrounds'], claim: 'tonal consistency within the assessed surround and overhead group (modest)', whenMissing: 'none' },
+  { ref: 'TM-4', id: 'tonal_character', pillar: 'Timbre Matching', requires: [[17, 3]], configuration: ['surrounds'], claim: 'the assessed coverage of the non-screen group reaching the seating (never tonal equivalence between loudspeakers)', whenMissing: 'TM-5 or none' },
+  { ref: 'TM-5', id: 'character', pillar: 'Timbre Matching', requires: [[17, 2]], configuration: ['surrounds', 'identicalFrontThree'], claim: 'three identical screen loudspeakers, verified by model and quantity in the schedule (design fact)', whenMissing: 'none' },
 ]);
 
 /**
@@ -406,9 +452,22 @@ export const PARAMETERS_WITHOUT_COMMERCIAL_OBSERVATION = Object.freeze({
   8: 'assumed parameter: never commercial evidence',
   11: 'surround zone position: supports no spacing or matching claim; SR-4 states the layout only',
   15: 'assumed parameter: never commercial evidence',
-  16: 'screen-group tonal consistency: sits in the Dynamic Range pillar, which carries no tonal observation',
-  19: 'reference-seat bass response: no commercial observation in this library yet',
+  16: 'no dedicated pillar paragraph: the screen-group tonal result is stated by the Design Intent and the product narrative where the published result supports it',
+  19: 'no dedicated pillar paragraph: the reference-seat bass result is stated by the Design Intent where the published result supports it',
   21: 'assumed parameter: never commercial evidence',
+});
+
+/**
+ * The parameters that carry NO pillar paragraph but are NOT excluded from
+ * commercial observation. Each keeps its published pillar classification, keeps
+ * appearing in that pillar's result list on the page, and remains available to
+ * the Design Intent narrative and the product narrative, which read the published
+ * result directly and state it at the strength it reached. Neither is forced into
+ * a pillar paragraph it does not substantiate.
+ */
+export const PARAMETERS_AVAILABLE_TO_DESIGN_INTENT = Object.freeze({
+  16: 'screen-group tonal consistency: available to the Design Intent and product narrative at its published scope, never used as output or dynamic-range evidence',
+  19: 'reference-seat bass response: available to the Design Intent at its RSP scope, never used as an extension or seat-consistency claim',
 });
 
 /** An assumed parameter is never evidence of predicted performance. */

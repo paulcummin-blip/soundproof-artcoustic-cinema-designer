@@ -240,8 +240,12 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
     });
     const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assertCompleteObservation(copy['Timbre Matching'], 'Timbre Matching');
-    assert.match(copy['Timbre Matching'], /Voices stay natural/);
-    assert.match(copy['Timbre Matching'], /consistent tonal character across both seating rows/);
+    // REPORT-07D.3 FINAL: P17 establishes the COVERAGE of the non-screen group. It
+    // does not establish that different loudspeaker models sound alike, so the
+    // observation states coverage and makes no tonal-equivalence claim.
+    assert.match(copy['Timbre Matching'], /coverage/i);
+    assert.match(copy['Timbre Matching'], /both seating rows/);
+    assert.doesNotMatch(copy['Timbre Matching'], /consistent tonal character|keeps its own sound/i);
     assert.doesNotMatch(copy['Timbre Matching'], /screen channels hold/i);
     assert.equal(copy['Dynamic Range'], '', 'P16 substantiates no dynamic-range claim');
   });
@@ -330,9 +334,16 @@ describe('REPORT-07D.2 — the pillar commentary selects from this design’s ow
     const copy = commentaries(summary, { productsSelected: schedule('SUB4-12 × 2') });
     assert.match(copy['Spatial Resolution'], /places loudspeakers around the seating/);
     assert.ok(!/precision/i.test(copy['Spatial Resolution']), 'no praise the evidence does not support');
-    assert.match(copy['Dynamic Range'], /covers the range of levels/);
+    // REPORT-07D.3 FINAL: the modest dynamic observation states the design's own
+    // contrast. It no longer asserts that a listening level the room "needs" has
+    // been met — neither P12 nor P14 establishes the customer's requirement.
+    assert.match(copy['Dynamic Range'], /reproduces the contrast/);
+    assert.doesNotMatch(copy['Dynamic Range'], /ordinary listening|levels the room needs/i);
     assert.ok(!/change level constantly|full weight of a film score/i.test(copy['Dynamic Range']));
-    assert.match(copy['Timbre Matching'], /consistent tonal character/);
+    // P17 at a modest level supports the verified identical front three, never a
+    // tonal-equivalence claim.
+    assert.match(copy['Timbre Matching'], /same model/);
+    assert.doesNotMatch(copy['Timbre Matching'], /consistent tonal character|keeps its own sound/i);
     assert.ok(!/particularly encouraging/i.test(copy['Timbre Matching']));
     for (const [pillar, text] of Object.entries(copy)) {
       assertCompleteObservation(text, pillar);

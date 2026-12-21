@@ -33,9 +33,12 @@ import {
   buildPillarCommentary,
   PILLAR_ELIGIBILITY_MATRIX,
   PARAMETERS_WITHOUT_COMMERCIAL_OBSERVATION,
+  PARAMETERS_AVAILABLE_TO_DESIGN_INTENT,
 } from '../components/report/projectReport/adiPillarCommentary.js';
 import { buildSystemProductsIntroduction } from '../components/report/projectReport/systemProductsIntroduction.js';
 import { buildAdiPillarHighlights } from '../components/report/projectReport/adiPillarHighlights.js';
+import { PARAM_CATEGORIES } from '../components/report/technical/technicalParameterMeta.js';
+import { HIGHLIGHT_PRIORITY } from '../../base44/shared/adiReportEvidenceRules.js';
 
 const SPATIAL = 'Spatial Resolution';
 const DYNAMIC = 'Dynamic Range';
@@ -350,6 +353,106 @@ describe('REPORT-07D.3 · preserved structural protections', () => {
     assert.match(text(DYNAMIC, one, { productsSelected: schedule({ subwoofers: 1 }) }), /the single subwoofer/);
     assert.match(text(DYNAMIC, one, { productsSelected: schedule({ subwoofers: 2 }) }), /the twin subwoofers/);
     assert.match(text(DYNAMIC, one, { productsSelected: schedule({ subwoofers: 4 }) }), /four dedicated subwoofers/);
+  });
+});
+
+// ── 5b. P17 coverage, DR-4 contrast, P16/P19 availability ──────────────────
+
+describe('REPORT-07D.3 · P17 supports coverage, never tonal equivalence', () => {
+  it('a strong coverage result states coverage and claims no tonal equivalence', () => {
+    const params = [param(17, 'L4', { weight: 12 })];
+    assert.equal(ref(TIMBRE, params), 'TM-4');
+    const copy = text(TIMBRE, params);
+    assert.match(copy, /coverage/i);
+    assert.doesNotMatch(copy, /tonal|keeps its own sound|identical|character of the loudspeakers/i);
+  });
+
+  it('a modest coverage result never becomes a tonal claim either', () => {
+    const params = [param(17, 'L2', { weight: 12 })];
+    const copy = text(TIMBRE, params);
+    assert.doesNotMatch(copy, /consistent tonal character|keeps its own sound|hold a consistent/i);
+  });
+
+  it('the identical-front-three observation needs three channels of one verified model', () => {
+    const params = [param(17, 'L2', { weight: 12 })];
+    // One model across three screen channels: the configuration fact is verified.
+    assert.equal(ref(TIMBRE, params, { productsSelected: schedule({ lcr: 3 }) }), 'TM-5');
+    // Two models across three channels is not an identical front three.
+    const mixed = { rows: [
+      { key: 'lcr', value: 'SL-6 × 2, C4-6 × 1' },
+      { key: 'surrounds', value: 'C4-6 × 4' },
+      { key: 'overheads', value: 'C4-6 × 4' },
+      { key: 'subwoofers', value: 'SUB3-12 × 2 (front)' },
+    ] };
+    assert.equal(ref(TIMBRE, params, { productsSelected: mixed }), null);
+    // One model, but four channels, is not the front three.
+    assert.equal(ref(TIMBRE, params, { productsSelected: schedule({ lcr: 4 }) }), null);
+  });
+
+  it('the identical-front-three observation measures nothing', () => {
+    const copy = text(TIMBRE, [param(17, 'L2', { weight: 12 })]);
+    assert.doesNotMatch(copy, /tonal|matched|consistent|identical set of drivers across/i);
+    assert.match(copy, /same model/);
+  });
+});
+
+describe('REPORT-07D.3 · DR-4 states contrast, never an assumed listening requirement', () => {
+  it('the modest dynamic observation invents no listening level or met requirement', () => {
+    const params = [param(12, 'L2', { weight: 12 }), param(14, 'L2', { weight: 11 })];
+    assert.equal(ref(DYNAMIC, params), 'DR-4');
+    const copy = text(DYNAMIC, params);
+    assert.match(copy, /contrast/i);
+    assert.doesNotMatch(copy, /ordinary listening|levels the room needs|requirement|as loud as|has been met/i);
+  });
+});
+
+describe('REPORT-07D.3 · P16 and P19 keep their place in commercial observation', () => {
+  const summary = () => ({
+    parameterAuthority: {
+      p16: { key: 'p16', state: 'scored', level: 'L4', scope: 'seat', weight: 12, effectiveWeight: 12, seats: {
+        'row1-c1': { state: 'scored', level: 'L4', valueFormatted: null, isPrimary: true, row: 1 },
+      } },
+      p19: { key: 'p19', state: 'scored', level: 'L4', scope: 'rsp', weight: 11, effectiveWeight: 11, seats: null },
+      p12: { key: 'p12', state: 'scored', level: 'L3', scope: 'room', weight: 12, effectiveWeight: 12, seats: null },
+      p20: { key: 'p20', state: 'scored', level: 'L3', scope: 'seat', weight: 10, effectiveWeight: 10, seats: {
+        'row1-c1': { state: 'scored', level: 'L3', valueFormatted: null, isPrimary: true, row: 1 },
+      } },
+    },
+    roomResultsByParameter: {
+      12: { level: 'L3' },
+      19: { level: 'L4' },
+    },
+    project: { reportCounts: { seatResultsByParameter: {
+      p16: [{ seatId: 'row1-c1', row: 1, column: 1, level: 'L4', isPrimary: true }],
+      p20: [{ seatId: 'row1-c1', row: 1, column: 1, level: 'L3', isPrimary: true }],
+    } } },
+  });
+
+  it('both keep their published pillar classification', () => {
+    assert.equal(PARAM_CATEGORIES[16], DYNAMIC);
+    assert.equal(PARAM_CATEGORIES[19], TIMBRE);
+  });
+
+  it('both remain in their pillar result list on the page', () => {
+    const { pillars } = buildAdiPillarHighlights({ engineeringSummary: summary(), productsSelected: FULL });
+    const byTitle = Object.fromEntries(pillars.map((p) => [p.title, p]));
+    assert.ok(byTitle[DYNAMIC].parameters.some((p) => p.id === 16), 'P16 left the Dynamic Range list');
+    assert.ok(byTitle[TIMBRE].parameters.some((p) => p.id === 19), 'P19 left the Timbre Matching list');
+  });
+
+  it('neither substantiates a pillar paragraph', () => {
+    assert.equal(ref(DYNAMIC, [param(16, 'L4', { weight: 12, rows: rowSet('L4') })]), null);
+    assert.equal(ref(TIMBRE, [param(19, 'L4', { weight: 12 })]), null);
+  });
+
+  it('both are declared available to the Design Intent', () => {
+    assert.ok(PARAMETERS_AVAILABLE_TO_DESIGN_INTENT[16]);
+    assert.ok(PARAMETERS_AVAILABLE_TO_DESIGN_INTENT[19]);
+  });
+
+  it('the report evidence path still carries both', () => {
+    assert.ok(HIGHLIGHT_PRIORITY.includes('p16'));
+    assert.ok(HIGHLIGHT_PRIORITY.includes('p19'));
   });
 });
 
