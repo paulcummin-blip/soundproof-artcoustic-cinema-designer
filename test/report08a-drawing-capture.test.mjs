@@ -82,7 +82,11 @@ class FakeNode {
 
 class FakePage {
   constructor(roots, id) {
-    this.roots = roots;
+    // The page itself is a container, so a root drawing has a parent and can be
+    // replaced exactly as it is in the real clone.
+    this.container = new FakeNode('#page');
+    roots.forEach((root) => this.container.append(root));
+    this.roots = this.container.children;
     this.id = id;
     this.ownerDocument = {
       createElement: (tag) => new FakeNode(tag),
