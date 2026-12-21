@@ -2,11 +2,17 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21.8`.
+ADI-LANG-01. Authority version `adi-language-2026-12-21.10`.
 
 ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
 the verified characteristics of the cinema being written about, not only to the
 document type and the section names. See §12.
+
+ADI-KNOW-03 completes the activation: the reviewed Education Library principles are
+executable knowledge, and the two documents now lead with different commercial
+subjects for the same cinema while sharing one deterministic interpretation of it.
+See §12 and §12A. No engineering evidence, claim eligibility, fingerprint or stored
+narrative is affected.
 
 ---
 
@@ -183,6 +189,11 @@ judgement and is never a sentence to reproduce.
 | ADI-LANG-028 | 12 | Artcoustic sensitivity and efficiency | approved |
 | ADI-LANG-029 | 12 | Celebrate the specified product on its own merits | approved, **permanent** |
 | ADI-LANG-030 | 05 | Reserve already spent is not spare output | approved |
+| ADI-LANG-031 | 06 | How loud is not how deep | approved |
+| ADI-LANG-032 | 13 | The decisions before the expenditure | approved |
+| ADI-LANG-033 | 06 | One bounded analogy, and no more | approved |
+| ADI-LANG-034 | 13 | One decision protecting another | approved |
+| ADI-LANG-035 | 14 | Know when the detail adds nothing | approved |
 
 ADI-LANG-029 is the first lesson delivered through the permanent principles block.
 It holds its stable id, its subject and its history, and the selector never returns
@@ -477,6 +488,7 @@ in source is not available in Production until the app is published.
 | `adi-language-2026-12-21.8` | 2026-12-21 | REPORT-08E refinement. The permanent principles block gains one universal factual protection: the difference between a published output target and the predicted post-equalisation capability is never described as unused playback headroom, spare capacity or a numerical equalisation allowance. It forbids one reading of a published pair of figures and never asks a writer to discuss subwoofers or equalisation. The positive explanation stays conditional in ADI-LANG-030, whose relevance is now the narrow published output assessment (P14 target and post-eq capability both stated) rather than subwoofer count or a strong bass grade. No lesson or prompt budget increased. |
 | `adi-language-2026-12-21.9` | 2026-12-21 | ADI-LANG-012 exceptional engineering result selection correction. Meeting the evidence classification of the project's own published results counts as one verified characteristic, so guidance gated on the strength of that evidence is no longer ranked as though its gate did not exist; where it and broader guidance on the same subject would both be sent, the broader one steps back and remains available as a substitute. ADI-LANG-012 now reaches both writers on an exceptional design and stays absent from a modest or merely notable one. No ceiling, character budget, declared weight, relevance signal, eligibility rule, engineering calculation, fingerprint or stored narrative changed. Preparatory to the wider ADI-KNOW-03 workstream, which remains open. |
 | `adi-language-2026-12-21.6` | 2026-12-21 | REPORT-08E. ADI-LANG-030 records that an equalisation allowance and safety margin already deducted from a published output capability is never described as spare headroom, spare capacity or a reserve still in hand, and that output capability is never presented as available at the extension frequency. Conditional, weight 2, subject 05. The factual half is ADI Knowledge K-A07-02. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
+| `adi-language-2026-12-21.10` | 2026-12-21 | ADI-KNOW-03 completed. Six reviewed records activated (K-A02-02, K-A02-03, K-A04-04, K-A06-02, K-A08-04, K-B09-01), taking the executable catalogue from forty-nine to fifty-five, with a per-section breadth cap so the specialist understanding is spread across a document instead of spent on one section. Three Education Library lessons approved (ADI-LANG-033, 034, 035) and the coordinated commercial emphasis added: sixteen subjects classified report-led, proposal-led or shared, applied as a ranking bonus inside the existing budgets. The Technical Report and the Client Proposal now lead with different subjects for the same cinema, a change of customer brief changes the emphasis, and neither document depends on the other. Measured growth across eight cinemas and both documents is 0.15 % to 0.42 % of the assembled prompt. No engineering calculation, claim eligibility rule, ceiling, provider call, generation stage, fingerprint or stored narrative changed. |
 
 A revision bumps `ADI_LANGUAGE_VERSION` and adds a row here. The version is recorded
 in the generation's own audit metadata and is never part of an evidence fingerprint.
@@ -733,11 +745,63 @@ One cinema, one different set of published results at a time.
 Every stated strength changes the specialist guidance. Modest evidence attracts no
 exceptional-result lesson, and still receives guidance.
 
-### ADI Knowledge (recorded requirement, not implemented)
+## 12A. Coordinated commercial emphasis (ADI-KNOW-03)
 
-ADI-LANG-02 has not been started and nothing from the Education Library or the
-Partner Portal has been ingested. The agreed constraints are recorded here so the
-future work cannot drift:
+The two documents answer different questions about one cinema. The Technical Report
+Design Intent explains the engineering to a professional reader. The Client Proposal
+explains the experience and the investment to the customer. Both are built from the
+same deterministic project interpretation, and neither depends on the other having
+been generated, approved or kept.
+
+Each of the sixteen subjects is classified as report-led, proposal-led, or shared, in
+`ADI_SUBJECT_DOCUMENT_EMPHASIS`. The classification is a small ranking bonus inside
+the existing subject budget (`ADI_SUBJECT_DOCUMENT_EMPHASIS_WEIGHT`). It reorders
+subjects that the design already qualifies; it cannot qualify a subject on its own,
+because a subject with no supporting fact is still excluded before ranking. The same
+bonus applies to conditional lessons through their subject, so a lesson the document
+leads with can come forward and one it does not lead with steps back. A displaced
+lesson remains available as a substitute; nothing is deleted from the catalogue.
+
+`buildCommercialPlan` returns the ranked subjects with the observation each one is
+allowed to make. `commercialEmphasisLines` renders at most three of them as
+`--- COMMERCIAL EMPHASIS ---` inside the existing block: one sentence naming the
+subjects this document leads with, the statement each subject may make, and an
+explicit instruction that the emphasis changes what is led with, never the evidence,
+the claim eligibility or the figures. The plan states no number and no claim id.
+
+Consequences that are permanent:
+
+- The Technical Report and the Client Proposal sound like the same specialist while
+  leading with different subjects for the same cinema.
+- A change to the customer brief changes the emphasis, because the brief is read as a
+  verified fact like any other. Changing the brief never changes the cinema.
+- No provider request, generation stage, output section or stored field is added. The
+  plan is composed inside the existing block and nowhere else.
+- Neither document may suppress information because the other would cover it, and
+  neither is regenerated or invalidated by the other.
+
+### Measured contribution
+
+Measured across the eight disposable cinemas of the ADI-LANGUAGE-01B fixtures, in both
+documents, against the same prompts built from the previous authority:
+
+| Document | ADI Language block | Whole prompt | Change in whole prompt |
+|---|---|---|---|
+| Client Proposal | 15,061 to 15,837 chars, now 15,686 to 16,264 | 296,589 to 298,704 chars, now 296,438 to 299,283 | −0.05 % to +0.25 % |
+| Report Design Intent | 10,981 to 11,597 chars, now 11,971 to 12,259 | 233,268 to 234,670 chars, now 234,258 to 235,138 | +0.17 % to +0.42 % |
+
+Seven of the sixteen selections changed content: six knowledge records were gained,
+three lessons were gained and one was displaced by a lesson the document leads with.
+The editorial block remains about 5.3 % of the assembled prompt. No provider call,
+generation stage, output section or storage schema is added.
+
+### ADI Knowledge (implemented through ADI-KNOW-03)
+
+ADI-LANG-02 has not been started. The Education Library principles themselves are now
+executable knowledge, ingested and activated through ADI-KNOW-03: fifty-five reviewed
+records, offered only on the fact each one states, within the existing four-record and
+per-section ceilings. What remains for ADI-LANG-02 is the writer extension, not the
+knowledge. The agreed constraints are recorded here so the future work cannot drift:
 
 - ADI Knowledge uses Education Library principles for specialist understanding,
   design reasoning and commercial explanation, and never reproduces whole documents.

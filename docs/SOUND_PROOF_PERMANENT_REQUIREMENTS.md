@@ -899,11 +899,26 @@ Artcoustic technology, product knowledge and experienced designer judgement. The
   specification authority, and no product database is reproduced.
 - **Writer integration.** Only reviewed explanations from adiKnowledge.js may reach Proposal and Report Design Intent. Preserve claim grounding, subject limits and input identities. No runtime source retrieval or new calls. Covered by test/adi-knowledge-writers.test.mjs.
 - **Knowledge about a condition is offered only where that condition is stated.** REPORT-08E. A record that explains an assessment allowance is gated on the assessment itself: K-A07-05 is offered only where the Parameter 14 evidence published both the selected target and the post-equalisation capability, and never merely because a design owns a subwoofer. Knowledge records carry the positive understanding (why the capability is specified as it is), while the prohibition on misreading it lives in the ADI Language permanent principles, so the explanation and the protection reach a writer independently. A record being documented is never the same as being executable, and a fixture must show it reaching the assembled prompt before the principle is treated as active.
-- **ADI-KNOW-03 remains in progress.** The ADI-LANG-012 selection correction is
-  recorded as preparatory work only. It closes one selection limit in the language
-  authority; it does not activate Education Library knowledge, complete the coordinated
-  commercial intelligence workstream, approve any further record or begin further
-  ingestion. Covered by `test/adi-know-03-exceptional-coverage.test.mjs`.
+- **ADI-KNOW-03 is complete; the activation is finite and reconciled.** Fifty-five
+  reviewed records are executable. Every remaining documented record is inactive for a
+  recorded reason, and no approved, fact-gated, non-duplicate record is left inactive.
+  An activation that leaves a record unclassified is a regression defect, and so is a
+  record made executable without a test showing it reaching an assembled prompt.
+  Covered by `test/adi-know-03-activation.test.mjs`, which reconciles the catalogue
+  against the master reference record by record.
+- **The two commercial documents share one interpretation and lead differently.** Each
+  of the sixteen subjects is classified report-led, proposal-led or shared, applied as a
+  ranking bonus inside the existing budgets. The classification may reorder subjects the
+  design already qualifies and may never qualify one on its own. Neither document
+  depends on the other having been generated, approved or kept, neither suppresses
+  information because the other would cover it, and neither is regenerated or
+  invalidated by the other. A change to the customer brief changes the emphasis and
+  never the cinema.
+- **The emphasis changes what is led with, never the evidence.** The commercial plan
+  states no figure, no claim identifier and no result. It adds no provider request, no
+  generation stage, no output section and no stored field, and the editorial block stays
+  a small, measured fraction of the assembled prompt. ADI-LANG-012 remains awarded on
+  the same terms and the ADI-LANG-012 selection correction remains in force.
 - **Manufacturer material is not engineering evidence.** Published manufacturer
   claims are qualified or withheld in the reference's claim register, and no acoustic
   correction, threshold or performance value is derived from an illustration.
@@ -923,6 +938,8 @@ Artcoustic technology, product knowledge and experienced designer judgement. The
 | Editorial expression | `base44/shared/adiLanguage/`, `docs/ADI_LANGUAGE.md` |
 | Executable catalogue and deterministic selection | `base44/shared/adiLanguage/adiKnowledge.js`, `base44/shared/adiLanguage/projectRelevance.js` |
 | Behavioural regression protection | `test/adi-knowledge-writers.test.mjs`, `test/report08e-equalisation-allowance.test.mjs` |
+| Catalogue reconciliation and activation | `test/adi-know-03-activation.test.mjs`, `docs/ADI_KNOWLEDGE.md` §12A |
+| Document emphasis between the two commercial documents | `base44/shared/adiLanguage/commercialSubjects.js`, `base44/shared/adiLanguage/selectAdiLanguageGuidance.js`, `test/adi-know-03-activation.test.mjs` |
 | Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
 
 ---

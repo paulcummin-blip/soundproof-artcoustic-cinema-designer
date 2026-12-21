@@ -1022,11 +1022,61 @@ Two genuinely distinct candidates are recorded for separate future approval, bot
 
 ## 12. Writer integration
 
-The shared writer uses short, reviewed guidance derived from these records only: K-A01-03, K-B14-01, K-A08-01, K-B07-02, K-A05-01, K-B04-02, K-A04-01, K-A10-03, K-C01-05, K-A08-03, K-A11-01, K-B02-01.
+Both writers are served from one executable catalogue of fifty-five reviewed records in
+`base44/shared/adiLanguage/adiKnowledge.js`, offered on the fact each record states and
+within four records and two per section. The twelve records named here in the earlier
+revision remain the core of that catalogue; ADI-KNOW-03 added the rest. See §12A for the
+activation status and for what deliberately remains inactive.
 
-The local module `base44/shared/adiLanguage/adiKnowledge.js` uses the existing project signals and catalogue. Up to three relevant notes fit inside the existing subject budget by condensing repeated voice and document guidance. Subject membership and lesson slots stay independent. No document is fetched at runtime. New records require explicit review and a selection test.
+Each record declares the verified signals that qualify it. A record whose signal is not
+stated is never offered, and a record that states a project result is never generalised.
+Subject membership and lesson slots stay independent. No document is fetched at runtime.
+New records require explicit review and a selection test.
 
 The constraint that must survive any implementation: knowledge makes an eligible observation better explained. It never makes an ineligible one eligible.
+
+---
+
+## 12A. Activation status (ADI-KNOW-03)
+
+**Eighty-seven records documented, fifty-five executable.** Every executable record is
+approved, states one principle, names its source and its qualifying signals, and is
+covered by a selection test.
+
+### Activated in ADI-KNOW-03
+
+| Record | Title | Class | Source | Offered when |
+|---|---|---|---|---|
+| K-A02-02 | A nearby subwoofer and the picture | K4 | SCR p. 3 | the design records a subwoofer against the screen |
+| K-A02-03 | Objects are not cabinets | K4 | SPA p. 3 | the design carries more channels than independent positions |
+| K-A04-04 | Electronics after layout | K4 | SPA p. 5 | additional equipment is part of the design |
+| K-A06-02 | Coverage is not measured tone | K1 | USE pp. 3, 7 | loudspeaker groups differ in model or size |
+| K-A08-04 | Independent outputs and routing | K4 | BAS p. 4 | the design states more than one subwoofer and a front/rear arrangement |
+| K-B09-01 | Dialogue is the foundation | K1 | ART p. 3; DIA p. 2 | the brief records shared family use |
+
+Each is a conditional design application or a general principle that only becomes useful
+once the design states the condition it is about. None states a project result, and none
+claims a performance outcome.
+
+### Remaining inactive records, reconciled
+
+| Category | Count | Why it stays inactive |
+|---|---|---|
+| Duplicate of an approved lesson | 13 | The guidance is already delivered by an approved editorial lesson, so activating the record would duplicate it and compete for the same specialist position. |
+| Project-specific evidence (K5) | 8 | They describe required evidence relationships for a specific design, not transferable understanding, and are never generalised. |
+| Withheld or excluded claim | 5 | Each needs evidence that does not exist here, or would establish a comparison the sources do not support. |
+| Structure only (product families) | 5 | They record family structure and assert no characteristic. Product identity is read from the catalogue authority instead. |
+| Workflow material | 1 | Internal process, never customer knowledge and never proposal prose. |
+
+**No approved, fact-gated, non-duplicate record remains inactive.** The activation is
+complete: what is left inactive is left inactive deliberately, and each reason is
+recorded against the record itself.
+
+### Section breadth
+
+Selection caps each primary section at two records (`ADI_KNOWLEDGE_SECTION_CAP`), so the
+specialist understanding reaches several parts of a document instead of being spent on
+one. The first-choice record of the reference designs is unchanged by the cap.
 
 ---
 
@@ -1092,3 +1142,4 @@ Recorded so they are not mistaken for resolved. ADI-LANG-01B is not reopened by 
 | ADI-KNOW-05 | 2026-12-21 | REPORT-08E refinement. K-A07-05 now carries the positive explanatory principle (capability is specified with allowance for the equalisation this room needs and the safety margin, so the target is met in the room) rather than the prohibition alone, and its relevance is narrowed from subwoofer count or a strong bass grade to one condition: `published_output_assessment`, stated only where the Parameter 14 assessment published both the selected target and the post-equalisation capability. A design with a subwoofer but no published pair receives nothing. The prohibition half is now a permanent protection in the ADI Language principles block, so it no longer depends on selection. Selection limit unchanged at four. No engineering calculation, product selection rule, published result, fingerprint or stored narrative changed. |
 | ADI-KNOW-05B | 2026-12-21 | ADI-LANG-012 exceptional engineering result selection correction, recorded as preparatory to ADI-KNOW-03. Closed the section 15 selection limit inside the language authority: meeting the evidence classification of the project's own published results counts as one verified characteristic, and same-subject redundancy pays for the position. No lesson added, promoted or reweighted; no ceiling, relevance signal, eligibility rule, engineering calculation, published result, fingerprint or stored narrative changed. The wider ADI-KNOW-03 workstream is not complete. |
 | ADI-KNOW-05A | 2026-12-21 | REPORT-08E close-out. Recorded the ADI-LANG-012 selection limit in section 15 as an explicit outstanding requirement for ADI-KNOW-03, with the confirmed finding that an important, eligible commercial lesson can rank fourth of twenty-three (and twenty-four for Design Intent) against the three-lesson ceiling and never reach the writer. Documentation only: no lesson, score, signal, gate, selection order, ceiling or writer behaviour changed, and no ranking adjustment was introduced. |
+| ADI-KNOW-06 | 2026-12-21 | ADI-KNOW-03 completed. Six reviewed records activated (K-A02-02, K-A02-03, K-A04-04, K-A06-02, K-A08-04, K-B09-01), taking the executable catalogue from forty-nine to fifty-five, and a per-section breadth cap added so the specialist understanding is spread across a document. Every remaining inactive record is reconciled by category in §12A, and no approved, fact-gated, non-duplicate record is left inactive. No engineering calculation, product selection rule, published result, fingerprint or stored narrative changed. |

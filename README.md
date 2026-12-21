@@ -16,6 +16,19 @@ engineering, scoring and typography authorities before creating anything new.
 
 Before changing ADI placement, ranking, qualification or recommendation behaviour, read `docs/adi/ADI_ENGINEERING_PRINCIPLES.md` and `docs/adi/engineering-knowledge-register.json`. When an investigation confirms a weakness, record the lesson, evidence, accepted correction and regression test as part of the same work. See `docs/adi/README.md`.
 
+## ADI editorial authority
+
+Customer-facing text has three separate authorities and they must not be merged.
+`docs/ADI_KNOWLEDGE.md` is what ADI knows, `base44/shared/adiLanguage/` is how it is
+expressed, and the published engineering evidence is what is true. Read
+`docs/ADI_LANGUAGE.md` before changing any guidance, weight, ceiling or selection rule,
+and read §12A of the knowledge reference before activating or withholding a record.
+Both references are reconciled record by record, and a record that states a project
+result is never generalised. The regression suites that protect them are
+`test/adi-lang01-language-authority.test.mjs`, `test/adi-lang01b-*.test.mjs`,
+`test/adi-know-03-exceptional-coverage.test.mjs`, `test/adi-know-03-activation.test.mjs`
+and `test/adi-knowledge-writers.test.mjs`.
+
 ## iPad readiness
 
 Section 11 of the register records IPAD-00. Sound Proof is scheduled for

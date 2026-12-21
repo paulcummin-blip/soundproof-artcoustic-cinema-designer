@@ -127,9 +127,17 @@ describe('ADI-KNOW-03: an activated record is offered only on its own fact', () 
     assert.ok(ids({ additional_equipment: true }, ['spatial_resolution']).includes('K-A02-03'));
     assert.ok(ids({ additional_equipment: true }, ['presented_options']).includes('K-A04-04'));
     assert.ok(ids({ front_stage_behind_screen: true }, ['what_changes']).includes('K-A02-02'));
-    assert.ok(ids({ multiple_subwoofers: true }, ['what_changes']).includes('K-A08-04'));
     assert.ok(ids({ mixed_screen_models: true }, ['timbre_matching']).includes('K-A06-02'));
     assert.ok(ids({ family_shared_use: true }, ['decision_summary']).includes('K-B09-01'));
+    // The corner-placement record states two conditions, so it is offered where the
+    // design states both. On its own, a multi-subwoofer design is already served by
+    // the three broader subwoofer records: a conditional record is never promoted
+    // above a record that covers more of what the design actually states.
+    assert.equal(ids({ front_rear_subwoofers: true }, ['what_changes', 'presented_options'])[0], 'K-A08-04');
+    assert.ok(ids(
+      { multiple_subwoofers: true, front_rear_subwoofers: true },
+      ['what_changes', 'presented_options'],
+    ).includes('K-A08-04'));
   });
 
   it('withholds each of them where the design states nothing', () => {
@@ -403,8 +411,13 @@ describe('ADI-KNOW-03: nothing else changes', () => {
     // growth is well under one per cent of the assembled prompt. The subject and
     // lesson ceilings are what hold it there.
     for (const fixture of ADI_SELECTION_FIXTURES) {
-      for (const [writer, built] of bothWriters(fixture.id)) {
-        const prompt = buildWriterPrompt({ input: proposalInputFor(fixture) });
+      const pairs = [
+        ['Client Proposal', proposalInputFor(fixture)],
+        ['Design Intent', designIntentInputFor(fixture)],
+      ];
+      for (const [writer, input] of pairs) {
+        const built = buildAdiLanguageBlock({ input });
+        const prompt = buildWriterPrompt({ input });
         const share = (built.selection.characters / Math.max(prompt.length, 1)) * 100;
         assert.ok(share < 8, `${fixture.id} ${writer} keeps the editorial block proportionate: ${share.toFixed(2)}%`);
       }
