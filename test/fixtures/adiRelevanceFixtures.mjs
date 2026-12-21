@@ -112,11 +112,34 @@ export const EVIDENCE_CASES = Object.freeze([
 
 /** The product identities exercised by the product-relevance suite. */
 export const PRODUCT_CASES = Object.freeze([
-  { model: 'EVOLVE 3-1', array: false },
-  { model: 'EVOLVE 2-1', array: false },
+  // The seven manufacturer-confirmed array models, in the owner's own spelling
+  // and in the catalogue's registry spelling.
   { model: 'EVOLVE 4-2', array: true },
+  { model: 'EVOLVE 6-3', array: true },
   { model: 'EVOLVE 8-4', array: true },
-  { model: 'Spitfire Q6', array: true },
+  { model: 'Spitfire Q 4-3', array: true },
+  { model: 'Spitfire Q 6-3', array: true },
+  { model: 'Spitfire Q 4-5', array: true },
+  { model: 'Spitfire Q 8-5', array: true },
+  { model: 'Spitfire Q4-3', array: true },
+  { model: 'Spitfire Q6-3', array: true },
+  { model: 'Evolve 4-2', array: true },
+  { model: 'evolve-8-4', array: true },
+  // Everything else in the current catalogue is non-array.
+  { model: 'EVOLVE 2-1', array: false },
+  { model: 'EVOLVE 3-1', array: false },
+  { model: 'EVOLVE 1-1', array: false },
+  { model: 'EVOLVE 1', array: false },
+  { model: 'Architect 2-1', array: false },
+  { model: 'Architect 4-2 MkII', array: false },
+  { model: 'Architect PAS2-2', array: false },
+  { model: 'SUB4-12', array: false },
+  { model: 'Mikro', array: false },
+  { model: 'Spitfire Cloud', array: false },
+  // Unresolved or unconfirmed names are never an array.
+  { model: 'Spitfire Q6', array: false },
+  { model: 'Spitfire Q 9-9', array: false },
+  { model: 'EVOLVE 9-9', array: false },
 ]);
 
 export default {

@@ -24,6 +24,7 @@ export {
 } from './adiLanguageIdentity.js';
 
 export {
+  ADI_ARRAY_MODEL_KEYS,
   ADI_ARRAY_MODELS,
   ADI_PRIORITY_RELEVANCE_SIGNALS,
   ADI_RELEVANCE_SIGNAL_IDS,

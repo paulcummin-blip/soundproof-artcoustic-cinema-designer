@@ -789,12 +789,20 @@ permanent human-readable reference.
   sections, the verified facts, a declared editorial weight and a stable hash of the
   lesson's own id, never on catalogue position or a clock. A candidate that does not
   fit the budget is skipped so a later suitable one can still be sent.
-- **Array technology is claimed only for confirmed array models.** The classification
-  is the product owner's approved list, matched exactly against the model recorded in
-  the frozen product schedule. Nothing is inferred from a driver count, a name, a
-  family or an appearance, and no independent product database exists. No lesson may
-  require an array, so no array claim can be manufactured for another loudspeaker, and
-  array and non-array specifications receive identical, equally positive guidance.
+- **Array technology is claimed only for confirmed array models.** Exactly seven
+  current models are arrays, confirmed by the manufacturer and the product owner: the
+  EVOLVE 4-2, EVOLVE 6-3 and EVOLVE 8-4, and the Spitfire Q 4-3, Q 6-3, Q 4-5 and
+  Q 8-5. Every other model is non-array. The fact is recorded once, as the `array` flag
+  in the shared product catalogue, and every editorial consumer reads it from there. A
+  model recorded in the frozen schedule is resolved to a catalogue product through the
+  catalogue's own matcher, which accepts its spelling, case and spacing variants; an
+  unresolvable name is non-array. Nothing is inferred from a family, a naming pattern,
+  a driver count, a cabinet size or an appearance, and a product added later is
+  non-array until the manufacturer confirms it. No lesson may require an array, so no
+  array claim can be manufactured for another loudspeaker, and array and non-array
+  specifications receive identical, equally positive guidance. In a mixed system only
+  the confirmed models are recorded as arrays. The classification changes no acoustic,
+  directivity, SPL, RP22, ASDR, recommendation, fingerprint or published evidence.
 - **Customer wording never becomes a fact or an instruction.** A recorded priority is
   reduced to booleans inside the relevance module. No customer sentence, product,
   figure or level may enter a prompt, and no priority may authorise a claim.

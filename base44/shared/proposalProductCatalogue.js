@@ -74,12 +74,24 @@ export const ROLE_KEYWORDS = Object.freeze([
   { role: 'treatment', pattern: /(abfuser|acoustic treatment|absorption)/i },
 ]);
 
-/** The Artcoustic products the app can specify, keyed as the registry keys them. */
+/**
+ * The Artcoustic products the app can specify, keyed as the registry keys them.
+ *
+ * `array: true` records the manufacturer-confirmed array classification, which is
+ * a PRODUCT FACT and lives here, once, beside the product it belongs to. Exactly
+ * seven current models carry it: the EVOLVE 4-2, EVOLVE 6-3 and EVOLVE 8-4, and
+ * the Spitfire Q 4-3, Q 6-3, Q 4-5 and Q 8-5. Every other model is non-array.
+ *
+ * The flag is stated, never derived: no model inherits it from its family, its
+ * naming pattern, its driver count, its cabinet size or an appearance, and a
+ * product added later is non-array until the manufacturer confirms otherwise.
+ * Nothing here changes acoustics, directivity, SPL, RP22 or any published result.
+ */
 export const PRODUCT_CATALOGUE = Object.freeze([
-  { key: 'q4-3', label: 'Q4-3', family: 'spitfire', kind: 'lcr' },
-  { key: 'q6-3', label: 'Q6-3', family: 'spitfire', kind: 'lcr' },
-  { key: 'q4-5', label: 'Q4-5', family: 'spitfire', kind: 'lcr' },
-  { key: 'q8-5', label: 'Q8-5', family: 'spitfire', kind: 'lcr' },
+  { key: 'q4-3', label: 'Q4-3', family: 'spitfire', kind: 'lcr', array: true },
+  { key: 'q6-3', label: 'Q6-3', family: 'spitfire', kind: 'lcr', array: true },
+  { key: 'q4-5', label: 'Q4-5', family: 'spitfire', kind: 'lcr', array: true },
+  { key: 'q8-5', label: 'Q8-5', family: 'spitfire', kind: 'lcr', array: true },
   { key: 'mikro', label: 'Mikro', family: 'mikro', kind: 'overhead' },
   { key: 'architect-mikro', label: 'Architect Mikro', family: 'architect', kind: 'overhead' },
   { key: 'evolve-1', label: 'Evolve 1', family: 'evolve', kind: 'surround' },
@@ -87,9 +99,9 @@ export const PRODUCT_CATALOGUE = Object.freeze([
   { key: 'sl-evolve-1-1', label: 'SL Evolve 1-1', family: 'evolve', kind: 'surround' },
   { key: 'evolve-2-1', label: 'Evolve 2-1', family: 'evolve', kind: 'surround' },
   { key: 'evolve-3-1', label: 'Evolve 3-1', family: 'evolve', kind: 'surround' },
-  { key: 'evolve-4-2', label: 'Evolve 4-2', family: 'evolve', kind: 'surround' },
-  { key: 'evolve-6-3', label: 'Evolve 6-3', family: 'evolve', kind: 'surround' },
-  { key: 'evolve-8-4', label: 'Evolve 8-4', family: 'evolve', kind: 'surround' },
+  { key: 'evolve-4-2', label: 'Evolve 4-2', family: 'evolve', kind: 'surround', array: true },
+  { key: 'evolve-6-3', label: 'Evolve 6-3', family: 'evolve', kind: 'surround', array: true },
+  { key: 'evolve-8-4', label: 'Evolve 8-4', family: 'evolve', kind: 'surround', array: true },
   { key: 'architect-2-1', label: 'Architect 2-1', family: 'architect', kind: 'overhead' },
   { key: 'architect-4-2-mk2', label: 'Architect 4-2 MkII', family: 'architect', kind: 'overhead', aliases: ['architect 4-2 mk2', 'architect 4.2 mkii'] },
   { key: 'spitfire-cloud', label: 'Spitfire Cloud', family: 'spitfire', kind: 'overhead', aliases: ['cloud'] },
@@ -137,7 +149,14 @@ const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\
  * between the parts, plus the declared aliases.
  */
 function namePattern(product) {
-  const parts = String(product.key).split('-').map(escapeRegExp);
+  // A letter prefix glued to its number ("q4", "sub2") is one product token whose
+  // separator is optional, so "Spitfire Q 4-3", "Spitfire Q4-3" and "Q4-3" all
+  // resolve to the same product, and "SUB 2-12" to SUB2-12. The product set never
+  // changes: only the spacing a written name may use.
+  const parts = String(product.key).split('-').flatMap((part) => {
+    const split = /^([a-z]+)(\d+)$/i.exec(part);
+    return split ? [escapeRegExp(split[1]), escapeRegExp(split[2])] : [escapeRegExp(part)];
+  });
   const forms = [
     parts.join('[\\s\\-_]*'),
     ...(product.aliases || []).map((alias) => escapeRegExp(alias).replace(/\\?\s+/g, '[\\s\\-_]+')),

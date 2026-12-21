@@ -17,9 +17,10 @@
  *     from the frozen evidence pack or from the verified interpretation the
  *     writer already holds.
  *   - It is not a product classifier. The only product knowledge here is the
- *     owner-approved array list: a recorded model name that matches one of those
- *     four products is an array; nothing is inferred from driver count, naming
- *     pattern or appearance.
+ *     manufacturer-confirmed array classification, read from the shared product
+ *     catalogue: a recorded model name that resolves to one of those seven
+ *     products is an array; nothing is inferred from family, driver count, naming
+ *     pattern, cabinet size or appearance.
  *   - It is not a customer-preference engine. A preference is a signal only
  *     where the approved brief or the verified interpretation records one. It is
  *     never inferred from the product schedule.
@@ -39,18 +40,38 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
+import { PRODUCT_CATALOGUE, catalogueProductsInText } from '../proposalProductCatalogue.js';
+
 /**
- * THE APPROVED ARRAY PRODUCTS. Supplied by the product owner as the complete
- * list: every other loudspeaker must be described on its own characteristics and
- * is never called an array. A recorded model name is matched against this list
- * exactly; nothing is inferred.
+ * THE MANUFACTURER-CONFIRMED ARRAY PRODUCTS. Exactly seven current models carry
+ * the classification: the EVOLVE 4-2, EVOLVE 6-3 and EVOLVE 8-4, and the Spitfire
+ * Q 4-3, Q 6-3, Q 4-5 and Q 8-5. Every other loudspeaker is non-array and must be
+ * described on its own characteristics.
+ *
+ * The list is not repeated here: it is read from the one place the fact is
+ * recorded, the shared product catalogue, so a second editorial consumer cannot
+ * drift from it. A recorded model name is resolved to a catalogue product through
+ * that catalogue's own matcher, which accepts the catalogue spelling, case and
+ * spacing variants. Nothing is inferred from a family, a naming pattern, a driver
+ * count, a cabinet size or an appearance, and a product added later is non-array
+ * until the manufacturer confirms it.
  */
-export const ADI_ARRAY_MODELS = Object.freeze([
-  'EVOLVE 4-2',
-  'EVOLVE 6-3',
-  'EVOLVE 8-4',
-  'SPITFIRE Q',
-]);
+export const ADI_ARRAY_MODEL_KEYS = Object.freeze(
+  PRODUCT_CATALOGUE.filter((product) => product.array === true).map((product) => product.key),
+);
+
+/** The same seven products, by the label the catalogue gives them. */
+export const ADI_ARRAY_MODELS = Object.freeze(
+  PRODUCT_CATALOGUE.filter((product) => product.array === true).map((product) => product.label),
+);
+
+/**
+ * True only when the model recorded in the frozen schedule resolves, through the
+ * shared product catalogue, to one of those seven products. A name the catalogue
+ * cannot resolve, a model added later, and every other loudspeaker are non-array.
+ */
+const isApprovedArrayModel = (model) =>
+  catalogueProductsInText(model).some((product) => ADI_ARRAY_MODEL_KEYS.includes(product.key));
 
 /** Every signal this module can state, for the audit and the tests. */
 export const ADI_RELEVANCE_SIGNAL_IDS = Object.freeze([
@@ -269,7 +290,7 @@ export function buildProjectRelevance(input) {
   if (allModels.length > 0) {
     stated.models = allModels;
     set('different_sizes_across_roles', allModels.length >= 2);
-    const arrays = allModels.filter((model) => ADI_ARRAY_MODELS.some((entry) => model.includes(entry)));
+    const arrays = allModels.filter(isApprovedArrayModel);
     stated.array_models = arrays;
     set('array_model_specified', arrays.length > 0);
   }

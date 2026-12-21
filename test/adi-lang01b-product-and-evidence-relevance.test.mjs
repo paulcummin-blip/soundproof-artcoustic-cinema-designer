@@ -24,6 +24,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  ADI_ARRAY_MODEL_KEYS,
   ADI_ARRAY_MODELS,
   ADI_LANGUAGE_LESSONS,
   ADI_LANGUAGE_PERMANENT_PRINCIPLES,
@@ -42,9 +43,37 @@ const proposalFor = (pack) => buildAdiLanguageBlock({ input: buildWriterInput({ 
 const designIntentFor = (pack) => buildAdiLanguageBlock({ input: buildDesignIntentWriterInput({ pack }) });
 
 describe('ADI-LANGUAGE-01B: product relevance', () => {
-  it('classifies arrays only from the owner-supplied list', () => {
-    assert.deepEqual([...ADI_ARRAY_MODELS], ['EVOLVE 4-2', 'EVOLVE 6-3', 'EVOLVE 8-4', 'SPITFIRE Q']);
+  it('classifies arrays only from the manufacturer-confirmed seven', () => {
+    assert.deepEqual([...ADI_ARRAY_MODEL_KEYS], [
+      'q4-3', 'q6-3', 'q4-5', 'q8-5',
+      'evolve-4-2', 'evolve-6-3', 'evolve-8-4',
+    ]);
+    assert.deepEqual([...ADI_ARRAY_MODELS], [
+      'Q4-3', 'Q6-3', 'Q4-5', 'Q8-5', 'Evolve 4-2', 'Evolve 6-3', 'Evolve 8-4',
+    ]);
+    assert.ok(Object.isFrozen(ADI_ARRAY_MODEL_KEYS), 'the approved list cannot be extended at runtime');
     assert.ok(Object.isFrozen(ADI_ARRAY_MODELS), 'the approved list cannot be extended at runtime');
+  });
+
+  it('classifies every current model correctly, and resolves catalogue spacing', () => {
+    for (const entry of PRODUCT_CASES) {
+      const { relevance } = proposalFor(packWithScreenModel(entry.model));
+      assert.equal(
+        relevance.signals.array_model_specified,
+        entry.array,
+        `${entry.model} array classification`,
+      );
+    }
+  });
+
+  it('never treats a mixed system as wholly array', () => {
+    const { relevance } = proposalFor(packWithScreenModel('EVOLVE 4-2'));
+    assert.ok(relevance.stated.models.length > 1, 'the base cinema specifies more than one model');
+    assert.deepEqual(relevance.stated.array_models, ['EVOLVE 4-2']);
+    assert.ok(
+      !relevance.stated.array_models.includes('EVOLVE 2-1'),
+      'a non-array loudspeaker in the same system is never recorded as an array',
+    );
   });
 
   it('states the array fact only for a confirmed array model', () => {
@@ -61,7 +90,7 @@ describe('ADI-LANGUAGE-01B: product relevance', () => {
 
   it('promotes the product-knowledge subject for a confirmed array, without a claim', () => {
     const plain = proposalFor(packWithScreenModel('EVOLVE 3-1')).selection;
-    const array = proposalFor(packWithScreenModel('Spitfire Q6')).selection;
+    const array = proposalFor(packWithScreenModel('Spitfire Q 6-3')).selection;
     assert.ok(plain.subject_ids.includes('12'), 'the non-array design receives product knowledge');
     assert.ok(array.subject_ids.includes('12'), 'the array design receives product knowledge');
     assert.ok(
@@ -72,7 +101,7 @@ describe('ADI-LANGUAGE-01B: product relevance', () => {
 
   it('gives both specifications identical, equally positive commercial guidance', () => {
     const plain = proposalFor(packWithScreenModel('EVOLVE 3-1'));
-    const array = proposalFor(packWithScreenModel('Spitfire Q6'));
+    const array = proposalFor(packWithScreenModel('Spitfire Q 6-3'));
     assert.deepEqual(plain.selection.lesson_ids, array.selection.lesson_ids);
     assert.ok(plain.block.includes(ADI_LANGUAGE_PERMANENT_PRINCIPLES));
     assert.ok(array.block.includes(ADI_LANGUAGE_PERMANENT_PRINCIPLES));

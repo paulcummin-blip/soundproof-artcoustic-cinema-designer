@@ -70,7 +70,8 @@ ranked from a compact, allow-listed summary of the verified facts the writer alr
 holds (`projectRelevance.js`): seating, subwoofer deployment, channel and product
 configuration, screen and room, published results, and recorded customer or dealer
 priorities. Only a stated fact can exclude a lesson, relevance authorises no claim,
-and array technology follows only the product owner's approved list.
+and array technology follows only the manufacturer-confirmed seven-model list, recorded
+once in the shared product catalogue.
 
 Three suites protect it: `test/adi-lang01b-project-aware-selection.test.mjs`,
 `test/adi-lang01b-customer-brief-influence.test.mjs` and

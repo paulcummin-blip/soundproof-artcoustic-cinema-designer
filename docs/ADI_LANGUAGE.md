@@ -339,8 +339,12 @@ both documents, against the same prompts built without project-aware selection:
 
 | Document | ADI Language block | Total prompt | Change in total prompt | Subjects sent | Lessons sent |
 |---|---|---|---|---|---|
-| Client Proposal | 14,813 to 15,695 chars | 296,236 to 298,638 chars | −0.12 % to +0.17 % | 10 | 2 to 3 |
-| Report Design Intent | 10,792 to 11,682 chars | 234,447 to 235,433 chars | −0.15 % to +0.23 % | 5 to 6 | 2 to 3 |
+| Client Proposal | 14,813 to 15,695 chars | 296,236 to 298,638 chars | −0.18 % to +0.26 % | 10 | 2 to 3 |
+| Report Design Intent | 10,792 to 11,682 chars | 234,447 to 235,433 chars | +0.18 % to +0.56 % | 5 to 6 | 2 to 3 |
+
+The Design Intent ceiling of 3,400 characters is what allows a third specialist
+lesson to fit where the evidence supports three. That is the whole of the measured
+growth: about 1,300 characters on a 234,000-character prompt.
 
 Project-aware selection is therefore free in prompt size: it changes WHICH guidance
 is sent far more than how much. No provider call, generation stage, output section
@@ -580,21 +584,39 @@ prompt does not grow with the catalogue.
 
 ### Array classification authority
 
-The only product classification in ADI Language is the approved array list, held in
-`ADI_ARRAY_MODELS`:
+Exactly seven current Artcoustic models are arrays, confirmed by the manufacturer and
+the product owner:
 
-| Approved array product |
-|---|
-| `EVOLVE 4-2` |
-| `EVOLVE 6-3` |
-| `EVOLVE 8-4` |
-| `SPITFIRE Q` |
+| Manufacturer-confirmed array product | Catalogue key |
+|---|---|
+| `EVOLVE 4-2` | `evolve-4-2` |
+| `EVOLVE 6-3` | `evolve-6-3` |
+| `EVOLVE 8-4` | `evolve-8-4` |
+| `Spitfire Q 4-3` | `q4-3` |
+| `Spitfire Q 6-3` | `q6-3` |
+| `Spitfire Q 4-5` | `q4-5` |
+| `Spitfire Q 8-5` | `q8-5` |
 
-The authority is the product owner's own statement of the complete list. Matching is
-exact on the model name recorded in the frozen product schedule: `SPITFIRE Q` matches
-`Spitfire Q6`, and `EVOLVE 3-1` matches nothing. Nothing is inferred from a driver
-count, a naming pattern, a family, a price or an appearance, and there is no
-independent product database.
+Every other current model is non-array. The fact is recorded once, in the shared
+product catalogue (`base44/shared/proposalProductCatalogue.js`), as the `array` flag
+on those seven products. ADI Language does not hold a second copy: `ADI_ARRAY_MODEL_KEYS`
+and `ADI_ARRAY_MODELS` are read from that catalogue, so a further editorial consumer
+cannot drift from it.
+
+A model recorded in the frozen schedule is resolved to a catalogue product through the
+catalogue's own matcher, which accepts the catalogue spelling, case and spacing
+variants, so `Spitfire Q 4-3`, `Spitfire Q4-3` and `Spitfire Q 6-3` all resolve. A name
+the catalogue cannot resolve is non-array, including a bare family shorthand such as
+`Spitfire Q6`. Nothing is inferred from a family, a naming pattern, a driver count, a
+cabinet size, a price or an appearance, and a product added later is non-array until
+the manufacturer confirms it.
+
+In a mixed system only the confirmed array models are recorded as arrays. ADI may
+celebrate the array technology of those loudspeakers while explaining the suitability
+of the others positively, and never implies that every loudspeaker in the system is an
+array. The classification is a commercial product fact only: it changes no acoustic
+propagation, directivity, SPL, coverage assessment, recommendation, RP22 grade, ASDR
+result, fingerprint or published evidence.
 
 Array classification can only ever promote subject 12, Artcoustic product knowledge
 and selection. **No lesson requires an array**, so no array technology claim can be
@@ -629,11 +651,20 @@ One cinema, one different screen loudspeaker identity at a time.
 
 | Screen model | Array | Subject 12 position | Selected lessons (proposal) |
 |---|---|---|---|
-| `EVOLVE 3-1` | no | 9th | 027, 009, 013 |
+| `EVOLVE 1-1` | no | 9th | 027, 009, 013 |
 | `EVOLVE 2-1` | no | 9th | 027, 009, 013 |
+| `EVOLVE 3-1` | no | 9th | 027, 009, 013 |
+| `Spitfire Q6` (bare shorthand) | no | 9th | 027, 009, 013 |
 | `EVOLVE 4-2` | yes | 5th | 027, 009, 013 |
+| `EVOLVE 6-3` | yes | 5th | 027, 009, 013 |
 | `EVOLVE 8-4` | yes | 5th | 027, 009, 013 |
-| `Spitfire Q6` | yes | 5th | 027, 009, 013 |
+| `Spitfire Q 4-3` | yes | 5th | 027, 009, 013 |
+| `Spitfire Q 6-3` | yes | 5th | 027, 009, 013 |
+| `Spitfire Q 4-5` | yes | 5th | 027, 009, 013 |
+| `Spitfire Q 8-5` | yes | 5th | 027, 009, 013 |
+
+All seven array models and every non-array model receive the same three lessons: the
+classification moves subject 12 earlier in the block and selects no lesson of its own.
 
 One cinema, one different set of published results at a time.
 
