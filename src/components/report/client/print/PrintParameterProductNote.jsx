@@ -26,7 +26,10 @@ import {
   reportTypeRole,
 } from '@/components/report/typography/reportTypography';
 import { buildProductFacts } from '@/components/report/technical/productJustification/productFacts';
-import { buildParameterProductNarrative } from '@/components/report/technical/productJustification/productNarrative';
+import {
+  buildParameterProductNarrative,
+  combinedSeatObservation,
+} from '@/components/report/technical/productJustification/productNarrative';
 
 /**
  * The parameter each illustrated page documents, in the order the page states
@@ -66,11 +69,14 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
   if (!narratives.length) return null;
 
   // A page may document more than one parameter: the Best Listening Area page
-  // states P4, P6 and P10 together. Their products are stated once, then each
-  // parameter's own reasoning follows, so the page reads as a single note
-  // rather than three stacked blocks.
+  // states P4, P6 and P10 together. Their products are stated once, and the
+  // related results are spoken as ONE observation — never three sentences that
+  // each begin with the weakest seat (REPORT-08D).
   const productsLine = [...new Set(narratives.map((n) => n.productsLine).filter(Boolean))].join(' · ');
-  const reasoning = narratives.map((n) => n.compact).filter(Boolean).join(' ');
+  const reasoning = combinedSeatObservation({
+    paramIds: PARAMETERS_BY_PAGE_TYPE[String(pageType || '')] || [],
+    engineeringSummary,
+  }) || narratives.map((n) => n.compact).filter(Boolean).join(' ');
 
   return (
     <div
@@ -80,6 +86,13 @@ export default function PrintParameterProductNote({ pageType, productsSelected, 
         marginTop: '3mm',
         width: '100%',
         boxSizing: 'border-box',
+        // REPORT-08D. This note is the last block on an illustrated page, and the
+        // page column is a fixed A4 height. It must never be compressed to make
+        // the column fit: a shrunk box cuts the final line's descenders while the
+        // page still shows white space beneath it. The drawing region above it
+        // yields instead, and the note keeps the height its own text needs.
+        flexShrink: 0,
+        overflow: 'visible',
         breakInside: 'avoid',
         pageBreakInside: 'avoid',
       }}

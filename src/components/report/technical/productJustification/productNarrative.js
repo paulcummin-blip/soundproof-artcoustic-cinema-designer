@@ -76,6 +76,142 @@ const briefStatement = (id, level) => (
 
 const levelText = (level) => (level?.n ? `Level ${level.n}` : 'Level 1');
 
+/** A whole level as words, including the floor below Level 1. */
+const levelWord = (n) => (Number(n) > 0 ? `Level ${n}` : 'below Level 1');
+
+/**
+ * REPORT-08D. A seat-scoped result is one observation about the WHOLE seating
+ * area, not a repeated remark about the weakest seat.
+ *
+ * The published per-seat rows are the only input: how many positions were
+ * assessed, the level at each of them, and whether the reference position is
+ * one of them. Nothing is recalculated or regraded, and no seat is named that
+ * the published evidence does not identify.
+ *
+ * The sentences this produces state the achievement directly when every
+ * assessed position reaches the same level, and state the actual range when the
+ * levels differ — so a design that holds Level 4 everywhere says so, and a
+ * design that does not is described accurately rather than led by its weakest
+ * seat. Minimum-level reporting is unchanged wherever it is formally required
+ * (the engineering summaries and the parameter cards read their own authority).
+ */
+const SEAT_LEVEL_VALUE = (value) => {
+  const text = String(value ?? '').trim().toUpperCase();
+  const match = text.match(/^L([1-4])$/);
+  if (match) return Number(match[1]);
+  if (/^(FAIL|F|L0|0|BELOW L(EVEL )?1)$/.test(text)) return 0;
+  return null;
+};
+
+/** { count, min, max, referenceLevel } from the published per-seat rows, or null. */
+export function seatLevelDistribution(summary, id) {
+  const rows = summary?.project?.reportCounts?.seatResultsByParameter?.[`p${Number(id)}`];
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const assessed = rows
+    .map((row) => ({
+      level: SEAT_LEVEL_VALUE(row?.level),
+      isReference: row?.isPrimary === true,
+    }))
+    .filter((entry) => entry.level !== null);
+  if (assessed.length === 0) return null;
+  const levels = assessed.map((entry) => entry.level);
+  const reference = assessed.find((entry) => entry.isReference);
+  return {
+    count: assessed.length,
+    min: Math.min(...levels),
+    max: Math.max(...levels),
+    referenceLevel: reference ? reference.level : null,
+  };
+}
+
+/**
+ * The subject of one seat-scoped parameter, as it is spoken about:
+ * `subject`/`verb` lead a uniform result, `noun` names the measurement itself
+ * when the result varies across the seating area.
+ */
+const SEAT_SCOPED_SUBJECTS = Object.freeze({
+  4: { subject: 'The screen loudspeakers', verb: 'achieve', forNoun: 'level matching between the screen channels', noun: 'level matching between the screen channels' },
+  5: { subject: 'The angle between adjacent surround loudspeakers', verb: 'reaches', forNoun: null, noun: 'the angle between adjacent surround loudspeakers' },
+  6: { subject: 'The surround loudspeakers', verb: 'achieve', forNoun: 'level matching between the surround loudspeakers', noun: 'level matching between the surround loudspeakers' },
+  9: { subject: 'The vertical angle between adjacent overhead loudspeakers', verb: 'reaches', forNoun: null, noun: 'the vertical angle between adjacent overhead loudspeakers' },
+  10: { subject: 'The overhead loudspeakers', verb: 'achieve', forNoun: 'level matching between the overhead loudspeakers', noun: 'level matching between the overhead loudspeakers' },
+  20: { subject: 'Bass consistency between seats', verb: 'reaches', forNoun: null, noun: 'bass consistency between seats' },
+});
+
+/** "five listening positions", "one listening position". */
+const positionsPhrase = (count) => `${countWord(count)} listening position${count === 1 ? '' : 's'}`;
+
+/**
+ * One coherent observation of a seat-scoped result.
+ *
+ * @returns {string|null} the sentence, or null when the parameter is not
+ *   seat-scoped or its published per-seat evidence is absent (the caller then
+ *   keeps its own wording rather than inventing a distribution).
+ */
+export function seatScopedObservation(paramId, level, summary) {
+  const spoken = SEAT_SCOPED_SUBJECTS[Number(paramId)];
+  if (!spoken) return null;
+  const distribution = seatLevelDistribution(summary, paramId);
+  // No published per-seat evidence: state the published level once, plainly.
+  if (!distribution) {
+    const single = level.fail ? 'does not reach Level 1' : `reaches ${levelText(level)}`;
+    return spoken.forNoun
+      ? `${spoken.subject} ${level.fail ? 'do not reach Level 1' : `${spoken.verb} ${levelText(level)}`} for ${spoken.forNoun}.`
+      : `${spoken.subject} ${single}.`;
+  }
+  const { count, min, max, referenceLevel } = distribution;
+  if (min === max) {
+    const forPhrase = spoken.forNoun ? ` for ${spoken.forNoun}` : '';
+    return `${spoken.subject} ${spoken.verb} ${levelWord(max)}${forPhrase} across all ${positionsPhrase(count)}.`;
+  }
+  const lead = spoken.forNoun
+    ? `${spoken.forNoun.charAt(0).toUpperCase()}${spoken.forNoun.slice(1)}`
+    : spoken.subject;
+  const atReference = referenceLevel === max && max !== min
+    ? `, with the reference position at ${levelWord(max)}`
+    : '';
+  return `${lead} ranges from ${levelWord(min)} to ${levelWord(max)} across the ${positionsPhrase(count)}${atReference}.`;
+}
+
+/**
+ * REPORT-08D. Several related results on ONE page, as one coherent observation.
+ *
+ * A page that documents the three level-matching parameters must not print
+ * three sentences that each begin with the weakest seat. Each parameter's own
+ * seat-scoped observation is built from its published per-seat evidence, and
+ * they are then spoken as one passage: uniform results are stated first, and
+ * the parameter whose result varies across the seating area closes the passage
+ * as its subordinate clause.
+ *
+ * @returns {string|null} the passage, or null when the ids are not a group this
+ *   authority speaks for (the caller then falls back to per-parameter text).
+ */
+export function combinedSeatObservation({ paramIds, engineeringSummary }) {
+  const ids = (Array.isArray(paramIds) ? paramIds : []).map(Number);
+  if (ids.length < 2) return null;
+  if (!ids.every((id) => SEAT_SCOPED_SUBJECTS[id])) return null;
+  const built = ids
+    .map((id) => {
+      const level = publishedLevel(engineeringSummary, id);
+      if (!level) return null;
+      const sentence = seatScopedObservation(id, level, engineeringSummary);
+      const distribution = seatLevelDistribution(engineeringSummary, id);
+      return sentence ? { sentence, varies: !distribution || distribution.min !== distribution.max } : null;
+    })
+    .filter(Boolean);
+  if (built.length < 2) return null;
+  // Uniform results lead; the result that varies closes the passage.
+  const ordered = [...built.filter((entry) => !entry.varies), ...built.filter((entry) => entry.varies)];
+  const bare = (entry) => entry.sentence.replace(/\.$/, '');
+  const head = ordered.slice(0, -1).map(bare).join('. ');
+  const last = ordered[ordered.length - 1];
+  if (last.varies) {
+    const clause = bare(last).replace(/^([A-Z])/, (letter) => letter.toLowerCase());
+    return `${head}, while ${clause}.`;
+  }
+  return `${head}. ${bare(last)}.`;
+}
+
 const roomRow = (summary, id) => summary?.roomResultsByParameter?.[id] ?? null;
 
 const sentences = (list) => list.filter(Boolean);
@@ -197,54 +333,60 @@ function p19(f, level) {
   return sentences([first, second]);
 }
 
-function p20(f, level) {
+function p20(f, level, summary) {
   const subs = subwooferPhrase(f.subs);
   if (!subs) return null;
-  const first = `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for bass consistency between seats.`;
+  const first = seatScopedObservation(20, level, summary)
+    || `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for bass consistency between seats.`;
   const second = `With ${subs.replace(/^The /, 'the ')}, it follows their quantity, placement and optimisation across the seating area.`;
   return sentences([first, second]);
 }
 
-function p4(f, level) {
+function p4(f, level, summary) {
   if (!f.lcr.count) return null;
   const names = joinList(f.lcr.names);
-  const first = `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for level matching between the screen channels.`;
+  const first = seatScopedObservation(4, level, summary)
+    || `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for level matching between the screen channels.`;
   const second = f.lcr.identical && f.lcr.count > 1
     ? `Identical ${names} loudspeakers produce matching output from each position; remaining differences come from their distances to each seat.`
     : 'The screen channels are not a single model, so output also differs by model.';
   return sentences([first, second]);
 }
 
-function p6(f, level) {
+function p6(f, level, summary) {
   if (!f.surrounds.count) return null;
   const names = joinList(f.surrounds.names);
-  const first = `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for level matching between the surround loudspeakers.`;
+  const first = seatScopedObservation(6, level, summary)
+    || `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for level matching between the surround loudspeakers.`;
   const second = f.surrounds.identical && f.surrounds.count > 1
     ? `Identical ${names} loudspeakers produce matching output; remaining differences come from their distances to each seat.`
     : 'The surrounds are not a single model, so output also differs by model.';
   return sentences([first, second]);
 }
 
-function p10(f, level) {
+function p10(f, level, summary) {
   if (!f.overheads.count) return null;
   const names = joinList(f.overheads.names);
-  const first = `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for level matching between the overhead loudspeakers.`;
+  const first = seatScopedObservation(10, level, summary)
+    || `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for level matching between the overhead loudspeakers.`;
   const second = f.overheads.identical && f.overheads.count > 1
     ? `Identical ${names} loudspeakers produce matching output; remaining differences come from their distances to each seat.`
     : 'The overheads are not a single model, so output also differs by model.';
   return sentences([first, second]);
 }
 
-function p5(f, level) {
+function p5(f, level, summary) {
   if (!f.surrounds.count) return null;
-  const first = `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for the angle between adjacent surround loudspeakers.`;
+  const first = seatScopedObservation(5, level, summary)
+    || `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for the angle between adjacent surround loudspeakers.`;
   const second = `With ${countWord(f.surrounds.count)} surround loudspeakers, the result is set by their number and positions, not by the model.`;
   return sentences([first, second]);
 }
 
-function p9(f, level) {
+function p9(f, level, summary) {
   if (!f.overheads.count) return null;
-  const first = `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for the vertical angle between adjacent overhead loudspeakers.`;
+  const first = seatScopedObservation(9, level, summary)
+    || `The lowest-scoring seat ${level.fail ? 'is short of Level 1' : `reaches ${levelText(level)}`} for the vertical angle between adjacent overhead loudspeakers.`;
   const second = `With ${countWord(f.overheads.count)} overhead loudspeakers, the result is set by their number and positions, not by the model.`;
   return sentences([first, second]);
 }
