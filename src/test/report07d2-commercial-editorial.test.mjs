@@ -471,8 +471,8 @@ describe('REPORT-07D.2 — the System & Products introduction', () => {
   it('explains why the specified roles and the bass deployment are worth having', () => {
     const text = buildSystemProductsIntroduction({ productsSelected });
     assert.ok(text, 'a design with products carries an introduction');
-    assert.match(text, /screen loudspeakers for dialogue and on-screen effects/i);
-    assert.match(text, /overheads that place effects above the audience/i);
+    assert.match(text, /Q8-5 for all three screen channels.*same loudspeaker design/i);
+    assert.match(text, /Q6-3 surrounds and Spitfire Cloud overheads.*rain overhead/i);
     assert.match(text, /between the front and the rear/i);
   });
 

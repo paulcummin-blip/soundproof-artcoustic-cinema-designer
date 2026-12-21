@@ -10,16 +10,14 @@ import { CanvasRenderer } from 'html2canvas/dist/lib/render/canvas/canvas-render
 import { DocumentCloner, copyCSSStyles } from 'html2canvas/dist/lib/dom/document-cloner.js';
 import { FontMetrics } from 'html2canvas/dist/lib/render/font-metrics.js';
 import { diag } from './exportDiagnostics.js';
+import { isHighResolutionPage } from './reportCaptureResolution.js';
+import { ELEVATION_PRESENTATION_PROPERTIES } from './elevationDrawingAssets.js';
 import { rasteriseDrawingPage } from './drawingCaptureRaster.js';
 import { MACROTASK_EVERY_MS, yieldToBrowser } from './browserYield.js';
 
-// REPORT-05C. html2canvas copies the full computed style of every SVG element
-// onto its clone in one uninterrupted pass: with a few thousand drawing elements
-// that freezes the browser (Safari for tens of seconds). The copy below is the
-// same copy, made by the same html2canvas function, from the same live computed
-// style of the same unchanged source document, onto the same clone: only its
-// timing changes. It runs in short measured slices so the page keeps painting
-// and the elapsed timer keeps counting.
+// Limit simple SVG shapes to paint, compositing and geometry properties.
+// Preserve full style copying on text, containers, complex content and roots.
+const shapeProperties = [...ELEVATION_PRESENTATION_PROPERTIES, 'd','x','y','cx','cy','r','rx','ry','width','height','color-interpolation','color-interpolation-filters','scale','translate','rotate'];
 const SLICE_MS = 8;
 
 const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
@@ -67,7 +65,13 @@ async function copyStylesInSlices(jobs) {
     do {
       const [style, clone] = jobs[index];
       jobs[index] = null;
-      copyCSSStyles(style, clone);
+      if (/^(path|circle|ellipse|rect|polygon|polyline|line)$/.test(clone.localName) && !clone.closest('foreignObject')) {
+        for (const key of shapeProperties) {
+          const value = style.getPropertyValue(key);
+          if (value && clone.style.getPropertyValue(key) !== value)
+            clone.style.setProperty(key,value,style.getPropertyPriority(key));
+        }
+      } else copyCSSStyles(style, clone);
       index += 1;
     } while (index < jobs.length && clock() - start < SLICE_MS);
     longest = Math.max(longest, clock() - start);
@@ -122,6 +126,8 @@ export async function prepareReportPages(scope, pages, viewport, prepareClone, c
   // sheet, and the source document, are untouched.
   await diag.span('drawing_raster', async () => {
     for (let index = 0; index < sheets.length; index += 1) {
+      if (!isHighResolutionPage(pages[index]) || !pages[index].querySelector('svg')) continue;
+      await yieldToBrowser(true);
       const replaced = await rasteriseDrawingPage(pages[index], sheets[index]);
       if (replaced > 0 && checkFrame) checkFrame(sheets[index], pages[index]);
     }

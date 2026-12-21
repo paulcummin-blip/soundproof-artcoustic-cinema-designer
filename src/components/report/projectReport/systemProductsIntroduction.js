@@ -17,14 +17,7 @@
  * Pure: no React, no DOM, no side effects.
  */
 
-import { buildSpecificationConnections } from './adiDesignHighlights';
-
-/** "A, B and C" — the sentence's own list style. */
-function joinList(items) {
-  const list = (Array.isArray(items) ? items : []).filter(Boolean);
-  if (list.length <= 1) return list[0] || '';
-  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-}
+import { buildSpecificationConnections, productEntries } from './adiDesignHighlights';
 
 /** Where the design's own schedule says its subwoofers sit. */
 function subwooferSides(productsSelected) {
@@ -42,23 +35,23 @@ function subwooferSides(productsSelected) {
  */
 export function buildSystemProductsIntroduction({ productsSelected = null } = {}) {
   const { counts } = buildSpecificationConnections({ productsSelected });
-  const roles = [
-    counts.lcr > 0 && 'screen loudspeakers for dialogue and on-screen effects',
-    counts.surrounds > 0 && 'surrounds that carry the action beyond the picture',
-    counts.overheads > 0 && 'overheads that place effects above the audience',
-    counts.subwoofers > 0 && 'dedicated subwoofers for deep bass',
-  ].filter(Boolean);
-
-  if (roles.length === 0) return null;
-
-  const sentences = [`The system combines ${joinList(roles)}.`];
-
+  const model = key => {
+    const names = [...new Set(productEntries(productsSelected, key).map(e => e.name))];
+    return names.length === 1 && names[0] ? names[0] + ' ' : '';
+  };
+  const sentences = [];
+  if (counts.lcr === 3 && model('lcr')) {
+    sentences.push(`We’ve chosen the ${model('lcr')}for all three screen channels so that a voice travelling across the picture is reproduced by the same loudspeaker design from left to right.`);
+  } else if (counts.lcr) sentences.push('The screen loudspeakers anchor dialogue to the picture.');
+  if (counts.surrounds && counts.overheads) {
+    sentences.push(`The ${model('surrounds')}surrounds and ${model('overheads')}overheads give a film two distinct layers of sound. In a rainstorm, for instance, you can hear the rain overhead and the splash of water all around you.`);
+  } else if (counts.surrounds) sentences.push(`The ${model('surrounds')}surrounds bring the atmosphere of a scene out into the room.`);
+  else if (counts.overheads) sentences.push(`The ${model('overheads')}overheads let you hear effects above you, from falling rain to a passing aircraft.`);
   const sides = subwooferSides(productsSelected);
-  if (counts.subwoofers > 0 && sides.front && sides.rear) {
-    sentences.push('Splitting the subwoofers between the front and the rear gives the designer more control over how bass varies across the seating.');
-  }
-
-  return sentences.join(' ');
+  if (counts.subwoofers && sides.front && sides.rear) {
+    sentences.push(`Dividing the ${model('subwoofers')}subwoofers between the front and the rear gives us more scope to even out the bass across the seating.`);
+  } else if (counts.subwoofers) sentences.push(`The ${model('subwoofers')}${counts.subwoofers === 1 ? 'subwoofer handles' : 'subwoofers handle'} the deep bass that gives a film score its weight.`);
+  return sentences.join(' ') || null;
 }
 
 export default buildSystemProductsIntroduction;

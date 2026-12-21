@@ -177,7 +177,7 @@ test('TEST 8 — the graphs are the final technical evidence, before About Sound
   const section = read('src/components/report/technical/BassResponseGraphSection.jsx');
   assert.ok(section.includes('BASS RESPONSE GRAPHS'), 'section title present');
   assert.ok(section.includes('P19 BASS RESPONSE AT THE RSP'), 'page 1 title present');
-  assert.ok(section.includes('PRIMARY SEATS BASS RESPONSE'), 'page 2 title present');
+  assert.ok(section.includes('BASS RESPONSE ACROSS THE SEATING'), 'page 2 title present');
 });
 
 // ── TEST 9 — the P19 page plots the corrected RSP response against the target ─
