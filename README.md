@@ -94,6 +94,48 @@ Three suites protect it: `test/adi-lang01b-project-aware-selection.test.mjs`,
 recognised development instruction: record the lesson, extract the principle, set
 its scope and conditions, approve it, and add it to the catalogue in one place.
 
+### ADI-LANG-02 — the coordinated Technical Report narrative
+
+Section 17 of the register records ADI-LANG-02. The Technical Report's commercial
+narrative is now SIX sections written in ONE request rather than the Design Intent
+alone: Design Intent, Spatial Resolution, Dynamic Range, Timbre Matching, System &
+Products and The Subwoofer System. `base44/shared/reportDesignIntent/commercialNarrative.js`
+owns the catalogue, the six briefs, the coordination rule and the word budgets;
+`buildDesignIntentWriterInput.js` scopes the writer input to all six;
+`reportDesignIntentRunner.js` runs the attempt; `commercialSectionGuards.js` applies
+the shared protections; `src/components/report/projectReport/commercialSectionCatalogue.js`
+is the browser-side mirror used for review, editing and printing.
+
+Three rules hold the design together:
+
+- **One document, written once.** The writer is given all six sections together so it
+  can decide which section carries which story before writing any of them. No
+  observation, product reason or engineering result is explained twice.
+- **A section with nothing to say is EMPTY, not filled.** Five sections are optional
+  and come back with an empty `text`; the report prints nothing for them and no
+  fallback commentary is substituted. The Design Intent is mandatory and is still
+  refused when it arrives with no text.
+- **Completeness is checked, never assumed.** `reportDesignIntentRunner.js` separates
+  an unreadable response, a draft that stopped before a mandatory section, a draft
+  that stopped before a required evidence reference, and a complete answer whose
+  optional sections are legitimately empty.
+
+The Design Intent keeps the report's own accepted brief: `designIntentBrief.js`
+supplies the requirement whole and only the coordinated conciseness rule is appended,
+so no accumulated editorial protection is dropped and the Client Proposal's
+`decision_summary` requirement (which speaks of a proposal and of a Design Overview
+the report does not have) never reaches the report writer.
+
+Budgets are page capacity, not style. A pillar's hard limit is 75 words, derived
+from the lightest composition the highlights page ever prints; heavier compositions
+continue through the existing REPORT-05B continuation authority, which moves WHOLE
+sections and never shrinks, clips or splits them. The derivation and the measured
+page geometry are recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`.
+
+Run `node src/test/_p7-run.mjs test/report-design-intent.test.mjs
+test/report07e-rewrite-design-intent.test.mjs test/design-intent-writing-contract.test.mjs
+src/test/adi-lang02-commercial-narrative.test.mjs src/test/adi-lang02-page-capacity.test.mjs`.
+
 ## ADI Knowledge
 
 Section 15 of the register records ADI-KNOW-01. `docs/ADI_KNOWLEDGE.md` is the

@@ -19,10 +19,14 @@ import {
   DESIGN_INTENT_CONTENT_BRIEF,
   DESIGN_INTENT_REQUIREMENT,
   DESIGN_INTENT_SECTION,
+  DESIGN_INTENT_TARGET_WORDS,
   DESIGN_INTENT_WORD_LIMIT,
 } from '../base44/shared/reportDesignIntent/designIntentBrief.js';
 import { buildDesignIntentWriterInput } from '../base44/shared/reportDesignIntent/buildDesignIntentWriterInput.js';
-import { COMMERCIAL_SECTION_IDS } from '../base44/shared/reportDesignIntent/commercialNarrative.js';
+import {
+  COMMERCIAL_CONCISENESS_RULE,
+  COMMERCIAL_SECTION_IDS,
+} from '../base44/shared/reportDesignIntent/commercialNarrative.js';
 import {
   DESIGN_INTENT_STATUS,
   buildDesignIntentRecord,
@@ -198,11 +202,36 @@ describe('the Design Intent brief', () => {
       .find((entry) => entry.section === DESIGN_INTENT_SECTION);
     expect(designIntent.word_limit).toBe(DESIGN_INTENT_WORD_LIMIT);
     expect(designIntent.optional).toBe(false);
-    // The tightened brief is the requirement the writer is actually called with,
-    // never a second copy of it.
-    expect(designIntent.requirement).toBe(DESIGN_INTENT_REQUIREMENT);
+    // ADI-LANG-02: the report's own accepted Design Intent brief is the requirement
+    // the writer is actually called with, carried WHOLE rather than replaced.
+    expect(designIntent.requirement).toContain(DESIGN_INTENT_REQUIREMENT);
     expect(designIntent.requirement).toMatch(/design choices/i);
     expect(designIntent.requirement).toMatch(/NEVER REPEAT THE SUMMARY ABOVE THIS BLOCK/);
+    // The original protections still travel: the banned opening, the banned filler,
+    // the three performance ideas and the predicted-capability rule.
+    expect(designIntent.requirement).toMatch(/never announce a recommendation/i);
+    expect(designIntent.requirement).toMatch(/NEVER USE THESE WORDS AND PHRASES/i);
+    expect(designIntent.requirement).toMatch(/STATE A PREDICTED CAPABILITY CONFIDENTLY/i);
+    // And the new coordinated guidance is appended alongside it, not in place of it.
+    expect(designIntent.requirement).toContain(COMMERCIAL_CONCISENESS_RULE);
+    expect(designIntent.requirement.indexOf(DESIGN_INTENT_REQUIREMENT))
+      .toBeLessThan(designIntent.requirement.indexOf(COMMERCIAL_CONCISENESS_RULE));
+    // NO CONFLICTING INSTRUCTIONS. The Client Proposal's decision_summary requirement
+    // speaks of a proposal and of a Design Overview section the report does not have,
+    // and asks for a recommendation opening the report brief forbids, so it is not
+    // carried into the report's Design Intent at all.
+    for (const proposalOnly of [
+      'this proposal outlines',
+      'Design Overview',
+      'Never say this proposal',
+      'the reason for the recommendation',
+    ]) {
+      expect(designIntent.requirement).not.toContain(proposalOnly);
+    }
+    // The stated length and the validated ceiling are the report's own, and agree.
+    expect(designIntent.target_words).toBe(DESIGN_INTENT_TARGET_WORDS);
+    expect(designIntent.requirement).toContain('130 to 175 words');
+    expect(designIntent.word_limit).toBeGreaterThan(175);
     // Every section the request asks for has its own word limit, including the two
     // the report asks for and the Client Proposal never does.
     expect(Object.keys(input.word_limits)).toEqual([...COMMERCIAL_SECTION_IDS]);

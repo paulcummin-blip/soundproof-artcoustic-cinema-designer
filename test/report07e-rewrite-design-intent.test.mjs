@@ -64,12 +64,21 @@ const REPLAY_TEXT = 'This cinema is arranged around a large television and a sin
   + 'and the screen channels, the surrounds and the rear subwoofer pair work together as one system. '
   + 'The arrangement keeps dialogue, music and effects in their proper places around the listener.';
 
+/**
+ * The writer's own returned draft: all six sections, in the contract's shape.
+ * The five optional observations come back EMPTY, which is a legitimate omission
+ * (ADI-LANG-02): the answer is complete and the report prints nothing for them.
+ */
 function draftText() {
   const input = buildDesignIntentWriterInput({ pack: referencePack() });
   return JSON.stringify({
     contract_version: input.contract_version,
     pack_fingerprint: input.evidence_pack.pack_fingerprint,
-    sections: [{ section: DESIGN_INTENT_SECTION, text: REPLAY_TEXT, claim_ids: [...CITED_CLAIM_IDS] }],
+    sections: [
+      { section: DESIGN_INTENT_SECTION, text: REPLAY_TEXT, claim_ids: [...CITED_CLAIM_IDS] },
+      ...['spatial_resolution', 'dynamic_range', 'timbre_matching', 'system_products', 'subwoofer_system']
+        .map((section) => ({ section, text: '', claim_ids: [] })),
+    ],
   });
 }
 

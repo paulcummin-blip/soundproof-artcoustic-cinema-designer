@@ -801,11 +801,13 @@ generation stage, output section or storage schema is added.
 
 ### ADI Knowledge (implemented through ADI-KNOW-03)
 
-ADI-LANG-02 has not been started. The Education Library principles themselves are now
-executable knowledge, ingested and activated through ADI-KNOW-03: fifty-five reviewed
-records, offered only on the fact each one states, within the existing four-record and
-per-section ceilings. What remains for ADI-LANG-02 is the writer extension, not the
-knowledge. The agreed constraints are recorded here so the future work cannot drift:
+ADI-LANG-02 is now implemented in the writer extension (see the section at the end of
+this document); ADI Knowledge is the knowledge authority beside it, not a second
+writing standard. The Education Library principles themselves are executable
+knowledge, ingested and activated through ADI-KNOW-03: fifty-five reviewed records,
+offered only on the fact each one states, within the existing four-record and
+per-section ceilings. The agreed constraints are recorded here so the work cannot
+drift:
 
 - ADI Knowledge uses Education Library principles for specialist understanding,
   design reasoning and commercial explanation, and never reproduces whole documents.
@@ -814,3 +816,42 @@ knowledge. The agreed constraints are recorded here so the future work cannot dr
 - An educational principle can never establish a project-specific performance claim.
 - ADI Language remains the editorial authority; ADI Knowledge is a separate
   knowledge authority and does not become a second writing standard.
+
+## The coordinated Technical Report narrative (ADI-LANG-02, implemented)
+
+The Technical Report no longer asks for the Design Intent alone. It asks for the six
+sections of one engineering document in a single request, in the order the report
+reads them: Design Intent, Spatial Resolution, Dynamic Range, Timbre Matching, System
+& Products and The Subwoofer System.
+
+Why together rather than one at a time: the editorial failure this prevents is
+repetition. Asked separately, each writer explains the design's strongest point,
+because it is the strongest point of every section's subject. Asked together, the
+writer decides once which section carries which story, and the coordination rule
+states the consequence plainly — an achievement may be introduced in the Design
+Intent and explained in its own section, and never explained twice.
+
+- **One editorial identity, two documents.** The same voice, the same permanent
+  principles and the same prohibitions reach the report writer as reach the proposal
+  writer. What changes is the subject: the report explains the design that has been
+  specified, and it never summarises the proposal, explains the assessment, the
+  software or the writing process.
+- **Omission is an editorial act, not a failure.** Five sections are optional. A
+  design with nothing worth saying about a subject returns that section empty, and the
+  document prints nothing for it. General praise is never substituted for an
+  observation, and a section never announces that no strength was found.
+- **The Design Intent keeps its own brief.** The report's accumulated protections —
+  the banned opening, the banned filler, the three performance ideas, the
+  predicted-capability rule, the per-seat honesty rule — are carried whole, with only
+  the coordinated conciseness rule appended. The Client Proposal's decision-summary
+  requirement is not appended to them: it is written for a proposal and would conflict
+  with the report brief it would sit beside.
+- **Budgets are page capacity.** A pillar's hard limit is the capacity of the lightest
+  composition the highlights page ever prints, so writing more can never add a page to
+  a short design. A heavier composition continues through the existing REPORT-05B
+  authority, whole sections at a time. Targets are guidance and are never padded
+  towards. See `docs/ADI_LANG_02_PAGE_CAPACITY.md`.
+
+ADI Language remains the editorial authority for all six sections; ADI Knowledge
+remains a separate knowledge authority; the engineering evidence remains the only
+authority for any performance statement.

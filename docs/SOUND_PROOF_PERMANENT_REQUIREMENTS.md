@@ -1058,3 +1058,49 @@ must not publish engineering, alter a live project or modify an issued document.
 The seat comparison uses every available saved post-EQ seat curve. Preserve the separate P19 reference graph. Group matching traces at the same priority only, retain every seat label, distinguish primary and secondary line weights and flag absent curves. Never assume symmetry from layout. Enforced by bassResponseGraphAuthority.js and src/test/technical-report-bass-graphs.test.mjs.
 
 Keep elapsed reassurance visible throughout active report creation and storage. Omit the standalone saved DSP sheet while retaining the underlying evidence and cabinet checks.
+
+---
+
+### The coordinated Technical Report commercial narrative (ADI-LANG-02)
+
+The Technical Report's commercial narrative is six sections written in one request:
+Design Intent, Spatial Resolution, Dynamic Range, Timbre Matching, System & Products
+and The Subwoofer System. They are one document, written together, so each
+observation is allocated to the section whose subject it actually is and explained
+once. No observation, product reason, engineering result or illustrative example is
+explained twice, and no section opens on the same sentence shape as another.
+
+The Design Intent is mandatory. The other five are optional and are returned with an
+empty text string where this design has no eligible observation: an omitted
+observation stays absent and never attracts fallback commentary, and the report
+prints nothing for it. Completeness is checked and never assumed: an unreadable
+response, a draft that stopped before the mandatory section, and a draft that stopped
+before a required evidence reference are each refused and distinguished from a
+complete answer whose optional sections are legitimately empty. A refused or
+incomplete response never replaces previously accepted wording.
+
+Word budgets are page capacity, not style. A pillar's hard limit is the capacity of
+the LIGHTEST composition the highlights page ever prints, so the writer can never add
+a page to a short design by writing more. A heavier composition continues through the
+existing REPORT-05B continuation authority, which moves WHOLE sections to a
+continuation page and repeats the page heading: a pillar's heading, its results and
+its observation always travel together. Accepted writing is never truncated,
+suppressed or clipped to fit, no type size is reduced and no copy column narrowed to
+raise a budget, and the overflow tolerance and fit guards are never weakened. The
+targets are guidance and are never padded towards; the hard limits are not negotiable.
+
+The Design Intent keeps the report's own accepted brief, carried whole. The Client
+Proposal's `decision_summary` requirement is never appended to it: that text is
+written for a proposal and would conflict with the report brief it would sit beside.
+
+Enforced by `base44/shared/reportDesignIntent/commercialNarrative.js` (catalogue,
+briefs, coordination rule, budgets), `designIntentBrief.js` (the report's own Design
+Intent requirement), `buildDesignIntentWriterInput.js` (the six-section scope),
+`reportDesignIntentRunner.js` (the failure-isolated attempt and the completeness
+gate), `commercialSectionGuards.js` (the shared protections) and the browser-side
+catalogue in `src/components/report/projectReport/commercialSectionCatalogue.js`.
+Recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`. Protected by
+`test/report-design-intent.test.mjs`, `test/report07e-rewrite-design-intent.test.mjs`,
+`test/design-intent-writing-contract.test.mjs`,
+`src/test/adi-lang02-commercial-narrative.test.mjs` and
+`src/test/adi-lang02-page-capacity.test.mjs`.
