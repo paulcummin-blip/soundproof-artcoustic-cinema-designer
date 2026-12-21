@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.3';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.4';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -95,6 +95,7 @@ export const ADI_LANGUAGE_PERMANENT_PRINCIPLES = [
   '- Explain why the specified design is appropriate, desirable and worth the investment. Celebrate what the customer is getting, on its own merits.',
   '- Never diminish the equipment being recommended, and never present the specified system as an entry point, a stepping stone, a compromise or a future upgrade. An appropriately specified smaller cinema is a complete cinema in its own right.',
   '- A capability is celebrated where it is relevant and verified. The absence of a capability in another product is never turned into a criticism of the one specified.',
+  '- Lead with what the client will hear, see or gain in this room. Use technical terms only when they clarify a decision or answer an interest expressed in the brief. Explain them plainly. Every benefit needs support from the supplied evidence.',
   '- A genuine shortfall against a requirement the customer has already agreed is stated once, plainly, in its own technical context.',
 ].join('\n');
 

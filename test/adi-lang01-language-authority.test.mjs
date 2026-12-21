@@ -251,6 +251,11 @@ describe('ADI Language: reaches both existing writers', () => {
   it('is composed into the Design Intent prompt, with its own guidance', () => {
     const proposalPrompt = buildWriterPrompt({ input: fixtureInput() });
     const reportPrompt = buildWriterPrompt({ input: fixtureInput({ designIntent: true }) });
+    for (const text of [proposalPrompt, reportPrompt]) {
+      assert.ok(text.includes('Lead with what the client will hear, see or gain'))
+      assert.ok(text.includes('answer an interest expressed in the brief'))
+      assert.ok(text.includes('Every benefit needs support from the supplied evidence'))
+    }
     assert.ok(reportPrompt.includes('ADI LANGUAGE'), 'the report prompt carries ADI Language');
     const reportBlock = buildAdiLanguageBlock({ isDesignIntent: true, sections: ['decision_summary'] });
     assert.ok(reportPrompt.includes(reportBlock.block.split('\n')[0]));
