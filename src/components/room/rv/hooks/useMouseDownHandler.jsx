@@ -2,7 +2,8 @@
 
 import { useCallback } from "react";
 import { beginPointerDrag, isPrimaryDragStart } from "@/components/room/rv/utils/rvDragGesture";
-import { clientToRoom } from "@/components/room/rv/utils/rvPointerToRoom";
+import { clientToRoom, readPointerTransformKey } from "@/components/room/rv/utils/rvPointerToRoom";
+import { createSpeakerDragIntent } from "@/components/room/rv/utils/speakerDragIntent";
 import { skylightRectM } from "@/components/room/rv/utils/skylightGeometry";
 
 export function useMouseDownHandler({
@@ -53,6 +54,10 @@ export function useMouseDownHandler({
   isDraggingSeatRef,
   draftSpeakersRef,
   isDraggingSpeakerDraftRef,
+  // HEALTH-20B: the interaction state a speaker gesture is judged against, so a
+  // selection, an incidental event or a drawing transformation change can never
+  // become a physical movement.
+  speakerDragIntentRef,
   // Full placedSpeakers array — needed to seed draftSpeakersRef on speaker drag start
   placedSpeakers,
   // Restore Previous Design: capture checkpoint at sub drag START (before the
@@ -441,6 +446,16 @@ export function useMouseDownHandler({
 
       if (type === "speaker") {
         isDraggingSpeakerRef.current = true;
+        // Capture the press: the pointer position, the drawing transformation it
+        // was taken against, and the saved geometry. Nothing moves until the
+        // pointer itself travels, and a transformation change is absorbed.
+        if (speakerDragIntentRef) {
+          speakerDragIntentRef.current = createSpeakerDragIntent({
+            clientX: e.clientX,
+            clientY: e.clientY,
+            transformKey: readPointerTransformKey(svgElement),
+          });
+        }
         const speakerBeingDragged = byId.get(id);
         const canonRole = getCanonicalRole(speakerBeingDragged.role);
         if (canonRole === "SBL" || canonRole === "SBR") {

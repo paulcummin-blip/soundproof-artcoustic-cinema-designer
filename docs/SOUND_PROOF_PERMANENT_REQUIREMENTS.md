@@ -592,6 +592,63 @@ a responsive redesign: nothing established for desktop is changed in its name.
 
 ---
 
+## 12. Physical design integrity and intentional editing
+
+HEALTH-20B. The designer's saved physical geometry is authoritative. A physical
+loudspeaker, subwoofer, seat or screen position changes only as the result of an
+intentional, authorised design operation.
+
+- **Presentation is not geometry.** A drawing transformation is a presentation
+  change. Opening a project, restoring a saved design, selecting a speaker,
+  clicking or releasing it, hovering, scrolling the application or either
+  workspace panel, resizing a panel or the browser, changing drawing scale or
+  view, opening controls or Documents & Assets, generating a document, a browser
+  focus change, a layout change during rendering and a cancelled interaction
+  must never reposition a manually placed loudspeaker.
+- **Genuine intent, measured on screen.** A gesture becomes a physical movement
+  only after genuine pointer travel, measured in screen space so it behaves
+  identically at every zoom level. A stationary pointer produces zero physical
+  displacement regardless of viewport or drawing changes, and a transformation
+  change during a live gesture is absorbed by re-anchoring the gesture rather
+  than applied as movement. Once a drag is established, fine positioning
+  precision is retained: no room-distance threshold, no snapping and no rounding
+  of a saved coordinate is introduced.
+- **Pairing requires a real edit.** Entering a movement handler is not evidence
+  of a deliberate movement. Paired symmetry adjustments are never applied for a
+  stationary selection, an incidental event, a cancelled gesture, a drawing
+  transformation change, or a movement that resolves back to the original valid
+  position. Deliberately asymmetric positions are preserved. For genuine
+  movement the established pairing rules apply unchanged.
+- **Commit only a completed, changed gesture.** A cancelled, interrupted,
+  stationary or no-op gesture commits nothing: no replacement geometry, no
+  `positionSource` change, no design save, no engineering invalidation and no
+  document freshness change. Abandoned drafts are discarded completely, so no
+  stale movement state, drag ownership or paired coordinate survives into the
+  next interaction or the next project.
+- **No downstream suppression.** This requirement is met by correcting the
+  interaction authority, never by suppressing the save, engineering or document
+  freshness decisions that follow a genuine change. Genuine design changes
+  continue through the existing persistence, publication and document integrity
+  mechanisms.
+- **Evidence.** Behavioural verification drives the real interaction authorities
+  with isolated test doubles; a source-string assertion is not acceptance
+  evidence for an interaction defect.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Gesture intent and transformation absorption | `src/components/room/rv/utils/speakerDragIntent.js` |
+| Drawing-transformation identity | `readPointerTransformKey` in `src/components/room/rv/utils/rvPointerToRoom.js` |
+| Press, movement and commit authorities | `useMouseDownHandler.jsx`, `useRoomCanvasMouseMove.jsx`, `useSpeakerDragUpdate.jsx`, `useMouseUpHandler.jsx` under `src/components/room/rv/hooks/` |
+| Cancel versus release | the one end path in `src/components/room/RoomVisualisation.jsx`; `finishPointerDrag` in `rvDragGesture.js` |
+| No-op commit rule | `speakerDraftGeometryChanged`, consumed by `commitDraftSpeakerPositions` in `RoomVisualisation.jsx` |
+| Engineering identity of a genuine change | §8 and §10 above (published engineering authority) |
+| Behavioural regression protection | `test/health20b-physical-design-integrity.test.mjs` |
+| Requirement recorded | `test/permanent-requirements-guard.test.mjs` ("§12 is recorded and the interaction authority is one") |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

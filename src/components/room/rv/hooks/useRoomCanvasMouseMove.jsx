@@ -1,6 +1,7 @@
 import { useCallback } from "react";
-import { clientToRoom, computeDragTargetRoom } from "@/components/room/rv/utils/rvPointerToRoom";
+import { clientToRoom, computeDragTargetRoom, readPointerTransformKey } from "@/components/room/rv/utils/rvPointerToRoom";
 import { isDragPointer, primaryButtonHeld } from "@/components/room/rv/utils/rvDragGesture";
+import { evaluateSpeakerDragFrame } from "@/components/room/rv/utils/speakerDragIntent";
 
 /** One screen → room conversion. All constraint handlers receive room metres. */
 export function useRoomCanvasMouseMove({
@@ -20,6 +21,10 @@ export function useRoomCanvasMouseMove({
   handleMlpDrag,
   handleCustomWallDrag,
   mlpDragActiveRef,
+  // HEALTH-20B: speaker gestures only become physical movement on genuine
+  // pointer travel, and a drawing transformation change is absorbed.
+  speakerDragIntentRef,
+  rebaseSpeakerDragAnchor,
 }) {
   const handleMouseMove = useCallback((e) => {
     const gesture = activeDragRef.current;
@@ -37,6 +42,25 @@ export function useRoomCanvasMouseMove({
       roomRect, scale, viewOffsetPx,
     });
     if (!pointerRoom) return;
+
+    // A drawing transformation is presentation, never a physical design change.
+    // A stationary pointer frame, and any frame in which the drawing moved,
+    // produce no displacement: the gesture is re-anchored on the speaker's
+    // current position instead, so resuming the drag cannot apply the shift.
+    if (dragType === 'speaker') {
+      const decision = evaluateSpeakerDragFrame(speakerDragIntentRef?.current ?? null, {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        transformKey: readPointerTransformKey(svgRef.current),
+      });
+      if (speakerDragIntentRef) speakerDragIntentRef.current = decision.intent;
+      if (decision.rebase) rebaseSpeakerDragAnchor?.(draggedItemId, pointerRoom);
+      if (!decision.move) {
+        setDragWarning({ show: false });
+        return;
+      }
+    }
+
     const targetRoomPos = computeDragTargetRoom({
       pointerRoom, dragOffsetRoom: dragOffsetRoomRef.current,
     });
@@ -65,6 +89,7 @@ export function useRoomCanvasMouseMove({
     activeDragRef, setDragWarning, svgRef, scale, viewOffsetPx, dragOffsetRoomRef,
     roomRect, handleSpeakerDrag, handleSeatDrag, handleSubDrag, handleProjectorDrag,
     handleRoomElementDrag, handleCustomWallDrag, handleMlpDrag, setDragState, mlpDragActiveRef,
+    speakerDragIntentRef, rebaseSpeakerDragAnchor,
   ]);
   return { handleMouseMove };
 }

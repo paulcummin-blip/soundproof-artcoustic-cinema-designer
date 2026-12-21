@@ -44,7 +44,8 @@ export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp
     const onCancel = (event) => {
       if (pendingRef.current !== pending || !isDragPointer(pending, event)) return;
       endGesture();
-      if (pending.dragStarted) handlersRef.current.handleMouseUp?.(event);
+      // A cancelled seat drag discards its draft and commits nothing.
+      if (pending.dragStarted) handlersRef.current.handleMouseUp?.(event, { commit: false });
     };
 
     const onMove = (moveEvent) => {
@@ -122,7 +123,7 @@ export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp
   useEffect(() => () => {
     const pending = pendingRef.current;
     endGesture();
-    if (pending?.dragStarted) handlersRef.current.handleMouseUp?.({});
+    if (pending?.dragStarted) handlersRef.current.handleMouseUp?.({}, { commit: false });
   }, [endGesture]);
 
   // The gesture surface the plan wires to each seat. Whether that gesture became

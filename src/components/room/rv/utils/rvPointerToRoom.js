@@ -45,6 +45,25 @@ export function resolveZoomTarget(svgElement) {
     : { element: svgElement, zoomGroupLocal: false };
 }
 
+/**
+ * Identity of the live drawing transformation a pointer conversion depends on.
+ *
+ * HEALTH-20B: a gesture must be able to tell that the drawing changed under a
+ * stationary pointer (panel resize, panel scroll, zoom, layout change). The zoom
+ * group's own CTM carries pan, view offset, zoom and the SVG's screen scaling in
+ * one value, so comparing it absorbs every one of those changes exactly.
+ *
+ * @returns {string|null} null when the geometry is not measurable yet.
+ */
+export function readPointerTransformKey(svgElement) {
+  const target = resolveZoomTarget(svgElement);
+  const ctm = target?.element?.getScreenCTM?.();
+  if (!ctm) return null;
+  return [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f]
+    .map((value) => (Number.isFinite(Number(value)) ? Number(value).toFixed(4) : 'x'))
+    .join(',');
+}
+
 /** Zoom-group-local pixels -> room metres. Pan, view offset and zoom are already undone. */
 export function localPointToRoom({ point, roomRect, scale }) {
   return {

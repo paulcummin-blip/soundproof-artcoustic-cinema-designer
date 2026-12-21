@@ -67,6 +67,7 @@ import { useOverheadIconElements } from "@/components/room/rv/hooks/useOverheadI
 import { useSideSurroundVisualSpanM } from "@/components/room/rv/hooks/useSideSurroundVisualSpanM";
 import { useSeatMetricsCacheEffect } from "@/components/room/rv/hooks/useSeatMetricsCacheEffect";
 import { useMouseUpHandler } from "@/components/room/rv/hooks/useMouseUpHandler";
+import { speakerDraftGeometryChanged } from "@/components/room/rv/utils/speakerDragIntent";
 import { useMouseDownHandler } from "@/components/room/rv/hooks/useMouseDownHandler";
 import { useProjectorThrowToggle } from "@/components/room/rv/hooks/useProjectorThrowToggle";
 import { useSeatGesture } from "@/components/room/rv/hooks/useSeatGesture";
@@ -1082,6 +1083,10 @@ const byId = useEntitiesById({
     return () => window.removeEventListener('b44:fw:resetToMedian', handleReset);
   }, [frontWideZones, widthM, lengthM, getModelDimsM, onSetSpeakers, getCanonicalRole]);
 
+  // HEALTH-20B: the interaction state a speaker gesture is judged against.
+  // Captured at the press, consumed by every movement frame and by the commit.
+  const speakerDragIntentRef = useRef(null);
+
   // Drag state management — extracted to hook
   const { handleMouseDown } = useMouseDownHandler({
     byId, setDragState, setDragWarning, setTooltip, rsDragLockRef, getCanonicalRole,
@@ -1105,6 +1110,7 @@ const byId = useEntitiesById({
     isDraggingSpeakerDraftRef,
     placedSpeakers,
     captureBeforeSubDrag,
+    speakerDragIntentRef,
   });
 
   // Display-only: clicking the projector toggles its throw line and label.
@@ -1487,6 +1493,9 @@ const byId = useEntitiesById({
   const commitDraftSpeakerPositions = useCallback(() => {
     if (!draftSpeakersRef.current || !onSetSpeakers) return;
     const draftSpeakers = draftSpeakersRef.current;
+    // A draft that states the saved geometry is not a design change: nothing is
+    // written, no positionSource is stamped, and no save or invalidation follows.
+    if (!speakerDraftGeometryChanged(placedSpeakers, draftSpeakers, getSpeakerSelectionKey)) return;
     const draftMap = new Map(draftSpeakers.map(s => [getSpeakerSelectionKey(s), s]));
     // Evaluate EVERY placed speaker at its committed position after a move, so
     // two speakers outside their zones both highlight simultaneously.
@@ -1541,6 +1550,16 @@ const byId = useEntitiesById({
     });
   }, [speakerDragTick, draggedItemId, dragType, placedSpeakers, seatingPositions, widthM, lengthM, heightM, mlp, screenFrontPlaneM]);
 
+  // HEALTH-20B: a transformation change during a live speaker gesture re-anchors
+  // the gesture on the speaker's CURRENT position, absorbing the change.
+  const rebaseSpeakerDragAnchor = useCallback((speakerId, pointerRoom) => {
+    const draft = Array.isArray(draftSpeakersRef.current)
+      ? draftSpeakersRef.current.find((s) => s.id === speakerId) : null;
+    const anchor = draft?.position || byId.get(speakerId)?.position;
+    if (!pointerRoom || !Number.isFinite(Number(anchor?.x)) || !Number.isFinite(Number(anchor?.y))) return;
+    dragOffsetRoomRef.current = { x: Number(anchor.x) - pointerRoom.x, y: Number(anchor.y) - pointerRoom.y };
+  }, [byId]);
+
   // Mouse handling — delegated to extracted hook
   const { handleMouseMove } = useRoomCanvasMouseMove({
     activeDragRef,
@@ -1568,6 +1587,7 @@ const byId = useEntitiesById({
     handleMlpDrag,
     handleCustomWallDrag,
     mlpDragActiveRef,
+    speakerDragIntentRef, rebaseSpeakerDragAnchor,
   });
 
   const { handleMouseUp: _handleMouseUpRaw } = useMouseUpHandler({
@@ -1581,7 +1601,7 @@ const byId = useEntitiesById({
     isDraggingSeatRef,
     draftSeatsRef,
     commitDraftSeatPositions,
-    isDraggingSpeakerDraftRef,
+    isDraggingSpeakerDraftRef, speakerDragIntentRef,
     draftSpeakersRef,
     commitDraftSpeakerPositions,
     mlpDragInfo,
@@ -1594,7 +1614,7 @@ const byId = useEntitiesById({
 
   // One synchronous end path. Capture loss, cancellation, outside release and
   // a move without the primary button all commit at most once and clear ownership.
-  const handleMouseUp = useCallback((e) => {
+  const handleMouseUp = useCallback((e, options) => {
     const gesture = finishPointerDrag(activeDragRef, e);
     if (!gesture) return;
     // A drag ending dismisses nothing: the Seat HUD is dismissed by the press
@@ -1602,7 +1622,7 @@ const byId = useEntitiesById({
     isAnyDraggingRef.current = false;
     if (!getMlpGrab()) mlpDragActiveRef.current = false;
     try {
-      _handleMouseUpRaw(e, gesture);
+      _handleMouseUpRaw(e, gesture, options);
     } finally {
       clearSeatSnap();
       clearSeatDragBaseline();
@@ -1631,25 +1651,28 @@ const byId = useEntitiesById({
       const gesture = activeDragRef.current;
       if (gesture && !isDragPointer(gesture, e)) return;
       if (gesture && !primaryButtonHeld(e)) {
-        pointerHandlersRef.current.end(e);
+        pointerHandlersRef.current.end(e, { commit: true });
         return;
       }
       pointerHandlersRef.current.move(e);
     };
-    const onEnd = (e) => pointerHandlersRef.current.end(e);
-    const onBlur = () => pointerHandlersRef.current.end({});
+    // Only a real release completes a gesture. Cancellation, lost capture, blur
+    // and unmount discard the draft: the saved design keeps its geometry.
+    const onEnd = (e) => pointerHandlersRef.current.end(e, { commit: true });
+    const onCancel = (e) => pointerHandlersRef.current.end(e, { commit: false });
+    const onBlur = () => pointerHandlersRef.current.end({}, { commit: false });
     window.addEventListener('pointermove', onMove, true);
     window.addEventListener('pointerup', onEnd, true);
-    window.addEventListener('pointercancel', onEnd, true);
-    window.addEventListener('lostpointercapture', onEnd, true);
+    window.addEventListener('pointercancel', onCancel, true);
+    window.addEventListener('lostpointercapture', onCancel, true);
     window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onEnd, true);
-      window.removeEventListener('pointercancel', onEnd, true);
-      window.removeEventListener('lostpointercapture', onEnd, true);
+      window.removeEventListener('pointercancel', onCancel, true);
+      window.removeEventListener('lostpointercapture', onCancel, true);
       window.removeEventListener('blur', onBlur);
-      pointerHandlersRef.current.end({});
+      pointerHandlersRef.current.end({}, { commit: false });
     };
   }, []);
 
