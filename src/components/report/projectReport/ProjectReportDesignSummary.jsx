@@ -37,6 +37,8 @@ import ProjectReportOpeningBlock from '@/components/report/projectReport/Project
 import ProjectReportFactsGrid from '@/components/report/projectReport/ProjectReportFactsGrid';
 import EditDesignIntentControl from '@/components/report/projectReport/EditDesignIntentControl';
 import { useEditDesignIntent } from '@/components/report/projectReport/useEditDesignIntent';
+import RewriteDesignIntentControl from '@/components/report/projectReport/RewriteDesignIntentControl';
+import { useRewriteDesignIntent } from '@/components/report/projectReport/useRewriteDesignIntent';
 import { groupSeatsIntoRows } from '@/components/report/client/seatRowGrouping';
 import { activeLengthList } from '@/components/utils/activeLengthText';
 import { AUTO_INTENT } from '@/components/report/projectReport/useAutoDesignIntent';
@@ -157,6 +159,11 @@ export default function ProjectReportDesignSummary({
     hasAcceptedNarrative,
   });
 
+  // REPORT-07E: the deliberate "Rewrite with ADI" flow, beside Edit. It asks
+  // ADI for a fresh Design Intent from this report's published evidence, shows
+  // it for review, and writes nothing until the designer accepts it.
+  const rewriteIntent = useRewriteDesignIntent({ projectId, versionId });
+
   const widthM = Number(roomDims?.widthM);
   const lengthM = Number(roomDims?.lengthM);
   const heightM = Number(roomDims?.heightM);
@@ -250,20 +257,38 @@ export default function ProjectReportDesignSummary({
             sentence={summaryOpening}
             print={print}
             headingAction={!print ? (
-              <EditDesignIntentControl
-                status={editIntent.status}
-                hasAcceptedNarrative={editIntent.hasAcceptedNarrative}
-                isBusy={editIntent.isBusy}
-                isEditing={editIntent.isEditing}
-                draft={editIntent.draft}
-                error={editIntent.error}
-                existingText={summaryOpening}
-                onOpen={editIntent.open}
-                onDraftChange={editIntent.setDraft}
-                onSave={editIntent.save}
-                onCancel={editIntent.cancel}
-                onDismissError={editIntent.dismissError}
-              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {/* Manual edit of the finished wording — no provider call. */}
+                <EditDesignIntentControl
+                  status={editIntent.status}
+                  hasAcceptedNarrative={editIntent.hasAcceptedNarrative}
+                  isBusy={editIntent.isBusy}
+                  isEditing={editIntent.isEditing}
+                  draft={editIntent.draft}
+                  error={editIntent.error}
+                  existingText={summaryOpening}
+                  onOpen={editIntent.open}
+                  onDraftChange={editIntent.setDraft}
+                  onSave={editIntent.save}
+                  onCancel={editIntent.cancel}
+                  onDismissError={editIntent.dismissError}
+                />
+                {/* REPORT-07E: a fresh ADI rewrite, reviewed before it is saved. */}
+                <RewriteDesignIntentControl
+                  isOpen={rewriteIntent.isOpen}
+                  isGenerating={rewriteIntent.isGenerating}
+                  isReviewing={rewriteIntent.isReviewing}
+                  isSaving={rewriteIntent.isSaving}
+                  isFailed={rewriteIntent.isFailed}
+                  draft={rewriteIntent.draft}
+                  error={rewriteIntent.error}
+                  onOpen={rewriteIntent.open}
+                  onDraftChange={rewriteIntent.setDraft}
+                  onAccept={rewriteIntent.accept}
+                  onRewriteAgain={rewriteIntent.rewriteAgain}
+                  onCancel={rewriteIntent.cancel}
+                />
+              </div>
             ) : null}
           />
         </div>

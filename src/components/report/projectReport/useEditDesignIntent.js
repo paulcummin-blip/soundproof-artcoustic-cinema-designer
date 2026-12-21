@@ -26,6 +26,7 @@ import { documentEditingFields } from '@/components/state/documentEditingAuthori
 import { useCallback, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { isCompleteDesignIntentText } from './designIntentAuthority';
+import { buildManualEditRecord } from './designIntentManualEditRecord';
 
 /** The shared event that tells the report to reload its saved Design Intent. */
 const INTENT_UPDATED_EVENT = 'adi-design-intent-updated';
@@ -42,37 +43,6 @@ const EMPTY = { status: EDIT_STATUS.IDLE, draft: '', error: null };
 
 /** The minimum length a finished Design Intent paragraph must carry. */
 const MIN_TEXT_LENGTH = 120;
-
-/**
- * Build the manual-edit narrative record from the existing accepted record.
- *
- * The edited text becomes the record's `text`; the original generated text is
- * retained on the record as `original_generated_text` for recovery (set once,
- * from the first generated text, and never overwritten by a later edit). Every
- * evidence fingerprint, the geometry and visual identity, the provider
- * metadata and the generation identity are carried across unchanged, so the
- * edited narrative is pinned to exactly the report the narrative it replaces
- * was pinned to. `edit_source: 'manual'` marks that this wording was set by the
- * designer, not by ADI.
- */
-function buildManualEditRecord(existingRecord, editedText, { editedBy = null, now = null } = {}) {
-  const base = (existingRecord && typeof existingRecord === 'object' && !Array.isArray(existingRecord))
-    ? existingRecord : {};
-  const originalGenerated = typeof base.original_generated_text === 'string' && base.original_generated_text.trim()
-    ? base.original_generated_text
-    : (typeof base.text === 'string' ? base.text : null);
-  return {
-    ...base,
-    status: 'accepted',
-    text: String(editedText || '').trim(),
-    // Retain the original generated text for recovery. Set once from the first
-    // generated text and preserved across later manual edits.
-    original_generated_text: originalGenerated,
-    edit_source: 'manual',
-    edited_at: now,
-    edited_by: editedBy || null,
-  };
-}
 
 export function useEditDesignIntent({ projectId = null, versionId = null, savedDesignIntentRecord = null, hasAcceptedNarrative = false } = {}) {
   const [state, setState] = useState(EMPTY);

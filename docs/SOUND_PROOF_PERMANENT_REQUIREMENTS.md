@@ -336,6 +336,33 @@ before the platform knows something went wrong.
 | Upload receipt | `src/components/library/issuedDocument/reportUploadReceipt.js` |
 | Release identity | `base44/shared/systemHealth/releaseIdentity.js` |
 
+### Design Intent actions on the Project Report (REPORT-07E)
+
+- The Project Report offers BOTH Design Intent actions beside the heading: Edit
+  Design Intent (a manual edit of the finished wording, no provider call) and
+  Rewrite with ADI (a fresh generation). Neither action replaces the other.
+- A rewrite deliberately asks the writer for a new narrative from the current
+  approved editorial guidance and this report's published evidence, and never
+  reuses the stored narrative.
+- A rewrite is reviewed before it is saved: accept it, edit it before accepting,
+  ask for another version, or cancel. Accepted or manually edited wording is
+  never replaced without explicit acceptance.
+- Accepting writes through the existing single commit path, replacing only
+  `payload.design_intent`. Engineering evidence, fingerprints, geometry, product
+  selection and previously issued PDFs are untouched, and no recalculation or
+  republication occurs.
+- Ordinary reopening restores the accepted wording without generating anything.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Rewrite request (generate-only, never reuse) | `src/components/report/projectReport/useRewriteDesignIntent.js` |
+| Rewrite review control | `src/components/report/projectReport/RewriteDesignIntentControl.jsx` |
+| Manual edit | `src/components/report/projectReport/useEditDesignIntent.js` |
+| One commit path | `base44/shared/reportDesignIntent/commitReportDesignIntent.js` |
+| Regression guard | `test/report07e-rewrite-design-intent.test.mjs` |
+
 ---
 
 ## 7. Regression and change control
