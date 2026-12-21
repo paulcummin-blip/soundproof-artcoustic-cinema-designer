@@ -26,6 +26,7 @@ export {
 export {
   ADI_ARRAY_MODEL_KEYS,
   ADI_ARRAY_MODELS,
+  ADI_EVIDENCE_CLASSIFICATION_SIGNALS,
   ADI_PRIORITY_RELEVANCE_SIGNALS,
   ADI_RELEVANCE_SIGNAL_IDS,
   buildProjectRelevance,
@@ -56,6 +57,7 @@ export {
   adiLanguageDocumentFor,
   adiLanguageSections,
   buildAdiLanguageBlock,
+  rankAdiLanguageLessons,
   selectAdiLanguageGuidance,
   selectAdiLanguageLessons,
   selectAdiLanguageSubjects,

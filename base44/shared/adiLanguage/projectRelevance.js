@@ -127,6 +127,26 @@ export const ADI_PRIORITY_RELEVANCE_SIGNALS = Object.freeze([
   'modest_evidence',
 ]);
 
+/**
+ * THE EVIDENCE-CLASSIFICATION SIGNALS. ADI-KNOW-03.
+ *
+ * These are the only two signals that classify how good this design's published
+ * results actually are, rather than what the design is made of or what the
+ * customer asked for. A lesson whose own eligibility depends on one of them is
+ * guidance about interpreting the strength of the evidence, and it is necessarily
+ * narrow: it lists few sections, and its condition is met only by the designs that
+ * genuinely qualify.
+ *
+ * Selection gives that guidance a coverage position (selectAdiLanguageGuidance.js),
+ * so evidence strength is never interpreted only by general lessons. The
+ * classification is read here and nowhere else: it grades nothing and states no
+ * result.
+ */
+export const ADI_EVIDENCE_CLASSIFICATION_SIGNALS = Object.freeze([
+  'notable_strength',
+  'modest_evidence',
+]);
+
 function asText(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

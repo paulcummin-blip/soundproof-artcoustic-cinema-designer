@@ -33,6 +33,18 @@ import { selectAdiKnowledge } from './adiKnowledge.js';
  * catalogue cannot create a permanent selection advantage and no lesson gains one
  * from when it was written. Nothing here is random and nothing depends on a clock.
  *
+ * COVERAGE. ADI-KNOW-03. The score measured breadth (how many sections a lesson
+ * lists) and incidence (how many characteristics it happens to match), and nothing
+ * credited a lesson's own declared requirement. Guidance whose eligibility is the
+ * STRENGTH CLASSIFICATION of this project's own published evidence is therefore
+ * penalised twice: it lists few sections, and its condition is met only by the
+ * designs that genuinely qualify, so it ranked behind broader lessons in the same
+ * theme and the evidence it governs was interpreted by generic guidance alone.
+ * Meeting that classification now counts as one verified characteristic. It is a
+ * score and never a guarantee: the lesson still earns its place against the rest of
+ * the catalogue, a design that does not state the classification gets nothing, and
+ * no ceiling changes.
+ *
  * It changes no evidence rule. Every eligibility, scope, product, privacy and
  * validation rule stays exactly where it was: the lessons shape how an eligible
  * observation is expressed and never widen what may be claimed. Selection informs
@@ -50,7 +62,11 @@ import {
 } from './adiLanguageIdentity.js';
 import { ADI_LANGUAGE_SUBJECTS } from './adiLanguageSubjects.js';
 import { ADI_LANGUAGE_LESSONS, adiLanguageLessonWeight, isSelectableLesson } from './adiLanguageLessons.js';
-import { ADI_PRIORITY_RELEVANCE_SIGNALS, buildProjectRelevance } from './projectRelevance.js';
+import {
+  ADI_EVIDENCE_CLASSIFICATION_SIGNALS,
+  ADI_PRIORITY_RELEVANCE_SIGNALS,
+  buildProjectRelevance,
+} from './projectRelevance.js';
 
 /** The documents ADI Language governs today. */
 export const ADI_LANGUAGE_DOCUMENT = Object.freeze({
@@ -83,6 +99,19 @@ export const ADI_LANGUAGE_SELECTION_LIMIT = Object.freeze({
 
 /** How much one verified project characteristic is worth against one section match. */
 export const ADI_LANGUAGE_RELEVANCE_WEIGHT = 45;
+
+/**
+ * ADI-KNOW-03. How much one positively satisfied EVIDENCE-CLASSIFICATION requirement
+ * is worth: one verified characteristic.
+ *
+ * The score credited the characteristics a lesson names, but nothing credited a
+ * requirement it declares, so guidance gated on the strength of this project's own
+ * published evidence could only be ranked as though the gate did not exist. Those two
+ * signals classify how good the results are, and no lesson can express them any other
+ * way, so meeting one counts once. Configuration requirements are deliberately not
+ * credited: every configuration fact already has its own signal a lesson can name.
+ */
+export const ADI_LANGUAGE_EVIDENCE_COVERAGE_CREDIT = ADI_LANGUAGE_RELEVANCE_WEIGHT;
 
 /** The document ADI Language is being composed for, from the writer input. */
 export function adiLanguageDocumentFor({ isDesignIntent = false } = {}) {
@@ -228,9 +257,36 @@ export function selectAdiLanguageSubjects({ document, sections = [], signals = n
  * @param {Array<string>} [input.sections]
  * @param {Object|null} [input.signals] — the project's verified relevance signals
  */
-export function selectAdiLanguageLessons({ document, sections = [], signals = null } = {}) {
+function evidenceCoverageCredit(lesson, signals) {
+  if (!signals) return 0;
+  const required = Array.isArray(lesson.requires) ? lesson.requires : [];
+  const classified = required.some((id) => ADI_EVIDENCE_CLASSIFICATION_SIGNALS.includes(id) && signals[id] === true);
+  if (!classified) return 0;
+  // Only where the project states that result as one of its own strongest, so guidance
+  // for a merely notable design never crowds out equally specific guidance.
+  const named = Array.isArray(lesson.signals) ? lesson.signals : [];
+  const answersPriority = named.some((id) => ADI_PRIORITY_RELEVANCE_SIGNALS.includes(id) && signals[id] === true);
+  return answersPriority ? ADI_LANGUAGE_EVIDENCE_COVERAGE_CREDIT : 0;
+}
+
+/**
+ * The approved lessons that apply to this task, best match first, with the
+ * evidence-coverage position applied.
+ *
+ * Rejected, proposed and superseded lessons can never be returned: the filter is
+ * the catalogue's own isSelectableLesson, so there is no second list to keep in
+ * step with it. Permanent principles are delivered by the permanent block and are
+ * never returned here, so they cannot occupy a conditional position.
+ *
+ * @param {Object} input
+ * @param {string} input.document
+ * @param {Array<string>} [input.sections]
+ * @param {Object|null} [input.signals] — the project's verified relevance signals
+ * @returns {{lessons: Array<Object>, coverage_lesson_id: string|null}}
+ */
+export function rankAdiLanguageLessons({ document, sections = [], signals = null } = {}) {
   const wanted = adiLanguageSections(sections);
-  return ADI_LANGUAGE_LESSONS
+  const ranked = ADI_LANGUAGE_LESSONS
     .map((lesson) => ({
       lesson,
       score: sectionScore(lesson, wanted),
@@ -244,13 +300,39 @@ export function selectAdiLanguageLessons({ document, sections = [], signals = nu
     .sort((a, b) => {
       const totalA = (a.score * 10)
         + (a.relevance * ADI_LANGUAGE_RELEVANCE_WEIGHT)
-        + (adiLanguageLessonWeight(a.lesson.id) * 3);
+        + (adiLanguageLessonWeight(a.lesson.id) * 3)
+        + evidenceCoverageCredit(a.lesson, signals);
       const totalB = (b.score * 10)
         + (b.relevance * ADI_LANGUAGE_RELEVANCE_WEIGHT)
-        + (adiLanguageLessonWeight(b.lesson.id) * 3);
+        + (adiLanguageLessonWeight(b.lesson.id) * 3)
+        + evidenceCoverageCredit(b.lesson, signals);
       return (totalB - totalA) || (stableTieRank(a.lesson.id) - stableTieRank(b.lesson.id));
     })
     .map((entry) => entry.lesson);
+
+  // ADI-KNOW-03. Guidance that answers this project's own strongest published evidence
+  // steps ahead of broader guidance on the same subject, because it states that subject
+  // more specifically for this evidence and the two would otherwise spend two of the
+  // three positions saying the same thing. The displaced lesson is demoted, never
+  // discarded: it is still offered if the coverage lesson cannot be sent.
+  const coverage = ranked.find((lesson) => evidenceCoverageCredit(lesson, signals) > 0) || null;
+  if (!coverage) return { lessons: ranked, coverage_lesson_id: null };
+  const limit = (ADI_LANGUAGE_SELECTION_LIMIT[document] || {}).lessons || 3;
+  const contenders = ranked.slice(0, limit);
+  const redundant = contenders.includes(coverage)
+    ? [...contenders].reverse().find((lesson) => lesson !== coverage && lesson.subject === coverage.subject) || null
+    : null;
+  if (!redundant) return { lessons: ranked, coverage_lesson_id: coverage.id };
+  const without = ranked.filter((lesson) => lesson !== redundant);
+  return {
+    lessons: [...without.slice(0, limit), redundant, ...without.slice(limit)],
+    coverage_lesson_id: coverage.id,
+  };
+}
+
+/** The ranked lessons alone, in the order they will be offered. */
+export function selectAdiLanguageLessons({ document, sections = [], signals = null } = {}) {
+  return rankAdiLanguageLessons({ document, sections, signals }).lessons;
 }
 
 /** Every permanent principle lesson id, in catalogue order. */
@@ -323,11 +405,16 @@ export function selectAdiLanguageGuidance({
   }
   const context = lines.map((item, i) => i ? '- ' + item.text : item.text).join('\n');
   const reserved = context ? context.length + 2 : 0;
+  const rankedLessons = rankAdiLanguageLessons({ document: resolved, sections, signals });
   const lessons = withinBudget(
-    selectAdiLanguageLessons({ document: resolved, sections, signals }).map((lesson) => ({ lesson, text: lessonText(lesson) })),
+    rankedLessons.lessons.map((lesson) => ({ lesson, text: lessonText(lesson) })),
     budget.lessons,
     limit.lessons,
   );
+  // Reported only when the reserved lesson actually fitted the ceiling.
+  const coverageLessonId = lessons.taken.some((entry) => entry.lesson.id === rankedLessons.coverage_lesson_id)
+    ? rankedLessons.coverage_lesson_id
+    : null;
 
   const subjectBlock = subjects.taken.length > 0
     ? ['--- EDITORIAL SUBJECTS THAT APPLY TO THIS TASK ---', ...subjects.taken.map((entry) => entry.text)].join('\n\n')
@@ -354,6 +441,7 @@ export function selectAdiLanguageGuidance({
     subject_ids: subjects.taken.map((entry) => entry.subject.id),
     subject_titles: subjects.taken.map((entry) => entry.subject.title),
     lesson_ids: lessons.taken.map((entry) => entry.lesson.id),
+    coverage_lesson_id: coverageLessonId,
     permanent_lesson_ids: [...ADI_LANGUAGE_PERMANENT_LESSON_IDS],
     characters: block.length,
     subject_characters: subjects.used + reserved,
