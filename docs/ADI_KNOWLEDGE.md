@@ -24,7 +24,7 @@
 9. [Claim qualification register](#9-claim-qualification-register)
 10. [Engineering scope separation](#10-engineering-scope-separation)
 11. [Writing and language observations](#11-writing-and-language-observations)
-12. [Future selection and production integration](#12-future-selection-and-production-integration)
+12. [Writer integration](#12-writer-integration)
 13. [Missing sources and questions for the product owner](#13-missing-sources-and-questions-for-the-product-owner)
 14. [Cumulative maintenance](#14-cumulative-maintenance)
 15. [Carried limitations](#15-carried-limitations)
@@ -1009,7 +1009,7 @@ Two genuinely distinct candidates are recorded for separate future approval, bot
 
 ---
 
-## 12. Future selection and production integration
+## 12. Writer integration
 
 The shared writer uses short, reviewed guidance derived from these records only: K-A01-03, K-B14-01, K-A08-01, K-B07-02, K-A05-01, K-B04-02, K-A04-01, K-A10-03, K-C01-05, K-A08-03, K-A11-01, K-B02-01.
 
