@@ -41,7 +41,7 @@ import {
 } from './compositionPageRaster';
 import { collectPageRasters } from './libraryCaptureResilience';
 import { rasteriseDrawingPage } from './drawingCaptureRaster';
-import { clearElevationDrawingAssets, prepareElevationDrawings } from './elevationDrawingAssets';
+import { prepareElevationDrawings } from './elevationDrawingAssets';
 import { renderTextPagesToPdf } from './compositionTextPdf';
 import { PDF_RENDERING, assertPdfArtifact } from './pdfArtifactAuthority';
 import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
@@ -594,9 +594,9 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // inline SVG and the established in-capture path still sharpens that sheet.
     // A fresh export starts with nothing held; a storage retry of the same export
     // reuses the drawings it already prepared.
+    const retry = beginReportRetry(retrySnapshot, pages, signal);
     if (isReport && pages.length >= 3) {
-      if (!retrySnapshot) clearElevationDrawingAssets();
-      await diag.span('drawing_prepare', () => prepareElevationDrawings(scope, { authored, signal }), ds, { checkpoint: true });
+      await diag.span('drawing_prepare', () => prepareElevationDrawings(scope, { authored, signal, assets: retry?.drawings }), ds, { checkpoint: true });
     }
     // html2canvas creates a second document. Screen styles can become active
     // again at its viewport size. Clear wrapper scaling again before the
@@ -640,7 +640,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     if (bodyClass === 'client-report-printing' && pages.length >= 3 && typeof Worker !== 'undefined') {
       assembly = startReportAssembly(paper, signal);
     }
-    const retry = beginReportRetry(retrySnapshot, pages, signal);
+
     telemetry?.beginCapture();
     const { rasters: pageRasters, diagnostics: resilience } = await collectPageRasters({
       pages,

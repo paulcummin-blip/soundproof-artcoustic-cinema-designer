@@ -101,23 +101,6 @@ const clock = () => (typeof performance !== 'undefined' && performance.now ? per
 const round = (value) => Math.max(0, Math.round(Number(value) || 0));
 
 /**
- * Prepared drawings, keyed by drawing slot. Bounded, and reused only when the
- * drawing's own identity is identical — a different design is never served a
- * previous design's drawing.
- */
-const assets = new Map();
-
-/** Drop every prepared drawing. Called when a fresh export begins, never mid-retry. */
-export function clearElevationDrawingAssets() {
-  assets.clear();
-}
-
-/** How many drawings are currently held (diagnostics and tests only). */
-export function preparedDrawingCount() {
-  return assets.size;
-}
-
-/**
  * Whether preparation is enabled. On by default; `sp_elevation_prepare = 'off'`
  * restores the previous in-capture path so the two can be compared on the same
  * document without changing any other code.
@@ -129,45 +112,6 @@ export function elevationDrawingPreparationEnabled(storage = null) {
   } catch {
     return true;
   }
-}
-
-/* ── Drawing identity ─────────────────────────────────────────────────────── */
-
-/**
- * A bounded digest of the drawing's own content: element names, attributes and
- * text, in document order. Embedded artwork bytes are counted, not hashed — they
- * are files, not drawing geometry, and hashing megabytes of base64 would cost
- * more than it protects.
- */
-function drawingDigest(root) {
-  let hash = 0x811c9dc5;
-  let counted = 0;
-  const feed = (text) => {
-    for (let index = 0; index < text.length; index += 1) {
-      hash ^= text.charCodeAt(index);
-      hash = Math.imul(hash, 0x01000193) >>> 0;
-      counted += 1;
-    }
-  };
-  const walk = (node) => {
-    if (!node) return;
-    if (node.nodeType === 3) { feed(node.data || ''); return; }
-    feed(node.tagName || '');
-    const attributes = node.attributes;
-    if (attributes) {
-      for (let index = 0; index < attributes.length; index += 1) {
-        const attribute = attributes[index];
-        if (!attribute) continue;
-        feed(attribute.name || '');
-        const value = String(attribute.value ?? '');
-        feed(value.startsWith('data:') ? `#${value.length}` : value);
-      }
-    }
-    const children = node.childNodes;
-    if (children) for (let index = 0; index < children.length; index += 1) walk(children[index]);
-  };
-  walk(root);
-  return `${(hash >>> 0).toString(16)}:${counted}`;
 }
 
 /* ── Measurement ──────────────────────────────────────────────────────────── */
@@ -333,7 +277,7 @@ async function buildAsset({ root, authored, readStyle, raster, now, yieldTo, sig
     dataUrl: png.dataUrl,
     elements: resolved.elements,
     writes: resolved.writes,
-    markupBytes: markup.length,
+    markupBytes: new Blob([markup]).size,
     cloneMs,
     serialiseMs,
     decodeMs: png.decodeMs,
@@ -351,6 +295,7 @@ async function buildAsset({ root, authored, readStyle, raster, now, yieldTo, sig
 function installDrawing(page, root, asset) {
   const doc = root.ownerDocument;
   const before = boxOf(page);
+  const originalBox = boxOf(root);
   const image = doc.createElement('img');
   image.setAttribute('src', asset.dataUrl);
   const className = root.getAttribute('class');
@@ -362,21 +307,21 @@ function installDrawing(page, root, asset) {
   image.style.maxWidth = 'none';
   image.setAttribute('data-prepared-drawing', asset.slot);
   root.replaceWith(image);
-  if (!sameLayout(before, boxOf(page))) {
+  if (!sameLayout(before, boxOf(page)) || !sameLayout(originalBox, boxOf(image))) {
     image.replaceWith(root);
     return false;
   }
   return true;
 }
 
-async function prepareDrawing({ page, pageId, index, root, authored, readStyle, now, yieldTo, signal }) {
+async function prepareDrawing({ assets, page, pageId, index, root, authored, readStyle, now, yieldTo, signal }) {
   const box = boxOf(root);
   if (!(Math.round(box.width) > MIN_DRAWING_PX && Math.round(box.height) > MIN_DRAWING_PX)) return null;
-  const raster = drawingRasterPixels(box, pageCaptureScale(page));
+  const raster = drawingRasterPixels({ widthPx: box.width, heightPx: box.height }, pageCaptureScale(page));
   if (!raster) return null;
 
   const slot = `${pageId}#${index}`;
-  const identity = `${drawingDigest(root)}|${Math.round(box.width)}x${Math.round(box.height)}|${raster.width}x${raster.height}`;
+  const identity = `${root.outerHTML}|${box.width}x${box.height}|${raster.width}x${raster.height}`;
   const started = now();
   const cached = assets.get(slot);
   const reused = cached && cached.identity === identity;
@@ -389,18 +334,20 @@ async function prepareDrawing({ page, pageId, index, root, authored, readStyle, 
       identity,
       slot,
       pageId,
-      boxWidth: Math.round(box.width),
-      boxHeight: Math.round(box.height),
+      boxWidth: box.width,
+      boxHeight: box.height,
       ...built,
     };
     if (assets.size >= MAX_CACHED_DRAWINGS && !assets.has(slot)) {
       assets.delete(assets.keys().next().value);
     }
-    assets.set(slot, asset);
+
   }
 
+  signal?.throwIfAborted?.();
   const installStart = now();
   if (!installDrawing(page, root, asset)) return null;
+  assets.set(slot, asset);
   const installMs = now() - installStart;
 
   return {
@@ -441,6 +388,7 @@ async function prepareDrawing({ page, pageId, index, root, authored, readStyle, 
  * @returns {Promise<{prepared:number,reused:number,failed:number,drawings:Array}>}
  */
 export async function prepareElevationDrawings(scope, {
+  assets = new Map(),
   authored = null,
   signal = null,
   storage = null,
@@ -464,7 +412,7 @@ export async function prepareElevationDrawings(scope, {
       signal?.throwIfAborted?.();
       let record = null;
       try {
-        record = await prepareDrawing({ page, pageId, index, root: roots[index], authored, readStyle, now, yieldTo, signal });
+        record = await prepareDrawing({ assets, page, pageId, index, root: roots[index], authored, readStyle, now, yieldTo, signal });
       } catch (error) {
         // The drawing keeps its inline SVG, so the established in-capture path
         // still rasterises that sheet. A failure is never a degraded drawing.

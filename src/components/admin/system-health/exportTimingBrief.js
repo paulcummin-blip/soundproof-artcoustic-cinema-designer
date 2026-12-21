@@ -22,6 +22,14 @@ export function describeExportTiming(d) {
     `  Last stage completed: ${d.last_done ? `${d.last_done.n} at ${seconds(d.last_done.at)}` : 'none recorded'}`,
     `  Stages still open: ${d.open?.length ? d.open.join(', ') : 'none'}`,
   ];
+  if (d.st?.drawing_prepare || d.dr?.length) {
+    const timing = name => seconds(d.st?.[name]?.ms);
+    lines.push(`  Elevations ${timing('drawing_prepare')} · SVG styles ${timing('clone_style_copy')} · drawing raster ${timing('drawing_raster')} · upload ${timing('upload')} · registration ${timing('register')}`);
+    for (const r of d.dr || []) {
+      lines.push(`  ${r.id} ${r.src} ${r.ms} ms · ${r.el} elements → ${r.rw}×${r.rh} PNG` +
+        (r.src === 'cached' ? '' : ` · ${r.wr} styles · ${r.kb} KiB SVG · clone/serialize/decode/draw/encode/install (ms) ${r.clone}/${r.ser}/${r.dec}/${r.cv}/${r.enc}/${r.inst}`));
+    }
+  }
   // REPORT-05B.1: a refused page-fit, with the element names the measurement found (never report copy).
   (Array.isArray(d.fit) ? d.fit : []).forEach((entry) => {
     const foot = entry.v10 > 0 ? `${(entry.v10 / 10).toFixed(1)} mm past the foot${entry.el ? ` (${entry.el}${entry.blk ? ` in ${entry.blk}` : ''})` : ''}` : null;

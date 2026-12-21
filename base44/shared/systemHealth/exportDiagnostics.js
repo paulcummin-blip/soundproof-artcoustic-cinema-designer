@@ -67,7 +67,7 @@ function sanitizeFit(raw) {
 function sanitizeDrawing(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = identifier(raw.id, 32);
-  if (!id) return null;
+  if (!['pdf-elevation-front','pdf-elevation-left','pdf-elevation-right'].includes(id)) return null;
   const source = raw.src === 'cached' ? 'cached' : 'prepared';
   return {
     id,
