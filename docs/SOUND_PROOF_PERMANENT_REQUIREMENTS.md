@@ -649,6 +649,77 @@ intentional, authorised design operation.
 
 ---
 
+## 13. Commercial editorial standard for client documents
+
+REPORT-07D.2 / 07D.2R. Client-facing commercial copy is its own authority, kept
+separate from the engineering assessment and from internal diagnostics. Three
+registers serve three different readers, and copy never crosses between them.
+
+- **Commercial introduction.** The Technical Report's Design Intent, the ADI
+  Design Highlights pillar commentary and the System & Products introduction
+  explain the cinema experience and the value of the specified Artcoustic system.
+  They are selected from the design's own published evidence.
+- **Technical assessment.** RP22 parameter pages, results, grades and the
+  compliance record stay complete, accurate, impartial and transparent.
+- **Internal engineering diagnostics.** P17 seat evidence, limiting-speaker
+  analysis, coverage calculations, interventions and version comparisons remain
+  in the explicitly accessed internal engineering area and never enter client
+  copy.
+
+Rules that follow.
+
+- **Pre-authored observations, not assembled clauses.** Each pillar commentary is
+  a complete, pre-authored paragraph. Runtime work is limited to selecting which
+  paragraph the design's published results support and substituting a verified
+  configuration fact (the stated subwoofer quantity, the number of seating rows
+  actually assessed). No sentence is joined at runtime.
+- **One subject per pillar.** Spatial Resolution explains positioning, movement
+  and immersion; Dynamic Range explains scale, contrast and impact; Timbre
+  Matching explains naturalness and consistency. No pillar borrows another's
+  subject.
+- **Evidence decides, and the strongest result leads.** A paragraph is eligible
+  only where the published results support it, and the paragraph describing the
+  design's leading result is preferred. Channel count alone is never presented as
+  proof of precision.
+- **Modest is described, never announced.** A design with modest results is
+  described by what it genuinely contributes. A pillar with no qualifying result
+  carries no commercial commentary at all rather than a sentence announcing the
+  lack. No routine limitation, no artificial balancing of positives with
+  negatives, and no parameter code, level, weight, score or measurement appears
+  in client copy. A genuine material shortfall against a requirement the client
+  has already agreed is still disclosed plainly.
+- **No invented facts.** Product characteristics, room features, installation
+  details, client preferences and performance claims are never invented. A
+  format is named only when the design evidence establishes it. A front/rear
+  subwoofer statement requires the schedule's own front and rear deployment, never
+  subwoofer quantity alone.
+- **The Client Proposal is protected.** The proposal keeps its own sales
+  authority, narrative priority and section guidance. The report's commercial
+  authority must never be composed into the proposal, and proposal behaviour is
+  verified unchanged whenever report editorial work is done.
+- **Editorial revision is not engineering revision.** A deliberate regeneration
+  uses the current authority even when the engineering fingerprint is unchanged.
+  An editorial revision never alters an engineering fingerprint, never modifies an
+  existing or issued document or its stored narrative, and adds no generation
+  stage. Authorised dealer-edited copy is preserved and distinguished from
+  automatically generated copy.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Pillar paragraph library and selection | `src/components/report/projectReport/adiPillarCommentary.js` |
+| Pillar evidence selection | `src/components/report/projectReport/adiPillarHighlights.js` |
+| System & Products introduction | `src/components/report/projectReport/systemProductsIntroduction.js` |
+| Report commercial authority | `base44/shared/reportCommercialWritingAuthority.js` |
+| Writing authority composition | `base44/shared/soundProofWritingAuthority.js` |
+| Design Intent brief | `base44/shared/reportDesignIntent/designIntentBrief.js` |
+| Behavioural regression protection | `src/test/report07d2-commercial-editorial.test.mjs`, `test/design-intent-writing-contract.test.mjs`, `test/proposal-writer-12-acceptance.test.mjs` |
+| Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
+| Approved library for editorial review | `docs/REPORT_07D_2R_EDITORIAL_LIBRARY.md` |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

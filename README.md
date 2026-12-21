@@ -30,3 +30,19 @@ prefer shared pointer events over mouse-only handlers and keep essential actions
 reachable without hover; and never fork engineering, geometry or document
 composition for a device. `docs/IPAD_READINESS.md` records the known limitations
 carried into the January programme.
+
+## Commercial editorial standard
+
+Section 13 of the register records REPORT-07D.2: client-facing commercial copy is
+its own authority, separate from the technical assessment and from internal
+engineering diagnostics. The ADI Design Highlights commentary is a library of
+complete, pre-authored paragraphs selected by the design's published results;
+nothing is assembled at runtime and only verified configuration facts (subwoofer
+quantity, assessed seating rows) are substituted. The Client Proposal keeps its
+own sales authority and is never briefed with the report's commercial authority.
+
+`docs/REPORT_07D_2R_EDITORIAL_LIBRARY.md` is the approved library for editorial
+review: every selectable paragraph with its stable reference and eligibility
+condition, the deterministic fallback path for Design Intent, the System &
+Products wording options, and the eight review fixtures with the exact customer
+text the application produces. Review copy there rather than in the report.

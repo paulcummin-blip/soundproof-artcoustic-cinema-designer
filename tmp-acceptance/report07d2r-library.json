@@ -1,0 +1,457 @@
+{
+  "fixtures": [
+    {
+      "id": "F1",
+      "name": "5.1.2 compact, single row",
+      "config": {
+        "dolby": "5.1.2",
+        "rows": 1,
+        "seatsPerRow": [
+          5
+        ],
+        "subwoofers": 1,
+        "deployment": "front only",
+        "overheads": 2
+      },
+      "seats": 5,
+      "rows": 1,
+      "subwoofers": 1,
+      "deployment": "front only",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            2,
+            3,
+            5,
+            9
+          ],
+          "commentary": "Effects that belong above the listener arrive from above. The overhead loudspeakers are placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a position of their own in the room rather than being pulled towards the screen, and that sense of height holds across the seating."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12
+          ],
+          "commentary": "Film soundtracks ask for considerable changes in level, from the quietest dialogue to the full weight of an action sequence, and this system is specified to reproduce that range. The screen loudspeakers carry the front of the soundtrack and the single subwoofer give the low end the weight the score and effects need."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across the seating, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    },
+    {
+      "id": "F2",
+      "name": "5.2.4 compact, two rows",
+      "config": {
+        "dolby": "5.2.4",
+        "rows": 2,
+        "seatsPerRow": [
+          3,
+          3
+        ],
+        "subwoofers": 2,
+        "deployment": "front pair",
+        "overheads": 4
+      },
+      "seats": 6,
+      "rows": 2,
+      "subwoofers": 2,
+      "deployment": "front pair",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            2,
+            3,
+            5,
+            9
+          ],
+          "commentary": "Effects that belong above the listener arrive from above. The overhead loudspeakers are placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a position of their own in the room rather than being pulled towards the screen, and that sense of height holds across the seating."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12
+          ],
+          "commentary": "This system covers the range of levels the room needs at ordinary listening levels, reproducing the contrast between quiet dialogue and the louder passages of a soundtrack. The screen loudspeakers carry the front of the soundtrack and the twin subwoofers give the low end its own weight."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across both seating rows, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    },
+    {
+      "id": "F3",
+      "name": "7.1.4 family, single row",
+      "config": {
+        "dolby": "7.1.4",
+        "rows": 1,
+        "seatsPerRow": [
+          7
+        ],
+        "subwoofers": 1,
+        "deployment": "front only",
+        "overheads": 4
+      },
+      "seats": 7,
+      "rows": 1,
+      "subwoofers": 1,
+      "deployment": "front only",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            2,
+            3,
+            5,
+            7
+          ],
+          "commentary": "The soundtrack is not confined to the picture. The surround loudspeakers are spaced and matched so that effects move out into the room and around the seating, which is what turns a well recorded mix into something you sit inside rather than watch."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12
+          ],
+          "commentary": "Film soundtracks ask for considerable changes in level, from the quietest dialogue to the full weight of an action sequence, and this system is specified to reproduce that range. The screen loudspeakers carry the front of the soundtrack and the single subwoofer give the low end the weight the score and effects need."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across the seating, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    },
+    {
+      "id": "F4",
+      "name": "7.2.4 family, two rows",
+      "config": {
+        "dolby": "7.2.4",
+        "rows": 2,
+        "seatsPerRow": [
+          4,
+          4
+        ],
+        "subwoofers": 2,
+        "deployment": "front pair",
+        "overheads": 4
+      },
+      "seats": 8,
+      "rows": 2,
+      "subwoofers": 2,
+      "deployment": "front pair",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            10,
+            4,
+            3,
+            6
+          ],
+          "commentary": "Effects that belong above the listener arrive from above. The overhead loudspeakers are placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a position of their own in the room rather than being pulled towards the screen, and that sense of height holds across the seating."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12
+          ],
+          "commentary": "Film soundtracks ask for considerable changes in level, from the quietest dialogue to the full weight of an action sequence, and this system is specified to reproduce that range. The screen loudspeakers carry the front of the soundtrack and the twin subwoofers give the low end the weight the score and effects need."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across both seating rows, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    },
+    {
+      "id": "F5",
+      "name": "7.2.4 family, two rows, front and rear bass",
+      "config": {
+        "dolby": "7.2.4",
+        "rows": 2,
+        "seatsPerRow": [
+          4,
+          4
+        ],
+        "subwoofers": 4,
+        "deployment": "front and rear",
+        "overheads": 4
+      },
+      "seats": 8,
+      "rows": 2,
+      "subwoofers": 4,
+      "deployment": "front and rear",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            10,
+            4,
+            3,
+            6
+          ],
+          "commentary": "Effects that belong above the listener arrive from above. The overhead loudspeakers are placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a position of their own in the room rather than being pulled towards the screen, and that sense of height holds across the seating."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12
+          ],
+          "commentary": "Film soundtracks change level constantly, often moving from a quiet exchange of dialogue to a full action sequence within a few seconds, and this system is specified to follow that contrast rather than flatten it. The screen loudspeakers and four dedicated subwoofers give the design the output to reproduce demanding transient effects and the full weight of a film score, with the bass handled by loudspeakers specified for that job alone."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across both seating rows, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen. Distributing the subwoofers between the front and the rear is a recognised way to address the room's own low-frequency behaviour rather than relying on one position."
+    },
+    {
+      "id": "F6",
+      "name": "9.4.6 dedicated, three rows",
+      "config": {
+        "dolby": "9.4.6",
+        "rows": 3,
+        "seatsPerRow": [
+          4,
+          4,
+          4
+        ],
+        "subwoofers": 4,
+        "deployment": "front and rear",
+        "overheads": 6
+      },
+      "seats": 12,
+      "rows": 3,
+      "subwoofers": 4,
+      "deployment": "front and rear",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            10,
+            2,
+            9
+          ],
+          "commentary": "Effects that belong above the listener arrive from above. The overhead loudspeakers are placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a position of their own in the room rather than being pulled towards the screen, and that sense of height holds across the seating."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12,
+            13
+          ],
+          "commentary": "Film soundtracks change level constantly, often moving from a quiet exchange of dialogue to a full action sequence within a few seconds, and this system is specified to follow that contrast rather than flatten it. The screen loudspeakers and four dedicated subwoofers give the design the output to reproduce demanding transient effects and the full weight of a film score, with the bass handled by loudspeakers specified for that job alone."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across all three seating rows, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen. Distributing the subwoofers between the front and the rear is a recognised way to address the room's own low-frequency behaviour rather than relying on one position."
+    },
+    {
+      "id": "F7",
+      "name": "9.4.6 dedicated, single row (multi-row control)",
+      "config": {
+        "dolby": "9.4.6",
+        "rows": 1,
+        "seatsPerRow": [
+          5
+        ],
+        "subwoofers": 2,
+        "deployment": "front pair",
+        "overheads": 6
+      },
+      "seats": 5,
+      "rows": 1,
+      "subwoofers": 2,
+      "deployment": "front pair",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [
+            10,
+            9
+          ],
+          "commentary": "Effects that belong above the listener arrive from above. The overhead loudspeakers are placed and matched so that rain, aircraft and the height layer of a modern soundtrack have a position of their own in the room rather than being pulled towards the screen, and that sense of height holds across the seating."
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [
+            12,
+            13
+          ],
+          "commentary": "Film soundtracks change level constantly, often moving from a quiet exchange of dialogue to a full action sequence within a few seconds, and this system is specified to follow that contrast rather than flatten it. The screen loudspeakers and the twin subwoofers give the design the output to reproduce demanding transient effects and the full weight of a film score, with the bass handled by loudspeakers specified for that job alone."
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [
+            17,
+            18,
+            20
+          ],
+          "commentary": "Voices stay natural as the soundtrack moves from the screen to the surrounds and overhead. The loudspeakers hold a consistent tonal character across the seating, so a voice or an instrument keeps its own sound as the mix passes it between channels."
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    },
+    {
+      "id": "F8",
+      "name": "5.1.4 modest, single row (no qualifying result)",
+      "config": {
+        "dolby": "5.1.4",
+        "rows": 1,
+        "seatsPerRow": [
+          5
+        ],
+        "subwoofers": 1,
+        "deployment": "front only",
+        "overheads": 4
+      },
+      "seats": 5,
+      "rows": 1,
+      "subwoofers": 1,
+      "deployment": "front only",
+      "pillars": [
+        {
+          "title": "Spatial Resolution",
+          "parameters": [],
+          "commentary": ""
+        },
+        {
+          "title": "Dynamic Range",
+          "parameters": [],
+          "commentary": ""
+        },
+        {
+          "title": "Timbre Matching",
+          "parameters": [],
+          "commentary": ""
+        }
+      ],
+      "systemProducts": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    }
+  ],
+  "productsVariants": [
+    {
+      "label": "Full dedicated system, front and rear bass",
+      "text": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen. Distributing the subwoofers between the front and the rear is a recognised way to address the room's own low-frequency behaviour rather than relying on one position."
+    },
+    {
+      "label": "Full dedicated system, front bass only",
+      "text": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture, overheads that place effects above the audience and subwoofers that give the low end a system of its own. Every channel in the room is served by its own dedicated Artcoustic loudspeaker, so a soundtrack is reproduced across the whole space rather than concentrated at the screen."
+    },
+    {
+      "label": "Screen and surrounds, front bass only",
+      "text": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects, surrounds that carry the action beyond the picture and subwoofers that give the low end a system of its own."
+    },
+    {
+      "label": "Screen only with one subwoofer",
+      "text": "Each model is chosen for the job it does here: screen loudspeakers for dialogue and on-screen effects and subwoofers that give the low end a system of its own."
+    },
+    {
+      "label": "No products stated",
+      "text": null
+    }
+  ],
+  "checks": [
+    {
+      "check": "F1 single row: Spatial Resolution carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F1 single row: Dynamic Range carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F1 single row: Timbre Matching carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F3 single row: Spatial Resolution carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F3 single row: Dynamic Range carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F3 single row: Timbre Matching carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F7 single row: Spatial Resolution carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F7 single row: Dynamic Range carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F7 single row: Timbre Matching carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F8 single row: Spatial Resolution carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F8 single row: Dynamic Range carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "F8 single row: Timbre Matching carries no multi-row observation",
+      "pass": true
+    },
+    {
+      "check": "four subwoofers with no rear deployment states no front/rear claim",
+      "pass": true
+    },
+    {
+      "check": "front and rear deployment wording produces the front/rear statement",
+      "pass": true
+    },
+    {
+      "check": "a design with no qualifying result carries no commercial commentary",
+      "pass": true
+    }
+  ]
+}

@@ -46,7 +46,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '72f011c6b1cf340d0feb45166fad53d60aa509a0c5f6d16d43d564406c11217d',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': 'd6c25e3566e324d5bb76e6e68d6d090d3d974da84d24a9643a8453c5bbcce7c9',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
   // The cinema sound editorial knowledge: the opening and overview direction and the
@@ -65,7 +65,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // by the writer, section regeneration, ADI rewriting, report intent and every
   // client-facing surface.
   'base44/shared/noAiCommentaryAuthority.js': '669d569618c612ce99397fc6a70d19efcaa4fd2d6332dc7aa6af6bb6b9fc224e',
-  'base44/shared/soundProofWritingAuthority.js': '7274bfc84980bd841f55ca7b1b0b509fb7678328066fe5f20b64f5e6dcdd1a7e',
+  'base44/shared/soundProofWritingAuthority.js': 'ab42ba6d98b7a110abc0108bb007859d90a359529a4e15d676f8e3c8bd7def2e',
   'base44/shared/clientNarrativePriority.js': '60f7082edc68e43be1a4bc31715fc977c79316505c60a8c29b8b3d87064ad394',
   'base44/shared/narrativePillarGrouping.js': '03b29673b9e733892eed1b25c37443f3cd7f8409505065a0535313904591f198',
   'base44/shared/rp22ClientBenefitIntent.js': 'bcbacea357935c9bc68da5162c4cade3a93127f4d346487085be11db9b238f90',
