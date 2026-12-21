@@ -8,7 +8,7 @@
 // throws and never changes the export it observes.
 
 import { reportClientFailure } from './clientExperienceMonitor.js';
-import { documentFailureReport } from './documentFailureReport.js';
+import { documentFailureDetail, documentFailureReport } from './documentFailureReport.js';
 
 /**
  * @param failure  an identified export-storage failure ({ stage, code, classification, facts })
@@ -30,7 +30,14 @@ export function reportIssuedDocumentFailure(failure, issued = {}, { operation = 
       documentOperationId: issued?.uploadOperationId || null,
       assetRecordCreated: report.assetRecordCreated,
       failureClassification: report.failureClassification,
-      detail: `Document failure at stage ${failure?.stage || 'unknown'} (${failure?.reasonCode || 'no reason code'}).`,
+      // REPORT-08A. The evidence line travels with the incident, so the step, the
+      // request that answered, the answer and the receipts are all readable in
+      // System Health rather than only in the browser console.
+      detail: documentFailureDetail(failure),
+      // The status and correlation id are carried as their own fields as well, so
+      // the occurrence is filterable by them and not only searchable in the text.
+      http_status: Number(failure?.httpStatus) > 0 ? Number(failure.httpStatus) : null,
+      correlationId: failure?.correlationId || null,
       ...scope,
     });
     return report;

@@ -159,7 +159,7 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
   if (!freshAcknowledged) {
     progress('verify_file', 'Verifying the stored PDF…');
     telemetry?.beginVerify();
-    await boundedExportRead(() => verifyFile(entry.fileUri, entry.blob), 'Stored PDF', timeoutMs);
+    await stepRead(() => verifyFile(entry.fileUri, entry.blob), 'Stored PDF', timeoutMs, DURABILITY_STEP.STORED_VERIFICATION);
     telemetry?.endVerify();
   }
   if (existing) {
@@ -167,28 +167,29 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
     return existing;
   }
   if (api.reconcileRecord && !freshAcknowledged) {
-    const result = await boundedExportRead(() => api.reconcileRecord(expected), 'Document save receipt', timeoutMs);
+    const result = await stepRead(() => api.reconcileRecord(expected), 'Document save receipt', timeoutMs, DURABILITY_STEP.ASSET_RECORD);
     if (result.state === 'stored') {
       const recovered = await read();
-      if (!recovered) throw new Error('The saved document is not yet readable. Retry checks the same record.');
+      if (!recovered) stepFailure('The saved document is not yet readable. Retry checks the same record.', DURABILITY_STEP.ASSET_LOOKUP);
       progress('complete', 'PDF and asset record verified.');
       return recovered;
     }
-    if (!['ready', 'refused'].includes(result.state)) throw new Error('The document save outcome is uncertain; no new record was created.');
+    if (!['ready', 'refused'].includes(result.state)) stepFailure('The document save outcome is uncertain; no new record was created.', DURABILITY_STEP.ASSET_RECORD);
     // A fresh request is safe behind the existing operation's server-side claim.
     // A delayed previous request cannot acquire the same claim concurrently.
     entry.recordOperation = null;
     entry.recordStarted = false;
     update({ recordStarted: false });
   }
-  if (entry.recordStarted && !entry.recordOperation) throw new Error('The previous asset save is not visible yet after reload. Retry checks for that record without creating another.');
+  if (entry.recordStarted && !entry.recordOperation) stepFailure('The previous asset save is not visible yet after reload. Retry checks for that record without creating another.', DURABILITY_STEP.ASSET_RECORD);
   entry.recordStarted = true;
   update({ recordStarted: true });
   progress('record', 'Saving the Documents & Assets record…');
   let created;
   telemetry?.beginRegister?.();
   try {
-    created = await awaitExportOperation(entry, 'recordOperation', () => api.create(expected), timeoutMs);
+    created = await awaitExportOperation(entry, 'recordOperation', () => api.create(expected)
+      .catch((error) => { throw markDurabilityStep(error, DURABILITY_STEP.ASSET_RECORD); }), timeoutMs);
     telemetry?.endRegister?.();
   } catch (error) {
     // Create can commit even when its acknowledgement is lost.
@@ -209,7 +210,7 @@ export async function saveIssuedArtifact({ entry, api, verifyFile, onProgress = 
     return acknowledged;
   }
   const record = await read();
-  if (!record) throw new Error('Asset save was acknowledged but durable readback is not available yet. Retry checks the same save.');
+  if (!record) stepFailure('Asset save was acknowledged but durable readback is not available yet. Retry checks the same save.', DURABILITY_STEP.ASSET_LOOKUP);
   progress('complete', 'PDF and asset record verified.');
   return record;
 }

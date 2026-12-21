@@ -74,7 +74,9 @@ import {
   exportStorageReason,
   resolveRetryMode,
   retryLabelFor,
+  translateDurabilityFailure,
 } from './exportStorageFailure';
+import { frontendBuildId } from '@/components/systemHealth/clientExperienceMonitor';
 
 /** Shown when the PDF downloaded but its Project Library copy could not be stored. */
 export const STORAGE_FAILURE_MESSAGE = 'PDF downloaded, but Project Library storage failed.';
@@ -339,20 +341,39 @@ async function persistHeldPdf(pendingKey, onProgress, telemetry = null) {
   const receiptApi = (controlled || issued?.documentType === 'project') && issued?.uploadOperationId
     ? reportUploadReceiptApi({ entry, update, invoke: invokeReceipt })
     : null;
-  return saveIssuedArtifact({
-    entry, onProgress, verifyFile: verifyStoredPdf,
-    update: patch => updatePendingExport(pendingKey, patch),
-    api: {
-      upload: (blob, filename) => uploadIssuedPdf({ blob, filename }),
-      find: async query => shared
-        ? (await readSharedIssuedDocuments(issued.projectId, issued.versionId)).items
-            .filter(row => Object.entries(query).every(([key, value]) => row[key] === value))
-        : base44.entities.ProjectAssetExport.filter(query, { limit: 2 }),
-      create: row => base44.entities.ProjectAssetExport.create(row),
-      ...receiptApi,
-    },
-    telemetry,
-  });
+  try {
+    return await saveIssuedArtifact({
+      entry, onProgress, verifyFile: verifyStoredPdf,
+      update: patch => updatePendingExport(pendingKey, patch),
+      api: {
+        upload: (blob, filename) => uploadIssuedPdf({ blob, filename }),
+        find: async query => shared
+          ? (await readSharedIssuedDocuments(issued.projectId, issued.versionId)).items
+              .filter(row => Object.entries(query).every(([key, value]) => row[key] === value))
+          : base44.entities.ProjectAssetExport.filter(query, { limit: 2 }),
+        create: row => base44.entities.ProjectAssetExport.create(row),
+        ...receiptApi,
+      },
+      telemetry,
+    });
+  } catch (error) {
+    // REPORT-08A. The storage path is four requests: the upload, the
+    // reconciliation of an earlier receipt, the read-back that proves the stored
+    // file, and the Library record. The step that threw is named here, together
+    // with what the attempt had actually achieved, so a 409 during reconciliation
+    // is never again reported as a refused upload.
+    throw translateDurabilityFailure(error, {
+      issued,
+      fileUri: entry.fileUri || null,
+      attemptKind: entry.recordStarted ? 'registration' : 'initial',
+      receipts: {
+        upload_receipt_state: entry.fileUri ? 'stored' : (entry.uploadStarted ? 'pending' : 'not_started'),
+        registration_receipt_state: entry.recordStarted ? 'pending' : 'not_started',
+        pdf_available_for_recovery: !!entry.blob,
+        frontend_build_id: frontendBuildId,
+      },
+    });
+  }
 }
 
 const awaitedSaves = new Map();

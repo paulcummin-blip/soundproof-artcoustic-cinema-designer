@@ -398,6 +398,10 @@ export function markDurabilityStep(error, step, facts = null) {
  */
 export function translateDurabilityFailure(error, { issued = {}, fileUri = null, receipts = null, attemptKind = 'initial' } = {}) {
   if (isExportStorageError(error)) return error;
+  // A pending acknowledgement is not a failure: the retry reconciles the same
+  // operation. Its typed code is what says so, so it is passed through untouched
+  // rather than flattened into an unidentified failure.
+  if (/ACK_PENDING$/.test(String(error?.code || ''))) return error;
   const step = error?.storageStep || null;
   const status = statusOf(error);
   const message = backendErrorMessage(error);
