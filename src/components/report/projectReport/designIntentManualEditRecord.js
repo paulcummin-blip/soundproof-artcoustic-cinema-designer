@@ -19,16 +19,29 @@
  *
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
-export function buildManualEditRecord(existingRecord, editedText, { editedBy = null, now = null } = {}) {
+export function buildManualEditRecord(existingRecord, editedText, { editedBy = null, now = null, sections = null } = {}) {
   const base = (existingRecord && typeof existingRecord === 'object' && !Array.isArray(existingRecord))
     ? existingRecord : {};
   const originalGenerated = typeof base.original_generated_text === 'string' && base.original_generated_text.trim()
     ? base.original_generated_text
     : (typeof base.text === 'string' ? base.text : null);
+  // ADI-LANG-02: the SAME edit may change any of the six commercial sections. A
+  // section map supplied here replaces the stored one section by section, and a
+  // section the designer cleared is removed rather than left behind — an empty
+  // section is a legitimate editorial decision to omit that observation. The
+  // Design Intent itself is always the record's `text`, so every reader written
+  // before this existed still reads exactly what it read.
+  const cleanSections = sections && typeof sections === 'object' && !Array.isArray(sections)
+    ? Object.fromEntries(Object.entries(sections)
+      .map(([key, value]) => [key, typeof value === 'string' ? value.trim() : ''])
+      .filter(([, value]) => value.length > 0))
+    : null;
+  const nextText = String(editedText || '').trim() || cleanSections?.design_intent || '';
   return {
     ...base,
     status: 'accepted',
-    text: String(editedText || '').trim(),
+    text: nextText,
+    ...(cleanSections ? { sections: cleanSections } : {}),
     // Retain the original generated text for recovery. Set once from the first
     // generated text and preserved across later manual edits.
     original_generated_text: originalGenerated,

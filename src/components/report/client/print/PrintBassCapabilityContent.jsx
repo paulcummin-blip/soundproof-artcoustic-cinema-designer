@@ -32,7 +32,7 @@ import {
 // category if the page is ever rendered on its own.
 const DEFAULT_HEADING = projectReportSectionHeading(PROJECT_REPORT_SECTION.DYNAMIC_RANGE);
 
-export default function PrintBassCapabilityContent({ bassPerformance, heading = DEFAULT_HEADING }) {
+export default function PrintBassCapabilityContent({ bassPerformance, heading = DEFAULT_HEADING, commercialNarrative = null }) {
   if (!bassPerformance) return null;
 
   const { p14, p18 } = bassPerformance;
@@ -86,6 +86,25 @@ export default function PrintBassCapabilityContent({ bassPerformance, heading = 
       >
         <BassCapabilityAssessment bassPerformance={bassPerformance} variant="print" />
       </div>
+      {/* ADI-LANG-02: the accepted Subwoofer System section, printed with the
+          assessment it explains. The issued page and the screen page carry the
+          same text at the same place. */}
+      {commercialNarrative ? (
+        <div
+          className="client-report-print-drawing client-report-print-drawing--flow"
+          style={{
+            fontFamily: BODY_FONT,
+            fontSize: 10.5,
+            lineHeight: 1.6,
+            color: "#3E4349",
+            width: "100%",
+            boxSizing: "border-box",
+            padding: "0 16px",
+          }}
+        >
+          {commercialNarrative}
+        </div>
+      ) : null}
     </>
   );
 }

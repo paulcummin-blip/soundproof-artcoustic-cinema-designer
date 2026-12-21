@@ -265,10 +265,14 @@ export default function ProjectReportDesignSummary({
                   isBusy={editIntent.isBusy}
                   isEditing={editIntent.isEditing}
                   draft={editIntent.draft}
+                  drafts={editIntent.drafts}
+                  activeKey={editIntent.activeKey}
                   error={editIntent.error}
                   existingText={summaryOpening}
                   onOpen={editIntent.open}
                   onDraftChange={editIntent.setDraft}
+                  onSectionDraftChange={editIntent.setSectionDraft}
+                  onSelectSection={editIntent.setActiveSection}
                   onSave={editIntent.save}
                   onCancel={editIntent.cancel}
                   onDismissError={editIntent.dismissError}

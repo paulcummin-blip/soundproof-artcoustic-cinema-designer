@@ -78,6 +78,7 @@ export default function ProjectReportSystemOverview({
   // overhead channels — resolved once by the report page from the one shared format
   // authority. Null falls back to the project's own Dolby configuration.
   systemFormat = null,
+  commercialIntroduction = null,
   print = false,
 }) {
   const connections = buildSpecificationConnections({ productsSelected, engineeringSummary, dolbyConfig: projectDetails?.dolby_config });
@@ -85,7 +86,14 @@ export default function ProjectReportSystemOverview({
   // REPORT-07D.2: the schedule states what is included; this explains why the
   // products and their deployment are worth having. Role statements only, read
   // from the design's own schedule.
-  const introduction = buildSystemProductsIntroduction({ productsSelected });
+  // ADI-LANG-02: the accepted System & Products section, where ADI has written
+  // one for this design. It REPLACES the assembled introduction rather than
+  // printing beside it, so the page never carries two explanations of the same
+  // product choices. Where no narrative has been accepted, the assembled
+  // introduction remains the deterministic floor.
+  const introduction = (typeof commercialIntroduction === 'string' && commercialIntroduction.trim())
+    ? commercialIntroduction.trim()
+    : buildSystemProductsIntroduction({ productsSelected });
 
   const speakerCount = counts.lcr + counts.surrounds + counts.overheads;
   const summaryLine = [

@@ -46,7 +46,6 @@ import { callWriterProvider } from '../proposalWriter/writerProvider.js';
 import { validateWriterOutput, parseWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { validatorProvenance } from '../proposalWriter/validatorProvenance.js';
 import {
-  COMMERCIAL_SECTIONS,
   DESIGN_INTENT_SECTION,
   commercialSectionsForRecord,
   commercialSectionsFromDraft,
@@ -478,6 +477,11 @@ export async function runReportDesignIntent({
       provider = corrected;
       canonicalDraft = canonicalDesignIntentDraft(provider.output);
       validation = validate({ input:writerInput, output:canonicalDraft });
+      // EVERY protection is applied again to the corrected draft: a correction
+      // rewrites the words, so the section protections are re-read on exactly the
+      // text that would now be accepted. Nothing is carried over from the first
+      // pass, and a correction that reintroduces a protected phrase is refused.
+      applyGuards();
       coverage = null;
       await checkCoverage();
       correction.succeeded = validation?.valid === true;
@@ -495,6 +499,14 @@ export async function runReportDesignIntent({
   // Read only after the draft has passed every gate: the presence of a text field
   // is never on its own an acceptance.
   const text = validation?.valid === true ? designIntentTextFromOutput(acceptedDraft) : null;
+  // ADI-LANG-02: the SAME accepted draft, read once for the five sections that
+  // follow the Design Intent. An optional section the writer returned empty is
+  // absent rather than empty, so the document omits that observation instead of
+  // announcing that none was found. Nothing is inferred, nothing is filled from
+  // anywhere, and a section that is not in this draft is simply not in the record.
+  const acceptedSections = validation?.valid === true
+    ? commercialSectionsForRecord(commercialSectionsFromDraft(acceptedDraft).sections)
+    : null;
   const provenance = validatorProvenance();
 
   const providerIdentity = {
@@ -560,6 +572,10 @@ export async function runReportDesignIntent({
   const record = buildDesignIntentRecord({
     status: DESIGN_INTENT_STATUS.ACCEPTED,
     text,
+    // THE COORDINATED NARRATIVE, saved with the words it was written as: the
+    // Design Intent and the five sections the report prints after it, from one
+    // draft and one request.
+    sections: acceptedSections,
     sourceFingerprints,
     evidencePackFingerprint: pack.pack_fingerprint ?? null,
     inputFingerprint: writerInput.input_fingerprint ?? null,
@@ -589,6 +605,7 @@ export async function runReportDesignIntent({
     reason: null,
     detail: null,
     text,
+    sections: acceptedSections,
     record,
     validation_errors: validation?.violations || [],
     evidence_pack_fingerprint: pack.pack_fingerprint ?? null,

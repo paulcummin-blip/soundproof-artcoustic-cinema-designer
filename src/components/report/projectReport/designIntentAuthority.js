@@ -23,6 +23,8 @@
  * Pure: no React, no DOM, no side effects.
  */
 
+import { readCommercialNarrative } from './commercialSectionCatalogue';
+
 /** The status a narrative must carry to be displayable at all. */
 const ACCEPTED = 'accepted';
 
@@ -91,6 +93,9 @@ export function resolveDesignIntent({
     text: fallback,
     source: DESIGN_INTENT_SOURCE.DETERMINISTIC,
     reason,
+    // No accepted narrative means no coordinated commercial narrative either: the
+    // report prints its own deterministic commentary for every section.
+    sections: {},
   });
 
   if (!record) return asDeterministic('no_saved_narrative');
@@ -128,7 +133,18 @@ export function resolveDesignIntent({
     return asDeterministic('visual_moved');
   }
 
-  return { text, source: DESIGN_INTENT_SOURCE.ASTRA, reason: null };
+  return {
+    text,
+    source: DESIGN_INTENT_SOURCE.ASTRA,
+    reason: null,
+    // ADI-LANG-02: the SAME accepted record's other commercial sections, read by
+    // the same rule as the Design Intent itself. They are displayed only because
+    // the record as a whole is displayable: the evidence, geometry and picture
+    // fingerprints that decide this are shared by every section, so one read
+    // decides the whole narrative and no section can be shown from a record whose
+    // evidence has moved.
+    sections: readCommercialNarrative(record).sections,
+  };
 }
 
 export default resolveDesignIntent;

@@ -205,6 +205,7 @@ export default function ClientReportPage({
             engineeringSummary={printData.engineeringSummary}
             rows={printData.rows}
             systemFormat={printData.systemFormat}
+            commercialIntroduction={printData.commercialIntroduction || null}
             print
           />
         )}
@@ -487,6 +488,7 @@ export default function ClientReportPage({
           <PrintBassCapabilityContent
             bassPerformance={printData.bassPerformance}
             heading={sectionHeading}
+            commercialNarrative={printData.commercialNarrative || null}
           />
         )}
         {printData?.type === "bass-response" && (

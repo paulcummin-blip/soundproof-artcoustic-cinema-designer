@@ -311,7 +311,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     // stage evidences; neither voice belongs here, and nothing is written as
     // though the performance had already been demonstrated in the room.
     ...(isDesignIntent ? [
-      'Design Intent is the commercial opening of the Technical Report. Give the client a reason to want this particular cinema. Use the strongest supported listening benefit to explain a choice the designer made. Leave the equipment list to the facts above. Keep the evidence and every required saved reason intact.',
+      'This is the Technical Report commercial narrative: six sections of one engineering document, requested and returned together. Design Intent is the commercial opening, and it must give the client a reason to want this particular cinema; the five sections that follow it explain their own subject, in their own words, and never repeat it. Allocate each observation to the section whose subject it actually is, return a section with an empty text string where this design has no eligible observation for it, leave the equipment list to the facts above, and keep the evidence and every required saved reason intact.',
     ] : [
       'You are writing at the PROPOSAL stage. The engineering analysis is complete and frozen: this proposal describes the design that has been specified and what it will deliver, not a design whose performance has already been demonstrated in the room. Sound like an experienced home cinema designer presenting a completed design, not an engineer auditing it.',
     ]),

@@ -1,34 +1,40 @@
 /**
  * useEditDesignIntent.js
  * ----------------------
- * The Edit Design Intent flow for a saved Project Report.
+ * The Edit action for a saved Project Report's commercial narrative.
  *
- * Replaces the former Regenerate Design Intent action. The designer opens the
- * currently accepted Design Intent in an editable text field and saves the
- * edited wording directly against the correct Project Report and design
- * version. No provider is called: this is a manual edit, not an ADI
+ * ADI-LANG-02: the report now carries SIX commercial sections, written together
+ * and reviewed together. This hook holds the review state for all six, lets the
+ * designer edit any one of them individually, and saves the whole set in one
+ * explicit act of acceptance. No provider is called: this is a manual edit, not a
  * regeneration.
  *
  * On Save:
- *   - the edited text is persisted against the exact Project Report snapshot
+ *   - the edited sections are persisted against the exact Project Report snapshot
  *     and design version (only payload.design_intent is overwritten);
+ *   - the Design Intent itself is always the record's `text`, so every reader
+ *     written before the coordinated narrative existed reads exactly as it did;
  *   - the report refreshes immediately via the shared update event;
- *   - all engineering evidence, RP22 results, drawings and other report
- *     sections are preserved (the commit write touches only the Design Intent
- *     field);
- *   - the original generated text is retained on the record for recovery;
- *   - subsequent PDF exports use the approved edited text;
+ *   - all engineering evidence, RP22 results, drawings and other report sections
+ *     are preserved;
+ *   - the original generated Design Intent is retained on the record for recovery;
  *   - existing PDF files are never modified.
+ *
+ * Nothing is written until Save is chosen, and Cancel discards every edit.
  *
  * A failed save retains the designer's entries and surfaces the reason.
  */
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { useCallback, useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { isCompleteDesignIntentText } from './designIntentAuthority';
+import {
+  COMMERCIAL_SECTION_CATALOGUE,
+  DESIGN_INTENT_KEY,
+  readCommercialNarrative,
+} from './commercialSectionCatalogue';
 import { buildManualEditRecord } from './designIntentManualEditRecord';
 
-/** The shared event that tells the report to reload its saved Design Intent. */
+/** The shared event that tells the report to reload its saved narrative. */
 const INTENT_UPDATED_EVENT = 'adi-design-intent-updated';
 
 /** Hook status — the single source of truth for the control's UI. */
@@ -39,24 +45,50 @@ export const EDIT_STATUS = Object.freeze({
   ERROR: 'error',
 });
 
-const EMPTY = { status: EDIT_STATUS.IDLE, draft: '', error: null };
+const EMPTY = { status: EDIT_STATUS.IDLE, drafts: {}, activeKey: DESIGN_INTENT_KEY, error: null };
 
 /** The minimum length a finished Design Intent paragraph must carry. */
 const MIN_TEXT_LENGTH = 120;
+
+/** Every section, in reading order, with the stored wording (empty where absent). */
+function draftsFrom(record) {
+  const { sections } = readCommercialNarrative(record);
+  return Object.fromEntries(COMMERCIAL_SECTION_CATALOGUE
+    .map((entry) => [entry.key, typeof sections[entry.key] === 'string' ? sections[entry.key] : '']));
+}
+
+/** The first section this report actually carries, so the review opens on it. */
+function firstPopulatedKey(drafts) {
+  const found = COMMERCIAL_SECTION_CATALOGUE.find((entry) => String(drafts[entry.key] || '').trim().length > 0);
+  return found?.key || DESIGN_INTENT_KEY;
+}
 
 export function useEditDesignIntent({ projectId = null, versionId = null, savedDesignIntentRecord = null, hasAcceptedNarrative = false } = {}) {
   const [state, setState] = useState(EMPTY);
 
   const open = useCallback(() => {
     if (!projectId || !versionId || !hasAcceptedNarrative) return;
-    const existingText = typeof savedDesignIntentRecord?.text === 'string'
-      ? savedDesignIntentRecord.text
-      : '';
-    setState({ status: EDIT_STATUS.EDITING, draft: existingText, error: null });
+    const drafts = draftsFrom(savedDesignIntentRecord);
+    setState({ status: EDIT_STATUS.EDITING, drafts, activeKey: firstPopulatedKey(drafts), error: null });
   }, [projectId, versionId, hasAcceptedNarrative, savedDesignIntentRecord]);
 
-  const setDraft = useCallback((draft) => {
-    setState((prev) => (prev.status === EDIT_STATUS.IDLE ? prev : { ...prev, draft }));
+  /** Which section the editor is showing. Never discards an unsaved edit. */
+  const setActiveSection = useCallback((activeKey) => {
+    setState((prev) => (prev.status === EDIT_STATUS.IDLE ? prev : { ...prev, activeKey }));
+  }, []);
+
+  /** Edit one section's wording. Each section is edited on its own. */
+  const setSectionDraft = useCallback((key, value) => {
+    setState((prev) => (prev.status === EDIT_STATUS.IDLE
+      ? prev
+      : { ...prev, drafts: { ...prev.drafts, [key]: value } }));
+  }, []);
+
+  /** Edit the section currently shown. */
+  const setDraft = useCallback((value) => {
+    setState((prev) => (prev.status === EDIT_STATUS.IDLE
+      ? prev
+      : { ...prev, drafts: { ...prev.drafts, [prev.activeKey]: value } }));
   }, []);
 
   const cancel = useCallback(() => {
@@ -65,9 +97,15 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
 
   const save = useCallback(async () => {
     if (!projectId || !versionId) return;
-    const editedText = String(state.draft || '').trim();
+    const drafts = state.drafts || {};
+    const editedText = String(drafts[DESIGN_INTENT_KEY] || '').trim();
     if (editedText.length < MIN_TEXT_LENGTH) {
-      setState((prev) => ({ ...prev, status: EDIT_STATUS.EDITING, error: 'The Design Intent needs at least a short paragraph. Add a little more before saving.' }));
+      setState((prev) => ({
+        ...prev,
+        status: EDIT_STATUS.EDITING,
+        activeKey: DESIGN_INTENT_KEY,
+        error: 'The Design Intent needs at least a short paragraph. Add a little more before saving.',
+      }));
       return;
     }
     setState((prev) => ({ ...prev, status: EDIT_STATUS.SAVING, error: null }));
@@ -80,6 +118,7 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
       const record = buildManualEditRecord(savedDesignIntentRecord, editedText, {
         editedBy,
         now: new Date().toISOString(),
+        sections: drafts,
       });
       const response = await base44.functions.invoke('commitReportDesignIntent', {
         ...documentEditingFields(projectId),
@@ -90,37 +129,45 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
       const data = response?.data || {};
       if (data.ok === true) {
         setState(EMPTY);
-        // Tell the report to reload its saved Design Intent so the edited text
-        // is displayed immediately, from the same authority every read uses.
+        // Tell the report to reload its saved narrative so the edited sections
+        // are displayed immediately, from the same authority every read uses.
         window.dispatchEvent(new Event(INTENT_UPDATED_EVENT));
       } else {
         setState((prev) => ({
           ...prev,
           status: EDIT_STATUS.EDITING,
-          error: data.error || data.reason || 'The edited Design Intent could not be saved. Your text is unchanged here; please retry.',
+          error: data.error || data.reason || 'The edited narrative could not be saved. Your text is unchanged here; please retry.',
         }));
       }
     } catch (err) {
       setState((prev) => ({
         ...prev,
         status: EDIT_STATUS.EDITING,
-        error: err?.message || 'The edited Design Intent could not be saved. Your text is unchanged here; please retry.',
+        error: err?.message || 'The edited narrative could not be saved. Your text is unchanged here; please retry.',
       }));
     }
-  }, [projectId, versionId, state.draft, savedDesignIntentRecord]);
+  }, [projectId, versionId, state.drafts, savedDesignIntentRecord]);
 
   const dismissError = useCallback(() => {
     setState((prev) => (prev.status === EDIT_STATUS.ERROR ? EMPTY : prev));
   }, []);
 
+  const activeKey = state.activeKey || DESIGN_INTENT_KEY;
+
   return {
     ...state,
+    activeKey,
+    // The wording of the section currently shown, for a control that edits one
+    // section at a time.
+    draft: String(state.drafts?.[activeKey] || ''),
     hasAcceptedNarrative,
     canEdit: hasAcceptedNarrative,
     isBusy: state.status === EDIT_STATUS.SAVING,
     isEditing: state.status === EDIT_STATUS.EDITING || state.status === EDIT_STATUS.SAVING,
     open,
     setDraft,
+    setSectionDraft,
+    setActiveSection,
     save,
     cancel,
     dismissError,

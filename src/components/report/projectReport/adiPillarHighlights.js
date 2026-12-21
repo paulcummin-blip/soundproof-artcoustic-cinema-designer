@@ -60,10 +60,29 @@ import { buildPillarCommentary } from './adiPillarCommentary';
 
 /** The three pillars, in reading order, with their stable ids and colours. */
 export const ADI_PILLARS = Object.freeze([
-  { id: 'spatial-resolution', title: 'Spatial Resolution', colour: PARAM_CATEGORY_COLOURS['Spatial Resolution'] },
-  { id: 'dynamic-range', title: 'Dynamic Range', colour: PARAM_CATEGORY_COLOURS['Dynamic Range'] },
-  { id: 'timbre-matching', title: 'Timbre Matching', colour: PARAM_CATEGORY_COLOURS['Timbre Matching'] },
+  { id: 'spatial-resolution', title: 'Spatial Resolution', colour: PARAM_CATEGORY_COLOURS['Spatial Resolution'], section: 'spatial_resolution' },
+  { id: 'dynamic-range', title: 'Dynamic Range', colour: PARAM_CATEGORY_COLOURS['Dynamic Range'], section: 'dynamic_range' },
+  { id: 'timbre-matching', title: 'Timbre Matching', colour: PARAM_CATEGORY_COLOURS['Timbre Matching'], section: 'timbre_matching' },
 ]);
+
+/**
+ * ADI-LANG-02: the pillar's own accepted commercial section, where the report
+ * holds one.
+ *
+ * A generated section REPLACES the pre-authored observation for that pillar; the
+ * two are never printed together. The pre-authored library remains the
+ * deterministic floor for a report with no accepted narrative, which is what the
+ * document prints whenever ADI has not written for this design.
+ *
+ * @param {Object} pillar — one ADI_PILLARS entry
+ * @param {Object|null} sections — the accepted narrative, keyed by record key
+ * @returns {string|null}
+ */
+function acceptedPillarCommentary(pillar, sections) {
+  const text = sections && typeof sections === 'object' ? sections[pillar.section] : null;
+  const trimmed = typeof text === 'string' ? text.trim() : '';
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 /** The weakest level that may still be raised as a positive highlight (L2). */
 const MIN_POSITIVE_LEVEL_RANK = 2;
@@ -262,7 +281,8 @@ export function buildAdiPillarHighlights(sources = {}) {
       title: pillar.title,
       colour: pillar.colour,
       parameters,
-      commentary: buildPillarCommentary(pillar.title, parameters, sources),
+      commentary: acceptedPillarCommentary(pillar, sources.commercialSections)
+        || buildPillarCommentary(pillar.title, parameters, sources),
       hasEvidence: parameters.length > 0,
     };
   });

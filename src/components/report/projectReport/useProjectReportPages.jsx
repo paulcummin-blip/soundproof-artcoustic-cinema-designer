@@ -197,7 +197,11 @@ export function useProjectReportPages({
     dolbyConfig: projectDetails?.dolby_config,
     sevenBedLayoutType: projectDetails?.seven_bed_layout_type,
     displayType: resolveDisplayType(projectDetails),
-  }), [engineeringSummary, productsSelected, seatingPositions, roomDims, projectDetails]);
+    // ADI-LANG-02: the pillar's own accepted commercial section, where ADI has
+    // written one for this design. It replaces that pillar's pre-authored
+    // observation; the library remains the floor where nothing has been accepted.
+    commercialSections: designIntent?.sections || null,
+  }), [engineeringSummary, productsSelected, seatingPositions, roomDims, projectDetails, designIntent]);
 
   // The Visual Report's own pages — its existing order and its existing
   // presentation, exactly as the Visual Report prints them. No parameter card is
@@ -527,12 +531,18 @@ export function useProjectReportPages({
       bassPages.push({
         id: "bass-capability",
         category: "Bass Performance",
+        // ADI-LANG-02: the accepted Subwoofer System section is printed with the
+        // bass assessment it explains, on the screen and in the issued document.
         visual: (
-          <ClientBassCapability bassPerformance={bassPerformance} />
+          <ClientBassCapability
+            bassPerformance={bassPerformance}
+            commercialNarrative={designIntent?.sections?.subwoofer_system || null}
+          />
         ),
         printData: {
           type: "bass-capability",
           bassPerformance,
+          commercialNarrative: designIntent?.sections?.subwoofer_system || null,
         },
       });
       bassPages.push({
@@ -698,7 +708,7 @@ export function useProjectReportPages({
       ...summaryPages,
       ...closingPages,
     ];
-  }, [p19Graph, p5Snapshot, p5SeatResults, p9Snapshot, p9Overhead, bestListeningArea, timbreConsistency, frontSoundstage, nonScreenSoundstage, highlights, screenSeating, hasSeatingPosition, recommendedSeatingPosition, bassPerformance, roomDims, rsp, rspSourceLabel, screenFrontPlaneM, screenWidthM, screen, placedSpeakers, appState?.acousticTreatmentEnabled, appState?.selectedAbfuserQty, appState?.abfuserQtySource, appState?.lcrAimMode, coverageSentence, reportGeometry, reportSystem, perSeatPerformance, projectId, overheadLayerInstalled]);
+  }, [p19Graph, p5Snapshot, p5SeatResults, p9Snapshot, p9Overhead, bestListeningArea, timbreConsistency, frontSoundstage, nonScreenSoundstage, highlights, screenSeating, hasSeatingPosition, recommendedSeatingPosition, bassPerformance, roomDims, rsp, rspSourceLabel, screenFrontPlaneM, screenWidthM, screen, placedSpeakers, appState?.acousticTreatmentEnabled, appState?.selectedAbfuserQty, appState?.abfuserQtySource, appState?.lcrAimMode, coverageSentence, reportGeometry, reportSystem, perSeatPerformance, projectId, overheadLayerInstalled, designIntent]);
 
   // ── The Project Report's composition ────────────────────────────────────
   // The document is an EDIT of the two reports, not a third one: the merged
@@ -789,6 +799,10 @@ export function useProjectReportPages({
         rows: screenSeating.rows,
         viewingNarrative,
         systemFormat,
+        // ADI-LANG-02: the accepted System & Products section, where ADI has
+        // written one. It replaces the assembled introduction on the page AND in
+        // the printed document, so the issued report reads exactly as the screen.
+        commercialIntroduction: designIntent?.sections?.system_products || null,
       },
       visual: (
         <ProjectReportSystemOverview
@@ -798,6 +812,7 @@ export function useProjectReportPages({
           rows={screenSeating.rows}
           viewingNarrative={viewingNarrative}
           systemFormat={systemFormat}
+          commercialIntroduction={designIntent?.sections?.system_products || null}
         />
       ),
     };
