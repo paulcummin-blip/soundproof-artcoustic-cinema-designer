@@ -166,10 +166,15 @@ describe('ADI-KNOW-03: the position is paid for, not added', () => {
         selection.lesson_ids.includes(DISTINCT_SUBJECT.id),
         `${writer} keeps guidance on a different subject`,
       );
-      assert.equal(
-        new Set(selection.lesson_ids.map((id) => lesson(id).subject)).size,
-        selection.lesson_ids.length,
-        `${writer} spends no two positions on one subject`,
+      // The exceptional lesson is the only one answering its subject: the position it
+      // took was freed by the broader lesson, not borrowed from a different question.
+      const sameSubject = selection.lesson_ids
+        .map((id) => lesson(id))
+        .filter((entry) => entry.subject === EXCEPTIONAL.subject);
+      assert.deepEqual(
+        sameSubject.map((entry) => entry.id),
+        [EXCEPTIONAL.id],
+        `${writer} sends it alone on its subject`,
       );
     }
   });

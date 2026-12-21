@@ -354,6 +354,33 @@ real lessons. The longest approved lesson is roughly 1,500 characters, so a smal
 ceiling would quietly reduce every task to two lessons and leave the third position
 decorative.
 
+### Guidance gated on evidence strength
+
+ADI-KNOW-03, ADI-LANG-012. Two characteristics describe how good this cinema's own
+published results are, rather than what the design is made of or what the customer
+asked for: a notable strength, and a modest reading. A lesson whose eligibility is one of them is
+guidance about interpreting the strength of the evidence, and it is narrow by
+construction: it lists few sections, and only the designs that genuinely qualify meet
+its condition. Scoring breadth and incidence alone penalised it twice, so an eligible
+lesson could rank fourth of twenty-three against a ceiling of three and stay silent.
+
+Meeting that classification now counts as one verified characteristic, worth exactly
+what one characteristic was already worth. Three limits keep it honest:
+
+- **It is a score, never a guarantee.** The lesson still earns its place against the
+  rest of the catalogue. Nothing is reserved for it.
+- **Only a stated classification counts.** A design that states neither receives
+  nothing, and an absent fact still excludes nothing.
+- **The position is paid for by redundancy.** Where that lesson and a broader lesson
+  on the same subject would both be sent, the broader one steps back and remains
+  available as a substitute if the reserved lesson cannot be sent. The position was
+  already being spent on that subject; it is not taken from a different question.
+
+No ceiling, character budget, declared weight, relevance signal, eligibility rule or
+writer input changed. The selection reports `coverage_lesson_id` when the reserved
+lesson actually fitted the ceiling, so the outcome is read from the selection
+metadata rather than inferred.
+
 ### Measured contribution
 
 Measured across the eight disposable cinemas of the ADI-LANGUAGE-01B fixtures, in
@@ -448,6 +475,7 @@ in source is not available in Production until the app is published.
 | `adi-language-2026-12-21.3` | 2026-12-21 | ADI-LANGUAGE-01B. Selection becomes project-aware: it reads a compact allow-listed summary of the verified facts the writer already holds. Universal principles move into a permanent block that never competes for a specialist position. ADI-LANG-029 records the permanent principle that the specified product is celebrated on its own merits. Declared editorial weights and a stable id tie-break replace catalogue order. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
 | `adi-language-2026-12-21.7` | 2026-12-21 | ADI-KNOW-03. Two conditional lessons read from the Education Library: ADI-LANG-031 separates how loud the bass is from how deep it reaches, and ADI-LANG-032 puts the design decisions before the expenditure. No engineering calculation, product selection rule or evidence rule changed. |
 | `adi-language-2026-12-21.8` | 2026-12-21 | REPORT-08E refinement. The permanent principles block gains one universal factual protection: the difference between a published output target and the predicted post-equalisation capability is never described as unused playback headroom, spare capacity or a numerical equalisation allowance. It forbids one reading of a published pair of figures and never asks a writer to discuss subwoofers or equalisation. The positive explanation stays conditional in ADI-LANG-030, whose relevance is now the narrow published output assessment (P14 target and post-eq capability both stated) rather than subwoofer count or a strong bass grade. No lesson or prompt budget increased. |
+| `adi-language-2026-12-21.9` | 2026-12-21 | ADI-LANG-012 exceptional engineering result selection correction. Meeting the evidence classification of the project's own published results counts as one verified characteristic, so guidance gated on the strength of that evidence is no longer ranked as though its gate did not exist; where it and broader guidance on the same subject would both be sent, the broader one steps back and remains available as a substitute. ADI-LANG-012 now reaches both writers on an exceptional design and stays absent from a modest or merely notable one. No ceiling, character budget, declared weight, relevance signal, eligibility rule, engineering calculation, fingerprint or stored narrative changed. Preparatory to the wider ADI-KNOW-03 workstream, which remains open. |
 | `adi-language-2026-12-21.6` | 2026-12-21 | REPORT-08E. ADI-LANG-030 records that an equalisation allowance and safety margin already deducted from a published output capability is never described as spare headroom, spare capacity or a reserve still in hand, and that output capability is never presented as available at the extension frequency. Conditional, weight 2, subject 05. The factual half is ADI Knowledge K-A07-02. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
 
 A revision bumps `ADI_LANGUAGE_VERSION` and adds a row here. The version is recorded

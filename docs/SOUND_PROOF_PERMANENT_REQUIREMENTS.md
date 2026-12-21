@@ -847,6 +847,18 @@ permanent human-readable reference.
   owns a subwoofer but published no such pair receives neither, and no lesson, prompt or
   provider-call budget may be raised to make it fit. A conditional lesson is never
   promoted into the permanent block merely because it failed to win a selection position.
+- **Guidance gated on evidence strength is not left silent.** ADI-LANG-012. Meeting the
+  evidence classification of this project's own published results — a notable strength,
+  and never a modest reading — counts as one verified characteristic in lesson
+  selection, worth exactly what one characteristic already was. Where that lesson and a
+  broader lesson on the same subject would both be sent, the broader one steps back and
+  remains available as a substitute, so the position is paid for by redundancy rather
+  than taken from a different question. It is a score and never a guarantee: the lesson
+  still earns its place against the rest of the catalogue, only a positively stated
+  classification counts, and no ceiling, character budget, declared weight, relevance
+  signal, eligibility rule, engineering calculation, fingerprint or writer input
+  changed. Recorded as preparatory to the wider ADI-KNOW-03 workstream, which remains
+  open; it approves no further knowledge and activates no Education Library content.
 
 **Enforced by**
 
@@ -858,7 +870,7 @@ permanent human-readable reference.
 | Deterministic budgeted, project-aware selection | `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` |
 | Verified relevance summary and approved array list | `base44/shared/adiLanguage/projectRelevance.js` |
 | Prompt connection, both writers | `base44/shared/proposalWriter/writerPromptBuilder.js` |
-| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs`, `test/adi-lang01b-project-aware-selection.test.mjs`, `test/adi-lang01b-customer-brief-influence.test.mjs`, `test/adi-lang01b-product-and-evidence-relevance.test.mjs`, `test/report08e-equalisation-allowance.test.mjs` |
+| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs`, `test/adi-lang01b-project-aware-selection.test.mjs`, `test/adi-lang01b-customer-brief-influence.test.mjs`, `test/adi-lang01b-product-and-evidence-relevance.test.mjs`, `test/report08e-equalisation-allowance.test.mjs`, `test/adi-know-03-exceptional-coverage.test.mjs` |
 | Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
 | Permanent reference | `docs/ADI_LANGUAGE.md` |
 
@@ -887,6 +899,11 @@ Artcoustic technology, product knowledge and experienced designer judgement. The
   specification authority, and no product database is reproduced.
 - **Writer integration.** Only reviewed explanations from adiKnowledge.js may reach Proposal and Report Design Intent. Preserve claim grounding, subject limits and input identities. No runtime source retrieval or new calls. Covered by test/adi-knowledge-writers.test.mjs.
 - **Knowledge about a condition is offered only where that condition is stated.** REPORT-08E. A record that explains an assessment allowance is gated on the assessment itself: K-A07-05 is offered only where the Parameter 14 evidence published both the selected target and the post-equalisation capability, and never merely because a design owns a subwoofer. Knowledge records carry the positive understanding (why the capability is specified as it is), while the prohibition on misreading it lives in the ADI Language permanent principles, so the explanation and the protection reach a writer independently. A record being documented is never the same as being executable, and a fixture must show it reaching the assembled prompt before the principle is treated as active.
+- **ADI-KNOW-03 remains in progress.** The ADI-LANG-012 selection correction is
+  recorded as preparatory work only. It closes one selection limit in the language
+  authority; it does not activate Education Library knowledge, complete the coordinated
+  commercial intelligence workstream, approve any further record or begin further
+  ingestion. Covered by `test/adi-know-03-exceptional-coverage.test.mjs`.
 - **Manufacturer material is not engineering evidence.** Published manufacturer
   claims are qualified or withheld in the reference's claim register, and no acoustic
   correction, threshold or performance value is derived from an illustration.
