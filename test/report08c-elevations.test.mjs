@@ -11,7 +11,7 @@ export * from './src/components/library/elevationDrawingAssets.js';
 export * from './src/components/library/exportDiagnostics.js';
 export * from './src/components/library/drawingCaptureRaster.js';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'cjs',alias:{'@':resolve('src')}}).outputFiles[0].text;
 const mod={exports:{}};
-new Function('module','exports',code.replaceAll('record = null;', 'record = null; if (typeof error !== "undefined") console.error(error.message);'))(mod,mod.exports);
+new Function('module','exports',code)(mod,mod.exports);
 const {prepareElevationDrawings,rasteriseDrawingPage,beginExportDiagnostics,readLatestDrawingRun}=mod.exports;
 const ids=['front','left','right'].map(x=>'pdf-elevation-'+x);
 let encoded, revoked, canvas, fail, markup;
@@ -22,7 +22,7 @@ function fixture(art='FACE'){
  const doc={defaultView:{getComputedStyle:()=>({getPropertyValue:k=>k==='stroke-width'?'0.4':''})},
  getElementById:id=>pages[id],createElement:()=>({style:{},setAttribute(){},getBoundingClientRect:rect}),createElementNS:()=>({})};
  for(const id of [...ids,'pdf-other']){
- const root={ownerDocument:doc,outerHTML:'<svg><defs><clipPath/></defs><svg transform="rotate(90)"><image href="'+art+'"/></svg><text/></svg>',
+ const root={getAttribute(){},ownerDocument:doc,outerHTML:'<svg><defs><clipPath/></defs><svg transform="rotate(90)"><image href="'+art+'"/></svg><text/></svg>',
  getBoundingClientRect:rect,querySelectorAll:()=>[{}],replaceWith(img){page.node=img},
  cloneNode(){return {style:style(),content:this.outerHTML,querySelectorAll:()=>[{style:style()}],querySelector:()=>true,insertBefore(face){this.font=face.textContent},getAttribute(){},setAttribute(k,v){this[k]=v}}}};
  const page=pages[id]={id,node:root,ownerDocument:doc,getBoundingClientRect:rect,querySelectorAll:()=>page.node===root?[root]:[]};
