@@ -826,6 +826,52 @@ permanent human-readable reference.
 
 ---
 
+## 15. ADI Knowledge: specialist understanding, never authority
+
+ADI-KNOW-01. `docs/ADI_KNOWLEDGE.md` is the cumulative master reference for the
+specialist understanding behind a design decision: cinema design principles,
+Artcoustic technology, product knowledge and experienced designer judgement. It is
+documentation only.
+
+- **Four authorities stay separate.** Engineering evidence establishes truth,
+  Commercial Intelligence selects what deserves emphasis, ADI Language governs
+  expression, and ADI Knowledge explains why a decision matters. Knowledge never
+  calculates, grades, selects or claims.
+- **Classification is explicit.** Every record is K1 general principle, K2
+  manufacturer philosophy, K3 product characteristic, K4 conditional application or
+  K5 project-specific performance, and unsupported or superseded material is held in
+  a withheld state and is never selectable.
+- **General knowledge needs no measurement; it never establishes one.** An approved
+  principle may be explained without project data. It can never become a result for
+  this room, and a model-specific statement needs model-specific evidence from the
+  existing product and engineering authorities.
+- **No second authority is created.** The product catalogue remains the only product
+  identity and array classification, the Speaker Data Library remains the only
+  specification authority, and no product database is reproduced.
+- **Nothing is in production.** No selector, database, vector store, provider call or
+  runtime document retrieval exists. Knowledge reaches a writer only through a
+  separately approved implementation using the existing budgeted selection.
+- **Manufacturer material is not engineering evidence.** Published manufacturer
+  claims are qualified or withheld in the reference's claim register, and no acoustic
+  correction, threshold or performance value is derived from an illustration.
+- **Maintenance.** "Add this to ADI Knowledge" means classify, cite the source, check
+  against existing records, consolidate rather than duplicate, state conditions and
+  exclusions, and approve explicitly. A dealer or customer preference stays with its
+  project unless separately approved and generalised.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Master reference and record classification | `docs/ADI_KNOWLEDGE.md` |
+| Source inventory and per-publication notes | `docs/adi/ADI_KNOWLEDGE_SOURCE_REVIEW.md`, `docs/adi/knowledge-review/` |
+| Product identity and the seven array models | `base44/shared/proposalProductCatalogue.js` |
+| Product specifications | Speaker Data Library (`SpeakerProduct`, `SpeakerSpecification`) |
+| Editorial expression | `base44/shared/adiLanguage/`, `docs/ADI_LANGUAGE.md` |
+| Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

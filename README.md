@@ -80,3 +80,22 @@ Three suites protect it: `test/adi-lang01b-project-aware-selection.test.mjs`,
 `docs/ADI_LANGUAGE.md` is the permanent reference. "Add this to ADI Language" is a
 recognised development instruction: record the lesson, extract the principle, set
 its scope and conditions, approve it, and add it to the catalogue in one place.
+
+## ADI Knowledge
+
+Section 15 of the register records ADI-KNOW-01. `docs/ADI_KNOWLEDGE.md` is the
+cumulative master reference for ADI Knowledge: the specialist understanding an
+experienced Artcoustic designer brings to a project, classified K1 to K5 and kept
+strictly subordinate to the engineering evidence, commercial intelligence and ADI
+Language authorities.
+
+It is documentation only. No selector, database, provider call or runtime document
+retrieval exists, and nothing in it reaches a writer until a later implementation
+stage is separately approved. Its per-publication source notes, including the
+Education Library and the manufacturer report, live in `docs/adi/knowledge-review/`
+and are indexed by `docs/adi/ADI_KNOWLEDGE_SOURCE_REVIEW.md`.
+
+"Add this to ADI Knowledge" is a recognised development instruction: classify the
+observation, cite its source, check it against the existing records, consolidate
+rather than duplicate, state its conditions and exclusions, and approve it
+explicitly before it can ever be used.
