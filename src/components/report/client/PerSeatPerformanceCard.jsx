@@ -122,6 +122,12 @@ export default function PerSeatPerformanceCard({ seat, layout, print }) {
         {rows.map((row) => (
           <div key={row.key} style={{
             display: "flex",
+            // REPORT-08D. A published value and its unit are never shortened.
+            // The label and the level pill hold the first line; a value that does
+            // not fit there wraps to its own line at full width rather than being
+            // ellipsised — "≤4 dB" printed as "≤4 d" was a truncated result, not
+            // a narrower one. Nothing is scaled down to achieve it.
+            flexWrap: "wrap",
             alignItems: "center",
             gap: 4,
             minHeight: card.rowMinHeight,

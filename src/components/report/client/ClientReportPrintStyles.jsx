@@ -338,6 +338,19 @@ export default function ClientReportPrintStyles() {
         margin-bottom: 4mm;
       }
 
+      /* ── Product note — the page's last block ──
+         REPORT-08D. The illustrated page is a fixed A4 height, and this note is
+         its final block. It used to be the only item in that column that could
+         shrink, so a longer note was compressed below the height its own text
+         needs: the last line's descenders were cut by the note's own box while
+         the page still showed white space beneath it. The note now keeps the
+         height its content needs, and the drawing region above it gives up the
+         space instead, so nothing is clipped and no type, page or guard changes. */
+      body.client-report-printing .client-report-print-product {
+        flex: 0 0 auto;
+        overflow: visible;
+      }
+
       /* ── Result region — sits directly beneath the drawing ── */
       body.client-report-printing .client-report-print-result {
         flex-shrink: 0;
@@ -658,6 +671,12 @@ export default function ClientReportPrintStyles() {
           width: 100%;
           box-sizing: border-box;
           margin-bottom: 4mm;
+        }
+
+        /* ── Product note — the page's last block (REPORT-08D) ── */
+        .client-report-print-product {
+          flex: 0 0 auto;
+          overflow: visible;
         }
 
         /* ── Result region — sits directly beneath the drawing ── */
