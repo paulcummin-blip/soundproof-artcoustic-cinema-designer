@@ -1,6 +1,6 @@
 # ADI Knowledge — master reference
 
-**ADI-KNOW-01B · Draft 1 · 21 December 2026 · Prepared for human review**
+**ADI-KNOW-01B · Draft 2 · 21 December 2026 · Prepared for human review**
 
 | | |
 |---|---|
@@ -130,11 +130,11 @@ Eleven records, 72 pages. Issue 04 is unlocated: no such record exists in the li
 | `docs/adi/PROPOSAL_EDITORIAL_PRINCIPLES.md`, `PROPOSAL_DOCUMENT_REVIEW.md`, `PROPOSAL_CLIENT_CONTEXT.md` | Proposal editorial identity |
 | `docs/REPORT_07D_2R_EDITORIAL_LIBRARY.md` | Report commercial editorial library |
 
-### 4.4 Not available
+### 4.4 Partner Portal and outstanding sources
 
 | Source | State |
 |---|---|
-| Eleven Partner Portal technology subjects | Identified in earlier discussion as supporting sources. Their content was never supplied and their titles are not recorded in the repository, so they are outstanding. The count is preserved; the titles must be re-supplied by the product owner rather than reconstructed. |
+| [TEC · Artcoustic Technology](adi/knowledge-review/TEC.md) | All eleven topics summarised from authenticated page text. Internal review only. Model data, illustrations and videos remain separate. |
 | Manufacturer model-specific array data | Not supplied. No per-model polar, coverage or time-alignment data is held. |
 | Manufacturer bandpass model list | Not supplied. The document describes the construction without naming the models that use it. |
 | Education Issue 04 | Does not exist in the library. |
@@ -809,15 +809,15 @@ Manufacturer knowledge, from ART and the existing product authority. Every recor
 
 ### B11 · Dolby Atmos applications
 
-No record. The manufacturer document does not address Atmos applications, and no supplied source establishes the manufacturer's position. Format statements remain with the design evidence and the applicable assessed parameters. **Outstanding source required.**
+[TEC 10](adi/knowledge-review/TEC.md) describes object placement and height in Atmos mixes. For a verified overhead layout, explain how a film can use the space above the seating. Confirm the actual format separately. The portal mentions Spitfire Q in DARDT. Confirm current model listings before using that detail. No certification or endorsement follows.
 
 ### B12 · Danish design and architectural integration
 
-No approved record. The architectural opportunity of a shallow on-wall cabinet is covered as conditional knowledge under B14 and A12. A claim about Danish design or a specific design heritage is unverified and is not adopted. **Outstanding manufacturer information required.**
+[TEC introduction](adi/knowledge-review/TEC.md) traces the slim cabinet design to Danish design traditions. Where shallow depth matters, explain what space the specified cabinet leaves for this installation. Check actual dimensions and mounting clearances. Design heritage establishes no manufacturing location.
 
 ### B13 · Manufacture and craftsmanship
 
-No record. Driver construction detail in ARR p. 5 is recorded as conditional knowledge only, and no manufacturing or craftsmanship claim is supported. **Outstanding manufacturer information required.**
+[TEC 11](adi/knowledge-review/TEC.md) describes hand manufacture at a European factory. Keep this as manufacturer background until product scope and current customer wording are confirmed. Do not infer a particular country, component origin or acoustic result.
 
 ### B14 · On-wall loudspeaker design and installation flexibility
 
@@ -906,7 +906,7 @@ The catalogue at `base44/shared/proposalProductCatalogue.js` is the product iden
 - **Missing** Manufacturer performance data for the treatment itself.
 - **Status** Structure only.
 
-**Precise information the manufacturer or product owner could supply:** the model list for the bandpass construction; per-model polar and coverage data; application guidance distinguishing the soundbar formats; installation depth and venting requirements per subwoofer; the Dolby Atmos position; the Danish design and manufacture narrative; and the eleven Partner Portal technology subjects.
+**Precise information the manufacturer or product owner could supply:** the model list for the bandpass construction; per-model polar and coverage data; application guidance distinguishing the soundbar formats; installation depth and venting requirements per subwoofer. See section 13 for outstanding permissions and product scope.
 
 ---
 
@@ -1028,11 +1028,11 @@ The constraint that must survive any implementation: knowledge makes an eligible
 
 ## 13. Missing sources and questions for the product owner
 
-1. The eleven Partner Portal technology subjects: titles and content, or confirmation that they remain out of scope.
+1. TEC covers all eleven titles. Check original graphics or videos before relying on details beyond the reviewed text.
 2. Which subwoofer models use the bandpass construction described in ART p. 2.
 3. Per-model polar, coverage and directivity data for the seven array models, and whether any two share a cabinet or array geometry.
-4. The manufacturer's Dolby Atmos position.
-5. The Danish design and manufacture narrative, if it is to be used at all.
+4. Current model-specific Dolby tool listings if needed for client copy.
+5. Approved customer wording and applicable models for design heritage and hand manufacture.
 6. Application boundaries between the six soundbar products.
 7. Installation depth and venting requirements per subwoofer and per in-wall product.
 8. GET pp. 2–3 of the published-size edition, to complete the workflow read.
@@ -1066,7 +1066,7 @@ Recorded so they are not mistaken for resolved. ADI-LANG-01B is not reopened by 
 - **Provenance of the 01B BEFORE table.** The measurement output did not identify its comparison revision, so its before-column must not be described as the original baseline.
 - **Prompt totals.** The ADI block counts and the whole-prompt counts measure different things, and no revision-identified component breakdown exists for the Design Intent growth.
 - **Regression evidence.** Four executed failures were reproduced against baseline; the wider suites were count-matched only. Two suites cannot execute and remain unverified, not passed.
-- **Source completeness.** Two pages of GET and several visual passes remain unread, and no Education Issue 04 exists.
+- **Source completeness.** Two pages of GET and several visual passes remain unread, and Education Issue 04 is absent from the inventory.
 - **Commercial editorial acceptance** of ADI-LANG-01B remains outstanding and is unaffected by this document.
 
 ---
@@ -1076,5 +1076,6 @@ Recorded so they are not mistaken for resolved. ADI-LANG-01B is not reopened by 
 | Version | Date | Change |
 |---|---|---|
 | ADI-KNOW-01B · Draft 1 | 2026-12-21 | Master reference established. Part A from eleven Education publications, Part B from the manufacturer report and the product authority, Part C product structure, Part D ten approved designer principles, claim qualification register, maintenance procedure. Documentation only. |
+| ADI-KNOW-01B · Draft 2 | 2026-12-21 | Added TEC source notes and conditional context for B11–B13. No new approved claims. |
 
 A revision adds a row here and updates the affected record. Nothing in this file changes production writing behaviour until a later implementation stage is separately approved.
