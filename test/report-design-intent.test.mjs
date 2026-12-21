@@ -82,12 +82,15 @@ describe('the Design Intent brief', () => {
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/design intent/i);
     expect(DESIGN_INTENT_REQUIREMENT).not.toMatch(/Begin with a professional recommendation/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/never announce a recommendation/i);
-    // The content the block explains: design choices, picture and sound,
-    // performance strengths and limitations relevant to the client.
+    // The content the block explains: design choices, picture and sound, and the
+    // performance strengths that make this room worth investing in. REPORT-07D.2:
+    // a routine limitation is not part of the opening; only a genuine material
+    // shortfall against an agreed requirement may be stated.
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/design choices/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/relationship between the picture and the sound/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/performance strengths/i);
-    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/limitations relevant to the client/i);
+    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/genuine material shortfall against a requirement the client has already agreed/i);
+    expect(DESIGN_INTENT_REQUIREMENT).not.toMatch(/limitations relevant to the client/i);
     // The copy is driven by this project's own facts rather than recited from a
     // schedule, and the room dimensions are not repeated.
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/DRIVE THE COPY WITH THIS PROJECT'S OWN FACTS/i);
@@ -143,9 +146,15 @@ describe('the Design Intent brief', () => {
     // Spatial resolution, timbre and dynamic range are made specific.
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/name a layer, channel or product only where needed to explain a distinctive relationship/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/close tonal consistency/i);
-    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/one scoped sentence describing tonal consistency/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/within the groups the evidence assessed/i);
-    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/published capability of each relevant layer at its assessed position/i);
+    // REPORT-07D.2: timbre explains natural, consistent sound (voices keeping
+    // their character, consistency across the seating), never one repeated
+    // sentence about matched front loudspeakers.
+    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/a voice or an effect keeping its character as the loudspeakers hand it on/i);
+    // Dynamic range is the contrast and scale of a film soundtrack, never a
+    // comparison of the two speaker groups' maximum output.
+    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/contrast between quiet and demanding passages/i);
+    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/never raise a limiting layer here/i);
     // The bass is stated from the published extension, and no gain is invented.
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/predicted low-frequency response/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/never invent room gain/i);

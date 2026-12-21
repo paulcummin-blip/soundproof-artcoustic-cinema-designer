@@ -24,6 +24,7 @@ import {
   productEntries,
 } from '@/components/report/projectReport/adiDesignHighlights';
 import { buildRp22Performance } from '@/components/report/projectReport/systemRp22Performance';
+import { buildSystemProductsIntroduction } from '@/components/report/projectReport/systemProductsIntroduction';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
@@ -81,6 +82,10 @@ export default function ProjectReportSystemOverview({
 }) {
   const connections = buildSpecificationConnections({ productsSelected, engineeringSummary, dolbyConfig: projectDetails?.dolby_config });
   const { counts } = connections;
+  // REPORT-07D.2: the schedule states what is included; this explains why the
+  // products and their deployment are worth having. Role statements only, read
+  // from the design's own schedule.
+  const introduction = buildSystemProductsIntroduction({ productsSelected });
 
   const speakerCount = counts.lcr + counts.surrounds + counts.overheads;
   const summaryLine = [
@@ -169,6 +174,17 @@ export default function ProjectReportSystemOverview({
           marginBottom: print ? '5mm' : 16,
         }}>
           {summaryLine}
+        </div>
+      )}
+
+      {introduction && (
+        <div style={{
+          fontSize: print ? reportTypeSize('body') : 12,
+          lineHeight: 1.5,
+          color: '#3E4349',
+          marginBottom: print ? '4mm' : 14,
+        }}>
+          {introduction}
         </div>
       )}
 

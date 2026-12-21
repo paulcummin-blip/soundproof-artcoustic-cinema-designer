@@ -44,7 +44,6 @@ import {
   collectEligibleEvidence,
   levelRank,
   levelLabel,
-  isStrength,
 } from './adiHighlightImportance';
 import {
   PARAM_CATEGORIES,
@@ -215,38 +214,119 @@ function buildParameterRecord(entry, summary) {
 }
 
 /**
- * One pillar's short, honest commentary: what its results mean for this room,
- * stated without weights, scores or ASDR language. A pillar with no eligible
- * evidence says so plainly and claims nothing.
+ * WHAT EACH SELECTED RESULT GIVES THE CLIENT, in its own pillar's terms.
+ *
+ * REPORT-07D.2: the commentary is a commercial explanation of the selected
+ * strengths, not a report of them. Each clause is a complete statement about this
+ * design, and it never names a parameter code or a level: the level is already
+ * printed beside it as its own canonical pill, and the numbers belong to the
+ * technical pages.
+ */
+const SPATIAL_CLAUSES = Object.freeze({
+  1: 'the seating sits clear of the room boundaries',
+  2: 'the number of discrete channels keeps effects in distinct places',
+  3: 'the screen speakers sit inside their intended zones',
+  4: 'the screen speakers are matched in level',
+  5: 'the surround speakers are spaced evenly',
+  6: 'the surround positions are matched in level',
+  7: 'dedicated wide speakers carry the soundtrack out from the screen',
+  8: 'the overhead speakers fill the height of the room',
+  9: 'the overhead speakers are spaced evenly',
+  10: 'the overhead positions are matched in level',
+  11: 'the surround speakers sit inside their intended zones',
+});
+
+const DYNAMIC_CLAUSES = Object.freeze({
+  12: 'the screen stage carries dialogue, music and effects at the front',
+  13: 'the surround and overhead channels carry the action as it moves away from the screen',
+  14: 'the subwoofers give the low end its own weight',
+  16: 'the screen speakers hold a consistent tone',
+});
+
+const TIMBRE_CLAUSES = Object.freeze({
+  17: 'tonal consistency holds around and above the seating',
+  18: 'the bass system extends low in this room',
+  19: 'the bass response is tightly controlled at the reference seat',
+  20: 'bass consistency holds across the seats',
+});
+
+/**
+ * THE THREE PILLARS HAVE THREE DIFFERENT JOBS (REPORT-07D.2). Spatial Resolution
+ * explains the precision and movement of sound; Dynamic Range explains the scale
+ * and contrast of a soundtrack rather than comparing the maximum output of two
+ * speaker groups; Timbre Matching explains how natural and consistent the sound
+ * stays. The lead and the closing clause are chosen by whether the design holds a
+ * genuine strength in that pillar, so a competent result is described by what it
+ * contributes and never by what it lacks.
+ */
+const PILLAR_COMMENTARY = Object.freeze({
+  'spatial-resolution': {
+    clauses: SPATIAL_CLAUSES,
+    lead: {
+      strong: 'Sound is placed with real precision in this cinema.',
+      sound: 'The layout gives effects clear positions in this room.',
+    },
+    tail: {
+      strong: 'so a soundtrack can use the width and height of the room',
+      sound: 'so the sound follows the picture rather than sitting at the front of the room',
+    },
+    empty: 'The detail behind Spatial Resolution is set out in the technical assessment that follows.',
+  },
+  'dynamic-range': {
+    clauses: DYNAMIC_CLAUSES,
+    lead: {
+      strong: 'This system has the scale a film soundtrack asks for.',
+      sound: 'This system covers the range a film soundtrack asks for.',
+    },
+    tail: {
+      strong: 'so quiet scenes and the biggest moments arrive from the same system',
+      sound: 'so dialogue and demanding passages arrive from the same system',
+    },
+    empty: 'The detail behind Dynamic Range is set out in the technical assessment that follows.',
+  },
+  'timbre-matching': {
+    clauses: TIMBRE_CLAUSES,
+    lead: {
+      strong: 'The sound stays natural as it moves around this cinema.',
+      sound: 'The sound keeps its character as it moves around this cinema.',
+    },
+    tail: {
+      strong: 'so nothing pulls attention away from the film',
+      sound: 'so the loudspeakers stay out of the way of the film',
+    },
+    empty: 'The detail behind Timbre Matching is set out in the technical assessment that follows.',
+  },
+});
+
+const capitalise = (text) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
+
+/**
+ * One pillar's short, honest, commercial commentary: what its selected strengths
+ * mean for this room, stated without weights, scores, ASDR language, parameter
+ * codes or levels. Only results that are genuinely strengths are named, so the
+ * commentary never carries a routine weakest-result sentence.
  */
 function buildPillarCommentary(pillarTitle, parameters) {
-  if (!parameters || parameters.length === 0) {
-    return `${pillarTitle} is assessed from this design's own published RP22 results. No terminal result was published for this pillar, so no claim is made here.`;
-  }
+  const pillar = PILLAR_COMMENTARY[String(pillarTitle || '').toLowerCase().replace(/\s+/g, '-')];
+  const selected = Array.isArray(parameters) ? parameters.filter(Boolean) : [];
+  if (!pillar) return '';
+  if (selected.length === 0) return pillar.empty;
 
-  const levels = parameters.map((p) => p.level).filter(Boolean);
-  const worst = levels.reduce(
-    (min, lvl) => (levelRank(lvl) < levelRank(min) ? lvl : min),
-    levels[0] || 'L1',
+  const strongest = selected.reduce(
+    (best, entry) => Math.max(best, levelRank(entry.level)),
+    0,
   );
-  const best = levels.reduce(
-    (max, lvl) => (levelRank(lvl) > levelRank(max) ? lvl : max),
-    levels[0] || 'L1',
-  );
-  const allStrong = parameters.every((p) => isStrength(p.level));
-  const names = parameters.map((p) => p.label).join(', ');
+  const register = strongest >= 3 ? 'strong' : 'sound';
+  const named = selected
+    .filter((entry) => levelRank(entry.level) >= (strongest >= 3 ? 3 : strongest))
+    .slice(0, 2)
+    .map((entry) => pillar.clauses[entry.id])
+    .filter(Boolean);
 
-  const lead = allStrong
-    ? `${pillarTitle} is a genuine strength of this design.`
-    : levelRank(worst) >= 2
-      ? `${pillarTitle} holds across the assessed results.`
-      : `${pillarTitle} carries assessed results, with room for improvement.`;
-
-  const detail = parameters.length === 1
-    ? `The published result for ${names} is the principal evidence here.`
-    : `The strongest results are ${names}, with the limiting result at ${worst}.`;
-
-  return `${lead} ${detail}`;
+  const lead = pillar.lead[register];
+  if (named.length === 0) return lead;
+  const body = named.length === 1 ? named[0] : `${named[0]} and ${named[1]}`;
+  return `${lead} ${capitalise(body)}, ${pillar.tail[register]}.`;
 }
 
 /**

@@ -273,7 +273,7 @@ export function buildProjectReportSummaryOpening({
     vision.push('This room is designed as a cinema, with the picture and the sound planned together from the seating outwards.');
   }
   if (overheadCount > 0) {
-    vision.push('The overhead layer is part of the original design rather than an addition to it, adding height information to the surround field.');
+    vision.push('The overhead layer is part of the original design rather than an addition to it, so effects can move above the audience as well as around them.');
   } else if (surroundCount > 0 && !mediaRoom) {
     vision.push('The sound is carried around and behind the seating as well as across the front, so the audience sits inside the surround field rather than in front of it.');
   }
@@ -293,7 +293,7 @@ export function buildProjectReportSummaryOpening({
       // and the subwoofers' own contribution is stated without qualifier.
       subwooferSchedule.length > 0 && `bass support ${statedBassPhrase(subwooferSchedule)}`,
     ].filter(Boolean);
-    if (focus.length > 0) reasoning.push(`The system gives ${joinList(focus)}.`);
+    if (focus.length > 0) reasoning.push(`The system ties together ${joinList(focus)}, so the room works as one system for films, sport and music.`);
   } else {
     if (rowCount > 0) {
       const reference = String(projectDetails?.mlp_basis || '').trim() === 'middle'
@@ -305,7 +305,7 @@ export function buildProjectReportSummaryOpening({
       const subject = rowCount === 1
         ? 'The single seating row sits'
         : `The ${word(rowCount)} seating rows sit`;
-      reasoning.push(`${subject} ${clearance}${reference}, so the design answers from where the audience actually sits.`);
+      reasoning.push(`${subject} ${clearance}${reference}, so the picture and the sound are planned from where the audience actually sits.`);
     }
     // What the system is there to do, stated only for the layers this design
     // actually has, and saying which end the bass is delivered from.
@@ -316,7 +316,7 @@ export function buildProjectReportSummaryOpening({
     ].filter(Boolean);
     if (focus.length > 0) {
       const layerLabel = architecture ? `The ${architecture} system` : 'The system';
-      reasoning.push(`${layerLabel} concentrates on ${joinList(focus)}.`);
+      reasoning.push(`${layerLabel} ties together ${joinList(focus)}, so the picture, the sound and the low end work as one system rather than as separate layers.`);
     }
   }
   // ACOUSTIC TREATMENT IS SUPPORTING EVIDENCE, NOT A SELLING POINT. It is a

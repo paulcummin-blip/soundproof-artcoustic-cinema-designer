@@ -79,8 +79,9 @@ describe('A. No writing contract requires a recommendation opening', () => {
     expect(DESIGN_INTENT_WRITING).toMatch(/section's brief states the content to develop and the evidence to draw from/i);
     expect(DESIGN_INTENT_WRITING).toMatch(/natural expression are the goal, not verbatim repetition/i);
     expect(DESIGN_INTENT_WRITING).not.toMatch(/no fixed narrative structure/i);
-    // And the copy is stated as what it is: a controlled engineering summary.
-    expect(DESIGN_INTENT_WRITING).toMatch(/controlled engineering summary/i);
+    // And the copy is stated as what it is: a commercial introduction to the
+    // cinema, proved by the engineering (REPORT-07D.2).
+    expect(DESIGN_INTENT_WRITING).toMatch(/commercial introduction to the cinema, proved by the engineering/i);
     expect(DESIGN_INTENT_WRITING)
       .toMatch(/Never write "Our recommendation is", "We recommend" or "We have carefully designed"/);
   });
@@ -208,7 +209,7 @@ describe('D. The content brief lets the writer choose emphasis and order', () =>
 
   it('reaches the writer prompt through the shared authority', () => {
     const authority = buildProposalWritingAuthority();
-    expect(authority).toMatch(/controlled engineering summary/i);
+    expect(authority).toMatch(/commercial introduction to the cinema, proved by the engineering/i);
     expect(authority).not.toMatch(/no fixed narrative structure/i);
   });
 });

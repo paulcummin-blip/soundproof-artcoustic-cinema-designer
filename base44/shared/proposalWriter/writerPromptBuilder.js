@@ -222,10 +222,11 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
   }
 
   // THE DESIGN INTENT GENERATION PATH uses its own writing authority: the shared
-  // Sound Proof authority WITHOUT the proposal-sales instructions, so the Design
-  // Intent is not briefed as a sales document and does not inherit proposal-stage
-  // voice guidance that conflicts with its own purpose. The proposal path and
-  // every other proposal section are unchanged.
+  // Sound Proof authority with the report opening's commercial authority
+  // (REPORT-07D.2) in place of the proposal-sales instructions, so the opening is
+  // briefed for its own commercial purpose and does not inherit proposal-stage
+  // section guidance. The proposal path and every other proposal section are
+  // unchanged.
   const isDesignIntent = !!input.design_intent_scope;
   const cinema = cinemaReading(input);
   const writingAuthority = isDesignIntent

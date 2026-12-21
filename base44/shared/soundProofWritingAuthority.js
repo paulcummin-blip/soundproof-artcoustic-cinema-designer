@@ -28,6 +28,9 @@ import { CLIENT_FACING_CALIBRATION_LANGUAGE } from './clientFacingCalibrationLan
 import { clientBenefitIntentLines } from './rp22ClientBenefitIntent.js';
 import { absentFeatureFramingRule } from './proposalWriter/absentFeatureFraming.js';
 import { NO_AI_COMMENTARY_RULE } from './noAiCommentaryAuthority.js';
+// REPORT-07D.2: the Project Report opening's own commercial authority. It governs
+// that block alone and is never added to the proposal prompt.
+import { REPORT_COMMERCIAL_WRITING_AUTHORITY } from './reportCommercialWritingAuthority.js';
 // THE CLIENT NARRATIVE PRIORITY: experience first, then the design that supports
 // it, then the engineering evidence beneath it. One priority, shared by the
 // proposal and the report, and stated once here rather than restated per section.
@@ -203,7 +206,7 @@ export const DESIGN_INTENT_WRITING = [
   '',
   'This copy is design intent: an experienced cinema designer explaining a system they believe in.',
   '',
-  'It is never offered as a recommendation and it never opens on one. This copy is a controlled engineering summary. The section\'s brief states the content to develop and the evidence to draw from; develop each idea naturally in confident, professional British English and populate it from this project\'s own evidence. The meaning and the evidence stay; the wording is the writer\'s own, so accuracy, clarity and natural expression are the goal, not verbatim repetition.',
+  'It is never offered as a recommendation and it never opens on one. This copy is a commercial introduction to the cinema, proved by the engineering. The section\'s brief states the content to develop and the evidence to draw from; develop each idea naturally in confident, professional British English and populate it from this project\'s own evidence. The meaning and the evidence stay; the wording is the writer\'s own, so accuracy, clarity and natural expression are the goal, not verbatim repetition.',
   '',
   'WHAT THE COPY COMMUNICATES',
   '- What makes this particular cinema special.',
@@ -803,12 +806,19 @@ export function buildProposalWritingAuthority() {
  * client benefit standard, the Design Intent philosophy and the absent-feature
  * framing rule — are preserved exactly, and the proposal path is untouched.
  *
- * The sales authority and the proposal narrative priority are proposal-specific:
- * "This proposal is a sales document" and the six proposal-section emphasis lines
- * belong to the proposal writer, not to the report's Design Intent. Excluding them
- * removes the conflicting purpose and voice instructions identified by the
- * pre-launch editorial audit without weakening any factual, grounding or
- * prohibited-claim rule.
+ * The proposal narrative priority and the six proposal-section emphasis lines are
+ * proposal-specific and belong to the proposal writer, not to the report's Design
+ * Intent. The report opening states its own commercial purpose instead, in
+ * REPORT_COMMERCIAL_WRITING_AUTHORITY (REPORT-07D.2), which is composed in below
+ * and governs the opening over the shared authority's design-review guidance. No
+ * factual, grounding or prohibited-claim rule is weakened by either arrangement.
+ *
+ * REPORT-07D.2: the report opening is a commercial introduction, so this authority
+ * now carries REPORT_COMMERCIAL_WRITING_AUTHORITY directly after the shared head.
+ * It states the opening's purpose and governs over the design-review guidance in
+ * the shared authority (challenge the design, identify limitations, explain a
+ * limiting speaker group, describe compromises) for THIS block alone. The shared
+ * authority, the proposal prompt and the System Design contract are unchanged.
  *
  * @returns {string}
  */
@@ -819,5 +829,5 @@ export function buildDesignIntentWritingAuthority() {
   }
   const head = SOUND_PROOF_WRITING_AUTHORITY.slice(0, at);
   const tail = SOUND_PROOF_WRITING_AUTHORITY.slice(at + 1);
-  return `${head}\n\n${WRITING_KNOWLEDGE_CLASSES}\n\n${CLIENT_BENEFIT_WRITING_STANDARD}\n\n${DESIGN_INTENT_WRITING}\n\n${absentFeatureFramingRule()}\n\n${tail}`;
+  return `${head}\n\n${REPORT_COMMERCIAL_WRITING_AUTHORITY}\n\n${WRITING_KNOWLEDGE_CLASSES}\n\n${CLIENT_BENEFIT_WRITING_STANDARD}\n\n${DESIGN_INTENT_WRITING}\n\n${absentFeatureFramingRule()}\n\n${tail}`;
 }
