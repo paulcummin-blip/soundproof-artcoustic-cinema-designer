@@ -67,6 +67,12 @@ const PRIORITY_SIGNALS = Object.freeze([
   'bass_priority',
   'recorded_customer_priority',
   'exceptional_bass_consistency',
+  // REPORT-08E. A published output assessment is not a customer priority, but it
+  // is the one condition under which the equalisation allowance may be explained,
+  // and it is stated only where the Parameter 14 assessment published both the
+  // selected target and the post-equalisation capability. It therefore carries the
+  // same weight as a recorded priority, and it fires for no other design.
+  'published_output_assessment',
 ]);
 
 /**
@@ -245,8 +251,13 @@ export const ADI_KNOWLEDGE_RECORDS = Object.freeze([
     weight: 2,
     broad: true,
     sections: [DYNAMIC, TIMBRE, OVERALL, SUMMARY],
-    signals: ['multiple_subwoofers', 'strong_bass_output'],
-    text: 'A published capability is assessed after the equalisation demand and safety margin are deducted. Never describe the gap to the target as spare headroom, and never suggest the output capability is available at the extension frequency.',
+    // REPORT-08E. Offered only where the Parameter 14 assessment published both a
+    // selected target and a post-equalisation capability, which is the one
+    // condition the principle describes. A design with a subwoofer but no
+    // published pair states the signal false, so this is never general advice
+    // about every cinema that happens to own a subwoofer.
+    signals: ['published_output_assessment'],
+    text: 'Subwoofer capability is specified with allowance for the equalisation this room needs and the safety margin the assessment applies, so the system meets its selected output target at the reference position rather than only on paper. That allowance is already spent in the published capability, so the difference to the target is not spare headroom.',
   },
 
   // ---- THE CINEMA EXPERIENCE ------------------------------------------------

@@ -2,7 +2,7 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21.6`.
+ADI-LANG-01. Authority version `adi-language-2026-12-21.8`.
 
 ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
 the verified characteristics of the cinema being written about, not only to the
@@ -446,6 +446,8 @@ in source is not available in Production until the app is published.
 | `adi-language-2026-12-21.5` | 2026-12-21 | Selected specialist context for both writers within the subject budget. Condensed subjects 01 and 16. |
 | `adi-language-2026-12-21.4` | 2026-12-21 | Know the engineering. Sell the experience. Lead with what the client will hear, see or gain in this room. Use technical terms only when they clarify a decision or answer an interest expressed in the brief. Explain them plainly. Every benefit needs support from the supplied evidence. |
 | `adi-language-2026-12-21.3` | 2026-12-21 | ADI-LANGUAGE-01B. Selection becomes project-aware: it reads a compact allow-listed summary of the verified facts the writer already holds. Universal principles move into a permanent block that never competes for a specialist position. ADI-LANG-029 records the permanent principle that the specified product is celebrated on its own merits. Declared editorial weights and a stable id tie-break replace catalogue order. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
+| `adi-language-2026-12-21.7` | 2026-12-21 | ADI-KNOW-03. Two conditional lessons read from the Education Library: ADI-LANG-031 separates how loud the bass is from how deep it reaches, and ADI-LANG-032 puts the design decisions before the expenditure. No engineering calculation, product selection rule or evidence rule changed. |
+| `adi-language-2026-12-21.8` | 2026-12-21 | REPORT-08E refinement. The permanent principles block gains one universal factual protection: the difference between a published output target and the predicted post-equalisation capability is never described as unused playback headroom, spare capacity or a numerical equalisation allowance. It forbids one reading of a published pair of figures and never asks a writer to discuss subwoofers or equalisation. The positive explanation stays conditional in ADI-LANG-030, whose relevance is now the narrow published output assessment (P14 target and post-eq capability both stated) rather than subwoofer count or a strong bass grade. No lesson or prompt budget increased. |
 | `adi-language-2026-12-21.6` | 2026-12-21 | REPORT-08E. ADI-LANG-030 records that an equalisation allowance and safety margin already deducted from a published output capability is never described as spare headroom, spare capacity or a reserve still in hand, and that output capability is never presented as available at the extension frequency. Conditional, weight 2, subject 05. The factual half is ADI Knowledge K-A07-02. No engineering calculation, product selection rule, evidence rule, fingerprint or stored narrative is touched. |
 
 A revision bumps `ADI_LANGUAGE_VERSION` and adds a row here. The version is recorded

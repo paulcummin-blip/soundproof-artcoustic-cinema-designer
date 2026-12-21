@@ -37,6 +37,10 @@ function pack({
   subwooferStrategy = 'Two subwoofers at the front of the room',
   products = [],
   levels = {},
+  // REPORT-08E. The published output pair, stated only where a fixture is given
+  // one. It is carried exactly as the real evidence pack carries it, so a fixture
+  // without a pair behaves like a design whose assessment published no capability.
+  capability = {},
 }) {
   const parameterRows = Object.entries(levels).map(([parameterId, level]) => ({
     parameter_id: Number(parameterId),
@@ -46,6 +50,12 @@ function pack({
     value: null,
     text: level,
     kind: 'report_parameter',
+    ...(capability[parameterId]
+      ? {
+        selected_target_db: capability[parameterId].target,
+        achieved_capability_db: capability[parameterId].capability,
+      }
+      : {}),
   }));
   const strengthStories = Object.entries(levels)
     .slice(0, 3)
@@ -275,6 +285,10 @@ export const ADI_SELECTION_FIXTURES = Object.freeze([
         PRODUCT('subwoofers', 'Subwoofers', 'SUB3-12'),
       ],
       levels: { 20: 'L4', 12: 'L3', 13: 'L3', 14: 'L3' },
+      // The one fixture that published both a selected output target and a
+      // post-equalisation capability, which is the condition the equalisation
+      // allowance principle describes.
+      capability: { 14: { target: 105, capability: 108.4 } },
     }),
   },
   {

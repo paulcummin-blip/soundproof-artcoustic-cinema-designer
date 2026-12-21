@@ -523,9 +523,12 @@ export const ADI_LANGUAGE_LESSONS = Object.freeze([
     status: 'approved',
     documents: BOTH,
     sections: ['dynamic_range', 'timbre_matching', 'overall_design', 'decision_summary'],
-    // Relevance only: a design with subwoofers and published bass output reaches
-    // this lesson more often. It gates nothing, so a modest result still receives it.
-    signals: ['multiple_subwoofers', 'strong_bass_output'],
+    // REPORT-08E. Relevance only, and narrowly scoped: this lesson is offered where
+    // the Parameter 14 assessment published both a selected target and a
+    // post-equalisation capability, which is its own stated condition. It is not
+    // offered merely because a design owns a subwoofer, and it gates nothing, so a
+    // modest result that published the pair still receives it.
+    signals: ['published_output_assessment'],
     less_desirable: 'The subwoofers give useful headroom above the selected target, so the system has spare output to draw on when a soundtrack demands it.',
     preferred: 'The subwoofers are specified to meet the selected output target at the reference position, allowing for the equalisation this room needs and the safety margin the assessment applies.',
     lesson: 'A published output capability is assessed after the positive equalisation demand and the applicable safety margin have already been deducted. The difference between that capability and the selected target is therefore not spare playback headroom, spare capacity or a reserve the customer still has in hand, and describing it as one counts the same allowance twice and overstates what is being supplied. State that the selected target is met, and let the published capability stand on its own where the technical page states it. Never derive an output claim from the gap, never attach a figure to it, and never suggest that the output capability is available at the extension frequency: extension and output are separate assessments of the same system.',

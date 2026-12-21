@@ -836,6 +836,17 @@ permanent human-readable reference.
 - **No growth in the provider call.** Project-aware selection adds no provider call, no
   generation stage, no output section and no writer input field. Measured across both
   documents, it changes which guidance is sent, not materially how much.
+- **A spent allowance is never sold as spare output.** REPORT-08E. One universal factual
+  protection is carried by every writing request: the difference between a published
+  output target and the predicted post-equalisation capability is never described as
+  unused playback headroom, spare capacity or a numerical equalisation allowance. It
+  forbids a reading of a published pair of figures and never asks a writer to discuss
+  subwoofers or equalisation. The positive explanation stays conditional, in ADI-LANG-030
+  and ADI Knowledge K-A07-05, and is offered only where the Parameter 14 assessment
+  published both the selected target and the post-equalisation capability. A design that
+  owns a subwoofer but published no such pair receives neither, and no lesson, prompt or
+  provider-call budget may be raised to make it fit. A conditional lesson is never
+  promoted into the permanent block merely because it failed to win a selection position.
 
 **Enforced by**
 
@@ -847,7 +858,7 @@ permanent human-readable reference.
 | Deterministic budgeted, project-aware selection | `base44/shared/adiLanguage/selectAdiLanguageGuidance.js` |
 | Verified relevance summary and approved array list | `base44/shared/adiLanguage/projectRelevance.js` |
 | Prompt connection, both writers | `base44/shared/proposalWriter/writerPromptBuilder.js` |
-| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs`, `test/adi-lang01b-project-aware-selection.test.mjs`, `test/adi-lang01b-customer-brief-influence.test.mjs`, `test/adi-lang01b-product-and-evidence-relevance.test.mjs` |
+| Behavioural regression protection | `test/adi-lang01-language-authority.test.mjs`, `test/adi-lang01b-project-aware-selection.test.mjs`, `test/adi-lang01b-customer-brief-influence.test.mjs`, `test/adi-lang01b-product-and-evidence-relevance.test.mjs`, `test/report08e-equalisation-allowance.test.mjs` |
 | Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
 | Permanent reference | `docs/ADI_LANGUAGE.md` |
 
@@ -875,6 +886,7 @@ Artcoustic technology, product knowledge and experienced designer judgement. The
   identity and array classification, the Speaker Data Library remains the only
   specification authority, and no product database is reproduced.
 - **Writer integration.** Only reviewed explanations from adiKnowledge.js may reach Proposal and Report Design Intent. Preserve claim grounding, subject limits and input identities. No runtime source retrieval or new calls. Covered by test/adi-knowledge-writers.test.mjs.
+- **Knowledge about a condition is offered only where that condition is stated.** REPORT-08E. A record that explains an assessment allowance is gated on the assessment itself: K-A07-05 is offered only where the Parameter 14 evidence published both the selected target and the post-equalisation capability, and never merely because a design owns a subwoofer. Knowledge records carry the positive understanding (why the capability is specified as it is), while the prohibition on misreading it lives in the ADI Language permanent principles, so the explanation and the protection reach a writer independently. A record being documented is never the same as being executable, and a fixture must show it reaching the assembled prompt before the principle is treated as active.
 - **Manufacturer material is not engineering evidence.** Published manufacturer
   claims are qualified or withheld in the reference's claim register, and no acoustic
   correction, threshold or performance value is derived from an illustration.
@@ -892,6 +904,8 @@ Artcoustic technology, product knowledge and experienced designer judgement. The
 | Product identity and the seven array models | `base44/shared/proposalProductCatalogue.js` |
 | Product specifications | Speaker Data Library (`SpeakerProduct`, `SpeakerSpecification`) |
 | Editorial expression | `base44/shared/adiLanguage/`, `docs/ADI_LANGUAGE.md` |
+| Executable catalogue and deterministic selection | `base44/shared/adiLanguage/adiKnowledge.js`, `base44/shared/adiLanguage/projectRelevance.js` |
+| Behavioural regression protection | `test/adi-knowledge-writers.test.mjs`, `test/report08e-equalisation-allowance.test.mjs` |
 | Requirement recorded | `test/permanent-requirements-guard.test.mjs` |
 
 ---

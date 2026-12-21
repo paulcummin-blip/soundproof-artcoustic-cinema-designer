@@ -73,7 +73,12 @@ describe('ADI-LANGUAGE-01B: permanent editorial principles', () => {
 
   it('keep the shared identity and the principles concise', () => {
     assert.ok(ADI_LANGUAGE_IDENTITY.length < 2200, 'the identity stays short');
-    assert.ok(ADI_LANGUAGE_PERMANENT_PRINCIPLES.length < 900, 'the permanent block stays short');
+    // REPORT-08E added one universal factual protection to this block: a
+    // published target and a predicted post-equalisation capability are never
+    // described as a headroom or allowance the customer still holds. The bound
+    // rises by exactly that line and no further, so the block still cannot grow
+    // into a second lesson catalogue.
+    assert.ok(ADI_LANGUAGE_PERMANENT_PRINCIPLES.length < 1100, 'the permanent block stays short');
   });
 
   it('never let a permanent principle occupy a conditional lesson position', () => {

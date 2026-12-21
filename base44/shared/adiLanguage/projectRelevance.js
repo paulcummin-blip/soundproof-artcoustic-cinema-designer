@@ -93,6 +93,7 @@ export const ADI_RELEVANCE_SIGNAL_IDS = Object.freeze([
   'additional_equipment',
   'strong_dynamic_range',
   'strong_bass_output',
+  'published_output_assessment',
   'strong_spatial_resolution',
   'exceptional_bass_consistency',
   'notable_strength',
@@ -342,6 +343,23 @@ export function buildProjectRelevance(input) {
     set('strong_dynamic_range', isStrong(levels.p12) || isStrong(levels.p13));
     set('strong_bass_output', isStrong(levels.p14));
     set('exceptional_bass_consistency', isExceptional(levels.p20));
+  }
+  // REPORT-08E. A selected output target and a predicted post-equalisation
+  // capability are stated together only where the Parameter 14 assessment
+  // published both. Read as published, never derived from a level, and a design
+  // with a subwoofer but no published pair states the signal false: this is the
+  // narrow condition under which the equalisation allowance may be explained.
+  const outputRow = asList(facts?.parameters).find((entry) => Number(entry?.parameter_id) === 14);
+  if (outputRow) {
+    const target = asNumber(outputRow.selected_target_db);
+    const capability = asNumber(outputRow.achieved_capability_db);
+    if (target !== null && capability !== null) {
+      stated.p14_target_db = target;
+      stated.p14_capability_db = capability;
+      set('published_output_assessment', true);
+    } else {
+      set('published_output_assessment', false);
+    }
   }
   // Spatial resolution is graded by its own parameters (adjacent surround angles,
   // surround and upper SPL differences, wide speaker deviation). They are read as

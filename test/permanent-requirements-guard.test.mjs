@@ -56,7 +56,10 @@ test('the permanent requirements register exists with every accepted section', (
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  assert.equal(sections.length, 15);
+  // The register holds sixteen numbered requirement sections. The count is kept
+  // equal to the register itself so a section added without an enforcing
+  // authority is caught, rather than silently accepted because the number moved.
+  assert.equal(sections.length, 16);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),

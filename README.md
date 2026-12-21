@@ -98,6 +98,16 @@ observation, cite its source, check it against the existing records, consolidate
 rather than duplicate, state its conditions and exclusions, and approve it
 explicitly before it can ever be used.
 
+A record being documented is never the same as being executable. A record reaches a
+writer only when it is listed in `adiKnowledge.js` and this cinema states the
+condition the record is about. REPORT-08E narrowed K-A07-05 to one such condition:
+it is offered only where the Parameter 14 evidence published both the selected
+output target and the post-equalisation capability, never merely because a design
+owns a subwoofer. The prohibition on reading that allowance as spare output is a
+permanent protection in the ADI Language principles block, so the protection and the
+explanation reach a writer independently. `test/report08e-equalisation-allowance.test.mjs`
+proves both halves against the assembled prompt.
+
 ## Report capture and storage integrity
 
 Section 16 of the register records REPORT-08A.

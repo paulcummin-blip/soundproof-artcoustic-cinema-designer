@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.7';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.8';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -95,6 +95,11 @@ export const ADI_LANGUAGE_PERMANENT_PRINCIPLES = [
   '- Explain why the specified design is appropriate, desirable and worth the investment. Celebrate what the customer is getting, on its own merits.',
   '- Never diminish the equipment being recommended, and never present the specified system as an entry point, a stepping stone, a compromise or a future upgrade. An appropriately specified smaller cinema is a complete cinema in its own right.',
   '- A capability is celebrated where it is relevant and verified. The absence of a capability in another product is never turned into a criticism of the one specified.',
+  // REPORT-08E. A universal factual protection, not a subject instruction: it
+  // forbids one reading of a published pair of figures and never asks a writer to
+  // raise subwoofers or equalisation. The positive explanation stays conditional,
+  // in ADI-LANG-030 and knowledge record K-A07-05.
+  '- Never describe the difference between a published output target and the predicted post-equalisation capability as unused playback headroom, spare capacity or a numerical equalisation allowance.',
   '- Lead with a benefit the evidence supports. Explain technical terms only to clarify a choice or answer the brief.',
   '- A genuine shortfall against a requirement the customer has already agreed is stated once, plainly, in its own technical context.',
 ].join('\n');
