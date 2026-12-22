@@ -56,7 +56,13 @@ export function planContinuation(units, limit) {
   const list = Array.isArray(units) ? units : [];
   let first = list.findIndex((unit) => Number(unit?.bottom) > limit);
   if (first <= 0) return -1;
-  while (first > 0 && list[first - 1]?.keepWithNext) first -= 1;
+  // Start the next sheet at the heading of the overflowing prose section.
+  // If it already starts the sheet, use the last whole paragraph that fits.
+  // Tables and cards have their own boundaries and keep-with-next rules.
+  let section = first;
+  while (section > 0 && list[section]?.paragraph) section -= 1;
+  if (section > 0 && list[section]?.sectionHeading) first = section;
+  while (first > 0 && (list[first - 1]?.keepWithNext || list[first - 1]?.sectionHeading)) first -= 1;
   return first <= 0 ? -1 : first;
 }
 
