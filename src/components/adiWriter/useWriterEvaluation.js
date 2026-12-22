@@ -60,7 +60,7 @@ export default function useWriterEvaluation() {
   // than reduced to the SDK's generic status text.
   const [planDiagnostic, setPlanDiagnostic] = useState(null);
   const [loadingPlan, setLoadingPlan] = useState(true);
-  const [fixtureId, setFixtureId] = useState("osprey-house");
+  const [fixtureId, setFixtureId] = useState("osprey-house-v2");
   const [round, setRound] = useState(null);
   const [running, setRunning] = useState(null);
   // A ref, not state: the stop has to be read by a loop that is already running.

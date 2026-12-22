@@ -24,3 +24,13 @@ for(const c of MODEL_TRIAL){
 }
 assert.equal(prompts.size,1);
 });
+
+test('Osprey P5 is surround spacing, never an image angle or a required screen warning',()=>{
+ const fixture=COMPARISON_FIXTURES[0];
+ const p5=fixture.pack.options[0].facts.parameters.find(p=>p.key==='P5');
+ assert.equal(p5.value,98);
+ assert.match(p5.label,/adjacent surround loudspeakers/);
+ assert.doesNotMatch(JSON.stringify(fixture),/98° horizontal viewing|wider than the recommended range|claim_osprey_outer_seats/);
+ assert.match(fixture.designContext.design_interpretation.view.material_disclosures.join(' '),/survey/);
+ assert.equal(fixture.designContext.design_interpretation.view.material_disclosures.length,1);
+});

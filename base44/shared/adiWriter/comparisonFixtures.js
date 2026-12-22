@@ -103,7 +103,7 @@ const OSPREY_DECISIONS = Object.freeze([
 ]);
 
 const osprey = pack({
-  id: 'osprey-house',
+  id: 'osprey-house-v2',
   facts: {
     customer_priorities: OSPREY_BRIEF,
     room: { length_m: 4.5, width_m: 3.9, height_m: 2.9, volume_m3: 50.9 },
@@ -132,7 +132,7 @@ const osprey = pack({
     PARAMETER(2, 'L4', { value: 15 }),
     PARAMETER(3, 'L4', { value: 0 }),
     PARAMETER(4, 'L4', { value: 2 }),
-    PARAMETER(5, 'L1', { value: 98 }),
+    PARAMETER(5, 'L1', { value: 98, label: 'Maximum horizontal gap between adjacent surround loudspeakers' }),
     PARAMETER(6, 'L1', { value: 9 }),
     PARAMETER(7, 'L4', { value: 0 }),
     PARAMETER(8, 'L4'),
@@ -161,8 +161,7 @@ const osprey = pack({
     PARAMETER(21, 'L2', { assumed: true }),
   ],
   claims: [
-    CLAIM('claim_osprey_image_scale', 'image scale in the room', 'strength', 'A 120-inch-wide image, 3.05 m across, is specified in a 4.5 m room, and the centre seat sits at a 57.5° horizontal viewing angle to it.', { level: 'L4', scope: 'rsp' }),
-    CLAIM('claim_osprey_outer_seats', 'viewing angle at the outer seats', 'modest_result', 'The two outer seats sit at a 98° horizontal viewing angle, wider than the recommended range, so the centre of the row is the reference position.', { level: 'L1', scope: 'secondary' }),
+    CLAIM('claim_osprey_image_scale', 'image scale in the room', 'strength', 'The 120-inch-wide picture is 3.048 m across, with the centre seat 2.78 m from the screen.', { scope: 'rsp' }),
     CLAIM('claim_osprey_channel_count', 'system format', 'factual_change', 'The design is a 9.4.6 system: nine bed channels, four subwoofers and six overhead channels, with fifteen discretely rendered channels.', { level: 'L4' }),
     CLAIM('claim_osprey_screen_matched', 'screen channel consistency', 'strength', 'All three screen channels are the same Artcoustic EVOLVE 3-1, mounted at the same height, so a voice crossing the picture is reproduced by one loudspeaker design.', { level: 'L4' }),
     CLAIM('claim_osprey_p16', 'screen channel tonal consistency', 'strength', 'Screen channel tonal consistency is assessed at ±0.5 dB at the reference position.', { level: 'L4', scope: 'rsp' }),
@@ -381,12 +380,11 @@ const OSPREY_SUMMARY = Object.freeze({
     'P19 reference position within 1 dB of target, L4',
     'P20 seat-to-seat consistency ±2.8 dB across five seats, L4',
     'P16 screen tonal consistency ±0.5 dB at the reference position, L4',
-    'P5 outer seats at 98° horizontal viewing angle, L1; centre seat 57.5°',
+    'P5 maximum horizontal gap between adjacent surround loudspeakers 98°, L1',
   ],
   assumptions: ['P15 NCB 22 and P21 are design assumptions, not measurements', 'No acoustic treatment and no amplification are specified'],
   disclosures: [
     'The room dimensions are the client\'s approximate figures; a survey is due mid-January.',
-    'The two outer seats sit at a 98° horizontal viewing angle, wider than the recommended range.',
   ],
 });
 
@@ -452,7 +450,7 @@ function cableCinema(original, legacy = false) {
 
 export const COMPARISON_FIXTURES = Object.freeze([
   {
-    id: 'osprey-house',
+    id: 'osprey-house-v2',
     label: 'Osprey House — dedicated 9.4.6 cinema (verified)',
     pack: osprey,
     summary: OSPREY_SUMMARY,
@@ -521,6 +519,6 @@ export function fixtureBriefing(fixture) {
 }
 
 /** The fixture that carries verified, real project evidence. */
-export const VERIFIED_FIXTURE_ID = 'osprey-house';
+export const VERIFIED_FIXTURE_ID = 'osprey-house-v2';
 
 export default COMPARISON_FIXTURES;
