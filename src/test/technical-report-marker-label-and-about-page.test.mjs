@@ -88,7 +88,7 @@ test('TEST 2 — About Sound Proof is always printed, with finished copy', () =>
   // never render nothing and never render a placeholder.
   assert.ok(!stripComments(aboutSource).includes('Loading'),
     'the page component renders no loading label to print');
-  assert.ok(aboutSource.includes('const copy = resolveAboutSoundProofHtml(html);'),
+  assert.ok(aboutSource.includes('const copy = reportAboutHtml(html);'),
     'the page resolves published-copy-or-fallback before rendering');
   assert.ok(!aboutSource.includes('return null'), 'the page is never omitted for want of copy');
   assert.ok(aboutSource.includes('html: providedHtml'),
@@ -108,12 +108,11 @@ test('TEST 2 — About Sound Proof is always printed, with finished copy', () =>
   assert.ok(technicalReport.includes('<TechnicalAboutSoundProofSection />'), 'the About page is rendered');
   assert.ok(!technicalReport.includes('<AboutSoundProofReportPage'), 'the page is not rendered a second time');
 
-  // The Visual Report adds the closing page unconditionally, with the copy it
-  // resolved, so the page is always in the exported report.
+  // The combined report gets this page from its embedded Technical Report.
   const visualReport = read('src/pages/RP22ClientReport.jsx');
-  assert.ok(!visualReport.includes('if (aboutSoundProofReady)'), 'the closing page is no longer conditional');
-  assert.ok(visualReport.includes('id: "about-sound-proof"'), 'the closing page is always added');
-  assert.ok(visualReport.includes('aboutHtml: aboutSoundProofHtml'), 'the resolved copy is handed to the page');
+  assert.ok(visualReport.includes('<TechnicalReportDocument '));
+  assert.ok(!visualReport.includes('id: "about-sound-proof"'));
+  assert.ok(sectionSource.includes('<AboutSoundProofReportPage html={html} />'));
 
   // The fallback is bundled with the app and has content, and the copy hook starts
   // from it — so a print taken before the published read resolves still has copy.
