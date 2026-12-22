@@ -1,3 +1,4 @@
+import SeatGroupSummary from './SeatGroupSummary.jsx';
 /**
  * ClientSoundAroundListener
  * --------------------------
@@ -487,20 +488,7 @@ export default function ClientSoundAroundListener({ p5Snapshot, seatResults, roo
       {/* ── Assessed seat results — P5 is assessed at every seating position ── */}
       <P5SeatResultBlock seatResults={seatResults} />
 
-      {/* ── One short line, and nothing else: the seat map above is the result.
-             A seat-based parameter never gets a second overall card beneath it. ── */}
-      {assessedResultLabel && (
-        <div style={{
-          marginTop: 18,
-          fontSize: 13,
-          color: "#625143",
-          letterSpacing: "0.02em",
-          textAlign: "center",
-          fontFamily: "Didact Gothic, Century Gothic, sans-serif",
-        }}>
-          {`Lowest assessed seat result: ${assessedResultLabel}.`}
-        </div>
-      )}
+      <SeatGroupSummary groups={seatResults?.groups} fallback={seatResults?.level ? assessedResultLabel : null} />
 
     </div>
   );

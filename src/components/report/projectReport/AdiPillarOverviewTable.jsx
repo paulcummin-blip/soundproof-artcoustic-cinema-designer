@@ -117,7 +117,7 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
               textWrap: 'balance',
               borderBottom: `1px solid ${RULE}`,
             }}>
-              Primary seats no lower than
+              Primary Seats no lower than
             </th>
             <th style={{
               ...columnHeadingStyle,
@@ -127,7 +127,7 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
               textWrap: 'balance',
               borderBottom: `1px solid ${RULE}`,
             }}>
-              Secondary seats no lower than
+              Secondary Seats no lower than
             </th>
           </tr>
         </thead>

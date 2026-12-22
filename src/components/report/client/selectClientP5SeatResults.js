@@ -1,3 +1,4 @@
+import { seatGroupResults } from '../seatGroupResults.js';
 /**
  * Passive P5 Visual Report seat selector.
  *
@@ -103,6 +104,7 @@ export function selectClientP5SeatResults({ engineeringSummary, seatingPositions
 
   return {
     seats,
+    groups: seats.length === published.length && seats.every(s => publishedBySeat.has(String(s.id))) ? seatGroupResults(published) : [],
     rows,
     level,
     assessedCount: distribution?.assessedCount ?? assessedSeats.length,

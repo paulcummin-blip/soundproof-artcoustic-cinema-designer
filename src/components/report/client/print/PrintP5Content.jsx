@@ -1,3 +1,4 @@
+import SeatGroupSummary from '../SeatGroupSummary.jsx';
 /**
  * PrintP5Content
  * -------------
@@ -303,19 +304,7 @@ export default function PrintP5Content({ p5Snapshot, seatResults, roomDims, scre
         <P5SeatResultBlock seatResults={seatResults} print />
       </div>
 
-      {/* ── One short line, and nothing else: the seat map above is the result.
-             The printed page never carries a second overall card beneath it. ── */}
-      {assessedResultLabel && (
-        <div style={{
-          flexShrink: 0,
-          marginTop: "3mm",
-          ...reportTypeRole('caption'),
-          textAlign: "center",
-          width: "100%",
-        }}>
-          {`Lowest assessed seat result: ${assessedResultLabel}.`}
-        </div>
-      )}
+      <SeatGroupSummary groups={seatResults?.groups} fallback={seatResults?.level ? assessedResultLabel : null} />
     </>
   );
 }
