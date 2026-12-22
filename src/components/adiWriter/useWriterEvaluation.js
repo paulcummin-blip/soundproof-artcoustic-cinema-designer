@@ -116,7 +116,7 @@ export default function useWriterEvaluation() {
       const data = await invoke({ action: "round", round_id: roundId });
       setRound(data.round || null);
       setReveal(data.reveal || null);
-      setFixtureId(data.round?.fixture_id || "osprey-house");
+      setFixtureId(data.round?.fixture_id || "osprey-house-v2");
     } catch (error) {
       setMessage(error?.message || "That comparison round could not be opened.");
       writeRoundToUrl(null);
