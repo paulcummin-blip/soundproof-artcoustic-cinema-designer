@@ -1,3 +1,4 @@
+import { seatGroupResults } from '../../seatGroupResults.js';
 /**
  * productNarrative.js
  * -------------------
@@ -151,6 +152,8 @@ const positionsPhrase = (count) => `${countWord(count)} listening position${coun
 export function seatScopedObservation(paramId, level, summary) {
   const spoken = SEAT_SCOPED_SUBJECTS[Number(paramId)];
   if (!spoken) return null;
+  const groups = seatGroupResults(summary?.project?.reportCounts?.seatResultsByParameter?.['p' + Number(paramId)]);
+  if (groups.length) return 'P' + paramId + ' — ' + groups.map(g => g.label + ' ' + g.result).join(' · ') + '.';
   const distribution = seatLevelDistribution(summary, paramId);
   // No published per-seat evidence: state the published level once, plainly.
   if (!distribution) {
@@ -235,6 +238,10 @@ const layerPhrase = (layer, noun) => (layer?.count ? `${joinList(layer.names)} $
 function p12(f, level) {
   const names = joinList(f.lcr.names);
   const many = f.lcr.names.length > 1;
+  // Manufacturer sheet SPITFIRE Q4-3. The published assessment supplies the grade.
+  if (f.lcr.identical && f.lcr.count > 1 && /^(?:artcoustic )?(?:spitfire )?q ?4-3$/i.test(names.trim()) && !level.fail && level.n) {
+    return sentences(['At the reference seat, the Spitfire Q4-3 arrays are predicted to achieve ' + levelText(level) + ' for screen-channel output.']);
+  }
   const first = level.fail
     ? `The ${names} ${many ? 'do' : 'does'} not reach Level 1 dynamic capability for the screen channels at the reference position.`
     : `The ${names} ${many ? 'are' : 'is'} well suited to this cinema, achieving ${levelText(level)} dynamic capability for the screen channels.`;

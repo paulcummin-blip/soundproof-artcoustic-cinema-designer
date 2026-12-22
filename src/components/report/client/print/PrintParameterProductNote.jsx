@@ -1,3 +1,4 @@
+import { seatGroupResults } from '../../seatGroupResults.js';
 /**
  * PrintParameterProductNote
  * -------------------------
@@ -111,7 +112,9 @@ export default function PrintParameterProductNote({
   // related results are spoken as ONE observation — never three sentences that
   // each begin with the weakest seat (REPORT-08D).
   const productsLine = [...new Set(narratives.map((n) => n.productsLine).filter(Boolean))].join(' · ');
-  const reasoning = combinedSeatObservation({
+  const reasoning = pageType === 'p5' && seatGroupResults(engineeringSummary?.project?.reportCounts?.seatResultsByParameter?.p5).length
+    ? 'The surround loudspeakers are assessed in adjacent pairs. The angle shown for each seat is the largest gap between neighbouring channels.'
+    : combinedSeatObservation({
     paramIds: PARAMETERS_BY_PAGE_TYPE[String(pageType || '')] || [],
     engineeringSummary,
   }) || narratives.map((n) => n.compact).filter(Boolean).join(' ');

@@ -1,3 +1,4 @@
+import { buildProjectRelevance } from '../adiLanguage/projectRelevance.js';
 /**
  * buildDesignIntentWriterInput.js (shared)
  * ----------------------------------------
@@ -98,6 +99,16 @@ export function buildDesignIntentWriterInput({
   // limit and optionality. A section with no eligible observation for this design
   // comes back empty and is left out of the document.
   const sections = commercialSectionRequirements(core.section_requirements);
+  const productSection = sections.find(s => s.section === 'system_products');
+  const { front_stage_models = [], array_models = [] } = buildProjectRelevance(core).stated;
+  const frontArrays = front_stage_models.filter(model => array_models.includes(model));
+  if (productSection && frontArrays.length) {
+    productSection.requirement += ' Confirmed screen-channel array models: ' + frontArrays.join(', ') + '.';
+    // Artcoustic product sheet SPITFIRE Q4-3, manufacturer marketing pack, October 2026.
+    if (frontArrays.some(model => /^(?:artcoustic )?(?:spitfire )?q ?4-3$/i.test(model))) {
+      productSection.requirement += ' Manufacturer product sheet: the Spitfire Q4-3 uses a fixed quasi line array of three-inch drivers.';
+    }
+  }
   const labels = Object.fromEntries(sections.map((entry) => [entry.section, entry.title]));
   const limits = Object.fromEntries(sections.map((entry) => [entry.section, entry.word_limit]));
 
