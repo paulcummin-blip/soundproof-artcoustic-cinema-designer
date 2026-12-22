@@ -37,7 +37,8 @@ export function useDocumentCreationReadiness({ projectId = null, versionId = nul
   );
 
   return useMemo(
-    () => resolveDocumentCreation({ systemComplete: system.complete, readiness }),
+    () => ({ ...resolveDocumentCreation({ systemComplete: system.complete, readiness }),
+      missingBassSelection: readiness?.missingBassSelection, publicationStatus: readiness?.publicationStatus }),
     [system.complete, readiness],
   );
 }

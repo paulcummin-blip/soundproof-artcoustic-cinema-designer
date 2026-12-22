@@ -30,6 +30,8 @@ import { composeProjectReportVerdict } from './projectReportReadiness';
 import { resolveProjectReportIssues } from './projectReportIssues';
 
 import { sameOccupiedGeometry } from '@/components/engineering/savedGeometryAuthority';
+import { missingSelection } from '@/components/documentWorkflow/useMissingSelectionRecovery';
+
 export function useProjectReportReadiness({
   projectId = null,
   versionId = null,
@@ -150,6 +152,9 @@ export function useProjectReportReadiness({
 
   return {
     ...verdict,
+    missingBassSelection: pricingStatus === 'ok' && appState?.activeVersionId === versionId && appState?.isProjectHydrationReady
+      ? missingSelection(authority, versionId) : null,
+    publicationStatus: authority.publicationAttempt?.status,
     loading: authority.loading || report.loading,
     generatedAt: report.generatedAt || null,
     generatedBy: report.generatedBy || null,

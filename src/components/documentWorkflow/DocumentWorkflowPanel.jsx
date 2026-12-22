@@ -37,6 +37,7 @@ import { resolveSavedDesignContext } from '@/components/adi/designContext/resolv
 import { useAuth } from '@/lib/AuthContext';
 import { WORKFLOW_STATE, WORKFLOW_STEP, resolveStepDisplayLabel, NOT_AVAILABLE_LABEL } from './documentWorkflowStatus';
 import { useProjectImageCount } from './useProjectImageCount';
+import { useMissingSelectionRecovery } from './useMissingSelectionRecovery';
 import { useResultsRecovery } from './useResultsRecovery';
 import { RESULTS_MESSAGE, RESULTS_NOTICE } from './resultsNotice';
 import { useDocumentCreationReadiness } from './useDocumentCreationReadiness';
@@ -101,6 +102,9 @@ export default function DocumentWorkflowPanel({
   // when it could not finish. The retry prop is kept for callers but no longer
   // the dealer's action: re-reading alone cannot repair an out-of-date result.
   const { notice, onUpdateResults } = useResultsRecovery({ projectId, versionId, workflowStatus, canWrite: !disabled });
+  const selection = useMissingSelectionRecovery(projectId, versionId, creation.missingBassSelection,
+    !disabled && !loading && !verificationError && !workflowStatus.currentIssueFingerprint
+      && creation.status === 'blocked', creation.publicationStatus);
   const recovering = notice.kind === RESULTS_NOTICE.UPDATING || notice.kind === RESULTS_NOTICE.CHECKING;
   const needsUpdate = notice.kind === RESULTS_NOTICE.NEEDS_UPDATE;
   const { count: imageCount, loading: imageCountLoading } = useProjectImageCount(projectId);
@@ -384,7 +388,11 @@ export default function DocumentWorkflowPanel({
       </div>
 
       {creationHint && (
-        <p className="text-[11px] text-[#8B8378] leading-snug px-0.5" role="status">{creationHint}</p>
+        <p className="text-[11px] text-[#8B8378] leading-snug px-0.5" role="status">
+          {selection?.message || creationHint}
+          {selection?.retry && <button type="button" className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
+            onClick={selection.retry}>{RESULTS_MESSAGE.UPDATE_ACTION}</button>}
+        </p>
       )}
 
       <DocumentCard
