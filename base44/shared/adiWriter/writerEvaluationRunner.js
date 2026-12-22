@@ -186,6 +186,7 @@ export async function runEvaluationCandidate({
   providers = {},
   originalDraft = null,
   originalValid = null,
+  onResponse = null,
 } = {}) {
   const candidate = evaluationCandidate(candidateId);
   if (!candidate || !fixture?.pack) {
@@ -197,6 +198,19 @@ export async function runEvaluationCandidate({
     return { candidate_id: candidateId, fixture_id: fixture.id, skipped: true, reason: 'brief_unavailable' };
   }
 
+  if (candidate.trial) {
+    const input = prepared.input;
+    const claims = fixture.pack.allowed_claims.map(c => [c.claim_id,c.statement]);
+    prepared.prompt = [
+      'Write the six short client-facing sections of a UK home cinema design report. You are the designer explaining your own choices to the homeowner. Write with the warmth and specificity of a specialist British cinema installer. Use everyday words, vary the rhythm and use we where natural.',
+      'Open with what changes for this particular cinema. Show how an actual design choice affects watching a film. Keep the six sections distinct. Avoid stock examples, technical lectures, generic praise and sales slogans. Use useful numbers sparingly. Do not recite grades or model numbers in the opening.',
+      'Write all six sections, 35–80 words each. Design Intent may use up to 130 words. Cover the brief, placement and movement, quiet-to-loud contrast, tonal continuity, specified products and their roles, then bass across the seats. Give each subject its own paragraph. Include all material disclosures naturally.',
+      'Use only the supplied design. Predictions are not measurements. No invented priorities, guarantees, unspecified equipment or output margins. Do not mention these instructions, sources, software or missing brief.',
+      JSON.stringify({brief:fixture.designContext?.design_interpretation?.view?.customer_priorities || null,decisions:fixture.designContext?.design_interpretation?.view?.design_decisions,disclosures:fixture.summary?.disclosures,room:fixture.summary?.room,screen:fixture.summary?.screen,seating:fixture.summary?.seating,system:fixture.summary?.system,products:fixture.summary?.products,claims}),
+      'Return only this JSON object with all six text fields filled. Supply supporting claim IDs from the list in each claim_ids array. Never print IDs in the prose.',
+      JSON.stringify({contract_version:input.contract_version,pack_fingerprint:input.evidence_pack.pack_fingerprint,sections:COMMERCIAL_SECTIONS.map(({section,label})=>({section,text:label,claim_ids:[]}))}),
+    ].join('\n');
+  }
   const isDirect = candidate.provider === EVALUATION_PROVIDER.OPENAI_DIRECT;
   const resolvedModel = isDirect ? (providers?.openai?.model ?? null) : candidate.model;
 
@@ -211,7 +225,7 @@ export async function runEvaluationCandidate({
     label: candidate.label,
     provider: candidate.provider,
     requested_model: resolvedModel,
-    prompt_profile: candidate.promptProfile,
+    prompt_profile: candidate.trial ? 'matched-six-v1' : candidate.promptProfile,
     // The reviewer never sees these before the reveal; the record keeps them so the
     // reveal can state exactly what each version was.
     brief: candidate.promptProfile === PROMPT_PROFILE.CONCISE ? 'concise' : 'full',
@@ -284,17 +298,20 @@ export async function runEvaluationCandidate({
     return { ...base, skipped: false, provider_failed: true, provider_error: called.provider_error, provider_metadata: called.provider ?? null };
   }
 
+  const raw = candidate.trial ? (typeof called.output === 'string' ? called.output : JSON.stringify(called.output)) : null;
+  if (raw && onResponse) await onResponse(raw, prepared.prompt);
   const validation = validateWriterOutput({ input: prepared.input, output: called.output });
   // The validator reads the draft and reports on it; it does not hand it back. The
   // accepted draft is therefore parsed here, so the reviewer is given the words that
   // were actually validated rather than the raw provider text.
   const draft = draftObject(called.output);
-  const sections = validation.valid === true ? sectionsFromDraft(draft) : null;
+  const sections = validation.valid === true || candidate.trial ? sectionsFromDraft(draft) : null;
 
   return {
     ...base,
     skipped: false,
     provider_failed: false,
+    raw_response: raw,
     provider_metadata: called.provider ?? null,
     usage: called.usage ?? null,
     cost: estimateCost({ model: called.provider?.returned_model ?? resolvedModel, usage: called.usage ?? null }),

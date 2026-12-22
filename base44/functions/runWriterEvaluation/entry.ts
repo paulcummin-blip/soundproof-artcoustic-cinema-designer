@@ -3,7 +3,7 @@ import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { COMPARISON_FIXTURES, comparisonFixture, fixtureBriefing } from '../../shared/adiWriter/comparisonFixtures.js';
 import { evaluationAccess } from '../../shared/adiWriter/evaluationAccess.js';
 import {
-  EVALUATION_CANDIDATES,
+  MODEL_TRIAL,
   EDITORIAL_BASES,
   PRODUCTION_WRITER_MODEL,
   VERIFIED_GATEWAY_MODELS,
@@ -164,7 +164,7 @@ async function resolveReadiness({ apiKey, fetchImpl, preference = [] }: any) {
 
 /** Every candidate, with whether it can run and why not. */
 function candidateReadiness({ credentialPresent, resolvedModel }: any) {
-  return EVALUATION_CANDIDATES.map((candidate) => ({
+  return MODEL_TRIAL.map((candidate) => ({
     ...candidate,
     verification: verifyCandidate(candidate, {
       openAiCredentialPresent: credentialPresent,
@@ -259,7 +259,7 @@ export default async function (req: any) {
 
       const requested = Array.isArray(body?.candidate_ids) && body.candidate_ids.length > 0
         ? body.candidate_ids.filter((id: string) => evaluationCandidate(id))
-        : EVALUATION_CANDIDATES.map((candidate) => candidate.id);
+        : candidates.filter(c => c.verification.usable).map(c => c.id);
       if (requested.length < 2) {
         return Response.json({ error: 'A comparison needs at least two candidates.' }, { status: 400 });
       }
@@ -371,6 +371,12 @@ export default async function (req: any) {
       const record = await runEvaluationCandidate({
         fixture,
         candidateId: entry.candidate_id,
+        onResponse: async (raw: string, prompt: string) => {
+          // Keep only the answer, never transport details. Do not expose raw JSON in blind responses.
+          const receipt = { ...round.results[code], raw_response: raw, comparison_prompt: prompt };
+          round.results = { ...round.results, [code]: receipt };
+          await base44.entities[ROUND_ENTITY].update(round.id, {results: round.results});
+        },
         providers: {
           gateway: async ({ prompt, model }: any) => {
             const request = model ? { prompt, model } : { prompt };

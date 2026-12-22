@@ -261,7 +261,7 @@ export function anonymousExportDocument({ fixture = null, blinded = [], scoring 
   lines.push('=====================================================');
   if (generatedAt) lines.push(`Prepared: ${generatedAt}`);
   lines.push('');
-  lines.push('Six versions of the same six-section commercial narrative for one cinema.');
+  lines.push('Anonymous versions of the same six-section commercial narrative for one cinema.');
   lines.push('The writers are not identified in this document. Every version was given the');
   lines.push('same verified engineering evidence and the same commercial objectives.');
   lines.push('');
@@ -320,7 +320,7 @@ export function anonymousExportDocument({ fixture = null, blinded = [], scoring 
     lines.push(version.code.toUpperCase());
     lines.push('=====================================================================');
     if (!version.available) {
-      lines.push('This version was not produced. No draft exists to review.');
+      lines.push('No readable sections are available for this version.');
       lines.push('');
       continue;
     }

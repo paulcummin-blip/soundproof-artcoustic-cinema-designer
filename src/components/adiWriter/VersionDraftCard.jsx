@@ -50,7 +50,7 @@ export default function VersionDraftCard({
                   : { background: "#FBEDEA", color: "#A33A2B" }
               }
             >
-              {version.engineering?.valid ? "Engineering valid" : "Engineering failed"}
+              {version.engineering?.valid ? "Checks passed" : "Flagged · internal review only"}
             </span>
           )}
           {!version.available && stateLabel && (

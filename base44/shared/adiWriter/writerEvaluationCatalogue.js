@@ -149,9 +149,20 @@ export const EVALUATION_CANDIDATES = Object.freeze([
   },
 ]);
 
+// New comparisons hold the writing instructions fixed. Keep A–F for old round replay.
+export const MODEL_TRIAL = Object.freeze([
+  ['G', PRODUCTION_WRITER_MODEL], ['H','gpt_6_3_astra'],
+  ['I','claude-sonnet-5'], ['J','claude_opus_5_5'], ['K','gemini_3_8_flash'], ['L',null],
+].map(([id,model]) => ({
+  id, model, label: model || 'Direct OpenAI',
+  provider: model ? EVALUATION_PROVIDER.GATEWAY : EVALUATION_PROVIDER.OPENAI_DIRECT,
+  reasoningEffort: model ? null : 'high', promptProfile:PROMPT_PROFILE.CONCISE,
+  trial:true, editorial:false, productionControl:false,
+})));
+
 /** One candidate by id, or null. */
 export function evaluationCandidate(id) {
-  return EVALUATION_CANDIDATES.find((entry) => entry.id === id) || null;
+  return [...EVALUATION_CANDIDATES,...MODEL_TRIAL].find((entry) => entry.id === id) || null;
 }
 
 /** The candidates that make exactly one provider call. */
