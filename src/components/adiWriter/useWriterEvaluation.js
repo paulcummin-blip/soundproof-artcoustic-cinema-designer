@@ -44,7 +44,8 @@ export default function useWriterEvaluation() {
   const [fixtureId, setFixtureId] = useState("osprey-house");
   const [round, setRound] = useState(null);
   const [running, setRunning] = useState(null);
-  const [stopped, setStopped] = useState(false);
+  // A ref, not state: the stop has to be read by a loop that is already running.
+  const stopRef = useRef(false);
   const [message, setMessage] = useState(null);
   const [reveal, setReveal] = useState(null);
   const [exported, setExported] = useState(null);
@@ -131,21 +132,21 @@ export default function useWriterEvaluation() {
    */
   const runAll = useCallback(async () => {
     if (!round?.round_id) return;
-    setStopped(false);
+    stopRef.current = false;
     setBusy(true);
     let current = round;
     // A bounded loop: six candidates plus a retry each is the most this can ever do.
     for (let step = 0; step < 14; step += 1) {
+      if (stopRef.current) break;
       const next = current?.next_code;
       if (!next) break;
-      if (stopped) break;
       const updated = await runOne(next);
       if (!updated) break;
       current = updated;
       if (updated.next_code === next) break; // the same version did not settle: stop rather than loop
     }
     setBusy(false);
-  }, [round, runOne, stopped]);
+  }, [round, runOne]);
 
   const saveScores = useCallback(async (sheets, preferredCode) => {
     if (!round?.round_id) return;
@@ -248,7 +249,7 @@ export default function useWriterEvaluation() {
     startRound,
     runOne,
     runAll,
-    stop: () => setStopped(true),
+    stop: () => { stopRef.current = true; },
     saveScores,
     exportAnonymous,
     revealWriters,

@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
-import { COMPARISON_FIXTURES, comparisonFixture } from '../../shared/adiWriter/comparisonFixtures.js';
+import { COMPARISON_FIXTURES, comparisonFixture, fixtureBriefing } from '../../shared/adiWriter/comparisonFixtures.js';
+import { evaluationAccess } from '../../shared/adiWriter/evaluationAccess.js';
 import {
   EVALUATION_CANDIDATES,
   EDITORIAL_BASES,
@@ -153,6 +154,9 @@ function presentRound(round: any) {
     status: round.status,
     progress: roundProgress(round),
     versions: blinded,
+    // The reviewer's own input, returned so a refresh reopens the same sheets. It
+    // holds no identity: a version number, nine scores, a comment and a reason.
+    sheets: Array.isArray(round.scoring) ? round.scoring : [],
     scoring: { rows: scoring.rows, excluded: scoring.excluded },
     preferred_code: round.preferred_code || null,
     revealed: round.revealed === true,
@@ -172,8 +176,9 @@ export default async function (req: any) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const accessContext = await resolveAccountAccess(base44, user);
-    if (accessContext?.isMasterAdmin !== true) {
-      return Response.json({ error: 'Master admin access is required to run the writer comparison.' }, { status: 403 });
+    const access = evaluationAccess(accessContext);
+    if (!access.allowed) {
+      return Response.json({ error: access.message }, { status: access.status });
     }
 
     const body = await req.json().catch(() => ({}));
@@ -196,6 +201,9 @@ export default async function (req: any) {
           label: fixture.label,
           provenance: fixture.summary?.provenance || 'illustrative',
           summary: fixture.summary || null,
+          // The customer's brief and the recorded design reasons, so the reviewer can
+          // check what the writers will be told BEFORE anything is generated.
+          briefing: fixtureBriefing(fixture),
           pack_fingerprint: fixture.pack?.pack_fingerprint ?? null,
         })),
         candidates,
@@ -240,7 +248,9 @@ export default async function (req: any) {
         round_id: draft.round_id,
         fixture_id: draft.fixture_id,
         fixture_label: draft.fixture_label,
-        fixture_summary: draft.fixture_summary,
+        // Frozen with the round, including what the writers were told, so a reopened
+        // round shows exactly what was compared even if the fixture is later revised.
+        fixture_summary: { ...(draft.fixture_summary || {}), ...(fixtureBriefing(fixture) || {}) },
         status: ROUND_STATE.DRAFT,
         order: draft.order,
         execution_order: draft.execution_order,

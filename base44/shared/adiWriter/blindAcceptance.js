@@ -140,17 +140,31 @@ export function blindRound({ order = [], results = {} } = {}) {
       code: entry.code,
       index: entry.index,
       available,
-      // A version that could not be written says so, in its own anonymous terms.
-      unavailable_reason: available ? null : (stored?.unavailable_reason || 'not_generated'),
+      // Where this version has got to. A state is not an identity.
+      state: stored?.state ?? 'pending',
+      // A version that could not be written says so, in its own anonymous terms: the
+      // stored provider error is never shown here, because it names the provider.
+      unavailable_reason: available ? null : neutralReason(stored),
       sections: available ? presentedSections(stored.sections) : presentedSections([]),
-      // Engineering validity is stated separately from the writing score.
+      // Engineering validity is stated separately from the writing score. Whether an
+      // editorial pass ran is NOT stated: that would identify the version.
       engineering: {
         valid: stored?.valid === true,
         violation_count: Array.isArray(stored?.violations) ? stored.violations.length : null,
-        editorial_outcome: stored?.editorial_outcome ?? null,
       },
     };
   });
+}
+
+/**
+ * Why a version has no draft, in words that cannot identify it. The stored reason may
+ * name a provider or a model, so only these three neutral statements are ever shown.
+ */
+function neutralReason(stored) {
+  const state = stored?.state ?? null;
+  if (state === 'running') return 'in_progress';
+  if (state === 'failed') return 'not_produced';
+  return 'not_generated';
 }
 
 /** One empty score sheet for one version. */
@@ -279,6 +293,21 @@ export function anonymousExportDocument({ fixture = null, blinded = [], scoring 
     for (const disclosure of summary.disclosures) lines.push(`  - ${disclosure}`);
   }
   lines.push('');
+
+  // What the writers were told about the customer and the design. Without it an
+  // independent reviewer cannot judge whether a version answers THIS brief.
+  if (typeof summary.customer_brief === 'string' && summary.customer_brief.trim().length > 0) {
+    lines.push('THE CUSTOMER\'S BRIEF (the client\'s own words)');
+    lines.push('-----------------------------------------');
+    lines.push(summary.customer_brief.trim());
+    lines.push('');
+  }
+  if (Array.isArray(summary.design_decisions) && summary.design_decisions.length > 0) {
+    lines.push('THE DESIGN DECISIONS RECORDED FOR THIS CINEMA');
+    lines.push('--------------------------------------------');
+    for (const decision of summary.design_decisions) lines.push(`  - ${decision}`);
+    lines.push('');
+  }
 
   lines.push('THE SIX SECTIONS ASKED FOR');
   lines.push('--------------------------');

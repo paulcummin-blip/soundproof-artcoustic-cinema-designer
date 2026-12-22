@@ -442,6 +442,24 @@ export function comparisonFixture(id) {
   return COMPARISON_FIXTURES.find((entry) => entry.id === id) || null;
 }
 
+/**
+ * What the writers are told about the customer and the design, stated separately
+ * from the engineering pack so the reviewer can check it before anything is written.
+ *
+ * The customer's brief is the approved brief's own wording, and the design decisions
+ * are the reasons the project records for its own design. A fixture that carries no
+ * design context (the illustrative ones) returns null rather than an empty shell.
+ */
+export function fixtureBriefing(fixture) {
+  const view = fixture?.designContext?.design_interpretation?.view || null;
+  if (!view) return null;
+  return {
+    customer_brief: view.customer_priorities || null,
+    design_decisions: Array.isArray(view.design_decisions) ? view.design_decisions : [],
+    material_disclosures: Array.isArray(view.material_disclosures) ? view.material_disclosures : [],
+  };
+}
+
 /** The fixture that carries verified, real project evidence. */
 export const VERIFIED_FIXTURE_ID = 'osprey-house';
 

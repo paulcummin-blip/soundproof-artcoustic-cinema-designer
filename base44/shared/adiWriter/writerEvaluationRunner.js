@@ -26,7 +26,7 @@
 
 import { buildDesignIntentWriterInput } from '../reportDesignIntent/buildDesignIntentWriterInput.js';
 import { buildWriterPrompt } from '../proposalWriter/writerPromptBuilder.js';
-import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
+import { parseWriterOutput, validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { COMMERCIAL_SECTIONS } from '../reportDesignIntent/commercialNarrative.js';
 import { buildConciseWriterInput, measureWriterPayload, CONCISE_WRITER_PROFILE } from './conciseWriterInput.js';
 import { buildConciseWriterPrompt } from './conciseWriterPrompt.js';
@@ -52,6 +52,29 @@ export const DEFAULT_PRICING = Object.freeze({});
 
 function requestSections() {
   return COMMERCIAL_SECTIONS.map((entry) => entry.section);
+}
+
+/**
+ * A validated draft's sections, as the six ordered rows the reviewer reads.
+ *
+ * The validator reads a draft but does not return it, and a provider answers with
+ * text, so the accepted draft is parsed here once and its sections are laid out in
+ * the document's own order. A section the writer left out is absent rather than
+ * empty: the comparison states which sections each version actually wrote.
+ */
+function sectionsFromDraft(draft) {
+  const listed = Array.isArray(draft?.sections) ? draft.sections : [];
+  return COMMERCIAL_SECTIONS.map((entry) => {
+    const row = listed.find((item) => item?.section === entry.section) || null;
+    const text = typeof row?.text === 'string' ? row.text.trim() : '';
+    return text ? { section: entry.section, label: entry.label, text } : null;
+  }).filter(Boolean);
+}
+
+/** The draft object a provider's answer carries, or null. */
+function draftObject(raw) {
+  if (raw && typeof raw === 'object') return raw;
+  return parseWriterOutput(raw).output;
 }
 
 /**
@@ -226,6 +249,9 @@ export async function runEvaluationCandidate({
       },
     });
     const improved = review.outcome === EDITORIAL_OUTCOME.IMPROVED;
+    // The version that goes forward: the revision only when the review improved it.
+    const accepted = draftObject(improved ? review.revised : review.original);
+    const originalParsed = draftObject(review.original);
     return {
       ...base,
       skipped: false,
@@ -242,8 +268,9 @@ export async function runEvaluationCandidate({
       // THE ORIGINAL IS RETAINED INDEPENDENTLY. A refused or failed revision never
       // displaces it; the draft that goes forward is the original unless the review
       // genuinely improved it.
-      original: review.original,
-      draft: improved ? review.revised : review.original,
+      original: { sections: sectionsFromDraft(originalParsed) },
+      sections: sectionsFromDraft(accepted),
+      draft: accepted,
       valid: improved ? true : originalValid === true,
     };
   }
@@ -258,10 +285,11 @@ export async function runEvaluationCandidate({
   }
 
   const validation = validateWriterOutput({ input: prepared.input, output: called.output });
-  const draft = validation.output ?? called.output;
-  const sections = validation.valid === true
-    ? commercialSectionsFromDraft(draft).sections
-    : null;
+  // The validator reads the draft and reports on it; it does not hand it back. The
+  // accepted draft is therefore parsed here, so the reviewer is given the words that
+  // were actually validated rather than the raw provider text.
+  const draft = draftObject(called.output);
+  const sections = validation.valid === true ? sectionsFromDraft(draft) : null;
 
   return {
     ...base,
@@ -275,7 +303,9 @@ export async function runEvaluationCandidate({
     sections,
     provenance: buildSectionProvenance({
       requested: requestSections(),
-      sections: sections || {},
+      // Provenance is recorded per section id, so it reads the keyed form while the
+      // record itself carries the ordered rows the reviewer sees.
+      sections: validation.valid === true ? commercialSectionsFromDraft(draft).sections : {},
       returned: validation.valid === true ? commercialSectionsFromDraft(draft) : null,
       corrected: false,
       accepted: validation.valid === true,
