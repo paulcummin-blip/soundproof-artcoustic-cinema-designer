@@ -366,7 +366,6 @@ export default function DocumentWorkflowPanel({
           verifyingLabel={notice.message}
           number="1b"
           label="Speaker Design"
-          description="Can run independently. Reuses existing generation."
           icon={Speaker}
           state={sdState}
           stateLabel={combinedCheck ? null : sdLabel}
