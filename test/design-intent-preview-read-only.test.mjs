@@ -86,6 +86,7 @@ describe('the preview is structurally incapable of writing', () => {
     // The whole import list, stated: the request client, the pure core, and the
     // wrapper that refuses writes. There is no persistence helper to call.
     expect(imports).toEqual([
+      '../../shared/reportDesignIntent/reportWriter.js',
       'npm:@base44/sdk@0.8.52',
       '../../shared/reportDesignIntent/buildReportDesignIntentAttempt.js',
       '../../shared/reportDesignIntent/designIntentCoverage.js',
@@ -257,7 +258,7 @@ function acceptedDraft() {
   return JSON.stringify({
     contract_version: input.contract_version,
     pack_fingerprint: input.evidence_pack.pack_fingerprint,
-    sections: [{ section: DESIGN_INTENT_SECTION, text: ACCEPTED_TEXT, claim_ids: [...CITED_CLAIM_IDS] }],
+    sections: input.section_requirements.map(({ section }) => section === DESIGN_INTENT_SECTION ? { section, text: ACCEPTED_TEXT, claim_ids: [...CITED_CLAIM_IDS] } : { section, text: '', claim_ids: [] }),
   });
 }
 
@@ -383,7 +384,7 @@ describe('the renders reach the writer as non-authoritative client experience co
     // THE PROJECT'S OWN BRIEF RECORDED: the room's intended use may be acknowledged.
     const withBrief = makeStore({
       ...SEED,
-      Project: [{ ...PROJECT, notes: 'A family cinema for films, sport and shared evenings.' }],
+      Project: [{ ...PROJECT, approved_client_brief: JSON.stringify({ revision: 'ok', summary: { uses: 'A family cinema for films, sport and shared evenings.' } }) }],
       ProposalAsset: RENDERS,
     });
     const second = await buildReportDesignIntentAttempt(input(withBrief, async () => acceptedDraft()));
