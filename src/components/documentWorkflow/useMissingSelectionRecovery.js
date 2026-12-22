@@ -38,7 +38,7 @@ export function useMissingSelectionRecovery(projectId, versionId, fingerprint, e
   const waiting = pending || tried.current !== key;
   return {
     message: waiting ? 'Updating results…' : refused === key
-      ? 'The current design assessment is incomplete. Check the bass target and RP22 results.'
+      ? 'The latest results are not ready. Check that the design has finished saving.'
       : 'Results for this version need updating.',
     retry: waiting ? null : request,
   };

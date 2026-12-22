@@ -395,9 +395,7 @@ export function useEngineeringPublicationEffect({
           }
           // Bind the live fingerprint to the saved one only after the full
           // hydrated comparison. Never persist this display-only association.
-          if (decision.reason === AUTO_PUBLICATION_REASON.UNCHANGED_REOPEN) {
-            verifiedReopen.current = { publicationKey, currentIdentity, prior: decision.prior.engineering_fingerprint };
-          }
+          verifiedReopen.current = { publicationKey, currentIdentity, prior: decision.prior.engineering_fingerprint };
           recordPublicationAttempt(projectId, versionId, {
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: decision.prior?.engineering_fingerprint || engineeringFingerprint,
@@ -503,6 +501,12 @@ export function useEngineeringPublicationEffect({
           const [storedVersion, storedRoom] = probe?.check ? [probe.check.version,probe.check.project] :
             geometry && !isSharedProject(projectId) ? geometry : await readGeometry();
           if (cancelled) return null;
+          if (requested?.key === publicationKey && requested.missingOnly &&
+              (storedVersion?.published_fingerprint || !saved.version?.revision ||
+                saved.version.revision !== storedVersion?.updated_date)) {
+            refreshEngineeringPublicationReaders(projectId, versionId);
+            throw new Error('The design changed while checking results. Check the current version again.');
+          }
           if (!storedRoom || !matchesSavedGeometry(projectId, versionId, storedVersion, reportSnapshot, storedRoom)) {
             recordPublicationAttemptGuarded(projectId, versionId, {
               status: PUBLICATION_ATTEMPT.NOT_READY, fingerprint: engineeringFingerprint,
@@ -675,7 +679,7 @@ export function useEngineeringPublicationEffect({
       } finally {
         releasePublication();
       }
-    }, retrySequence ? 0 : PUBLISH_DEBOUNCE_MS);
+    }, nextCheck.current?.key === publicationKey ? 0 : PUBLISH_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
