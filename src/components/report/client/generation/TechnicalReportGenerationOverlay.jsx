@@ -89,7 +89,8 @@ const SUPPORT = {
   [GENERATION_MODE.READY]: 'Your cinema design, engineering analysis and product specification are complete and saved to your Project Library.',
 };
 
-const COPY_MAX_WIDTH = 420;
+const NOTICE_MAX_WIDTH = 420;
+const PROGRESS_MAX_WIDTH = 480;
 
 function StepMark({ state }) {
   const box = { width: 20, height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
@@ -150,7 +151,7 @@ function Notice({ notice, tone, onRetryItem, onRetryGeneric }) {
         marginTop: GAP.project,
         marginLeft: 'auto',
         marginRight: 'auto',
-        maxWidth: COPY_MAX_WIDTH,
+        maxWidth: NOTICE_MAX_WIDTH,
         textAlign: 'left',
         borderLeft: `2px solid ${failed ? FAIL : TAUPE}`,
         paddingLeft: 16,
@@ -278,11 +279,11 @@ export default function TechnicalReportGenerationOverlay({
               <p
                 style={{
                   margin: `${GAP.copy}px auto 0`,
-                  maxWidth: COPY_MAX_WIDTH,
+                  maxWidth: PROGRESS_MAX_WIDTH,
                   fontSize: 15,
                   lineHeight: 1.65,
                   color: TAUPE,
-                  textWrap: 'pretty',
+                  textWrap: 'balance',
                 }}
               >
                 {support}
@@ -307,7 +308,7 @@ export default function TechnicalReportGenerationOverlay({
               margin: `${GAP.steps}px auto 0`,
               padding: 0,
               width: '100%',
-              maxWidth: 380,
+              maxWidth: PROGRESS_MAX_WIDTH,
               textAlign: 'left',
             }}
           >
