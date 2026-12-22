@@ -215,6 +215,7 @@ export async function buildReportDesignIntentAttempt({
   const attempt = await runReportDesignIntent({
     flag,
     versionIds: [version.id],
+    clientBrief, installerDirection,
     project,
     // The evidence the narrative is saved against: the exact source inputs the
     // saved Project Report was generated from.
