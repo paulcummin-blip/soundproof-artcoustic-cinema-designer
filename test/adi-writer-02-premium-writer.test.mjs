@@ -561,7 +561,8 @@ test('the runner reaches the direct provider only when a model was resolved', as
 });
 test('Cable designs preserve the layout and distinguish non-screen output and rear bass', () => {
   for (const [id, level, output, sub] of [['cable-original','L3',104,'SUB4-12'],['cable-level-2','L1',96,'SUB3-12']]) {
-    const f = COMPARISON_FIXTURES.find(item => item.id === id);
+    const f = COMPARISON_FIXTURES.find(item => item.id === id + "-v2");
+    assert.deepEqual(f.designContext.design_interpretation.view.material_disclosures, []);
     const facts = f.pack.options[0].facts;
     assert.equal(facts.system_format, '9.2.6');
     assert.equal(facts.seating.seats,5);

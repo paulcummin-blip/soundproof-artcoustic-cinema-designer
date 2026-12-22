@@ -28,6 +28,10 @@ export default function VersionDraftCard({
   disabled,
 }) {
   const stateLabel = STATE_LABEL[version.unavailable_reason] || null;
+  const unavailable = version.state === "pending" ? "This version has not run yet."
+    : version.state === "running" ? "This version is being written."
+    : version.engineering?.violation_count > 0 ? "The draft failed the writing or evidence checks. No approved text was saved."
+    : "No usable draft was saved for this version.";
   const canRetryNow = !version.available && version.state === "failed" && canRetry;
 
   return (
@@ -93,9 +97,7 @@ export default function VersionDraftCard({
         </div>
       ) : (
         <p className="mt-3 text-sm italic text-[#8B8378]">
-          {stateLabel === "In progress"
-            ? "This version is being written."
-            : "No draft exists for this version. Run it again to produce one."}
+          {unavailable}
         </p>
       )}
 

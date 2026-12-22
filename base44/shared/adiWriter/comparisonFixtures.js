@@ -395,8 +395,8 @@ const ILLUSTRATIVE_SUMMARY = (text) => Object.freeze({ provenance: 'illustrative
 
 /** The four fixtures, in the order the comparison lists them. */
 // Isolated, anonymised report snapshots. No client brief is inferred.
-function cableCinema(original) {
-  const id = original ? 'cable-original' : 'cable-level-2';
+function cableCinema(original, legacy = false) {
+  const id = (original ? 'cable-original' : 'cable-level-2') + (legacy ? '' : '-v2');
   const label = original ? 'Cable Smart — Original Design' : 'Cable Smart — Level 2 design';
   const [front, surround, overhead, sub] = original
     ? ['Q6-3','EVOLVE 6-3','SPITFIRE CLOUD','SUB4-12']
@@ -424,7 +424,7 @@ function cableCinema(original) {
       'P19 predicted reference response within 1 dB of target, L4',
       'P20 predicted seat variation approximately ±2.4 dB across five seats, L4',
     ],
-    disclosures:['No customer brief supplied for this test. Do not invent preferences. All results are predictions. A design name is not an overall RP22 grade.'],
+    disclosures:legacy ? ['No customer brief supplied for this test. Do not invent preferences. All results are predictions. A design name is not an overall RP22 grade.'] : [],
   };
   const levels = [["L4","L4","L4","L4","L3","L3","L4","L4","L4","L3","L4","L2","L1","L2","L2","L4","L2","L2","L4","L4","L2"],["L4","L4","L4","L4","L3","L3","L3","L4","L4","L3","L4","L3","L3","L3","L2","L4","L2","L4","L4","L4","L2"]][original?1:0];
   const parameters = levels.map((level,i) => PARAMETER(i+1,level,({
@@ -497,6 +497,8 @@ export const COMPARISON_FIXTURES = Object.freeze([
 
 /** One fixture by id, or null. */
 export function comparisonFixture(id) {
+  // Already opened rounds must always replay their original evidence.
+  if (id === 'cable-original' || id === 'cable-level-2') return cableCinema(id === 'cable-original', true);
   return COMPARISON_FIXTURES.find((entry) => entry.id === id) || null;
 }
 
