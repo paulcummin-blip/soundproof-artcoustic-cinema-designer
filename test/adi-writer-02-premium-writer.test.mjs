@@ -294,8 +294,8 @@ test('a corrected section is recorded as corrected', () => {
 
 /* ─────────────── 8/9. fixtures and blinding ─────────────── */
 
-test('the four fixtures are frozen, anonymised and internally consistent', () => {
-  assert.equal(COMPARISON_FIXTURES.length, 4);
+test('the six fixtures are frozen, anonymised and internally consistent', () => {
+  assert.equal(COMPARISON_FIXTURES.length, 6);
   const ids = new Set();
   for (const fixture of COMPARISON_FIXTURES) {
     assert.ok(fixture.pack.pack_fingerprint, fixture.id);
@@ -558,4 +558,17 @@ test('the runner reaches the direct provider only when a model was resolved', as
   assert.equal(resolved.provider_metadata.requested_model, 'gpt-6.3');
   assert.equal(resolved.verification_reasons.length, 0);
   assert.equal(resolved.cost.available, false, 'no rate is assumed');
+});
+test('Cable designs preserve the layout and distinguish non-screen output and rear bass', () => {
+  for (const [id, level, output, sub] of [['cable-original','L3',104,'SUB4-12'],['cable-level-2','L1',96,'SUB3-12']]) {
+    const f = COMPARISON_FIXTURES.find(item => item.id === id);
+    const facts = f.pack.options[0].facts;
+    assert.equal(facts.system_format, '9.2.6');
+    assert.equal(facts.seating.seats,5);
+    assert.equal(facts.products.find(item => item.name === sub).count,2);
+    assert.equal(facts.parameters[12].level, level);
+    assert.equal(facts.parameters[12].value, output);
+    assert.equal(facts.parameters[19].value,2.4);
+    assert.ok(!JSON.stringify(f.pack).includes('Cable Smart'));
+  }
 });
