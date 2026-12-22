@@ -19,7 +19,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import PublicationContentHtml from '../components/publicationContent/PublicationContentHtml.jsx';
-import { DEFAULT_ABOUT_SOUND_PROOF_HTML } from '../components/publicationContent/defaultContent.js';
+import { reportAboutHtml } from '../components/publicationContent/aboutSoundProofCopy.js';
+const reportCopy = reportAboutHtml(null);
 
 const PAGE_FILE = 'src/components/report/AboutSoundProofReportPage.jsx';
 const SRC = fs.readFileSync(PAGE_FILE, 'utf8');
@@ -69,22 +70,21 @@ test('the blank spacer blocks in the copy are collapsed', () => {
   assert.ok(SRC.includes('.about-sound-proof-copy p:empty'), 'an empty paragraph renders as nothing');
   // The real paragraphs are untouched: they still render one per paragraph.
   const rendered = renderToStaticMarkup(
-    React.createElement(PublicationContentHtml, { html: DEFAULT_ABOUT_SOUND_PROOF_HTML, variant: 'print' }),
+    React.createElement(PublicationContentHtml, { html: reportCopy, variant: 'print' }),
   );
-  assert.equal(rendered.split('<p>').length - 1, (DEFAULT_ABOUT_SOUND_PROOF_HTML.match(/<p>/g) || []).length);
+  assert.equal(rendered.split('<p>').length - 1, (reportCopy.match(/<p>/g) || []).length);
 });
 
 test('the article fits one A4 report page', () => {
-  // The client report frame is 186 × 271 mm; the published About copy is about
-  // 3,100 characters in 11 paragraphs. The budget below is computed from the
+  // Reserve space for the heading, logo and each section heading.
   // values the page actually sets, so a future change that lengthens the copy
   // styling has to re-justify itself here.
   const FRAME_H_MM = 271;
   // The budget is driven by the copy itself, so any future change to the copy
   // re-justifies its fit here rather than against a stale number.
-  const PLAIN_COPY = DEFAULT_ABOUT_SOUND_PROOF_HTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const PLAIN_COPY = reportCopy.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const COPY_CHARS = PLAIN_COPY.length;
-  const COPY_PARAGRAPHS = (DEFAULT_ABOUT_SOUND_PROOF_HTML.match(/<p>/g) || []).length;
+  const COPY_PARAGRAPHS = (reportCopy.match(/<p>/g) || []).length;
   const COLUMN_MM = 160;
   const FONT_PT = 9.5;
   const LINE_HEIGHT = 1.55;
@@ -98,7 +98,7 @@ test('the article fits one A4 report page', () => {
   const headerMm = 17 + 3.5 + 0.5 + 3.5 + 15 * 1.2 * PT_TO_MM + 3.5;
   const framePaddingMm = 8 * 2;
 
-  const totalMm = copyMm + headerMm + framePaddingMm;
+  const totalMm = copyMm + headerMm + framePaddingMm + 12 * (reportCopy.match(/<h2>/g) || []).length;
   assert.ok(totalMm <= FRAME_H_MM, `the page fits one page (${totalMm.toFixed(0)}mm of ${FRAME_H_MM}mm)`);
   assert.ok(totalMm <= FRAME_H_MM - 10, 'and it keeps headroom, never sitting flush to the page edge');
 });
@@ -125,25 +125,22 @@ test('the published copy passes through unchanged', () => {
   assert.ok(!SRC.includes('replace('), 'the copy is never string-manipulated in the page');
   // The default copy still renders as paragraphs, one block per paragraph.
   const rendered = renderToStaticMarkup(
-    React.createElement(PublicationContentHtml, { html: DEFAULT_ABOUT_SOUND_PROOF_HTML, variant: 'print' }),
+    React.createElement(PublicationContentHtml, { html: reportCopy, variant: 'print' }),
   );
-  const paragraphCount = (DEFAULT_ABOUT_SOUND_PROOF_HTML.match(/<p>/g) || []).length;
+  const paragraphCount = (reportCopy.match(/<p>/g) || []).length;
   assert.ok(paragraphCount >= 6, 'the default copy is a multi-paragraph document');
   assert.equal(rendered.split('<p>').length - 1, paragraphCount, 'every default paragraph is still present');
   const text = textOf(rendered);
-  assert.ok(text.includes('Sound Proof is a professional home cinema design assistant built around the engineering principles of CEDIA RP22.'), 'the opening line is unchanged');
-  assert.ok(text.includes('Predicted performance should always be confirmed by final calibration on site.'), 'the closing line is unchanged');
+  assert.ok(text.includes('At Artcoustic, we developed Sound Proof'));
+  assert.ok(text.includes('the calibrator measures it at the seats'));
+  const custom = '<p>Custom report text.</p>';
+  assert.equal(reportAboutHtml(custom), custom);
 });
 
 test('the printed page (PDF) keeps rendering the page', () => {
-  const printPage = fs.readFileSync('src/components/report/client/ClientReportPage.jsx', 'utf8');
-  assert.ok(printPage.includes('AboutSoundProofReportPage'), 'the PDF page still renders the About page');
-  assert.ok(printPage.includes('<AboutSoundProofReportPage html={printData.aboutHtml} />'),
-    'the PDF page renders the resolved copy it is handed (never a waiting state)');
-  // The same single page serves the Visual Report's on-screen closing section.
-  const visualReport = fs.readFileSync('src/pages/RP22ClientReport.jsx', 'utf8');
-  assert.ok(visualReport.includes('<AboutSoundProofReportPage variant="compact" html={aboutSoundProofHtml} />'),
-    'the Visual Report still renders the closing section');
+  const section = fs.readFileSync('src/components/report/technical/TechnicalAboutSoundProofSection.jsx', 'utf8');
+  assert.ok(section.includes('<AboutSoundProofReportPage html={html} />'));
+  assert.ok(SRC.includes('const copy = reportAboutHtml(html);'));
 });
 
 test('no layout overflow: the column is width-constrained', () => {
