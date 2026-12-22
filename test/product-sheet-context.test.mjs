@@ -33,3 +33,13 @@ test('performance before fit, arrays only where confirmed',()=>{
  }
  assert.equal(sheetContext(data('SUB2-12')).product_sheet_guidance.selection,undefined);
 });
+for(const [name,page] of [['Q4-3',5],['Q6-3',8],['Q4-5',11],['Q8-5',14]]) test('manual '+name,()=>{
+ const g=sheetContext(data('Artcoustic Spitfire '+name+' × 3')).product_sheet_guidance;
+ assert.deepEqual(g.models.map(m=>m.page),[page]);
+ assert.doesNotMatch(JSON.stringify(g),/5\.25|5\.5|\d+ dB/);
+ for(const build of [buildWriterInput,buildDesignIntentWriterInput]){
+  const versions=[JSON.parse(JSON.stringify(option('a')).replaceAll('Q8-5',name))];
+  const input=build({pack:buildProposalEvidence({versions,generatedAt:EVIDENCE_AT})});
+  assert.match(JSON.stringify(buildWriterPrompt({input})),/One-metre ratings are reference data only/);
+ }
+});

@@ -13,6 +13,22 @@ const sheets = new Map();
 function add(name, file, context) {
   sheets.set(name, {source:file+'.pdf',context});
 }
+// Owner's manual specification pages. Sensitivity at 1 W, continuous and
+// standard peak at 1 m. Keep ratings out of prose and engineering calculations.
+// Pages 11/14 conflict on driver diameter (5.25 vs 5.5). Omit until confirmed.
+export const qReference = Object.freeze({
+  'Q4-3': {page:5, sensitivity:98, continuous:114, peak:120, vertical:45},
+  'Q6-3': {page:8, sensitivity:100, continuous:118, peak:124, vertical:45},
+  'Q4-5': {page:11, sensitivity:99, continuous:122, peak:128, vertical:40},
+  'Q8-5': {page:14, sensitivity:103, continuous:128, peak:134, vertical:35}
+});
+for (const [model,spec] of Object.entries(qReference)) {
+  const design=model.endsWith('-3')
+    ? (model==='Q4-3'?'Four':'Six')+' three-inch low/mid drivers in a fixed quasi line array designed for use with separate bass reproduction.'
+    : (model==='Q4-5'?'Four':'Eight')+' low/mid drivers in a fixed quasi line array with extended low-frequency operation. Never infer the crossover or omit specified bass management.';
+  add(model,'Artcoustic_Spitfire-Q-Series_Owners_Manual',design+' Wide horizontal and controlled vertical dispersion. One-metre ratings are reference data only. Do not infer the seated response, quote filtered peaks or promise dialogue clarity.');
+  sheets.get(model).page=spec.page;
+}
 for (const size of ['1-1','2-1','3-1','4-2','6-3','8-4']) {
   const name='EVOLVE '+size;
   add(name,'SL '+name, ['1-1','2-1'].includes(size)
@@ -40,6 +56,7 @@ export function sheetContext(pack) {
         .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([23]-12)(?: SUBWOOFER)?$/,'SUB$1');
       const product=rangeModels.get(key.replace(/^(?:SPITFIRE )?Q ?(?=\d)/,'Q'));
       if(product) selected.add(product);
+      if(product && qReference[product.label]) found.set(product.label,{model:product.label,...sheets.get(product.label)});
       if(sheets.has(key)) found.set(key,{model:key,...sheets.get(key)});
     }
   }
