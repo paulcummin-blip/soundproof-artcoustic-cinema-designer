@@ -1,5 +1,5 @@
 import { reportFontCSS, reportFontSource } from './reportCaptureFont.js';
-import { checkReportFrame, setReportPaper, preserveReportDrawingStyles, prepareReportClone } from './reportRasterFidelity.js';
+import { checkReportFrame, setReportPaper, preserveReportDrawingStyles, prepareReportClone, fitReportPlans } from './reportRasterFidelity.js';
 import { beginReportRetry } from './reportRetry.js';
 import { startReportAssembly } from './reportAssembly.js';
 import { appendReportPage } from './appendReportPage.js';
@@ -469,6 +469,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // A content-driven composition pages itself with the SAME composer the
     // printed document used, so the stored copy holds the pages that were
     // printed — one page when the content fits, further pages when it is longer.
+    if (isReport) fitReportPlans(scope);
     const composer = resolvePageComposer(pageComposer);
     if (composer) await diag.span('pagination', () => composer(scope, { contentHeightMm: paper.heightMm }), ds, { checkpoint: true });
 
