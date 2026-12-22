@@ -1,3 +1,4 @@
+import { isRestoredWide } from '@/components/room/placement/restoredFrontWides';
 import { useEffect } from "react";
 import { getPlanAimDeg } from "@/components/room/rv/utils/rvAiming";
 import { sideWallX } from "@/components/room/rv/utils/rvGeometry";
@@ -11,6 +12,7 @@ import { sideWallX } from "@/components/room/rv/utils/rvGeometry";
  * front-wide speakers never protrude through the side wall.
  */
 export function useFrontWideAutoPlacement({
+  restoredWides,
   isAnyDraggingRef,
   isDraggingFW,
   placedSpeakers,
@@ -58,7 +60,7 @@ export function useFrontWideAutoPlacement({
         const role = getCanonicalRole(s?.role);
         if (role !== "LW" && role !== "RW") return s;
 
-        if (s.positionSource === "user") return s;
+        if (s.positionSource === "user" || isRestoredWide(restoredWides, s)) return s;
 
         // Validate model independently per side — do not block one side because of the other
         const modelStr = String(s.model || '').toLowerCase();
@@ -116,6 +118,7 @@ export function useFrontWideAutoPlacement({
     });
     
   }, [
+    restoredWides,
     frontWideZones,
     widthM,
     lengthM,

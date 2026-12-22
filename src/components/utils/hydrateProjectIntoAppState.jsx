@@ -3,6 +3,7 @@
 // Extracted from components/hooks/useProjectLoader.js hydrateFromProject(...).
 // Do not add logic here; keep it a pure pass-through to existing setters.
 
+import { restoredFrontWides } from '@/components/room/placement/restoredFrontWides';
 import { readPersistedScreenPlaneM } from "@/components/utils/screenPlanePersistence";
 import { normaliseCommercialSelections } from "@/components/state/commercialHydrationAuthority";
 import { parseProjectJson } from "@/components/roomdesigner/RoomDesignerHelpers";
@@ -842,6 +843,7 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
         : spk
     ));
 
+    appState?.setRestoredWides?.(restoredFrontWides(p, canonicalSpeakers));
     console.log('[HYDRATE speakers]', {
       extra_surround_count: p?.extra_surround_count,
       global_surround_model: p?.global_surround_model,
