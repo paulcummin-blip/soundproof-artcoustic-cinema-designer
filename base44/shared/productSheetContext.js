@@ -1,10 +1,10 @@
 import { PRODUCT_CATALOGUE } from './proposalProductCatalogue.js';
 
-// Artcoustic, The Art of Sound Reproduction (info.pdf), pp. 1, 3, 5.
+// Artcoustic, The Art of Sound Reproduction (info.pdf), pp. 1-5.
 // Design context only. Shared by both writers, independent of lesson ranking.
 const rangeModels = new Map(PRODUCT_CATALOGUE.filter(p => ['evolve','spitfire'].includes(p.family))
   .map(p => [p.label.toUpperCase(),p]));
-const selection = 'Explain the model choice from the required sound level at the listening distance for its channel role. Sensitivity describes output for a given drive under comparable conditions. Available SPL is a separate limit. Use the published in-room assessment to establish whether the target is met. Preserve shortfalls and seat scope. Never convert a catalogue peak into a seat result or infer a grade from sensitivity. Mention fit only where relevant to the brief. Do not invent installer intent, alternative comparisons or guarantees.';
+const selection = 'Explain the model choice from the required sound level at the listening distance for its channel role. Sensitivity describes output for a given drive under comparable conditions. Available SPL is a separate limit. Use the published in-room assessment to establish whether the target is met. Preserve shortfalls and seat scope. Never convert a catalogue peak into a seat result or infer a grade from sensitivity. Where recorded, explain how mounting affects placement and aiming. Do not claim universal superiority for flush or on-wall mounting. Do not invent installer intent, alternative comparisons or guarantees.';
 const arrayNote = 'Only for the listed arrays, driver orientation can shape directivity. Require project evidence for coverage or mounting benefits. Never infer uniform sound, reduced distortion or a fixed distance loss.';
 
 // Artcoustic product sheets supplied 22 December 2026, page 1.
@@ -25,7 +25,7 @@ for (const [size,width] of Object.entries({S:1094,M:1227,L:1449,XL:1672,XXL:1904
   add(name,'SL '+name,'Single-channel and LCR wiring have different ratings. Only discuss the documented configuration. Never infer wiring from the width.');
 }
 for(const n of [2,3]) add('SUB'+n+'-12','SUB '+n+'-12 SUBWOOFER',
-  (n===2?'Single long-throw driver':'Twin long-throw drivers')+' in a bandpass enclosure. Use only the published room predictions for extension, output and consistency. Never infer spare output.');
+  (n===2?'Single long-throw driver':'Twin long-throw drivers')+' in a bandpass enclosure. The front chamber acts as an acoustic low-pass filter. Where relevant, explain how separate bass reproduction lets bass placement be considered independently of dialogue localisation. Use only the published room predictions for extension, output and consistency. Never infer spare output.');
 add('ABFUSER','ABFUSER','Acoustic treatment with absorption and diffusion. Only explain the recorded treatment plan. Never infer a measured improvement.');
 
 export function sheetContext(pack) {
