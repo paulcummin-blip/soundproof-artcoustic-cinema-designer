@@ -62,7 +62,6 @@ import IsometricReportPage from '@/components/report/isometric/IsometricReportPa
 import IsometricPreparationNotice from '@/components/report/isometric/IsometricPreparationNotice';
 import useIsometricPreparation from '@/components/report/isometric/useIsometricPreparation';
 import { TechnicalDesignSettings } from '@/components/report/technical/TechnicalInstalledCalibration';
-import BassCalculationsPage from '@/components/report/bassCalculations/BassCalculationsPage';
 import {
     subscribeIsometricReportReady,
     isometricReportReady,
@@ -1355,12 +1354,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                         generation. ── */}
                     <TechnicalEngineeringSummaryNote />
 
-                    {/* ── Isometric Room View + Bass Calculations — two additional
-                        technical-evidence pages, placed after the elevation drawing
-                        section and before the existing bass response graphs. The
-                        isometric image is a deterministic report-only render; the
-                        bass calculations page reads the same saved completed bass
-                        contract the P19/Primary Seats graphs read. ── */}
+                    {/* The post-EQ graphs follow the isometric and design settings pages. */}
                     <IsometricReportPage
                         projectName={reportProjectDetails?.name || ''}
                         clientName={reportProjectDetails?.client_name || ''}
@@ -1375,12 +1369,6 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                         dolbyLayout={dolbyLayout}
                         getSpeakerVisibility={app?.getSpeakerVisibility || null}
                     />
-                    <BassCalculationsPage
-                        contract={completedBassAuthority?.contract || null}
-                        authoritative={completedBassAuthority?.authoritative === true}
-                        currentFingerprint={completedBassAuthority?.currentFingerprint || null}
-                    />
-
                     <TechnicalDesignSettings publication={reportAuthority.publication} evidenceOnly projectId={explicitProjectId} versionId={reportVersionId} />
 
                     {/* ── Bass response graphs — the final technical evidence pages,
@@ -1497,11 +1485,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                           projector={projector} exportSystemConfiguration={exportSystemConfiguration}
                           reportScreenFrontPlaneM={reportScreenFrontPlaneM} />
 
-                        {/* ── Isometric Room View + Bass Calculations — two
-                            additional printed pages, placed after the complete
-                            elevation/sightline drawing section and before the
-                            existing bass-response graph pages. Deterministic
-                            report-only render + saved completed bass contract. ── */}
+                        {/* The post-EQ graphs follow the isometric and design settings pages. */}
                         <IsometricReportPage
                             projectName={reportProjectDetails?.name || ''}
                             clientName={reportProjectDetails?.client_name || ''}
@@ -1516,12 +1500,6 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                             dolbyLayout={dolbyLayout}
                             getSpeakerVisibility={app?.getSpeakerVisibility || null}
                         />
-                        <BassCalculationsPage
-                            contract={completedBassAuthority?.contract || null}
-                            authoritative={completedBassAuthority?.authoritative === true}
-                            currentFingerprint={completedBassAuthority?.currentFingerprint || null}
-                        />
-
                         <TechnicalDesignSettings publication={reportAuthority.publication} evidenceOnly projectId={explicitProjectId} versionId={reportVersionId} />
 
                         {/* ── Bass response graph pages — the final technical evidence

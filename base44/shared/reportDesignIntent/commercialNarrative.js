@@ -193,6 +193,7 @@ export const COMMERCIAL_CONCISENESS_RULE = [
  * replaces the single-section scope rule the Design Intent request used.
  */
 export const COMMERCIAL_NARRATIVE_SCOPE_RULE = [
+  'In all six sections leave P14 output figures, targets and numerical margins to the assessment. Never sell the difference as spare capacity. Explain only supported listening benefits and preserve material limitations.',
   'This is the Technical Report commercial narrative: six sections of one engineering document, requested and returned together.',
   'Return all six section IDs. Where a section has no eligible observation for this design, return it with an empty text string.',
   'The published technical results, the parameter assessments, the schedules, the drawings and the graphs are written by the report itself and are not yours to restate: these six sections explain the design, they do not evidence it.',

@@ -40,6 +40,7 @@ import {
 } from '../proposalWriter/writerDesignContext.js';
 import { assertWriterInputCarriesNoLiveState } from '../proposalWriter/writerPromptBuilder.js';
 import { reviewDesignIntentCoverage, CONTEXT_COVERAGE_MISSING } from './designIntentCoverage.js';
+import { COMMERCIAL_SURPLUS_CODE } from '../adiWriter/commercialSurplusGuard.js';
 import { isEligibleForWordingCorrection } from '../proposalWriter/writerCorrectionPolicy.js';
 import { buildCorrectionPromptBlock } from '../proposalWriter/writerCorrectionPrompt.js';
 import { callWriterProvider } from '../proposalWriter/writerProvider.js';
@@ -512,10 +513,18 @@ export async function runReportDesignIntent({
   // same frozen input, followed by ALL engineering and coverage checks again.
   const failures = validation?.violations || [];
   const correctable = failures.length > 0 && failures.every(entry =>
-    entry.code === CONTEXT_COVERAGE_MISSING || isEligibleForWordingCorrection([entry]).eligible);
+    entry.code === COMMERCIAL_SURPLUS_CODE || entry.code === CONTEXT_COVERAGE_MISSING || isEligibleForWordingCorrection([entry]).eligible);
   if (correctable) {
     const initialValidation = validation;
-    const block = buildCorrectionPromptBlock({ initialOutput:canonicalDraft, violations:failures })
+    // A surplus correction must omit the figures. The generic wording
+    // prompt requires every number to be repeated, so it cannot be used here.
+    const surplus = failures.some(entry => entry.code === COMMERCIAL_SURPLUS_CODE);
+    const block = (surplus ? [
+      'REPORT CORRECTION. Return the same six sections and claim IDs. Preserve all unflagged passages verbatim.',
+      'Remove the P14 output comparison, figures and surplus entirely from the flagged prose. Keep only supported listening benefits. Preserve limitations. Do not replace the margin with a reserve claim or add any facts.',
+      'Fix only the listed violations. All other engineering evidence must remain unchanged.',
+      JSON.stringify(failures), JSON.stringify(canonicalDraft),
+    ].join('\\n') : buildCorrectionPromptBlock({ initialOutput:canonicalDraft, violations:failures }))
       + '\nDESIGN INTENT ONLY: where a missing saved reason is flagged, add its complete causal meaning in natural prose, using design_intent_scope.required_saved_reasons. The whole decision_summary passage is flagged for that insertion. Keep all other supported meaning, evidence and section structure. Never convert an intended benefit into an achieved result. Remove generic filler if needed to fit the word limit.';
     const corrected = await callWriterProvider({
       invokeLLM, input:writerInput, model:flag?.model ?? null,

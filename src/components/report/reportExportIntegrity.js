@@ -7,7 +7,7 @@
  * The export button has historically been gated on page presence and render
  * readiness (isometric image, plan drawings, ADI completion). Those checks do
  * not validate the actual engineering EVIDENCE the PDF carries: a PDF can
- * reach the correct page count while its Bass Calculations graphs are empty,
+ * reach the correct page count while its post-EQ graphs are empty,
  * its Performance Summary is absent, or its RP22 parameter fields are blank.
  *
  * This module validates the real content requirements from the same authority
@@ -84,19 +84,29 @@ export function validateReportExportIntegrity({
     categories.bassAuthority = false;
   }
 
-  // 4. Required bass response graphs contain genuine saved data.
-  const gp = completedBassAuthority?.contract?.graphPayload || null;
-  const hasRawCurve = Array.isArray(gp?.roomResponseCurve) && gp.roomResponseCurve.length > 0;
-  const hasInRoomCurve = Array.isArray(gp?.physicalRawResponseCurve) && gp.physicalRawResponseCurve.length > 0;
-  const hasPostEqCurve = Array.isArray(gp?.postEqRspCurve) && gp.postEqRspCurve.length > 0;
-  const hasSubCurves = Array.isArray(gp?.sourceCapabilityCurves) && gp.sourceCapabilityCurves.some(c => Array.isArray(c) && c.length > 0);
-  if (!hasRawCurve || !hasInRoomCurve || !hasPostEqCurve || !hasSubCurves) {
-    issues.push('Required bass response graphs are missing saved curve data.');
+  // The report prints the reference and all seats after EQ, against target.
+  // Raw simulation and product curves belong to the designer workspace.
+  const gp = completedBassAuthority?.contract?.graphPayload;
+  const seats = publication?.report_snapshot?.report_project?.seating_positions;
+  const ids = Array.isArray(seats) ? seats.map(seat => seat?.id) : [];
+  const saved = gp?.postEqPerSeatCurves;
+  const rsp = gp?.postEqRspCurve;
+  const valid = curve => Array.isArray(curve) && curve.length > 1 &&
+    curve.every((p,i) => Number.isFinite(p?.frequency) && p.frequency > 0 &&
+      Number.isFinite(p.spl) && (!i || p.frequency > curve[i-1].frequency));
+  const complete = curve => valid(curve) && curve.length === rsp.length &&
+    curve.every((p,i) => p.frequency === rsp[i].frequency);
+  if (!valid(rsp) || !complete(gp.productionHouseCurveTarget) ||
+      !ids.length || new Set(ids).size !== ids.length || !Array.isArray(saved) ||
+      ids.some(id => !id || saved.filter(row => row?.seatId === id).length !== 1 ||
+        !complete(saved.find(row => row?.seatId === id).responseData))) {
+    issues.push('The report needs saved post-EQ results for the reference position and every seat, plus the target curve.');
     categories.bassGraphs = false;
   }
 
-  // 5. The P19 RSP graph is available.
-  if (!p19Graph || !Array.isArray(p19Graph.series) || p19Graph.series.length === 0) {
+  // Check both rendered layers. A target alone is not a measured response.
+  if (!['post-eq','house-curve'].every(kind =>
+      Array.isArray(p19Graph?.series) && p19Graph.series.some(row => row?.kind === kind && valid(row.data)))) {
     issues.push('P19 RSP bass response graph is not available.');
     categories.p19Graph = false;
   }
