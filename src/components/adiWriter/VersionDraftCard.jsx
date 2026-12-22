@@ -17,6 +17,7 @@ const STATE_LABEL = {
 
 export default function VersionDraftCard({
   version,
+  duplicateOf,
   sheet,
   criteria,
   onChange,
@@ -77,6 +78,10 @@ export default function VersionDraftCard({
 
       {version.available ? (
         <div className="mt-4 space-y-4">
+          <p className="text-sm text-[#625143]">
+            {version.sections.filter(section => section.present).length} of {version.sections.length} sections written.
+            {duplicateOf && <strong> Identical wording to {duplicateOf}.</strong>}
+          </p>
           {version.sections.map((section) => (
             <div key={section.section}>
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8B8378]">{section.label}</h3>

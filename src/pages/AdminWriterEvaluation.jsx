@@ -45,6 +45,14 @@ export default function AdminWriterEvaluation() {
 
   const criteria = plan?.scoring_criteria || [];
   const versions = round?.versions || [];
+  const firstCopy = new Map();
+  const duplicateOf = new Map();
+  for (const v of versions) {
+    if (!v.available) continue;
+    const key = JSON.stringify(v.sections.map(s => s.text?.trim() || ''));
+    if (firstCopy.has(key)) duplicateOf.set(v.code, firstCopy.get(key));
+    else firstCopy.set(key, v.code);
+  }
   const usableCandidates = (plan?.candidates || []).filter((candidate) => candidate.verification?.usable);
 
   useEffect(() => {
@@ -122,6 +130,7 @@ export default function AdminWriterEvaluation() {
             <VersionDraftCard
               key={version.code}
               version={version}
+              duplicateOf={duplicateOf.get(version.code)}
               sheet={sheets[version.code]}
               criteria={criteria}
               onChange={(patch) => patchSheet(version.code, patch)}
