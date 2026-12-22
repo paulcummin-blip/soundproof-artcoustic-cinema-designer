@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { currentRestoredWides, isRestoredWide } from '@/components/room/placement/restoredFrontWides';
 import { useAppState } from '@/components/AppStateProvider';
 import { audioConfigurations } from '../data/audioConfigurations';
 import SevenLayoutSwitcher from './SevenLayoutSwitcher';
@@ -82,6 +83,7 @@ function SpeakerPlacementImpl(props) {
   
   // SINGLE app-state read (do not call useAppState twice)
   const appState = useAppState() || {};
+  const restoredWides = currentRestoredWides(appState);
   const { splConfig = {}, updateGlobalSpl } = appState;
 
   const [surroundsPowerInputValue, setSurroundsPowerInputValue] = useState(
@@ -1153,7 +1155,7 @@ function SpeakerPlacementImpl(props) {
         if (canon !== "LW" && canon !== "RW") return s;
 
         // [B44 POSITION LOCK] Skip user-positioned speakers
-        if (s.positionSource === 'user') return s;
+        if (s.positionSource === 'user' || isRestoredWide(restoredWides, s)) return s;
 
         const frontRole = canon === "LW" ? "FL" : "FR";
         const sideRole  = canon === "LW" ? "SL" : "SR";
@@ -1282,8 +1284,8 @@ function SpeakerPlacementImpl(props) {
       const targetY = (targetYL + targetYR) / 2;
 
       const EPS = 0.001;
-      const needsLeftAdjust  = LW.positionSource !== 'user' && Math.abs(LW.position.y - targetY) > EPS;
-      const needsRightAdjust = RW.positionSource !== 'user' && Math.abs(RW.position.y - targetY) > EPS;
+      const needsLeftAdjust  = !isRestoredWide(restoredWides, LW) && LW.positionSource !== 'user' && Math.abs(LW.position.y - targetY) > EPS;
+      const needsRightAdjust = !isRestoredWide(restoredWides, RW) && RW.positionSource !== 'user' && Math.abs(RW.position.y - targetY) > EPS;
 
       if (!needsLeftAdjust && !needsRightAdjust) {
         return prev; // already correct — avoid infinite loops
@@ -1346,7 +1348,7 @@ function SpeakerPlacementImpl(props) {
         const rw = placedSpeakers?.find(s => getCanonicalRole(s.role) === 'RW');
 
         // Only symmetrize auto-placed speakers with valid positions
-        if (!lw || !rw || lw.positionSource === 'user' || rw.positionSource === 'user') return;
+        if (!lw || !rw || isRestoredWide(restoredWides, lw) || isRestoredWide(restoredWides, rw) || lw.positionSource === 'user' || rw.positionSource === 'user') return;
         if (!Number.isFinite(lw.position?.x) || !Number.isFinite(rw.position?.x)) return;
 
         const roomCenter = W / 2;

@@ -1,3 +1,4 @@
+import { isRestoredWide } from '@/components/room/placement/restoredFrontWides';
 import { useEffect } from "react";
 import { resolveWallHugTarget } from "@/components/room/placement/wallHugAuthority";
 
@@ -13,6 +14,7 @@ import { resolveWallHugTarget } from "@/components/room/placement/wallHugAuthori
  * net for room resizes, format changes and aim toggles.
  */
 export function useAutoHugSurroundsToWalls({
+  restoredWides,
   placedSpeakers,
   widthM,
   lengthM,
@@ -105,6 +107,7 @@ export function useAutoHugSurroundsToWalls({
         if (!spk.position || !spk.model) return spk;
         if (spk.positionSource === 'user') return spk;
 
+        if (isRestoredWide(restoredWides, spk)) return spk;
         // Front Wides keep their Y (user-draggable along the wall); only X is
         // wall-pinned, by the same authority the initial placement uses.
         const target = resolveWallHugTarget({
@@ -132,6 +135,6 @@ export function useAutoHugSurroundsToWalls({
 
       return changed ? next : prev;
     });
-  }, [widthM, lengthM, placedSpeakers, onSetSpeakers, getModelDimsM, getCanonicalRole,
+  }, [restoredWides, widthM, lengthM, placedSpeakers, onSetSpeakers, getModelDimsM, getCanonicalRole,
       mlp, aimFrontWidesAtMLP, lcrAngleInfo]);
 }
