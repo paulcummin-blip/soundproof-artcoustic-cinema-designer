@@ -15,6 +15,7 @@ import RunComparisonPanel from "@/components/adiWriter/RunComparisonPanel";
 import VersionDraftCard from "@/components/adiWriter/VersionDraftCard";
 import ExportPanel from "@/components/adiWriter/ExportPanel";
 import RevealTable from "@/components/adiWriter/RevealTable";
+import ReadinessDiagnostic from "@/components/adiWriter/ReadinessDiagnostic";
 
 /**
  * ADI-WRITER-02A. The internal commercial-writer comparison — master administrators only.
@@ -34,7 +35,7 @@ const emptySheet = (code) => ({
 
 export default function AdminWriterEvaluation() {
   const evaluation = useWriterEvaluation();
-  const { plan, planError, loadingPlan, round, message, busy, running, exported, reveal, fixture, fixtureId } = evaluation;
+  const { plan, planError, planDiagnostic, loadingPlan, round, message, busy, running, exported, reveal, fixture, fixtureId } = evaluation;
 
   const [sheets, setSheets] = useState({});
   const [favourite, setFavourite] = useState(null);
@@ -80,9 +81,15 @@ export default function AdminWriterEvaluation() {
       {message && (
         <div className="mb-4 rounded-md border border-[#DCDBD6] bg-[#F6F3EE] px-4 py-3 text-sm text-[#3E4349]">{message}</div>
       )}
-      {planError && (
+      {planDiagnostic ? (
+        <ReadinessDiagnostic
+          diagnostic={planDiagnostic}
+          onRetry={evaluation.refreshPlan}
+          retrying={loadingPlan}
+        />
+      ) : planError ? (
         <div className="mb-4 rounded-md border border-[#E7C9C2] bg-[#FBEDEA] px-4 py-3 text-sm text-[#A33A2B]">{planError}</div>
-      )}
+      ) : null}
       {loadingPlan && !plan && <p className="text-sm text-[#8B8378]">Reading readiness…</p>}
 
       {plan && (

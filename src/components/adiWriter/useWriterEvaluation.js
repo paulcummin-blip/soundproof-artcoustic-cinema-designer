@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { appParams } from "@/lib/app-params";
+import { useAuth } from "@/lib/AuthContext";
+import { isMasterAdmin } from "@/lib/accountAccess";
+import { describeEvaluationRequestFailure } from "@/components/adiWriter/evaluationRequestDiagnostic";
 
 /**
  * useWriterEvaluation
@@ -17,6 +21,17 @@ import { base44 } from "@/api/base44Client";
  */
 
 const FUNCTION = "runWriterEvaluation";
+
+/** The client configuration this build is calling with, for the failure report only. */
+function clientConfiguration() {
+  let backendHost = null;
+  try {
+    backendHost = appParams?.serverUrl ? new URL(appParams.serverUrl).hostname : null;
+  } catch {
+    backendHost = null;
+  }
+  return { functionsVersion: appParams?.functionsVersion || null, backendHost };
+}
 
 function readRoundFromUrl() {
   try {
@@ -38,8 +53,12 @@ function writeRoundToUrl(roundId) {
 }
 
 export default function useWriterEvaluation() {
+  const { user } = useAuth();
   const [plan, setPlan] = useState(null);
   const [planError, setPlanError] = useState(null);
+  // ADI-WRITER-02B.1: the readiness refusal, reported from the response itself rather
+  // than reduced to the SDK's generic status text.
+  const [planDiagnostic, setPlanDiagnostic] = useState(null);
   const [loadingPlan, setLoadingPlan] = useState(true);
   const [fixtureId, setFixtureId] = useState("osprey-house");
   const [round, setRound] = useState(null);
@@ -58,20 +77,38 @@ export default function useWriterEvaluation() {
     return data;
   }, []);
 
+  // This browser's own reading of the signed-in user, so a server refusal can be
+  // reported beside it. It grants nothing: the function decides access itself.
+  const frontendAccess = useMemo(() => ({
+    isMasterAdmin: isMasterAdmin(user),
+    basis: user?.role === "admin"
+      ? "session_role_admin"
+      : (user?.access_context?.capabilities?.masterAdmin === true ? "master_admin_capability" : "none"),
+  }), [user]);
+
   const refreshPlan = useCallback(async () => {
     setLoadingPlan(true);
     setPlanError(null);
+    setPlanDiagnostic(null);
     try {
       const data = await invoke({ action: "plan" });
       setPlan(data);
       const verified = (data.fixtures || []).find((entry) => entry.provenance === "verified");
       if (verified?.id) setFixtureId((current) => (data.fixtures.some((entry) => entry.id === current) ? current : verified.id));
     } catch (error) {
-      setPlanError(error?.message || "The comparison readiness could not be read.");
+      const diagnostic = describeEvaluationRequestFailure({
+        operation: "Readiness check",
+        action: "plan",
+        error,
+        frontend: frontendAccess,
+        client: clientConfiguration(),
+      });
+      setPlanDiagnostic(diagnostic);
+      setPlanError(diagnostic?.statement || error?.message || "The comparison readiness could not be read.");
     } finally {
       setLoadingPlan(false);
     }
-  }, [invoke]);
+  }, [invoke, frontendAccess]);
 
   const openRound = useCallback(async (roundId) => {
     if (!roundId) return;
@@ -234,6 +271,7 @@ export default function useWriterEvaluation() {
   return {
     plan,
     planError,
+    planDiagnostic,
     loadingPlan,
     fixtureId,
     setFixtureId,

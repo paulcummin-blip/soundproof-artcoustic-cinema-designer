@@ -92,6 +92,44 @@ function readSecret(name: string): string | null {
 
 const ROUND_ENTITY = 'AdiWriterEvaluationRound';
 
+/** The fixed access-reason vocabulary a refusal may report. Nothing else is passed on. */
+const SAFE_ACCESS_REASON = /^[A-Z][A-Z_]{2,39}$/;
+const REPORTABLE_ACCESS_LEVELS = ['FULL_ACCESS', 'SOUND_PROOF_ONLY', 'PRICE_LIST_ONLY'];
+
+function newCorrelationId(): string {
+  try {
+    const id = globalThis.crypto?.randomUUID?.();
+    if (id) return id;
+  } catch {
+    // Fall through to a time-based identifier.
+  }
+  return `wrx-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
+/**
+ * ADI-WRITER-02B.1. The refusal a request receives when the server-resolved access
+ * context is not a master administrator.
+ *
+ * It carries a fixed-vocabulary code, so the browser can tell a confirmed function
+ * refusal from a platform-level rejection instead of reading one generic status text
+ * for both, and it states where access resolution stopped. It grants nothing, widens
+ * nothing, and contains no credential, token, email address, account name or stack.
+ */
+function refusalResponse(accessContext: any, message: string, status: number) {
+  const reason = typeof accessContext?.reason === 'string' && SAFE_ACCESS_REASON.test(accessContext.reason)
+    ? accessContext.reason
+    : null;
+  const level = accessContext?.accessLevel;
+  return Response.json({
+    ok: false,
+    error: message,
+    code: 'MASTER_ADMIN_REQUIRED',
+    access_reason: reason,
+    resolved_access_level: REPORTABLE_ACCESS_LEVELS.includes(level) ? level : null,
+    correlation_id: newCorrelationId(),
+  }, { status });
+}
+
 /** The provider readiness every action reports. No credential value, ever. */
 async function resolveReadiness({ apiKey, fetchImpl, preference = [] }: any) {
   const credentialPresent = hasOpenAiCredential(apiKey);
@@ -178,7 +216,7 @@ export default async function (req: any) {
     const accessContext = await resolveAccountAccess(base44, user);
     const access = evaluationAccess(accessContext);
     if (!access.allowed) {
-      return Response.json({ error: access.message }, { status: access.status });
+      return refusalResponse(accessContext, access.message, access.status);
     }
 
     const body = await req.json().catch(() => ({}));
@@ -470,6 +508,10 @@ export default async function (req: any) {
 
     return Response.json({ error: `Unknown action: ${action}` }, { status: 400 });
   } catch (error: any) {
-    return Response.json({ error: error?.message || 'The writer comparison could not be run.' }, { status: 500 });
+    return Response.json({
+      error: error?.message || 'The writer comparison could not be run.',
+      code: 'EVALUATION_REQUEST_FAILED',
+      correlation_id: newCorrelationId(),
+    }, { status: 500 });
   }
 }
