@@ -1,5 +1,5 @@
-export function imageLibraryPath(projectId) {
-  return '/ProjectProposalAssets?tab=images&from=documents&projectId=' + encodeURIComponent(projectId);
+export function imageLibraryPath(projectId, versionId) {
+  return '/ProjectProposalAssets?tab=images&from=documents&projectId=' + encodeURIComponent(projectId) + (versionId ? '&originVersion=' + encodeURIComponent(versionId) : '');
 }
 
 export function libraryReturnPath(projectId, params) {

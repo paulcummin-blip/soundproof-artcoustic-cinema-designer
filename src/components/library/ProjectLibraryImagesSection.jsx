@@ -27,13 +27,17 @@ export default function ProjectLibraryImagesSection({
   activeVersionId = null,
   versionNameById = new Map(),
   versions = [],
+  onBusy,
 }) {
-  const [scopeKey, setScopeKey] = React.useState(IMAGE_SCOPE_FILTER.ALL);
+  const [scopeKey, setScopeKey] = React.useState(IMAGE_SCOPE_FILTER.PROJECT);
+  const [busy,setBusy]=React.useState(false);
+  const [counts,setCounts]=React.useState({});
+  const handleBusy=React.useCallback(value=>{setBusy(value);onBusy?.(value);},[onBusy]);
 
   return (
     <div className="space-y-6">
       <ImageUploadScopeControl
-        value={scopeKey}
+        value={scopeKey} disabled={busy} counts={counts}
         onChange={setScopeKey}
         versions={versions}
         activeVersionId={activeVersionId}
@@ -43,7 +47,7 @@ export default function ProjectLibraryImagesSection({
         projectId={projectId}
         accountId={accountId}
         activeVersionId={activeVersionId}
-        scopeFilter={scopeKey}
+        scopeFilter={scopeKey} onBusy={handleBusy} onCounts={setCounts}
         versions={versions}
         versionNameById={versionNameById}
       />
