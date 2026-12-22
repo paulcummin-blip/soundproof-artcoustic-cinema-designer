@@ -36,7 +36,8 @@ test('performance before fit, arrays only where confirmed',()=>{
 for(const [name,page] of [['Q4-3',5],['Q6-3',8],['Q4-5',11],['Q8-5',14]]) test('manual '+name,()=>{
  const g=sheetContext(data('Artcoustic Spitfire '+name+' × 3')).product_sheet_guidance;
  assert.deepEqual(g.models.map(m=>m.page),[page]);
- assert.doesNotMatch(JSON.stringify(g),/5\.25|5\.5|\d+ dB/);
+ assert.doesNotMatch(JSON.stringify(g),/5\.25|\d+ dB/);
+ if(name.endsWith('-5')) assert.match(g.specifications[0].drivers,/5\.5”/);
  for(const build of [buildWriterInput,buildDesignIntentWriterInput]){
   const versions=[JSON.parse(JSON.stringify(option('a')).replaceAll('Q8-5',name))];
   const input=build({pack:buildProposalEvidence({versions,generatedAt:EVIDENCE_AT})});
@@ -74,4 +75,15 @@ for (const n of [2,3,4]) test('subwoofer guidance both writers '+n,()=>{
   assert.deepEqual(input.product_sheet_guidance.models.filter(m=>m.model.startsWith('SUB')).map(m=>m.page),[n+7]);
   assert.match(JSON.stringify(buildWriterPrompt({input})),/Distinguish drivers from cabinets/);
  }
+});
+for(const build of [buildWriterInput,buildDesignIntentWriterInput]) test('approved V12 correction in '+build.name,()=>{
+ const versions=[JSON.parse(JSON.stringify(option('a')).replaceAll('Q8-5','EVOLVE 6-3'))];
+ const pack=buildProposalEvidence({versions,generatedAt:EVIDENCE_AT});
+ const input=build({pack});
+ const row=input.product_sheet_guidance.specifications.find(m=>m.model==='Evolve 6-3');
+ assert.equal(row.source,'Specs Evolve Series!V');
+ assert.deepEqual([row.sensitivity1W,row.continuous1m,row.peakCF6_1m],[100,118,124]);
+ const prompt=JSON.stringify(buildWriterPrompt({input}));
+ assert.match(prompt,/Six 3-inch drive units and three 1.5-inch tweeters/);
+ assert.doesNotMatch(prompt,/3” woofer \(x 2\) HF 1.5” \(x 3\)/);
 });

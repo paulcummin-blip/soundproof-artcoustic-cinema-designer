@@ -78,7 +78,7 @@ export function sheetContext(pack) {
   return found.size || selected.size || specs.size ? {product_sheet_guidance:{
     ...([...found.values()].some(m=>m.manual===subManual) ? {bassDesign} : {}),
     ...(specs.size ? {sourceWorkbook,specifications:[...specs.values()],
-      authority:'The workbook is the sole product specification source. Internal context only. Use no other literature for ratings. Omit unverified facts, omit driver counts where flagged. Never copy reference SPL to seats, combine operating conditions or replace published room results.',
+      authority:'The workbook is the sole product specification source. Internal context only. Use no other literature for ratings. Omit unverified facts, use only the supplied driver configuration. Never copy reference SPL to seats, combine operating conditions or replace published room results.',
       technologySource:'https://www.artcoustic.com/technology',
       technology:'Where relevant, explain one supported decision in the room. Separating bass placement from the screen channels can let the designer position dialogue with the image. Consider consistent tonal character across channels as an aim, not a guaranteed result. For overheads relate placement to the listening area. Avoid generic claims of clarity, efficiency or perfect matching.'} : {}),
     ...(selected.size ? {selection, applies_to:[...selected].map(p=>p.label)} : {}),

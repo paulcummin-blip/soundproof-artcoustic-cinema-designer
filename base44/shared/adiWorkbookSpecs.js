@@ -7,7 +7,8 @@ const records={
   'evolve-2-1': {"source":"Specs Evolve Series!P","rangeHz":[90,40000],"usableLFminus6Hz":87,"coverageHV":[70,90],"ohms":4,"sensitivity1W":97,"powerW":60,"continuous1m":108,"peakCF6_1m":114,"drivers":"FR – 3” woofer (x 2) HF 1.5” (x 1)"},
   'evolve-3-1': {"source":"Specs Evolve Series!R","rangeHz":[80,40000],"usableLFminus6Hz":77,"coverageHV":[90,90],"ohms":3,"sensitivity1W":97,"powerW":90,"continuous1m":110,"peakCF6_1m":116,"drivers":"FR – 3” woofer (x 3) HF 1.5” (x 1)"},
   'evolve-4-2': {"source":"Specs Evolve Series!T","rangeHz":[85,40000],"usableLFminus6Hz":82,"coverageHV":[90,58],"ohms":4,"sensitivity1W":96,"powerW":120,"continuous1m":113,"peakCF6_1m":119,"drivers":"FR – 3” woofer (x 4) HF 1.5” (x 2)"},
-  'evolve-6-3': {"source":"Specs Evolve Series!V","rangeHz":[90,40000],"usableLFminus6Hz":87,"coverageHV":[90,54],"ohms":4,"sensitivity1W":100,"powerW":180,"continuous1m":118,"peakCF6_1m":124,"drivers":"FR – 3” woofer (x 2) HF 1.5” (x 3)"},
+  // Specs Evolve Series V12 corrected by Paul, 22 Dec 2026. Manual p.15 agrees.
+  'evolve-6-3': {"source":"Specs Evolve Series!V","rangeHz":[90,40000],"usableLFminus6Hz":87,"coverageHV":[90,54],"ohms":4,"sensitivity1W":100,"powerW":180,"continuous1m":118,"peakCF6_1m":124,"drivers":"Six 3-inch drive units and three 1.5-inch tweeters"},
   'evolve-8-4': {"source":"Specs Evolve Series!X","rangeHz":[95,30000],"usableLFminus6Hz":92,"coverageHV":[90,50],"ohms":3,"sensitivity1W":102,"powerW":240,"continuous1m":120,"peakCF6_1m":126,"drivers":"FR – 3” woofer (x 8) HF 1.5” (x 4)"},
   'c4-1': {"source":"Specs Evolve Series!B","rangeHz":[80,40000],"usableLFminus6Hz":77,"coverageHV":[90,90],"ohms":8,"sensitivity1W":98,"powerW":120,"continuous1m":109,"peakCF6_1m":115,"drivers":"MF – 3” woofer (x 4) HF – 1.5” woofer (x 1)"},
   'c-1': {"source":"Specs Evolve Series!F","rangeHz":[90,40000],"usableLFminus6Hz":87,"coverageHV":[70,90],"ohms":4,"sensitivity1W":96,"powerW":60,"continuous1m":108,"peakCF6_1m":114,"drivers":"FR – 3” woofer (x 2) HF 1.5” (x 1)"},
@@ -24,7 +25,5 @@ const records={
 };
 export function writerSpec(key){
   if(!Object.hasOwn(records,key)) return null;
-  const {drivers,...values}=records[key];
-  // V12 conflicts with manual p.15. Retain workbook data but suppress driver claim.
-  return key==='evolve-6-3' ? {...values,omitDriverCount:true} : {...values,drivers};
+  return {...records[key]};
 }
