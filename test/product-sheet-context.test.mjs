@@ -43,3 +43,20 @@ for(const [name,page] of [['Q4-3',5],['Q6-3',8],['Q4-5',11],['Q8-5',14]]) test('
   assert.match(JSON.stringify(buildWriterPrompt({input})),/One-metre ratings are reference data only/);
  }
 });
+test('EVOLVE manual never extends the catalogue or exposes ratings',()=>{
+ for(const name of ['EVOLVE 1 ARRAY','EVOLVE 12-6','EVOLVE 16-8','EVOLVE 24-12']) assert.deepEqual(sheetContext(data(name)),{});
+ for(const [i,name] of ['1','1-1','2-1','3-1','4-2','6-3','8-4'].entries()){
+  const g=sheetContext(data('SL EVOLVE '+name+' × 3')).product_sheet_guidance;
+  assert.equal(g.models[0].page,[9,11,12,13,14,15,16][i]);
+  assert.equal(Boolean(g.etaa),i>=4);
+  assert.doesNotMatch(JSON.stringify(g),/\d+ dB/);
+ }
+ assert.equal(sheetContext(data('Q4-3')).product_sheet_guidance.etaa,undefined);
+});
+for(const build of [buildWriterInput,buildDesignIntentWriterInput]) test('ETAA in '+build.name,()=>{
+ const versions=[JSON.parse(JSON.stringify(option('a')).replaceAll('Q8-5','EVOLVE 6-3'))];
+ const input=build({pack:buildProposalEvidence({versions,generatedAt:EVIDENCE_AT})});
+ const prompt=JSON.stringify(buildWriterPrompt({input}));
+ assert.match(prompt,/Evolve Time Aligned Array/);
+ assert.match(prompt,/keeping the visual design consistent/);
+});

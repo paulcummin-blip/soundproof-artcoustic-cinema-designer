@@ -29,11 +29,30 @@ for (const [model,spec] of Object.entries(qReference)) {
   add(model,'Artcoustic_Spitfire-Q-Series_Owners_Manual',design+' Wide horizontal and controlled vertical dispersion. One-metre ratings are reference data only. Do not infer the seated response, quote filtered peaks or promise dialogue clarity.');
   sheets.get(model).page=spec.page;
 }
-for (const size of ['1-1','2-1','3-1','4-2','6-3','8-4']) {
-  const name='EVOLVE '+size;
-  add(name,'SL '+name, ['1-1','2-1'].includes(size)
-    ? 'Assess output for the actual listening distance even in a compact room.'
-    : 'Several models share this cabinet size while offering different sensitivities and output capabilities. Explain why the specified performance matters in this room.');
+// Reference only. Manual values are distinct from legacy sheet ratings.
+// Never feed these into calculations, prompts or published results.
+// Existing catalogue keys only. Do not derive product identities from a PDF.
+const manualData = new Map([
+  // key, page, sensitivity at 1 W, continuous SPL at 1 m, horizontal/vertical degrees
+  ['evolve-1',   [9,93,104,90,90]],
+  ['evolve-1-1', [11,93,102,90,90]],
+  ['evolve-2-1', [12,97,108,70,90]],
+  ['evolve-3-1', [13,97,110,90,90]],
+  ['evolve-4-2', [14,96,113,90,58]],
+  ['evolve-6-3', [15,100,118,90,54]],
+  ['evolve-8-4', [16,102,120,90,50]]
+]);
+const ethos='Choose performance for the channel and listening distance while keeping the visual design consistent. Explain integration only where the brief supports it. Do not infer output from cabinet size, driver count or model number. Use Sound Proof results only. Do not quote manual ratings or infer installed depth.';
+const etaa='For these EVOLVE arrays only, Evolve Time Aligned Array technology uses high-frequency driver placement to manage phase overlap and vertical dispersion. Explain aiming where recorded. Never promise reduced reflections, identical sound across rooms or a fixed distance advantage.';
+for(const product of rangeModels.values()){
+  const data=manualData.get(product.key);
+  if(!data) continue;
+  const key=product.label.toUpperCase();
+  const context=data[0]>=13
+    ? 'Several models share the same enclosure dimensions with different output capabilities. Explain the required performance without implying a larger cabinet is needed.'
+    : 'Consider output at the seats first, then the practical benefit of a compact enclosure if relevant.';
+  const manual='Artcoustic_SL_Evolve_Series_Owners_Manual.pdf';
+  sheets.set(key,{source:product.key==='evolve-1'?manual:'SL '+key+'.pdf',manual,page:data[0],context});
 }
 add('ARCHITECT 2-1','SL ARCHITECT 2-1','Recessed wall or ceiling installation. Use the scheduled role and recorded mounting position.');
 for (const [size,width] of Object.entries({S:1094,M:1227,L:1449,XL:1672,XXL:1904,XXXL:2180})) {
@@ -60,9 +79,13 @@ export function sheetContext(pack) {
       if(sheets.has(key)) found.set(key,{model:key,...sheets.get(key)});
     }
   }
+  const evolve=[...selected].filter(p=>manualData.has(p.key));
+  const evolveArrays=evolve.filter(p=>p.array).map(p=>p.label);
   const arrays=[...selected].filter(p=>p.array).map(p=>p.label);
   return found.size || selected.size ? {product_sheet_guidance:{
     ...(selected.size ? {selection, applies_to:[...selected].map(p=>p.label)} : {}),
+    ...(evolve.length ? {evolveDesign:ethos} : {}),
+    ...(evolveArrays.length ? {evolveArrays,etaa} : {}),
     ...(arrays.length ? {arrays, arrayNote} : {}),
     rule:'Internal reading only. Choose a relevant design reason supported by the brief and allowed claims. Never quote file names or introduce figures, reasons or results from these notes.',
     models:[...found.values()]
