@@ -394,6 +394,62 @@ const OSPREY_SUMMARY = Object.freeze({
 const ILLUSTRATIVE_SUMMARY = (text) => Object.freeze({ provenance: 'illustrative', note: text });
 
 /** The four fixtures, in the order the comparison lists them. */
+// Isolated, anonymised report snapshots. No client brief is inferred.
+function cableCinema(original) {
+  const id = original ? 'cable-original' : 'cable-level-2';
+  const label = original ? 'Cable Smart — Original Design' : 'Cable Smart — Level 2 design';
+  const [front, surround, overhead, sub] = original
+    ? ['Q6-3','EVOLVE 6-3','SPITFIRE CLOUD','SUB4-12']
+    : ['Q4-3','EVOLVE 3-1','ARCHITECT 2-1','SUB3-12'];
+  const [screenDb, otherDb, target, extension, screenLevel, otherLevel, extensionLevel] =
+    original ? [106,104,115,16.6,'L3','L3','L4'] : [102,96,112,24.4,'L2','L1','L2'];
+  const products = [
+    ['Left, centre and right',front,3],['Wide, side and rear',surround,6],
+    ['Overhead',overhead,6],['Rear subwoofers',sub,2],['Amplification','CPH-1000D',2],
+  ].map(([role,name,count]) => ({ role, name, count }));
+  const summary = {
+    provenance:'verified',
+    source:{ engineering_fingerprint: original ? 'eng:v1:ed5791159c538b4f' : 'eng:v1:bb38781c74781276', brief_source:'Engineering evidence only' },
+    room:'9.30 × 10.10 × 2.78 m (L × W × H)',
+    screen:'4.064 m wide, 2.35:1, baffle wall',
+    seating:'One row of five, three primary seats and two outer seats',
+    system:'9.2.6 with wide channels, six overheads and two rear subwoofers',
+    products:products.map(p => p.count+' × '+p.name+' ('+p.role+')'),
+    results:[
+      'P12 screen channel output '+screenDb+' dBC, '+screenLevel,
+      'P13 non-screen channel output '+otherDb+' dBC, '+otherLevel,
+      'P14 selected minimum bass target '+target+' dBC, '+screenLevel,
+      'P16 screen tonal consistency ±0.5 dB, L4',
+      'P18 predicted bass extension approximately '+extension+' Hz, '+extensionLevel,
+      'P19 predicted reference response within 1 dB of target, L4',
+      'P20 predicted seat variation approximately ±2.4 dB across five seats, L4',
+    ],
+    disclosures:['No customer brief supplied for this test. Do not invent preferences. All results are predictions. A design name is not an overall RP22 grade.'],
+  };
+  const levels = [["L4","L4","L4","L4","L3","L3","L4","L4","L4","L3","L4","L2","L1","L2","L2","L4","L2","L2","L4","L4","L2"],["L4","L4","L4","L4","L3","L3","L3","L4","L4","L3","L4","L3","L3","L3","L2","L4","L2","L4","L4","L4","L2"]][original?1:0];
+  const parameters = levels.map((level,i) => PARAMETER(i+1,level,({
+    12:{value:screenDb},13:{value:otherDb},14:{value:target,selected_target_db:target,selected_target_level:screenLevel,target_basis:'minimum'},
+    15:{assumed:true},16:{value:0.5},18:{value:extension,basis:'minimum'},19:{value:original?0.648:0.885,scope:'rsp'},20:{value:2.4},21:{assumed:true},
+  })[i+1] || {}));
+  const decisions = [summary.screen, summary.seating, summary.system, ...summary.products];
+  const claims = [...summary.results,...decisions].map((statement,i) => {
+    const n = Number(statement.match(/^P(\d+)/)?.[1]);
+    return CLAIM('claim_'+id.replaceAll('-','_')+'_'+i,n?'P'+n:statement,
+      n ? (levels[n-1]==='L4'?'strength':'modest_result') : 'factual_change',statement,
+      n?{level:levels[n-1],...(n===20?{scope:'all_seats',seat_count:5}:{})}:{});
+  });
+  const facts = {
+    room:{length_m:9.3,width_m:10.1,height_m:2.78,volume_m3:261.13},
+    display:{type:'projector_screen',viewable_width_m:4.064,label:summary.screen},
+    seating:{rows:1,seats:5,primary_seats:3},system_format:'9.2.6',
+    channels:{bed:9,subwoofers:2,overhead:6,total_discrete:15},products,amplification:{specified:true},
+  };
+  return { id, label, summary, pack:pack({id,facts,parameters,claims,
+    blocked:[CLAIM('blocked_cable_assumptions','assumptions','blocked','Do not claim measured performance, spare headroom or achieved P15 or P21.')],
+    stories:[6,3,5].map((i,j)=>({story_id:id+'-'+i,rank:j+1,title:['Bass across five seats','Screen tonal consistency','Bass response at the reference position'][j],level:'L4',evidence_parameter_ids:[[20,16,19][j]],allowed_claim_ids:[claims[i].claim_id]})),
+  }), designContext:{design_interpretation:{available:true,view:{design_decisions:decisions,material_disclosures:summary.disclosures}}} };
+}
+
 export const COMPARISON_FIXTURES = Object.freeze([
   {
     id: 'osprey-house',
@@ -414,6 +470,8 @@ export const COMPARISON_FIXTURES = Object.freeze([
       },
     }),
   },
+  cableCinema(true),
+  cableCinema(false),
   {
     id: 'compact-524',
     label: 'Compact 5.2.4 media room (illustrative)',
