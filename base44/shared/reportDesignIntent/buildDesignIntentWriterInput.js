@@ -104,9 +104,9 @@ export function buildDesignIntentWriterInput({
   const frontArrays = front_stage_models.filter(model => array_models.includes(model));
   if (productSection && frontArrays.length) {
     productSection.requirement += ' Confirmed screen-channel array models: ' + frontArrays.join(', ') + '.';
-    // Artcoustic product sheet SPITFIRE Q4-3, manufacturer marketing pack, October 2026.
-    if (frontArrays.some(model => /^(?:artcoustic )?(?:spitfire )?q ?4-3$/i.test(model))) {
-      productSection.requirement += ' Manufacturer product sheet: the Spitfire Q4-3 uses a fixed quasi line array of three-inch drivers.';
+    const q=core.product_sheet_guidance?.specifications?.find(row=>row.model==='Q4-3');
+    if(q && frontArrays.some(model => /^(?:artcoustic )?(?:spitfire )?q ?4-3$/i.test(model)) && q.drivers.includes('3” woofer')) {
+      productSection.requirement += ' The Spitfire Q4-3 uses a fixed quasi line array of three-inch drivers.';
     }
   }
   const labels = Object.fromEntries(sections.map((entry) => [entry.section, entry.title]));
