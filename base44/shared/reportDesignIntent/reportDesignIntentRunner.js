@@ -40,6 +40,7 @@ import {
 } from '../proposalWriter/writerDesignContext.js';
 import { assertWriterInputCarriesNoLiveState } from '../proposalWriter/writerPromptBuilder.js';
 import { reviewDesignIntentCoverage, CONTEXT_COVERAGE_MISSING } from './designIntentCoverage.js';
+import { WRITER_REJECTION } from '../proposalWriter/writerContractSchema.js';
 import { COMMERCIAL_SURPLUS_CODE } from '../adiWriter/commercialSurplusGuard.js';
 import { isEligibleForWordingCorrection } from '../proposalWriter/writerCorrectionPolicy.js';
 import { buildCorrectionPromptBlock } from '../proposalWriter/writerCorrectionPrompt.js';
@@ -512,16 +513,22 @@ export async function runReportDesignIntent({
   // Reuse the existing bounded correction call: one correction, same model,
   // same frozen input, followed by ALL engineering and coverage checks again.
   const failures = validation?.violations || [];
+  // Only the missing whole-area citation is repairable here. A P19
+  // reference-position error or an overstated level remains a hard refusal.
+  const missingAreaEvidence = entry => entry.code === WRITER_REJECTION.SCOPE_MISMATCH
+    && entry.detail === 'the_seating_area_needs_evidence_that_is_not_scoped_to_one_group';
   const correctable = failures.length > 0 && failures.every(entry =>
-    entry.code === COMMERCIAL_SURPLUS_CODE || entry.code === CONTEXT_COVERAGE_MISSING || isEligibleForWordingCorrection([entry]).eligible);
+    missingAreaEvidence(entry) || entry.code === COMMERCIAL_SURPLUS_CODE || entry.code === CONTEXT_COVERAGE_MISSING || isEligibleForWordingCorrection([entry]).eligible);
   if (correctable) {
     const initialValidation = validation;
     // A surplus correction must omit the figures. The generic wording
     // prompt requires every number to be repeated, so it cannot be used here.
     const surplus = failures.some(entry => entry.code === COMMERCIAL_SURPLUS_CODE);
-    const block = (surplus ? [
+    const seating = failures.some(missingAreaEvidence);
+    const block = (surplus || seating ? [
       'REPORT CORRECTION. Return the same six sections and claim IDs. Preserve all unflagged passages verbatim.',
-      'Remove the P14 output comparison, figures and surplus entirely from the flagged prose. Keep only supported listening benefits. Preserve limitations. Do not replace the margin with a reserve claim or add any facts.',
+      ...(seating ? ['Remove the unsupported whole-area statement or narrow it to the exact seat group, metric and result supported by its cited claim. Never combine group results or imply uniform performance. Do not invent evidence or change claim IDs.'] : []),
+      ...(surplus ? ['Remove the P14 output comparison, figures and surplus entirely from the flagged prose. Keep only supported listening benefits. Preserve limitations. Do not replace the margin with a reserve claim or add any facts.'] : []),
       'Fix only the listed violations. All other engineering evidence must remain unchanged.',
       JSON.stringify(failures), JSON.stringify(canonicalDraft),
     ].join('\\n') : buildCorrectionPromptBlock({ initialOutput:canonicalDraft, violations:failures }))
