@@ -27,6 +27,7 @@ import {
   X,
   ChevronDown,
   ChevronRight,
+  FlaskConical,
   Building2,
   GraduationCap,
   UserPlus
@@ -640,6 +641,23 @@ export default function Layout({ children, currentPageName }) {
                       >
                         <Database className="w-4 h-4 text-brand-text-muted group-hover:text-brand-text-label" />
                         <span style={{ fontFamily: 'Didact Gothic, sans-serif' }}>Speaker Data Library</span>
+                      </a>
+                    )}
+                    {isStrictMasterAdmin(user) && (
+                      <a
+                        href="/admin/writer-evaluation"
+                        className={`
+                          group mt-1 flex items-center gap-3 px-3 py-2 rounded-md text-sm
+                          border transition-all duration-200 ease-out cursor-pointer select-none
+                          ${currentPath === "/admin/writer-evaluation"
+                            ? 'bg-brand-menu-active text-brand-primary border-brand-primary shadow-md'
+                            : 'text-brand-text-muted border-transparent bg-transparent'}
+                          hover:bg-white hover:border-[#D9D5CE] hover:text-brand-text-label
+                          hover:shadow-md hover:-translate-y-[2px] active:translate-y-0 active:shadow-sm
+                        `}
+                      >
+                        <FlaskConical className="w-4 h-4 text-brand-text-muted group-hover:text-brand-text-label" />
+                        <span style={{ fontFamily: 'Didact Gothic, sans-serif' }}>Writer Comparison</span>
                       </a>
                     )}
                   </div>

@@ -43,7 +43,7 @@ import {
   listOpenAiModels,
   resolveOpenAiPremiumModel,
 } from '../base44/shared/adiWriter/openAiProvider.js';
-import { blindDrafts } from '../base44/shared/adiWriter/blindAcceptance.js';
+import { blindRound, versionOrder } from '../base44/shared/adiWriter/blindAcceptance.js';
 import { buildSectionProvenance, fallbackDecision } from '../base44/shared/adiWriter/writerProvenance.js';
 import { commercialSectionViolations } from '../base44/shared/reportDesignIntent/commercialSectionGuards.js';
 import { presentWholeDecibelFigures } from '../src/components/report/reportNumberPresentation.js';
@@ -308,7 +308,12 @@ test('the four fixtures are frozen, anonymised and internally consistent', () =>
   assert.equal(ospreyFacts.room.width_m, 3.9);
   assert.equal(ospreyFacts.display.viewable_width_m, 3.048);
   assert.equal(ospreyFacts.system_format, '9.4.6');
-  assert.equal(ospreyFacts.products.find((p) => p.role === 'Subwoofer').count, 4);
+  // The verified design states its subwoofers by deployment (front and rear), so the
+  // protection is on the total the design actually has.
+  const subwooferCount = ospreyFacts.products
+    .filter((product) => String(product.role || '').toLowerCase().startsWith('subwoofer'))
+    .reduce((total, product) => total + (product.count || 0), 0);
+  assert.equal(subwooferCount, 4, 'the verified design has four subwoofers');
 });
 
 test('the blinded set reveals no provider or model', () => {
@@ -316,7 +321,11 @@ test('the blinded set reveals no provider or model', () => {
     { fixture_id: 'osprey-house', candidate_id: 'D', provider: 'openai', requested_model: 'gpt-6.3-astra', draft },
     { fixture_id: 'osprey-house', candidate_id: 'A', provider: 'base44-ai-gateway', requested_model: null, draft },
   ];
-  const { blinded, key } = blindDrafts(records);
+  // The current authority: a fixed order, a blinded view, and a key held separately.
+  const order = versionOrder({ candidateIds: records.map((record) => record.candidate_id), roundId: 'osprey-house-round' });
+  const results = Object.fromEntries(order.map((entry) => [entry.code, { state: 'complete', valid: true, violations: [], sections: [] }]));
+  const blinded = blindRound({ order, results });
+  const key = Object.fromEntries(order.map((entry) => [entry.code, { candidate_id: entry.candidate_id }]));
   assert.equal(blinded.length, 2);
   for (const entry of blinded) {
     const serialised = JSON.stringify(entry);
