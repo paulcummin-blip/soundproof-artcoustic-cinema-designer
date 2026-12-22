@@ -105,6 +105,8 @@ export default function DocumentsAssetsControl({
   // manual choice is remembered for the rest of the session via sessionStorage.
   const storageKey = projectId ? `${STORAGE_PREFIX}${projectId}` : null;
   const [open, setOpen] = useState(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#documents-assets'
+        && new URLSearchParams(window.location.search).get('project') === String(projectId)) return true;
     if (!storageKey) return false; // no project context yet — collapsed
     try {
       const stored = sessionStorage.getItem(storageKey);
@@ -122,7 +124,7 @@ export default function DocumentsAssetsControl({
   useEffect(() => { if (open && deferred) onExpand?.(); }, [open, deferred, onExpand]);
 
   return (
-    <div className="flex-1 min-w-0">
+    <div id="documents-assets" className="flex-1 min-w-0 scroll-mt-24">
       <div className="rounded-lg border border-[#E2DED7] bg-[#FBFAF8] overflow-hidden">
         <button
           type="button"

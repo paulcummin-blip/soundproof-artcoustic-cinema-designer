@@ -26,20 +26,21 @@ const TABS = [
 
 export default function ProjectLibraryTabs({ active, onChange }) {
   return (
-    <div className="flex gap-10 border-b border-[#E5E1D8] mb-10">
+    <div className="flex items-stretch justify-between sm:justify-start gap-2 sm:gap-10 border-b border-[#E5E1D8] mb-6">
       {TABS.map(({ key, label }) => (
         <button
           key={key}
           type="button"
+          aria-pressed={active === key}
           onClick={() => onChange(key)}
-          className={`relative pb-4 text-[13px] uppercase tracking-[0.12em] transition-colors ${
-            active === key ? 'text-[#1B1A1A]' : 'text-[#A79E8C] hover:text-[#625143]'
+          className={`relative pb-3 text-xs sm:text-sm font-bold sm:uppercase sm:tracking-[0.08em] transition-colors ${
+            active === key ? 'text-[#213428]' : 'text-[#685F53] hover:text-[#213428]'
           }`}
           style={{ fontFamily: REPORT_FONT_BODY }}
         >
           {label}
           {active === key && (
-            <span className="absolute left-0 right-0 -bottom-px h-[2px]" style={{ backgroundColor: '#213428' }} />
+            <span className="absolute left-0 right-0 -bottom-px h-[3px]" style={{ backgroundColor: '#213428' }} />
           )}
         </button>
       ))}

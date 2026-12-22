@@ -1,3 +1,4 @@
+import { imageLibraryPath } from '@/components/library/libraryNavigation';
 /**
  * DocumentWorkflowPanel
  * ---------------------
@@ -245,7 +246,7 @@ export default function DocumentWorkflowPanel({
 
   const openImageLibrary = () => {
     if (!projectId) return;
-    window.location.assign('/ProjectProposalAssets?tab=images');
+    window.location.assign(imageLibraryPath(projectId));
   };
 
   const trState = technicalReport.state;

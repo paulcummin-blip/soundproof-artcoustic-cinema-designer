@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { isPilotRecipient, isSharedProject, subscribeSharedProjects } from '@/components/state/sharedProjectStore';
 import { useCanonicalProject } from '@/components/state/projectHydrationStore';
-import ProjectVersionIdentityLine from '@/components/projects/ProjectVersionIdentityLine';
+import { ArrowLeft } from 'lucide-react';
+import { libraryReturnPath } from '@/components/library/libraryNavigation';
 import ProjectLibraryTabs, { PROJECT_LIBRARY_TAB } from '@/components/library/ProjectLibraryTabs';
 import ProjectLibraryImagesSection from '@/components/library/ProjectLibraryImagesSection';
 import ProjectLibraryReportsSection from '@/components/library/ProjectLibraryReportsSection';
@@ -62,22 +63,35 @@ function ProjectLibrary({ user, canonical }) {
   }, [focusVersionId, library.loading, activeTab]);
 
   return (
-    <div className="min-h-screen bg-[#F5F4F0] p-6 lg:p-8">
+    <div className="min-h-screen bg-[#F5F4F0] p-4 sm:p-6 lg:p-8">
       <div className="max-w-5xl mx-auto">
-        <div className="mb-8">
-          <h1
-            className="text-2xl font-bold text-[#1B1A1A]"
-            style={{ fontFamily: REPORT_FONT_BODY }}
-          >
-            Project Library
-          </h1>
-          <p className="text-sm text-[#625143] mt-1">
-            Every project-facing asset in one place: images, the reports this version holds, and the PDFs that have
-            been exported and issued.
-          </p>
-          {/* Confirms which project and version these assets belong to. */}
-          <ProjectVersionIdentityLine className="mt-3" />
-        </div>
+        <header className="mb-6 rounded-xl bg-[#213428] px-5 py-5 sm:px-7 sm:py-6 text-white" style={{ fontFamily: REPORT_FONT_BODY }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-base font-bold uppercase tracking-[0.12em] text-[#F5F4F0]">Project Library</h1>
+            <a href={libraryReturnPath(projectId, searchParams)}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#F5F4F0] px-4 py-2.5 text-sm font-bold text-[#213428] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+              <ArrowLeft size={17} aria-hidden="true" />
+              {projectId ? 'Back to Project' : 'Back to Projects'}
+            </a>
+          </div>
+          {projectId && (
+            <div className="mt-3">
+              <h2 className="text-3xl sm:text-4xl font-bold leading-tight [overflow-wrap:anywhere]">{canonical.identity?.name}</h2>
+              <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 border-t border-white/25 pt-4">
+                {[
+                  ['Client', canonical.identity?.clientName],
+                  ['Reference', canonical.identity?.projectReference],
+                  ['Active design version', library.versionNameById.get(activeVersionId)],
+                ].map(([label, value]) => value ? (
+                  <div key={label} className="min-w-0 max-w-full">
+                    <dt className="text-xs uppercase tracking-[0.1em] text-[#D5DCD2]">{label}</dt>
+                    <dd className="mt-0.5 text-lg font-bold [overflow-wrap:anywhere]">{value}</dd>
+                  </div>
+                ) : null)}
+              </dl>
+            </div>
+          )}
+        </header>
 
         {/* Master admin only: this session's failed Project Library storage
             attempts, each with the exact rejection the backend returned. It
