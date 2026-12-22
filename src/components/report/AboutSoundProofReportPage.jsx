@@ -61,10 +61,9 @@ function AboutSoundProofView({ variant = "full", html }) {
   const copy = resolveAboutSoundProofHtml(html);
 
   // The complete published article paginates by heading in the Technical Report.
-  // Keep the logo and rule on the first sheet only.
+  // Show the logo, rule and About title only on the opening sheet.
   const firstOnly = compact ? {} : { "data-print-first-only": "true" };
   const printFlow = compact ? {} : { "data-print-flow": "true" };
-  const printTitle = compact ? {} : { "data-print-heading-title": "true" };
 
   return (
     <div
@@ -112,7 +111,7 @@ function AboutSoundProofView({ variant = "full", html }) {
       {/* Heading — marked so the Technical Report's one section-heading rule
           sets the gap below it in the printed PDF as well as on screen. */}
       <h1
-        {...printTitle}
+        {...firstOnly}
         data-report-section-heading="true"
         style={reportSectionHeadingStyle(compact ? "13pt" : "15pt", {
           color: TEXT_DARK,
