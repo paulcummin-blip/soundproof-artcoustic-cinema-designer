@@ -7,3 +7,8 @@ export function libraryReturnPath(projectId, params) {
   const documents = params.get('from') === 'documents' && params.get('projectId') === String(projectId);
   return '/RoomDesigner?project=' + encodeURIComponent(projectId) + (documents ? '#documents-assets' : '');
 }
+
+export function imageDestination(groups, key, versions) {
+  if(key==='project') return groups.find(g=>g.key==='project' && g.versionId===null);
+  return groups.find(g=>g.key===key && key==='version:'+g.versionId && versions.some(v=>v.id===g.versionId));
+}

@@ -24,14 +24,14 @@ const TABS = [
   { key: PROJECT_LIBRARY_TAB.PROPOSALS, label: 'Proposals' },
 ];
 
-export default function ProjectLibraryTabs({ active, onChange }) {
+export default function ProjectLibraryTabs({ active, onChange, disabled }) {
   return (
     <div className="flex items-stretch justify-between sm:justify-start gap-2 sm:gap-10 border-b border-[#E5E1D8] mb-6">
       {TABS.map(({ key, label }) => (
         <button
           key={key}
           type="button"
-          aria-pressed={active === key}
+          disabled={disabled} aria-pressed={active === key}
           onClick={() => onChange(key)}
           className={`relative pb-3 text-xs sm:text-sm font-bold sm:uppercase sm:tracking-[0.08em] transition-colors ${
             active === key ? 'text-[#213428]' : 'text-[#685F53] hover:text-[#213428]'

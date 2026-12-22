@@ -1,3 +1,4 @@
+import { imageDestination } from '@/components/library/libraryNavigation';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Loader2, ImageOff, X } from 'lucide-react';
@@ -67,12 +68,14 @@ export default function ProposalAssetsPanel({
   accountId,
   activeVersionId = null,
   versions = [],
+  scopeFilter: selectedScope, onBusy, onCounts,
   versionNameById = new Map(),
 }) {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [scopeFilter, setScopeFilter] = useState(IMAGE_SCOPE_FILTER.ALL);
+  const [localScope, setScopeFilter] = useState(IMAGE_SCOPE_FILTER.PROJECT);
+  const scopeFilter=selectedScope ?? localScope;
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -196,7 +199,13 @@ export default function ProposalAssetsPanel({
 
   // Where new images go: the version gallery being viewed, otherwise the
   // project-wide gallery.
-  const uploadGroup = groups.find((group) => group.scope === IMAGE_SCOPE.VERSION) || groups[0];
+  const uploadGroup = imageDestination(groups,scopeFilter,versions);
+  useEffect(()=>{onBusy?.(uploading||libraryOpen);},[uploading,libraryOpen,onBusy]);
+  useEffect(()=>{
+    const counts={all:assets.length,project:grouped.project.length};
+    for(const entry of grouped.versions) counts['version:'+entry.versionId]=entry.assets.length;
+    onCounts?.(counts);
+  },[grouped,onCounts,assets.length]);
 
   const patchAssets = (id, patch) => setAssets((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
 
@@ -524,7 +533,7 @@ export default function ProposalAssetsPanel({
     ? groups.filter((group) => group.assets.length > 0)
     : groups;
   const totalShown = visibleGroups.reduce((sum, group) => sum + group.assets.length, 0);
-  const showScopeFilter = versions.length > 1 || grouped.versions.length > 0;
+  const showScopeFilter = selectedScope==null && (versions.length > 0 || grouped.versions.length > 0);
   const scopeOptions = showScopeFilter
     ? [
       { key: IMAGE_SCOPE_FILTER.ALL, label: 'All images' },
@@ -541,17 +550,17 @@ export default function ProposalAssetsPanel({
     <div>
       <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePicked} />
 
-      <ImageDropArea onFiles={handleFiles} disabled={uploading}>
-        <ImageGalleryToolbar
+      <ImageDropArea onFiles={handleFiles} disabled={uploading || !uploadGroup}>
+        {!uploadGroup && selectedScope!=null ? <p className="mb-4 text-sm text-[#625143]">Choose All versions or a specific design above to add images.</p> : <ImageGalleryToolbar
           count={totalShown}
           uploading={uploading}
           scopeOptions={scopeOptions}
           scopeValue={scopeFilter}
           onScopeChange={setScopeFilter}
-          destinationLabel={uploadGroup?.scope === IMAGE_SCOPE.VERSION ? uploadGroup.label : null}
+          destinationLabel={uploadGroup ? (uploadGroup.versionId ? uploadGroup.label+' only' : 'All versions') : null}
           onAdd={openPicker}
           onOpenLibrary={() => setLibraryOpen(true)}
-        />
+        />}
 
         {error && assets.length > 0 && (
           <LibraryReadError onRetry={() => load()} variant="banner" />
@@ -571,7 +580,7 @@ export default function ProposalAssetsPanel({
         )}
 
         {totalShown === 0 ? (
-          <ImageGalleryEmptyState onAdd={openPicker} />
+          uploadGroup ? <ImageGalleryEmptyState onAdd={openPicker} /> : <p>No images to display.</p>
         ) : (
           <div className="space-y-8">
             {visibleGroups.filter((group) => group.assets.length > 0).map((group) => {
@@ -579,12 +588,12 @@ export default function ProposalAssetsPanel({
               const items = galleryItems(assignments);
               return (
                 <section key={group.key} data-image-group={group.key}>
-                  {(visibleGroups.length > 1 || group.scope === IMAGE_SCOPE.VERSION) && (
+                  {(selectedScope!=null || visibleGroups.length > 1 || group.scope === IMAGE_SCOPE.VERSION) && (
                     <h3
-                      className="text-[12px] uppercase tracking-[0.16em] text-[#625143] mb-3"
+                      className="text-base font-bold text-[#213428] mb-3"
                       style={{ fontFamily: REPORT_FONT_BODY }}
                     >
-                      {group.label}
+                      {group.versionId ? group.label+' only' : 'All versions · Shared images'}
                     </h3>
                   )}
                   <ImageGalleryGrid

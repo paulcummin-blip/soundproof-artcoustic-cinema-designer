@@ -1,3 +1,5 @@
+import ImageProjectPicker, { OtherProjectImages } from '@/components/library/ImageProjectPicker';
+import { buildVersionNameMap } from '@/components/library/libraryVersionLabels';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
@@ -54,6 +56,14 @@ function ProjectLibrary({ user, canonical }) {
   const focusVersionId = searchParams.get('versionId');
   const library = useProjectLibraryAssets({ projectId, activeVersionId, recipient: isPilotRecipient(user) });
 
+  const [other,setOther]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const origin={id:projectId,name:canonical.identity?.name,client_name:canonical.identity?.clientName,project_reference:canonical.identity?.projectReference};
+  const shown=other||origin;
+  const entryId=searchParams.get('projectId')===projectId && searchParams.get('from')==='documents' ? searchParams.get('originVersion') : null;
+  const returnName=library.versionNameById.get(entryId||activeVersionId);
+  const returnLabel=[origin.name,returnName].filter(Boolean).join(' · ');
+
   // Bring the returned version's section into view once its rows are loaded.
   useEffect(() => {
     if (!focusVersionId || library.loading || activeTab !== PROJECT_LIBRARY_TAB.REPORTS) return;
@@ -68,7 +78,7 @@ function ProjectLibrary({ user, canonical }) {
         <header className="mb-6 rounded-xl bg-[#213428] px-5 py-5 sm:px-7 sm:py-6 text-white" style={{ fontFamily: REPORT_FONT_BODY }}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-base font-bold uppercase tracking-[0.12em] text-[#F5F4F0]">Project Library</h1>
-            <a href={libraryReturnPath(projectId, searchParams)}
+            <a aria-disabled={busy} href={busy ? undefined : libraryReturnPath(projectId, searchParams)}
               className="inline-flex items-center gap-2 rounded-lg bg-[#F5F4F0] px-4 py-2.5 text-sm font-bold text-[#213428] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
               <ArrowLeft size={17} aria-hidden="true" />
               {projectId ? 'Back to Project' : 'Back to Projects'}
@@ -76,12 +86,12 @@ function ProjectLibrary({ user, canonical }) {
           </div>
           {projectId && (
             <div className="mt-3">
-              <h2 className="text-3xl sm:text-4xl font-bold leading-tight [overflow-wrap:anywhere]">{canonical.identity?.name}</h2>
+              <h2 className="text-3xl sm:text-4xl font-bold leading-tight [overflow-wrap:anywhere]">{shown.name}</h2>
               <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 border-t border-white/25 pt-4">
                 {[
-                  ['Client', canonical.identity?.clientName],
-                  ['Reference', canonical.identity?.projectReference],
-                  ['Active design version', library.versionNameById.get(activeVersionId)],
+                  ['Client', shown.client_name],
+                  ['Reference', shown.project_reference],
+                  other ? ['Return to', returnLabel] : ['Active design version', library.versionNameById.get(activeVersionId)],
                 ].map(([label, value]) => value ? (
                   <div key={label} className="min-w-0 max-w-full">
                     <dt className="text-xs uppercase tracking-[0.1em] text-[#D5DCD2]">{label}</dt>
@@ -99,16 +109,19 @@ function ProjectLibrary({ user, canonical }) {
             no failure. */}
         <ProjectLibraryStorageDiagnostics className="mb-6" />
 
-        <ProjectLibraryTabs active={activeTab} onChange={setActiveTab} />
+        {!other && <ProjectLibraryTabs active={activeTab} onChange={setActiveTab} disabled={busy} />}
 
         {activeTab === PROJECT_LIBRARY_TAB.IMAGES && (
-          <ProjectLibraryImagesSection
-            projectId={projectId}
-            accountId={accountId}
-            activeVersionId={activeVersionId}
-            versionNameById={library.versionNameById}
-            versions={library.versions}
-          />
+          <>
+            <ImageProjectPicker origin={origin} selected={other} accountId={accountId} admin={user?.role==='admin'} onSelect={setOther} disabled={busy}/>
+            {other ? <OtherProjectImages key={other.id} project={other}>
+              {versions=><ProjectLibraryImagesSection projectId={other.id} accountId={other.account_id}
+                activeVersionId={other.active_version_id} versions={versions}
+                versionNameById={buildVersionNameMap(versions)} onBusy={setBusy}/>}
+            </OtherProjectImages> : <ProjectLibraryImagesSection key={projectId}
+              projectId={projectId} accountId={accountId} activeVersionId={activeVersionId}
+              versionNameById={library.versionNameById} versions={library.versions} onBusy={setBusy}/>}
+          </>
         )}
 
         {activeTab === PROJECT_LIBRARY_TAB.REPORTS && (
