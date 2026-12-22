@@ -260,7 +260,7 @@ export default function DocumentWorkflowPanel({
   // not be compared to the current design (a frozen publication is missing).
   // It is distinct from Outdated (a material change was established) and offers
   // a Retry that re-runs verification WITHOUT regenerating the document.
-  const VERIFICATION_UNAVAILABLE_COPY = RESULTS_MESSAGE.NEEDS_UPDATE;
+  const VERIFICATION_UNAVAILABLE_COPY = verificationError ? notice.message : 'We couldn’t check this file against the current design.';
   const trDisplayReason = trState === WORKFLOW_STATE.OUTDATED
     ? technicalReport.freshnessReason
     : trState === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE
@@ -294,9 +294,9 @@ export default function DocumentWorkflowPanel({
   const isCreatable = (state) =>
     state === WORKFLOW_STATE.NOT_CREATED || state === WORKFLOW_STATE.PREVIOUS || state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED;
   const combinedCheck = trIsVerificationUnavailable && sdIsVerificationUnavailable && cpIsVerificationUnavailable;
-  const trCanAct = trIsVerificationUnavailable ? needsUpdate : isCreatable(trState);
-  const sdCanAct = sdIsVerificationUnavailable ? needsUpdate : isCreatable(sdState);
-  const cpCanAct = cpIsVerificationUnavailable ? needsUpdate :
+  const trCanAct = trIsVerificationUnavailable ? (needsUpdate || !verificationError) : isCreatable(trState);
+  const sdCanAct = sdIsVerificationUnavailable ? (needsUpdate || !verificationError) : isCreatable(sdState);
+  const cpCanAct = cpIsVerificationUnavailable ? (needsUpdate || !verificationError) :
     isCreatable(cpState) && (cpState !== WORKFLOW_STATE.PREVIOUS || proposalAvailable);
   const trActDisabled = disabled || (!trIsVerificationUnavailable && !creation.canCreate);
   const sdActDisabled = disabled || (!sdIsVerificationUnavailable && !creation.canCreate);
@@ -308,13 +308,13 @@ export default function DocumentWorkflowPanel({
     : null;
 
   const trActLabel = trIsVerificationUnavailable
-    ? RESULTS_MESSAGE.UPDATE_ACTION
+    ? (notice.action || "Check again")
     : trState === WORKFLOW_STATE.OUTDATED ? 'Update Technical Report' : trState === WORKFLOW_STATE.FAILED ? 'Retry Technical Report' : 'Create Technical Report';
   const sdActLabel = sdIsVerificationUnavailable
-    ? RESULTS_MESSAGE.UPDATE_ACTION
+    ? (notice.action || "Check again")
     : sdState === WORKFLOW_STATE.OUTDATED ? 'Update Speaker Design' : sdState === WORKFLOW_STATE.FAILED ? 'Retry Speaker Design' : 'Create Speaker Design';
   const cpActLabel = cpIsVerificationUnavailable
-    ? RESULTS_MESSAGE.UPDATE_ACTION
+    ? (notice.action || "Check again")
     : cpState === WORKFLOW_STATE.OUTDATED ? 'Update Client Proposal' : cpState === WORKFLOW_STATE.FAILED ? 'Retry Client Proposal' : 'Create Client Proposal';
 
   const trOnAct = trIsVerificationUnavailable ? onUpdateResults : handleTechnicalReportAct;
@@ -336,17 +336,17 @@ export default function DocumentWorkflowPanel({
   return (
     <div className="space-y-2.5">
       {combinedCheck && !loading && <div role="status" className="text-sm text-[#555650] py-1">
-        {recovering ? notice.message : VERIFICATION_UNAVAILABLE_COPY}
-        {needsUpdate && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
-          type="button" disabled={disabled} onClick={onUpdateResults}>{RESULTS_MESSAGE.UPDATE_ACTION}</button>}
+        {VERIFICATION_UNAVAILABLE_COPY}
+        {(needsUpdate || !verificationError) && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
+          type="button" disabled={disabled && workflowStatus.designChanged} onClick={onUpdateResults}>{notice.action || "Check again"}</button>}
       </div>}
-      {notice.kind === RESULTS_NOTICE.CURRENT && !loading && (
+      {notice.kind === RESULTS_NOTICE.CURRENT && !combinedCheck && !loading && (
         <p role="status" className="text-[11px] text-[#8B8378] px-0.5">{notice.message}</p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <DocumentCard
           verifying={loading || (trIsVerificationUnavailable && recovering)}
-          verifyingLabel={notice.message}
+          groupNotice={combinedCheck} verifyingLabel={notice.message}
           number="1a"
           label="Technical Report"
           icon={FileText}
@@ -367,7 +367,7 @@ export default function DocumentWorkflowPanel({
         />
         <DocumentCard
           verifying={loading || (sdIsVerificationUnavailable && recovering)}
-          verifyingLabel={notice.message}
+          groupNotice={combinedCheck} verifyingLabel={notice.message}
           number="1b"
           label="Speaker Design"
           icon={Speaker}
@@ -397,7 +397,7 @@ export default function DocumentWorkflowPanel({
 
       <DocumentCard
         verifying={loading || (cpIsVerificationUnavailable && recovering)}
-        verifyingLabel={notice.message}
+        groupNotice={combinedCheck} verifyingLabel={notice.message}
         number="2"
         label="Client Proposal"
         icon={Presentation}

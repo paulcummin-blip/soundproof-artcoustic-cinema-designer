@@ -159,6 +159,7 @@ export default function DocumentCard({
   downloadState = 'idle',
   verifying = false,
   verifyingLabel = null,
+  groupNotice = false,
 }) {
   // Loading evidence is not a failed verification. Keep existing files usable,
   // but do not offer generation or restart the verification while it is pending.
@@ -260,7 +261,7 @@ export default function DocumentCard({
           {reason || 'Results need updating.'}
         </p>
       )}
-      {state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
+      {!groupNotice && state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
         <p className="text-[10px] text-[#6C7A89] leading-snug">
           {reason || 'Results need updating.'}
         </p>

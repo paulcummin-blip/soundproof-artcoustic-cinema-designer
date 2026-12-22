@@ -720,7 +720,7 @@ export function useEngineeringPublicationEffect({
         missing: preflight.missing, gates: preflight.gates,
         assessmentComplete: preflight.assessmentComplete,
       });
-      return;
+      return false;
     }
     recordPublicationAttempt(projectId, versionId, {
       status: PUBLICATION_ATTEMPT.QUEUED, fingerprint: engineeringFingerprint,

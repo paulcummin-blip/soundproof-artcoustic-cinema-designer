@@ -13,7 +13,7 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
   const assertReadable = (result) => {
     if (result?.readState !== "success") {
       throw Object.assign(new Error(result?.error || "Saved engineering evidence could not be read."),
-        { status: result?.httpStatus ?? null });
+        { status: result?.upstreamStatus ?? result?.httpStatus ?? null });
     }
   };
   const verified = (result, fingerprint) => {
@@ -32,7 +32,10 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
     throw Object.assign(new Error('The saved design has changed.'),{code:'DESIGN_CHANGED'});
   }
   if (result.version?.published_fingerprint !== current || !verified(result, current)) {
-    throw new Error("Current engineering evidence could not be verified.");
+    const state = result.version?.published_fingerprint === current ? result.evidenceState : 'pointer_changed';
+    throw Object.assign(new Error("Current engineering evidence could not be verified."), {
+      code: ['missing','incomplete','selection_conflict','pointer_changed'].includes(state) ? state : 'unverified',
+    });
   }
   const historical = [];
   async function readPrior(fingerprint){
