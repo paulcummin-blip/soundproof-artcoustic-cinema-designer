@@ -1,3 +1,5 @@
+import { buildInstallerDirectionBlock, displaysFromPack } from '../installerDirection.js';
+import { REPORT_MODEL } from './reportWriter.js';
 /**
  * reportDesignIntentRunner.js (shared)
  * ------------------------------------
@@ -137,7 +139,7 @@ function refusal(code, detail) {
  * frozen engineering snapshot is held, and the designer's own recorded intent as
  * instructions. Neither is a source of figures, and neither is ever copy.
  */
-function buildIntentDesignContext({ engineeringSnapshot, project, versions, clientBrief, designerNotes, recordedIntent = [], pack = null }) {
+function buildIntentDesignContext({ engineeringSnapshot, project, versions, clientBrief, installerDirection, recordedIntent = [], pack = null }) {
   let interpretation = null;
   if (engineeringSnapshot && typeof engineeringSnapshot === 'object') {
     const built = buildProjectInterpretation({
@@ -173,7 +175,10 @@ function buildIntentDesignContext({ engineeringSnapshot, project, versions, clie
         view: interpretationView(interpretation, { pack }),
         }
         : null,
-        editorial_brief: buildEditorialBrief({ proposal: { client_brief: clientBrief || '' } }),
+    installer_direction: buildInstallerDirectionBlock({
+      frozen: installerDirection, versionIds: versions, clientBrief, displays: displaysFromPack(pack),
+    }),
+    editorial_brief: buildEditorialBrief({ proposal: { client_brief: clientBrief || '' } }),
   };
 }
 
@@ -255,7 +260,7 @@ export async function runReportDesignIntent({
   engineeringSnapshot = null,
   sourceFingerprints = null,
   clientBrief = null,
-  designerNotes = null,
+  installerDirection = null,
   readGeometryContext = null,
   geometryContext = null,
   readVisualContext = null,
@@ -357,7 +362,7 @@ export async function runReportDesignIntent({
         project,
         versions,
         clientBrief,
-        designerNotes,
+        installerDirection,
         recordedIntent: interpretationIntent,
         pack,
       }),
@@ -431,7 +436,7 @@ export async function runReportDesignIntent({
         visualFingerprint: visualFingerprintOf(visual),
         visualContext: visualContextIdentity(visual),
         providerIdentity: {
-          provider: provider.provider ?? null,
+          provider: provider.model === REPORT_MODEL ? 'openai' : (provider.provider ?? null),
           model: provider.model ?? null,
           promptVersion: writerInput.prompt_version ?? null,
           contractVersion: writerInput.contract_version ?? null,
@@ -585,7 +590,7 @@ export async function runReportDesignIntent({
   const provenance = validatorProvenance();
 
   const providerIdentity = {
-    provider: provider.provider ?? null,
+    provider: provider.model === REPORT_MODEL ? 'openai' : (provider.provider ?? null),
     model: provider.model ?? null,
     promptVersion: writerInput.prompt_version ?? null,
     contractVersion: writerInput.contract_version ?? null,
@@ -703,7 +708,7 @@ export async function runReportDesignIntent({
     visual_context: visualContextIdentity(visual),
     prompt_version: writerInput.prompt_version ?? null,
     contract_version: writerInput.contract_version ?? null,
-    provider: provider.provider ?? null,
+    provider: provider.model === REPORT_MODEL ? 'openai' : (provider.provider ?? null),
     model: provider.model ?? null,
     duration_ms: provider.duration_ms ?? null,
   };

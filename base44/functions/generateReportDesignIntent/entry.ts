@@ -1,3 +1,4 @@
+import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
 import { sharedReportNarrativeAccess } from '../../shared/sharedReportNarrativeAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -135,7 +136,7 @@ export default async function(req) {
       reuseVerified: generate_only !== true && body.reuse_verified === true,
       expectedContextRevision: typeof context_revision === 'string' ? context_revision : null,
       authorityEntities: base44.asServiceRole.entities,
-      invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
+      invokeLLM: reportWriter(Deno.env.get('OPENAI_API_KEY')),
       projectId: project_id || null,
       versionId: version_id || null,
       user,

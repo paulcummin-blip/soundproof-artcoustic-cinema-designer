@@ -1,3 +1,6 @@
+import { currentBrief, asBrief } from '../clientBrief.js';
+import { freezeInstallerComments } from '../installerDirection.js';
+import { REPORT_MODEL } from './reportWriter.js';
 /**
  * buildReportDesignIntentAttempt.js (shared)
  * ------------------------------------------
@@ -160,6 +163,13 @@ export async function buildReportDesignIntentAttempt({
   if (expectedContextRevision && expectedContextRevision !== confirmedContextRevision) {
     return blocked('design_context_changed', 409, 'The saved design answers changed. Please review and save them again before generating.');
   }
+  let clientBrief;
+  try { clientBrief = asBrief(currentBrief(project).summary); }
+  catch { return blocked('invalid_client_brief', 409, 'Review the saved Client Brief before generating the report.'); }
+  const installerDirection = freezeInstallerComments({
+    text: project.installer_comments, projectId,
+    versions: [{ version_id: version.id, version_number: version.version_number }],
+  });
   const allContextItems = Array.isArray(contextRecord?.context_items) ? contextRecord.context_items : [];
   // Apply temporary skip exclusions: a question the designer skipped for this
   // generation has its previously saved answer excluded from the writer's
@@ -185,14 +195,14 @@ export async function buildReportDesignIntentAttempt({
   // ── The writer's own switch, before any evidence is read ──
   const configResult = await authorityEntities.SystemConfig.filter({}, { limit: 1 });
   const configRecord = (Array.isArray(configResult) ? configResult : (configResult?.items || []))[0] || null;
-  const flag = resolveGptWriterFlag({
+  const flag = { ...resolveGptWriterFlag({
     config: configRecord?.[GPT_WRITER_FLAG_FIELD] || null,
     accountId: writerAccountId === undefined
       ? (project.account_id || accountIdFallback || null)
       : writerAccountId,
     email: user?.email || null,
     isMasterAdmin: isMasterAdmin === true,
-  });
+  }), model: REPORT_MODEL };
 
   // The exact pack and writer input the writer is given, captured through the
   // runner's own observability hook so the generation result below describes what
@@ -254,10 +264,10 @@ export async function buildReportDesignIntentAttempt({
       // is for may be acknowledged gently; where it records none, the writer is told
       // plainly that no intended use is stated and none is invented. It changes no
       // fact, no image and no fingerprint.
-      briefSupplied: false, // private project notes are not client context
+      briefSupplied: Boolean(clientBrief || installerDirection),
     }),
     onEvidencePack,
-    restoreCandidate: reuseVerified && expectedContextRevision && snapshot.payload?.design_intent?.context_revision === confirmedContextRevision
+    restoreCandidate: reuseVerified && snapshot.payload?.design_intent?.model === REPORT_MODEL && expectedContextRevision && snapshot.payload?.design_intent?.context_revision === confirmedContextRevision
       ? snapshot.payload.design_intent : null,
     prepareOnly,
   });
@@ -294,6 +304,11 @@ export async function buildReportDesignIntentAttempt({
     catch { return blocked('design_context_unverified', 409, 'The saved design answers could not be verified after writing. Nothing was accepted.'); }
     if (contextRevision(current) !== confirmedContextRevision) {
       return blocked('design_context_changed', 409, 'The saved design answers changed during writing. Nothing was accepted.');
+    }
+    const latest = await entities.Project.get(projectId).catch(() => null);
+    if (!latest || (latest.approved_client_brief ?? null) !== (project.approved_client_brief ?? null)
+        || (latest.installer_comments ?? null) !== (project.installer_comments ?? null)) {
+      return blocked('design_context_changed', 409, 'The brief or installer comments could not be confirmed. Please retry.');
     }
     attempt.record.context_revision = confirmedContextRevision;
   }

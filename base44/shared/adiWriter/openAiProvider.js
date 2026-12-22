@@ -1,9 +1,9 @@
 /**
  * openAiProvider.js (shared)
  * --------------------------
- * ADI-WRITER-02. THE DIRECT OPENAI ADAPTER — for the controlled comparison only.
+ * Direct OpenAI adapter for comparisons and Technical Reports.
  *
- * The production writer is untouched. This adapter exists so candidate D can send
+ * The proposal writer is untouched. Candidate D can send
  * the same concise brief to an explicitly identified OpenAI model and report what
  * actually came back, including the model identifier the provider says it used.
  *
@@ -294,6 +294,7 @@ export async function callOpenAiProvider({
   reasoningEffort = 'high',
   strictSchema = null,
   maxOutputTokens = OPENAI_MAX_OUTPUT_TOKENS,
+  imageUrls = [], store = undefined,
   timeoutMs = 240000,
 } = {}) {
   if (!hasOpenAiCredential(apiKey)) {
@@ -315,6 +316,11 @@ export async function callOpenAiProvider({
 
   const attempt = async (effort) => {
     const request = buildOpenAiRequest({ prompt, model, reasoningEffort: effort, strictSchema, maxOutputTokens });
+    if (store === false) request.store = false;
+    if (imageUrls?.length) request.input[0].content = [
+      { type: 'input_text', text: prompt },
+      ...imageUrls.map(image_url => ({ type: 'input_image', image_url })),
+    ];
     const response = await fetchImpl(OPENAI_RESPONSES_URL, {
       method: 'POST',
       headers: {

@@ -1,3 +1,4 @@
+import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { buildReportDesignIntentAttempt } from '../../shared/reportDesignIntent/buildReportDesignIntentAttempt.js';
 import { reviewDesignIntentCoverage, requiredDesignReasons } from '../../shared/reportDesignIntent/designIntentCoverage.js';
@@ -52,7 +53,7 @@ export default async function(req) {
     const outcome = await buildReportDesignIntentAttempt({
       entities: guarded.entities,
       authorityEntities: guardedService.entities,
-      invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
+      invokeLLM: reportWriter(Deno.env.get('OPENAI_API_KEY')),
       projectId,
       versionId,
       user,
@@ -88,7 +89,7 @@ export default async function(req) {
       const results = [];
       for (const text of samples) results.push({ text, coverage: await reviewDesignIntentCoverage({
         input: outcome.writerInput, text, model: outcome.flag?.model,
-        invokeLLM: request => base44.integrations.Core.InvokeLLM(request),
+        invokeLLM: reportWriter(Deno.env.get('OPENAI_API_KEY')),
       }) });
       return Response.json({ ok: true, dry_run: true, persisted: false, boundary,
         required_reasons: requiredDesignReasons(outcome.writerInput), coverage_samples: results });
