@@ -18,7 +18,7 @@ import React from "react";
 import { LOGO_URL } from "@/components/report/ReportCover";
 import { usePublicationContent } from "@/components/publicationContent/usePublicationContent";
 import PublicationContentHtml from "@/components/publicationContent/PublicationContentHtml";
-import { resolveAboutSoundProofHtml } from "@/components/publicationContent/aboutSoundProofCopy";
+import { reportAboutHtml } from "@/components/publicationContent/aboutSoundProofCopy";
 
 const BRAND_GREEN = "#213428";
 const TEXT_DARK = "#1B1A1A";
@@ -60,12 +60,10 @@ function AboutSoundProofView({ variant = "full", html }) {
   // The copy to print: the published copy when it says something, otherwise the
   // built-in fallback. This page is mandatory, so it never resolves to nothing —
   // there is no waiting state and nothing empty to place on paper.
-  const copy = resolveAboutSoundProofHtml(html);
+  const copy = reportAboutHtml(html);
 
-  // REPORT-05B.1: the Technical Report's About page is longer than one sheet, so its copy is a
-  // print flow: whole paragraphs that do not fit move to a continuation page (never cut, never
-  // shrunk), and the logo and rule introduce the page once. The Visual Report's compact
-  // closing section is a different frame and is left exactly as it was.
+  // Longer custom articles paginate by heading in the Technical Report.
+  // Keep the logo and rule on the first sheet only.
   const firstOnly = compact ? {} : { "data-print-first-only": "true" };
   const printFlow = compact ? {} : { "data-print-flow": "true" };
   const printTitle = compact ? {} : { "data-print-heading-title": "true" };
@@ -142,7 +140,13 @@ function AboutSoundProofView({ variant = "full", html }) {
               them here: one clean column, comfortable measure, the modest
               spacing of ordinary report body text. */}
           <style>{`
+            .about-sound-proof-copy h2 {
+              color: #213428; font-size: 12pt; line-height: 1.25; font-weight: 600;
+              margin: 5mm 0 1.6mm; break-after: avoid;
+            }
+            .about-sound-proof-copy [data-print-flow] > h2:first-child { margin-top: 0 !important; }
             .about-sound-proof-copy p { margin: 0 0 2.4mm 0; }
+            .about-sound-proof-copy p { break-inside: avoid; }
             .about-sound-proof-copy p:last-child { margin-bottom: 0; }
             /* The published copy carries <p><br></p> spacer blocks between
                paragraphs. They are blank lines, not content, so they are
