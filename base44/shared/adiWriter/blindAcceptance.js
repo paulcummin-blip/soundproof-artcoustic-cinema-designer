@@ -150,6 +150,7 @@ export function blindRound({ order = [], results = {} } = {}) {
       // editorial pass ran is NOT stated: that would identify the version.
       engineering: {
         valid: stored?.valid === true,
+        ...(stored?.raw_response ? { flags: [...new Set((stored.violations || []).map(v => v.code).filter(c => typeof c === 'string' && /^[a-z_]+$/.test(c)))] } : {}),
         violation_count: Array.isArray(stored?.violations) ? stored.violations.length : null,
       },
     };

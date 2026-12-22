@@ -37,7 +37,7 @@ export default function RunComparisonPanel({
       <section className="rounded-lg border border-[#DCDBD6] bg-white p-5">
         <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-[#625143]">Run the comparison</h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#3E4349]">
-          Six versions of the same six-section narrative will be written from this cinema&rsquo;s verified
+          {versionCount} independent drafts of the same six-section narrative will be written from this cinema&rsquo;s verified
           evidence, then reviewed blind. The order is fixed and randomised before the first word exists.
         </p>
         <div className="mt-4">

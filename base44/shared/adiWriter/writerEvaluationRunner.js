@@ -154,7 +154,7 @@ async function callCandidate({ candidate, prompt, providers }) {
       provider: {
         provider: EVALUATION_PROVIDER.GATEWAY,
         requested_model: candidate.model,
-        returned_model: raw?.model ?? candidate.model ?? null,
+        returned_model: raw?.model ?? (candidate.trial ? null : candidate.model ?? null),
         duration_ms: Date.now() - startedAt,
       },
       usage: raw?.usage ?? null,

@@ -86,6 +86,9 @@ export default function VersionDraftCard({
             {version.sections.filter(section => section.present).length} of {version.sections.length} sections written.
             {duplicateOf && <strong> Identical wording to {duplicateOf}.</strong>}
           </p>
+          {!!version.engineering?.flags?.length && <p className="text-sm text-[#8C4126]">
+            Checks to review · {version.engineering.flags.map(flag => flag.replaceAll('_', ' ')).join(', ')}
+          </p>}
           {version.sections.map((section) => (
             <div key={section.section}>
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8B8378]">{section.label}</h3>
