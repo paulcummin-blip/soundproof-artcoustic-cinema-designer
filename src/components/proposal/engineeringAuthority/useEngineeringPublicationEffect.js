@@ -133,6 +133,7 @@ export function useEngineeringPublicationEffect({
   ready,
   minimumSystemMet,
   designState: assessmentDesignState,
+  priceMapLoading,
   bassReadiness,
   retainedFromRefresh,
   // The durable Published Engineering publication for this version, read by the
@@ -306,6 +307,17 @@ export function useEngineeringPublicationEffect({
         });
         if (cancelled) return;
         if(nextCheck.current===requested) nextCheck.current=null;
+        // A newer selection wins while Documents & Assets was waiting.
+        if (requested?.key === publicationKey && requested.missingOnly && saved.readState === 'success'
+            && (saved.version?.id !== versionId || saved.status !== 'not_calculated'
+              || saved.version?.published_fingerprint || saved.publication)) {
+          recordPublicationAttemptGuarded(projectId, versionId, {
+            status: PUBLICATION_ATTEMPT.CANCELLED, fingerprint: engineeringFingerprint,
+            message: 'Checking the updated design version.',
+          });
+          refreshEngineeringPublicationReaders(projectId, versionId);
+          return;
+        }
         // The report facts as they stand now, from the same settled snapshot a
         // publication would freeze. Compared only once fully hydrated.
         const settledPriceData = readDesignReviewHandoff(projectId, versionId, { preferStored: false })?.priceData || null;
@@ -374,6 +386,13 @@ export function useEngineeringPublicationEffect({
             throw new Error('The saved engineering authority could not be verified against the current version. Retry publication after verification.');
           }
           if (import.meta.env?.DEV) console.info("[engineering-reuse]", decision.reason, decision.prior?.engineering_fingerprint, engineeringFingerprint);
+          if (decision.reason !== AUTO_PUBLICATION_REASON.UNCHANGED_REOPEN) {
+            recordPublicationAttemptGuarded(projectId, versionId, {
+              status: PUBLICATION_ATTEMPT.NOT_READY, fingerprint: engineeringFingerprint,
+              message: 'Waiting for current design details and results.', gates: preflight.gates,
+            });
+            return;
+          }
           // Bind the live fingerprint to the saved one only after the full
           // hydrated comparison. Never persist this display-only association.
           if (decision.reason === AUTO_PUBLICATION_REASON.UNCHANGED_REOPEN) {
@@ -383,11 +402,7 @@ export function useEngineeringPublicationEffect({
             status: PUBLICATION_ATTEMPT.ACKNOWLEDGED,
             fingerprint: decision.prior?.engineering_fingerprint || engineeringFingerprint,
             publishedAt: saved?.version?.published_at || decision.prior?.published_at || null,
-            message: decision.reason === 'report-facts-not-hydrated'
-              ? 'Saved engineering authority verified. Waiting for project details to finish loading before comparing them.'
-              : decision.reason === 'engineering-inputs-not-available'
-                ? 'Saved engineering authority verified. Waiting for the engineering inputs to be ready before comparing them.'
-                : 'Saved engineering authority verified. The saved design is unchanged, so nothing was republished.',
+            message: 'Saved engineering authority verified. The saved design is unchanged.',
             gates: preflight.gates,
             assessmentComplete: preflight.assessmentComplete,
             publisherRegistered: true,
@@ -679,7 +694,7 @@ export function useEngineeringPublicationEffect({
       // / FAILED if the backend responded. Either way the attempt never stays
       // stranded in PUBLISHING.
     };
-  }, [projectId, versionId, ready, isPublishable, summaryKey, engineeringFingerprint, inputsFingerprint, identityLoaded, bassFingerprint, preflightKey, retrySequence, tuning]);
+  }, [projectId, versionId, ready, isPublishable, summaryKey, engineeringFingerprint, inputsFingerprint, identityLoaded, designState.versionName, designState.name, priceMapLoading, bassFingerprint, preflightKey, retrySequence, tuning]);
 
   // The manual publish action, and the SAME action other surfaces ask for when a
   // completed result is not yet published (the bass result band's "Publish
@@ -690,6 +705,8 @@ export function useEngineeringPublicationEffect({
   // it asks the gate, and never counts as a reason to publish. Every other call
   // (a click, Retry save, the legacy-P17 migration) is an explicit request.
   const publish = useCallback((request) => {
+    if (request?.missingOnly && (tuning || !preflight.ready || !bassFingerprint ||
+        request.bassFingerprint !== bassFingerprint)) return false;
     // The same preflight as auto-publication: a manual click must explain a
     // refused assessment immediately, never bypass it or silently do nothing.
     if (!preflight.ready) {
@@ -709,12 +726,13 @@ export function useEngineeringPublicationEffect({
     // A user-initiated request (click, Retry save, legacy refresh) is the only
     // in-session reason to publish over a verified publication. It is a request
     // flag, never an authority: durable evidence decides everything else.
-    nextCheck.current={key:publicationKey,verifyOnly:request?.verifyOnly===true};
-    if (request?.verifyOnly === true) explicitRequestRef.current = false;
+    nextCheck.current={key:publicationKey,verifyOnly:request?.verifyOnly===true,missingOnly:request?.missingOnly===true};
+    if (request?.verifyOnly === true || request?.missingOnly) explicitRequestRef.current = false;
     else if (request?.passive !== true) explicitRequestRef.current = true;
     lastPublishedFingerprintRef.current = null;
     setRetrySequence((value) => value + 1);
-  }, [projectId, versionId, engineeringFingerprint, preflightKey]);
+    return true;
+  }, [projectId, versionId, engineeringFingerprint, preflightKey, bassFingerprint, tuning]);
 
   // ── LEGACY P17 AUTO-REFRESH (Room Designer open boundary) ────────────────
   // A saved publication from before the coverage-window P17 method stores a

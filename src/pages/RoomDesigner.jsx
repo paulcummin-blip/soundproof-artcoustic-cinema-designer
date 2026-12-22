@@ -1947,7 +1947,7 @@ function RoomDesignerWithState() {
       mlpPoint: mlpAnchorEffective,
       priceData: publishedPriceData,
     });
-  }, [showAsdr, appDesignRating, designRecommendations, analysisResult, resolvedProjectId, projectIdState, _seatingPositions, placedSpeakers, frontSubsForRendering, rearSubsForRendering, _screen, dolbyPreset, mlpAnchorEffective, publishedPriceData, loadState?.phase, appState?.isProjectHydrationReady, minimumSystemMet]);
+  }, [showAsdr, appDesignRating, designRecommendations, analysisResult, resolvedProjectId, projectIdState, _seatingPositions, placedSpeakers, frontSubsForRendering, rearSubsForRendering, _screen, dolbyPreset, mlpAnchorEffective, publishedPriceData, loadState?.phase, appState?.isProjectHydrationReady, appState?.activeVersionId, minimumSystemMet]);
 
   // Phase 1A: Database-backed Published Engineering Authority.
   // This runs ALONGSIDE the browser handoff above — it does NOT replace it.
@@ -1987,6 +1987,7 @@ function RoomDesignerWithState() {
       && appState?.isProjectHydrationReady === true
       && minimumSystemMet,
     designState: engineeringPublicationDesignState,
+    priceMapLoading: publishedPriceData.priceMapLoading === true,
     // Legacy P17 auto-refresh: the saved publication for this version, read by
     // the same durable authority the report reads. When it still holds the
     // earlier variance basis (scored P17, no windowLevel) and the current design
