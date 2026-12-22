@@ -161,6 +161,7 @@ const osprey = pack({
     PARAMETER(21, 'L2', { assumed: true }),
   ],
   claims: [
+    CLAIM('claim_osprey_recess', 'centre loudspeaker placement', 'factual_change', OSPREY_DECISIONS[0], {}),
     CLAIM('claim_osprey_image_scale', 'image scale in the room', 'strength', 'The 120-inch-wide picture is 3.048 m across, with the centre seat 2.78 m from the screen.', { scope: 'rsp' }),
     CLAIM('claim_osprey_channel_count', 'system format', 'factual_change', 'The design is a 9.4.6 system: nine bed channels, four subwoofers and six overhead channels, with fifteen discretely rendered channels.', { level: 'L4' }),
     CLAIM('claim_osprey_screen_matched', 'screen channel consistency', 'strength', 'All three screen channels are the same Artcoustic EVOLVE 3-1, mounted at the same height, so a voice crossing the picture is reproduced by one loudspeaker design.', { level: 'L4' }),
