@@ -256,6 +256,10 @@ export function recordCandidate(round, code, record, now = new Date().toISOStrin
     violations: Array.isArray(record?.violations) ? record.violations.slice(0, 12) : [],
     verification_reasons: Array.isArray(record?.verification_reasons) ? record.verification_reasons : [],
     // The words. The editorial versions keep their original beside the revision.
+    // Keep exact validated claims and optional omissions server-side for a dependent edit.
+    validated_draft: produced && record.valid === true && !record.editorial && record.draft
+      ? { contract_version: record.draft.contract_version, pack_fingerprint: record.draft.pack_fingerprint,
+          sections: record.draft.sections } : null,
     sections: produced ? record.sections : null,
     original_sections: Array.isArray(record?.original?.sections) ? record.original.sections : null,
   };

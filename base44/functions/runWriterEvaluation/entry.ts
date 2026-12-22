@@ -366,7 +366,7 @@ export default async function (req: any) {
         ? (round.order || []).find((row: any) => row.candidate_id === basis)?.code
         : null;
       const basisResult = basisCode ? resultFor(round, basisCode) : null;
-      const originalDraft = basisResult?.sections ? { sections: basisResult.sections } : null;
+      const originalDraft = basisResult?.validated_draft ?? null;
 
       const record = await runEvaluationCandidate({
         fixture,

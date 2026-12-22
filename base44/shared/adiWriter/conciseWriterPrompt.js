@@ -90,6 +90,10 @@ export function buildConciseWriterPrompt({ input, correctionBlock = null } = {})
     '=== OUTPUT ===',
     `Return JSON only, mode ${WRITER_OUTPUT_MODE}, with exactly these top-level keys: ${WRITER_OUTPUT_KEYS.join(', ')}.`,
     `Each section carries exactly: ${WRITER_OUTPUT_SECTION_KEYS.join(', ')}.`,
+    'Copy the first two values exactly. Replace only the text and claim_ids in this JSON structure, retaining all section IDs in order.',
+    JSON.stringify({ contract_version: input?.contract_version, pack_fingerprint: input?.evidence_pack?.pack_fingerprint,
+      sections: (input?.section_requirements || []).map(({section}) => ({section, text: '', claim_ids: []})) }),
+    'Write in the voice of the cinema designer. Omit internal grades, fractional decibels and output margins. Explain only specified decisions, without proposing new equipment.',
     'No commentary, no explanation, no text outside the JSON.',
   ].join('\n');
 }

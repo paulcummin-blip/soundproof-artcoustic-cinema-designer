@@ -370,7 +370,19 @@ export async function callOpenAiProvider({
       });
     }
 
-    const text = typeof payload?.output_text === 'string' ? payload.output_text : null;
+    const messages = (Array.isArray(payload?.output) ? payload.output : [])
+      .filter(item => item?.type === 'message' && item.role === 'assistant');
+    const parts = messages.flatMap(item => Array.isArray(item.content) ? item.content : []);
+    if (parts.some(part => part?.type === 'refusal') ||
+        messages.some(item => item.status && item.status !== 'completed') ||
+        (payload?.status && !['completed','incomplete'].includes(payload.status))) {
+      return outcome({ error: 'refused_or_unfinished', provider: providerMeta,
+        usage: payload?.usage ?? null, status: response.status });
+    }
+    const text = typeof payload?.output_text === 'string' && payload.output_text.trim()
+      ? payload.output_text
+      : parts.filter(part => part?.type === 'output_text' && typeof part.text === 'string')
+          .map(part => part.text).join('');
 
     if (payload?.status === 'incomplete') {
       return outcome({

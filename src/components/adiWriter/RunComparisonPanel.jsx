@@ -84,13 +84,14 @@ export default function RunComparisonPanel({
 
   const progress = round.progress || { total: 0, complete: 0, failed: 0, pending: 0, running: 0 };
   const percent = progress.total > 0 ? Math.round((progress.complete / progress.total) * 100) : 0;
-  const remaining = progress.pending + progress.failed + progress.running;
+  const blocked = !round.next_code && progress.pending > 0 && !progress.running && !running;
 
   return (
     <section className="rounded-lg border border-[#DCDBD6] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-[#625143]">Generating</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-[#625143]">{blocked ? "Waiting for a valid draft" : running ? "Generating" : "Comparison progress"}</h2>
+          {blocked && <p className="text-sm">Pending versions need a successful earlier draft. Retry the failed versions below to continue.</p>}
           <p className="mt-1 text-sm text-[#3E4349]">
             {progress.complete} of {progress.total} versions written
             {progress.failed > 0 ? ` · ${progress.failed} not produced` : ""}
@@ -104,7 +105,7 @@ export default function RunComparisonPanel({
             onClick={onRunNext}
             className="min-h-[40px] bg-[#213428] text-white hover:bg-[#2A4434]"
           >
-            {round.next_code ? `Run ${round.next_code}` : "All versions run"}
+            {round.next_code ? `Run ${round.next_code}` : blocked ? "Waiting for drafts" : progress.failed ? "Review failed versions" : "All versions run"}
           </Button>
           <Button
             type="button"
@@ -115,7 +116,7 @@ export default function RunComparisonPanel({
           >
             Run the rest
           </Button>
-          <Button type="button" variant="ghost" disabled={!running && !remaining} onClick={onStop} className="min-h-[40px]">
+          <Button type="button" variant="ghost" disabled={!running} onClick={onStop} className="min-h-[40px]">
             Stop
           </Button>
         </div>
