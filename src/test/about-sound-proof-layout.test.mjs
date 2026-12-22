@@ -19,8 +19,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import PublicationContentHtml from '../components/publicationContent/PublicationContentHtml.jsx';
-import { reportAboutHtml } from '../components/publicationContent/aboutSoundProofCopy.js';
-const reportCopy = reportAboutHtml(null);
+import { resolveAboutSoundProofHtml } from '../components/publicationContent/aboutSoundProofCopy.js';
+import { planContinuation } from '../components/library/reportPageIntegrity.js';
+const reportCopy = resolveAboutSoundProofHtml(null);
 
 const PAGE_FILE = 'src/components/report/AboutSoundProofReportPage.jsx';
 const SRC = fs.readFileSync(PAGE_FILE, 'utf8');
@@ -72,35 +73,21 @@ test('the blank spacer blocks in the copy are collapsed', () => {
   const rendered = renderToStaticMarkup(
     React.createElement(PublicationContentHtml, { html: reportCopy, variant: 'print' }),
   );
-  assert.equal(rendered.split('<p>').length - 1, (reportCopy.match(/<p>/g) || []).length);
+  assert.equal((rendered.match(/<p\b/g) || []).length, (reportCopy.match(/<p\b/g) || []).length);
 });
 
-test('the article fits one A4 report page', () => {
-  // Reserve space for the heading, logo and each section heading.
-  // values the page actually sets, so a future change that lengthens the copy
-  // styling has to re-justify itself here.
-  const FRAME_H_MM = 271;
-  // The budget is driven by the copy itself, so any future change to the copy
-  // re-justifies its fit here rather than against a stale number.
-  const PLAIN_COPY = reportCopy.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  const COPY_CHARS = PLAIN_COPY.length;
-  const COPY_PARAGRAPHS = (reportCopy.match(/<p>/g) || []).length;
-  const COLUMN_MM = 160;
-  const FONT_PT = 9.5;
-  const LINE_HEIGHT = 1.55;
-  const PARA_GAP_MM = 2.4;
-  const PT_TO_MM = 0.3528;
-
-  const charMm = FONT_PT * 0.5 * PT_TO_MM;
-  const lineMm = FONT_PT * LINE_HEIGHT * PT_TO_MM;
-  const lines = Math.ceil(COPY_CHARS / (COLUMN_MM / charMm));
-  const copyMm = lines * lineMm + (COPY_PARAGRAPHS - 1) * PARA_GAP_MM;
-  const headerMm = 17 + 3.5 + 0.5 + 3.5 + 15 * 1.2 * PT_TO_MM + 3.5;
-  const framePaddingMm = 8 * 2;
-
-  const totalMm = copyMm + headerMm + framePaddingMm + 12 * (reportCopy.match(/<h2>/g) || []).length;
-  assert.ok(totalMm <= FRAME_H_MM, `the page fits one page (${totalMm.toFixed(0)}mm of ${FRAME_H_MM}mm)`);
-  assert.ok(totalMm <= FRAME_H_MM - 10, 'and it keeps headroom, never sitting flush to the page edge');
+test('each topic in the app article moves intact at every possible paragraph break', () => {
+  const blocks = Array.from(reportCopy.matchAll(/<(p|h[1-6])\b/gi), m => m[1]);
+  const units = blocks.map((tag, i) => ({bottom: i+1, paragraph: tag === 'p', sectionHeading: tag !== 'p'}));
+  const topics = units.flatMap((u, i) => u.sectionHeading ? [i] : []);
+  assert.equal(topics.length, 5);
+  topics.forEach((first, i) => {
+    const end = topics[i+1] ?? units.length;
+    for (let limit = first; limit < end; limit++) {
+      assert.equal(planContinuation(units, limit), first);
+    }
+  });
+  assert.equal(planContinuation(units, units.length), -1);
 });
 
 test('brand typography is used', () => {
@@ -127,20 +114,20 @@ test('the published copy passes through unchanged', () => {
   const rendered = renderToStaticMarkup(
     React.createElement(PublicationContentHtml, { html: reportCopy, variant: 'print' }),
   );
-  const paragraphCount = (reportCopy.match(/<p>/g) || []).length;
+  const paragraphCount = (reportCopy.match(/<p\b/g) || []).length;
   assert.ok(paragraphCount >= 6, 'the default copy is a multi-paragraph document');
-  assert.equal(rendered.split('<p>').length - 1, paragraphCount, 'every default paragraph is still present');
+  assert.equal((rendered.match(/<p\b/g) || []).length, paragraphCount, 'every default paragraph is still present');
   const text = textOf(rendered);
-  assert.ok(text.includes('At Artcoustic, we developed Sound Proof'));
-  assert.ok(text.includes('the calibrator measures it at the seats'));
+  assert.equal(text, textOf(reportCopy));
+  assert.ok(rendered.includes(reportCopy));
   const custom = '<p>Custom report text.</p>';
-  assert.equal(reportAboutHtml(custom), custom);
+  assert.equal(resolveAboutSoundProofHtml(custom), custom);
 });
 
 test('the printed page (PDF) keeps rendering the page', () => {
   const section = fs.readFileSync('src/components/report/technical/TechnicalAboutSoundProofSection.jsx', 'utf8');
   assert.ok(section.includes('<AboutSoundProofReportPage html={html} />'));
-  assert.ok(SRC.includes('const copy = reportAboutHtml(html);'));
+  assert.ok(SRC.includes('const copy = resolveAboutSoundProofHtml(html);'));
 });
 
 test('no layout overflow: the column is width-constrained', () => {

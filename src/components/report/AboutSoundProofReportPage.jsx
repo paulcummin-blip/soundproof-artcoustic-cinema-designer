@@ -18,7 +18,7 @@ import React from "react";
 import { LOGO_URL } from "@/components/report/ReportCover";
 import { usePublicationContent } from "@/components/publicationContent/usePublicationContent";
 import PublicationContentHtml from "@/components/publicationContent/PublicationContentHtml";
-import { reportAboutHtml } from "@/components/publicationContent/aboutSoundProofCopy";
+import { resolveAboutSoundProofHtml } from "@/components/publicationContent/aboutSoundProofCopy";
 
 const BRAND_GREEN = "#213428";
 const TEXT_DARK = "#1B1A1A";
@@ -52,17 +52,15 @@ function AboutSoundProofView({ variant = "full", html }) {
   // professional report text on screen and in the PDF alike. The compact variant
   // only narrows the column and tightens the heading rhythm.
   //
-  // The rhythm is deliberately tight: modest paragraph spacing, a comfortable
-  // line height and collapsed spacer blocks, so the whole article fits one A4
-  // report page instead of drifting down the sheet.
+  // Keep the full article at its normal reading size across sheets.
   const compact = variant === "compact";
 
   // The copy to print: the published copy when it says something, otherwise the
   // built-in fallback. This page is mandatory, so it never resolves to nothing —
   // there is no waiting state and nothing empty to place on paper.
-  const copy = reportAboutHtml(html);
+  const copy = resolveAboutSoundProofHtml(html);
 
-  // Longer custom articles paginate by heading in the Technical Report.
+  // The complete published article paginates by heading in the Technical Report.
   // Keep the logo and rule on the first sheet only.
   const firstOnly = compact ? {} : { "data-print-first-only": "true" };
   const printFlow = compact ? {} : { "data-print-flow": "true" };

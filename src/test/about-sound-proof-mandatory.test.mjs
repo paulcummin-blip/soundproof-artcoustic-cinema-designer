@@ -7,7 +7,7 @@
 //   TEST 2  The bundled fallback answers when nothing is published, or when the
 //           read has not resolved yet (null / undefined / empty / whitespace)
 //   TEST 3  The fallback is always available and never empty — synchronous
-//   TEST 4  The fallback copy is the approved wording, and is not excessively long
+//   TEST 4  The report uses the app article without abbreviation
 //   TEST 5  Both reports always render the page, last, and never wait for copy
 //   TEST 6  The page keeps its single print identity, so no blank page is opened
 // ---------------------------------------------------------------------------
@@ -17,7 +17,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  reportAboutHtml,
   resolveAboutSoundProofHtml,
   hasAboutSoundProofCopy,
 } from '@/components/publicationContent/aboutSoundProofCopy';
@@ -63,16 +62,18 @@ test('TEST 3 — the built-in fallback is bundled with the app', () => {
 });
 
 // ── TEST 4 — the fallback copy itself ────────────────────────────────────
-test('TEST 4 — the fallback is the approved copy, and not excessively long', () => {
-  const report = reportAboutHtml(null);
-  assert.equal(reportAboutHtml(DEFAULT_ABOUT_SOUND_PROOF_HTML.trim()), report);
+test('TEST 4 — the report uses the complete app article, including its final paragraph', () => {
+  const report = resolveAboutSoundProofHtml(null);
+  assert.equal(report, DEFAULT_ABOUT_SOUND_PROOF_HTML);
+  const published = DEFAULT_ABOUT_SOUND_PROOF_HTML.trim();
+  assert.equal(resolveAboutSoundProofHtml(published), published);
   const text = plainText(report);
-  assert.ok((report.match(/<p>/g) || []).length >= 6);
-  assert.match(text, /centre loudspeaker/);
-  assert.match(text, /subwoofer layouts/);
-  assert.match(text, /CEDIA RP22/);
-  assert.match(text, /calibrator measures it at the seats/);
-  assert.ok(text.length <= 1800, `the closing page stays short (${text.length} characters)`);
+  assert.match(text, /Professional Home Cinema Engineering/);
+  assert.match(text, /Our design philosophy/);
+  assert.match(text, /That is why we developed Sound Proof\.$/);
+  for (const path of ['src/pages/AboutSoundProof.jsx', 'src/components/report/technical/TechnicalAboutSoundProofSection.jsx']) {
+    assert.ok(read(path).includes('usePublicationContent("about_sound_proof")'));
+  }
 });
 
 // ── TEST 5 — both reports always render the page, last ───────────────────

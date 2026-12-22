@@ -88,7 +88,7 @@ test('TEST 2 — About Sound Proof is always printed, with finished copy', () =>
   // never render nothing and never render a placeholder.
   assert.ok(!stripComments(aboutSource).includes('Loading'),
     'the page component renders no loading label to print');
-  assert.ok(aboutSource.includes('const copy = reportAboutHtml(html);'),
+  assert.ok(aboutSource.includes('const copy = resolveAboutSoundProofHtml(html);'),
     'the page resolves published-copy-or-fallback before rendering');
   assert.ok(!aboutSource.includes('return null'), 'the page is never omitted for want of copy');
   assert.ok(aboutSource.includes('html: providedHtml'),
