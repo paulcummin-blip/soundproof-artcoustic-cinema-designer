@@ -191,7 +191,7 @@ function numbersFor(frozen, versionIds) {
  * reason for one, a recorded row priority, an aim (an outcome stated as intention) or
  * a bare mention of a decision. Sentences that are unsafe are never returned.
  */
-export function classifyStatements(text) {
+export function classifyStatements(text, { includeRoomUse = false } = {}) {
   const raw = sentences(clean(text))
     .map((line) => line.replace(/^[\s•·\-*]+/, '').trim())
     .filter((line) => line.length >= 4);
@@ -222,7 +222,8 @@ export function classifyStatements(text) {
         : entry.is_direction ? 'direction'
           : entry.reason_in_self ? 'reason' : 'note';
     return { ...entry, kind, reason_recorded: entry.reason_in_self || reasonFromNext, reason_from_next: reasonFromNext };
-  }).filter((entry) => entry.kind !== 'note' || entry.subjects.length > 0);
+  }).filter((entry) => entry.kind !== 'note' || entry.subjects.length > 0 ||
+    (includeRoomUse && /\b(?:room|entertaining|cinema|socialising|seating|joinery|panelling|ceiling|bar|games|pool table)\b/i.test(entry.text)));
 }
 
 function inScope(statement, numbers) {
@@ -339,12 +340,12 @@ function emptyBlock() {
  * @param {Array<string>} [input.versionIds] — the versions the proposal covers
  */
 export function buildInstallerDirectionBlock({
-  frozen = null, clientBrief = '', answeredQuestionIds = [], displays = null, versionIds = null,
+  frozen = null, clientBrief = '', answeredQuestionIds = [], displays = null, versionIds = null, includeRoomUse = false,
 } = {}) {
   const record = frozenRecord(frozen);
   if (!record) return emptyBlock();
   const numbers = numbersFor(record, versionIds);
-  const all = classifyStatements(record.text).filter((entry) => inScope(entry, numbers));
+  const all = classifyStatements(record.text, { includeRoomUse }).filter((entry) => inScope(entry, numbers));
   const withSupport = all.map((entry) => ({ ...entry, supported: supportOf(entry, displays) }));
   const setAside = withSupport.filter((entry) => entry.supported === false);
   const active = withSupport.filter((entry) => entry.supported !== false);

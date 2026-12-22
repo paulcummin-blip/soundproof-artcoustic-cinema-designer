@@ -176,7 +176,7 @@ function buildIntentDesignContext({ engineeringSnapshot, project, versions, clie
         }
         : null,
     installer_direction: buildInstallerDirectionBlock({
-      frozen: installerDirection, versionIds: versions, clientBrief, displays: displaysFromPack(pack),
+      frozen: installerDirection, includeRoomUse: true, versionIds: versions, clientBrief, displays: displaysFromPack(pack),
     }),
     editorial_brief: buildEditorialBrief({ proposal: { client_brief: clientBrief || '' } }),
   };
