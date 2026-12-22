@@ -8,7 +8,14 @@ import {
 } from '../../shared/adiWriter/writerEvaluationCatalogue.js';
 import { runEvaluationRound } from '../../shared/adiWriter/writerEvaluationRunner.js';
 import { blindDrafts } from '../../shared/adiWriter/blindAcceptance.js';
-import { OPENAI_API_KEY_SECRET, hasOpenAiCredential } from '../../shared/adiWriter/openAiProvider.js';
+import {
+  OPENAI_API_KEY_SECRET,
+  OPENAI_REASONING_EFFORTS,
+  hasOpenAiCredential,
+  listOpenAiModels,
+  resolveOpenAiPremiumModel,
+  writingCapableModels,
+} from '../../shared/adiWriter/openAiProvider.js';
 import { measureWriterPayload } from '../../shared/adiWriter/conciseWriterInput.js';
 
 /**
@@ -17,22 +24,48 @@ import { measureWriterPayload } from '../../shared/adiWriter/conciseWriterInput.
  * TWO ACTIONS, and the default makes no chargeable request:
  *
  *   action: 'plan'  (default) — reports every candidate, whether it can be run and
- *     why not, the four frozen fixtures, and the assembled prompt size for each
- *     candidate and fixture. No provider is called, nothing is written.
+ *     why not, the four frozen fixtures, the OpenAI model the account itself
+ *     offers, and the assembled prompt size for each candidate and fixture. No
+ *     completion is requested and nothing is written.
  *
  *   action: 'run' — the live comparison. It requires `confirm_live_run: true` in
  *     the request, so it can never be triggered by opening a page or by a retry.
  *     It then makes one provider call per candidate per fixture and returns the
- *     drafts, their validation results, latency, usage, cost where the provider
- *     reports it, and the blinded set with its key.
+ *     drafts, their validation results, latency, usage, cost where a published
+ *     rate was supplied, and the blinded set with its key.
  *
  * NOTHING IS WRITTEN. No entity, no file, no project, no narrative record, and no
  * change to the Production writer configuration. The Production writer's own flag,
  * model and prompt are never read here and never modified.
  *
- * The OpenAI credential is read server-side from the app secret store and is never
- * returned, logged or included in a response.
+ * THE OPENAI CREDENTIAL IS READ SERVER-SIDE and is never returned, logged or
+ * included in a response: the response states only whether it is configured.
+ *
+ * NO OPENAI MODEL IS ASSUMED. The account's own model list is read (a metadata
+ * request, not an inference) and the premium writing model is resolved from it.
+ * The caller may pin an identifier with `model_preference: ['…']`, and a pinned
+ * name is still only used if the account lists it.
  */
+
+/**
+ * Read a secret from whichever environment this runtime provides. Deno is the
+ * function runtime's own store; process.env is the fallback for the local harness.
+ */
+function readSecret(name: string): string | null {
+  try {
+    const fromRuntime = typeof Deno !== 'undefined' ? Deno.env.get(name) : undefined;
+    if (fromRuntime) return fromRuntime;
+  } catch {
+    // Not the Deno runtime: fall through.
+  }
+  try {
+    const fromProcess = typeof process !== 'undefined' ? process.env?.[name] : undefined;
+    return fromProcess || null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -46,12 +79,40 @@ export default async function (req) {
 
     const body = await req.json().catch(() => ({}));
     const action = typeof body?.action === 'string' ? body.action : 'plan';
-    const apiKey = process.env[OPENAI_API_KEY_SECRET] || null;
+    const apiKey = readSecret(OPENAI_API_KEY_SECRET);
     const credentialPresent = hasOpenAiCredential(apiKey);
+    const fetchImpl = typeof fetch === 'function' ? fetch : null;
+    const preference = Array.isArray(body?.model_preference) ? body.model_preference : [];
+
+    // ── WHICH MODEL? the account's own list decides, never a remembered name ──
+    let availableModels: Array<string> = [];
+    let discoveryError: string | null = null;
+    if (credentialPresent) {
+      const discovery = await listOpenAiModels({ apiKey, fetchImpl });
+      availableModels = discovery.models;
+      discoveryError = discovery.error;
+    }
+    const resolved = credentialPresent
+      ? resolveOpenAiPremiumModel({ available: availableModels, preference })
+      : { model: null, rule: 'no_credential', considered: [] };
+
+    const modelReport = {
+      openai_credential_configured: credentialPresent,
+      openai_secret_name: OPENAI_API_KEY_SECRET,
+      openai_models_discovered: availableModels.length,
+      openai_writing_models: writingCapableModels(availableModels).slice(0, 12),
+      openai_premium_model: resolved.model,
+      openai_premium_model_rule: resolved.rule,
+      openai_model_discovery_error: discoveryError,
+      openai_reasoning_efforts: OPENAI_REASONING_EFFORTS,
+    };
 
     const candidates = EVALUATION_CANDIDATES.map((candidate) => ({
       ...candidate,
-      verification: verifyCandidate(candidate, { openAiCredentialPresent: credentialPresent }),
+      verification: verifyCandidate(candidate, {
+        openAiCredentialPresent: credentialPresent,
+        resolvedOpenAiModel: resolved.model,
+      }),
     }));
 
     // ── PLAN: what can be run, and how big each request is ──
@@ -60,15 +121,15 @@ export default async function (req) {
         ok: true,
         action: 'plan',
         chargeable_requests_made: 0,
+        // The resolved model leads, because it decides whether D and E can run.
+        ...modelReport,
+        gateway_models_verified: VERIFIED_GATEWAY_MODELS,
         fixtures: COMPARISON_FIXTURES.map((fixture) => ({
           id: fixture.id,
           label: fixture.label,
           pack_fingerprint: fixture.pack?.pack_fingerprint ?? null,
         })),
         candidates,
-        gateway_models_verified: VERIFIED_GATEWAY_MODELS,
-        openai_credential_configured: credentialPresent,
-        openai_secret_name: OPENAI_API_KEY_SECRET,
       });
     }
 
@@ -77,7 +138,7 @@ export default async function (req) {
       return Response.json({
         error: 'A live run makes chargeable provider requests. Send confirm_live_run: true to proceed.',
         candidates,
-        openai_credential_configured: credentialPresent,
+        ...modelReport,
       }, { status: 400 });
     }
 
@@ -95,7 +156,7 @@ export default async function (req) {
         const request = model ? { prompt, model } : { prompt };
         return base44.integrations.Core.InvokeLLM(request);
       },
-      openai: { apiKey, fetchImpl: typeof fetch === 'function' ? fetch : null },
+      openai: { apiKey, fetchImpl, model: resolved.model },
     };
 
     const round = await runEvaluationRound({
@@ -110,6 +171,7 @@ export default async function (req) {
       ok: true,
       action: 'run',
       generated_at: round.generated_at,
+      ...modelReport,
       records: round.records.map((record) => ({
         ...record,
         // The prompt itself is never returned: only its size.

@@ -36,10 +36,13 @@ import { runEditorialReview, EDITORIAL_OUTCOME } from './editorialReviewStage.js
 import { buildSectionProvenance } from './writerProvenance.js';
 import { commercialSectionsFromDraft } from '../reportDesignIntent/commercialNarrative.js';
 
-/** The published rates used to report cost where usage is returned. */
-export const DEFAULT_PRICING = Object.freeze({
-  'gpt-6.3-astra': { input_per_million: 8, output_per_million: 40, source: 'OpenAI published API pricing, short-context' },
-});
+/**
+ * NO RATE IS ASSUMED. A price written from memory would report a cost that may
+ * belong to a different model, which is worse than reporting none. Usage is
+ * always returned as the provider reports it; a cost is only stated when the
+ * caller supplies the published rate for the model that actually answered.
+ */
+export const DEFAULT_PRICING = Object.freeze({});
 
 function requestSections() {
   return COMMERCIAL_SECTIONS.map((entry) => entry.section);
@@ -96,7 +99,8 @@ async function callCandidate({ candidate, prompt, providers }) {
       apiKey: providers?.openai?.apiKey ?? null,
       fetchImpl: providers?.openai?.fetchImpl ?? null,
       prompt,
-      model: candidate.model,
+      // The resolved identifier, never a name held in the catalogue.
+      model: providers?.openai?.model ?? null,
       reasoningEffort: candidate.reasoningEffort || 'high',
     });
   }
@@ -152,8 +156,12 @@ export async function runEvaluationCandidate({ fixture, candidateId, providers =
     return { candidate_id: candidateId, fixture_id: fixture.id, skipped: true, reason: 'brief_unavailable' };
   }
 
+  const isDirect = candidate.provider === EVALUATION_PROVIDER.OPENAI_DIRECT;
+  const resolvedModel = isDirect ? (providers?.openai?.model ?? null) : candidate.model;
+
   const verification = verifyCandidate(candidate, {
     openAiCredentialPresent: typeof providers?.openai?.apiKey === 'string' && providers.openai.apiKey.trim().length > 0,
+    resolvedOpenAiModel: resolvedModel,
   });
 
   const base = {
@@ -161,7 +169,7 @@ export async function runEvaluationCandidate({ fixture, candidateId, providers =
     fixture_id: fixture.id,
     label: candidate.label,
     provider: candidate.provider,
-    requested_model: candidate.model,
+    requested_model: resolvedModel,
     prompt_profile: candidate.promptProfile,
     reasoning_effort: candidate.reasoningEffort ?? null,
     prompt_size: measureWriterPayload(prepared.prompt),
@@ -223,7 +231,7 @@ export async function runEvaluationCandidate({ fixture, candidateId, providers =
     provider_failed: false,
     provider_metadata: called.provider ?? null,
     usage: called.usage ?? null,
-    cost: estimateCost({ model: called.provider?.returned_model ?? candidate.model, usage: called.usage ?? null }),
+    cost: estimateCost({ model: called.provider?.returned_model ?? resolvedModel, usage: called.usage ?? null }),
     valid: validation.valid === true,
     violations: validation.violations || [],
     sections,

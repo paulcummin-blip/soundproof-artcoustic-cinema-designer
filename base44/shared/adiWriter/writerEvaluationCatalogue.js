@@ -93,8 +93,9 @@ export const EVALUATION_CANDIDATES = Object.freeze([
     id: 'D',
     label: 'Direct OpenAI premium GPT, concise brief, high reasoning',
     provider: EVALUATION_PROVIDER.OPENAI_DIRECT,
-    model: 'gpt-6.3-astra',
-    modelNote: 'direct API model identifier; not assumed identical to any gateway alias',
+    model: null,
+    modelRole: 'openai_premium',
+    modelNote: 'resolved at run time from the models the OpenAI account itself reports; no identifier is assumed',
     promptProfile: PROMPT_PROFILE.CONCISE,
     reasoningEffort: 'high',
     editorial: false,
@@ -103,7 +104,8 @@ export const EVALUATION_CANDIDATES = Object.freeze([
     id: 'E',
     label: 'Direct OpenAI premium GPT, then senior editorial review',
     provider: EVALUATION_PROVIDER.OPENAI_DIRECT,
-    model: 'gpt-6.3-astra',
+    model: null,
+    modelRole: 'openai_premium',
     modelNote: 'the editorial pass reviews D\'s own original draft, never a regenerated one',
     promptProfile: PROMPT_PROFILE.CONCISE,
     reasoningEffort: 'high',
@@ -135,18 +137,27 @@ export const DRAFT_CANDIDATES = Object.freeze(
 /**
  * Whether a candidate can be run, and why not where it cannot.
  *
+ * A DIRECT CANDIDATE NEEDS TWO FACTS: a credential, and a model identifier the
+ * account itself listed. Neither is assumed, so a missing either way is reported
+ * as a reason rather than attempted against a guessed model.
+ *
  * @param {Object} candidate
  * @param {Object} [input]
  * @param {boolean} [input.openAiCredentialPresent] — whether the secret is configured
+ * @param {string|null} [input.resolvedOpenAiModel] — the identifier resolved from the account
  * @param {Array<string>} [input.gatewayModels] — the models the platform documents
  * @returns {{ usable: boolean, reasons: Array<string> }}
  */
-export function verifyCandidate(candidate, { openAiCredentialPresent = false, gatewayModels = VERIFIED_GATEWAY_MODELS } = {}) {
+export function verifyCandidate(
+  candidate,
+  { openAiCredentialPresent = false, resolvedOpenAiModel = null, gatewayModels = VERIFIED_GATEWAY_MODELS } = {},
+) {
   const reasons = [];
   if (!candidate) return { usable: false, reasons: ['no_candidate'] };
 
   if (candidate.provider === EVALUATION_PROVIDER.OPENAI_DIRECT) {
     if (!openAiCredentialPresent) reasons.push('openai_credential_absent');
+    if (!resolvedOpenAiModel) reasons.push('openai_model_unresolved');
   } else if (candidate.provider === EVALUATION_PROVIDER.GATEWAY) {
     if (candidate.model && !gatewayModels.includes(candidate.model)) {
       reasons.push(`gateway_model_unverified:${candidate.model}`);

@@ -37,6 +37,12 @@ import { buildWriterPrompt } from '../base44/shared/proposalWriter/writerPromptB
 import { buildConciseWriterInput, measureWriterPayload } from '../base44/shared/adiWriter/conciseWriterInput.js';
 import { buildConciseWriterPrompt } from '../base44/shared/adiWriter/conciseWriterPrompt.js';
 import { runEvaluationCandidate } from '../base44/shared/adiWriter/writerEvaluationRunner.js';
+import {
+  OPENAI_MODELS_URL,
+  callOpenAiProvider,
+  listOpenAiModels,
+  resolveOpenAiPremiumModel,
+} from '../base44/shared/adiWriter/openAiProvider.js';
 import { blindDrafts } from '../base44/shared/adiWriter/blindAcceptance.js';
 import { buildSectionProvenance, fallbackDecision } from '../base44/shared/adiWriter/writerProvenance.js';
 import { commercialSectionViolations } from '../base44/shared/reportDesignIntent/commercialSectionGuards.js';
@@ -138,11 +144,21 @@ test('the brief carries the customer, the room, the specification and the reason
 
 /* ─────────────── 5. a candidate that cannot run says so ─────────────── */
 
-test('the direct candidate is unavailable without a credential', () => {
+test('the direct candidate is unavailable without a credential and a resolved model', () => {
   const direct = evaluationCandidate('D');
   assert.equal(verifyCandidate(direct, { openAiCredentialPresent: false }).usable, false);
   assert.ok(verifyCandidate(direct, { openAiCredentialPresent: false }).reasons.includes('openai_credential_absent'));
-  assert.equal(verifyCandidate(direct, { openAiCredentialPresent: true }).usable, true);
+
+  // A credential alone is not enough: the identifier must have been resolved from
+  // the account's own list, so no model name is ever assumed.
+  const keyOnly = verifyCandidate(direct, { openAiCredentialPresent: true });
+  assert.equal(keyOnly.usable, false);
+  assert.ok(keyOnly.reasons.includes('openai_model_unresolved'));
+
+  assert.equal(
+    verifyCandidate(direct, { openAiCredentialPresent: true, resolvedOpenAiModel: 'gpt-6.3' }).usable,
+    true,
+  );
 });
 
 test('an unlisted gateway model is reported unverified rather than attempted', () => {
@@ -309,4 +325,228 @@ test('the blinded set reveals no provider or model', () => {
     assert.equal(serialised.includes('astra'), false);
   }
   assert.equal(Object.keys(key).length, 2);
+});
+
+/* ─────────────── 8. the direct provider is verified, never assumed ─────────────── */
+
+/**
+ * Every test in this section uses a MOCK provider response. No request leaves the
+ * app, and the model identifier is one this account would have to list itself.
+ */
+const MODEL_LIST = [
+  'gpt-6.3-astra',
+  'gpt-6.3',
+  'gpt-6.3-mini',
+  'gpt-6-luna',
+  'gpt-6.3-2026-05-01',
+  'text-embedding-4-large',
+  'gpt-4o-mini-tts',
+];
+
+const mockFetch = (payload, { status = 200 } = {}) => async () => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => payload,
+});
+
+test('the premium model is resolved from the account list, strongest first', () => {
+  const resolved = resolveOpenAiPremiumModel({ available: MODEL_LIST });
+  assert.equal(resolved.model, 'gpt-6.3');
+  assert.equal(resolved.rule, 'strongest_listed_writing_model');
+  // A lighter tier and a non-writing family are never chosen for the comparison.
+  for (const excluded of ['gpt-6.3-mini', 'gpt-6-luna', 'text-embedding-4-large', 'gpt-4o-mini-tts']) {
+    assert.equal(resolved.considered.includes(excluded), false, excluded);
+  }
+});
+
+/**
+ * The identifiers the account actually reported on 2026-12-22, kept as a frozen
+ * fixture. The resolver must land on the general premium writer in this list and
+ * never on a lighter tier, a domain-tuned sibling or a non-text family.
+ */
+const OBSERVED_ACCOUNT_MODELS = [
+  'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'gpt-4o-mini', 'gpt-4o-mini-tts',
+  'gpt-5-search-api', 'gpt-5.1', 'gpt-5.2', 'gpt-5.2-pro', 'gpt-5.3-codex',
+  'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5.4-pro',
+  'gpt-5.5', 'gpt-5.5-pro', 'gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra',
+  'gpt-6-astra', 'gpt-6-astra-healthcare', 'gpt-6-luna', 'gpt-6-sol',
+  'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6.2-sol',
+  'gpt-6.3-astra', 'gpt-6.3-astra-healthcare',
+  'gpt-audio', 'gpt-image-2', 'gpt-live-1.2', 'gpt-realtime-2.1', 'gpt-transcribe',
+  'chat-latest', 'text-embedding-3-large', 'tts-1-hd', 'whisper-1',
+];
+
+test('the resolver lands on the premium writer in the account\'s real model list', () => {
+  const resolved = resolveOpenAiPremiumModel({ available: OBSERVED_ACCOUNT_MODELS });
+  assert.equal(resolved.model, 'gpt-6.3-astra');
+  for (const excluded of [
+    'gpt-6.3-astra-healthcare',
+    'gpt-6-luna',
+    'gpt-5.6-luna',
+    'gpt-5.4-mini',
+    'gpt-5.4-nano',
+    'gpt-5.3-codex',
+    'gpt-image-2',
+    'gpt-live-1.2',
+    'gpt-realtime-2.1',
+    'gpt-audio',
+    'gpt-transcribe',
+    'chat-latest',
+    'text-embedding-3-large',
+    'tts-1-hd',
+    'whisper-1',
+  ]) {
+    assert.equal(resolved.considered.includes(excluded), false, excluded);
+  }
+});
+
+test('no model is invented when the account lists nothing that can write', () => {
+  const resolved = resolveOpenAiPremiumModel({ available: ['text-embedding-4-large', 'whisper-2'] });
+  assert.equal(resolved.model, null);
+  assert.equal(resolved.rule, 'no_writing_model_listed');
+  assert.deepEqual(resolved.considered, []);
+});
+
+test('a pinned identifier is used only when the account lists it', () => {
+  const listed = resolveOpenAiPremiumModel({ available: MODEL_LIST, preference: ['gpt-6.3-astra'] });
+  assert.equal(listed.model, 'gpt-6.3-astra');
+  assert.equal(listed.rule, 'explicit_preference_listed_by_account');
+
+  const absent = resolveOpenAiPremiumModel({ available: MODEL_LIST, preference: ['gpt-9-turbo'] });
+  assert.equal(absent.model, 'gpt-6.3', 'a name the account does not list cannot be pinned');
+});
+
+test('the account model list is read through the injected transport, and no completion is requested', async () => {
+  const seen = [];
+  const fetchImpl = async (url, options) => {
+    seen.push({ url, method: options.method });
+    return { ok: true, status: 200, json: async () => ({ data: MODEL_LIST.map((id) => ({ id })) }) };
+  };
+  const discovery = await listOpenAiModels({ apiKey: 'sk-test-not-a-real-key', fetchImpl });
+  assert.equal(discovery.ok, true);
+  assert.equal(discovery.count, MODEL_LIST.length);
+  assert.equal(seen.length, 1, 'one metadata read and nothing else');
+  assert.equal(seen[0].url, OPENAI_MODELS_URL);
+  assert.equal(seen[0].method, 'GET');
+});
+
+test('a direct draft is labelled with the model the provider itself returned', async () => {
+  const called = await callOpenAiProvider({
+    apiKey: 'sk-test',
+    prompt: 'Write the narrative.',
+    model: 'gpt-6.3',
+    fetchImpl: mockFetch({
+      id: 'resp_1',
+      model: 'gpt-6.3-astra-2026-09-01',
+      status: 'completed',
+      output_text: '{"sections":[]}',
+      usage: { input_tokens: 1200, output_tokens: 800 },
+    }),
+  });
+  assert.equal(called.received, true);
+  assert.equal(called.output, '{"sections":[]}');
+  assert.equal(called.provider.requested_model, 'gpt-6.3');
+  assert.equal(called.provider.returned_model, 'gpt-6.3-astra-2026-09-01');
+  assert.equal(called.usage.output_tokens, 800);
+});
+
+test('a rejected reasoning setting is retried once without it, and the outcome says so', async () => {
+  const bodies = [];
+  const fetchImpl = async (url, options) => {
+    const body = JSON.parse(options.body);
+    bodies.push(body);
+    if (body.reasoning) {
+      return {
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { message: "Unsupported value: 'reasoning.effort' is not supported by this model." } }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ model: 'gpt-6.3', status: 'completed', output_text: 'ok' }) };
+  };
+
+  const called = await callOpenAiProvider({
+    apiKey: 'sk-test',
+    prompt: 'Write.',
+    model: 'gpt-6.3',
+    reasoningEffort: 'high',
+    fetchImpl,
+  });
+
+  assert.equal(bodies.length, 2, 'exactly one retry');
+  assert.equal('reasoning' in bodies[0], true);
+  assert.equal('reasoning' in bodies[1], false);
+  assert.equal(called.received, true);
+  assert.equal(called.provider.reasoning_dropped, true);
+  assert.equal(called.provider.reasoning_effort, null);
+});
+
+test('a refusal, an incomplete response and a missing model are outcomes, never exceptions', async () => {
+  const http = await callOpenAiProvider({
+    apiKey: 'sk-test',
+    prompt: 'Write.',
+    model: 'gpt-6.3',
+    fetchImpl: mockFetch({ error: { message: 'Incorrect API key provided.' } }, { status: 401 }),
+  });
+  assert.equal(http.received, false);
+  assert.match(http.provider_error, /401/);
+
+  const incomplete = await callOpenAiProvider({
+    apiKey: 'sk-test',
+    prompt: 'Write.',
+    model: 'gpt-6.3',
+    fetchImpl: mockFetch({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }),
+  });
+  assert.equal(incomplete.received, false);
+  assert.match(incomplete.provider_error, /incomplete/);
+
+  let attempted = false;
+  const noModel = await callOpenAiProvider({
+    apiKey: 'sk-test',
+    prompt: 'Write.',
+    model: null,
+    fetchImpl: async () => { attempted = true; throw new Error('must not be called'); },
+  });
+  assert.equal(noModel.received, false);
+  assert.match(noModel.provider_error, /no_model/);
+  assert.equal(attempted, false, 'an unresolved model builds no request');
+});
+
+test('the key never appears in anything the adapter returns', async () => {
+  const secret = 'sk-secret-value-must-not-escape';
+  const called = await callOpenAiProvider({
+    apiKey: secret,
+    prompt: 'Write.',
+    model: 'gpt-6.3',
+    fetchImpl: mockFetch({ error: { message: 'server error' } }, { status: 500 }),
+  });
+  assert.equal(JSON.stringify(called).includes(secret), false);
+});
+
+test('the runner reaches the direct provider only when a model was resolved', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({ model: 'gpt-6.3', status: 'completed', output_text: '{}' }) };
+  };
+
+  const unresolved = await runEvaluationCandidate({
+    fixture: osprey,
+    candidateId: 'D',
+    providers: { openai: { apiKey: 'sk-test', fetchImpl } },
+  });
+  assert.equal(unresolved.skipped, true);
+  assert.equal(unresolved.verification_reasons.includes('openai_model_unresolved'), true);
+  assert.equal(calls, 0, 'no request without a resolved model');
+
+  const resolved = await runEvaluationCandidate({
+    fixture: osprey,
+    candidateId: 'D',
+    providers: { openai: { apiKey: 'sk-test', fetchImpl, model: 'gpt-6.3' } },
+  });
+  assert.equal(calls, 1);
+  assert.equal(resolved.requested_model, 'gpt-6.3');
+  assert.equal(resolved.provider_metadata.requested_model, 'gpt-6.3');
+  assert.equal(resolved.verification_reasons.length, 0);
+  assert.equal(resolved.cost.available, false, 'no rate is assumed');
 });

@@ -2,7 +2,7 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21.10`.
+ADI-LANG-01. Authority version `adi-language-2026-12-21.11`.
 
 ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
 the verified characteristics of the cinema being written about, not only to the
