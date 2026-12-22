@@ -21,7 +21,8 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
   'base44/shared/proposalWriter/writerValidationRegister.js': '634502ab07c0bf1b13cfe0879d1e2ca2e85f0419c94f377b266a977c38c07b96',
-  'base44/shared/proposalWriter/writerInputBuilder.js': 'f7f5ade9d0acbc6dbd9217308a18a9787d20c385d7c69ff6f0970c40552cfcdd',
+  'base44/shared/proposalWriter/writerInputBuilder.js': '34291c7ba9005a325443c19c36d5fd2c9d9cfdbf5a832107d8b98c5f5d828de2',
+  'base44/shared/productSheetContext.js': '7d9129219299498c0b9cf7d1ee97f7ca5dfa73b2c4e220b8fed863c5ca56452c',
   // The client narrative register: the story the client is buying, never the
   // mechanism that produces it. It states the instruction the writer reads and the
   // phrasing the narrative sanitizer removes, so a draft can always be traced to the
