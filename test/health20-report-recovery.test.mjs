@@ -53,3 +53,30 @@ test('Five post-EQ seats, including coincident traces, without raw graphs',()=>{
   graphs.p19.series=graphs.p19.series.filter(s=>s.kind==='house-curve');
   assert.equal(gate().p19Graph,false);
 });
+
+import {seatScopes} from './fixtures/proposalEvidenceFixtures.mjs';
+const broad = ' Excellent bass consistency across the seating area.';
+const narrow = ' Excellent bass consistency across the primary seats.';
+for (const [label,second,ok] of [['narrow',narrow,true],['repeat',broad,false],['new unsupported figure',' This achieves 199 dBC.',false]]) {
+  test('Five Level 4 seats, primary citation only – '+label,async()=>{
+    const group={p20:'L4'};
+    const evidence=[option('a',{levels:{20:'L4'},seatScopes:seatScopes({primary:group,secondary:group,all:group,primarySeats:3,secondarySeats:2})})];
+    const frozen=JSON.stringify(evidence);
+    const pack=buildProposalEvidence({versions:evidence,generatedAt:EVIDENCE_AT});
+    const prompts=[];
+    const result=await runReportDesignIntent({flag:{enabled:true},versionIds:['a'],now:EVIDENCE_AT,
+      readEvidence:async()=>evidence,sourceFingerprints:{engineeringFingerprint:'eng-1',calculationFingerprint:'calc-1',seatPriorityFingerprint:'seat-1'},
+      invokeLLM:async req=>{
+        prompts.push(req.prompt);
+        const output=JSON.parse(draft(clean+(prompts.length===1?broad:second)));
+        output.pack_fingerprint=pack.pack_fingerprint;
+        output.sections[0].claim_ids=['claim_p20_primary_consistency_01'];
+        return JSON.stringify(output);
+      }});
+    assert.equal(prompts.length,2,JSON.stringify(result.validation_errors));
+    assert.match(prompts[1],/unsupported whole-area/);
+    assert.equal(result.ok,ok,JSON.stringify(result.validation_errors));
+    assert.equal(result.text,ok?clean+second:null);
+    assert.equal(JSON.stringify(evidence),frozen);
+  });
+}
