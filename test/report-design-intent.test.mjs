@@ -120,7 +120,7 @@ describe('the Design Intent brief', () => {
     // The length on the report's first page: a few short paragraphs, no rigid
     // three-paragraph structure.
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/a few short paragraphs/i);
-    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/130 to 175 words/i);
+    expect(DESIGN_INTENT_REQUIREMENT).toMatch(/75 to 110 words/i);
     // The safety rules are unchanged.
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/translate the established engineering principles/i);
     expect(DESIGN_INTENT_REQUIREMENT).toMatch(/recorded designer intent/i);
@@ -230,7 +230,7 @@ describe('the Design Intent brief', () => {
     }
     // The stated length and the validated ceiling are the report's own, and agree.
     expect(designIntent.target_words).toBe(DESIGN_INTENT_TARGET_WORDS);
-    expect(designIntent.requirement).toContain('130 to 175 words');
+    expect(designIntent.requirement).toContain('75 to 110 words');
     expect(designIntent.word_limit).toBeGreaterThan(175);
     // Every section the request asks for has its own word limit, including the two
     // the report asks for and the Client Proposal never does.

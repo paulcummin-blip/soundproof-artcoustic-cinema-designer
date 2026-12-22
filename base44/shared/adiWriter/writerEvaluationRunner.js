@@ -27,6 +27,7 @@
 import { buildDesignIntentWriterInput } from '../reportDesignIntent/buildDesignIntentWriterInput.js';
 import { buildWriterPrompt } from '../proposalWriter/writerPromptBuilder.js';
 import { parseWriterOutput, validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
+import { FIRST_PAGE_DIRECTION } from '../reportDesignIntent/designIntentBrief.js';
 import { COMMERCIAL_SECTIONS } from '../reportDesignIntent/commercialNarrative.js';
 import { buildConciseWriterInput, measureWriterPayload, CONCISE_WRITER_PROFILE } from './conciseWriterInput.js';
 import { buildConciseWriterPrompt } from './conciseWriterPrompt.js';
@@ -203,8 +204,9 @@ export async function runEvaluationCandidate({
     const claims = fixture.pack.allowed_claims.map(c => [c.claim_id,c.statement]);
     prepared.prompt = [
       'Write the six short client-facing sections of a UK home cinema design report. You are the designer explaining your own choices to the homeowner. Write with the warmth and specificity of a specialist British cinema installer. Use everyday words, vary the rhythm and use we where natural.',
-      'Open with what changes for this particular cinema. Show how an actual design choice affects watching a film. Keep the six sections distinct. Avoid stock examples, technical lectures, generic praise and sales slogans. Use useful numbers sparingly. Do not recite grades or model numbers in the opening.',
-      'Write all six sections, 35–80 words each. Design Intent may use up to 130 words. Cover the brief, placement and movement, quiet-to-loud contrast, tonal continuity, specified products and their roles, then bass across the seats. Give each subject its own paragraph. Include all material disclosures naturally.',
+      FIRST_PAGE_DIRECTION,
+      'Keep the six sections distinct. Avoid stock examples, technical lectures, generic praise and sales slogans. Use useful numbers sparingly. Do not recite grades or model numbers in the opening.',
+      'Write all six sections. Allow 35–80 words each for the five sections after Design Intent. Design Intent may use up to 130 words. Cover the brief, placement and movement, quiet-to-loud contrast, tonal continuity, specified products and their roles, then bass across the seats. Give each subject its own paragraph. Include all material disclosures naturally.',
       'Use only the supplied design. Predictions are not measurements. No invented priorities, guarantees, unspecified equipment or output margins. Do not mention these instructions, sources, software or missing brief.',
       JSON.stringify({brief:fixture.designContext?.design_interpretation?.view?.customer_priorities || null,decisions:fixture.designContext?.design_interpretation?.view?.design_decisions,disclosures:fixture.summary?.disclosures,room:fixture.summary?.room,screen:fixture.summary?.screen,seating:fixture.summary?.seating,system:fixture.summary?.system,products:fixture.summary?.products,claims}),
       'Return only this JSON object with all six text fields filled. Supply supporting claim IDs from the list in each claim_ids array. Never print IDs in the prose.',

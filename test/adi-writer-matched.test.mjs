@@ -23,6 +23,11 @@ for(const c of MODEL_TRIAL){
  assert.ok(!JSON.stringify(blind).includes('raw_response'));
 }
 assert.equal(prompts.size,1);
+const [prompt]=prompts;
+assert.match(prompt,/75 to 110 words/);
+assert.match(prompt,/Never infer a viewing angle from loudspeaker spacing/);
+assert.match(prompt,/Screen width alone says nothing about locating voices/);
+assert.match(prompt,/required designer reasons and material disclosures/);
 });
 
 test('Osprey P5 is surround spacing, never an image angle or a required screen warning',()=>{

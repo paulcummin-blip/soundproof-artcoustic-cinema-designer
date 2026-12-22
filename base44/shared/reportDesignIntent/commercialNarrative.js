@@ -48,7 +48,7 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
-import { DESIGN_INTENT_REQUIREMENT } from './designIntentBrief.js';
+import { DESIGN_INTENT_REQUIREMENT, DESIGN_INTENT_TARGET_WORDS } from './designIntentBrief.js';
 
 /** Identifies this coordinated-narrative revision without touching stored records. */
 export const COMMERCIAL_NARRATIVE_VERSION = 'report-commercial-narrative-2026-12-21';
@@ -105,7 +105,7 @@ export const COMMERCIAL_SECTIONS = Object.freeze([
     section: DESIGN_INTENT_SECTION,
     key: 'design_intent',
     label: 'Design Intent',
-    target: '130 to 175',
+    target: DESIGN_INTENT_TARGET_WORDS,
     word_limit: 200,
     optional: false,
   },
