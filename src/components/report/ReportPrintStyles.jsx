@@ -790,10 +790,13 @@ export default function ReportPrintStyles() {
                 overflow: hidden !important;
               }
 
+              /* The PDF rasteriser paints the whole image box. Constrain both
+                 axes but let the intrinsic ratio size the box itself. */
               .rp22-report .standard-drawing-page__image {
                 display: block !important;
-                width: 100% !important;
-                height: 100% !important;
+                flex: none !important;
+                width: auto !important;
+                height: auto !important;
                 max-width: 100% !important;
                 max-height: 100% !important;
                 margin: auto !important;
@@ -801,7 +804,7 @@ export default function ReportPrintStyles() {
                 object-position: center center !important;
               }
 
-              .rp22-report .standard-drawing-page__content > * {
+              .rp22-report .standard-drawing-page__content > :not(.standard-drawing-page__image) {
                 width: 100% !important;
                 max-width: 100% !important;
                 max-height: 100% !important;
