@@ -19,5 +19,5 @@ for (const model of ['Spitfire Q4-3','EVOLVE 3-1']) test(model,()=>{
  const input=buildDesignIntentWriterInput({pack});
  const check=val=>assert.equal(JSON.stringify(val).includes('fixed quasi line array'),model.startsWith('Spitfire'));
  check(input.section_requirements.find(s=>s.section==='system_products'));
- check(buildWriterPrompt(input));
+ check(buildWriterPrompt({input}));
 });
