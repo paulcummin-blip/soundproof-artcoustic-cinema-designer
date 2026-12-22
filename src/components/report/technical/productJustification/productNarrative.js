@@ -153,7 +153,7 @@ export function seatScopedObservation(paramId, level, summary) {
   const spoken = SEAT_SCOPED_SUBJECTS[Number(paramId)];
   if (!spoken) return null;
   const groups = seatGroupResults(summary?.project?.reportCounts?.seatResultsByParameter?.['p' + Number(paramId)]);
-  if (groups.length) return 'P' + paramId + ' — ' + groups.map(g => g.label + ' ' + g.result).join(' · ') + '.';
+  if (groups.length) return 'P' + paramId + ' · ' + groups.map(g => g.label + ' ' + g.result).join(' · ') + '.';
   const distribution = seatLevelDistribution(summary, paramId);
   // No published per-seat evidence: state the published level once, plainly.
   if (!distribution) {
