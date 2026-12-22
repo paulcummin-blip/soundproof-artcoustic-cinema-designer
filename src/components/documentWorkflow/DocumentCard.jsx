@@ -168,9 +168,9 @@ export default function DocumentCard({
       <div className="rounded-lg border border-[#E2DED7] bg-white px-3 py-2.5 flex flex-col gap-2 min-w-0" aria-busy="true">
         <div className="flex items-center gap-2 text-[11px]">
           <span className="font-semibold uppercase flex-1">{number} {label}</span>
-          <span className="inline-flex items-center gap-1 text-[#625143]">
+          {!groupNotice && <span className="inline-flex items-center gap-1 text-[#625143]">
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />{verifyingLabel || 'Checking results…'}
-          </span>
+          </span>}
         </div>
         {onOpen && <Button type="button" size="sm" variant="outline" onClick={onOpen}>{openLabel}</Button>}
       </div>

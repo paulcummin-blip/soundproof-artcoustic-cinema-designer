@@ -85,6 +85,8 @@ export function resolveResultsNotice({
 
 export default resolveResultsNotice;
 export function recoveryMessage(error, outcome) {
+  if (outcome === 'cancelled') return 'The update stopped before the results were saved. Let the design finish saving, then try again.';
+  if (outcome === 'checked' && error === 'DESIGN_CHANGED') return 'The update finished, but the saved results still don’t match this design. Reopen this version to check the latest changes.';
   if (outcome === 'refused') return 'The update couldn’t start. Check Bass Performance under Subwoofer Design for any missing results.';
   if (outcome === 'failed') return 'The updated results couldn’t be saved. Check your connection and try again.';
   if (outcome === 'timeout') return 'The update hasn’t been confirmed. Check Bass Performance under Subwoofer Design before trying again.';

@@ -7,10 +7,10 @@ import { AUTOMATIC_RECOVERY_BUDGET_MS, nextVerificationRetryDelay, resolveResult
 export function useResultsRecovery({ projectId, versionId, workflowStatus, canWrite = true } = {}) {
   const { loading, verificationError, designChanged, retry, checked } = workflowStatus || {};
   const bass = useOptionalSharedBassResults();
-  const calculating = bass?.calculationInProgress === true && designChanged;
+  const calculating = bass?.scopeId === projectId && bass?.versionId === versionId && bass?.calculationInProgress === true && designChanged;
   const [outcome, setOutcome] = useState(null);
   const memory = useRef({ retries: 0, nudged: false });
-  const [round, setRound] = useState(0);
+
 
   useEffect(() => {
     if (!loading && !verificationError) {
@@ -54,13 +54,15 @@ export function useResultsRecovery({ projectId, versionId, workflowStatus, canWr
         setOutcome('checked');
         retry?.();
       } else if (attempt.status === 'failed') setOutcome('failed');
+      else if (attempt.status === 'not_ready') setOutcome('refused');
+      else if (attempt.status === 'cancelled') setOutcome('cancelled');
     });
     const timer = setTimeout(() => {
       setOutcome('timeout');
       retry?.();
     }, AUTOMATIC_RECOVERY_BUDGET_MS);
     return () => { stop(); clearTimeout(timer); };
-  }, [projectId, versionId, outcome, retry, round]);
+  }, [projectId, versionId, outcome, retry]);
 
   const onUpdateResults = useCallback(() => {
     if (!projectId || !versionId || loading || outcome === 'pending') return;
@@ -72,7 +74,7 @@ export function useResultsRecovery({ projectId, versionId, workflowStatus, canWr
     if (calculating) return;
     const publish = readEngineeringPublishTrigger(projectId, versionId);
     if (publish?.() !== true) {
-      if (!bass?.canCalculate || typeof bass.onCalculate !== 'function') {
+      if (bass?.scopeId !== projectId || bass.versionId !== versionId || !bass.canCalculate || typeof bass.onCalculate !== 'function') {
         setOutcome('refused');
         return;
       }
@@ -81,7 +83,7 @@ export function useResultsRecovery({ projectId, versionId, workflowStatus, canWr
         return;
       }
     }
-    setRound(n => n + 1);
+
     setOutcome('pending');
   }, [projectId, versionId, loading, outcome, designChanged, canWrite, calculating, retry, bass]);
 
