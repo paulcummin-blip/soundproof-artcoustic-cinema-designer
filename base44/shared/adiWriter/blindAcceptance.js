@@ -325,7 +325,7 @@ export function anonymousExportDocument({ fixture = null, blinded = [], scoring 
       lines.push('');
       continue;
     }
-    lines.push(`Engineering validity: ${version.engineering?.valid ? 'passed the evidence validator' : 'FAILED the evidence validator and is disqualified from scoring'}`);
+    lines.push(`Engineering validity: ${version.engineering?.valid ? 'passed the evidence validator' : 'flagged for review. Writing can be scored separately. Do not issue this draft.'}`);
     lines.push('');
     for (const section of version.sections) {
       lines.push(`--- ${section.label} ---`);
