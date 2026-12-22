@@ -84,8 +84,9 @@ function splitPage(frame) {
   const start = planContinuation(
     units.map((unit) => ({
       bottom: unit.getBoundingClientRect().bottom,
-      // A heading unit (copy that arrives as plain h1-h6 blocks) never ends a page.
-      keepWithNext: unit.hasAttribute('data-print-keep-with-next') || /^H[1-6]$/.test(String(unit.tagName || '')),
+      sectionHeading: /^H[1-6]$/.test(String(unit.tagName || '')),
+      paragraph: unit.tagName === 'P',
+      keepWithNext: unit.hasAttribute('data-print-keep-with-next'),
     })),
     limit,
   );
