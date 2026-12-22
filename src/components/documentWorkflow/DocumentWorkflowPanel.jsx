@@ -246,7 +246,7 @@ export default function DocumentWorkflowPanel({
 
   const openImageLibrary = () => {
     if (!projectId) return;
-    window.location.assign(imageLibraryPath(projectId, versionId));
+    navigate(imageLibraryPath(projectId, versionId));
   };
 
   const trState = technicalReport.state;

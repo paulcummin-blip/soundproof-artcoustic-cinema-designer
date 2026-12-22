@@ -1,7 +1,7 @@
 import ImageProjectPicker, { OtherProjectImages } from '@/components/library/ImageProjectPicker';
 import { buildVersionNameMap } from '@/components/library/libraryVersionLabels';
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { isPilotRecipient, isSharedProject, subscribeSharedProjects } from '@/components/state/sharedProjectStore';
 import { useCanonicalProject } from '@/components/state/projectHydrationStore';
@@ -56,11 +56,20 @@ function ProjectLibrary({ user, canonical }) {
   const focusVersionId = searchParams.get('versionId');
   const library = useProjectLibraryAssets({ projectId, activeVersionId, recipient: isPilotRecipient(user) });
 
+  const navigate=useNavigate();
   const [other,setOther]=useState(null);
   const [busy,setBusy]=useState(false);
   const origin={id:projectId,name:canonical.identity?.name,client_name:canonical.identity?.clientName,project_reference:canonical.identity?.projectReference};
   const shown=other||origin;
   const entryId=searchParams.get('projectId')===projectId && searchParams.get('from')==='documents' ? searchParams.get('originVersion') : null;
+  const returnToDesigner=()=>{
+    if(busy) return;
+    if(entryId && activeVersionId && entryId!==activeVersionId){
+      if(window.confirm('The active design has changed. Open Projects to select the original version?')) navigate('/Projects');
+      return;
+    }
+    navigate(libraryReturnPath(projectId,searchParams));
+  };
   const returnName=library.versionNameById.get(entryId||activeVersionId);
   const returnLabel=[origin.name,returnName].filter(Boolean).join(' · ');
 
@@ -78,11 +87,11 @@ function ProjectLibrary({ user, canonical }) {
         <header className="mb-6 rounded-xl bg-[#213428] px-5 py-5 sm:px-7 sm:py-6 text-white" style={{ fontFamily: REPORT_FONT_BODY }}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-base font-bold uppercase tracking-[0.12em] text-[#F5F4F0]">Project Library</h1>
-            <a aria-disabled={busy} href={busy ? undefined : libraryReturnPath(projectId, searchParams)}
+            <button type="button" disabled={busy} onClick={returnToDesigner}
               className="inline-flex items-center gap-2 rounded-lg bg-[#F5F4F0] px-4 py-2.5 text-sm font-bold text-[#213428] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
               <ArrowLeft size={17} aria-hidden="true" />
               {projectId ? 'Back to Project' : 'Back to Projects'}
-            </a>
+            </button>
           </div>
           {projectId && (
             <div className="mt-3">
