@@ -415,8 +415,8 @@ describe('the renders reach the writer as non-authoritative client experience co
     // The block is instructions about status and one bounded experience allowance: no
     // colour, no finish, no material and no technical fact taken from the picture.
     expect(Object.keys(block).sort()).toEqual([
-      'authority', 'authority_rule', 'available', 'client_label', 'disclaimer_rule', 'fingerprint',
-      'image_count', 'images', 'intended_use', 'never', 'notes', 'purpose', 'rule', 'selection',
+      'authority', 'authority_rule', 'available', 'client_label', 'disclaimer_rule', 'experience_register', 'fingerprint',
+      'image_count', 'images', 'intended_use', 'never', 'notes', 'object_principle', 'purpose', 'rule', 'selection',
       'social_experience_allowed', 'whole_room_context_available', 'writing',
     ]);
     expect(JSON.stringify(block)).not.toMatch(/#[0-9A-Fa-f]{3,6}/);
@@ -462,7 +462,7 @@ describe('the generation result the core returns', () => {
       .toHaveLength((pack.options[0].strength_stories || []).length);
     expect(report.evidence_used.selected_story_count).toBe(report.evidence_used.selected_stories.length);
     expect(report.evidence_used.design_rationale).toBeTruthy();
-    expect(report.evidence_used.sections_in_scope).toEqual([DESIGN_INTENT_SECTION]);
+    expect(report.evidence_used.sections_in_scope).toEqual([DESIGN_INTENT_SECTION, 'spatial_resolution', 'dynamic_range', 'timbre_matching', 'system_products', 'subwoofer_system']);
     expect(report.evidence_used.design_scope).toBe(DESIGN_INTENT_SECTION);
     expect(report.evidence_excluded.blocked_claim_count).toBe(pack.blocked_claims.length);
     expect(report.evidence_excluded.blocked_claims)
@@ -498,4 +498,22 @@ describe('the generation result the core returns', () => {
     expect(report.validation_errors).toHaveLength(1);
     expect(report.reason).toBe('validation_failed');
   });
+});
+it('prioritises installer direction, carries the approved brief only, and invalidates either edit', async () => {
+  async function prepare(comments, uses) {
+    const project = { ...PROJECT, notes: 'PRIVATE_TEST_NOTE', installer_comments: comments,
+      approved_client_brief: JSON.stringify({ revision: 'ok', summary: { uses } }) };
+    const result = await buildReportDesignIntentAttempt({ ...input(makeStore({ ...SEED, Project: [project] }), async () => { throw Error('unexpected call'); }), prepareOnly: true });
+    expect(result.flag.model).toBe('gpt-6.3-astra');
+    return result.writerInput;
+  }
+  const direction = 'The front half has informal seating, leaving room for the pool table.';
+  const use = 'Family films and weekend rugby.';
+  const initial = await prepare(direction, use);
+  expect(JSON.stringify(initial)).toContain('pool table');
+  expect(JSON.stringify(initial)).toContain('weekend rugby');
+  expect(JSON.stringify(initial)).not.toContain('PRIVATE_TEST_NOTE');
+  expect(initial.input_fingerprint).toBeTruthy();
+  expect((await prepare('The rear half is a games area.', use)).input_fingerprint).not.toBe(initial.input_fingerprint);
+  expect((await prepare(direction, 'Family films.')).input_fingerprint).not.toBe(initial.input_fingerprint);
 });
