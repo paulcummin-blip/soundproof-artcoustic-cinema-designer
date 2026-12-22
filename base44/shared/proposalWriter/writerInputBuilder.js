@@ -1,3 +1,4 @@
+import { sheetContext } from '../productSheetContext.js';
 import {opening,overview} from './cinemaEditorial.js';
 /**
  * writerInputBuilder.js (shared)
@@ -250,6 +251,7 @@ export function buildWriterInput({
     },
     // The frozen pack itself: the writer's only source of facts, carried verbatim.
     evidence_pack: pack,
+    ...sheetContext(pack),
     // THE DESIGN CONTEXT. The interpretation explains the design; the pack
     // supplies every figure. A refused or missing interpretation is stated as
     // such rather than left blank, so the audit always shows what was read.
