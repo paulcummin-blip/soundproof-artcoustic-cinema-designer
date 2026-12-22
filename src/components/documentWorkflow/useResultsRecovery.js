@@ -1,98 +1,95 @@
-/**
- * useResultsRecovery
- * ------------------
- * Quiet, bounded recovery for the documents' source results, plus the ONE
- * working "Update results" action for the case it cannot finish by itself.
- *
- * It owns no engineering rule and publishes nothing itself. It only asks the
- * existing publication action (registered by useEngineeringPublicationEffect)
- * to run, and the existing bass owner to reassess, through the same gates a
- * manual action already uses:
- *
- *   · the saved engineering reference is behind the design (designChanged):
- *     one passive publication request. The publication gate decides; a
- *     verified publication is never replaced by a passive request;
- *   · a temporary read failure: a bounded number of quiet re-reads, no write;
- *   · a read-only collaborator (canWrite false) never triggers a write.
- *
- * While this is within its budget the dealer sees Updating results… or
- * Checking results…, never a warning. Only when it is genuinely exhausted does
- * the notice become "Results need updating." with a button that works.
- */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readEngineeringPublishTrigger } from '@/components/engineering/engineeringPublishTrigger';
+import { subscribePublicationAttempt } from '@/components/engineering/publicationAcknowledgementStore';
 import { useOptionalSharedBassResults } from '@/components/room/bass/bassResultsStore';
-import {
-  AUTOMATIC_RECOVERY_BUDGET_MS,
-  nextVerificationRetryDelay,
-  resolveResultsNotice,
-} from './resultsNotice';
+import { AUTOMATIC_RECOVERY_BUDGET_MS, nextVerificationRetryDelay, resolveResultsNotice } from './resultsNotice';
 
-export function useResultsRecovery({ projectId = null, versionId = null, workflowStatus = {}, canWrite = true } = {}) {
-  const { loading = false, verificationError = null, designChanged = false, retry = null, checked = false } = workflowStatus || {};
+export function useResultsRecovery({ projectId, versionId, workflowStatus, canWrite = true } = {}) {
+  const { loading, verificationError, designChanged, retry, checked } = workflowStatus || {};
   const bass = useOptionalSharedBassResults();
-  const calculating = bass?.calculationInProgress === true;
-  const [phase, setPhase] = useState('idle');
-  const [attempt, setAttempt] = useState(0);
-  const memory = useRef({ scope: null, retries: 0, nudged: null });
-  const scope = `${projectId}::${versionId}`;
-  const failing = !loading && !!verificationError;
+  const calculating = bass?.calculationInProgress === true && designChanged;
+  const [outcome, setOutcome] = useState(null);
+  const memory = useRef({ retries: 0, nudged: false });
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
-    if (memory.current.scope !== scope) memory.current = { scope, retries: 0, nudged: null };
-    // Verified and quiet again: the next problem starts with a fresh budget.
     if (!loading && !verificationError) {
-      memory.current = { scope, retries: 0, nudged: null };
-      setPhase('idle');
+      memory.current = { retries: 0, nudged: false };
+      setOutcome(null);
     }
-  }, [scope, loading, verificationError]);
-
+  }, [loading, verificationError]);
   useEffect(() => {
-    if (!failing || !projectId || !versionId) return undefined;
-    if (phase !== 'exhausted') setPhase('working');
-    // A genuine reassessment is progress, not a stall: the budget waits for it.
-    if (calculating) return undefined;
-    let timer = null;
+    memory.current = { retries: 0, nudged: false };
+    setOutcome(null);
+  }, [projectId, versionId]);
+
+  // Only a confirmed design change warrants publication. A failed read never
+  // means the underlying calculation has changed.
+  useEffect(() => {
+    if (!projectId || !versionId || loading || !verificationError || calculating || outcome) return;
+    const m = memory.current;
     if (designChanged) {
-      if (canWrite && memory.current.nudged !== attempt + scope) {
-        memory.current.nudged = attempt + scope;
+      if (!m.nudged && canWrite) {
+        m.nudged = true;
         readEngineeringPublishTrigger(projectId, versionId)?.({ passive: true });
       }
-      timer = setTimeout(() => setPhase('exhausted'), AUTOMATIC_RECOVERY_BUDGET_MS);
-    } else {
-      const delay = nextVerificationRetryDelay(memory.current.retries);
-      if (delay === null || typeof retry !== 'function') {
-        setPhase('exhausted');
-      } else {
-        timer = setTimeout(() => { memory.current.retries += 1; retry(); }, delay);
+      const timer = setTimeout(() => setOutcome('stale'), AUTOMATIC_RECOVERY_BUDGET_MS);
+      return () => clearTimeout(timer);
+    }
+    const delay = nextVerificationRetryDelay(m.retries);
+    if (!retry || delay === null || /HTTP (401|403|429)/.test(verificationError)) {
+      setOutcome('unavailable');
+      return;
+    }
+    const timer = setTimeout(() => { m.retries++; retry(); }, delay);
+    return () => clearTimeout(timer);
+  }, [projectId, versionId, loading, verificationError, calculating, designChanged, canWrite, retry, outcome]);
+
+  useEffect(() => {
+    if (!projectId || !versionId || outcome !== 'pending') return;
+    const stop = subscribePublicationAttempt(projectId, versionId, attempt => {
+      if (attempt.status === 'acknowledged') {
+        // The workflow also subscribes to durable changes. Its retry guard
+        // joins an active verification and never marks a document ready here.
+        setOutcome('checked');
+        retry?.();
+      } else if (attempt.status === 'failed') setOutcome('failed');
+    });
+    const timer = setTimeout(() => {
+      setOutcome('timeout');
+      retry?.();
+    }, AUTOMATIC_RECOVERY_BUDGET_MS);
+    return () => { stop(); clearTimeout(timer); };
+  }, [projectId, versionId, outcome, retry, round]);
+
+  const onUpdateResults = useCallback(() => {
+    if (!projectId || !versionId || loading || outcome === 'pending') return;
+    if (!designChanged || !canWrite) {
+      setOutcome('checked');
+      retry?.();
+      return;
+    }
+    if (calculating) return;
+    const publish = readEngineeringPublishTrigger(projectId, versionId);
+    if (publish?.() !== true) {
+      if (!bass?.canCalculate || typeof bass.onCalculate !== 'function') {
+        setOutcome('refused');
+        return;
+      }
+      if (bass.onCalculate({ assessmentOnly: true }) === false) {
+        setOutcome('refused');
+        return;
       }
     }
-    return () => { if (timer) clearTimeout(timer); };
-  }, [failing, designChanged, verificationError, scope, canWrite, calculating, attempt, retry, projectId, versionId]);
-
-  // The working action: an explicit publication request, a reassessment when the
-  // publisher cannot act yet, and a fresh read. Nothing here bypasses a gate.
-  const onUpdateResults = useCallback(() => {
-    if (!projectId || !versionId) return;
-    memory.current = { scope, retries: 0, nudged: null };
-    setPhase('working');
-    setAttempt((value) => value + 1);
-    const publish = canWrite ? readEngineeringPublishTrigger(projectId, versionId) : null;
-    const accepted = typeof publish === 'function' ? publish() !== false : false;
-    if (!accepted && canWrite && bass?.canCalculate && !bass.calculationInProgress && typeof bass.onCalculate === 'function') {
-      bass.onCalculate({ assessmentOnly: true });
-    }
-    if (typeof retry === 'function') retry();
-  }, [projectId, versionId, scope, canWrite, bass, retry]);
+    setRound(n => n + 1);
+    setOutcome('pending');
+  }, [projectId, versionId, loading, outcome, designChanged, canWrite, calculating, retry, bass]);
 
   const notice = resolveResultsNotice({
-    loading,
-    checkedOnce: checked,
-    verificationError,
-    designChanged,
-    recovery: phase,
+    loading, checkedOnce: checked, verificationError, designChanged, outcome,
+    recovery: outcome && outcome !== 'pending' ? 'exhausted' : 'working',
     currentIssue: !!workflowStatus?.currentIssueFingerprint,
-    calculating: calculating && failing,
+    calculating: calculating || outcome === 'pending',
   });
   return { notice, onUpdateResults };
 }

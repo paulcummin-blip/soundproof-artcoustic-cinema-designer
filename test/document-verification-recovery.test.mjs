@@ -43,7 +43,7 @@ let tree;await act(async()=>{tree=Renderer.create(React.createElement(Host))});
 assert.equal(api.loading,true);const started=calls;
 await act(async()=>{api.retry();api.retry()});assert.equal(calls,started,'retry cannot discard pending source read');
 let card;await act(async()=>{card=Renderer.create(React.createElement(DocumentCard,{number:'1',label:'Technical Report',state:'verification_unavailable',verifying:api.loading,canAct:true,actLabel:'Retry verification',onAct:api.retry}))});
-assert.match(JSON.stringify(card.toJSON()),/Checking sources/);
+assert.match(JSON.stringify(card.toJSON()),/Checking results/);
 assert.doesNotMatch(JSON.stringify(card.toJSON()),/Retry verification/);
 const first = pending;
 await act(async()=>first.reject(Object.assign(new Error('offline'),{status:503})));
