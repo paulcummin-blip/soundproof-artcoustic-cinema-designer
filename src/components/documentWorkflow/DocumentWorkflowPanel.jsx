@@ -345,7 +345,6 @@ export default function DocumentWorkflowPanel({
           verifyingLabel={notice.message}
           number="1a"
           label="Technical Report"
-          description="Creates the Project Report and matching Speaker Design PDF"
           icon={FileText}
           state={trState}
           stateLabel={combinedCheck ? null : trLabel}
