@@ -10,7 +10,7 @@ const data=value=>({options:[{facts:{system:{products:[{value}]}}}]});
 const models=['EVOLVE 1-1','EVOLVE 2-1','EVOLVE 3-1','EVOLVE 4-2','EVOLVE 6-3','EVOLVE 8-4','ARCHITECT 2-1','SUB 2-12','SUB 3-12','ABFUSER',...['S 1094','M 1227','L 1449','XL 1672','XXL 1904','XXXL 2180'].map(x=>'MULTI SOUNDBAR '+x)];
 test('16 distinct sources',()=>assert.equal(new Set(sheetContext(data(models.join(' + '))).product_sheet_guidance.models.map(x=>x.source)).size,16));
 test('unknown, ambiguous and comparison inputs',()=>{
- for(const v of ['SUB4-12','MULTI MONO','EVOLVE 3-10','MULTI SOUNDBAR S 1449']) assert.deepEqual(sheetContext(data(v)),{});
+ for(const v of ['SUB5-12','MULTI MONO','EVOLVE 3-10','MULTI SOUNDBAR S 1449']) assert.deepEqual(sheetContext(data(v)),{});
  assert.deepEqual(sheetContext({options:data('ABFUSER').options.concat(data('EVOLVE 3-1').options)}),{});
 });
 for(const build of [buildWriterInput,buildDesignIntentWriterInput]) test(build.name,()=>{
@@ -59,4 +59,19 @@ for(const build of [buildWriterInput,buildDesignIntentWriterInput]) test('ETAA i
  const prompt=JSON.stringify(buildWriterPrompt({input}));
  assert.match(prompt,/Evolve Time Aligned Array/);
  assert.match(prompt,/keeping the visual design consistent/);
+});
+test('only three supported subwoofer identities, even with deployment labels',()=>{
+ for(const name of ['SUB 1','SUB Z','SUB CI4-5 MKII','SUB 4-12 MAX','SUB 3-12 INFRA']) assert.deepEqual(sheetContext(data(name)),{});
+ const g=sheetContext(data('SUB2-12 × 2 (front), SUB 3-12 × 2 (rear), SUB 4-12 INFRA, SUB4-12')).product_sheet_guidance;
+ assert.deepEqual(g.models.map(m=>m.model),['SUB2-12','SUB3-12','SUB4-12']);
+ assert.deepEqual(g.models.map(m=>m.page),[9,10,11]);
+});
+for (const n of [2,3,4]) test('subwoofer guidance both writers '+n,()=>{
+ const versions=[JSON.parse(JSON.stringify(option('a')).replaceAll('SUB4-12','SUB'+n+'-12'))];
+ const pack=buildProposalEvidence({versions,generatedAt:EVIDENCE_AT});
+ for(const build of [buildWriterInput,buildDesignIntentWriterInput]){
+  const input=build({pack});
+  assert.deepEqual(input.product_sheet_guidance.models.filter(m=>m.model.startsWith('SUB')).map(m=>m.page),[n+7]);
+  assert.match(JSON.stringify(buildWriterPrompt({input})),/Distinguish drivers from cabinets/);
+ }
 });

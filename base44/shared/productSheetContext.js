@@ -59,8 +59,18 @@ for (const [size,width] of Object.entries({S:1094,M:1227,L:1449,XL:1672,XXL:1904
   const name='MULTI SOUNDBAR '+size+' '+width;
   add(name,'SL '+name,'Single-channel and LCR wiring have different ratings. Only discuss the documented configuration. Never infer wiring from the width.');
 }
-for(const n of [2,3]) add('SUB'+n+'-12','SUB '+n+'-12 SUBWOOFER',
-  (n===2?'Single long-throw driver':'Twin long-throw drivers')+' in a bandpass enclosure. The front chamber acts as an acoustic low-pass filter. Where relevant, explain how separate bass reproduction lets bass placement be considered independently of dialogue localisation. Use only the published room predictions for extension, output and consistency. Never infer spare output.');
+// Subwoofer Series manual pp. 9–11, 32–35. INFRA describes the existing
+// SUB4-12. No additional catalogue items, output curves or installation settings.
+const subPages = new Map([['sub2-12',9],['sub3-12',10],['sub4-12',11]]);
+const subManual='Artcoustic_Subwoofer-Series_Owners_Manual.pdf';
+for(const product of PRODUCT_CATALOGUE){
+  const page=subPages.get(product.key);
+  if(!page || product.kind!=='subwoofer') continue;
+  const drivers=page===9?'One long-throw driver':page===10?'Two long-throw drivers':'Four long-throw drivers with an emphasis on low-frequency extension';
+  sheets.set(product.label,{source:page===11?subManual:'SUB '+product.label.slice(3)+' SUBWOOFER.pdf',
+    manual:subManual,page,context:drivers+' per cabinet in a sixth-order bandpass design.'});
+}
+const bassDesign='Distinguish drivers from cabinets. The front chamber provides acoustic low-pass filtering. Where relevant explain why independent bass placement helps address room modes. Use only recorded positions. Multiple units alone do not guarantee consistency. Use P14 for assessed output, P18 for extension, P19 for the corrected reference response and P20 for seat consistency. Never translate one-metre, 30 Hz or peak ratings into seat output, spare headroom or EQ allowance.';
 add('ABFUSER','ABFUSER','Acoustic treatment with absorption and diffusion. Only explain the recorded treatment plan. Never infer a measured improvement.');
 
 export function sheetContext(pack) {
@@ -71,8 +81,8 @@ export function sheetContext(pack) {
   const selected=new Set();
   for(const row of rows) {
     for(const item of String(row?.value||'').toUpperCase().split(/[,/+·]/)) {
-      const key=item.trim().replace(/\s+/g,' ').replace(/^(?:ARTCOUSTIC )?(?:SL )?/,'')
-        .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([23]-12)(?: SUBWOOFER)?$/,'SUB$1');
+      const key=item.trim().replace(/^(?:ARTCOUSTIC )?SUB ?([234]-12)(?: X | × )(\d+) \((?:FRONT|REAR)\)$/, 'SUB$1').replace(/\s+/g,' ').replace(/^(?:ARTCOUSTIC )?(?:SL )?/,'')
+        .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([234]-12)(?: SUBWOOFER)?$/,'SUB$1').replace(/^SUB ?4-12 INFRA(?: SUBWOOFER)?$/,'SUB4-12');
       const product=rangeModels.get(key.replace(/^(?:SPITFIRE )?Q ?(?=\d)/,'Q'));
       if(product) selected.add(product);
       if(product && qReference[product.label]) found.set(product.label,{model:product.label,...sheets.get(product.label)});
@@ -83,6 +93,7 @@ export function sheetContext(pack) {
   const evolveArrays=evolve.filter(p=>p.array).map(p=>p.label);
   const arrays=[...selected].filter(p=>p.array).map(p=>p.label);
   return found.size || selected.size ? {product_sheet_guidance:{
+    ...([...found.values()].some(m=>m.manual===subManual) ? {bassDesign} : {}),
     ...(selected.size ? {selection, applies_to:[...selected].map(p=>p.label)} : {}),
     ...(evolve.length ? {evolveDesign:ethos} : {}),
     ...(evolveArrays.length ? {evolveArrays,etaa} : {}),
