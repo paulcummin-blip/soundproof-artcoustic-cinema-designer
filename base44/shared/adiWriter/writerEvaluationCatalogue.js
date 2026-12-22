@@ -14,8 +14,23 @@
  * Those are different statements, and a result is only ever labelled with the one
  * its own path actually returned.
  *
+ * THE PRODUCTION CONTROL IS THE PRODUCTION WRITER'S OWN MODEL. Candidates A and B
+ * name the model the Production writer itself defaults to, resolved through that
+ * writer's own configuration authority rather than restated here. A comparison whose
+ * control is "whatever the gateway picks today" measures the gateway's default, not
+ * the writer the dealers actually use.
+ *
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
+
+import { WRITER_DEFAULT_MODEL } from '../proposalWriter/writerPromptBuilder.js';
+
+/**
+ * The model the Production writer uses, taken from its own configuration authority.
+ * `writerModelFor(null)` in writerProvider returns exactly this value, so the
+ * comparison control and the live writer can never drift apart.
+ */
+export const PRODUCTION_WRITER_MODEL = WRITER_DEFAULT_MODEL;
 
 /** The prompt profiles a candidate may use. */
 export const PROMPT_PROFILE = Object.freeze({
@@ -44,39 +59,48 @@ export const VERIFIED_GATEWAY_MODELS = Object.freeze([
   'claude_fable_5_1',
   'glm_5_2',
   'gpt_6_3_astra',
+  // The Production writer's own default. It is verified by being the model the live
+  // writer configuration names, which is stronger evidence than a documented list.
+  'gpt_6_astra',
 ]);
 
 /**
  * THE SIX CANDIDATES.
  *
- * A — the production baseline: the gateway's default writer model, the full
- *     current prompt. This is the control, and it is never changed by this work.
- * B — the same model with the concise brief: the prompt experiment on its own.
+ * A — the production baseline: the Production writer's own model, named explicitly,
+ *     with the full current prompt. This is the control.
+ * B — the same model, explicitly, with the concise brief: the prompt experiment on
+ *     its own, so A and B differ in exactly one thing.
  * C — an explicitly selected premium gateway model with the concise brief: the
  *     gateway-model experiment on its own.
  * D — a direct premium OpenAI GPT with the concise brief and high reasoning: the
  *     provider-and-model experiment.
  * E — D's own original draft, then a separate editorial review: the second-pass
  *     experiment, measured against D's draft rather than against a fresh one.
- * F — the strongest Base44 comparison draft (B or C, decided by the blind score),
- *     then the same editorial review: the second-pass experiment on the gateway.
+ * F — C's own original draft, then the same editorial review. THE BASIS IS FIXED
+ *     HERE, BEFORE ANY DRAFT EXISTS, so the choice cannot depend on knowing which
+ *     draft scores best. C is chosen because it is the same prompt as B on an
+ *     explicitly named model, so the editorial pass is measured on the gateway
+ *     candidate whose model is stated rather than defaulted.
  */
 export const EVALUATION_CANDIDATES = Object.freeze([
   {
     id: 'A',
-    label: 'Current gateway, current prompt',
+    label: 'Production writer model, current full prompt',
     provider: EVALUATION_PROVIDER.GATEWAY,
-    model: null,
-    modelNote: 'the writer default; the gateway is asked without an explicit override',
+    model: PRODUCTION_WRITER_MODEL,
+    modelNote: `the Production writer's own model, taken from its configuration authority (${PRODUCTION_WRITER_MODEL})`,
+    productionControl: true,
     promptProfile: PROMPT_PROFILE.CURRENT_FULL,
     editorial: false,
   },
   {
     id: 'B',
-    label: 'Current gateway, concise brief',
+    label: 'Production writer model, concise brief',
     provider: EVALUATION_PROVIDER.GATEWAY,
-    model: null,
-    modelNote: 'the writer default; the gateway is asked without an explicit override',
+    model: PRODUCTION_WRITER_MODEL,
+    modelNote: `the same model as A, stated explicitly (${PRODUCTION_WRITER_MODEL}); only the prompt differs`,
+    productionControl: true,
     promptProfile: PROMPT_PROFILE.CONCISE,
     editorial: false,
   },
@@ -114,13 +138,14 @@ export const EVALUATION_CANDIDATES = Object.freeze([
   },
   {
     id: 'F',
-    label: 'Strongest gateway draft, then senior editorial review',
+    label: 'Premium gateway model draft, then senior editorial review',
     provider: EVALUATION_PROVIDER.GATEWAY,
-    model: null,
-    modelNote: 'the editorial pass reviews the higher-scoring gateway draft (B or C)',
+    model: 'gpt_6_3_astra',
+    modelNote: "the editorial pass reviews C's own original draft; the basis was fixed before the run",
     promptProfile: PROMPT_PROFILE.CONCISE,
     editorial: true,
-    editorialBasis: 'B_or_C',
+    editorialBasis: 'C',
+    editorialBasisRecorded: 'fixed_before_run: C is the gateway candidate whose model is explicitly named, so the editorial pass is measured on a stated model rather than a default',
   },
 ]);
 
@@ -133,6 +158,30 @@ export function evaluationCandidate(id) {
 export const DRAFT_CANDIDATES = Object.freeze(
   EVALUATION_CANDIDATES.filter((entry) => entry.editorial !== true).map((entry) => entry.id),
 );
+
+/**
+ * WHICH ORIGINAL DRAFT EACH EDITORIAL CANDIDATE REVIEWS, recorded before any draft
+ * exists so the choice can never be made by looking at the scores.
+ */
+export const EDITORIAL_BASES = Object.freeze(
+  Object.fromEntries(
+    EVALUATION_CANDIDATES
+      .filter((entry) => entry.editorial === true && entry.editorialBasis)
+      .map((entry) => [entry.id, entry.editorialBasis]),
+  ),
+);
+
+/**
+ * The order candidates are actually generated in: every draft first, then the
+ * editorial passes, so an editorial candidate always has the original it reviews.
+ * The order a reviewer SEES is a separate, randomised order.
+ */
+export function evaluationExecutionOrder(candidateIds = []) {
+  const listed = candidateIds.filter((id) => evaluationCandidate(id));
+  const drafts = listed.filter((id) => evaluationCandidate(id).editorial !== true);
+  const editorial = listed.filter((id) => evaluationCandidate(id).editorial === true);
+  return [...drafts, ...editorial];
+}
 
 /**
  * Whether a candidate can be run, and why not where it cannot.

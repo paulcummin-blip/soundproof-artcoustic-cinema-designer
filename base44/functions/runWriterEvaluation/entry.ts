@@ -1,13 +1,39 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
-import { COMPARISON_FIXTURES } from '../../shared/adiWriter/comparisonFixtures.js';
+import { COMPARISON_FIXTURES, comparisonFixture } from '../../shared/adiWriter/comparisonFixtures.js';
 import {
   EVALUATION_CANDIDATES,
-  verifyCandidate,
+  EDITORIAL_BASES,
+  PRODUCTION_WRITER_MODEL,
   VERIFIED_GATEWAY_MODELS,
+  evaluationCandidate,
+  verifyCandidate,
 } from '../../shared/adiWriter/writerEvaluationCatalogue.js';
-import { runEvaluationRound } from '../../shared/adiWriter/writerEvaluationRunner.js';
-import { blindDrafts } from '../../shared/adiWriter/blindAcceptance.js';
+import { runEvaluationCandidate } from '../../shared/adiWriter/writerEvaluationRunner.js';
+import {
+  SCORE_MAX,
+  SCORE_MIN,
+  SCORING_CRITERIA,
+  aggregateScores,
+  anonymousExportDocument,
+  blindRound,
+  validateScoreSheet,
+} from '../../shared/adiWriter/blindAcceptance.js';
+import {
+  ROUND_RETENTION_DAYS,
+  ROUND_STATE,
+  canRunCandidate,
+  expiredRoundIds,
+  markRevealed,
+  markRunning,
+  newRound,
+  nextCandidateCode,
+  recordCandidate,
+  recordScoring,
+  resultFor,
+  revealRows,
+  roundProgress,
+} from '../../shared/adiWriter/evaluationRound.js';
 import {
   OPENAI_API_KEY_SECRET,
   OPENAI_REASONING_EFFORTS,
@@ -19,38 +45,35 @@ import {
 import { measureWriterPayload } from '../../shared/adiWriter/conciseWriterInput.js';
 
 /**
- * ADI-WRITER-02. The isolated commercial-writer comparison — master admin only.
+ * ADI-WRITER-02A. The internal commercial-writer comparison — master admin only.
  *
- * TWO ACTIONS, and the default makes no chargeable request:
+ * The comparison is a ROUND: created once, filled one candidate at a time, scored
+ * blind, then revealed. Every action is here, and only this function can write a
+ * round, so the browser can never see a candidate identity before the reveal.
  *
- *   action: 'plan'  (default) — reports every candidate, whether it can be run and
- *     why not, the four frozen fixtures, the OpenAI model the account itself
- *     offers, and the assembled prompt size for each candidate and fixture. No
- *     completion is requested and nothing is written.
+ *   plan          — readiness only. No completion requested, nothing written.
+ *   start         — fix the version order for a fixture, before anything is
+ *                   generated. Writes the round; makes no provider call.
+ *   run_candidate — generate ONE version of a round. Idempotent: a completed version
+ *                   is never regenerated and a version that is already running is
+ *                   never started twice, so a double click or a duplicate request
+ *                   cannot buy a second chargeable call.
+ *   round         — the blinded view of a round: versions, words, validity, progress.
+ *   score         — save the reviewer's sheets, comments and favourite.
+ *   export        — the anonymous document, for an independent editorial opinion.
+ *   reveal        — the answer key and the full metadata, after assessment.
+ *   purge         — delete one round.
  *
- *   action: 'run' — the live comparison. It requires `confirm_live_run: true` in
- *     the request, so it can never be triggered by opening a page or by a retry.
- *     It then makes one provider call per candidate per fixture and returns the
- *     drafts, their validation results, latency, usage, cost where a published
- *     rate was supplied, and the blinded set with its key.
+ * NOTHING IS WRITTEN ANYWHERE ELSE. No project, no proposal, no report narrative, no
+ * issued document, and no change to the Production writer's configuration: the
+ * Production writer's model is READ from its own configuration authority and used
+ * explicitly as the control.
  *
- * NOTHING IS WRITTEN. No entity, no file, no project, no narrative record, and no
- * change to the Production writer configuration. The Production writer's own flag,
- * model and prompt are never read here and never modified.
- *
- * THE OPENAI CREDENTIAL IS READ SERVER-SIDE and is never returned, logged or
- * included in a response: the response states only whether it is configured.
- *
- * NO OPENAI MODEL IS ASSUMED. The account's own model list is read (a metadata
- * request, not an inference) and the premium writing model is resolved from it.
- * The caller may pin an identifier with `model_preference: ['…']`, and a pinned
- * name is still only used if the account lists it.
+ * THE OPENAI CREDENTIAL IS READ SERVER-SIDE and is never returned, logged or included
+ * in a response: the response states only whether it is configured.
  */
 
-/**
- * Read a secret from whichever environment this runtime provides. Deno is the
- * function runtime's own store; process.env is the fallback for the local harness.
- */
+/** Read a secret from whichever environment this runtime provides. */
 function readSecret(name: string): string | null {
   try {
     const fromRuntime = typeof Deno !== 'undefined' ? Deno.env.get(name) : undefined;
@@ -66,7 +89,83 @@ function readSecret(name: string): string | null {
   }
 }
 
-export default async function (req) {
+const ROUND_ENTITY = 'AdiWriterEvaluationRound';
+
+/** The provider readiness every action reports. No credential value, ever. */
+async function resolveReadiness({ apiKey, fetchImpl, preference = [] }: any) {
+  const credentialPresent = hasOpenAiCredential(apiKey);
+  let availableModels: Array<string> = [];
+  let discoveryError: string | null = null;
+  if (credentialPresent) {
+    const discovery = await listOpenAiModels({ apiKey, fetchImpl });
+    availableModels = discovery.models;
+    discoveryError = discovery.error;
+  }
+  const resolved = credentialPresent
+    ? resolveOpenAiPremiumModel({ available: availableModels, preference })
+    : { model: null, rule: 'no_credential', considered: [] };
+
+  return {
+    credentialPresent,
+    resolvedModel: resolved.model,
+    report: {
+      openai_credential_configured: credentialPresent,
+      openai_secret_name: OPENAI_API_KEY_SECRET,
+      openai_models_discovered: availableModels.length,
+      openai_writing_models: writingCapableModels(availableModels).slice(0, 12),
+      openai_premium_model: resolved.model,
+      openai_premium_model_rule: resolved.rule,
+      openai_model_discovery_error: discoveryError,
+      openai_reasoning_efforts: OPENAI_REASONING_EFFORTS,
+      production_writer_model: PRODUCTION_WRITER_MODEL,
+      gateway_models_verified: VERIFIED_GATEWAY_MODELS,
+    },
+  };
+}
+
+/** Every candidate, with whether it can run and why not. */
+function candidateReadiness({ credentialPresent, resolvedModel }: any) {
+  return EVALUATION_CANDIDATES.map((candidate) => ({
+    ...candidate,
+    verification: verifyCandidate(candidate, {
+      openAiCredentialPresent: credentialPresent,
+      resolvedOpenAiModel: resolvedModel,
+    }),
+  }));
+}
+
+async function loadRound(base44: any, roundId: string) {
+  if (!roundId) return null;
+  const found = await base44.entities[ROUND_ENTITY].filter({ round_id: roundId }, { limit: 1 });
+  const items = Array.isArray(found) ? found : (found?.items || []);
+  return items[0] || null;
+}
+
+/** The round as the browser may see it: versions, words, validity, progress. */
+function presentRound(round: any) {
+  const blinded = blindRound({ order: round.order, results: round.results });
+  const scoring = aggregateScores({ sheets: round.scoring || [], results: round.results });
+  return {
+    round_id: round.round_id,
+    fixture_id: round.fixture_id,
+    fixture_label: round.fixture_label,
+    fixture_summary: round.fixture_summary || null,
+    status: round.status,
+    progress: roundProgress(round),
+    versions: blinded,
+    scoring: { rows: scoring.rows, excluded: scoring.excluded },
+    preferred_code: round.preferred_code || null,
+    revealed: round.revealed === true,
+    next_code: nextCandidateCode(round),
+    chargeable_calls: round.chargeable_calls || 0,
+    editorial_bases: round.editorial_bases || EDITORIAL_BASES,
+    created_at: round.created_at || null,
+    completed_at: round.completed_at || null,
+    provider_snapshot: round.provider_snapshot || null,
+  };
+}
+
+export default async function (req: any) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
@@ -80,114 +179,287 @@ export default async function (req) {
     const body = await req.json().catch(() => ({}));
     const action = typeof body?.action === 'string' ? body.action : 'plan';
     const apiKey = readSecret(OPENAI_API_KEY_SECRET);
-    const credentialPresent = hasOpenAiCredential(apiKey);
     const fetchImpl = typeof fetch === 'function' ? fetch : null;
     const preference = Array.isArray(body?.model_preference) ? body.model_preference : [];
+    const readiness = await resolveReadiness({ apiKey, fetchImpl, preference });
+    const candidates = candidateReadiness(readiness);
 
-    // ── WHICH MODEL? the account's own list decides, never a remembered name ──
-    let availableModels: Array<string> = [];
-    let discoveryError: string | null = null;
-    if (credentialPresent) {
-      const discovery = await listOpenAiModels({ apiKey, fetchImpl });
-      availableModels = discovery.models;
-      discoveryError = discovery.error;
-    }
-    const resolved = credentialPresent
-      ? resolveOpenAiPremiumModel({ available: availableModels, preference })
-      : { model: null, rule: 'no_credential', considered: [] };
-
-    const modelReport = {
-      openai_credential_configured: credentialPresent,
-      openai_secret_name: OPENAI_API_KEY_SECRET,
-      openai_models_discovered: availableModels.length,
-      openai_writing_models: writingCapableModels(availableModels).slice(0, 12),
-      openai_premium_model: resolved.model,
-      openai_premium_model_rule: resolved.rule,
-      openai_model_discovery_error: discoveryError,
-      openai_reasoning_efforts: OPENAI_REASONING_EFFORTS,
-    };
-
-    const candidates = EVALUATION_CANDIDATES.map((candidate) => ({
-      ...candidate,
-      verification: verifyCandidate(candidate, {
-        openAiCredentialPresent: credentialPresent,
-        resolvedOpenAiModel: resolved.model,
-      }),
-    }));
-
-    // ── PLAN: what can be run, and how big each request is ──
-    if (action !== 'run') {
+    /* ── PLAN: what can be run. No completion, nothing written. ── */
+    if (action === 'plan') {
       return Response.json({
         ok: true,
         action: 'plan',
         chargeable_requests_made: 0,
-        // The resolved model leads, because it decides whether D and E can run.
-        ...modelReport,
-        gateway_models_verified: VERIFIED_GATEWAY_MODELS,
+        ...readiness.report,
         fixtures: COMPARISON_FIXTURES.map((fixture) => ({
           id: fixture.id,
           label: fixture.label,
+          provenance: fixture.summary?.provenance || 'illustrative',
+          summary: fixture.summary || null,
           pack_fingerprint: fixture.pack?.pack_fingerprint ?? null,
         })),
         candidates,
+        scoring_criteria: SCORING_CRITERIA,
+        score_min: SCORE_MIN,
+        score_max: SCORE_MAX,
+        retention_days: ROUND_RETENTION_DAYS,
       });
     }
 
-    // ── RUN: the live comparison, only on an explicit confirmation ──
-    if (body?.confirm_live_run !== true) {
+    /* ── START: fix the version order before anything is generated ── */
+    if (action === 'start') {
+      const fixture = comparisonFixture(body?.fixture_id || COMPARISON_FIXTURES[0].id);
+      if (!fixture) return Response.json({ error: 'Unknown fixture.' }, { status: 400 });
+
+      const requested = Array.isArray(body?.candidate_ids) && body.candidate_ids.length > 0
+        ? body.candidate_ids.filter((id: string) => evaluationCandidate(id))
+        : EVALUATION_CANDIDATES.map((candidate) => candidate.id);
+      if (requested.length < 2) {
+        return Response.json({ error: 'A comparison needs at least two candidates.' }, { status: 400 });
+      }
+
+      // Retention: an internal record is kept for the window and no longer.
+      const existing = await base44.entities[ROUND_ENTITY].list({ sort: '-created_date', limit: 100 });
+      const expired = expiredRoundIds(Array.isArray(existing) ? existing : (existing?.items || []));
+      for (const roundId of expired) {
+        const stale = await loadRound(base44, roundId);
+        if (stale?.id) await base44.entities[ROUND_ENTITY].delete(stale.id);
+      }
+
+      const roundId = (globalThis.crypto?.randomUUID?.() || `round-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+      const draft = newRound({
+        roundId,
+        fixture,
+        candidateIds: requested,
+        userId: user.id,
+        userName: user.full_name || user.email || null,
+        now: new Date().toISOString(),
+      });
+
+      const saved = await base44.entities[ROUND_ENTITY].create({
+        round_id: draft.round_id,
+        fixture_id: draft.fixture_id,
+        fixture_label: draft.fixture_label,
+        fixture_summary: draft.fixture_summary,
+        status: ROUND_STATE.DRAFT,
+        order: draft.order,
+        execution_order: draft.execution_order,
+        editorial_bases: draft.editorial_bases,
+        results: draft.results,
+        scoring: [],
+        preferred_code: null,
+        revealed: false,
+        provider_snapshot: {
+          openai_credential_configured: readiness.credentialPresent,
+          openai_premium_model: readiness.resolvedModel,
+          production_writer_model: PRODUCTION_WRITER_MODEL,
+        },
+        chargeable_calls: 0,
+        created_by_user_id: user.id,
+        created_by_name: user.full_name || user.email || null,
+        started_at: new Date().toISOString(),
+      });
+
       return Response.json({
-        error: 'A live run makes chargeable provider requests. Send confirm_live_run: true to proceed.',
-        candidates,
-        ...modelReport,
-      }, { status: 400 });
+        ok: true,
+        action: 'start',
+        chargeable_requests_made: 0,
+        round: presentRound(saved),
+      });
     }
 
-    const requestedFixtures = Array.isArray(body?.fixture_ids) && body.fixture_ids.length > 0
-      ? COMPARISON_FIXTURES.filter((fixture) => body.fixture_ids.includes(fixture.id))
-      : COMPARISON_FIXTURES;
-    const requestedCandidates = Array.isArray(body?.candidate_ids) && body.candidate_ids.length > 0
-      ? body.candidate_ids
-      : EVALUATION_CANDIDATES.map((candidate) => candidate.id);
+    /* ── ROUND: the blinded view of an existing round ── */
+    if (action === 'round') {
+      const round = await loadRound(base44, body?.round_id);
+      if (!round) return Response.json({ error: 'Round not found.' }, { status: 404 });
+      return Response.json({
+        ok: true,
+        action: 'round',
+        round: presentRound(round),
+        ...(round.revealed === true ? { reveal: revealRows(round) } : {}),
+      });
+    }
 
-    const providers = {
-      // The platform gateway, exactly as the production writer reaches it, so the
-      // gateway candidates measure the gateway rather than a second integration.
-      gateway: async ({ prompt, model }) => {
-        const request = model ? { prompt, model } : { prompt };
-        return base44.integrations.Core.InvokeLLM(request);
-      },
-      openai: { apiKey, fetchImpl, model: resolved.model },
-    };
+    /* ── RUN ONE VERSION ── */
+    if (action === 'run_candidate') {
+      let round = await loadRound(base44, body?.round_id);
+      if (!round) return Response.json({ error: 'Round not found.' }, { status: 404 });
+      const code = typeof body?.code === 'string' ? body.code : '';
+      const entry = (round.order || []).find((row: any) => row.code === code);
+      if (!entry) return Response.json({ error: 'Unknown version.' }, { status: 400 });
 
-    const round = await runEvaluationRound({
-      fixtures: requestedFixtures,
-      candidateIds: requestedCandidates,
-      providers,
-    });
+      const gate = canRunCandidate(round, code, { retry: body?.retry === true });
+      if (!gate.allowed) {
+        // Nothing is generated twice. The caller is handed the current state instead.
+        return Response.json({
+          ok: true,
+          action: 'run_candidate',
+          chargeable_requests_made: 0,
+          blocked: gate.reason,
+          round: presentRound(round),
+        });
+      }
 
-    const { blinded, key } = blindDrafts(round.records);
+      const fixture = comparisonFixture(round.fixture_id);
+      if (!fixture) return Response.json({ error: 'The round\'s fixture no longer exists.' }, { status: 400 });
 
-    return Response.json({
-      ok: true,
-      action: 'run',
-      generated_at: round.generated_at,
-      ...modelReport,
-      records: round.records.map((record) => ({
-        ...record,
-        // The prompt itself is never returned: only its size.
-        prompt: undefined,
-      })),
-      blinded,
-      key,
-      prompt_sizes: round.records.map((record) => ({
-        candidate_id: record.candidate_id,
-        fixture_id: record.fixture_id,
-        prompt_profile: record.prompt_profile,
-        prompt: record.prompt_size || null,
-        input: record.input_size || measureWriterPayload(null),
-      })),
-    });
-  } catch (error) {
+      // The intent to run is durable BEFORE the provider is reached, so an
+      // interrupted run is visible and cannot be silently repeated.
+      round = markRunning(round, code);
+      await base44.entities[ROUND_ENTITY].update(round.id, {
+        results: round.results,
+        status: round.status,
+        started_at: round.started_at,
+      });
+
+      // An editorial version reviews the original it names, and only that.
+      const basis = entry.candidate_id ? EDITORIAL_BASES[entry.candidate_id] : null;
+      const basisCode = basis
+        ? (round.order || []).find((row: any) => row.candidate_id === basis)?.code
+        : null;
+      const basisResult = basisCode ? resultFor(round, basisCode) : null;
+      const originalDraft = basisResult?.sections ? { sections: basisResult.sections } : null;
+
+      const record = await runEvaluationCandidate({
+        fixture,
+        candidateId: entry.candidate_id,
+        providers: {
+          gateway: async ({ prompt, model }: any) => {
+            const request = model ? { prompt, model } : { prompt };
+            return base44.integrations.Core.InvokeLLM(request);
+          },
+          openai: { apiKey, fetchImpl, model: readiness.resolvedModel },
+        },
+        originalDraft,
+        originalValid: basisResult?.valid === true,
+      });
+
+      round = recordCandidate(round, code, record);
+      await base44.entities[ROUND_ENTITY].update(round.id, {
+        results: round.results,
+        status: round.status,
+        completed_at: round.completed_at,
+        chargeable_calls: round.chargeable_calls,
+      });
+
+      return Response.json({
+        ok: true,
+        action: 'run_candidate',
+        chargeable_requests_made: record?.skipped === true ? 0 : 1,
+        round: presentRound(round),
+      });
+    }
+
+    /* ── SCORE: the reviewer's own judgement ── */
+    if (action === 'score') {
+      const round = await loadRound(base44, body?.round_id);
+      if (!round) return Response.json({ error: 'Round not found.' }, { status: 404 });
+
+      const sheets = Array.isArray(body?.sheets) ? body.sheets : [];
+      const codes = new Set((round.order || []).map((row: any) => row.code));
+      const kept = [];
+      const rejected = [];
+      for (const sheet of sheets) {
+        if (!codes.has(sheet?.code)) {
+          rejected.push({ code: sheet?.code ?? null, reasons: ['unknown_version'] });
+          continue;
+        }
+        const checked = validateScoreSheet(sheet);
+        kept.push({
+          code: sheet.code,
+          scores: sheet.scores || {},
+          disqualified: sheet.disqualified === true,
+          disqualification_reason: sheet.disqualification_reason || null,
+          notes: String(sheet.notes || '').slice(0, 4000),
+        });
+        if (!checked.usable) rejected.push({ code: sheet.code, reasons: checked.reasons });
+      }
+
+      const updated = recordScoring(round, {
+        sheets: kept,
+        preferredCode: typeof body?.preferred_code === 'string' ? body.preferred_code : null,
+      });
+      await base44.entities[ROUND_ENTITY].update(round.id, {
+        scoring: updated.scoring,
+        preferred_code: updated.preferred_code,
+        status: updated.status,
+        reviewed_at: updated.reviewed_at,
+      });
+
+      return Response.json({
+        ok: true,
+        action: 'score',
+        incomplete_sheets: rejected,
+        round: presentRound(updated),
+      });
+    }
+
+    /* ── EXPORT: the anonymous document, for an independent opinion ── */
+    if (action === 'export') {
+      const round = await loadRound(base44, body?.round_id);
+      if (!round) return Response.json({ error: 'Round not found.' }, { status: 404 });
+      const fixture = comparisonFixture(round.fixture_id);
+      const blinded = blindRound({ order: round.order, results: round.results });
+      // No key is passed here, so the document cannot contain one.
+      const scoring = aggregateScores({ sheets: round.scoring || [], results: round.results });
+      const document = anonymousExportDocument({
+        fixture: { id: round.fixture_id, summary: round.fixture_summary },
+        blinded,
+        scoring,
+        preferredCode: round.preferred_code || null,
+        generatedAt: new Date().toISOString(),
+      });
+      return Response.json({
+        ok: true,
+        action: 'export',
+        filename: document.filename,
+        text: document.text,
+        characters: document.text.length,
+        versions_included: blinded.filter((entry) => entry.available).length,
+      });
+    }
+
+    /* ── REVEAL: the answer key, and what each version actually was ── */
+    if (action === 'reveal') {
+      let round = await loadRound(base44, body?.round_id);
+      if (!round) return Response.json({ error: 'Round not found.' }, { status: 404 });
+
+      if (round.revealed !== true) {
+        const revealed = markRevealed(round);
+        await base44.entities[ROUND_ENTITY].update(round.id, {
+          revealed: true,
+          revealed_at: revealed.revealed_at,
+          status: revealed.status,
+        });
+        round = { ...round, revealed: true, revealed_at: revealed.revealed_at, status: revealed.status };
+      }
+
+      const scoring = aggregateScores({
+        sheets: round.scoring || [],
+        key: Object.fromEntries((round.order || []).map((row: any) => [row.code, { candidate_id: row.candidate_id }])),
+        results: round.results,
+      });
+
+      return Response.json({
+        ok: true,
+        action: 'reveal',
+        revealed_at: round.revealed_at,
+        reveal: revealRows(round),
+        scoring: { rows: scoring.rows, excluded: scoring.excluded },
+        preferred_code: round.preferred_code || null,
+      });
+    }
+
+    /* ── PURGE: delete one internal record ── */
+    if (action === 'purge') {
+      const round = await loadRound(base44, body?.round_id);
+      if (!round) return Response.json({ error: 'Round not found.' }, { status: 404 });
+      await base44.entities[ROUND_ENTITY].delete(round.id);
+      return Response.json({ ok: true, action: 'purge', deleted: round.round_id });
+    }
+
+    return Response.json({ error: `Unknown action: ${action}` }, { status: 400 });
+  } catch (error: any) {
     return Response.json({ error: error?.message || 'The writer comparison could not be run.' }, { status: 500 });
   }
 }

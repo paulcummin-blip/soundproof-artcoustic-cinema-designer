@@ -30,7 +30,13 @@ import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js
 import { COMMERCIAL_SECTIONS } from '../reportDesignIntent/commercialNarrative.js';
 import { buildConciseWriterInput, measureWriterPayload, CONCISE_WRITER_PROFILE } from './conciseWriterInput.js';
 import { buildConciseWriterPrompt } from './conciseWriterPrompt.js';
-import { PROMPT_PROFILE, EVALUATION_PROVIDER, evaluationCandidate, verifyCandidate } from './writerEvaluationCatalogue.js';
+import {
+  PROMPT_PROFILE,
+  EVALUATION_PROVIDER,
+  evaluationCandidate,
+  evaluationExecutionOrder,
+  verifyCandidate,
+} from './writerEvaluationCatalogue.js';
 import { callOpenAiProvider } from './openAiProvider.js';
 import { runEditorialReview, EDITORIAL_OUTCOME } from './editorialReviewStage.js';
 import { buildSectionProvenance } from './writerProvenance.js';
@@ -48,9 +54,15 @@ function requestSections() {
   return COMMERCIAL_SECTIONS.map((entry) => entry.section);
 }
 
-/** The writer input and the prompt for one candidate's profile. */
-function prepareCandidate({ pack, candidate }) {
-  const writerInput = buildDesignIntentWriterInput({ pack, reportLabel: 'Project Report' });
+/**
+ * The writer input and the prompt for one candidate's profile.
+ *
+ * The fixture's own design context — the genuine brief and the recorded reasons for
+ * the design — travels beside the pack exactly as it does for a live report, so
+ * every candidate reads the same customer and the same design decisions.
+ */
+function prepareCandidate({ pack, candidate, designContext = null }) {
+  const writerInput = buildDesignIntentWriterInput({ pack, designContext, reportLabel: 'Project Report' });
   if (candidate.promptProfile === PROMPT_PROFILE.CONCISE) {
     const conciseInput = buildConciseWriterInput({
       writerInput,
@@ -145,13 +157,19 @@ async function callCandidate({ candidate, prompt, providers }) {
  *   original draft to review (candidate E reviews D's)
  * @returns {Promise<Object>} the record
  */
-export async function runEvaluationCandidate({ fixture, candidateId, providers = {}, originalDraft = null } = {}) {
+export async function runEvaluationCandidate({
+  fixture,
+  candidateId,
+  providers = {},
+  originalDraft = null,
+  originalValid = null,
+} = {}) {
   const candidate = evaluationCandidate(candidateId);
   if (!candidate || !fixture?.pack) {
     return { candidate_id: candidateId, fixture_id: fixture?.id ?? null, skipped: true, reason: 'unknown_candidate_or_fixture' };
   }
 
-  const prepared = prepareCandidate({ pack: fixture.pack, candidate });
+  const prepared = prepareCandidate({ pack: fixture.pack, candidate, designContext: fixture.designContext || null });
   if (!prepared) {
     return { candidate_id: candidateId, fixture_id: fixture.id, skipped: true, reason: 'brief_unavailable' };
   }
@@ -171,6 +189,12 @@ export async function runEvaluationCandidate({ fixture, candidateId, providers =
     provider: candidate.provider,
     requested_model: resolvedModel,
     prompt_profile: candidate.promptProfile,
+    // The reviewer never sees these before the reveal; the record keeps them so the
+    // reveal can state exactly what each version was.
+    brief: candidate.promptProfile === PROMPT_PROFILE.CONCISE ? 'concise' : 'full',
+    production_control: candidate.productionControl === true,
+    editorial: candidate.editorial === true,
+    editorial_basis: candidate.editorialBasis ?? null,
     reasoning_effort: candidate.reasoningEffort ?? null,
     prompt_size: measureWriterPayload(prepared.prompt),
     input_size: measureWriterPayload(prepared.input),
@@ -183,30 +207,44 @@ export async function runEvaluationCandidate({ fixture, candidateId, providers =
     if (!originalDraft) {
       return { ...base, skipped: true, reason: 'no_original_draft_to_review' };
     }
+    // The editorial call's own metadata is kept beside the review, so the reveal can
+    // state what the second pass actually cost and how long it took.
+    let editorialCall = null;
     const review = await runEditorialReview({
       draft: originalDraft,
       brief: prepared.input.commercial_brief,
       disclosures: prepared.input.commercial_brief?.material_disclosures || [],
       purpose: prepared.input.commercial_brief?.purpose || null,
       invokeEditor: async (prompt) => {
-        const called = await callCandidate({ candidate, prompt, providers });
-        if (!called.received) throw new Error(called.provider_error || 'no_review');
-        return called.output;
+        editorialCall = await callCandidate({ candidate, prompt, providers });
+        if (!editorialCall.received) throw new Error(editorialCall.provider_error || 'no_review');
+        return editorialCall.output;
       },
       validate: (revised) => {
         const checked = validateWriterOutput({ input: prepared.input, output: revised });
         return { ok: checked.valid === true, violations: checked.violations };
       },
     });
+    const improved = review.outcome === EDITORIAL_OUTCOME.IMPROVED;
     return {
       ...base,
       skipped: false,
       editorial_outcome: review.outcome,
       editorial_findings: review.findings,
       editorial_violations: review.violations,
-      improved: review.outcome === EDITORIAL_OUTCOME.IMPROVED,
+      improved,
+      editorial_duration_ms: editorialCall?.provider?.duration_ms ?? null,
+      editorial_provider_metadata: editorialCall?.provider ?? null,
+      editorial_usage: editorialCall?.usage ?? null,
+      editorial_cost: editorialCall?.usage
+        ? estimateCost({ model: editorialCall.provider?.returned_model ?? resolvedModel, usage: editorialCall.usage })
+        : null,
+      // THE ORIGINAL IS RETAINED INDEPENDENTLY. A refused or failed revision never
+      // displaces it; the draft that goes forward is the original unless the review
+      // genuinely improved it.
       original: review.original,
-      draft: review.outcome === EDITORIAL_OUTCOME.IMPROVED ? review.revised : review.original,
+      draft: improved ? review.revised : review.original,
+      valid: improved ? true : originalValid === true,
     };
   }
 
@@ -259,19 +297,28 @@ export async function runEvaluationRound({ fixtures = [], candidateIds = [], pro
   const records = [];
   const draftsByFixture = new Map();
 
+  // Drafts first, then the editorial passes, so an editorial candidate always has
+  // the original it reviews. The reviewer's own order is randomised separately.
+  const executionOrder = evaluationExecutionOrder(candidateIds);
+
   for (const fixture of fixtures) {
-    for (const candidateId of candidateIds) {
+    for (const candidateId of executionOrder) {
       const candidate = evaluationCandidate(candidateId);
       // An editorial candidate reviews the original draft it names, and only that.
       const basis = candidate?.editorialBasis;
-      const originalDraft = basis && draftsByFixture.get(fixture.id)?.get(basis)
-        ? draftsByFixture.get(fixture.id).get(basis)
-        : null;
-      const record = await runEvaluationCandidate({ fixture, candidateId, providers, originalDraft });
+      const held = basis ? draftsByFixture.get(fixture.id)?.get(basis) : null;
+      const originalDraft = held?.draft ?? null;
+      const record = await runEvaluationCandidate({
+        fixture,
+        candidateId,
+        providers,
+        originalDraft,
+        originalValid: held?.valid ?? null,
+      });
       records.push(record);
       if (!candidate?.editorial && record.draft) {
         if (!draftsByFixture.has(fixture.id)) draftsByFixture.set(fixture.id, new Map());
-        draftsByFixture.get(fixture.id).set(candidateId, record.draft);
+        draftsByFixture.get(fixture.id).set(candidateId, { draft: record.draft, valid: record.valid === true });
       }
     }
   }
