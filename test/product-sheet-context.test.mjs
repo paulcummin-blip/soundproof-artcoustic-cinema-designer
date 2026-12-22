@@ -19,5 +19,17 @@ for(const build of [buildWriterInput,buildDesignIntentWriterInput]) test(build.n
  const input=build({pack});
  const prompt=JSON.stringify(buildWriterPrompt({input}));
  assert.match(prompt,/SL EVOLVE 3-1.pdf/);
+ assert.match(prompt,/required sound level at the listening distance/);
  assert.doesNotMatch(prompt,/SL EVOLVE 8-4.pdf/);
+});
+test('performance before fit, arrays only where confirmed',()=>{
+ for(const value of ['EVOLVE 3-1','SL EVOLVE 1-1','Artcoustic EVOLVE 2-1 × 4']){
+  const g=sheetContext(data(value)).product_sheet_guidance;
+  assert.match(g.selection,/Available SPL is a separate limit/);
+  assert.equal(g.arrayNote,undefined);
+ }
+ for(const value of ['Spitfire Q4-3','Q8-5 x 3','EVOLVE 6-3']){
+  assert.match(sheetContext(data(value)).product_sheet_guidance.arrayNote,/directivity/);
+ }
+ assert.equal(sheetContext(data('SUB2-12')).product_sheet_guidance.selection,undefined);
 });
