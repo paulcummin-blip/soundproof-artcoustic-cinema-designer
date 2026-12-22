@@ -44,15 +44,17 @@ test('the Technical Report About page is a print flow with the logo introduced o
   const page = read('src/components/report/AboutSoundProofReportPage.jsx');
   assert.match(page, /const firstOnly = compact \? \{\} : \{ "data-print-first-only": "true" \}/);
   assert.match(page, /const printFlow = compact \? \{\} : \{ "data-print-flow": "true" \}/);
-  assert.match(page, /const printTitle = compact \? \{\} : \{ "data-print-heading-title": "true" \}/);
-  assert.equal((page.match(/\{\.\.\.firstOnly\}/g) || []).length, 2);
+  assert.match(page, /<h1\s+\{\.\.\.firstOnly\}/);
+  assert.doesNotMatch(page, /data-print-heading-title/);
+  assert.equal((page.match(/\{\.\.\.firstOnly\}/g) || []).length, 3);
   assert.match(page, /\{\.\.\.printFlow\}\s+html=\{copy\}/);
 });
 
-test('the composer repeats only the title on a continuation, keeps headings with their text, and never splits a unit', () => {
+test('the composer removes first-page elements before updating any remaining continuation heading', () => {
   const composer = read('src/components/library/reportContinuationComposer.js');
   assert.match(composer, /querySelectorAll\('\[data-print-first-only\]'\)/);
   assert.match(composer, /continuationHeading\(copyHeading \|\| copy\)/);
+  assert.ok(composer.indexOf("querySelectorAll('[data-print-first-only]')") < composer.indexOf('continuationHeading(copyHeading || copy)'));
   assert.match(composer, /\/\^H\[1-6\]\$\//);
   assert.doesNotMatch(composer, /\.style\.(transform|zoom|fontSize)|scale\(/);
 });
