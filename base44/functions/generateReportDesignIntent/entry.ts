@@ -280,6 +280,8 @@ export default async function(req) {
         ok: false,
         reason: attempt.reason,
         detail: attempt.detail,
+        snapshot_id: snapshot.id,
+        engineering_fingerprint: snapshot.source_fingerprints?.engineeringFingerprint ?? null,
         // The complete violation list belongs to the diagnostic response and is
         // returned to a master admin alone.
         validation_errors: diagnostics ? (attempt.validation_errors || []) : [],

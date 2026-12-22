@@ -726,6 +726,7 @@ export function useProjectReportPages({
     // page can never overfill or clip.
     const projectSummaryPage = {
       id: "project-report-design-summary",
+      intentSource: designIntent.source,
       printData: {
         type: "design-summary",
         projectDetails,

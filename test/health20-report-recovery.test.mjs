@@ -80,3 +80,22 @@ for (const [label,second,ok] of [['narrow',narrow,true],['repeat',broad,false],[
     assert.equal(JSON.stringify(evidence),frozen);
   });
 }
+
+import {writingReceipt,verifiedWritingFallback,canIssueDeterministicSummary} from '../src/components/report/projectReport/reportWritingRecovery.js';
+test('A refused draft can only release the current deterministic summary',()=>{
+  const data={ok:false,reason:'validation_failed',fallback:'deterministic',snapshot_id:'s',engineering_fingerprint:'eng'};
+  const snapshot={id:'s',generated_at:'g',source_fingerprints:{engineeringFingerprint:'eng'}};
+  const receipt=writingReceipt(data);
+  const fp=verifiedWritingFallback(receipt,snapshot,'g');
+  const page={intentSource:'deterministic',printData:{type:'design-summary',summaryOpening:clean}};
+  assert.equal(canIssueDeterministicSummary(page,fp,'eng'),true);
+  for(const reason of ['provider_failed','report_evidence_unavailable','writer_flag_off','context_changed',null])
+    assert.equal(writingReceipt({...data,reason}),null);
+  for(const bad of [null,{...snapshot,id:'other'},{...snapshot,generated_at:'old'},{...snapshot,source_fingerprints:{}},
+    {...snapshot,source_fingerprints:{engineeringFingerprint:'other'}},{...snapshot,payload:{design_intent:{status:'accepted'}}}])
+    assert.equal(verifiedWritingFallback(receipt,bad,'g'),null);
+  assert.equal(canIssueDeterministicSummary(page,fp,'new'),false);
+  assert.equal(canIssueDeterministicSummary(page,null,null),false);
+  assert.equal(canIssueDeterministicSummary({...page,intentSource:'astra'},fp,'eng'),false);
+  assert.equal(canIssueDeterministicSummary({...page,printData:{type:'design-summary',summaryOpening:' '}},fp,'eng'),false);
+});

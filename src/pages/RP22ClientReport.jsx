@@ -1,3 +1,4 @@
+import { canIssueDeterministicSummary } from '@/components/report/projectReport/reportWritingRecovery.js';
 import EditingPause from '@/components/roomdesigner/EditingPause';
 import {narrativeIsCurrent} from '@/components/report/projectReport/reportNarrativeCurrent';
 import useReportFailureMonitoring from '@/components/systemHealth/useReportFailureMonitoring';
@@ -674,7 +675,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     if (urlContextRevision) return { skippedQuestionIds: urlSkipCtx, contextRevision: urlContextRevision };
     return resolveSavedDesignContext({ projectId, versionId: authority.versionId });
   }, [projectId, authority.versionId, urlSkipCtx, urlContextRevision]);
-  const { status: autoIntentStatus, reason: autoIntentReason, retry: retryAutoIntent, verifiedCurrent: autoIntentVerified } = useAutoDesignIntent({
+  const { status: autoIntentStatus, reason: autoIntentReason, retry: retryAutoIntent, fallbackFingerprint, verifiedCurrent: autoIntentVerified } = useAutoDesignIntent({
     projectId,
     versionId: authority.versionId,
     enabled: autoIntentEnabled,
@@ -702,7 +703,11 @@ function GenerateClientReport({ reportIntent, onStored }) {
     updateReport: reportIntent.updateReport,
     autoStore: reportIntent.autoStore,
   });
-  const summaryIntentStatus = narrativeNotEnabled ? NARRATIVE_NOT_ENABLED_STATUS : autoIntentStatus;
+  const currentEngineering = savedReport.currentFingerprint || authority.authoritySnapshot?.engineeringFingerprint;
+  const verifiedFallback = !savedNarrativeAccepted && !savedReport.error && !refreshingEvidence
+    && authority.geometryVerified && !!fallbackFingerprint && fallbackFingerprint === currentEngineering;
+  const summaryIntentStatus = narrativeNotEnabled ? NARRATIVE_NOT_ENABLED_STATUS
+    : verifiedFallback ? 'deterministic' : autoIntentStatus;
 
   // The page CONTENT is assembled by the report's own composition hook; the
   // composition authority (projectReportRegistry) owns the document — the section
@@ -916,11 +921,13 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // ADI failure only counts when the assessment itself is ready (so the report
   // genuinely reached ADI) and there is no already-accepted saved narrative
   // (a saved complete report reuses its narrative and never shows this error).
-  const adiFailed = autoIntentStatus === AUTO_INTENT.FAILED && !narrativeNotEnabled && reportReady && (!savedNarrativeAccepted || reportIntent.regenerateIntent);
+  const deterministicReady = verifiedFallback && canIssueDeterministicSummary(
+    orderedPages.find(page => page.id === 'project-report-design-summary'), fallbackFingerprint, currentEngineering);
+  const adiFailed = !deterministicReady && autoIntentStatus === AUTO_INTENT.FAILED && !narrativeNotEnabled && reportReady && (!savedNarrativeAccepted || reportIntent.regenerateIntent);
   // The report is fully ready to display once engineering/pages are ready AND
   // the ADI narrative is accepted — either just generated or reused from the
   // saved snapshot.
-  const reportFullyReady = reportReady && !adiRunning && (narrativeNotEnabled || (reportIntent.regenerateIntent ? autoIntentVerified : (savedNarrativeAccepted || autoIntentVerified)));
+  const reportFullyReady = reportReady && !adiRunning && (deterministicReady || narrativeNotEnabled || (reportIntent.regenerateIntent ? autoIntentVerified : (savedNarrativeAccepted || autoIntentVerified)));
   // Every export entry point must wait for both the narrative and drawings.
   // Downloads are handled by StoredTechnicalReport only after durable storage.
 
