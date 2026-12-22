@@ -204,6 +204,7 @@ export default function TechnicalReportGenerationOverlay({
   // clock at the moment it paints: nothing catches up and nothing is simulated.
   const ticking = Boolean(clock) && !ready && !failed;
   const [, setTick] = useState(0);
+  const [designHeading, setDesignHeading] = useState(null);
   useEffect(() => {
     if (!ticking) return undefined;
     const timer = setInterval(() => setTick((count) => count + 1), 1000);
@@ -241,7 +242,7 @@ export default function TechnicalReportGenerationOverlay({
           {/* The one shared Sound Proof brand block — the same component, and the
               same styling, as the main menu. It is shown in every state of this
               screen, so the screen never changes identity. */}
-          <SoundProofBrandLockup />
+          <SoundProofBrandLockup matchWidthTo={working ? designHeading : null} />
 
           <div style={{ width: 44, height: 1, background: RULE, margin: `${GAP.rule}px auto 0` }} />
 
@@ -258,7 +259,7 @@ export default function TechnicalReportGenerationOverlay({
                 whiteSpace: 'nowrap',
               }}
             >
-              {headline.lead}
+              <span ref={setDesignHeading} style={{ display: 'inline-block' }}>{headline.lead}</span>
             </h1>
             <div
               style={{
