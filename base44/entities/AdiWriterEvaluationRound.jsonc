@@ -1,0 +1,147 @@
+{
+  "name": "AdiWriterEvaluationRound",
+  "type": "object",
+  "description": "ADI-WRITER-02A. One internal, master-administrator-only comparison round of the commercial writer, kept so a comparison survives a refresh, a timeout or a failed candidate, and so the blind review, its scores and the reveal are all one durable record. Written and read only through the runWriterEvaluation function, which enforces master administrator access. The round's version order, the candidate each version is, the drafts, the validation outcomes, the reviewer's scores and comments, and the reveal state are stored together; the candidate identity is never returned to the browser before the reveal. Contains no API credential, no live dealer project, no proposal, no report narrative and no issued document: it is an isolated internal evaluation record, retained for ROUND_RETENTION_DAYS.",
+  "properties": {
+    "round_id": {
+      "type": "string",
+      "description": "The round's identifier. It also seeds the randomised version order, so the order is reproducible and stable for the life of the round."
+    },
+    "fixture_id": {
+      "type": "string",
+      "description": "The comparison fixture this round ran against."
+    },
+    "fixture_label": {
+      "type": "string",
+      "nullable": true,
+      "description": "The fixture label at the time of the round."
+    },
+    "fixture_summary": {
+      "type": "object",
+      "nullable": true,
+      "description": "The verified design facts frozen with the round, so a reopened round shows exactly what was compared even if the fixture is later revised. It states no draft and no identity."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "running",
+        "complete",
+        "reviewed",
+        "revealed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "yellow",
+        "purple"
+      ],
+      "default": "draft",
+      "description": "draft = the order is fixed and nothing has been generated. running = at least one version is being generated. complete = every version has been attempted. reviewed = the reviewer has scored it. revealed = the answer key has been shown."
+    },
+    "order": {
+      "type": "array",
+      "description": "The versions in their fixed, randomised presentation order: [{ code, index, candidate_id }]. The candidate_id is server-side only and is never sent to the browser before the reveal.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "execution_order": {
+      "type": "array",
+      "description": "The candidate ids in the order they are generated: every draft first, then the editorial passes, so an editorial candidate always has the original it reviews.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "editorial_bases": {
+      "type": "object",
+      "description": "Which original draft each editorial candidate reviews, recorded when the round was created and therefore before any draft existed."
+    },
+    "results": {
+      "type": "object",
+      "description": "Per version, keyed by code: its state, the candidate identity, the provider and model actually used, reasoning preference and whether it was honoured, brief type, prompt size, generation and editorial timings, usage, cost where a published rate exists, validation outcome and violations, the sections, and for an editorial version the original sections beside the revision. Never returned to the browser unblinded before the reveal."
+    },
+    "scoring": {
+      "type": "array",
+      "description": "The reviewer's sheets: one per version, with nine 1-to-10 criteria, written comments, and a stated disqualification where the engineering did not hold.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "preferred_code": {
+      "type": "string",
+      "nullable": true,
+      "description": "The version the reviewer judged best overall."
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "revealed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the answer key has been shown. Until this is true the function never returns a candidate identity, provider or model."
+    },
+    "revealed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "provider_snapshot": {
+      "type": "object",
+      "nullable": true,
+      "description": "The provider readiness at the time of the round: whether the direct OpenAI credential was present (never its value), the model resolved from the account's own list, and the gateway models considered. No credential, token or key is ever stored."
+    },
+    "chargeable_calls": {
+      "type": "number",
+      "default": 0,
+      "description": "How many chargeable provider calls this round has made, so duplicate clicks and retries are auditable."
+    },
+    "created_by_user_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "created_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    }
+  },
+  "required": [
+    "round_id",
+    "fixture_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

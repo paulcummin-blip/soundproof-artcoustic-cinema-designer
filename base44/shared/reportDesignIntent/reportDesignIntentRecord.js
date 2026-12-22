@@ -187,6 +187,11 @@ export function buildDesignIntentRecord({
   // Intent, so every record written before this existed still reads exactly as it
   // did, and a record written now is readable by both readers.
   sections = null,
+  // ADI-WRITER-02 (defect E): what happened to each section — written and accepted,
+  // repaired by the bounded correction, or deliberately returned empty. It is the
+  // only authority that can tell an intentional omission from a section that was
+  // never returned, and it carries no copy, no prompt and no client detail.
+  sectionProvenance = null,
   sourceFingerprints = null,
   evidencePackFingerprint = null,
   inputFingerprint = null,
@@ -207,6 +212,13 @@ export function buildDesignIntentRecord({
     // The other commercial sections, on the same rule: an unaccepted draft
     // carries none of them.
     sections: accepted ? cleanSections(sections) : null,
+    // ADI-WRITER-02 (defect E): the per-section account travels with the record, so
+    // a page can distinguish an intentional omission from a section that was never
+    // returned. Absent on every record written before it existed, which is read as
+    // "no per-section state known" and never as "omitted".
+    ...(accepted && sectionProvenance && typeof sectionProvenance === 'object'
+      ? { section_provenance: sectionProvenance }
+      : {}),
     evidence_fingerprints: designIntentEvidenceFingerprints(sourceFingerprints),
     evidence_pack_fingerprint: asText(evidencePackFingerprint),
     input_fingerprint: asText(inputFingerprint),

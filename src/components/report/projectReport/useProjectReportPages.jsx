@@ -803,6 +803,11 @@ export function useProjectReportPages({
         // written one. It replaces the assembled introduction on the page AND in
         // the printed document, so the issued report reads exactly as the screen.
         commercialIntroduction: designIntent?.sections?.system_products || null,
+        // ADI-WRITER-02 (defect C): the recorded state of this page's section, so
+        // an intentional omission is never refilled by the deterministic floor.
+        commercialIntroductionProvenance: designIntent?.provenance?.sections?.system_products || null,
+        narrativePresent: designIntent?.source === 'astra',
+        legacyRecord: designIntent?.source === 'astra' && !designIntent?.provenance,
       },
       visual: (
         <ProjectReportSystemOverview
@@ -813,6 +818,9 @@ export function useProjectReportPages({
           viewingNarrative={viewingNarrative}
           systemFormat={systemFormat}
           commercialIntroduction={designIntent?.sections?.system_products || null}
+          commercialIntroductionProvenance={designIntent?.provenance?.sections?.system_products || null}
+          narrativePresent={designIntent?.source === 'astra'}
+          legacyRecord={designIntent?.source === 'astra' && !designIntent?.provenance}
         />
       ),
     };

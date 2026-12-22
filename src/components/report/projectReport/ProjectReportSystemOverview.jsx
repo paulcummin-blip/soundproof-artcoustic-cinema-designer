@@ -24,7 +24,7 @@ import {
   productEntries,
 } from '@/components/report/projectReport/adiDesignHighlights';
 import { buildRp22Performance } from '@/components/report/projectReport/systemRp22Performance';
-import { buildSystemProductsIntroduction } from '@/components/report/projectReport/systemProductsIntroduction';
+import { resolveSystemProductsIntroduction } from '@/components/report/projectReport/systemProductsIntroductionAuthority';
 import {
   REPORT_FONT_HEADING as FONT_HEADING,
   REPORT_FONT_BODY as FONT_BODY,
@@ -79,6 +79,13 @@ export default function ProjectReportSystemOverview({
   // authority. Null falls back to the project's own Dolby configuration.
   systemFormat = null,
   commercialIntroduction = null,
+  // ADI-WRITER-02 (defect C): the recorded state of this page's section, and
+  // whether an accepted narrative exists at all. Together they separate an
+  // intentional omission (print nothing here) from a legacy record or a section
+  // that was never returned (the deterministic floor may fill it).
+  commercialIntroductionProvenance = null,
+  narrativePresent = false,
+  legacyRecord = false,
   print = false,
 }) {
   const connections = buildSpecificationConnections({ productsSelected, engineeringSummary, dolbyConfig: projectDetails?.dolby_config });
@@ -91,9 +98,17 @@ export default function ProjectReportSystemOverview({
   // printing beside it, so the page never carries two explanations of the same
   // product choices. Where no narrative has been accepted, the assembled
   // introduction remains the deterministic floor.
-  const introduction = (typeof commercialIntroduction === 'string' && commercialIntroduction.trim())
-    ? commercialIntroduction.trim()
-    : buildSystemProductsIntroduction({ productsSelected });
+  // ADI-WRITER-02 (defect C): the page's introduction is resolved by the shared
+  // authority, which reads the RECORDED state of this section. An intentional
+  // omission therefore prints nothing here, while a legacy record or a section
+  // that was never returned still receives the deterministic floor.
+  const introduction = resolveSystemProductsIntroduction({
+    commercialIntroduction,
+    provenanceEntry: commercialIntroductionProvenance,
+    narrativePresent,
+    legacyRecord,
+    productsSelected,
+  });
 
   const speakerCount = counts.lcr + counts.surrounds + counts.overheads;
   const summaryLine = [
@@ -185,14 +200,14 @@ export default function ProjectReportSystemOverview({
         </div>
       )}
 
-      {introduction && (
+      {introduction.text && (
         <div style={{
           fontSize: print ? reportTypeSize('body') : 12,
           lineHeight: 1.5,
           color: '#3E4349',
           marginBottom: print ? '4mm' : 14,
         }}>
-          {introduction}
+          {introduction.text}
         </div>
       )}
 

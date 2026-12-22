@@ -26,6 +26,7 @@ import AdminPublicationContent from './pages/AdminPublicationContent';
 import AdminProposalDiagnostics from './pages/AdminProposalDiagnostics';
 import AdminAdiDesignKnowledge from './pages/AdminAdiDesignKnowledge';
 import AdminDesignIntentPreview from './pages/AdminDesignIntentPreview';
+import AdminWriterEvaluation from './pages/AdminWriterEvaluation';
 import AdminDatasetManager from './pages/AdminDatasetManager';
 import AdminProjectLicensing from './pages/AdminProjectLicensing';
 import AdminProjectIntelligence from './pages/AdminProjectIntelligence';
@@ -190,6 +191,7 @@ const AuthenticatedApp = () => {
         <Route path="/admin/proposal-diagnostics" element={<AccessGate masterAdmin><AdminProposalDiagnostics /></AccessGate>} />
         <Route path="/admin/adi-design-knowledge" element={<AccessGate masterAdmin><AdminAdiDesignKnowledge /></AccessGate>} />
         <Route path="/admin/design-intent-preview" element={<AccessGate masterAdmin><AdminDesignIntentPreview /></AccessGate>} />
+        <Route path="/admin/writer-evaluation" element={<AccessGate masterAdmin><AdminWriterEvaluation /></AccessGate>} />
         <Route path="/admin/speaker-database" element={<AccessGate masterAdmin><Navigate to="/SPLCalculator" replace /></AccessGate>} />
         <Route path="/admin/speaker-database/advanced" element={<AccessGate masterAdmin><AdminSpeakerDatabase /></AccessGate>} />
         <Route path="/admin/speaker-database/product/:productId" element={<AccessGate masterAdmin><AdminSpeakerProductDetail /></AccessGate>} />
