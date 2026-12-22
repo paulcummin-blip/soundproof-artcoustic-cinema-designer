@@ -47,7 +47,7 @@ const SUB_STYLE = {
 const LOGO_GAP_PX = 6;
 const SUB_GAP_PX = 2;
 
-export default function SoundProofBrandLockup({ style, className = '', alt = 'Sound Proof' }) {
+export default function SoundProofBrandLockup({ style, className = '', alt = 'Sound Proof', matchWidthTo = null }) {
   const containerRef = useRef(null);
   const probeRef = useRef(null);
   const [fit, setFit] = useState({ width: null, scale: 1 });
@@ -59,14 +59,15 @@ export default function SoundProofBrandLockup({ style, className = '', alt = 'So
       if (!probe || !container) return;
       // The probe carries the line at its base size and never wraps, so its
       // width is that line's true width whatever the container is doing.
-      const width = probe.offsetWidth;
+      const width = matchWidthTo ? probe.getBoundingClientRect().width : probe.offsetWidth;
       const available = container.clientWidth;
       if (!(width > 0) || !(available > 0)) return;
-      // Exact 1:1 whenever the line fits, so the logo edge and the line edge
-      // agree precisely. Only when the space is genuinely too narrow does the
-      // arrangement scale down, with a hair of margin so it cannot round over
-      // the container's edge.
-      const scale = width > available ? Math.max(0.1, (available - 1) / width) : 1;
+      // On the generation screen, follow the actual heading as fonts and
+      // viewport size change. Other surfaces keep the original sizing.
+      const target = matchWidthTo?.getBoundingClientRect().width;
+      const scale = target > 0
+        ? Math.min(target, available) / width
+        : width > available ? Math.max(0.1, (available - 1) / width) : 1;
       setFit((previous) => (
         previous.width === width && previous.scale === scale
           ? previous
@@ -83,10 +84,15 @@ export default function SoundProofBrandLockup({ style, className = '', alt = 'So
     if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(measure);
     if (containerRef.current) observer.observe(containerRef.current);
+    if (matchWidthTo) {
+      observer.observe(matchWidthTo);
+      if (probeRef.current) observer.observe(probeRef.current);
+    }
     return () => observer.disconnect();
-  }, []);
+  }, [matchWidthTo]);
 
   const logoWidth = fit.width ? fit.width * fit.scale : null;
+  const gapScale = matchWidthTo ? fit.scale : 1;
 
   return (
     <div
@@ -121,10 +127,10 @@ export default function SoundProofBrandLockup({ style, className = '', alt = 'So
           ...(logoWidth ? { width: `${logoWidth}px` } : null),
         }}
       />
-      <div style={{ ...TITLE_STYLE, fontSize: TITLE_STYLE.fontSize * fit.scale, marginTop: LOGO_GAP_PX }}>
+      <div style={{ ...TITLE_STYLE, fontSize: TITLE_STYLE.fontSize * fit.scale, marginTop: LOGO_GAP_PX * gapScale }}>
         {REPORT_STRAPLINE.title}
       </div>
-      <div style={{ ...SUB_STYLE, fontSize: SUB_STYLE.fontSize * fit.scale, marginTop: SUB_GAP_PX }}>
+      <div style={{ ...SUB_STYLE, fontSize: SUB_STYLE.fontSize * fit.scale, marginTop: SUB_GAP_PX * gapScale }}>
         {REPORT_STRAPLINE.sub}
       </div>
     </div>
