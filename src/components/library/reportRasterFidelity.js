@@ -53,8 +53,23 @@ export function checkReportFrame(page, source = page) {
   }
 }
 
+// html2canvas draws an image into its entire layout rectangle, irrespective of
+// object-fit. Give it a rectangle calculated with one scale for both axes.
+// The flex frame centres the remaining white space.
+export function fitReportPlans(doc) {
+  for (const image of doc.querySelectorAll('.standard-drawing-page__content > img.standard-drawing-page__image')) {
+    const { naturalWidth, naturalHeight } = image;
+    const { width, height } = image.parentElement.getBoundingClientRect();
+    if (!(width > 0 && height > 0 && naturalWidth > 0 && naturalHeight > 0)) continue;
+    const scale = Math.min(width / naturalWidth, height / naturalHeight);
+    image.style.setProperty('width', naturalWidth * scale + 'px', 'important');
+    image.style.setProperty('height', naturalHeight * scale + 'px', 'important');
+  }
+}
+
 export function prepareReportClone(doc, widthMm, authored) {
   setReportPaper(doc, widthMm);
+  fitReportPlans(doc);
   for (const node of doc.querySelectorAll('svg :is(rect,circle,ellipse,image,use,text,tspan,line,path,polygon,polyline,g)')) {
     restoreReportDrawingStyles(node, authored);
   }
