@@ -106,44 +106,4 @@ export function presentReportNumbers(text) {
   );
 }
 
-/**
- * ADI-WRITER-02. The same whole-decibel rule, applied to COMMERCIAL prose.
- *
- * A generated narrative states a predicted output capability in the writer's own
- * sentence, so it never passes through the assessment formatters above. This
- * function normalises the dB figures inside that prose and touches nothing else:
- * an angle, a distance, a frequency, a count and a product identifier are left
- * exactly as written, because this rule is about decibels.
- *
- * It is presentation only. The stored narrative is never rewritten, the full
- * internal precision behind every assessment is untouched, and no rounded value is
- * ever read back into a calculation or a grade.
- *
- * @param {*} text any displayed commercial prose; non-strings are returned unchanged
- */
-export function presentWholeDecibelFigures(text) {
-  if (typeof text !== 'string' || text === '') return text;
-
-  // A range whose unit appears once: "112 – 120.4 dB" keeps its shape, rounded.
-  let out = text.replace(
-    new RegExp(`${NUMBER}(\\s*${DASHES}\\s*)${NUMBER}(\\s*dB[A-Z]?)(?![A-Za-z])`, 'g'),
-    (all, a, middle, b, unit) => {
-      if (!a.includes('.') && !b.includes('.')) return all;
-      const first = roundWhole(a);
-      const second = roundWhole(b);
-      return first === second ? `${first}${unit}` : `${first}${middle}${second}${unit}`;
-    },
-  );
-
-  // Single values, signed or not: "120.37 dBC" → "120 dBC", "−8.4 dB" → "−8 dB".
-  out = out.replace(
-    new RegExp(`([-${MINUS}+\\u00B1]?)(\\d+(?:\\.\\d+)?)(\\s*)(dB[A-Z]?)(?![A-Za-z])`, 'g'),
-    (all, sign, digits, space, unit) => (digits.includes('.')
-      ? `${wholeText(sign, digits)}${space}${unit}`
-      : all),
-  );
-
-  return out;
-}
-
 export default presentReportNumbers;

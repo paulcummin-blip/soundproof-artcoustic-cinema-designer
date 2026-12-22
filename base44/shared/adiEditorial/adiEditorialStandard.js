@@ -28,8 +28,6 @@ import { ADI_NARRATIVE_EMPHASIS } from '../clientNarrativePriority.js';
 import { aiCommentarySentences, NO_AI_COMMENTARY_RULE } from '../noAiCommentaryAuthority.js';
 
 /** The whole-section action, exactly as it is shown. */
-import { commercialSurplusViolations } from '../adiWriter/commercialSurplusGuard.js';
-
 export const ADI_IMPROVE_LABEL = 'Improve wording with ADI';
 
 /** The selection action, for a sentence or a paragraph the designer highlights. */
@@ -195,17 +193,6 @@ export function checkAdiEditorialQuality(value) {
     });
     return found;
   }, commentary);
-  // ADI-WRITER-02 (defect B): an intelligent rewrite is commercial prose too, so
-  // the P14 numerical-surplus protection is read here as well. A rewrite that
-  // introduces the difference as a benefit is refused exactly as a generated
-  // section would be, on both documents, without relaxing anything else.
-  const surplus = commercialSurplusViolations({ text: copy }).map((entry) => ({
-    code: entry.code,
-    category: 'editorial quality',
-    matched_substring: entry.detail,
-    detail: entry.detail,
-  }));
-  violations.push(...surplus);
   return { ok: violations.length === 0, violations };
 }
 

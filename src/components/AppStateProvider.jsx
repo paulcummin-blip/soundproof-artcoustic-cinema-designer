@@ -623,6 +623,7 @@ function useDesignerState() {
     setSpeakerHydrationScope(next);
   }, []);
   const [perSeatMetrics, setPerSeatMetrics] = useState({});
+  const [restoredWides, setRestoredWides] = useState(null);
   const [roomResetEpoch, setRoomResetEpoch] = useState(0);
   // Reflow epoch — incremented when the user clicks "Refresh Layout" after room
   // dimension changes. useSeatingRebuild and useSpeakerReconciliation check
@@ -2033,6 +2034,7 @@ function useDesignerState() {
     setGeometryReflowInProgress(false);
 
     // 3. Increment reset epoch to force rebuild
+    setRestoredWides(null);
     setRoomResetEpoch(prev => prev + 1);
 
     if (globalThis.__B44_LOGS) {
@@ -2136,6 +2138,7 @@ function useDesignerState() {
     //    useSpeakerReconciliation guards for one pass. This triggers
     //    recentering of seating rows and recalculation of derived speaker
     //    positions (front wides, surrounds, overheads) for the new room.
+    setRestoredWides(null);
     setRoomReflowEpoch((prev) => prev + 1);
 
     // 5. Mark geometry reflow as in-progress. layoutRefreshPending is NOT
@@ -2240,6 +2243,7 @@ function useDesignerState() {
     perSeatMetrics,
     setPerSeatMetricsForSeat,
     seatMetricsById,
+    restoredWides, setRestoredWides,
     roomResetEpoch,
     resetRoomDesignerToDefaults,
     layoutRefreshPending,
@@ -2373,6 +2377,7 @@ function useDesignerState() {
     isProjectHydrationReady,
     getSpeakerHydrationScope,
     speakerHydrationScope,
+    restoredWides,
     perSeatMetrics,
     setPerSeatMetricsForSeat,
     seatMetricsById,

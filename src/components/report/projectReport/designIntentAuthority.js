@@ -24,7 +24,6 @@
  */
 
 import { readCommercialNarrative } from './commercialSectionCatalogue';
-import { presentWholeDecibelFigures } from '@/components/report/reportNumberPresentation';
 
 /** The status a narrative must carry to be displayable at all. */
 const ACCEPTED = 'accepted';
@@ -91,14 +90,12 @@ export function resolveDesignIntent({
   const record = (saved && typeof saved === 'object' && !Array.isArray(saved)) ? saved : null;
 
   const asDeterministic = (reason) => ({
-    text: presentWholeDecibelFigures(fallback),
+    text: fallback,
     source: DESIGN_INTENT_SOURCE.DETERMINISTIC,
     reason,
     // No accepted narrative means no coordinated commercial narrative either: the
     // report prints its own deterministic commentary for every section.
     sections: {},
-    // ADI-WRITER-02 (defect E): no accepted record means no per-section state.
-    provenance: null,
   });
 
   if (!record) return asDeterministic('no_saved_narrative');
@@ -136,16 +133,8 @@ export function resolveDesignIntent({
     return asDeterministic('visual_moved');
   }
 
-  // ADI-WRITER-02 (defect A): every predicted output capability figure in this
-  // prose is presented in whole decibels, through the report's one numerical
-  // presentation authority. Presentation only: the stored narrative is untouched,
-  // the full-precision evidence behind it is untouched, and no rounded value is
-  // ever read back into a calculation or a grade.
-  const presented = (value) => presentWholeDecibelFigures(value);
-  const acceptedSections = readCommercialNarrative(record).sections;
-
   return {
-    text: presented(text),
+    text,
     source: DESIGN_INTENT_SOURCE.ASTRA,
     reason: null,
     // ADI-LANG-02: the SAME accepted record's other commercial sections, read by
@@ -154,13 +143,7 @@ export function resolveDesignIntent({
     // fingerprints that decide this are shared by every section, so one read
     // decides the whole narrative and no section can be shown from a record whose
     // evidence has moved.
-    sections: Object.fromEntries(Object.entries(acceptedSections)
-      .map(([key, value]) => [key, presented(value)])),
-    // ADI-WRITER-02 (defect E): what happened to each section when the narrative
-    // was accepted — written, corrected, or deliberately left empty. It is the only
-    // authority that can tell an intentional omission from a section that was never
-    // returned, and it is never inferred from the words on the page.
-    provenance: record.section_provenance || null,
+    sections: readCommercialNarrative(record).sections,
   };
 }
 

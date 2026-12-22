@@ -45,10 +45,6 @@ import {
 } from './writerVocabulary.js';
 
 /** Identical rejections are reported once. */
-// ADI-WRITER-02 (defect B): the P14 numerical-surplus protection travels with the
-// proposal validator too, so both documents refuse the same reading.
-import { commercialSurplusViolations } from '../adiWriter/commercialSurplusGuard.js';
-
 function dedupe(violations) {
   const seen = new Set();
   return violations.filter((entry) => {
@@ -319,11 +315,6 @@ export function validateWriterOutput({ input, output } = {}) {
       claims,
       claimKinds: claims.map((claim) => claim.kind),
     }));
-
-    // ADI-WRITER-02 (defect B): the target-to-capability difference is never
-    // promoted as a commercial quantity in any section of either document.
-    violations.push(...commercialSurplusViolations({ section: spec.section, text })
-      .map((entry) => violation(entry.code, { section: spec.section, detail: entry.detail })));
 
     sections.push({
       section: spec.section,

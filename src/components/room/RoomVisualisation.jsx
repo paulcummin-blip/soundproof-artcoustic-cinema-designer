@@ -89,6 +89,7 @@ import RvMlpMarker from "@/components/room/rv/render/RvMlpMarker";
 import { subscribeMlpGrab, getMlpGrab, setMlpGrab } from "@/components/state/mlpGrabStore";
 import { clearSeatDragLive } from "@/components/state/seatDragLiveStore";
 import { clearRspDragLive } from "@/components/state/rspDragLiveStore";
+import { currentRestoredWides } from '@/components/room/placement/restoredFrontWides';
 import { useFrontWideAutoPlacement } from "@/components/room/rv/hooks/useFrontWideAutoPlacement";
 import { useAutoHugSurroundsToWalls } from "@/components/room/rv/hooks/useAutoHugSurroundsToWalls";
 import { useShiftSeatsToAngle } from "@/components/room/rv/hooks/useShiftSeatsToAngle";
@@ -1014,7 +1015,9 @@ const byId = useEntitiesById({
   }
 
   // [B44] Auto-positioning of FW based on zones (delegated to hook)
+  const restoredWides = currentRestoredWides(appState);
   useFrontWideAutoPlacement({
+    restoredWides,
     isAnyDraggingRef,
     isDraggingFW,
     placedSpeakers,
@@ -1941,6 +1944,7 @@ const byId = useEntitiesById({
 
   // [NEW] Auto-hug ALL surrounds to walls — delegated to hook
   useAutoHugSurroundsToWalls({
+    restoredWides,
     placedSpeakers,
     widthM,
     lengthM,

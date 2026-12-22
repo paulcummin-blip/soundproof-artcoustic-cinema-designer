@@ -26,8 +26,6 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
-import { commercialSurplusViolations } from '../adiWriter/commercialSurplusGuard.js';
-
 /** A phrase that may never appear in a given section, and why. */
 const SECTION_PROTECTIONS = Object.freeze({
   subwoofer_system: Object.freeze([
@@ -104,12 +102,6 @@ export function commercialSectionViolations({ section = null, text = '' } = {}) 
       detail: `${rule.detail}: "${match[0]}"`,
     });
   }
-  // ADI-WRITER-02 (defect B): the P14 numerical-surplus protection is applied to
-  // EVERY commercial section of both documents, not to the subwoofer section
-  // alone, and it reads the meaning — a stated difference, a position above the
-  // target, or the target and a higher capability offered together — rather than a
-  // list of individual words.
-  violations.push(...commercialSurplusViolations({ section: id, text: body }));
   return violations;
 }
 

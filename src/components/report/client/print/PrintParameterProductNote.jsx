@@ -65,11 +65,6 @@ export default function PrintParameterProductNote({
   productsSelected,
   engineeringSummary,
   bassPerformance = null,
-  // ADI-WRITER-02 (defect D): true where the accepted Subwoofer System commentary
-  // is printed on this same page. The factual products and deployment are still
-  // stated; the deterministic explanation is not, because the page already
-  // explains the system once and must not explain it twice.
-  commercialCommentaryPresent = false,
 }) {
   const narratives = React.useMemo(() => {
     const paramIds = PARAMETERS_BY_PAGE_TYPE[String(pageType || '')];
@@ -95,14 +90,9 @@ export default function PrintParameterProductNote({
     if (!lines.count) return null;
     return {
       ...lines,
-      // The factual statement is the deterministic floor. Where accepted
-      // commercial commentary is printed beside this note, the explanation is
-      // already made there and is not repeated here.
-      statement: commercialCommentaryPresent
-        ? null
-        : bassSystemStatement({ bassPerformance, count: lines.count }),
+      statement: bassSystemStatement({ bassPerformance, count: lines.count }),
     };
-  }, [pageType, productsSelected, bassPerformance, commercialCommentaryPresent]);
+  }, [pageType, productsSelected, bassPerformance]);
 
   if (!narratives.length && !subwooferSystem) return null;
 
