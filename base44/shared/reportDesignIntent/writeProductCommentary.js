@@ -4,35 +4,96 @@
  * ADI-WRITER-03B. One coordinated product commentary attempt for a saved report.
  *
  * It reads the same frozen evidence and writer input as the six-section narrative
- * (buildReportDesignIntentAttempt, prepare only), makes AT MOST ONE provider call,
- * judges each explanation alone, and writes only `design_intent.product_commentary`.
- * There is no correction call and no retry. Any failure leaves the saved report exactly
- * as it was, so the report never depends on this having worked.
+ * (buildReportDesignIntentAttempt, prepare only), judges each explanation alone, and
+ * writes only `design_intent.product_commentary`.
+ *
+ * REPORT-10. Refused explanations that broke only correctable rules go back together in
+ * ONE further call with the same evidence, and are judged by the same rules. Accepted
+ * explanations are never part of it. Omissions and factual refusals are never retried.
+ * A failed correction leaves what already stood, and a failed first call leaves the saved
+ * report exactly as it was, so the report never depends on this having worked.
  */
 import { buildWritingProvenance } from '../adiWriter/writingProvenance.js';
 import { buildReportDesignIntentAttempt } from './buildReportDesignIntentAttempt.js';
-import { buildProductCommentaryRequest, PRODUCT_COMMENTARY_PROMPT_VERSION, PRODUCT_COMMENTARY_SCHEMA } from './productCommentaryRequest.js';
-import { productClaims, productExplanationRefusal } from './productCommentaryGuards.js';
+import { buildProductCommentaryRequest, OMISSION_REASONS, PRODUCT_COMMENTARY_PROMPT_VERSION, PRODUCT_COMMENTARY_SCHEMA } from './productCommentaryRequest.js';
+import { CORRECTABLE, productClaims, productExplanationRefusals } from './productCommentaryGuards.js';
 import { cleanProductCommentary, commentaryIsReusable, mergeProductCommentary } from './productCommentaryRecord.js';
 import { readAcceptedDesignIntent } from './reportDesignIntentRecord.js';
 
-/** Judge a complete answer, subject by subject. An unanswered subject is a refusal, never an omission. */
+/**
+ * The report waits 150 seconds for this optional wording (requestProductCommentary.js).
+ * A correction is made only where it can finish inside that wait.
+ */
+export const COMMENTARY_BUDGET_MS = 135000;
+export const CORRECTION_LIMIT_MS = 60000;
+const CORRECTION_MINIMUM_MS = 30000;
+
+const answersOf = (output) => new Map((Array.isArray(output?.explanations) ? output.explanations : [])
+  .filter((row) => typeof row?.text === 'string')
+  .map((row) => [row.subject, { text: row.text.replace(/\s+/g, ' ').trim(), omission: row.omission }]));
+
+const statedOmission = (value) => (OMISSION_REASONS.includes(value) && value !== 'not_omitted' ? value : 'not_stated');
+const rulesOf = (broken) => broken.map((row) => row.rule);
+
+/**
+ * Judge a complete answer, subject by subject. An unanswered subject is a refusal, never
+ * an omission. `rejected` holds the refused wording for the correction call alone: it is
+ * never stored.
+ */
 export function judgeExplanations(output, request) {
-  const answers = new Map((Array.isArray(output?.explanations) ? output.explanations : [])
-    .filter((row) => typeof row?.text === 'string').map((row) => [row.subject, row.text.replace(/\s+/g, ' ').trim()]));
+  const answers = answersOf(output);
   const accepted = [];
+  const rejected = [];
   const entries = {};
   for (const subject of request.subjects) {
-    const text = answers.get(subject.key);
+    const answer = answers.get(subject.key);
     const base = { products: subject.products };
-    if (text === undefined) { entries[subject.key] = { ...base, state: 'refused', text: '', rule: 'not_answered' }; continue; }
-    if (!text) { entries[subject.key] = { ...base, state: 'omitted', text: '' }; continue; }
-    const rule = productExplanationRefusal({ subject, text, request, accepted });
-    if (rule) { entries[subject.key] = { ...base, state: 'refused', text: '', rule }; continue; }
+    if (!answer) { entries[subject.key] = { ...base, state: 'refused', text: '', rule: 'not_answered' }; continue; }
+    const { text } = answer;
+    if (!text) { entries[subject.key] = { ...base, state: 'omitted', text: '', omission: statedOmission(answer.omission) }; continue; }
+    const broken = productExplanationRefusals({ subject, text, request, accepted });
+    if (broken.length) {
+      entries[subject.key] = { ...base, state: 'refused', text: '', rule: broken[0].rule, rules: rulesOf(broken) };
+      rejected.push({ subject, text, broken });
+      continue;
+    }
     accepted.push({ key: subject.key, text, claims: productClaims({ subject, text }) });
     entries[subject.key] = { ...base, state: 'written', text };
   }
-  return entries;
+  return { entries, accepted, rejected };
+}
+
+/** The one consolidated correction: the entries it settled, and how it ended. */
+async function correctExplanations({ judged, request, invokeLLM, remaining }) {
+  const eligible = judged.rejected.filter(({ broken }) => broken.every(({ rule }) => CORRECTABLE[rule]));
+  if (!eligible.length) return { outcome: 'not_needed', entries: {} };
+  const mark = (outcome) => ({
+    outcome, entries: Object.fromEntries(eligible.map(({ subject: { key } }) => [key, { ...judged.entries[key], correction: outcome }])),
+  });
+  if (remaining < CORRECTION_MINIMUM_MS) return mark('no_time');
+  const passages = eligible.map(({ subject, text, broken }) => ({ subject: subject.key, text, problems: broken.map(({ rule }) => CORRECTABLE[rule]) }));
+  let output = null;
+  try {
+    output = await invokeLLM({
+      prompt: request.correctionPrompt(passages, judged.accepted.map((entry) => entry.text)),
+      response_json_schema: PRODUCT_COMMENTARY_SCHEMA, timeout_ms: Math.min(CORRECTION_LIMIT_MS, remaining),
+    });
+  } catch { return mark('failed'); }
+  if (!Array.isArray(output?.explanations)) return mark('failed');
+
+  const answers = answersOf(output);
+  const accepted = [...judged.accepted];
+  const entries = {};
+  for (const { subject } of eligible) {
+    const first = judged.entries[subject.key];
+    const text = answers.get(subject.key)?.text;
+    if (!text) { entries[subject.key] = { ...first, correction: 'withdrawn' }; continue; }
+    const broken = productExplanationRefusals({ subject, text, request, accepted });
+    if (broken.length) { entries[subject.key] = { ...first, correction: 'refused', correction_rules: rulesOf(broken) }; continue; }
+    accepted.push({ key: subject.key, text, claims: productClaims({ subject, text }) });
+    entries[subject.key] = { products: first.products, state: 'written', text, correction: 'accepted', corrected_rules: first.rules };
+  }
+  return { outcome: 'completed', entries };
 }
 
 const readSnapshot = async (entities, projectId, versionId) => (await entities.ReportSnapshot.filter(
@@ -41,10 +102,12 @@ const readSnapshot = async (entities, projectId, versionId) => (await entities.R
 
 /**
  * @param {Object} input - buildReportDesignIntentAttempt's input, with the premium writer as invokeLLM
+ * @param {Function} [input.clock] - the time in milliseconds
  * @returns {Promise<{ outcome: string, reason?: string, refusals?: Array, provenance?: Object }>}
  *   outcome is 'saved', 'reused', 'skipped' or 'failed'
  */
-export async function writeProductCommentary({ prepare = buildReportDesignIntentAttempt, ...input }) {
+export async function writeProductCommentary({ prepare = buildReportDesignIntentAttempt, clock = Date.now, ...input }) {
+  const startedAt = clock();
   const prepared = await prepare({ ...input, prepareOnly: true });
   if (!prepared.ok) return { outcome: 'skipped', reason: prepared.block?.reason || prepared.block?.code };
   const { snapshot, pack, writerInput } = prepared;
@@ -62,16 +125,24 @@ export async function writeProductCommentary({ prepare = buildReportDesignIntent
     output = await input.invokeLLM({ prompt: request.prompt, response_json_schema: PRODUCT_COMMENTARY_SCHEMA });
   } catch (error) { failure = String(error?.message || 'provider_failed').slice(0, 120); }
   if (!failure && !Array.isArray(output?.explanations)) failure = 'unreadable_response';
-  const provenance = {
+  const provenanceOf = (correction) => ({
     ...buildWritingProvenance({
       documentType: 'technical_report', operation: 'product_commentary', writer: input.invokeLLM, writerInput,
       language: request.language, outcome: failure ? 'refused' : 'accepted',
+      correctionAttempts: ['completed', 'failed'].includes(correction) ? 1 : 0,
     }),
     prompt_version: PRODUCT_COMMENTARY_PROMPT_VERSION,
-  };
-  if (failure) return { outcome: 'failed', reason: failure, provenance };
+    correction_outcome: correction,
+  });
+  if (failure) return { outcome: 'failed', reason: failure, provenance: provenanceOf('not_needed') };
 
-  const entries = judgeExplanations(output, request);
+  const judged = judgeExplanations(output, request);
+  const correction = await correctExplanations({
+    judged, request, invokeLLM: input.invokeLLM, remaining: COMMENTARY_BUDGET_MS - (clock() - startedAt),
+  });
+  const entries = { ...judged.entries, ...correction.entries };
+  const provenance = provenanceOf(correction.outcome);
+
   // The writer takes time. Anything saved meanwhile wins: a changed report is not
   // written to, and a dealer edit made during the call is kept.
   const current = await readSnapshot(input.entities, input.projectId, input.versionId);
@@ -88,8 +159,13 @@ export async function writeProductCommentary({ prepare = buildReportDesignIntent
     payload: { ...current.payload, design_intent: { ...latest, product_commentary: cleanProductCommentary(commentary) } },
   });
   return {
-    outcome: 'saved', provenance,
-    refusals: Object.entries(entries).filter(([, entry]) => entry.state === 'refused').map(([subject, entry]) => ({ subject, rule: entry.rule })),
+    outcome: 'saved', provenance, correction: correction.outcome,
+    refusals: Object.entries(entries).filter(([, entry]) => entry.state === 'refused').map(([subject, entry]) => ({
+      subject, rule: entry.rule, correction: entry.correction || null,
+      // The matched word or short phrase, never the passage. It goes to the
+      // administrator's record and is not saved with the report.
+      trigger: judged.rejected.find((row) => row.subject.key === subject)?.broken[0].trigger ?? null,
+    })),
     counts: Object.values(entries).reduce((all, entry) => ({ ...all, [entry.state]: (all[entry.state] || 0) + 1 }), {}),
   };
 }

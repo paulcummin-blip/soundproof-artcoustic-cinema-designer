@@ -1,0 +1,913 @@
+{
+ "note": "Reduced copy of the saved Production report evidence of 23 December 2026, 19:56 UTC. Identifiers and the customer brief are removed. Results, products, seats, guidance and accepted narrative are unchanged.",
+ "pack": {
+  "options": [
+   {
+    "label": "Option A",
+    "facts": {
+     "version_id": "v",
+     "version_name": "Version",
+     "label": "Option A",
+     "fingerprints": {
+      "engineering": "eng:v1:b22b545f23307899",
+      "visual_evidence": "re1-f30503db-1e75a",
+      "technical_evidence": "re1-f30503db-1e75a",
+      "evidence_generated_at": "2026-12-23T19:56:23.719Z"
+     },
+     "room": {
+      "length_m": 6,
+      "width_m": 4.5,
+      "height_m": 2.4,
+      "volume_m3": 64.8,
+      "dimensions_text": "6.0m × 4.5m × 2.4m (L × W × H)",
+      "interpretation": null,
+      "acoustic_treatment": {
+       "enabled": false,
+       "product": null,
+       "quantity": 0,
+       "source": "User Input",
+       "interpretation": "No acoustic treatment specified.",
+       "confidence": 0.99
+      }
+     },
+     "screen": {
+      "size_inches": 120,
+      "display_type": "projector_screen",
+      "display_label": "120\" 16:9 projection screen",
+      "diagonal_inches": null,
+      "aspect_ratio": "16:9",
+      "screen_type": "Projection screen",
+      "viewable_width_cm": 304.8,
+      "viewable_height_cm": 171.5,
+      "manual_dimensions": false,
+      "manual_width_m": null,
+      "manual_height_m": null,
+      "interpretation": "120\" 16:9 projection screen on front wall, baffle wall construction, screen bottom at 0.50m from floor."
+     },
+     "seating": {
+      "interpretation": "2 rows: 4 seats in row 1, 4 seats in row 2. 1.8m centre-to-centre row spacing. MLP positioned at the middle row centre.",
+      "seat_count": 8,
+      "row_count": 2,
+      "per_seat": [
+       {
+        "seat_id": "seat-r1-c1",
+        "label": "seat-r1-c1",
+        "row": 1,
+        "distance_m": 2.09,
+        "horizontal_angle_deg": 72.3,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r1-c2",
+        "label": "seat-r1-c2",
+        "row": 1,
+        "distance_m": 2.09,
+        "horizontal_angle_deg": 72.3,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r1-c3",
+        "label": "seat-r1-c3",
+        "row": 1,
+        "distance_m": 2.09,
+        "horizontal_angle_deg": 72.3,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r1-c4",
+        "label": "seat-r1-c4",
+        "row": 1,
+        "distance_m": 2.09,
+        "horizontal_angle_deg": 72.3,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r2-c1",
+        "label": "seat-r2-c1",
+        "row": 2,
+        "distance_m": 3.89,
+        "horizontal_angle_deg": 42.8,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r2-c2",
+        "label": "seat-r2-c2",
+        "row": 2,
+        "distance_m": 3.89,
+        "horizontal_angle_deg": 42.8,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r2-c3",
+        "label": "seat-r2-c3",
+        "row": 2,
+        "distance_m": 3.89,
+        "horizontal_angle_deg": 42.8,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       },
+       {
+        "seat_id": "seat-r2-c4",
+        "label": "seat-r2-c4",
+        "row": 2,
+        "distance_m": 3.89,
+        "horizontal_angle_deg": 42.8,
+        "vertical_angle_deg": null,
+        "rp23_level": "L2"
+       }
+      ]
+     },
+     "viewing": {
+      "available": true,
+      "summary": "Viewing angles calculated for 8 seats. Horizontal viewing angle ranges from 43° to 72°.",
+      "primary_floor": "L2"
+     },
+     "system": {
+      "layout": "9.4.6 (15 discrete channels)",
+      "format": "9.4.6",
+      "channel_layout": {
+       "bed_channels": 9,
+       "overhead_channels": 6,
+       "dolby_subwoofer_channels": 1,
+       "total_discrete": 15,
+       "subwoofer_count": 4
+      },
+      "products": [
+       {
+        "key": "lcr",
+        "area": "LCR",
+        "value": "Q6-3 × 3"
+       },
+       {
+        "key": "surrounds",
+        "area": "Surrounds / wides",
+        "value": "EVOLVE 3-1 × 6"
+       },
+       {
+        "key": "overheads",
+        "area": "Overheads",
+        "value": "ARCHITECT 2-1 × 6"
+       },
+       {
+        "key": "subwoofers",
+        "area": "Subwoofers",
+        "value": "SUB2-12 × 2 (front), SUB2-12 × 2 (rear)"
+       }
+      ],
+      "products_by_layer": {
+       "lcr": [
+        {
+         "role": "LCR",
+         "model": "Q6-3",
+         "quantity": 3,
+         "position": null
+        }
+       ],
+       "surrounds": [
+        {
+         "role": "Surrounds / wides",
+         "model": "EVOLVE 3-1",
+         "quantity": 6,
+         "position": null
+        }
+       ],
+       "overheads": [
+        {
+         "role": "Overheads",
+         "model": "ARCHITECT 2-1",
+         "quantity": 6,
+         "position": null
+        }
+       ],
+       "subwoofers": [
+        {
+         "role": "Subwoofers",
+         "model": "SUB2-12",
+         "quantity": 2,
+         "position": "front"
+        },
+        {
+         "role": "Subwoofers",
+         "model": "SUB2-12",
+         "quantity": 2,
+         "position": "rear"
+        }
+       ],
+       "acoustic_treatment": []
+      },
+      "product_roles": "Left/Centre/Right (screen wall): Q6-3 · Side surround: EVOLVE 3-1 · Rear surround: EVOLVE 3-1 · Front wide: EVOLVE 3-1 · Overhead/height: ARCHITECT 2-1",
+      "front_stage": null,
+      "subwoofer_strategy": {
+       "count": 4,
+       "models": [
+        "sub2-12"
+       ],
+       "strategy_text": "Four subwoofers (sub2-12)."
+      },
+      "amplification": null,
+      "acoustic_treatment": []
+     },
+     "parameters": [
+      {
+       "parameter_id": 1,
+       "key": "P1",
+       "label": "Seat-to-wall distance",
+       "structure": "Spatial Resolution",
+       "level": "L3",
+       "value": "1.35m",
+       "text": "L3 · 1.35m",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P1",
+       "limiting_speaker_group": "seat-r1-c1"
+      },
+      {
+       "parameter_id": 2,
+       "key": "P2",
+       "label": "Discrete channels",
+       "structure": "Spatial Resolution",
+       "level": "L4",
+       "value": "15 speakers",
+       "text": "L4 · 15 speakers",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "Decoder/renderer capability and discretely rendered speaker configuration, excl. subwoofers"
+      },
+      {
+       "parameter_id": 3,
+       "key": "P3",
+       "label": "Screen speaker placement",
+       "structure": "Spatial Resolution",
+       "level": "L4",
+       "value": "0 speakers",
+       "text": "L4 · 0 speakers",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "Number of screen wall speakers allowed outside of recommended zonal locations"
+      },
+      {
+       "parameter_id": 4,
+       "key": "P4",
+       "label": "Screen consistency",
+       "structure": "Spatial Resolution",
+       "level": "L4",
+       "value": "2 dB",
+       "text": "L4 · 2 dB",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P4",
+       "limiting_speaker_group": "seat-r1-c1"
+      },
+      {
+       "parameter_id": 5,
+       "key": "P5",
+       "label": "Horizontal spacing",
+       "structure": "Spatial Resolution",
+       "level": "L1",
+       "value": "92°",
+       "text": "L1 · 92°",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P5",
+       "limiting_speaker_group": "seat-r2-c1"
+      },
+      {
+       "parameter_id": 6,
+       "key": "P6",
+       "label": "Surround level consistency",
+       "structure": "Spatial Resolution",
+       "level": "L1",
+       "value": "8 dB",
+       "text": "L1 · 8 dB",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P6",
+       "limiting_speaker_group": "seat-r1-c1"
+      },
+      {
+       "parameter_id": 7,
+       "key": "P7",
+       "label": "Front wide position",
+       "structure": "Spatial Resolution",
+       "level": "L4",
+       "value": "0",
+       "text": "L4 · 0",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "Wide speakers (If implemented) maximum allowable horizontal deviation from median angle"
+      },
+      {
+       "parameter_id": 9,
+       "key": "P9",
+       "label": "Overhead spacing",
+       "structure": "Spatial Resolution",
+       "level": "L2",
+       "value": "64.7°",
+       "text": "L2 · 64.7°",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P9",
+       "limiting_speaker_group": "seat-r1-c1"
+      },
+      {
+       "parameter_id": 10,
+       "key": "P10",
+       "label": "Overhead level consistency",
+       "structure": "Spatial Resolution",
+       "level": "L1",
+       "value": "9 dB",
+       "text": "L1 · 9 dB",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P10",
+       "limiting_speaker_group": "seat-r2-c1"
+      },
+      {
+       "parameter_id": 11,
+       "key": "P11",
+       "label": "Surround speaker placement",
+       "structure": "Spatial Resolution",
+       "level": "L4",
+       "value": "0",
+       "text": "L4 · 0",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "Number of surround/wide/upper speakers allowed outside of zonal recommendation locations"
+      },
+      {
+       "parameter_id": 12,
+       "key": "P12",
+       "label": "Screen Dynamic Range",
+       "structure": "Dynamic Range",
+       "level": "L4",
+       "value": "110 dBC",
+       "text": "L4 · 110 dBC",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "Screen speakers SPL capability at RSP (post calibration EQ, within assigned bandwidth) without clipping",
+       "assessment_basis": "minimum"
+      },
+      {
+       "parameter_id": 13,
+       "key": "P13",
+       "label": "Non-screen Dynamic Range",
+       "structure": "Dynamic Range",
+       "level": "L3",
+       "value": "102 dBC",
+       "text": "L3 · 102 dBC",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "Non-screen speakers SPL capability at RSP (Post calibration EQ within assigned bandwidth) without clipping (includes amplifier headroom)",
+       "assessment_basis": "minimum",
+       "limiting_speaker_group": "RS"
+      },
+      {
+       "parameter_id": 14,
+       "key": "P14",
+       "label": "LFE and subwoofer Dynamic Range",
+       "structure": "Dynamic Range",
+       "level": "L2",
+       "value": "112 dBC",
+       "text": "L2 · 112 dBC",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-current-bass-authority",
+       "definition": "LFE frequencies total SPL capability at RSP, plus bass management if used (post calibration EQ, within bass extension spec for the level) without clipping (includes amplifier headroom)",
+       "achieved_capability_db": 120.32067151582109,
+       "selected_target_db": 112,
+       "selected_level": 2,
+       "assessment_basis": "Minimum",
+       "headroom_or_shortfall_db": 8.32067151582109
+      },
+      {
+       "parameter_id": 16,
+       "key": "P16",
+       "label": "Screen timbre",
+       "structure": "Timbre Matching",
+       "level": "L4",
+       "value": "±1.5 dB",
+       "text": "L4 · ±1.5 dB",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P16",
+       "limiting_speaker_group": "seat-r1-c1"
+      },
+      {
+       "parameter_id": 17,
+       "key": "P17",
+       "label": "Surround timbre",
+       "structure": "Timbre Matching",
+       "level": "L2",
+       "value": "≤4 dB window",
+       "text": "L2 · ≤4 dB window",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-engineering-publication",
+       "definition": "RP22 P17",
+       "limiting_speaker_group": "seat-r1-c1"
+      },
+      {
+       "parameter_id": 18,
+       "key": "P18",
+       "label": "Bass extension",
+       "structure": "Timbre Matching",
+       "level": "L2",
+       "value": "26 Hz",
+       "text": "L2 · 26 Hz",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-current-bass-authority",
+       "definition": "P18"
+      },
+      {
+       "parameter_id": 19,
+       "key": "P19",
+       "label": "Bass response",
+       "structure": "Timbre Matching",
+       "level": "L4",
+       "value": "±2 dB",
+       "text": "L4 · ±2 dB",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-current-bass-authority",
+       "definition": "Frequency response below the room's transition frequency at the RSP relative to target curve (1/3 octave smoothing). \"The Result\""
+      },
+      {
+       "parameter_id": 20,
+       "key": "P20",
+       "label": "Bass consistency",
+       "structure": "Timbre Matching",
+       "level": "L1",
+       "value": "±13 dB",
+       "text": "L1 · ±13 dB",
+       "scope": null,
+       "state": null,
+       "authority_source": "durable-current-bass-authority",
+       "definition": "RP22 P20",
+       "limiting_speaker_group": "seat-r1-c1"
+      }
+     ],
+     "bass": {
+      "available": true,
+      "subwoofer_strategy_summary": "Authoritative published bass result."
+     },
+     "seat_scopes": {
+      "primary": {
+       "available": true,
+       "seat_count": 4,
+       "parameters": {
+        "p1": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p2": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p3": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p4": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p5": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p6": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p7": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p8": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p9": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p10": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p11": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p12": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p13": {
+         "level": "L3",
+         "parameter_scope": "room"
+        },
+        "p14": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p15": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p16": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p17": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p18": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p19": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p20": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p21": {
+         "level": "L2",
+         "parameter_scope": "room"
+        }
+       }
+      },
+      "secondary": {
+       "available": true,
+       "seat_count": 4,
+       "parameters": {
+        "p1": {
+         "level": "L3",
+         "parameter_scope": "seat"
+        },
+        "p2": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p3": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p4": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p5": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p6": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p7": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p8": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p9": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p10": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p11": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p12": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p13": {
+         "level": "L3",
+         "parameter_scope": "room"
+        },
+        "p14": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p15": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p16": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p17": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p18": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p19": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p20": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p21": {
+         "level": "L2",
+         "parameter_scope": "room"
+        }
+       }
+      },
+      "all": {
+       "available": true,
+       "seat_count": 8,
+       "parameters": {
+        "p1": {
+         "level": "L3",
+         "parameter_scope": "seat"
+        },
+        "p2": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p3": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p4": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p5": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p6": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p7": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p8": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p9": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p10": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p11": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p12": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p13": {
+         "level": "L3",
+         "parameter_scope": "room"
+        },
+        "p14": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p15": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p16": {
+         "level": "L4",
+         "parameter_scope": "seat"
+        },
+        "p17": {
+         "level": "L2",
+         "parameter_scope": "seat"
+        },
+        "p18": {
+         "level": "L2",
+         "parameter_scope": "room"
+        },
+        "p19": {
+         "level": "L4",
+         "parameter_scope": "room"
+        },
+        "p20": {
+         "level": "L1",
+         "parameter_scope": "seat"
+        },
+        "p21": {
+         "level": "L2",
+         "parameter_scope": "room"
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "writerInput": {
+  "product_sheet_guidance": {
+   "bassDesign": "Distinguish drivers from cabinets. The front chamber provides acoustic low-pass filtering. Where relevant explain why independent bass placement helps address room modes. Use only recorded positions. Multiple units alone do not guarantee consistency. Use P14 for assessed output, P18 for extension, P19 for the corrected reference response and P20 for seat consistency. Never translate one-metre, 30 Hz or peak ratings into seat output, spare headroom or EQ allowance.",
+   "sourceWorkbook": "1. New specs Dolby Style 19-11-2026.xlsx",
+   "specifications": [
+    {
+     "model": "Q6-3",
+     "source": "Specs Spitfire Q series!D",
+     "rangeHz": [
+      100,
+      20000
+     ],
+     "usableLFminus6Hz": 97,
+     "coverageHV": [
+      90,
+      45
+     ],
+     "ohms": 4,
+     "sensitivity1W": 100,
+     "powerW": 180,
+     "continuous1m": 118,
+     "peakCF6_1m": 124,
+     "drivers": "LF – 3” woofer (x 6) HF – 1\" Ring Radiator (x 2)"
+    },
+    {
+     "model": "Evolve 3-1",
+     "source": "Specs Evolve Series!R",
+     "rangeHz": [
+      80,
+      40000
+     ],
+     "usableLFminus6Hz": 77,
+     "coverageHV": [
+      90,
+      90
+     ],
+     "ohms": 3,
+     "sensitivity1W": 97,
+     "powerW": 90,
+     "continuous1m": 110,
+     "peakCF6_1m": 116,
+     "drivers": "FR – 3” woofer (x 3) HF 1.5” (x 1)"
+    },
+    {
+     "model": "Architect 2-1",
+     "source": "Specs Architect Series!B",
+     "rangeHz": [
+      80,
+      40000
+     ],
+     "usableLFminus6Hz": 77,
+     "coverageHV": [
+      70,
+      90
+     ],
+     "ohms": 4,
+     "sensitivity1W": 97,
+     "powerW": 60,
+     "continuous1m": 108,
+     "peakCF6_1m": 114,
+     "drivers": "FR – 3” woofer (x 2) HF 1.5” (x 1)"
+    },
+    {
+     "model": "SUB2-12",
+     "source": "Specs Subs!I",
+     "rangeHz": [
+      25,
+      170
+     ],
+     "usableLFminus6Hz": 22,
+     "coverageHV": "omni",
+     "ohms": 4,
+     "sensitivity1W": 94,
+     "powerW": 350,
+     "continuous1m": 120,
+     "peakCF6_1m": 126,
+     "drivers": "LF – 12” woofer (x 1)",
+     "continuous30Hz1m": 118
+    }
+   ],
+   "authority": "The workbook is the sole product specification source. Internal context only. Use no other literature for ratings. Omit unverified facts, use only the supplied driver configuration. Never copy reference SPL to seats, combine operating conditions or replace published room results.",
+   "technologySource": "https://www.artcoustic.com/technology",
+   "technology": "Where relevant, explain one supported decision in the room. Separating bass placement from the screen channels can let the designer position dialogue with the image. Consider consistent tonal character across channels as an aim, not a guaranteed result. For overheads relate placement to the listening area. Avoid generic claims of clarity, efficiency or perfect matching.",
+   "selection": "Explain the model choice from the required sound level at the listening distance for its channel role. Sensitivity describes output for a given drive under comparable conditions. Available SPL is a separate limit. Use the published in-room assessment to establish whether the target is met. Preserve shortfalls and seat scope. Never convert a catalogue peak into a seat result or infer a grade from sensitivity. Where recorded, explain how mounting affects placement and aiming. Do not claim universal superiority for flush or on-wall mounting. Do not invent installer intent, alternative comparisons or guarantees.",
+   "applies_to": [
+    "Q6-3",
+    "Evolve 3-1"
+   ],
+   "evolveDesign": "Choose performance for the channel and listening distance while keeping the visual design consistent. Explain integration only where the brief supports it. Do not infer output from cabinet size, driver count or model number. Use Sound Proof results only. Do not quote manual ratings or infer installed depth.",
+   "arrays": [
+    "Q6-3"
+   ],
+   "arrayNote": "Only for the listed arrays, driver orientation can shape directivity. Require project evidence for coverage or mounting benefits. Never infer uniform sound, reduced distortion or a fixed distance loss.",
+   "rule": "Internal reading only. Choose a relevant design reason supported by the brief and allowed claims. Never quote file names or introduce figures, reasons or results from these notes.",
+   "models": [
+    {
+     "model": "Q6-3",
+     "source": "Artcoustic_Spitfire-Q-Series_Owners_Manual.pdf",
+     "context": "Fixed quasi line array. Never infer a crossover setting. Wide horizontal and controlled vertical dispersion. One-metre ratings are reference data only. Do not infer the seated response, quote filtered peaks or promise dialogue clarity.",
+     "page": 8
+    },
+    {
+     "model": "EVOLVE 3-1",
+     "source": "SL EVOLVE 3-1.pdf",
+     "manual": "Artcoustic_SL_Evolve_Series_Owners_Manual.pdf",
+     "page": 13,
+     "context": "Several models share the same enclosure dimensions with different output capabilities. Explain the required performance without implying a larger cabinet is needed."
+    },
+    {
+     "model": "ARCHITECT 2-1",
+     "source": "SL ARCHITECT 2-1.pdf",
+     "context": "Recessed wall or ceiling installation. Use the scheduled role and recorded mounting position."
+    },
+    {
+     "model": "SUB2-12",
+     "source": "SUB 2-12 SUBWOOFER.pdf",
+     "manual": "Artcoustic_Subwoofer-Series_Owners_Manual.pdf",
+     "page": 9,
+     "context": "Sixth-order bandpass design."
+    }
+   ]
+  },
+  "editorial_brief": {
+   "client_brief": "A home cinema with projection."
+  },
+  "design_intent_scope": {
+   "required_saved_reasons": []
+  },
+  "clarification_answers": {
+   "answers": []
+  },
+  "installer_direction": {
+   "supplied": false,
+   "statements": []
+  },
+  "section_requirements": [
+   {
+    "section": "decision_summary"
+   },
+   {
+    "section": "spatial_resolution"
+   },
+   {
+    "section": "dynamic_range"
+   },
+   {
+    "section": "timbre_matching"
+   },
+   {
+    "section": "system_products"
+   },
+   {
+    "section": "subwoofer_system"
+   }
+  ]
+ },
+ "narrative": {
+  "design_intent": "The 120-inch-wide projected picture fills much of the view from the front row and still looks large from the back. Three Artcoustic screen loudspeakers are positioned to keep voices and effects in line with the action across the picture.\n\nThe back row sits forward of the rear wall to avoid the area where bass tends to build up and to give the audience a clear sense of sound coming from behind.\n\nWith first fix approaching, the TV shown at the power and Ethernet points is indicative only. The basement cinema has a moving panel on the right-hand wall, with a sliding door indicated.",
+  "spatial_resolution": "An effect can follow the action across the picture and continue past the audience. The EVOLVE 3-1 front wides bridge the space between the screen and side surrounds, with the rear surrounds continuing that movement behind the seats. Above the two rows, the spacing of the six ARCHITECT 2-1 loudspeakers helps you follow an effect as it passes overhead from front to back.",
+  "dynamic_range": "The aim is to hear the fine detail in quiet dialogue and feel the contrast when the full score comes in. At the reference seat, the Q6-3 screen loudspeakers can reach a predicted 110 dBC for major musical peaks. The EVOLVE 3-1 surrounds and ARCHITECT 2-1 overheads can reach 102 dBC there, keeping effects audible as the music builds.\n\nThe subwoofers add physical weight to sudden impacts.",
+  "timbre_matching": "When a voice moves across the picture, the aim is for its direction to change while its natural character remains recognisable. The screen loudspeakers are predicted to maintain a consistent tonal balance across both rows, so dialogue should sound very similar in tone at the centre and either side of it.",
+  "system_products": "A loud effect can come entirely from one side of the picture. With an Artcoustic Q6-3 array specified for each of the left, centre and right channels, each loudspeaker can achieve the predicted screen-channel output at the reference seat in its own right. That gives effects at the edges of the picture the same scope for impact as those in the centre.",
+  "subwoofer_system": "The two SUB2-12 subwoofers at the front of the cinema work with a second pair at the rear. Using both ends of the room helps counter the tendency of room resonances to emphasise some bass notes and weaken others. The four subwoofers together are predicted to exceed the selected bass output target at the reference seat after equalisation, giving the lowest notes in a film score real weight."
+ }
+}

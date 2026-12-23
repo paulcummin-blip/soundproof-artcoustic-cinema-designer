@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-23.12';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-23.13';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -101,6 +101,8 @@ export const ADI_LANGUAGE_PERMANENT_PRINCIPLES = [
   // raise subwoofers or equalisation. The positive explanation stays conditional,
   // in ADI-LANG-030 and knowledge record K-A07-05.
   '- Never describe the difference between a published output target and the predicted post-equalisation capability as unused playback headroom, spare capacity or a numerical equalisation allowance.',
+  // REPORT-10. Suitability and motive are different claims, and the installer leads.
+  '- Recorded installer direction leads where relevant. Verified facts may explain why a specified product suits its role, listening distance and published result. A person\'s reason, wish or agreement needs a record.',
   '- Lead with a benefit the evidence supports. Explain technical terms only to clarify a choice or answer the brief.',
   // ADI-KNOW-03. The permanent commercial principle: the two documents are
   // complementary, each stands alone, and confidence is earned by the evidence. It

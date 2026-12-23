@@ -7,8 +7,9 @@ import { writeProductCommentary } from '../../shared/reportDesignIntent/writePro
 
 /**
  * ADI-WRITER-03B. The optional product explanations of a saved Technical Report.
- * At most one premium writing call. A failure is a stated outcome, never an error the
- * report has to handle, and a low severity System Health record with no wording in it.
+ * One premium writing call and at most one bounded correction. A failure is a stated
+ * outcome, never an error the report has to handle, and a low severity System Health
+ * record naming the rule and the word that met it, never the passage.
  */
 export default async function(req) {
   try {
@@ -34,8 +35,8 @@ export default async function(req) {
       now: new Date().toISOString(),
     });
 
-    console.log(`[generateReportProductCommentary] ${result.outcome} project=${project_id} version=${version_id} reason=${result.reason || 'none'} counts=${JSON.stringify(result.counts || {})} provenance=${JSON.stringify(result.provenance || null)}`);
-    const rules = (result.refusals || []).map((row) => `${row.subject}:${row.rule}`).join(', ');
+    console.log(`[generateReportProductCommentary] ${result.outcome} project=${project_id} version=${version_id} reason=${result.reason || 'none'} correction=${result.correction || 'none'} counts=${JSON.stringify(result.counts || {})} provenance=${JSON.stringify(result.provenance || null)}`);
+    const rules = (result.refusals || []).map((row) => `${row.subject}:${row.rule}${row.trigger ? ` ("${row.trigger}")` : ''}${row.correction ? ` [correction ${row.correction}]` : ''}`).join(', ');
     if (result.outcome === 'failed' || rules) {
       await recordSystemIncident(base44, {
         component: 'report_generation', operation: 'generateReportProductCommentary', error_code: 'REPORT_PRODUCT_COMMENTARY_OMITTED',

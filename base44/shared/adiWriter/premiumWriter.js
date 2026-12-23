@@ -67,6 +67,8 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
       apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: PREMIUM_WRITER.reasoning,
       prompt: schema ? request.prompt : request.prompt + COPY_NOTE,
       imageUrls: request.file_urls, store: false,
+      // A caller with less time than the adapter's own limit states how much it has.
+      ...(Number.isFinite(request.timeout_ms) ? { timeoutMs: request.timeout_ms } : {}),
       strictSchema: closed(schema || COPY_SCHEMA),
     });
     const usage = result.usage || null;
