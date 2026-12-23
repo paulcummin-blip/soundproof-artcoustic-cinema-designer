@@ -1,5 +1,6 @@
 import {Elapsed,withDocuments} from './BriefFiles';
-import {toast} from 'sonner';
+import {toast} from '@/components/ui/use-toast';
+import {setActiveProjectId} from '@/components/state/project-session';
 import { ProjectBrief } from '@/components/projects/ClientBrief';
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { approvedSummary, describeRejection } from '../../../shared/clientBrief.js';
@@ -332,7 +333,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
                 const response=await Promise.race([invokeBrief({action:'interpret',source:correspondence,existing:{}}),
                   new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('TIME')),30000);})]);
                 preparedSummary=approvedSummary(response.additions);
-              }catch{toast.warning('ADI could not summarise the email. Your original notes will be kept.');}
+              }catch{toast({title:'ADI could not summarise the email',description:'Your original notes will be kept.'});}
               finally{clearTimeout(timeout);}
             }
             if(files.length){
@@ -393,9 +394,14 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             });
             if (!isAdmin) sessionStorage.removeItem(operationKey);
             if(outcome.status==='SAVED'||outcome.status==='NONE'){
-              if(files.length&&!documentsRead)window.alert('Your project is ready. ADI could not finish reading the files. You can add them again in Edit Project.');
+              if(files.length&&!documentsRead)toast({title:'Your project is ready',description:'ADI could not finish reading the files. You can add them again in Edit Project.'});
               finishCreation();
-              navigate('/RoomDesigner?project='+encodeURIComponent(result.project.id));
+              try {
+                setActiveProjectId(result.project.id);
+                navigate('/RoomDesigner?project='+encodeURIComponent(result.project.id));
+              }catch{
+                toast({title:'Project saved',description:'Open your new project from Projects.'});
+              }
             }else applyRecoveryOutcome(outcome);
           } else {
             if (!isAdmin && result.status === 'OUT_OF_CAPACITY') sessionStorage.removeItem(operationKey);
