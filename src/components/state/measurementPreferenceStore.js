@@ -18,19 +18,35 @@
 //   local display preference for that project only. No edit-authority path is
 //   bypassed and no geometry is touched.
 
+// ADI-INT-01A. The designer's MEASUREMENT SYSTEM (metric / imperial) is a
+// personal preference held by the existing international preference authority
+// (AdiLocalePreference via adiInternational) and enforced there against the
+// account's commercial territory. It is cached on this device only so the first
+// paint uses the last known system, and it never reaches a Project record, a
+// design version or an engineering fingerprint. Switching it changes display
+// and entry only: no geometry, no save, no recalculation.
+
 import { useSyncExternalStore } from "react";
 import { invalidateProjectRead } from "@/components/state/projectReadCache";
 import {
   DEFAULT_MEASUREMENT_UNIT,
   isMeasurementUnit,
+  resolveDisplayUnit,
 } from "@/components/utils/measurementUnits";
 
 const LAST_USED_KEY = "soundproof.measurementUnit.lastUsed";
+const SYSTEM_KEY = "soundproof.measurementSystem";
+const POLICY_KEY = "soundproof.measurementPolicy";
 const localKey = (projectId) => `soundproof.measurementUnit.project.${projectId}`;
 
-const byProject = new Map(); // projectId -> unit
+const METRIC = "metric";
+const IMPERIAL = "imperial";
+
+const byProject = new Map(); // projectId -> metric sub-unit (mm / cm / m)
 let userDefault; // undefined until the user's profile has been read
 let userChoseThisSession = false; // an explicit selection beats a late profile read
+let system = null; // resolved personal measurement system
+let policy = null; // resolved territory measurement policy from the server
 const listeners = new Set();
 let version = 0;
 
@@ -46,10 +62,90 @@ const writeLocal = (key, value) => {
   try { window.localStorage.setItem(key, value); } catch { /* storage unavailable */ }
 };
 
-/** Unit for a project; metres when nothing has been saved. */
+/**
+ * The territory measurement policy last confirmed by the server. Until it
+ * arrives the cached copy applies, and with neither, metric only.
+ */
+export function getMeasurementPolicy() {
+  if (policy) return policy;
+  const raw = readLocal(POLICY_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The designer's effective measurement system. A system the confirmed territory
+ * policy does not permit can never be read, even from a stale cache or an old
+ * saved preference.
+ */
+export function getMeasurementSystem() {
+  const stored = system === METRIC || system === IMPERIAL ? system : readLocal(SYSTEM_KEY);
+  const value = stored === IMPERIAL ? IMPERIAL : METRIC;
+  const permitted = getMeasurementPolicy()?.systems;
+  if (Array.isArray(permitted) && permitted.length && !permitted.includes(value)) {
+    return permitted.includes(METRIC) ? METRIC : permitted[0];
+  }
+  return value;
+}
+
+/** Whether imperial entry and display are available to this designer. */
+export function isImperialMeasurementAvailable() {
+  return getMeasurementSystem() === IMPERIAL;
+}
+
+/**
+ * Apply the server-confirmed measurement preference and territory policy.
+ * Never writes a Project, a design version or an engineering fingerprint.
+ */
+export function hydrateMeasurementPreferences({ units, measurement } = {}) {
+  const nextPolicy = measurement && typeof measurement === "object" ? measurement : null;
+  const systems = Array.isArray(nextPolicy?.systems) ? nextPolicy.systems : null;
+  const candidate = units === IMPERIAL ? IMPERIAL : units === METRIC ? METRIC : null;
+  let resolved;
+  if (candidate && (!systems || systems.includes(candidate))) resolved = candidate;
+  else if (systems?.includes(IMPERIAL) && nextPolicy?.default === IMPERIAL) resolved = IMPERIAL;
+  else resolved = METRIC;
+
+  const changed = resolved !== system || JSON.stringify(nextPolicy) !== JSON.stringify(policy);
+  system = resolved;
+  policy = nextPolicy;
+  writeLocal(SYSTEM_KEY, resolved);
+  if (nextPolicy) writeLocal(POLICY_KEY, JSON.stringify(nextPolicy));
+  if (changed) emit();
+  return resolved;
+}
+
+/**
+ * Read the designer's measurement preference and territory policy once per
+ * session. Failure leaves the cached policy in place and never blocks the app.
+ */
+export async function loadMeasurementPreferences() {
+  try {
+    const { base44 } = await import("@/api/base44Client");
+    const { data } = await base44.functions.invoke("adiInternational", { action: "read" });
+    if (!data?.measurement) return null;
+    return hydrateMeasurementPreferences({ units: data.effective?.units, measurement: data.measurement });
+  } catch {
+    return null;
+  }
+}
+
+/** Unit for a project: the personal system, else the project's metric sub-unit. */
 export function getProjectMeasurementUnit(projectId) {
-  if (!projectId) return DEFAULT_MEASUREMENT_UNIT;
-  return byProject.get(projectId) || DEFAULT_MEASUREMENT_UNIT;
+  const metricUnit = !projectId
+    ? DEFAULT_MEASUREMENT_UNIT
+    : byProject.get(projectId) || DEFAULT_MEASUREMENT_UNIT;
+  return resolveDisplayUnit({ system: getMeasurementSystem(), metricUnit });
+}
+
+/** The display unit for a saved metric sub-unit, honouring the personal system. */
+export function effectiveMeasurementUnit(metricUnit) {
+  return resolveDisplayUnit({ system: getMeasurementSystem(), metricUnit });
 }
 
 /**
@@ -57,9 +153,13 @@ export function getProjectMeasurementUnit(projectId) {
  * when they have none); until then the last value cached on this device.
  */
 export function getLastUsedMeasurementUnit() {
-  if (userDefault !== undefined) return userDefault;
-  const v = readLocal(LAST_USED_KEY);
-  return isMeasurementUnit(v) ? v : DEFAULT_MEASUREMENT_UNIT;
+  const metricUnit = userDefault !== undefined
+    ? userDefault
+    : (() => {
+        const v = readLocal(LAST_USED_KEY);
+        return isMeasurementUnit(v) ? v : DEFAULT_MEASUREMENT_UNIT;
+      })();
+  return resolveDisplayUnit({ system: getMeasurementSystem(), metricUnit });
 }
 
 /** Apply the user's saved default (from their profile). Never writes anything. */
