@@ -322,6 +322,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         setCreateStatus('SUBMITTING');
         try {
           setStage('Preparing your brief…');
+          let documentsRead=true;
           let preparedSummary=briefCheck.clean;
           const replay=!isAdmin && operationKey && readPendingCreation(operationKey);
           if(!replay && createStatus!=='RECOVER'){
@@ -338,7 +339,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               setStage('Reading your documents and inspiration…');
               try{
                 preparedSummary=await withDocuments(files,[installerComments,formData.notes,correspondence].filter(Boolean).join('\n'),preparedSummary,invokeBrief);
-              }catch{toast.warning('ADI could not finish reading the files. Continuing with your brief. You can add the files again in Edit Project.',{duration:10000});}
+              }catch{documentsRead=false;}
             }
           }
           setStage('Saving your project…');
@@ -354,12 +355,13 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             target_spl: formData.target_spl,
             amplifier_power: formData.amplifier_power ? parseInt(formData.amplifier_power) : null,
             notes: formData.notes,
-            ...(Object.keys(preparedSummary).length ? {approved_summary:preparedSummary} : {}),
+            ...(Object.keys(briefCheck.clean).length ? {approved_summary:briefCheck.clean} : {}),
             ...(correspondence.trim() ? {original_correspondence:correspondence.trim()} : {}),
             ...(installerComments.trim() ? {installer_comments:installerComments.trim()} : {}),
             acoustic_treatment_enabled: false,
             measurement_unit: unit,
           };
+          if(Object.keys(preparedSummary).length) createPayload.approved_summary=preparedSummary;
           let payload = createPayload;
           if (!isAdmin) {
             if (!operationKey) throw new Error('Dealer identity unavailable');
@@ -390,7 +392,11 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               invoke: invokeBrief,
             });
             if (!isAdmin) sessionStorage.removeItem(operationKey);
-            applyRecoveryOutcome(outcome);
+            if(outcome.status==='SAVED'||outcome.status==='NONE'){
+              if(files.length&&!documentsRead)window.alert('Your project is ready. ADI could not finish reading the files. You can add them again in Edit Project.');
+              finishCreation();
+              navigate('/RoomDesigner?project='+encodeURIComponent(result.project.id));
+            }else applyRecoveryOutcome(outcome);
           } else {
             if (!isAdmin && result.status === 'OUT_OF_CAPACITY') sessionStorage.removeItem(operationKey);
             setCreateStatus(result.status === 'OUT_OF_CAPACITY' || isAdmin ? result.status || 'CREATION_FAILED' : 'RECOVER');
@@ -435,12 +441,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
           <DialogTitle className="text-xl font-bold font-header">{isEditMode ? "Edit Cinema Project" : "Create New Cinema Project"}</DialogTitle>
         </DialogHeader>
         
-        {createStatus === 'SUBMITTING' ? (
-          <div className="px-6 py-10 text-center">
-            <h3 className="text-xl font-semibold text-[#213428]">Creating your project</h3>
-            <Elapsed stage={stage}/>
-          </div>
-        ) : createStatus ? (
+        {createStatus && createStatus !== 'SUBMITTING' ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <CreateProjectStatusPanel
             status={createStatus}
@@ -457,6 +458,11 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
               onOpenChange(false);
             }}
           />
+          </div>
+        ) : createStatus === 'SUBMITTING' ? (
+          <div className="px-6 py-10 text-center">
+            <h3 className="text-xl font-semibold text-[#213428]">Creating your project</h3>
+            <Elapsed stage={stage}/>
           </div>
         ) : (
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col font-body">
