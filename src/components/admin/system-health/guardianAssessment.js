@@ -9,6 +9,12 @@ export function assessOccurrence(row = {}) {
     ...(correction ? { correction: correction[1].toLowerCase() === 'yes' ? 'Attempt recorded' : 'No attempt recorded' } : {})
   });
   if (report) {
+    if (/^(?:writer_flag_off: )?The Astra writer is not enabled for this login/.test(detail))
+      return result('writer_disabled','The writer was disabled for this login.', 'The eligibility check stopped the request before generation.',
+        'The record does not establish whether this was intentional.', 'Compare the login with the approved writer rollout list.');
+    if (/^(?:validation_failed: )?verification_disclaimer:/.test(detail))
+      return result('verification_wording','A conditional verification statement failed validation.', 'The report wording rule rejected the disclaimer.',
+        'This gives no evidence of an engineering fault.', 'Compare the flagged sentence with the prediction and verification wording policy.');
     const role = detail.match(/^(?:validation_failed:\s*)?extra_product:\s*product_role_not_the_one_the_option_uses:([A-Z]{1,5}\d{1,3}-\d{1,3})\b/i);
     if (role) return result('product_role','The validator disputed the role assigned to '+role[1]+'.',
       'The product role check stopped the narrative.', 'The error alone cannot distinguish incorrect wording from a validator reading across two models.',
