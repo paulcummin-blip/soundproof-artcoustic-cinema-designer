@@ -80,3 +80,12 @@ for(const build of [buildWriterInput,buildDesignIntentWriterInput]) test(build.n
  const pack=buildProposalEvidence({versions:[option('a')],generatedAt:EVIDENCE_AT});
  assert.match(JSON.stringify(buildWriterPrompt({input:build({pack})})),/original in British English \(en-GB\)/);
 });
+test('only a master admin can register a shared regional option without a build',async()=>{
+ const {call,access}=setup();
+ const action={action:'register',settings:{tag:'fr-LU'}};
+ await assert.rejects(call(action));
+ await call({...action,access:{...access,isMasterAdmin:true}});
+ const next=await call({userId:'other'});
+ assert.deepEqual(next.catalogue,['fr-LU']);
+ assert.equal(next.effective.proposal,'en-GB');
+});

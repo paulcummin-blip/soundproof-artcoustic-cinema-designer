@@ -199,3 +199,9 @@ Protected by `test/report08a-drawing-capture.test.mjs`,
 **REPORT-08C.1** — See docs/SOUND_PROOF_PERMANENT_REQUIREMENTS.md. Prepared elevation images bypass generic SVG style expansion and drawing rasterisation. Run node --test test/report08c-elevations.test.mjs. In System Health → PDF Export Performance inspect the last elevation capture in the same session, including elapsed time through registration and the longest foreground pause. Compare all three sheets at A4 and enlarged against the same verified design before accepting rendered quality.
 
 Technical Report seat comparison uses the saved per-seat curves via bassResponseGraphAuthority.js. See the permanent requirements, section 16.
+
+### ADI-INT-01 · Language preferences
+
+Open /Language. Users can add runtime language, script and region codes recognised by Intl, then save selections. Master administrators can register a shared option. A registered option indicates preference availability only. Account administrators manage their own defaults. Project overrides are shared by users with Sound Proof access to the owning account. Distributor defaults follow Account.parent_account_id.
+
+The adiInternational function resolves access server-side and only exposes preferences. English originals remain in the existing document stores. The internal international/archive.js helpers expect an authorised, accepted source and its immutable revision. Callers must check project access and validate translated evidence before approval. No translation, issuance, regional conversion or UI language switching runs in this phase. Test with node --import ./test/_alias-register.mjs --test test/adi-int01.test.mjs.

@@ -749,6 +749,9 @@ Rules that follow.
 
 ## 14. ADI Language: the shared editorial authority
 
+**ADI-INT-01.** Retain the accepted British English original. Resolve document preferences individually from project, user, account and parent distributor, in that order, falling back to en-GB. Pricing territory and engineering units remain independent. Translation records must stay bound to the accepted master revision and language. Editing a preference cannot reissue a document. Enforced by adiLanguageIdentity.js, international/policy.js, international/archive.js and test/adi-int01.test.mjs.
+
+
 ADI-LANG-01. `base44/shared/adiLanguage/` is the single shared editorial authority
 for all intelligent customer-facing ADI text: the Client Proposal, the Technical
 Report and any future approved ADI communication. It governs vocabulary, tone,

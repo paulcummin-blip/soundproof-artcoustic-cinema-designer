@@ -66,12 +66,24 @@ export async function preferences({entities,userId,access,projectId,action,scope
     const row=await one('AdiLocalePreference',{scope_key});
     layers[k]=clean(row?.settings||{},k);
   }));
-  if(action==='save'){
+  // Shared options are discoverable without a new application build. This
+  // catalogue is independent of approval for issuing translated documents.
+  const catalogueKey='catalogue:languages';
+  const latest=await one('AdiLocalePreference',{scope_key:catalogueKey});
+  const catalogue=new Set(latest?.settings?.locales||[]);
+  if(action==='register'){
+    if(!admin)denied();
+    const tag=locale(settings?.tag);
+    if(!catalogue.has(tag)){
+      catalogue.add(tag);
+      await entities.AdiLocalePreference.create({scope_key:catalogueKey,settings:{locales:[...catalogue]},actor_id:userId});
+    }
+  }else if(action==='save'){
     if(!editable.includes(scope))denied();
     const next=clean(settings,scope);
     // Append a whole preference revision. Empty settings restore inheritance.
     await entities.AdiLocalePreference.create({scope_key:keys[scope],settings:next,actor_id:userId});
     layers[scope]=next;
   }else if(action!=='read')denied();
-  return {...resolve(layers),layers,editable,accountType:account?.account_type,projectName:project?.name};
+  return {...resolve(layers),layers,editable,catalogue:[...catalogue],canRegister:admin,accountType:account?.account_type,projectName:project?.name};
 }

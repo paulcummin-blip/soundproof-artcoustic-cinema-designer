@@ -2,7 +2,7 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-21.11`.
+ADI-LANG-01. Authority version `adi-language-2026-12-23.12`.
 
 ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
 the verified characteristics of the cinema being written about, not only to the
@@ -855,3 +855,7 @@ Intent and explained in its own section, and never explained twice.
 ADI Language remains the editorial authority for all six sections; ADI Knowledge
 remains a separate knowledge authority; the engineering evidence remains the only
 authority for any performance statement.
+
+## ADI-INT-01 · British English originals
+
+Revision adi-language-2026-12-23.12 keeps the original in British English for both writers, including a brief written in another language. Preferences are separate from the writing request. Only accepted English revisions can seed a translation draft. Language availability in preferences does not indicate editorial approval, PDF font support or localised interface coverage.

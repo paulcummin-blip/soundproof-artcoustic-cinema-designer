@@ -34,7 +34,7 @@ function Preferences({projectId}){
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
   const [extra,setExtra]=useState([]),[tag,setTag]=useState(''),[retry,setRetry]=useState(0);
   const codes=useMemo(()=>{
-    const set=new Set([...catalogue(),...extra]);
+    const set=new Set([...catalogue(),...(data?.catalogue||[]),...extra]);
     for(const layer of Object.values(data?.layers||{}))for(const [key,v] of Object.entries(layer))if(key!=='units')set.add(v);
     return Array.from(set,c=>[c,nameOf(c)]).sort((a,b)=>a[1].localeCompare(b[1],'en'));
   },[data,extra]);
@@ -49,12 +49,21 @@ function Preferences({projectId}){
   const dirty=JSON.stringify(draft)!==JSON.stringify(data?.layers[scope]||{});
   const title=k=>k==='account'&&data?.accountType==='distributor'?'Distributor defaults':scopes[k];
   function change(next){setDraft(next);setNotice('');setError('');}
-  function add(){
+  async function add(shared=false){
     try{
       const raw=tag.trim();
       if(!/^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?$/i.test(raw))throw Error();
       const loc=new Intl.Locale(raw);
       if(['und','mul','mis','zxx'].includes(loc.language)||nameOf(loc.language)===loc.language)throw Error();
+      if(shared){
+        setBusy(true);
+        try{
+          const {data:d}=await base44.functions.invoke('adiInternational',{action:'register',settings:{tag:loc.baseName},projectId});
+          if(!d?.catalogue?.includes(loc.baseName))throw Error();
+          setData(d);setNotice(nameOf(loc.baseName)+' is now available in preferences for all accounts.');setError('');setTag('');
+        }catch{setError('Unable to save this shared language option.');}finally{setBusy(false);}
+        return;
+      }
       setExtra(prev=>[...prev,loc.baseName]);setTag('');setError('');
       setNotice(nameOf(loc.baseName)+' is now an option. Select it below and save.');
     }catch{setError('Enter a recognised language code such as fr-CH or zh-Hant-TW.');}
@@ -88,9 +97,11 @@ function Preferences({projectId}){
           onClick={()=>{if(scope!==k&&(!dirty||window.confirm('Discard unsaved preferences?'))){setScope(k);change(data.layers[k]);}}}>{title(k)}</button>)}</div>
         <h2 className="mt-6 text-xl font-bold">{scope==='project'?data.projectName:title(scope)}</h2>
         <p className="mb-4 text-sm text-[#625143]">{scope==='project'?'Document preferences for all versions of this project.':scope==='user'?'Your preferences follow you across devices. A project can specify a different document language.':'These defaults apply wherever no personal or project preference is set.'}</p>
+        {notice&&<p role="status" className="mb-3 rounded-lg bg-[#EFF5EF] p-3">{notice}</p>}
         <details className="mb-4"><summary className="cursor-pointer font-bold">Add a language or regional variant</summary>
           <div className="mt-3 flex flex-wrap gap-2"><input className={field+' flex-1'} aria-label="Language code" value={tag} placeholder="BCP 47 code, e.g. fr-CH" onChange={e=>setTag(e.target.value)}/>
-            <button className={button} onClick={add}>Add option</button></div></details>
+            <button className={button} onClick={()=>add()}>Add option</button>
+            {data.canRegister&&<button className="rounded-lg border border-[#213428] px-3 py-2 font-bold" onClick={()=>add(true)}>Add for all accounts</button>}</div></details>
         {fields.map(k=><label key={k} className="grid items-center gap-2 border-t py-3 sm:grid-cols-[1fr_1.4fr]">
           <span className="font-bold">{labels[k]}</span>
           <select className={field} value={draft[k]||''} onChange={e=>change({...draft,[k]:e.target.value})}>
@@ -109,7 +120,7 @@ function Preferences({projectId}){
         </div>
       </fieldset>}
       {error&&<p role="alert" className="text-red-800">{error}</p>}
-      {notice&&<p role="status">{notice}</p>}
+
       {data&&<section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">Saved document preferences{data.projectName?' · '+data.projectName:''}</h2>
         {documents.map(k=><div key={k} className="mt-3 flex flex-wrap justify-between gap-2"><span>{labels[k]}</span><span>{nameOf(data.effective[k])} · {data.sources[k]==='default'?'Original':title(data.sources[k])}</span></div>)}</section>}
     </div>
