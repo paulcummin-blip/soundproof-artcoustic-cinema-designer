@@ -217,6 +217,8 @@ Protected by `test/report08a-drawing-capture.test.mjs`,
 
 **REPORT-09B** — Elevation sheets keep the original speaker artwork as independent full-resolution PDF images between the base drawing and its foreground. `elevationArtworkPlan.js` reads placement from the rendered drawing, `elevationArtworkPublication.js` splits it, `appendReportArtwork.js` embeds it. Never add a placement or size table there. Bump `ARTWORK_PUBLICATION_VERSION` when output for an unchanged drawing would change. Run `node --test test/report09b-hybrid-artwork.test.mjs test/report08c-elevations.test.mjs`, then compare rendered PDFs, including the fault and recovery conditions, at `/admin/elevation-proof` in preview. Setting `sp_elevation_artwork` to `off` in local storage restores the flattened sheet for comparison.
 
+**REPORT-09B.2** — Elevation products are sized only by `src/components/room/cabinetDrawingSize.js`: true dimensions through the drawing scale, no minimum. Selection targets (`FrontSpeakerArt.jsx`) and label clearance (`frontElevationAnnotationLayout.js`) are separate. Candidate artwork treatments live in `src/components/dev/elevationProof/` and may not be imported elsewhere until one is approved by eye at `/admin/elevation-proof`. Run `node --test test/report09b2-cabinet-proportions.test.mjs`.
+
 Technical Report seat comparison uses the saved per-seat curves via bassResponseGraphAuthority.js. See the permanent requirements, section 16.
 
 ### ADI-INT-01 · Language preferences

@@ -46,6 +46,10 @@ new Function('module', 'exports', 'require', code)(mod, mod.exports, createRequi
 const { front, side, marker, getSpeakerModelMeta, artworkProofDesign, TREATMENTS, TREATMENT_IDS, analyseArtwork,
   treatArtwork, lineGrowthPx, printedDarkness, whiteAreas, visibleSource, computeSpeakerAnnotation, speakerBBox } = mod.exports;
 
+// Server rendering reports effects it does not run; nothing here depends on them.
+const report = console.error;
+console.error = (...args) => { if (!String(args[0]).includes('useLayoutEffect does nothing')) report(...args); };
+
 const DRAW_W = 532;
 const WIDTHS = [3.9, 5, 7, 10.1, 12];
 const attributes = (tag) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v]));

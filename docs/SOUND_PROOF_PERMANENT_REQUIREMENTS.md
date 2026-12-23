@@ -1078,6 +1078,17 @@ must not publish engineering, alter a live project or modify an issued document.
 
 Enforced by elevationArtworkPlan.js, artworkFilterPixels.js, elevationArtworkPublication.js, elevationDrawingAssets.js, appendReportArtwork.js, compositionCapture.js and test/report09b-hybrid-artwork.test.mjs, with test/report08c-elevations.test.mjs. Rendered comparison: /admin/elevation-proof, preview only.
 
+**REPORT-09B.2 — True product size and unapproved artwork treatments.** Physical product illustrations must preserve their authoritative dimensions and projected proportions at every supported room size.
+
+- A product is drawn at its own dimensions through the drawing's own scale, in its installed orientation. No minimum width, height, radius or proportional enlargement may be applied to a physical product in an elevation, section, plan or report illustration.
+- Minimum selectable interaction targets must remain independent of visible physical geometry. The front elevation's 24-unit target is transparent, is present only while editing and never appears in a document.
+- Annotation clearance must remain independent of physical cabinet dimensions. Obstructions are the cabinet as drawn; clearance belongs to the annotation layout.
+- A minimum line weight, an acoustic centre marker or a symbol for a product with no published size is not a cabinet dimension.
+- Publication artwork treatments must never alter physical geometry, cabinet positions, driver arrangements or manufacturer product identity. Original manufacturer artwork must remain preserved: a treatment starts from the original pixels every time and is never stored as a product asset.
+- Proof-only artwork treatments require explicit visual approval before being adopted into normal report publication. Until then reports carry the original artwork, and no report, drawing or export code may import a treatment. None is approved at the time of writing.
+
+Enforced by cabinetDrawingSize.js, FrontElevation.jsx, FrontSpeakerArt.jsx (interaction target), frontElevationAnnotationLayout.js, SideElevation.jsx, SideViewSubwoofers.jsx, SideViewCentreCabinets.jsx, ReportSpeakerMarker.jsx and test/report09b2-cabinet-proportions.test.mjs, with test/front-elevation-edge-to-edge.test.mjs. Treatments: src/components/dev/elevationProof/artworkTreatments.js, reviewed at /admin/elevation-proof, master administrators in preview only.
+
 ### Technical Report seat comparison and export presentation
 
 The seat comparison uses every available saved post-EQ seat curve. Preserve the separate P19 reference graph. Group matching traces at the same priority only, retain every seat label, distinguish primary and secondary line weights and flag absent curves. Never assume symmetry from layout. Enforced by bassResponseGraphAuthority.js and src/test/technical-report-bass-graphs.test.mjs.
