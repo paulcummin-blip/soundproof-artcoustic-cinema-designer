@@ -1,4 +1,5 @@
-import { parseLengthInput, formatLengthValue, formatLength, formatDualMeasurement } from '../src/components/utils/measurementUnits.js';
+import { parseLengthInput, formatLengthValue } from '../src/components/utils/measurementUnits.js';
+import { formatDualMeasurement } from '../src/components/utils/imperialMeasurement.js';
 
 const cases = [
   [`20' 6"`, 6248], [`20.5 ft`, 6248], [`246 in`, 6248], [`246"`, 6248],
@@ -13,7 +14,6 @@ for (const [input, mm] of cases) {
 }
 console.log(bad === 0 ? 'CONVERSIONS OK' : `${bad} CONVERSION FAILURES`);
 
-// Display at nearest 1/8 inch
 const disp = [[6.2484,'20\' 6"'], [3.7465,'12\' 3 1/2"'], [2.4384,'8\' 0"'], [4.5,'14\' 9 1/8"'], [0.3048,'1\' 0"'], [0.0127,'1/2"']];
 for (const [m, want] of disp) {
   const got = formatLengthValue(m, 'ft');
@@ -21,12 +21,10 @@ for (const [m, want] of disp) {
 }
 console.log(bad === 0 ? 'DISPLAY OK' : `${bad} TOTAL FAILURES`);
 
-// Round-trip stability: no drift across repeated switches
 const originals = [5.0, 4.5, 4.0, 3.0, 2.5, 1.2, 1.0, 0.6, 0.1];
 for (const m of originals) {
   const shown = formatLengthValue(m, 'ft');
   const back = parseLengthInput(shown, 'ft', { allowNonPositive: true });
-  const drift = Math.abs(back - m) * 1000;
   const sameDisplay = formatLengthValue(back, 'ft') === shown;
   if (!sameDisplay) { bad++; console.log('DRIFT', m, shown, back); }
   console.log(`${Math.round(m*1000)} mm -> ${shown} -> ${Math.round(back*1000)} mm (displayed-equivalent: ${sameDisplay})`);
