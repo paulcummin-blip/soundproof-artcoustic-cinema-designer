@@ -365,7 +365,8 @@ export function productScopeViolations({ input = null, vocabulary = null, text =
     found.push({ token: mention.token, code, detail, sentence });
   };
 
-  for (const mention of mentionsIn(text, authority)) {
+  const mentions = mentionsIn(text, authority);
+  for (const [index, mention] of mentions.entries()) {
     const span = spans.find((entry) => mention.start >= entry.start && mention.start < entry.start + entry.text.length)
       || { text: sentenceParts(text).find((sentence) => sentence.includes(mention.token)) || text, start: 0 };
     const sentence = span.text;
@@ -411,7 +412,11 @@ export function productScopeViolations({ input = null, vocabulary = null, text =
       continue;
     }
 
-    const families = roleFamiliesIn(mentionWindow(text, mention.end));
+    // Separate complete noun phrases, preserving shared roles ("A and B surrounds").
+    const next = mentions[index + 1];
+    const between = next && !next.unlisted ? text.slice(mention.end, next.start) : '';
+    const separate = /\b(?:arrays?|speakers?|loudspeakers?|channels?|monitors?|units?|surrounds?|overheads?)\s+(?:and|with|alongside|plus)\s+(?:the\s+)?(?:Artcoustic\s+)?(?:EVOLVE|ARCHITECT|SPITFIRE)?\s*$/i.test(between);
+    const families = roleFamiliesIn(mentionWindow(separate ? text.slice(0, next.start) : text, mention.end));
     if (families.size > 0 && scope.families.size > 0 && ![...families].some((family) => scope.families.has(family))) {
       push(mention, sentence, WRITER_REJECTION.EXTRA_PRODUCT, `product_role_not_the_one_the_option_uses:${mention.token}`);
     }

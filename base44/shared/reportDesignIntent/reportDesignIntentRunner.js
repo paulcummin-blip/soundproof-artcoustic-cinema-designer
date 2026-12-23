@@ -529,9 +529,9 @@ export async function runReportDesignIntent({
     // A surplus correction must omit the figures. The generic wording
     // prompt requires every number to be repeated, so it cannot be used here.
     const surplus = failures.some(entry => entry.code === COMMERCIAL_SURPLUS_CODE);
-    const block = (surplus ? [
+    const block = (surplus || roleErrors.length ? [
       'REPORT CORRECTION. Return the same six sections and claim IDs. Preserve all unflagged passages verbatim.',
-      'Remove the P14 output comparison, figures and surplus entirely from the flagged prose. Keep only supported listening benefits. Preserve limitations. Do not replace the margin with a reserve claim or add any facts.',
+      surplus ? 'Remove the P14 output comparison, figures and surplus entirely from the flagged prose. Keep only supported listening benefits. Preserve limitations. Do not replace the margin with a reserve claim or add any facts.' : 'Preserve all supported facts and figures.',
       'Fix only the listed violations. All other engineering evidence must remain unchanged.',
       JSON.stringify(failures), JSON.stringify(canonicalDraft),
     ].join('\\n') : buildCorrectionPromptBlock({ initialOutput:canonicalDraft, violations:failures }))
