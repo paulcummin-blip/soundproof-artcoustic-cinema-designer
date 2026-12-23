@@ -215,6 +215,8 @@ Protected by `test/report08a-drawing-capture.test.mjs`,
 
 **REPORT-08C.1** — See docs/SOUND_PROOF_PERMANENT_REQUIREMENTS.md. Prepared elevation images bypass generic SVG style expansion and drawing rasterisation. Run node --test test/report08c-elevations.test.mjs. In System Health → PDF Export Performance inspect the last elevation capture in the same session, including elapsed time through registration and the longest foreground pause. Compare all three sheets at A4 and enlarged against the same verified design before accepting rendered quality.
 
+**REPORT-09B** — Elevation sheets keep the original speaker artwork as independent full-resolution PDF images between the base drawing and its foreground. `elevationArtworkPlan.js` reads placement from the rendered drawing, `elevationArtworkPublication.js` splits it, `appendReportArtwork.js` embeds it. Never add a placement or size table there. Bump `ARTWORK_PUBLICATION_VERSION` when output for an unchanged drawing would change. Run `node --test test/report09b-hybrid-artwork.test.mjs test/report08c-elevations.test.mjs`, then compare rendered PDFs, including the fault and recovery conditions, at `/admin/elevation-proof` in preview. Setting `sp_elevation_artwork` to `off` in local storage restores the flattened sheet for comparison.
+
 Technical Report seat comparison uses the saved per-seat curves via bassResponseGraphAuthority.js. See the permanent requirements, section 16.
 
 ### ADI-INT-01 · Language preferences

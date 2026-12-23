@@ -21,7 +21,8 @@ export default function ProofResults({ result, zoom, sheet, name }) {
       <div className="space-y-1 text-sm">
         <p>Flattened: {before.pages} pages, {before.kb} KB, {before.totalMs} ms (elevations {before.prepareMs} ms)</p>
         <p>Original artwork: {after.pages} pages, {after.kb} KB, {after.totalMs} ms (elevations {after.prepareMs} ms, of which artwork {after.artwork?.prep} ms; embedding {after.artwork?.emb} ms)</p>
-        <p>Sheets {after.artwork?.ok} of {after.artwork?.el}. Placements {after.artwork?.pl} from {after.artwork?.im} images. Kept flattened: {after.artwork?.fb || 0} {why}</p>
+        <p>Sheets {after.artwork?.ok} of {after.artwork?.el}. Placements {after.artwork?.pl} from {after.artwork?.im} images. Kept flattened: {after.artwork?.fb || 0} placements, {after.artwork?.sfb || 0} sheets {why}. Drawings reused in recovery: {after.reused}</p>
+        <p>Whole-sheet difference (0 to 255): {layers.map((l) => `${PROOF_PAGES[l.page - 1]} ${l.difference.toFixed(3)}`).join(', ')}</p>
         <p>Image objects painted, flattened / original: {layers.map((l) => `${PROOF_PAGES[l.page - 1]} ${l.before}/${l.after}`).join(', ')}. First capture of the session: {before.coldMs} ms</p>
         <p>Foreground shift x/y mm: {layers.map((l) => `${PROOF_PAGES[l.page - 1]} ${l.shift ? `${l.shift.x.toFixed(3)}/${l.shift.y.toFixed(3)}` : 'none'}`).join(', ')}</p>
       </div>

@@ -822,6 +822,15 @@ export default function ReportPrintStyles() {
                 object-fit: contain !important;
               }
 
+              /* REPORT-09B: the report's print-wide "overflow: visible" must not undo the
+                 approved artwork crop, which is the nested drawing's own clipped box.
+                 Artwork that declares its own overflow keeps it. */
+              .rp22-report #pdf-elevation-front svg svg:not([style*="overflow"]),
+              .rp22-report #pdf-elevation-left svg svg:not([style*="overflow"]),
+              .rp22-report #pdf-elevation-right svg svg:not([style*="overflow"]) {
+                overflow: hidden !important;
+              }
+
               .rp22-report #pdf-elevation-front .standard-drawing-page__content > div,
               .rp22-report #pdf-elevation-left .standard-drawing-page__content > div,
               .rp22-report #pdf-elevation-right .standard-drawing-page__content > div {

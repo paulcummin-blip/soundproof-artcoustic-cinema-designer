@@ -4,6 +4,7 @@ import { runtimeEnvironment } from '@/components/adiWriter/evaluationRequestDiag
 import ProofComposition from '@/components/dev/elevationProof/ProofComposition';
 import ProofResults from '@/components/dev/elevationProof/ProofResults';
 import { PROOF_DESIGNS } from '@/components/dev/elevationProof/proofDesigns';
+import { PROOF_FAULTS } from '@/components/dev/elevationProof/proofFaults';
 import { PROOF_PAGES, runElevationProof } from '@/components/dev/elevationProof/runElevationProof';
 
 const ZOOMS = [1, 2, 4, 8];
@@ -13,6 +14,7 @@ export default function AdminElevationProof() {
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState({ status: 'idle' });
   const name = PROOF_DESIGNS[params.get('case')] ? params.get('case') : 'reference';
+  const fault = PROOF_FAULTS[params.get('fault')] ? params.get('fault') : 'none';
   const zoom = ZOOMS.includes(Number(params.get('zoom'))) ? Number(params.get('zoom')) : 1;
   const sheet = [1, 2, 3].includes(Number(params.get('sheet'))) ? Number(params.get('sheet')) : 1;
   const available = runtimeEnvironment().environment !== 'production';
@@ -25,14 +27,14 @@ export default function AdminElevationProof() {
     // The drawings' fonts and layout settle before the composition is read.
     const timer = setTimeout(async () => {
       try {
-        const result = await runElevationProof(document.querySelector('[data-proof-composition]'));
+        const result = await runElevationProof(document.querySelector('[data-proof-composition]'), fault);
         if (live) setState({ status: 'ready', result });
       } catch (error) {
         if (live) setState({ status: 'failed', message: `${error.message} ${JSON.stringify(error.captureDiagnostics || '')}` });
       }
     }, 1500);
     return () => { live = false; clearTimeout(timer); };
-  }, [name, available]);
+  }, [name, fault, available]);
 
   if (!available) return <p className="p-8 text-sm">This comparison is available in preview only.</p>;
   const select = 'rounded-md border border-border bg-background px-3 py-2 text-sm';
@@ -45,6 +47,9 @@ export default function AdminElevationProof() {
         </select>
         <select aria-label="Sheet" className={select} value={sheet} onChange={(e) => set('sheet', e.target.value)}>
           {PROOF_PAGES.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
+        </select>
+        <select aria-label="Condition" className={select} value={fault} onChange={(e) => set('fault', e.target.value)}>
+          {Object.entries(PROOF_FAULTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
         <select aria-label="Magnification" className={select} value={zoom} onChange={(e) => set('zoom', e.target.value)}>
           {ZOOMS.map((value) => <option key={value} value={value}>{value * 100}%</option>)}

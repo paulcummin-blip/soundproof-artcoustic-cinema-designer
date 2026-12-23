@@ -737,12 +737,14 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         local = await assembleReportPages(pdf, pageRasters, paper, signal);
       } catch (error) {
         if (!error?.reportArtwork) throw error;
-        // The artwork could not be embedded. Every affected sheet is captured again
-        // from its complete original drawing, so a cabinet is never missing.
-        let restored = 0;
-        for (let index = 0; index < pages.length; index += 1) {
+        // The artwork could not be embedded. Every affected sheet is prepared again
+        // as one complete drawing, so a cabinet is never missing.
+        const affected = pages.map((page, index) => index)
+          .filter((index) => pageRasters[index]?.artwork && restoreCompleteDrawings(artworkSheets, pages[index]));
+        const restored = affected.length;
+        await prepareElevationDrawings(scope, { authored, signal, publishArtwork: false });
+        for (const index of affected) {
           const page = pages[index];
-          if (!pageRasters[index]?.artwork || !restoreCompleteDrawings(artworkSheets, page)) continue;
           const scale = scaleOf(page);
           const { canvas, dataUrl } = await rasterisePage(page, {
             pageNumber: index + 1,
@@ -759,7 +761,6 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
           pageRasters[index] = { dataUrl, width: canvas.width, height: canvas.height, scale };
           canvas.width = 0;
           canvas.height = 0;
-          restored += 1;
         }
         signal.throwIfAborted();
         diag.note('artwork', { ok: artworkSheets.size, sfb: restored, why: { embed_failed: restored } }, ds);
