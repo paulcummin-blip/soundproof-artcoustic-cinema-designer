@@ -215,6 +215,7 @@ export const COMMERCIAL_NARRATIVE_SCOPE_RULE = [
 
 /** B. Spatial Resolution. */
 const SPATIAL_RESOLUTION_REPORT_BRIEF = [
+  'Where specified, give the surround and overhead models a sentence each. Explain how their positions serve a film pan around or above the seats. Attribute angular spacing to layout alone.',
   'THE SPATIAL RESOLUTION section explains the commercially interesting contribution of the loudspeaker layout this design actually has: the screen soundstage, any front wides, the surrounds, the rear surrounds and the overhead allocation, where the design specifies them.',
   'Relate the arrangement to the way a film soundtrack builds its environment and places sound around the audience, and explain the benefit of the additional channels this design genuinely has. Never infer precision from a channel count, and never reuse the stock aircraft, rain or passing-car example: explain this layout in this room.',
   'This section is placement and what it gives the listener. The picture, the seating distance and the viewing angles belong to the design description, and the tonal and dynamic subjects have their own sections.',
@@ -222,6 +223,7 @@ const SPATIAL_RESOLUTION_REPORT_BRIEF = [
 
 /** C. Dynamic Range. */
 const DYNAMIC_RANGE_REPORT_BRIEF = [
+  'Give the screen model and the non-screen models separate, self-contained sentences. Name each selected model alongside a practical reason for its choice at the listening position. Keep graded results separate and use only verified product features.',
   'THE DYNAMIC RANGE section explains the ability of the specified system to reproduce the contrasts, transients, scale and impact of film sound, using the strongest published output evidence this design has and the contribution of the products that carry it.',
   'Do not reduce the section to a comparison of maximum SPL figures between loudspeaker groups, and never infer quiet-detail performance from maximum output: the quiet end is described as the design\'s aim, and the demanding end is what the capability evidence establishes.',
   'The subwoofer system has its own section, so do not repeat the detailed bass explanation here. A limitation that genuinely matters to this customer is stated once, plainly, in proportion.',

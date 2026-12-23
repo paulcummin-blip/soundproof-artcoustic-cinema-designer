@@ -1,24 +1,5 @@
-import { seatGroupResults } from '../../seatGroupResults.js';
-/**
- * PrintParameterProductNote
- * -------------------------
- * The selected loudspeakers and the short product-selection justification
- * printed BENEATH the engineering result on an illustrated parameter page.
- *
- * The words are not written here. They are the same verified commentary the
- * detailed RP22 engineering evidence cards already print, built by the one
- * authority for it (`buildParameterProductNarrative`) from the report's own
- * product schedule and its published engineering summary. Nothing is
- * recalculated, re-graded or inferred, and nothing is duplicated at length:
- * the compact sentence is used, because the page already states the result.
- *
- * A parameter that carries no product justification (P1, P7, the seating and
- * acoustic-treatment pages) yields nothing here, so commentary is never forced
- * onto a parameter it does not concern. Where a result depends on geometry,
- * placement or quantity rather than on the loudspeaker model, the authority's
- * own wording states that distinction — this component never overrides it.
- */
-
+import InlineSeatGrades from '../InlineSeatGrades';
+import { productExplanation } from './productExplanation';
 import React from 'react';
 
 import {
@@ -62,7 +43,7 @@ export const PARAMETERS_BY_PAGE_TYPE = Object.freeze({
 });
 
 export default function PrintParameterProductNote({
-  pageType,
+  pageType, sections,
   productsSelected,
   engineeringSummary,
   bassPerformance = null,
@@ -112,12 +93,12 @@ export default function PrintParameterProductNote({
   // related results are spoken as ONE observation — never three sentences that
   // each begin with the weakest seat (REPORT-08D).
   const productsLine = [...new Set(narratives.map((n) => n.productsLine).filter(Boolean))].join(' · ');
-  const reasoning = pageType === 'p5' && seatGroupResults(engineeringSummary?.project?.reportCounts?.seatResultsByParameter?.p5).length
-    ? 'The surround loudspeakers are assessed in adjacent pairs. The angle shown for each seat is the largest gap between neighbouring channels.'
-    : combinedSeatObservation({
-    paramIds: PARAMETERS_BY_PAGE_TYPE[String(pageType || '')] || [],
-    engineeringSummary,
-  }) || narratives.map((n) => n.compact).filter(Boolean).join(' ');
+  const explanation = narratives.length ? productExplanation(pageType, buildProductFacts(productsSelected), sections) : '';
+  const observation = combinedSeatObservation({
+    paramIds: PARAMETERS_BY_PAGE_TYPE[pageType] || [], engineeringSummary,
+  }) || narratives.map(n => n.compact).filter(Boolean).join(' ');
+  const reasoning = explanation && ['p5','p2-system-architecture'].includes(pageType)
+    ? explanation : [observation, explanation].filter(Boolean).join(' ');
 
   return (
     <div
@@ -192,7 +173,7 @@ export default function PrintParameterProductNote({
                 marginTop: '1mm',
               }}
             >
-              {reasoning}
+              <InlineSeatGrades text={reasoning} />
             </div>
           )}
         </>

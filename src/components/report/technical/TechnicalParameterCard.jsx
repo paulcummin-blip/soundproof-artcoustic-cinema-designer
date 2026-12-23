@@ -1,3 +1,4 @@
+import InlineSeatGrades from '../client/InlineSeatGrades';
 /**
  * TechnicalParameterCard.jsx
  * ---------------------------
@@ -259,7 +260,7 @@ export default function TechnicalParameterCard({
                 lineHeight: isScreen ? 1.45 : REPORT_TYPE_ROLES.body.leading,
               }}
             >
-              {productNarrative.text}
+              <InlineSeatGrades text={productNarrative.text} />
             </div>
           )}
         </div>

@@ -46,9 +46,21 @@ export default function LengthField({
       return;
     }
     const parsed = parseLengthInput(text, unit, { precisionM, allowNonPositive });
-    if (parsed !== null && parsed !== Number(valueM)) onCommitM(parsed);
+    // A value that displays identically is not a dimensional edit. This is what
+    // stops a rounded imperial reading, retyped or re-focused, from overwriting
+    // the authoritative metric dimension it was derived from.
+    const unchanged = parsed === null
+      || parsed === Number(valueM)
+      || formatLengthValue(parsed, unit) === shown;
+    if (!unchanged) onCommitM(parsed);
     else setDraft(shown);
   };
+
+  // Clear feedback while an entry cannot be read, without changing layout. The
+  // previous valid dimension is never damaged: nothing is committed on blur.
+  const unreadable = String(draft).trim() !== ""
+    && String(draft) !== shown
+    && parseLengthInput(draft, unit, { precisionM, allowNonPositive }) === null;
 
   return (
     <Input

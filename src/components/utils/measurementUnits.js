@@ -159,8 +159,9 @@ export function parseLengthInput(raw, unit, { precisionM = 0.001, allowNonPositi
     if (!parsed.ok) return null;
     const imperialMetres = parsed.metres;
     if (!allowNonPositive && imperialMetres <= 0) return null;
-    const imperialSteps = Math.round(imperialMetres / precisionM + 1e-9);
-    return Number((imperialSteps * precisionM).toFixed(6));
+    // ADI-INT-01A Amendment 1: a user-entered physical dimension is committed at
+    // whole-millimetre resolution, rounded once after the complete conversion.
+    return roundMetresToWholeMillimetre(imperialMetres);
   }
   const str = String(raw).trim().replace(",", ".");
   if (!str || str === "." || str === "-") return null;

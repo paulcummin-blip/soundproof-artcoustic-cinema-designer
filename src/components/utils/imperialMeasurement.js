@@ -19,12 +19,13 @@ export const MM_PER_FOOT = 304.8;
 export const INCHES_PER_FOOT = 12;
 export const IMPERIAL_UNIT = "ft";
 
-// Display resolution for feet-and-inches presentation: the nearest 1/16 inch
-// (1.5875 mm). Finer than any architectural drawing convention, and never
-// written back over a precise metric value (see LengthField's untouched-field
-// guard). Input accepts any 1/16 increment; storage keeps the existing 1 mm
-// canonical precision.
-export const DISPLAY_DENOMINATOR = 16;
+// Display resolution for feet-and-inches presentation: the nearest 1/8 inch
+// (3.175 mm). This is an architectural design drawing, not a manufacturing
+// tolerance: eighth-inch readings are legible and never imply precision the
+// design does not have. Input still accepts any finer fraction a designer
+// supplies (sixteenths and beyond); the completed entry is converted once and
+// committed at whole-millimetre resolution by the engineering input boundary.
+export const DISPLAY_DENOMINATOR = 8;
 
 // Typographic fractions a designer may paste from a plan or a specification.
 const VULGAR_FRACTIONS = {
@@ -44,6 +45,21 @@ const INCH_TOKEN = `(${NUM})\\s*(?:"|${INCH_WORDS})`;
 const METRIC_TOKEN = /(?:^|[^a-z0-9])(\d+(?:[.,]\d+)?)\s*(mm|cm|m)(?![a-z0-9])/i;
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+/**
+ * The engineering input boundary: nearest whole millimetre, exact halves away
+ * from zero. Applied ONCE, to the fully converted value, never to the feet,
+ * inches or fractional parts separately. The epsilon absorbs binary float
+ * residue from the exact inch conversion (147.5 in reads 3746.5000000000005 mm),
+ * so a true half still rounds away from zero.
+ */
+export function roundMetresToWholeMillimetre(metres) {
+  const n = Number(metres);
+  if (!Number.isFinite(n)) return null;
+  const mm = n * 1000;
+  const rounded = Math.floor(Math.abs(mm) + 0.5 + 1e-9);
+  return (mm < 0 ? -rounded : rounded) / 1000;
+}
 
 /** Typographic primes, curly quotes and vulgar fractions -> plain ASCII marks. */
 function normaliseInput(raw) {
@@ -216,7 +232,9 @@ export function formatImperial(metres) {
 
 /**
  * Dual presentation for issued documents: metric is primary, imperial secondary.
- *   4.5 m -> "4,500 mm (14' 9 3/16")"
+ *   4.5 m -> "4,500 mm (14' 9 1/8")"
+ * Both parts come from the same authoritative metric geometry; the imperial
+ * part is never used to derive the metric value.
  * Presentation only; used where the document measurement preference is "both".
  */
 export function formatDualMeasurement(metres, metricUnit = "mm") {
