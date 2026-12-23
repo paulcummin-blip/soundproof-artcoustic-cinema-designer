@@ -42,6 +42,7 @@ import AdminSpeakerPublicationReconciliation from './pages/AdminSpeakerPublicati
 import RP22ClientReport from './pages/RP22ClientReport';
 import DesignReviewPage from './pages/DesignReviewPage';
 import ProposalCentre from './pages/ProposalCentre';
+import Language from "./pages/Language";
 import ProjectProposalAssets from './pages/ProjectProposalAssets';
 import ProposalEditor from './pages/ProposalEditor';
 import ProposalDirectLink from '@/components/proposal/ProposalDirectLink';
@@ -160,6 +161,7 @@ const AuthenticatedApp = () => {
         <Route path="/RP22ClientReport" element={<AccessGate capability="soundProof"><ProjectGate><RP22ClientReport /></ProjectGate></AccessGate>} />
         <Route path="/DesignReview" element={<AccessGate capability="soundProof"><ProjectGate><DesignReviewPage /></ProjectGate></AccessGate>} />
         <Route path="/ProposalCentre" element={<AccessGate capability="soundProof"><ProposalCentre /></AccessGate>} />
+        <Route path="/Language" element={<AccessGate capability="soundProof"><Language /></AccessGate>} />
         <Route path="/ProjectProposalAssets" element={<AccessGate capability="soundProof"><ProjectGate requiresDesign={false}><ProjectProposalAssets /></ProjectGate></AccessGate>} />
         <Route path="/ProposalEditor" element={<AccessGate capability="soundProof"><ProposalEditor /></AccessGate>} />
         <Route path="/proposal/:proposalId" element={<AccessGate capability="soundProof"><ProposalDirectLink /></AccessGate>} />

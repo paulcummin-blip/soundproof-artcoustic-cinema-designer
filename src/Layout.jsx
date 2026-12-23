@@ -17,6 +17,7 @@ import {
   Layers3,
   Database,
   Settings,
+  Languages,
   Tags,
   UserCog,
   FileText,
@@ -107,6 +108,7 @@ const menuItems = [
   { title: "Dealer Branding", url: "/DealerBranding", icon: Palette, capability: "soundProof" },
   { title: "Users & Permissions", url: "/account/users", icon: UserCog, capability: "manageUsers" },
   { title: "Education", url: "/Education", icon: GraduationCap, capability: "soundProof", education: true },
+  { title: "Language", url: "/Language", icon: Languages, capability: "soundProof" },
   { title: "About Sound Proof", url: "/AboutSoundProof", icon: FileText, alwaysVisible: true },
 ];
 
