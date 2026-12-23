@@ -6,14 +6,25 @@
 // values are converted at the input and display boundaries and nothing here is
 // ever written back into geometry except the parsed result of an explicit edit.
 //
-// Metric only. Hz, dB, ms, degrees, m² / m³ and screen diagonals are NOT linear
-// design dimensions and never pass through this module.
+// ADI-INT-01A. `ft` is the imperial system (feet and inches). It is available
+// only to territories authorised by the central territory measurement policy
+// (base44/shared/international/territoryMeasurement.js), which the server
+// enforces; the exact conversion constants live in imperialMeasurement.js.
+// Hz, dB, ms, degrees, m² / m³ and screen diagonals are NOT linear design
+// dimensions and never pass through this module.
+
+import { IMPERIAL_UNIT, formatImperial } from "./imperialMeasurement.js";
 
 export const MEASUREMENT_UNITS = ["mm", "cm", "m"];
 export const DEFAULT_MEASUREMENT_UNIT = "m";
+export { IMPERIAL_UNIT };
+/** Every unit this authority can display, including the imperial system. */
+export const ALL_MEASUREMENT_UNITS = [...MEASUREMENT_UNITS, IMPERIAL_UNIT];
 
 // Exact metric factors (display units per metre).
 const PER_METRE = { mm: 1000, cm: 100, m: 1 };
+// 1 ft = 304.8 mm exactly.
+const METRES_PER_FOOT = 0.3048;
 
 // Two precisions, both presentation-only:
 //  - INPUT precision (formatLengthValue / formatPreciseLength): true 1 mm
@@ -26,32 +37,55 @@ const INPUT_DP = { mm: 0, cm: 1, m: 3 };
 const ORDINARY_DP = { mm: 0, cm: 0, m: 2 };
 
 export function normaliseMeasurementUnit(value) {
+  if (value === IMPERIAL_UNIT) return IMPERIAL_UNIT;
   return MEASUREMENT_UNITS.includes(value) ? value : DEFAULT_MEASUREMENT_UNIT;
 }
 
+/** A metric display sub-unit (mm / cm / m). Imperial is not a Project sub-unit. */
 export function isMeasurementUnit(value) {
   return MEASUREMENT_UNITS.includes(value);
+}
+
+export function isImperialUnit(value) {
+  return value === IMPERIAL_UNIT;
 }
 
 /** Metres -> numeric value in the display unit (unrounded). */
 export function metresToUnit(metres, unit) {
   const n = Number(metres);
   if (!Number.isFinite(n)) return null;
-  return n * PER_METRE[normaliseMeasurementUnit(unit)];
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return n / METRES_PER_FOOT;
+  return n * PER_METRE[u];
 }
 
 /** Display-unit value -> metres (unrounded). */
 export function unitToMetres(value, unit) {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
-  return n / PER_METRE[normaliseMeasurementUnit(unit)];
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return n * METRES_PER_FOOT;
+  return n / PER_METRE[u];
+}
+
+/**
+ * The display unit for a designer. ADI-INT-01A: the personal measurement system
+ * decides whether dimensions are shown in imperial; otherwise the project's
+ * metric sub-unit applies. Presentation only: no geometry is affected.
+ */
+export function resolveDisplayUnit({ system, metricUnit } = {}) {
+  return system === "imperial" ? IMPERIAL_UNIT : normaliseMeasurementUnit(metricUnit);
 }
 
 const trimZeros = (s) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
 
-/** Metres -> plain INPUT-precision number string in the unit (no suffix). */
+/**
+ * Metres -> plain INPUT-precision number string in the unit (no suffix).
+ * Imperial returns the architectural form ("20' 6""), whose marks are its unit.
+ */
 export function formatLengthValue(metres, unit) {
   const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return formatImperial(metres);
   const v = metresToUnit(metres, u);
   if (v === null) return "";
   return trimZeros(v.toFixed(INPUT_DP[u]));
@@ -60,22 +94,27 @@ export function formatLengthValue(metres, unit) {
 /** Metres -> ORDINARY display number string (no suffix): "1000" / "100" / "1.00". */
 export function formatDisplayValue(metres, unit) {
   const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return formatImperial(metres);
   const v = metresToUnit(metres, u);
   if (v === null) return "";
   const s = v.toFixed(ORDINARY_DP[u]);
   return /^-0(\.0+)?$/.test(s) ? s.slice(1) : s;
 }
 
-/** Metres -> ordinary display with suffix: "1.00 m" / "100 cm" / "1000 mm". */
+/** Metres -> ordinary display with suffix: "1.00 m" / "100 cm" / "1000 mm" / 20' 6" */
 export function formatLength(metres, unit) {
-  const s = formatDisplayValue(metres, unit);
-  return s === "" ? "" : `${s} ${normaliseMeasurementUnit(unit)}`;
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return formatImperial(metres);
+  const s = formatDisplayValue(metres, u);
+  return s === "" ? "" : `${s} ${u}`;
 }
 
 /** Metres -> true 1 mm precision with suffix: "7.075 m" / "707.5 cm" / "7075 mm". */
 export function formatPreciseLength(metres, unit) {
-  const s = formatLengthValue(metres, unit);
-  return s === "" ? "" : `${s} ${normaliseMeasurementUnit(unit)}`;
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return formatImperial(metres);
+  const s = formatLengthValue(metres, u);
+  return s === "" ? "" : `${s} ${u}`;
 }
 
 /** Drawing annotation text: the same ordinary display standard. */
@@ -87,10 +126,16 @@ export function formatDrawingLength(metres, unit) {
  * Signed variant for offsets/deltas: always shows the sign for non-zero values.
  */
 export function formatSignedLength(metres, unit) {
-  const s = formatDisplayValue(metres, unit);
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) {
+    const s = formatImperial(metres);
+    if (s === "" || s === '0"') return s;
+    return s.startsWith("-") ? s : `+${s}`;
+  }
+  const s = formatDisplayValue(metres, u);
   if (s === "") return "";
   const n = Number(s);
-  return `${n > 0 ? "+" : ""}${s} ${normaliseMeasurementUnit(unit)}`;
+  return `${n > 0 ? "+" : ""}${s} ${u}`;
 }
 
 /**
