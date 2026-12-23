@@ -5,6 +5,8 @@ import {approvedSummary, currentBrief, makeBrief, writeFilter} from '../../share
 import {prepareCorrespondenceForAi, preparationRequest, interpretPreparation} from '../../shared/projectBriefPreparation.js';
 import {CORRESPONDENCE_LIMIT, INSTALLER_COMMENTS_LIMIT, storeCorrespondenceResponse, readCorrespondence, decideInstallerCommentsWrite} from '../../shared/projectCorrespondence.js';
 
+import {readBriefFile} from '../../shared/briefVisualContext.js';
+
 const fail=(status,code)=>Response.json({code},{status});
 const ACTIONS=['read','save','read_correspondence','save_correspondence','save_installer_comments'];
 const WRITES=['save','save_correspondence','save_installer_comments'];
@@ -22,6 +24,12 @@ export default async function(req) {
     // brief from correspondence they hold. The request names no project and touches no
     // stored data: the text is sent as evidence only and the result is returned to the
     // dealer for review. Nothing is written until the dealer creates or saves a project.
+    if(body.action==='read_brief_file'){
+      try {
+        const note=await readBriefFile(body,Deno.env.get('OPENAI_API_KEY'));
+        return Response.json({note});
+      } catch {return fail(422,'FILE_UNREADABLE');}
+    }
     if(body.action==='interpret'){
       if(typeof body.source!=='string'||body.source.length>CORRESPONDENCE_LIMIT) return fail(400,'SOURCE_LENGTH');
       const clean=prepareCorrespondenceForAi(body.source);
