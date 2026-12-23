@@ -40,7 +40,7 @@ export default function useMeasurementUnit() {
       /** 'metric' | 'imperial' — the designer's own measurement system. */
       system,
       /** True when this designer enters and reads dimensions in feet and inches. */
-      imperial,
+      imperial: system === "imperial",
       /** The territory policy confirmed by the server (systems, default, options). */
       policy,
       /** metres -> ordinary display "4.52 m" | "452 cm" | "4520 mm" */
