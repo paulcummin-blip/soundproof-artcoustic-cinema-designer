@@ -8,6 +8,26 @@ export function assessOccurrence(row = {}) {
     rule, finding, evidence, unknown, next,
     ...(correction ? { correction: correction[1].toLowerCase() === 'yes' ? 'Attempt recorded' : 'No attempt recorded' } : {})
   });
+  if (row.user_blocked === true)
+    return result('dealer_blocked', 'The dealer was blocked.', 'The occurrence explicitly records a blocked user.',
+      'Recovery requires separate evidence.', 'Check the affected action and confirm that the dealer can complete it.');
+  const request = code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED';
+  const projects = row.page_path === '/Projects' && !row.project_id && !row.version_id;
+  const display = /^(?:poll|function):(?:getProfessionalProjectCapacity|getEffectivePromotion)$/.test(row.operation);
+  const activity = ['activity:recordAccountAccess', 'recordAccountAccess'].includes(row.operation);
+  if (projects && !row.http_status && (display || activity)) {
+    if (request && row.severity === 'low' && /^(poll|activity):/.test(row.operation))
+      return result('background_read', 'A background check failed on the Projects page.',
+        activity ? 'Session verification succeeded before activity logging failed.' : 'A scheduled refresh had a previously verified display value.',
+        'This event alone establishes neither dealer disruption nor recovery.',
+        'Look for a failed retry, a blocked action or an access failure in the same session.');
+    if ((request || (activity && code === 'AUTHENTICATION_CONTEXT_FAILED')) &&
+        (code === 'DATA_REQUEST_STALLED' || /Network Error|ERR_NETWORK/i.test(detail)))
+      return result('impact_unknown', 'Dealer impact is unconfirmed.',
+        'The Projects page recorded a stalled request or a missing network response.',
+        'This record cannot distinguish an initial request from background activity.',
+        'Check access, project opening and saves before deciding whether the dealer was affected.');
+  }
   if (report) {
     if (/^(?:writer_flag_off: )?The Astra writer is not enabled for this login/.test(detail))
       return result('writer_disabled','The writer was disabled for this login.', 'The eligibility check stopped the request before generation.',

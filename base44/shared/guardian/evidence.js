@@ -43,6 +43,7 @@ export function buildEvidence({ incident, occurrence }) {
     error_code: clip(row.error_code || head.error_code, 60),
     failure_mechanism: clip(row.failure_mechanism || head.failure_mechanism, 60),
     http_status: int(row.http_status ?? head.http_status),
+    user_blocked: typeof row.user_blocked === 'boolean' ? row.user_blocked : null,
     severity: clip(row.severity || head.severity, 20),
     runtime_environment: clip(row.runtime_environment || head.runtime_environment, 20),
     page_path: clip(row.page_path, 120),

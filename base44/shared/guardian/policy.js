@@ -11,7 +11,7 @@
  */
 
 export const GUARDIAN_VERSION = 'GUARDIAN-01A';
-export const DIAGNOSTIC_RULES_VERSION = 'rules-v1';
+export const DIAGNOSTIC_RULES_VERSION = 'rules-v2';
 
 /** The component name that marks a Guardian-originated record. Guardian never
  *  investigates a record carrying this component (no recursive monitoring). */

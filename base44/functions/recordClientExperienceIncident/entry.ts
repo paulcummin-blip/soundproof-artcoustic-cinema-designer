@@ -67,7 +67,7 @@ export default async function(req) {
    return Response.json(documentResult);
   }
   const result=await recordSystemIncident(base44,{
-   runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':clientFailureSeverity(operation,code),
+   runtime_environment:body.runtime_environment==='preview'?'preview':'deployed',component:authenticationFailure?'authentication':'user_experience',operation:testRunId?'controlled_alert_test':operation,error_code:code,severity:authenticationFailure?'critical':clientFailureSeverity(operation,code,{route,projectId,versionId,httpStatus,testRunId,userBlocked:body.user_blocked}),
    operation_id:authenticationFailure?safeAuthCorrelation(body.correlation_id):null,
    account_id:accountId,project_id:projectId,version_id:versionId,page_path:route,
    error_detail:detail,component_stack:stack,http_status:httpStatus,

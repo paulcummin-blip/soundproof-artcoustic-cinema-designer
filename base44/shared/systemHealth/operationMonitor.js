@@ -87,7 +87,13 @@ export function operationInitialStage(record) {
 }
 
 /** Severity of a browser-reported request failure (DATA_REQUEST_FAILED / DATA_REQUEST_STALLED). */
-export function clientFailureSeverity(operation, code) {
+export function clientFailureSeverity(operation, code, context = {}) {
+  if (context.route === '/Projects' && !context.projectId && !context.versionId &&
+      !context.httpStatus && !context.testRunId && context.userBlocked !== true) {
+    const poll = operation === 'poll:getProfessionalProjectCapacity' || operation === 'poll:getEffectivePromotion';
+    if (poll && (code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED')) return 'low';
+    if (operation === 'activity:recordAccountAccess' && code === 'DATA_REQUEST_FAILED') return 'low';
+  }
   const isRequestFailure = code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED';
   return isRequestFailure && isOptionalClientOperation(operation) ? 'low' : 'high';
 }

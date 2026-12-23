@@ -293,6 +293,7 @@ export const AuthProvider = ({ children }) => {
       // inactive accounts; it only records last_access_at for active, non-expired
       // accounts and returns the account's access state.
       if (effectiveUser.role !== 'admin') {
+        const activityStarted = Date.now();
         try {
           checkStage.current = 'recordAccountAccess';
           // recordAccountAccess is a non-blocking account-activity recording, not
@@ -348,7 +349,8 @@ export const AuthProvider = ({ children }) => {
           if (isUnexpectedAuthFailure(err)) {
             reportClientFailure({
               code: 'DATA_REQUEST_FAILED',
-              operation: 'recordAccountAccess',
+              operation: err?.code === 'ERR_NETWORK' && !authFailureStatus(err) && Date.now() - activityStarted < 3000 && window.location.pathname === '/Projects'
+                ? 'activity:recordAccountAccess' : 'recordAccountAccess',
               correlationId: correlationId.current,
               http_status: authFailureStatus(err) || undefined,
               detail: 'Account activity recording failed; HTTP status: ' + authFailureStatus(err)

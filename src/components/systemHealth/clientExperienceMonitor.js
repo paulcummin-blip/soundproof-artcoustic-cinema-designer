@@ -107,6 +107,42 @@ function invokeOptional(target,name,data,{timeoutMs=OPTIONAL_REQUEST_TIMEOUT_MS,
  });
 }
 const excluded=/^(getAccountAccessContext|recordAccountAccess|recordAccessJourney|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|manageSystemHealthIncident|generateProposal)$/;
+// Only the two read-only display refreshes may use this channel. No request
+// data is accepted. Initial, retry and post-action reads use ordinary invoke.
+async function invokeDisplayPoll(target, name) {
+  if (!['getProfessionalProjectCapacity', 'getEffectivePromotion'].includes(name))
+    throw new Error('Unsupported display poll');
+  const scope = getExperienceContext();
+  const ordinary = 'function:' + name;
+  const scheduled = 'poll:' + name;
+  let timer;
+  try {
+    return await Promise.race([
+      target.invoke(name, {}),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error('Display refresh timed out'), { pollTimeout: true })), 120000);
+      })
+    ]);
+  } catch (error) {
+    const status = Number(error?.response?.status || error?.status || 0);
+    const timeout = error?.pollTimeout === true;
+    const transportFailure = !status && (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error');
+    const quiet = scope.pagePath === '/Projects' && !scope.projectId && !scope.versionId &&
+      (transportFailure || (timeout && browser() && document.visibilityState === 'hidden'));
+    reportClientFailure({
+      ...scope, operation: quiet ? scheduled : ordinary,
+      code: timeout ? 'DATA_REQUEST_STALLED' : 'DATA_REQUEST_FAILED',
+      http_status: status || null,
+      detail: quiet ? (timeout ? 'Scheduled display refresh stalled while hidden.' : 'Scheduled display refresh lost its network response.')
+        : 'Display refresh failed. HTTP status: ' + (status || 'unavailable') + '. ' + safeDiagnostic(error?.message, 200)
+    });
+    if (quiet) throw Object.assign(new Error('Scheduled read interrupted'), { quietPoll: true });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function instrumentClientExperience(client){
  const wrap=(fn,owner,operation)=>function(...args){
   const scope=getExperienceContext();
@@ -127,6 +163,7 @@ export function instrumentClientExperience(client){
   });
  };
  const functionClient=new Proxy(client.functions,{get(target,key){
+  if(key==='invokeDisplayPoll')return name=>invokeDisplayPoll(target,name);
   if(key==='invokeOptional')return (name,data,options)=>invokeOptional(target,name,data,options);
   if(key!=='invoke')return Reflect.get(target,key);
   return (name,...args)=>excluded.test(name)?target.invoke(name,...args):wrap(target.invoke,target,`function:${name}`)(name,...args);
