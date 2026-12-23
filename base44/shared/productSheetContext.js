@@ -3,8 +3,11 @@ import { PRODUCT_CATALOGUE } from './proposalProductCatalogue.js';
 
 // Artcoustic, The Art of Sound Reproduction (info.pdf), pp. 1-5.
 // Design context only. Shared by both writers, independent of lesson ranking.
-const rangeModels = new Map(PRODUCT_CATALOGUE.filter(p => ['evolve','spitfire'].includes(p.family))
+const rangeModels = new Map(PRODUCT_CATALOGUE.filter(p => ['evolve','spitfire'].includes(p.family) || p.key==='architect-4-2-mk2')
   .map(p => [p.label.toUpperCase(),p]));
+// The name the documents print, where the catalogue label is written differently.
+const printedNames={'architect-mikro':'MIKRO Ci','architect-4-2-mk2':'ARCHITECT 4-2 Mk II'};
+const nameOf=product=>printedNames[product.key] || product.label;
 const selection = 'Explain the model choice from the required sound level at the listening distance for its channel role. Sensitivity describes output for a given drive under comparable conditions. Available SPL is a separate limit. Use the published in-room assessment to establish whether the target is met. Preserve shortfalls and seat scope. Never convert a catalogue peak into a seat result or infer a grade from sensitivity. Where recorded, explain how mounting affects placement and aiming. Do not claim universal superiority for flush or on-wall mounting. Do not invent installer intent, alternative comparisons or guarantees.';
 const arrayNote = 'Only for the listed arrays, driver orientation can shape directivity. Require project evidence for coverage or mounting benefits. Never infer uniform sound, reduced distortion or a fixed distance loss.';
 
@@ -35,6 +38,12 @@ for(const product of rangeModels.values()){
   sheets.set(key,{source:product.key==='evolve-1'?manual:'SL '+key+'.pdf',manual,page:data,context});
 }
 add('ARCHITECT 2-1','SL ARCHITECT 2-1','Recessed wall or ceiling installation. Use the scheduled role and recorded mounting position.');
+// ADI-WRITER-03B.1. Shared by the two confirmed equivalents, each under its own name. The
+// original ARCHITECT 4-2 receives none of it. Technology only: ratings stay in the workbook.
+const angledOverhead='Overhead loudspeaker for immersive ceiling channels. Its drive units are set at an angle, so sound can be directed towards the listening area rather than straight down. Call them angled drive units, never a line array or time-aligned technology. Controlled directivity, high sensitivity and output capability suit it to overhead channels. Relate coverage to the recorded mounting position and seating geometry. More precise localisation of overhead sound is a design aim, never a stated result. Say that coverage serves all the seating only where the published results establish it. Its shallow form can help architectural integration, but never say it fits a particular ceiling void unless the recorded installation confirms it. Choose only what is relevant to this design. Use this product name and never relate it to another model.';
+for(const key of ['SPITFIRE CLOUD','ARCHITECT 4-2 MKII']) {
+  sheets.set(key,{source:'Artcoustic Architect Series owner\'s manual',context:angledOverhead});
+}
 for (const [size,width] of Object.entries({S:1094,M:1227,L:1449,XL:1672,XXL:1904,XXXL:2180})) {
   const name='MULTI SOUNDBAR '+size+' '+width;
   add(name,'SL '+name,'Single-channel and LCR wiring have different ratings. Only discuss the documented configuration. Never infer wiring from the width.');
@@ -64,15 +73,17 @@ export function sheetContext(pack) {
       // The schedule prints where a product stands after its quantity, and prints no
       // quantity for a single cabinet: 'SUB3-12 (front)', 'C4-1 × 2 centre cabinets (vertical)'.
       const key=item.trim().replace(/\s+/g,' ').replace(/ \((?:FRONT|REAR)\)$/,'').replace(/ CENTRE CABINETS(?: \((?:VERTICAL|HORIZONTAL)\))?$/,'').replace(/^(?:ARTCOUSTIC )?(?:SL )?/,'')
-        .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([234]-12)(?: SUBWOOFER)?$/,'SUB$1').replace(/^SUB ?4-12 INFRA(?: SUBWOOFER)?$/,'SUB4-12');
+        .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([234]-12)(?: SUBWOOFER)?$/,'SUB$1').replace(/^SUB ?4-12 INFRA(?: SUBWOOFER)?$/,'SUB4-12')
+        // Printed as 'ARCHITECT 4-2 mk II'. The unsuffixed name is the original product.
+        .replace(/^ARCHITECT 4[-.]2 MK ?(?:II|2)$/,'ARCHITECT 4-2 MKII');
       const product=rangeModels.get(key.replace(/^(?:SPITFIRE )?Q ?(?=\d)/,'Q'));
       if(product) selected.add(product);
       // The schedule prints 'MIKRO Ci' for the existing product keyed architect-mikro.
-      const match=product || (key==='MIKRO CI' ? {key:'architect-mikro',label:'MIKRO Ci'} : PRODUCT_CATALOGUE.find(p=>p.label.toUpperCase()===key));
+      const match=product || (key==='MIKRO CI' ? {key:'architect-mikro'} : PRODUCT_CATALOGUE.find(p=>p.label.toUpperCase()===key));
       const record=match && writerSpec(match.key);
-      if(record) specs.set(match.key,{model:match.label,...record});
+      if(record) specs.set(match.key,{model:nameOf(match),...record});
       if(product && qReference[product.label]) found.set(product.label,{model:product.label,...sheets.get(product.label)});
-      if(sheets.has(key)) found.set(key,{model:key,...sheets.get(key)});
+      if(sheets.has(key)) found.set(key,{model:match && printedNames[match.key] || key,...sheets.get(key)});
     }
   }
   const evolve=[...selected].filter(p=>manualData.has(p.key));
@@ -84,7 +95,7 @@ export function sheetContext(pack) {
       authority:'The workbook is the sole product specification source. Internal context only. Use no other literature for ratings. Omit unverified facts, use only the supplied driver configuration. Never copy reference SPL to seats, combine operating conditions or replace published room results.',
       technologySource:'https://www.artcoustic.com/technology',
       technology:'Where relevant, explain one supported decision in the room. Separating bass placement from the screen channels can let the designer position dialogue with the image. Consider consistent tonal character across channels as an aim, not a guaranteed result. For overheads relate placement to the listening area. Avoid generic claims of clarity, efficiency or perfect matching.'} : {}),
-    ...(selected.size ? {selection, applies_to:[...selected].map(p=>p.label)} : {}),
+    ...(selected.size ? {selection, applies_to:[...selected].map(nameOf)} : {}),
     ...(evolve.length ? {evolveDesign:ethos} : {}),
     ...(evolveArrays.length ? {evolveArrays,etaa} : {}),
     ...(arrays.length ? {arrays, arrayNote} : {}),

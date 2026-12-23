@@ -1,7 +1,14 @@
 // Extracted from the named workbook only. Keys join to existing products.
 // SPL in dB at 1 m. Standard CF6 peak is separate from filtered results.
 export const sourceWorkbook='1. New specs Dolby Style 19-11-2026.xlsx';
+// ADI-WRITER-03B.1, confirmed by Paul, 23 Dec 2026: Spitfire Cloud and ARCHITECT 4-2 Mk II
+// are technically equivalent, so one approved record serves both names. It is never the
+// record of the original ARCHITECT 4-2, which is a different product. The column's separate
+// 132 dB and 138 dB entries are not approved for either loudspeaker and are left out.
+const cloudAndArchitectMk2={"source":"Specs Spitfire Q series!J","rangeHz":[100,20000],"usableLFminus6Hz":97,"coverageHV":[90,45],"ohms":4,"sensitivity1W":98,"powerW":120,"continuous1m":114,"peakCF6_1m":120,"drivers":"Four 3-inch drive units and two 1-inch ring radiators"};
 const records={
+  'spitfire-cloud': cloudAndArchitectMk2,
+  'architect-4-2-mk2': cloudAndArchitectMk2,
   'evolve-1': {"source":"Specs Evolve Series!H","rangeHz":[120,20000],"usableLFminus6Hz":118,"coverageHV":[90,90],"ohms":8,"sensitivity1W":93,"powerW":30,"continuous1m":104,"peakCF6_1m":110,"drivers":"FR – 3” woofer (x 1)"},
   'evolve-1-1': {"source":"Specs Evolve Series!N","rangeHz":[90,40000],"usableLFminus6Hz":87,"coverageHV":[90,90],"ohms":8,"sensitivity1W":93,"powerW":30,"continuous1m":102,"peakCF6_1m":108,"drivers":"FR – 3” woofer (x 1) HF 1.5” (x 1)"},
   'evolve-2-1': {"source":"Specs Evolve Series!P","rangeHz":[90,40000],"usableLFminus6Hz":87,"coverageHV":[70,90],"ohms":4,"sensitivity1W":97,"powerW":60,"continuous1m":108,"peakCF6_1m":114,"drivers":"FR – 3” woofer (x 2) HF 1.5” (x 1)"},

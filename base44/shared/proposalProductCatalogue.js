@@ -103,7 +103,7 @@ export const PRODUCT_CATALOGUE = Object.freeze([
   { key: 'evolve-6-3', label: 'Evolve 6-3', family: 'evolve', kind: 'surround', array: true },
   { key: 'evolve-8-4', label: 'Evolve 8-4', family: 'evolve', kind: 'surround', array: true },
   { key: 'architect-2-1', label: 'Architect 2-1', family: 'architect', kind: 'overhead' },
-  { key: 'architect-4-2-mk2', label: 'Architect 4-2 MkII', family: 'architect', kind: 'overhead', aliases: ['architect 4-2 mk2', 'architect 4.2 mkii'] },
+  { key: 'architect-4-2-mk2', label: 'Architect 4-2 MkII', family: 'architect', kind: 'overhead', aliases: ['architect 4-2 mk2', 'architect 4.2 mkii', 'architect 4-2 mkii', 'architect 4-2 mk ii'] },
   { key: 'spitfire-cloud', label: 'Spitfire Cloud', family: 'spitfire', kind: 'overhead', aliases: ['cloud'] },
   { key: 'architect-4-2', label: 'Architect 4-2', family: 'architect', kind: 'overhead' },
   { key: 'architect-pas2-2', label: 'Architect PAS2-2', family: 'architect', kind: 'overhead' },
