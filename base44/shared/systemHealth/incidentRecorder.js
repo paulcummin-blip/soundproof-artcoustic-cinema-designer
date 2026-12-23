@@ -203,7 +203,12 @@ async function recordIncidentOccurrence(serviceClient, details) {
   const env = runtime_environment === 'preview' ? 'preview' : 'production';
 
   // 1. Compute failure mechanism and notification group key.
-  const failureMechanism = normalizeFailureMechanism({ error_code, http_status, component, operation, detail: error_detail });
+  // A low-priority refresh must never claim the initial notification for
+  // a later dealer action with the same generic request error.
+  const background = severity === 'low' && component === 'user_experience' &&
+    ['poll:getProfessionalProjectCapacity','poll:getEffectivePromotion','activity:recordAccountAccess'].includes(operation);
+  const failureMechanism = background ? 'BACKGROUND_' + error_code :
+    normalizeFailureMechanism({ error_code, http_status, component, operation, detail: error_detail });
   const accountScope = account_id || 'internal';
   const groupKey = computeNotificationGroupKey({ failure_mechanism: failureMechanism, runtime_environment: env, account_id: accountScope });
 

@@ -10,8 +10,8 @@ export function useCommercialPoll(name, projects, setState, loading, config) {
       projects, loading, valid: config.valid,
       apply: data => setState(config.map(data)),
       clear: () => setState(config.empty),
-      read: background => background
-        ? base44.functions.invokeDisplayPoll(name)
+      read: (background, retry) => background || retry
+        ? base44.functions.invokeDisplayPoll(name, retry)
         : base44.functions.invoke(name, {}),
       report: detail => reportClientFailure({ code: 'DATA_REQUEST_FAILED', operation: 'function:' + name, detail })
     });

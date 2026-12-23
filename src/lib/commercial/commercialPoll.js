@@ -18,7 +18,7 @@ export function commercialPoll({read, apply, clear, loading, projects, valid, re
     queued = false;
     if (!background) loading(true);
     try {
-      const response = await read(background);
+      const response = await read(background, retry);
       if (stopped || queued) return;
       if (!valid(response?.data)) {
         report('Incomplete commercial display response.');

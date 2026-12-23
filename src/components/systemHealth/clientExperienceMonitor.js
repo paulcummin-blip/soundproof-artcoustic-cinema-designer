@@ -109,7 +109,7 @@ function invokeOptional(target,name,data,{timeoutMs=OPTIONAL_REQUEST_TIMEOUT_MS,
 const excluded=/^(getAccountAccessContext|recordAccountAccess|recordAccessJourney|recordClientExperienceIncident|recordReportReadinessIncident|manageMonitoredOperation|manageSystemHealthConfig|manageSystemHealthIncident|generateProposal)$/;
 // Only the two read-only display refreshes may use this channel. No request
 // data is accepted. Initial, retry and post-action reads use ordinary invoke.
-async function invokeDisplayPoll(target, name) {
+async function invokeDisplayPoll(target, name, retry) {
   if (!['getProfessionalProjectCapacity', 'getEffectivePromotion'].includes(name))
     throw new Error('Unsupported display poll');
   const scope = getExperienceContext();
@@ -127,7 +127,7 @@ async function invokeDisplayPoll(target, name) {
     const status = Number(error?.response?.status || error?.status || 0);
     const timeout = error?.pollTimeout === true;
     const transportFailure = !status && (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error');
-    const quiet = scope.pagePath === '/Projects' && !scope.projectId && !scope.versionId &&
+    const quiet = !retry && scope.pagePath === '/Projects' && !scope.projectId && !scope.versionId &&
       (transportFailure || (timeout && browser() && document.visibilityState === 'hidden'));
     reportClientFailure({
       ...scope, operation: quiet ? scheduled : ordinary,
@@ -163,7 +163,7 @@ export function instrumentClientExperience(client){
   });
  };
  const functionClient=new Proxy(client.functions,{get(target,key){
-  if(key==='invokeDisplayPoll')return name=>invokeDisplayPoll(target,name);
+  if(key==='invokeDisplayPoll')return (name,retry)=>invokeDisplayPoll(target,name,retry);
   if(key==='invokeOptional')return (name,data,options)=>invokeOptional(target,name,data,options);
   if(key!=='invoke')return Reflect.get(target,key);
   return (name,...args)=>excluded.test(name)?target.invoke(name,...args):wrap(target.invoke,target,`function:${name}`)(name,...args);

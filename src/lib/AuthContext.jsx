@@ -349,7 +349,7 @@ export const AuthProvider = ({ children }) => {
           if (isUnexpectedAuthFailure(err)) {
             reportClientFailure({
               code: 'DATA_REQUEST_FAILED',
-              operation: err?.code === 'ERR_NETWORK' && !authFailureStatus(err) && Date.now() - activityStarted < 3000 && window.location.pathname === '/Projects'
+              operation: (err?.code === 'ERR_NETWORK' || err?.message === 'Network Error') && !authFailureStatus(err) && Date.now() - activityStarted < 3000 && window.location.pathname === '/Projects'
                 ? 'activity:recordAccountAccess' : 'recordAccountAccess',
               correlationId: correlationId.current,
               http_status: authFailureStatus(err) || undefined,

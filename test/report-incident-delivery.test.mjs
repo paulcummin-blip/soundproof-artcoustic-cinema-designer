@@ -130,3 +130,23 @@ test('occurrence count and notifications sent count are distinct',async()=>{
  assert.equal(f.rows[0].notifications_sent_count,1,'only 1 email sent');
  assert.equal(f.occurrences.length,3,'3 occurrence records in the database');
 });
+test('a quiet Projects refresh cannot consume a later dealer alert', async () => {
+ const {clientFailureSeverity} = await import('../base44/shared/systemHealth/operationMonitor.js');
+ for (const code of ['DATA_REQUEST_FAILED','DATA_REQUEST_STALLED']) {
+  const f=fixture();
+  const record = operation => recordSystemIncident(f.client, {
+   runtime_environment:'deployed', account_id:'account-a', page_path:'/Projects',
+   component:'user_experience', error_code:code, operation,
+   severity:clientFailureSeverity(operation,code,{route:'/Projects'})
+  });
+  await record('poll:getEffectivePromotion');
+  assert.equal(f.occurrences.length,1);
+  assert.equal(f.mail.length,0);
+  await record('function:getEffectivePromotion');
+  assert.equal(f.mail.length,1);
+  assert.equal(f.rows.length,2);
+  await record('poll:getProfessionalProjectCapacity');
+  assert.equal(f.mail.length,1);
+  assert.equal(f.occurrences.length,3);
+ }
+});
