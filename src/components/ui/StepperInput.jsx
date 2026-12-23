@@ -60,7 +60,10 @@ export default function StepperInput({
     const raw = e.target.value;
     // Allow partial typing
     const allowed = lengthUnit
-      ? /^-?\d*[.,]?\d*$/.test(raw)
+      ? (isImperialUnit(lengthUnit)
+        // Feet and inches, fractions and typographic primes are valid typing.
+        ? lengthDraftPattern(lengthUnit).test(raw)
+        : /^-?\d*[.,]?\d*$/.test(raw))
       : /^-?\d*\.?\d*$/.test(raw);
     if (allowed || raw === '') {
       setDraft(raw);
