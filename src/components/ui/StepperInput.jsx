@@ -72,9 +72,19 @@ export default function StepperInput({
 
   const commitDraft = () => {
     if (draft === null) return;
-    const parsed = lengthUnit
-      ? parseLengthInput(draft, lengthUnit, { allowNonPositive: true })
-      : parseFloat(draft);
+    if (lengthUnit) {
+      const parsed = parseLengthInput(draft, lengthUnit, { allowNonPositive: true });
+      // A value that displays identically is not a dimensional edit: focusing a
+      // field, retyping the shown imperial reading or tabbing through it must
+      // never rewrite the authoritative metric dimension.
+      if (parsed !== null
+        && formatLengthValue(parsed, lengthUnit) !== formatLengthValue(value, lengthUnit)) {
+        onChange(clamp(round(parsed)));
+      }
+      setDraft(null);
+      return;
+    }
+    const parsed = parseFloat(draft);
     if (Number.isFinite(parsed)) {
       onChange(clamp(round(parsed)));
     } else {
@@ -101,7 +111,7 @@ export default function StepperInput({
     <div className={`relative flex items-stretch ${disabled && !highlighted ? 'opacity-50' : ''}`}>
       <input
         type="text"
-        inputMode="decimal"
+        inputMode={isImperialUnit(lengthUnit) ? 'text' : 'decimal'}
         value={displayValue}
         onChange={handleChange}
         onFocus={onFocus || undefined}
