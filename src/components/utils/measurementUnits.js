@@ -13,7 +13,7 @@
 // Hz, dB, ms, degrees, m² / m³ and screen diagonals are NOT linear design
 // dimensions and never pass through this module.
 
-import { IMPERIAL_UNIT, formatImperial } from "./imperialMeasurement.js";
+import { IMPERIAL_UNIT, formatImperial, parseImperialDimension } from "./imperialMeasurement.js";
 
 export const MEASUREMENT_UNITS = ["mm", "cm", "m"];
 export const DEFAULT_MEASUREMENT_UNIT = "m";
