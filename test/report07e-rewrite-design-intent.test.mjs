@@ -116,7 +116,8 @@ describe('REPORT-07E — the rewrite asks for a fresh Design Intent', () => {
 
   it('commits through the one existing write path, which touches only the Design Intent field', () => {
     expect(REWRITE_HOOK).toMatch(/narrative_record:\s*record/);
-    expect(COMMIT).toMatch(/design_intent:\s*narrativeRecord/);
+    // ADI-WRITER-03B: the same field, keeping the product explanations saved beside it.
+    expect(COMMIT).toMatch(/\{ \.\.\.existingPayload, design_intent:\s*carryProductCommentary\(narrativeRecord, existingPayload\.design_intent\) \}/);
     expect(COMMIT).toMatch(/ReportSnapshot\.update/);
   });
 

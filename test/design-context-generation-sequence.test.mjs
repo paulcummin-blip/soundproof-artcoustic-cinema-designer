@@ -8,7 +8,7 @@ import Renderer,{act} from 'react-test-renderer';
 const require=createRequire(import.meta.url);
 test('first generation waits for confirmed persistence, never calls writer after failure, and forwards retry revision',async()=>{
 let snapshot={id:'test',generated_at:'test-generation',payload:{},source_fingerprints:{}};
-let resolveReview,rejectReview;const calls=[];
+let resolveReview,rejectReview;const calls=globalThis.__contextSequencingCalls=[];
 globalThis.window={localStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},dispatchEvent:()=>{}};
 globalThis.__contextSequencingApi={entities:{ReportSnapshot:{filter:async()=>({items:[snapshot]})}},functions:{invoke:async(name,body)=>{calls.push({name,body});snapshot={...snapshot,payload:{design_intent:{status:'accepted'}}};return{data:{ok:true}}}}};
 let source=await fs.readFile(new URL('../src/components/report/projectReport/useAutoDesignIntent.js',import.meta.url),'utf8');
@@ -17,6 +17,8 @@ source=source.replace("from 'react'","from "+JSON.stringify(pathToFileURL(requir
 for(const name of ['autoDesignIntentStorage','autoDesignIntentGate','reportNarrativeCurrent'])source=source.replace("from './"+name+"'","from "+JSON.stringify(new URL('../src/components/report/projectReport/'+name+'.js',import.meta.url).href));
 // This case exercises ordinary owner sequencing. The shared path has its own lease tests.
 source=source.replace(/^import .* from ['"](@\/components\/|\.\.\/sharedProjectReportRead).*$/gm,'')
+  // ADI-WRITER-03B: the optional product explanations, asked for after the narrative.
+  .replace("import { requestProductCommentary } from './requestProductCommentary';","const requestProductCommentary=async(ids)=>{globalThis.__contextSequencingCalls.push({name:'productCommentary',body:ids})};")
   .replace("from './reconcileIntentTimeout.js'","from "+JSON.stringify(new URL('../src/components/report/projectReport/reconcileIntentTimeout.js',import.meta.url).href));
 source="const isSharedProject=()=>false, documentEditingFields=()=>({}), reportClientFailure=()=>{};\n"+source;
 const {default:useIntent}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
@@ -31,6 +33,6 @@ assert.equal(calls.length,0,'no writer after unsuccessful save');assert.equal(ap
 let pending;await act(async()=>{pending=api.retry();});
 assert.equal(calls.length,0,'retry also awaits persistence');
 await act(async()=>{resolveReview({contextRevision:'dc2:confirmed:revision',skippedQuestionIds:[]});await pending;});
-assert.equal(calls.length,1);assert.equal(calls[0].name,'generateReportDesignIntent');assert.equal(calls[0].body.context_revision,'dc2:confirmed:revision');assert.equal(api.status,'complete');
+assert.deepEqual(calls.map(c=>c.name),['generateReportDesignIntent','productCommentary'],'one narrative call, then one optional commentary call');assert.equal(calls[0].name,'generateReportDesignIntent');assert.equal(calls[0].body.context_revision,'dc2:confirmed:revision');assert.equal(api.status,'complete');
 }finally{await act(async()=>view?.unmount());delete globalThis.window;delete globalThis.__contextSequencingApi;}
 });
