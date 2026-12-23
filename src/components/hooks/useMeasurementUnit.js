@@ -25,6 +25,8 @@ export default function useMeasurementUnit() {
   const projectId = useActiveProjectId();
   useMeasurementPreferenceVersion();
   const unit = getProjectMeasurementUnit(projectId);
+  const system = getMeasurementSystem();
+  const policy = getMeasurementPolicy();
 
   const setUnit = useCallback(
     (next) => setProjectMeasurementUnit(projectId, next),
