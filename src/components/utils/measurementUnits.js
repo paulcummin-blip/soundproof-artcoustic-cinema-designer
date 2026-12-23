@@ -237,9 +237,16 @@ export function lengthStepInUnit(stepM, unit) {
   return v === null ? null : Number(v.toFixed(6));
 }
 
+// Imperial drafts may contain feet and inch marks, fractions, typographic
+// primes and an explicitly labelled metric measurement. Permissive while typing;
+// parseLengthInput decides on commit.
+const IMPERIAL_DRAFT_PATTERN = /^-?[\d\s'′’"″.,\/a-zA-Z½¼¾⅛⅜⅝⅞]*$/;
+
 /** Allowed typing pattern for a draft field in this unit. */
 export function lengthDraftPattern(unit) {
-  return normaliseMeasurementUnit(unit) === "mm" ? /^\d*\.?\d*$/ : /^\d*[.,]?\d*$/;
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) return IMPERIAL_DRAFT_PATTERN;
+  return u === "mm" ? /^\d*\.?\d*$/ : /^\d*[.,]?\d*$/;
 }
 
 /**
@@ -250,6 +257,11 @@ export function lengthDraftPattern(unit) {
 export function formatLengthList(metresList, unit, separator = " × ") {
   const u = normaliseMeasurementUnit(unit);
   if (!Array.isArray(metresList) || metresList.length === 0) return "";
+  if (u === IMPERIAL_UNIT) {
+    // Each imperial part carries its own marks, so no trailing unit is added.
+    const imperial = metresList.map((m) => formatImperial(m));
+    return imperial.some((p) => p === "") ? "" : imperial.join(separator);
+  }
   const parts = metresList.map((m) => formatLengthValue(m, u));
   return parts.some((p) => p === "") ? "" : `${parts.join(separator)} ${u}`;
 }
