@@ -26,8 +26,10 @@ export const TREATMENTS = Object.freeze({
 });
 export const TREATMENT_IDS = Object.keys(TREATMENTS);
 
-/** Printed darkness (0 to 1) at which a pixel counts as part of a drawn line. */
-const INK = 0.25;
+/** Fainter than this is page, not drawing. */
+const PAGE = 0.06;
+/** A pixel is part of a line at this share of the artwork's own full ink, so pale artwork is read as completely as dark. */
+const INK_SHARE = 0.3;
 /** Away from the middle of a gap, distance to the nearest line rises about 1 per pixel. */
 const SLOPE = 0.75;
 /** A gap narrower than this (half-width, source pixels) is left exactly as drawn. */
@@ -88,6 +90,13 @@ function halfWidths(distance, width, height) {
   return half;
 }
 
+/** The darkness of this artwork's own full ink, and where its lines begin. */
+export function inkLevels(darkness) {
+  const inks = darkness.filter((value) => value > PAGE).sort();
+  const full = inks[Math.floor(inks.length * 0.9)] || 0;
+  return { full, line: Math.max(PAGE, full * INK_SHARE) };
+}
+
 const median = (values) => (values.length ? values.sort((a, b) => a - b)[values.length >> 1] : 0);
 
 /** Printed darkness of the visible part of an artwork, 0 to 1. */
@@ -107,23 +116,19 @@ export function printedDarkness(data, imageWidth, crop) {
 export function analyseArtwork(data, imageWidth, crop) {
   const { width, height } = crop;
   const darkness = printedDarkness(data, imageWidth, crop);
-  const ink = Uint8Array.from(darkness, (value) => (value >= INK ? 1 : 0));
+  const levels = inkLevels(darkness);
+  const ink = Uint8Array.from(darkness, (value) => (value >= levels.line ? 1 : 0));
   const distance = distanceTo(ink, width, height);
   const inner = distanceTo(ink.map((value) => 1 - value), width, height);
   const core = halfWidths(inner, width, height);
   const lines = [];
-  const inks = [];
-  ink.forEach((value, i) => {
-    if (!value) return;
-    inks.push(darkness[i]);
-    if (core[i] === inner[i]) lines.push(2 * inner[i] - 1);
-  });
-  inks.sort((a, b) => a - b);
+  ink.forEach((value, i) => { if (value && core[i] === inner[i]) lines.push(2 * inner[i] - 1); });
   return {
-    crop, darkness, ink, distance,
+    crop, darkness, distance,
     half: halfWidths(distance, width, height),
     linePx: median(lines),
-    inkDarkness: inks[Math.floor(inks.length * 0.9)] || 0,
+    inkDarkness: levels.full,
+    lineDarkness: levels.line,
   };
 }
 
@@ -160,8 +165,8 @@ export function treatArtwork(data, imageWidth, analysis, treatment, mmPerPx) {
 }
 
 /** Separate white areas (drivers, panels) of at least `minShare` of the artwork. */
-export function whiteAreas(darkness, width, minShare = 0.0005) {
-  const seen = Uint8Array.from(darkness, (value) => (value >= INK ? 1 : 0));
+export function whiteAreas(darkness, width, lineDarkness, minShare = 0.0005) {
+  const seen = Uint8Array.from(darkness, (value) => (value >= lineDarkness ? 1 : 0));
   const areas = [];
   for (let start = 0; start < seen.length; start += 1) {
     if (seen[start]) continue;

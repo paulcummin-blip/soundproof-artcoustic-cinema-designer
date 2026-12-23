@@ -92,7 +92,7 @@ export function createTreatmentDesk() {
         ms, kb: pngKb(output.dataUrl),
         linePx: analysis.linePx,
         growthPx: lineGrowthPx(TREATMENTS[id], analysis, mmPerPx),
-        areas: whiteAreas(printedDarkness(data, resource.width, crop), crop.width),
+        areas: whiteAreas(printedDarkness(data, resource.width, crop), crop.width, analysis.lineDarkness),
       },
     };
     treated.set(key, entry);

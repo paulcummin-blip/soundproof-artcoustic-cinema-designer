@@ -195,7 +195,7 @@ test('the original is returned byte for byte and is never changed by a candidate
 test('candidates add ink only inside the crop, never remove it and never close a detail', () => {
   const source = drawing();
   const analysis = analyseArtwork(source, SIZE, crop);
-  const areas = whiteAreas(printedDarkness(source, SIZE, crop), crop.width);
+  const areas = whiteAreas(printedDarkness(source, SIZE, crop), crop.width, analysis.lineDarkness);
   let last = 0;
   for (const id of ['A', 'C1', 'C2', 'C3']) {
     const result = treatArtwork(source, SIZE, analysis, TREATMENTS[id], 0.004);
@@ -209,7 +209,7 @@ test('candidates add ink only inside the crop, never remove it and never close a
     }
     assert.ok(ink > last, `${id} is stronger than the one before`);
     last = ink;
-    assert.equal(whiteAreas(printedDarkness(result, SIZE, crop), crop.width), areas, `${id} keeps every white area`);
+    assert.equal(whiteAreas(printedDarkness(result, SIZE, crop), crop.width, analysis.lineDarkness), areas, `${id} keeps every white area`);
   }
 });
 
