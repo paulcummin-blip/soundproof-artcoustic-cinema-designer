@@ -14,7 +14,7 @@ export default function AdminElevationProof() {
 
   if (runtimeEnvironment().environment === 'production') return <p className="p-8 text-sm">This comparison is available in preview only.</p>;
   return (
-    <div className="space-y-6 p-4 pt-16 lg:p-8">
+    <div className="space-y-6 p-4 lg:p-8">
       <h1 className="text-xl">Elevation publication proof</h1>
       <div role="tablist" className="flex gap-6 border-b border-border">
         {Object.entries(VIEWS).map(([key, label]) => (
