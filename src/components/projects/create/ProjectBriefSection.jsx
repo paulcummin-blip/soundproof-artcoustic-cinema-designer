@@ -16,7 +16,7 @@ const link = 'text-sm text-[#213428] underline underline-offset-4';
  * the project is created, and is never part of the client brief itself.
  */
 export default function ProjectBriefSection({
-  correspondence, onCorrespondence, summary, onSummary, problem, preparation, onAddSuggestion,
+  files,setFiles,correspondence, onCorrespondence, summary, onSummary, problem, preparation, onAddSuggestion,
 }) {
   const { busy, error, result, prepared, prepare, clearError } = preparation;
   const [manual, setManual] = useState(false);
@@ -88,8 +88,7 @@ export default function ProjectBriefSection({
         </div>
       )}
 
-      <BriefFiles summary={summary} source={correspondence} disabled={busy}
-        onAdd={text=>{change('considerations',[summary.considerations,text].filter(Boolean).join('\n'));setManual(true);setEditing(false);}}/>
+      <BriefFiles files={files} setFiles={setFiles} disabled={busy}/>
       {error && (
         <p role="alert" className="text-sm text-[#8b4025]">
           {error}{' '}
