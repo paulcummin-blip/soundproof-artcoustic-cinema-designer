@@ -286,6 +286,7 @@ export function useProjectReportPages({
         ),
         printData: {
           type: "p2-system-architecture",
+          productSections: designIntent?.sections,
           p2Data: p2SystemArchitecture,
           roomDims,
           seatingPositions,
@@ -315,6 +316,7 @@ export function useProjectReportPages({
         ),
         printData: {
           type: "p5",
+          productSections: designIntent?.sections,
           p5Snapshot,
           seatResults: p5SeatResults,
           roomDims,
@@ -369,6 +371,7 @@ export function useProjectReportPages({
         ),
         printData: {
           type: "p9",
+          productSections: designIntent?.sections,
           p9Snapshot,
           roomDims,
           p9Overhead,
@@ -424,6 +427,7 @@ export function useProjectReportPages({
         ),
         printData: {
           type: "timbre-consistency",
+          productSections: designIntent?.sections,
           roomDims,
           seats: timbreConsistency.seats,
           rsp,
@@ -462,6 +466,7 @@ export function useProjectReportPages({
         ),
         printData: {
           type: "front-soundstage-dynamic-range",
+          productSections: designIntent?.sections,
           roomDims,
           seats: frontSoundstage.seats,
           rsp,
@@ -506,6 +511,7 @@ export function useProjectReportPages({
         ),
         printData: {
           type: "non-screen-dynamic-range",
+          productSections: designIntent?.sections,
           roomDims,
           seats: nonScreenSoundstage.seats,
           rsp,

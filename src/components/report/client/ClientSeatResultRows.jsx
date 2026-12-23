@@ -113,7 +113,7 @@ export default function ClientSeatResultRows({
                 <RP22GradingPill
                   level={seat.levelLabel}
                   variant="report"
-                  style={{
+                  style={print ? undefined : {
                     padding: print ? "5px 12px" : "7px 14px",
                     fontSize: print ? 11.5 : 14,
                     minWidth: print ? 46 : 52,

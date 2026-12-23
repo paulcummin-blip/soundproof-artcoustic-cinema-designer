@@ -1,3 +1,4 @@
+import RP22GradingPill from "@/components/ui/RP22GradingPill";
 /**
  * ClientReportPage
  * ----------------
@@ -317,11 +318,7 @@ export default function ClientReportPage({
                 />
               </div>
               <div className="client-report-print-result" style={{ borderColor: `${color}40` }}>
-                <div className="client-report-print-result__badge" style={{
-                  borderColor: color, background: `${color}25`, color,
-                }}>
-                  {printData.level || "—"}
-                </div>
+                <RP22GradingPill level={printData.level || "—"} variant="print" />
                 <div className="client-report-print-result__content">
                   <div className="client-report-print-result__label">{printData.resultHeading || "Front Soundstage Capability"}</div>
                   <div className="client-report-print-result__explanation">
@@ -362,11 +359,7 @@ export default function ClientReportPage({
                 />
               </div>
               <div className="client-report-print-result" style={{ borderColor: `${color}40` }}>
-                <div className="client-report-print-result__badge" style={{
-                  borderColor: color, background: `${color}25`, color,
-                }}>
-                  {printData.level || "—"}
-                </div>
+                <RP22GradingPill level={printData.level || "—"} variant="print" />
                 <div className="client-report-print-result__content">
                   <div className="client-report-print-result__label">{printData.resultHeading || "Surround Capability"}</div>
                   <div className="client-report-print-result__explanation">
@@ -559,6 +552,7 @@ export default function ClientReportPage({
             no product justification adds nothing here. */}
         <PrintParameterProductNote
           pageType={printData?.type}
+          sections={printData?.productSections}
           productsSelected={productsSelected}
           engineeringSummary={engineeringSummary}
           commercialCommentaryPresent={Boolean(printData?.commercialNarrative)}

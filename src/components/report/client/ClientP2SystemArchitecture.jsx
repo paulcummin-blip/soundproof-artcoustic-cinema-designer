@@ -1,3 +1,4 @@
+import RP22GradingPill from "@/components/ui/RP22GradingPill";
 /**
  * ClientP2SystemArchitecture
  * ---------------------------
@@ -484,7 +485,7 @@ export default function ClientP2SystemArchitecture({
               maxWidth: print ? "100%" : 600,
               fontFamily: BODY_FONT,
             }}>
-              <div style={{
+              {print ? <RP22GradingPill level={level} variant="print" /> : <div style={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -499,7 +500,7 @@ export default function ClientP2SystemArchitecture({
                 fontFamily: HEADING_FONT,
               }}>
                 {levelLabel}
-              </div>
+              </div>}
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 16, fontWeight: 600, color: "#213428", fontFamily: HEADING_FONT }}>
                   {resultHeading}

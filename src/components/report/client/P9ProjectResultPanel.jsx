@@ -34,9 +34,7 @@ export default function P9ProjectResultPanel({ result, print }) {
   if (print) {
     return (
       <div className="client-report-print-result">
-        <div className="client-report-print-result__badge" style={{ fontFamily: FONT_BODY }}>
-          <RP22GradingPill level={result.level} variant="printCompact" />
-        </div>
+        <RP22GradingPill level={result.level} variant="printCompact" />
         <div className="client-report-print-result__content" style={{ fontFamily: FONT_BODY }}>
           <div className="client-report-print-result__label">{P9_RESULT_COPY.title}</div>
           <div className="client-report-print-result__explanation">
