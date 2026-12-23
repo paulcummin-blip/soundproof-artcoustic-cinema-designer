@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { approvedSummary, describeRejection } from '../../../shared/clientBrief.js';
 import ProjectBriefSection from '@/components/projects/create/ProjectBriefSection';
 import { useBriefPreparation } from '@/components/projects/create/useBriefPreparation';
-import { markManual } from '@/components/projects/create/briefPreparationMerge';
+import { markManual, mergeBriefAdditions } from '@/components/projects/create/briefPreparationMerge';
 import {
   recoveryStorageKey,
   readRecovery,
@@ -327,12 +327,12 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
           let preparedSummary=briefCheck.clean;
           const replay=!isAdmin && operationKey && readPendingCreation(operationKey);
           if(!replay && createStatus!=='RECOVER'){
-            if(correspondence.trim()&&!preparation.prepared&&!Object.keys(preparedSummary).length){
+            if(correspondence.trim()&&!preparation.prepared){
               let timeout;
               try{
-                const response=await Promise.race([invokeBrief({action:'interpret',source:correspondence,existing:{}}),
+                const response=await Promise.race([invokeBrief({action:'interpret',source:correspondence,existing:preparedSummary}),
                   new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('TIME')),30000);})]);
-                preparedSummary=approvedSummary(response.additions);
+                preparedSummary=approvedSummary(mergeBriefAdditions(preparedSummary,response.additions));
               }catch{toast({title:'ADI could not summarise the email',description:'Your original notes will be kept.'});}
               finally{clearTimeout(timeout);}
             }
