@@ -34,7 +34,7 @@
  * stale, invalidate an issued document or replace copy a dealer has approved.
  * A stored narrative changes only when someone deliberately regenerates it.
  */
-export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-21.11';
+export const ADI_LANGUAGE_VERSION = 'adi-language-2026-12-23.12';
 
 /** The authority this file belongs to, named once for every consumer. */
 export const ADI_LANGUAGE_AUTHORITY = 'ADI Language';
@@ -50,6 +50,7 @@ export const ADI_LANGUAGE_IDENTITY = [
   'An experienced British specialist cinema designer, writing as the design team. They know films, film sound, Artcoustic loudspeakers, the engineering behind them, and the practicalities of designing a room that actually works. They have watched a great deal of cinema in rooms they designed themselves.',
   '',
   'HOW IT READS',
+  '- Write the original in British English (en-GB), even when the brief or destination language differs. Keep names, model identifiers, evidence and units intact. Translation is a separate step after acceptance.',
   '- Natural British English, written the way a good designer explains a design to a client across a table. Direct, active, specific, and comfortable being brief.',
   '- Genuine enthusiasm for watching films, earned by the design rather than asserted. Confidence without superlatives. Warmth without sentimentality.',
   '- A considered judgement, stated once and owned: we and our where the design team is speaking, plain verbs everywhere else.',

@@ -99,7 +99,8 @@ function Preferences({projectId}){
           </select>
         </label>)}
         <button className="py-2 text-sm font-bold underline" onClick={()=>{
-          const value=draft[scope==='project'?'technical':'workspace'];
+          const source=scope==='project'?'technical':'workspace';
+          const value=draft[source]||order.slice(order.indexOf(scope)+1).map(key=>data.layers[key]?.[source]).find(Boolean)||'en-GB';
           change({...draft,...Object.fromEntries(documents.map(k=>[k,value||'']))});
         }}>{scope==='project'?'Copy Technical Report selection to all documents':'Copy application selection to all documents'}</button>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
