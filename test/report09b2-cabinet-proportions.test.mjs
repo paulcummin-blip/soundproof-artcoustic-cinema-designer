@@ -28,7 +28,7 @@ const code = (await build({
       export { visibleSource } from '@/components/dev/elevationProof/treatedArtwork';
       export { getSpeakerModelMeta, artworkProofDesign };
       const common = (d) => ({ dimensions: d.dimensions, screen: d.screen, placedSpeakers: d.speakers, frontSubs: d.frontSubs, frontSubsCfg: {}, roomElements: [] });
-      const state = (d) => ({ dolbyLayout: '9.1.6', speakerSystem: { placedSpeakers: d.speakers }, subwoofers: [], roomElements: [], getSpeakerVisibility: () => true });
+      const state = (d) => ({ dolbyLayout: '9.1.6', overheadGlobalModel: 'architect-mikro', speakerSystem: { placedSpeakers: d.speakers }, subwoofers: [], roomElements: [], getSpeakerVisibility: () => true });
       const draw = (d, node) => renderToStaticMarkup(<AppStateContext.Provider value={state(d)}>{node}</AppStateContext.Provider>);
       export const front = (d, extra) => draw(d, <FrontElevation {...common(d)} {...extra} />);
       export const side = (d, wall = 'left') => draw(d, <SideElevation wall={wall} {...common(d)} rearSubs={d.rearSubs} rearSubsCfg={{}} seatingPositions={[]} mlpPoint={d.seat} />);
