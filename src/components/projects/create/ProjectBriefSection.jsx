@@ -1,3 +1,4 @@
+import BriefFiles from '../BriefFiles';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -87,6 +88,8 @@ export default function ProjectBriefSection({
         </div>
       )}
 
+      <BriefFiles summary={summary} source={correspondence} disabled={busy}
+        onAdd={text=>{change('considerations',[summary.considerations,text].filter(Boolean).join('\n'));setManual(true);setEditing(false);}}/>
       {error && (
         <p role="alert" className="text-sm text-[#8b4025]">
           {error}{' '}
