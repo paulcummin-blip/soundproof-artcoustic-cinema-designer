@@ -8,8 +8,17 @@ export function assessOccurrence(row = {}) {
     rule, finding, evidence, unknown, next,
     ...(correction ? { correction: correction[1].toLowerCase() === 'yes' ? 'Attempt recorded' : 'No attempt recorded' } : {})
   });
+  // Older activity failures inherited a blocked flag from the generic
+  // authentication code. Keep the alert, but distinguish inference from observation.
+  if (code === 'AUTHENTICATION_CONTEXT_FAILED' && row.operation === 'recordAccountAccess' &&
+      row.page_path === '/Projects' && !row.project_id && !row.version_id && !row.http_status &&
+      /ERR_NETWORK|Network Error/i.test(detail))
+    return result('activity_unverified', 'Account activity logging lost its network response.',
+      'The authentication error code automatically sets the blocked flag.',
+      'Neither an access denial nor a successful session is proven by this event.',
+      'Check the separate account access decision and whether the Projects page became usable.');
   if (row.user_blocked === true)
-    return result('dealer_blocked', 'The dealer was blocked.', 'The occurrence explicitly records a blocked user.',
+    return result('dealer_blocked', 'System Health flags possible dealer disruption.', 'The occurrence carries a blocked-user flag.',
       'Recovery requires separate evidence.', 'Check the affected action and confirm that the dealer can complete it.');
   const request = code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED';
   const projects = row.page_path === '/Projects' && !row.project_id && !row.version_id;

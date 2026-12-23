@@ -56,3 +56,8 @@ test('real monitoring proxy tags first transport loss only and rejects writes',a
  await settle();
  assert.deepEqual(reports.map(x=>x.operation),['poll:getEffectivePromotion','function:getEffectivePromotion']);
 });
+test('legacy inferred activity flag is distinct from real account verification',()=>{
+ const row={error_code:'AUTHENTICATION_CONTEXT_FAILED',operation:'recordAccountAccess',page_path:'/Projects',user_blocked:true,error_detail:'ERR_NETWORK'};
+ assert.equal(assessOccurrence(row).rule,'activity_unverified');
+ assert.equal(assessOccurrence({...row,operation:'getAccountAccessContext'}).rule,'dealer_blocked');
+});
