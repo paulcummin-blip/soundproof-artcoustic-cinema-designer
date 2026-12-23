@@ -89,6 +89,28 @@ function sanitizeDrawing(raw) {
   };
 }
 
+/**
+ * REPORT-09B: how the elevation sheets' original artwork was published. Counts,
+ * sizes, durations and fixed reason codes only; never an image, model or address.
+ */
+const ARTWORK_KEYS = ['v', 'el', 'ok', 'pl', 'im', 're', 'w', 'h', 'fb', 'sfb', 'prep', 'emb', 'asm', 'kb'];
+const ARTWORK_REASONS = new Set(['source_unavailable', 'decode_failed', 'missing_dimensions', 'unsupported_aspect',
+  'unsupported_filter', 'unsupported_clip', 'invalid_clip', 'group_opacity', 'transform_mismatch', 'stacking_order',
+  'layout_mismatch', 'foreground_unmeasured', 'split_failed', 'sheet_not_prepared', 'embed_failed', 'unreadable']);
+function sanitizeArtwork(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const art = {};
+  for (const key of ARTWORK_KEYS) {
+    const value = raw[key] === null || raw[key] === undefined ? null : clamp(raw[key]);
+    if (value !== null) art[key] = value;
+  }
+  const why = Object.entries(raw.why && typeof raw.why === 'object' ? raw.why : {})
+    .filter(([reason]) => ARTWORK_REASONS.has(reason)).slice(0, 8)
+    .map(([reason, count]) => [reason, clamp(count, 1e4)]);
+  if (why.length) art.why = Object.fromEntries(why);
+  return Object.keys(art).length ? art : null;
+}
+
 /** @returns {Object|null} */
 export function sanitizeExportDiagnostics(raw) {
   if (!raw || typeof raw !== 'object' || Number(raw.v) !== 1) return null;
@@ -178,6 +200,9 @@ export function sanitizeExportDiagnostics(raw) {
 
   const drawings = (Array.isArray(raw.dr) ? raw.dr : []).slice(0, 6).map(sanitizeDrawing).filter(Boolean);
   if (drawings.length) summary.dr = drawings;
+
+  const artwork = sanitizeArtwork(raw.art);
+  if (artwork) summary.art = artwork;
 
   // Stay compact whatever the browser sends: drop the optional detail first.
   if (JSON.stringify(summary).length > EXPORT_DIAGNOSTICS_MAX_BYTES) summary.cp = [];

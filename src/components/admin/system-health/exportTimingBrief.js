@@ -30,6 +30,16 @@ export function describeExportTiming(d) {
         (r.src === 'cached' ? '' : ` · ${r.wr} styles · ${r.kb} KiB SVG · clone/serialize/decode/draw/encode/install (ms) ${r.clone}/${r.ser}/${r.dec}/${r.cv}/${r.enc}/${r.inst}`));
     }
   }
+  // REPORT-09B: how the original speaker artwork was carried into the PDF.
+  if (d.art) {
+    const a = d.art;
+    lines.push(`  Original artwork: ${a.ok ?? 0} of ${a.el ?? 0} elevation sheets · ${a.pl ?? 0} placements from ${a.im ?? 0} images (${a.re ?? 0} reused), largest ${a.w ?? 0}×${a.h ?? 0} px`);
+    lines.push(`  Artwork prepared ${seconds(a.prep)} · embedded ${seconds(a.emb)} · PDF assembly ${seconds(a.asm)} · PDF ${a.kb == null ? 'size unknown' : `${(a.kb / 1024).toFixed(1)} MB`}`);
+    if (a.fb || a.sfb) {
+      const why = Object.entries(a.why || {}).map(([reason, count]) => `${reason} ${count}`).join(', ');
+      lines.push(`  Artwork kept in the flattened drawing: ${a.fb || 0} placements, ${a.sfb || 0} sheets (${why || 'no reason recorded'})`);
+    }
+  }
   // REPORT-05B.1: a refused page-fit, with the element names the measurement found (never report copy).
   (Array.isArray(d.fit) ? d.fit : []).forEach((entry) => {
     const foot = entry.v10 > 0 ? `${(entry.v10 / 10).toFixed(1)} mm past the foot${entry.el ? ` (${entry.el}${entry.blk ? ` in ${entry.blk}` : ''})` : ''}` : null;

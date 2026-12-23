@@ -121,6 +121,19 @@ function compactDrawings(value) {
   }).filter(Boolean);
 }
 
+/** REPORT-09B. Numbers and fixed reason codes only; later stages add their own measurements. */
+const ARTWORK_KEYS = ['v', 'el', 'ok', 'pl', 'im', 're', 'w', 'h', 'fb', 'sfb', 'prep', 'emb', 'asm', 'kb'];
+function mergeArtwork(current, value) {
+  const next = { ...(current || {}), why: { ...(current?.why || {}) } };
+  for (const key of ARTWORK_KEYS) {
+    if (Number.isFinite(value?.[key])) next[key] = Math.max(0, Math.round(value[key]));
+  }
+  for (const [reason, count] of Object.entries(value?.why || {}).slice(0, 8)) {
+    if (/^[a-z_]{1,32}$/.test(reason) && Number.isFinite(count)) next.why[reason] = Math.round(count);
+  }
+  return next;
+}
+
 function defaultObserver(onEntries) {
   if (typeof PerformanceObserver === 'undefined'
     || !PerformanceObserver.supportedEntryTypes?.includes('longtask')) return null;
@@ -234,6 +247,8 @@ export function createExportDiagnostics({
   // elevation sheets (identity, element and style-write counts, markup size, raster
   // size and each preparation stage's duration). Numbers and fixed identifiers only.
   let drawings = [];
+  // REPORT-09B: how the elevation sheets' original artwork was published.
+  let artwork = null;
 
   /* long tasks */
   const tasks = [];
@@ -442,6 +457,7 @@ export function createExportDiagnostics({
       cp: checkpointLog.slice(),
       ...(fit ? { fit } : {}),
       ...(drawings.length ? { dr: drawings } : {}),
+      ...(artwork ? { art: artwork } : {}),
     };
     lastSnapshot = result;
     return result;
@@ -479,6 +495,10 @@ export function createExportDiagnostics({
     if (key === 'fit') {
       const compact = compactFit(value);
       fit = compact.length ? compact : null;
+    }
+    if (key === 'artwork') {
+      artwork = mergeArtwork(artwork, value);
+      return;
     }
     if (key === 'drawings') {
       const compact = compactDrawings(value);

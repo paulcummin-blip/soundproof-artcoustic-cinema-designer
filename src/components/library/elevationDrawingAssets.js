@@ -57,6 +57,13 @@ import { reportFontCSS } from './reportCaptureFont.js';
 import { restoreReportDrawingStyles } from './reportRasterFidelity.js';
 import { MACROTASK_EVERY_MS, yieldToBrowser } from './browserYield.js';
 import { diag } from './exportDiagnostics.js';
+import { ARTWORK_PUBLICATION_VERSION } from './elevationArtworkPlan.js';
+import {
+  artworkPublicationEnabled,
+  createArtworkLoader,
+  splitElevationDrawing,
+  summariseArtwork,
+} from './elevationArtworkPublication.js';
 
 /**
  * The properties that paint an SVG. Everything a drawing needs — fills, strokes,
@@ -164,7 +171,7 @@ async function encodeCanvasPng(canvas) {
 }
 
 /** The serialised drawing, decoded and painted at exactly the approved raster size. */
-async function rasteriseMarkup(markup, raster) {
+async function rasteriseMarkup(markup, raster, crop = null) {
   const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const decodeStart = clock();
@@ -177,15 +184,18 @@ async function rasteriseMarkup(markup, raster) {
     const decodeMs = clock() - decodeStart;
 
     const canvas = document.createElement('canvas');
-    canvas.width = raster.width;
-    canvas.height = raster.height;
+    canvas.width = crop ? crop.width : raster.width;
+    canvas.height = crop ? crop.height : raster.height;
     try {
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Drawing raster canvas unavailable.');
       const canvasStart = clock();
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, raster.width, raster.height);
-      context.drawImage(image, 0, 0, raster.width, raster.height);
+      // A cropped raster is the drawing's foreground: it stays transparent.
+      if (!crop) {
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, raster.width, raster.height);
+      }
+      context.drawImage(image, crop ? -crop.x : 0, crop ? -crop.y : 0, raster.width, raster.height);
       const canvasMs = clock() - canvasStart;
       const encodeStart = clock();
       const dataUrl = await encodeCanvasPng(canvas);
@@ -255,26 +265,67 @@ function embedDrawingFont(doc, clone) {
 
 /* ── Preparation ──────────────────────────────────────────────────────────── */
 
-async function buildAsset({ root, authored, readStyle, raster, now, yieldTo, signal }) {
+function serialiseDrawing(doc, drawing, raster) {
+  embedDrawingFont(doc, drawing);
+  drawing.setAttribute('width', String(raster.width));
+  drawing.setAttribute('height', String(raster.height));
+  if (!drawing.getAttribute('xmlns')) drawing.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  return new XMLSerializer().serializeToString(drawing);
+}
+
+/** The drawing's foreground, painted after the artwork: transparent, same scale. */
+async function rasteriseForeground(doc, foreground, box, raster) {
+  if (!foreground) return null;
+  const { crop, drawing } = foreground;
+  const { dataUrl } = await rasteriseMarkup(serialiseDrawing(doc, drawing, raster), raster, crop);
+  const sx = box.width / raster.width;
+  const sy = box.height / raster.height;
+  return { dataUrl, x: crop.x * sx, y: crop.y * sy, width: crop.width * sx, height: crop.height * sy };
+}
+
+async function buildAsset({ root, authored, readStyle, raster, box, artwork, now, yieldTo, signal }) {
   const doc = root.ownerDocument;
   const cloneStart = now();
   const resolved = await resolveDrawing(root, { authored, readStyle, now, yieldTo, signal });
   const cloneMs = now() - cloneStart;
 
-  embedDrawingFont(doc, resolved.clone);
-  resolved.clone.setAttribute('width', String(raster.width));
-  resolved.clone.setAttribute('height', String(raster.height));
-  if (!resolved.clone.getAttribute('xmlns')) {
-    resolved.clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  // REPORT-09B: the original artwork leaves the drawing here, before its one
+  // rasterisation, and only when it can return exactly as an independent image.
+  let drawing = resolved.clone;
+  let published = null;
+  let refusals = [];
+  if (artwork) {
+    const splitStart = now();
+    try {
+      drawing = resolved.clone.cloneNode(true);
+      const split = await splitElevationDrawing(drawing, { doc, box, raster, readStyle, loadArtwork: artwork.load });
+      refusals = split.refusals;
+      if (split.placements.length) {
+        published = {
+          placements: split.placements,
+          resources: split.resources,
+          overlay: await rasteriseForeground(doc, split.foreground, box, raster),
+        };
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') throw error;
+      published = null;
+      refusals = ['split_failed'];
+    }
+    if (!published) drawing = resolved.clone;
+    artwork.ms += now() - splitStart;
   }
+  signal?.throwIfAborted?.();
 
   const serialiseStart = now();
-  const markup = new XMLSerializer().serializeToString(resolved.clone);
+  const markup = serialiseDrawing(doc, drawing, raster);
   const serialiseMs = now() - serialiseStart;
 
   const png = await rasteriseMarkup(markup, raster);
   return {
     dataUrl: png.dataUrl,
+    artwork: published,
+    refusals,
     elements: resolved.elements,
     writes: resolved.writes,
     markupBytes: new Blob([markup]).size,
@@ -306,29 +357,31 @@ function installDrawing(page, root, asset) {
   image.style.height = `${asset.boxHeight}px`;
   image.style.maxWidth = 'none';
   image.setAttribute('data-prepared-drawing', asset.slot);
+  // Marks a base drawing that is only complete together with its artwork.
+  if (asset.artwork) image.setAttribute('data-publication-artwork', `${ARTWORK_PUBLICATION_VERSION}:${asset.artwork.placements.length}`);
   root.replaceWith(image);
   if (!sameLayout(before, boxOf(page)) || !sameLayout(originalBox, boxOf(image))) {
     image.replaceWith(root);
-    return false;
+    return null;
   }
-  return true;
+  return image;
 }
 
-async function prepareDrawing({ assets, page, pageId, index, root, authored, readStyle, now, yieldTo, signal }) {
+async function prepareDrawing({ assets, artwork, sheets, page, pageId, index, root, authored, readStyle, now, yieldTo, signal }) {
   const box = boxOf(root);
   if (!(Math.round(box.width) > MIN_DRAWING_PX && Math.round(box.height) > MIN_DRAWING_PX)) return null;
   const raster = drawingRasterPixels({ widthPx: box.width, heightPx: box.height }, pageCaptureScale(page));
   if (!raster) return null;
 
   const slot = `${pageId}#${index}`;
-  const identity = `${root.outerHTML}|${box.width}x${box.height}|${raster.width}x${raster.height}`;
+  const identity = `${root.outerHTML}|${box.width}x${box.height}|${raster.width}x${raster.height}|artwork:${artwork ? ARTWORK_PUBLICATION_VERSION : 'off'}`;
   const started = now();
   const cached = assets.get(slot);
   const reused = cached && cached.identity === identity;
   let asset = reused ? cached : null;
 
   if (!asset) {
-    const built = await buildAsset({ root, authored, readStyle, raster, now, yieldTo, signal });
+    const built = await buildAsset({ root, authored, readStyle, raster, box, artwork, now, yieldTo, signal });
     if (!built?.dataUrl) return null;
     asset = {
       identity,
@@ -346,8 +399,11 @@ async function prepareDrawing({ assets, page, pageId, index, root, authored, rea
 
   signal?.throwIfAborted?.();
   const installStart = now();
-  if (!installDrawing(page, root, asset)) return null;
+  const image = installDrawing(page, root, asset);
+  if (!image) return null;
   assets.set(slot, asset);
+  if (asset.artwork) sheets.set(pageId, [...(sheets.get(pageId) || []), { image, root, asset }]);
+  artwork?.refusals.push(...asset.refusals);
   const installMs = now() - installStart;
 
   return {
@@ -385,7 +441,9 @@ async function prepareDrawing({ assets, page, pageId, index, root, authored, rea
  * @param {Object}   [options.storage]  storage surface for the engineering switch
  * @param {Function} [options.now]      clock (verification only)
  * @param {Function} [options.yieldTo]  yield policy (verification only)
- * @returns {Promise<{prepared:number,reused:number,failed:number,drawings:Array}>}
+ * @param {boolean} [options.publishArtwork] keep original artwork as independent PDF images
+ * @returns {Promise<{prepared:number,reused:number,failed:number,drawings:Array,sheets:Map}>}
+ *   sheets: page id → the artwork that must accompany that page's image
  */
 export async function prepareElevationDrawings(scope, {
   assets = new Map(),
@@ -394,8 +452,9 @@ export async function prepareElevationDrawings(scope, {
   storage = null,
   now = clock,
   yieldTo = yieldToBrowser,
+  publishArtwork = artworkPublicationEnabled(storage),
 } = {}) {
-  const result = { prepared: 0, reused: 0, failed: 0, drawings: [] };
+  const result = { prepared: 0, reused: 0, failed: 0, drawings: [], sheets: new Map() };
   if (!scope || typeof scope.getElementById !== 'function') return result;
   if (!elevationDrawingPreparationEnabled(storage)) return result;
 
@@ -404,15 +463,18 @@ export async function prepareElevationDrawings(scope, {
     : null;
   if (!readStyle) return result;
 
+  const artwork = publishArtwork ? { load: createArtworkLoader(encodeCanvasPng), refusals: [], ms: 0 } : null;
+  let eligible = 0;
   for (const pageId of HIGH_RESOLUTION_PAGE_IDS) {
     const page = scope.getElementById(pageId);
     if (!page) continue;
+    if (page.querySelectorAll('svg image').length) eligible += 1;
     const roots = drawingRoots(page);
     for (let index = 0; index < roots.length; index += 1) {
       signal?.throwIfAborted?.();
       let record = null;
       try {
-        record = await prepareDrawing({ assets, page, pageId, index, root: roots[index], authored, readStyle, now, yieldTo, signal });
+        record = await prepareDrawing({ assets, artwork, sheets: result.sheets, page, pageId, index, root: roots[index], authored, readStyle, now, yieldTo, signal });
       } catch (error) {
         // The drawing keeps its inline SVG, so the established in-capture path
         // still rasterises that sheet. A failure is never a degraded drawing.
@@ -425,11 +487,16 @@ export async function prepareElevationDrawings(scope, {
         else result.prepared += 1;
       } else {
         result.failed += 1;
+        artwork?.refusals.push('sheet_not_prepared');
       }
     }
   }
 
   if (result.drawings.length) diag.note('drawings', result.drawings);
+  if (artwork) {
+    result.artwork = summariseArtwork(result.sheets, artwork.refusals, eligible, artwork.ms);
+    diag.note('artwork', result.artwork);
+  }
   return result;
 }
 

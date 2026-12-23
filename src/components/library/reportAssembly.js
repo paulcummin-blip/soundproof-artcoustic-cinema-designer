@@ -6,7 +6,7 @@ export function startReportAssembly(paper, signal, createWorker = () =>
   let worker;
   try { worker = createWorker(); } catch { return null; }
   const queue = new Map();
-  let next = 0, closed = false, resolve, expected = null;
+  let next = 0, closed = false, resolve, expected = null, artworkMs = null;
   const result = new Promise(done => { resolve = done; });
   function close(blob = null) {
     if (closed) return;
@@ -22,6 +22,7 @@ export function startReportAssembly(paper, signal, createWorker = () =>
   worker.onmessage = ({data}) => {
     if (expected === null || data?.count !== expected || !(data.buffer instanceof ArrayBuffer) ||
         data.buffer.byteLength < 5 || new DataView(data.buffer).getUint32(0) !== 0x25504446) return cancel();
+    artworkMs = data.artworkMs ?? null;
     close(new Blob([data.buffer], {type:'application/pdf'}));
   };
   function send(message) {
@@ -47,6 +48,7 @@ export function startReportAssembly(paper, signal, createWorker = () =>
       }
       return result;
     },
+    artworkMs: () => artworkMs,
     cancel,
   };
 }

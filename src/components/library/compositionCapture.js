@@ -2,7 +2,7 @@ import { reportFontCSS, reportFontSource } from './reportCaptureFont.js';
 import { checkReportFrame, setReportPaper, preserveReportDrawingStyles, prepareReportClone, fitReportPlans } from './reportRasterFidelity.js';
 import { beginReportRetry } from './reportRetry.js';
 import { startReportAssembly } from './reportAssembly.js';
-import { appendReportPage } from './appendReportPage.js';
+import { assembleReportPages } from './assembleReportPages.js';
 /**
  * compositionCapture.js
  * ---------------------
@@ -32,7 +32,6 @@ import { jsPDF } from 'jspdf';
 import { inlineSvgCaptureImages } from './inlineSvgCaptureImages';
 import { centreCapturedRp22Labels } from './centreCapturedRp22Labels';
 import { waitForCapturePaint, withCaptureDeadline, reportGrace } from './captureTiming';
-import { pageCaptureFailure } from '@/components/library/capturePagePng';
 import {
   captureViewport,
   pageCaptureScale,
@@ -42,6 +41,7 @@ import {
 import { collectPageRasters } from './libraryCaptureResilience';
 import { rasteriseDrawingPage } from './drawingCaptureRaster';
 import { prepareElevationDrawings } from './elevationDrawingAssets';
+import { pageArtwork, restoreCompleteDrawings } from './elevationArtworkPublication';
 import { renderTextPagesToPdf } from './compositionTextPdf';
 import { PDF_RENDERING, assertPdfArtifact } from './pdfArtifactAuthority';
 import { frameProposalPhotos } from '../proposal/export/photoGeometry.js';
@@ -396,7 +396,7 @@ export function captureCompositionToPdf(input) {
   return withCaptureDeadline((signal, notePage) => captureComposition(input, signal, notePage), 120000, reportGrace(input.bodyClass));
 }
 
-async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null }, signal, notePage) {
+async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null, publishArtwork }, signal, notePage) {
   if (!nodeHtml || !pageSelector) {
     throw new Error('The print composition could not be captured.');
   }
@@ -568,7 +568,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const degenerateGradients = diag.spanSync('style.gradients', () => neutraliseDegenerateGradients(scope), ds);
     gradientGuard = installCanvasGradientGuard();
 
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    let pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
 
     // Rasterising the pages, with the three rules that keep a page from costing
     // the designer their Library copy (see compositionPageRaster.js):
@@ -596,8 +596,12 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     // A fresh export starts with nothing held; a storage retry of the same export
     // reuses the drawings it already prepared.
     const retry = beginReportRetry(retrySnapshot, pages, signal);
+    // REPORT-09B: each sheet's original speaker artwork is kept apart from the page
+    // image, so it stays an independent full-resolution image in the PDF.
+    let artworkSheets = new Map();
     if (isReport && pages.length >= 3) {
-      await diag.span('drawing_prepare', () => prepareElevationDrawings(scope, { authored, signal, assets: retry?.drawings }), ds, { checkpoint: true });
+      const prepared = await diag.span('drawing_prepare', () => prepareElevationDrawings(scope, { authored, signal, assets: retry?.drawings, publishArtwork }), ds, { checkpoint: true });
+      artworkSheets = prepared.sheets;
     }
     // html2canvas creates a second document. Screen styles can become active
     // again at its viewport size. Clear wrapper scaling again before the
@@ -679,6 +683,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
           windowHeight: viewport.height,
         });
         const raster = { dataUrl, width: canvas.width, height: canvas.height, scale };
+        raster.artwork = pageArtwork(artworkSheets, page, raster);
         // The encoded PNG is retained; release its GPU/bitmap allocation now.
         canvas.width = 0;
         canvas.height = 0;
@@ -715,46 +720,56 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       failure.captureDiagnostics = { operation: proposalRoot ? 'proposal_incomplete_capture' : isSchedule ? 'speaker_design_incomplete_capture' : 'report_incomplete_capture', resilience };
       throw failure;
     }
+    // A page recovered from the whole-composition raster carries its artwork too.
+    pageRasters.forEach((raster, index) => {
+      if (raster && !raster.artwork) raster.artwork = pageArtwork(artworkSheets, pages[index], raster);
+    });
     onProgress({ stage: 'assemble', message: `Assembling PDF (${pageRasters.length} pages)…` });
     telemetry?.beginAssembly();
+    const assemblyStart = performance.now();
     const assembled = await assembly?.finish(pageRasters);
     signal.throwIfAborted();
     let pageCount = assembled ? pageRasters.length : 0;
-    for (let index = 0; !assembled && index < pageRasters.length; index += 1) {
-      // Let input and paint run between PNG embedding batches. `scheduler.yield`
-      // exists only in some browsers (not Safari), so this path used to embed a
-      // whole long document without ever yielding there — freezing the screen and
-      // its elapsed timer until assembly finished. The same cadence now yields
-      // through a frame wherever the document runs.
-      if (index && index % 3 === 0) {
-        if (globalThis.scheduler?.yield) {
-          await globalThis.scheduler.yield();
-        } else {
-          await new Promise((resolve) => {
-            let settled = false;
-            const done = () => { if (!settled) { settled = true; resolve(); } };
-            const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
-            if (raf) raf(() => setTimeout(done, 0));
-            // A hidden tab never paints: assembly always continues.
-            setTimeout(done, 50);
+    let artworkMs = assembly?.artworkMs() ?? null;
+    if (!assembled) {
+      let local;
+      try {
+        local = await assembleReportPages(pdf, pageRasters, paper, signal);
+      } catch (error) {
+        if (!error?.reportArtwork) throw error;
+        // The artwork could not be embedded. Every affected sheet is captured again
+        // from its complete original drawing, so a cabinet is never missing.
+        let restored = 0;
+        for (let index = 0; index < pages.length; index += 1) {
+          const page = pages[index];
+          if (!pageRasters[index]?.artwork || !restoreCompleteDrawings(artworkSheets, page)) continue;
+          const scale = scaleOf(page);
+          const { canvas, dataUrl } = await rasterisePage(page, {
+            pageNumber: index + 1,
+            pageSelector,
+            onclone: async (doc, copy) => {
+              prepareClone(doc);
+              await rasteriseDrawingPage(page, copy, scale);
+              checkReportFrame(copy, page);
+            },
+            scale,
+            windowWidth: viewport.width,
+            windowHeight: viewport.height,
           });
+          pageRasters[index] = { dataUrl, width: canvas.width, height: canvas.height, scale };
+          canvas.width = 0;
+          canvas.height = 0;
+          restored += 1;
         }
         signal.throwIfAborted();
+        diag.note('artwork', { ok: artworkSheets.size, sfb: restored, why: { embed_failed: restored } }, ds);
+        pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        local = await assembleReportPages(pdf, pageRasters, paper, signal);
       }
-      const raster = pageRasters[index];
-      if (!raster) continue;
-
-      try {
-        appendReportPage(pdf, raster, paper, pageCount);
-      } catch (error) {
-        throw pageCaptureFailure(error, {
-          pageNumber: index + 1,
-          operation: 'pdf_png_embedding',
-          heading: null,
-        });
-      }
-      pageCount += 1;
+      pageCount = local.pageCount;
+      artworkMs = local.artworkMs;
     }
+    if (isReport) diag.note('artwork', { emb: artworkMs, asm: performance.now() - assemblyStart }, ds);
 
     // THE DOCUMENT IS THE PDF; the page images above are how its sheets are
     // painted. A composition whose every sheet failed to paint is therefore NOT a
@@ -778,6 +793,7 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     const blob = assembled || pdf.output('blob');
     telemetry?.endAssembly();
     const artifact = await assertPdfArtifact(blob);
+    if (isReport) diag.note('artwork', { kb: artifact.byteLength / 1024 }, ds);
     retry?.complete();
 
     return {
