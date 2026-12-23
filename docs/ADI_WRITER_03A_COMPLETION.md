@@ -38,6 +38,7 @@ guidance, because it may only reword what is already accepted.
 
 The workbook holds columns named Architect 4-2 and Mikro. Whether they apply to
 ARCHITECT 4-2 mk II and MIKRO Ci is a manufacturer question, so no match was assumed.
+Both are since resolved: MIKRO Ci in ADI-WRITER-03B, ARCHITECT 4-2 mk II in ADI-WRITER-03B.1.
 Comparison proposals carry no product guidance, as before.
 
 ## Accepted-wording reuse

@@ -256,3 +256,5 @@ To add or move a subject, edit `base44/shared/reportDesignIntent/productCommenta
 Refusals and failures are recorded in System Health as REPORT_PRODUCT_COMMENTARY_OMITTED at low severity, with rule ids and no wording.
 
 Test with node --test test/adi-writer-03b-product-commentary.test.mjs. Provider answers there are mock text and say nothing about writing quality.
+
+Product knowledge for writing lives in `base44/shared/adiWorkbookSpecs.js` (figures) and `base44/shared/productSheetContext.js` (technology). ARCHITECT 4-2 Mk II and Spitfire Cloud share one approved record in each, under their own names; the original ARCHITECT 4-2 is separate. After editing either file, update its hash in `validatorSourceManifest.js` and add the previous validator fingerprint to `SAME_RULES` in `reuseVerifiedIntent.js` if no rule changed.

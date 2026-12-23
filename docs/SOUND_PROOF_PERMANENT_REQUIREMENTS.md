@@ -1186,7 +1186,13 @@ Recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`. Protected by
   on whether a report can be produced. Opening, printing and downloading never call it.
 - A product with no confirmed specification may be named and its position explained.
   No technical characteristic may be claimed for it. MIKRO Ci has its own confirmed
-  column; ARCHITECT 4-2 Mk II remains unconfirmed.
+  column.
+- ARCHITECT 4-2 Mk II and Spitfire Cloud are confirmed technically equivalent
+  (ADI-WRITER-03B.1) and share one approved writing record, `Specs Spitfire Q series!J`.
+  Each keeps its own catalogue identity and is always written under the name specified.
+  Their equivalence is never disclosed in customer copy unless requested. The original
+  ARCHITECT 4-2 is a different product: no specification passes between it and either of
+  them. The column's 132 dB and 138 dB entries are not approved for either loudspeaker.
 
 Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
 `productCommentaryGuards.js`, `productCommentaryRecord.js` and

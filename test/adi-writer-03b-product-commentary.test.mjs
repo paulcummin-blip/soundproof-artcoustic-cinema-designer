@@ -131,11 +131,28 @@ test('MIKRO Ci is written from its own approved column and stays separate from M
   assert.equal(productGuidanceForRows([{ value: 'MIKRO × 4' }]).specifications[0].source, 'Specs Mikro Series!D');
 });
 
-test('ARCHITECT 4-2 mk II borrows nothing from the unsuffixed product', async () => {
-  assert.equal(productGuidanceForRows([{ value: 'ARCHITECT 4-2 mk II × 6' }]), null);
-  const request = await requestFor({ ...CABLE_SMART, overheads: 'ARCHITECT 4-2 mk II × 6' });
-  assert.ok(!request.prompt.includes('Specs Architect Series!D'));
-  assert.match(request.prompt, /"unconfirmed_products":\["ARCHITECT 4-2 mk II × 6"\]/);
+for (const [printed, own, other] of [
+  ['ARCHITECT 4-2 mk II × 6', 'ARCHITECT 4-2 Mk II', 'Spitfire Cloud'],
+  ['SPITFIRE CLOUD × 6', 'Spitfire Cloud', 'ARCHITECT 4-2 Mk II'],
+]) test(`${printed}: explanations are written from the confirmed shared knowledge, under its own name`, async () => {
+  const products = { ...CABLE_SMART, overheads: printed };
+  const wire = provider({});
+  await write(products, wire);
+  const prompt = promptOf(wire.sent[0]);
+  assert.ok(prompt.includes(JSON.stringify(writerSpec('spitfire-cloud')).slice(1, -1)));
+  assert.match(prompt, /Its drive units are set at an angle/);
+  assert.ok(prompt.includes(`"model":"${own}"`));
+  assert.ok(!prompt.toLowerCase().includes(other.toLowerCase()));
+  assert.ok(!prompt.includes('Specs Architect Series!D') && !prompt.includes('unconfirmed_products'));
+  assert.doesNotMatch(prompt, /\b(?:132|138) ?dB|:(?:132|138)\b/);
+  const line = (name) => `The angled drive units of the ${name} direct overhead sound towards the listening area.`;
+  assert.equal(await judge('timbre-consistency', line(own), products), null);
+  for (const wrong of [other, 'ARCHITECT 4-2']) assert.equal(await judge('timbre-consistency', line(wrong), products), 'product_not_in_this_role');
+});
+
+test('a product with no approved specification stays unconfirmed', async () => {
+  const request = await requestFor({ ...CABLE_SMART, overheads: 'ARCHITECT PAS2-2 × 6' });
+  assert.match(request.prompt, /"unconfirmed_products":\["ARCHITECT PAS2-2 × 6"\]/);
 });
 
 // ── the request ─────────────────────────────────────────────────────────────
@@ -217,7 +234,7 @@ for (const [key, text, rule, settings] of REFUSALS) {
 }
 
 test('a product without confirmed knowledge is never given a technical characteristic', async () => {
-  const products = { ...CABLE_SMART, surrounds: 'ARCHITECT 4-2 mk II × 6', overheads: 'ARCHITECT 4-2 mk II × 6' };
+  const products = { ...CABLE_SMART, surrounds: 'ARCHITECT PAS2-2 × 6', overheads: 'ARCHITECT PAS2-2 × 6' };
   assert.equal(await judge('timbre-consistency', 'Wide coverage from the surrounds helps the tone hold together away from the centre.', products), 'unconfirmed_product_characteristic');
   assert.equal(await judge('p9', 'Overheads set in front of and behind the seating give height effects somewhere to travel.', products), null);
 });

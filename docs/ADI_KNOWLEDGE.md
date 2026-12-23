@@ -894,7 +894,15 @@ The catalogue at `base44/shared/proposalProductCatalogue.js` is the product iden
 - **Class** K3 · **Source** catalogue · **Lesson** 027
 - **Known** Overhead and in-ceiling products, including a shallow PAS variant and a MkII revision. No array models.
 - **Missing** Installation depth requirements and the manufacturer's coverage guidance per model.
-- **Status** Structure only.
+- **Status** Structure only, except K-C01-03a.
+
+#### K-C01-03a · ARCHITECT 4-2 Mk II and Spitfire Cloud — shared knowledge
+- **Class** K3 · **Source** product authority confirmation (23 December 2026), workbook `Specs Spitfire Q series!J`, Architect Series owner's manual as described in ADI-WRITER-03B.1
+- **Known** Technically equivalent for Sound Proof. 100 Hz to 20 kHz, 97 Hz at -6 dB, 90° x 45°, 98 dB at 1 W, 4 ohms, 120 W, 114 dB continuous and 120 dB peak at 1 m, four 3-inch drive units and two 1-inch ring radiators. Held once in `adiWorkbookSpecs.js`.
+- **Principles** Angled drive units, controlled directivity, overhead sound directed towards the listening area, high sensitivity and output, suitability for immersive overhead channels, shallow architectural integration, better localisation as an aim, and coverage read with mounting position and seating geometry. Held once in `productSheetContext.js`.
+- **Qualifications** Complete seating coverage needs the published results. Fit in a restricted ceiling void needs recorded installation evidence. Neither product is one of the seven confirmed array models, so copy says angled drive units. The 132 dB and 138 dB workbook entries are not approved.
+- **Identity** Two catalogue products, two names, never linked in customer copy. The original ARCHITECT 4-2 (`Specs Architect Series!D`) is separate.
+- **Status** Approved for selection.
 
 #### K-C01-04 · Soundbar family
 - **Class** K3 · **Source** catalogue, DIA pp. 3–4 · **Lesson** 027

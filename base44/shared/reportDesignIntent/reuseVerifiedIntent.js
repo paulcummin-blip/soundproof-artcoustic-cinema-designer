@@ -6,8 +6,9 @@ import { readAcceptedDesignIntent } from './reportDesignIntentRecord.js';
 // ADI-WRITER-03A corrected without touching a rule, so a narrative accepted under
 // the previous identity stays reusable. Its input fingerprint must still match, so a
 // design whose own guidance changed is never restored from the older wording.
-// ADI-WRITER-03B added the MIKRO Ci specification on the same terms.
-const SAME_RULES = new Set(['vr4-eaebf2f2', 'vr4-79a856b0']);
+// ADI-WRITER-03B added the MIKRO Ci specification on the same terms, and
+// ADI-WRITER-03B.1 the Spitfire Cloud and ARCHITECT 4-2 Mk II knowledge.
+const SAME_RULES = new Set(['vr4-eaebf2f2', 'vr4-79a856b0', 'vr4-6163680b']);
 
 // Called only after the authorised current evidence, scope, brief and context
 // have been rebuilt. The pack's issuance time is the only volatile input.

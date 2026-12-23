@@ -23,6 +23,8 @@ import { freezeInstallerComments } from '../base44/shared/installerDirection.js'
 import { requestPassage } from '../base44/shared/proposalEdit/passageReview.js';
 import { introducedReferenceFigure, productGuidanceForRows } from '../base44/shared/proposalWriter/sectionRewriteGuidance.js';
 import { writerSpec } from '../base44/shared/adiWorkbookSpecs.js';
+import { PRODUCT_CATALOGUE, findProductMatches } from '../base44/shared/proposalProductCatalogue.js';
+import { editorialProductViolations } from '../base44/shared/proposalEdit/editorialProductValidation.js';
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -128,13 +130,15 @@ const MATRIX = [
   ['surrounds', 'EVOLVE 1 × 4', 'evolve-1'], ['surrounds', 'SL EVOLVE 1-1 × 4', 'evolve-1-1'], ['surrounds', 'EVOLVE 2-1 × 6', 'evolve-2-1'],
   ['surrounds', 'EVOLVE 3-1 × 6', 'evolve-3-1'], ['surrounds', 'EVOLVE 4-2 × 6', 'evolve-4-2'], ['surrounds', 'EVOLVE 6-3 × 6', 'evolve-6-3'],
   ['surrounds', 'EVOLVE 8-4 × 3', 'evolve-8-4'], ['overheads', 'ARCHITECT 2-1 × 6', 'architect-2-1'],
+  // ADI-WRITER-03B.1: confirmed equivalents, each printed under its own name.
+  ['overheads', 'ARCHITECT 4-2 mk II × 6', 'architect-4-2-mk2'], ['overheads', 'SPITFIRE CLOUD × 6', 'spitfire-cloud'],
   ['subwoofers', 'SUB2-12 × 2 (front)', 'sub2-12'], ['subwoofers', 'SUB3-12 × 2 (rear)', 'sub3-12'], ['subwoofers', 'SUB4-12 × 2 (front), SUB4-12 × 2 (rear)', 'sub4-12'],
   // Printed without a quantity, or with the cabinet arrangement: dropped before this phase.
   ['subwoofers', 'SUB3-12 (front), SUB3-12 (rear)', 'sub3-12'], ['lcr', 'Q4-3 × 2, C4-1 × 2 centre cabinets (vertical)', 'c4-1'],
 ];
 const FAMILIES = [
   [/^Q/, /Fixed quasi line array/], [/EVOLVE/, /keeping the visual design consistent/], [/EVOLVE (4|6|8)-/, /Evolve Time Aligned Array/],
-  [/ARCHITECT/, /Recessed wall or ceiling installation/], [/SUB/, /Distinguish drivers from cabinets/],
+  [/ARCHITECT 2-1/, /Recessed wall or ceiling installation/], [/mk II|CLOUD/, /Its drive units are set at an angle/], [/SUB/, /Distinguish drivers from cabinets/],
 ];
 for (const [layer, printed, key] of MATRIX) {
   test(`${printed}: specification and guidance reach every applicable final request`, async () => {
@@ -155,9 +159,64 @@ for (const [layer, printed, key] of MATRIX) {
       for (const [family, guidance] of FAMILIES) if (family.test(printed)) assert.match(prompt, guidance, name);
       // Only the specified products travel.
       if (key !== 'evolve-8-4') assert.ok(!prompt.includes('Specs Evolve Series!X'), `${name} carries no unrelated model`);
+      const shared = ['architect-4-2-mk2', 'spitfire-cloud'].includes(key);
+      assert.equal(prompt.includes('Specs Spitfire Q series!J'), shared, name);
+      assert.equal(prompt.includes('set at an angle'), shared, name);
+      if (!shared) continue;
+      // Its own name only, nothing from the original ARCHITECT 4-2, no unapproved output figure.
+      const [own, other] = key === 'spitfire-cloud' ? [/Spitfire Cloud/i, /ARCHITECT 4-2/i] : [/ARCHITECT 4-2 Mk II/, /Spitfire Cloud/i];
+      assert.match(prompt, own, name);
+      assert.doesNotMatch(prompt, other, `${name} never names the equivalent product`);
+      assert.ok(!prompt.includes('Specs Architect Series!D'), name);
+      assert.doesNotMatch(prompt, /\b(?:132|138) ?dB|:(?:132|138)\b/, name);
     }
   });
 }
+
+test('the two confirmed products share one record, and the original ARCHITECT 4-2 keeps its own', () => {
+  const [mk2, cloud, original] = ['ARCHITECT 4-2 mk II × 6', 'SPITFIRE CLOUD × 6', 'ARCHITECT 4-2 × 6']
+    .map((value) => productGuidanceForRows([{ value }]));
+  const { model: mk2Name, ...mk2Spec } = mk2.specifications[0];
+  const { model: cloudName, ...cloudSpec } = cloud.specifications[0];
+  assert.deepEqual([mk2Name, cloudName], ['ARCHITECT 4-2 Mk II', 'Spitfire Cloud']);
+  assert.deepEqual(mk2Spec, cloudSpec);
+  assert.deepEqual(mk2Spec, {
+    source: 'Specs Spitfire Q series!J', rangeHz: [100, 20000], usableLFminus6Hz: 97, coverageHV: [90, 45], ohms: 4, sensitivity1W: 98,
+    powerW: 120, continuous1m: 114, peakCF6_1m: 120, drivers: 'Four 3-inch drive units and two 1-inch ring radiators',
+  });
+  assert.equal(mk2.models[0].context, cloud.models[0].context);
+  assert.equal(mk2.arrays, undefined, 'neither becomes an array product');
+  const own = original.specifications[0];
+  assert.deepEqual([own.model, own.source, own.sensitivity1W, own.coverageHV, own.continuous1m, own.peakCF6_1m],
+    ['Architect 4-2', 'Specs Architect Series!D', 97, [90, 60], 113, 119]);
+  assert.deepEqual(original.models, []);
+  for (const spelling of ['Architect 4-2 MkII', 'Architect 4-2 Mk2', 'ARCHITECT 4-2 Mk II']) {
+    assert.deepEqual(productGuidanceForRows([{ value: spelling }]), mk2, spelling);
+  }
+});
+
+test('every printed spelling of the Mk II is recognised as the Mk II, never as the original', () => {
+  const keys = (text) => findProductMatches(text).map((match) => match.product.key);
+  for (const name of ['ARCHITECT 4-2 mk II × 6', 'ARCHITECT 4-2 Mk II', 'Architect 4-2 MkII', 'Architect 4-2 Mk2']) assert.deepEqual(keys(name), ['architect-4-2-mk2'], name);
+  assert.deepEqual(keys('ARCHITECT 4-2 × 6'), ['architect-4-2']);
+  assert.deepEqual(keys('SPITFIRE CLOUD × 6'), ['spitfire-cloud']);
+  assert.equal(PRODUCT_CATALOGUE.length, 29, 'no catalogue identity is added');
+  assert.deepEqual(PRODUCT_CATALOGUE.filter((product) => product.array).map((product) => product.key),
+    ['q4-3', 'q6-3', 'q4-5', 'q8-5', 'evolve-4-2', 'evolve-6-3', 'evolve-8-4']);
+});
+
+test('dealer and ADI edits keep the specified name', () => {
+  const pack = (value) => ({ options: [{ facts: { system: { products: [{ key: 'overheads', area: 'Overheads', value }] } } }] });
+  const issues = (value, body) => editorialProductViolations({ pack: pack(value), sections: [{ section: 'overall_design', text: body }] }).length;
+  const line = (name) => `The ${name} loudspeakers sit above the seats.`;
+  for (const [value, own, others] of [
+    ['ARCHITECT 4-2 mk II × 6', 'ARCHITECT 4-2 Mk II', ['Spitfire Cloud', 'ARCHITECT 4-2']],
+    ['SPITFIRE CLOUD × 6', 'Spitfire Cloud', ['ARCHITECT 4-2 Mk II', 'ARCHITECT 4-2']],
+  ]) {
+    assert.equal(issues(value, line(own)), 0, own);
+    for (const other of others) assert.ok(issues(value, line(other)) > 0, `${other} is refused where ${own} is specified`);
+  }
+});
 
 test('the approved EVOLVE 6-3 correction is what both writers receive', async () => {
   for (const run of [proposalRun, reportRun]) {
@@ -167,8 +226,7 @@ test('the approved EVOLVE 6-3 correction is what both writers receive', async ()
 });
 
 test('a product with no confirmed workbook column receives no borrowed specification', () => {
-  // MIKRO Ci was confirmed against its own workbook column in ADI-WRITER-03B.
-  assert.equal(productGuidanceForRows([{ value: 'ARCHITECT 4-2 mk II × 6' }]), null);
+  assert.equal(productGuidanceForRows([{ value: 'ARCHITECT PAS2-2 × 6' }]), null);
 });
 
 test('a passage that names one product receives that product alone', () => {
