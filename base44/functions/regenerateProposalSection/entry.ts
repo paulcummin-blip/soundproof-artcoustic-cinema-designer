@@ -21,7 +21,9 @@ import {
   buildProductVocabularyRule,
   groundProductMentions,
 } from '../../shared/proposalProductGrounding.js';
-import { WRITER_DEFAULT_MODEL } from '../../shared/proposalWriter/writerPromptBuilder.js';
+import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
+import { buildWritingProvenance } from '../../shared/adiWriter/writingProvenance.js';
+import { buildSectionRewriteGuidance, introducedReferenceFigure } from '../../shared/proposalWriter/sectionRewriteGuidance.js';
 import { buildInstallerDirectionBlock, displaysFromSnapshot, installerDirectionLines } from '../../shared/installerDirection.js';
 
 const SECTION_TITLES: Record<string, string> = {
@@ -238,6 +240,17 @@ export default async function(req) {
       displays: proposal.proposal_type === 'comparison' ? null : displaysFromSnapshot(proposal.engineering_snapshot),
       versionIds: Array.isArray(proposal.selected_version_ids) ? proposal.selected_version_ids : null,
     })).join('\n');
+    // The approved product guidance and ADI Language a first draft is written with. The
+    // latest valid generation is read only to select lessons that suit this project.
+    const generations = await base44.entities.ProposalGeneration.filter(
+      { proposal_id, status: 'valid_generated' }, { sort: '-created_at', limit: 1 },
+    );
+    const guidance = buildSectionRewriteGuidance({
+      sectionType: section.section_type,
+      snapshot: proposal.engineering_snapshot,
+      comparison: proposal.proposal_type === 'comparison',
+      writerInput: generations?.items?.[0]?.gpt_input || null,
+    });
     const prompt = [
       // Stage 1 leads: the design story, then the authoritative data.
       interpretationBlock,
@@ -289,6 +302,8 @@ export default async function(req) {
       buildWritingStyleContract(reportLayout),
       buildProposalSalesVoice(section.section_type, proposal.proposal_type),
       '',
+      guidance.text,
+      '',
       // Appended last, so the version's own product list is the final word.
       ...(proposal.proposal_type !== 'comparison' && section.section_type === 'system_design_summary' ? [
         voice, opening, overview,
@@ -300,12 +315,38 @@ export default async function(req) {
       productRule,
     ].join('\n');
 
-    // ── Invoke LLM ──
-    // The model is named explicitly, exactly as the writer's own provider call
-    // names it: a rewritten section must never fall back to the gateway's own
-    // unstated default.
-    const llmResult = await base44.integrations.Core.InvokeLLM({ prompt, model: WRITER_DEFAULT_MODEL });
-    const rawHtml = typeof llmResult === 'string' ? llmResult : llmResult?.content || '';
+    // ── The premium writer ──
+    // A failure throws before anything is saved, so the section keeps its wording
+    // and no other model is ever tried.
+    const writer = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
+    const provenance = (outcome) => buildWritingProvenance({
+      documentType: 'client_proposal',
+      operation: 'section_regeneration',
+      writer,
+      language: guidance.language,
+      productGuidance: guidance.products,
+      briefs: { client_brief: Boolean(briefText), installer_direction: Boolean(installerBlock), designer_answers: Boolean(intent) },
+      outcome,
+    });
+    const refuse = (body, status) => {
+      console.log('[writing provenance]', JSON.stringify(provenance('refused')));
+      return Response.json(body, { status });
+    };
+    let rawHtml = '';
+    try {
+      rawHtml = await writer({ prompt });
+    } catch (error) {
+      return refuse({ error: error.message }, 502);
+    }
+    if (!stripHtml(rawHtml).trim()) return refuse({ error: 'No section copy was returned, so nothing was changed. Please try again.' }, 502);
+    const borrowed = introducedReferenceFigure({
+      text: stripHtml(rawHtml), products: guidance.products, known: [evidence, currentBody, briefText].join('\n'),
+    });
+    if (borrowed) {
+      return refuse({
+        error: 'The regenerated section stated a product reference figure as part of this design, so it was not saved. Please try again.',
+      }, 422);
+    }
     // The same narrative rules as first-draft generation: no AI-written table, no
     // predicted result described as measured, no blanket tonal guarantee where the
     // P17 evidence shows the options differ.
@@ -318,18 +359,21 @@ export default async function(req) {
       grounding,
     );
     if (!grounded.grounded) {
-      return Response.json({
+      return refuse({
         error: 'The regenerated section named a product that is not selected in this design version, so it was not saved. Please try again.',
         ungrounded_products: [...new Set(grounded.unresolved.map((violation) => violation.name))],
-      }, { status: 422 });
+      }, 422);
     }
     const html = grounded.html;
 
     // ── Update section ──
     await base44.entities.ProposalSection.update(section_id, {
       body: html,
-      ...(proposal.proposal_type === 'comparison' && section.section_type === 'key_performance_highlights'
-        ? { metadata: comparisonSectionMetadata(comparisonTable, section.metadata) } : {}),
+      metadata: {
+        ...(proposal.proposal_type === 'comparison' && section.section_type === 'key_performance_highlights'
+          ? comparisonSectionMetadata(comparisonTable, section.metadata) : section.metadata),
+        writing_provenance: provenance('accepted'),
+      },
       last_gpt_generated_at: new Date().toISOString(),
     });
 

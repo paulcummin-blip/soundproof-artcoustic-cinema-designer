@@ -1,10 +1,18 @@
 import { proposalEvidenceFingerprint } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { readAcceptedDesignIntent } from './reportDesignIntentRecord.js';
 
+// Earlier validator identities whose validation rules are unchanged. The source
+// manifest also hashes the product guidance (productSheetContext.js), which
+// ADI-WRITER-03A corrected without touching a rule, so a narrative accepted under
+// the previous identity stays reusable. Its input fingerprint must still match, so a
+// design whose own guidance changed is never restored from the older wording.
+const SAME_RULES = new Set(['vr4-eaebf2f2']);
+
 // Called only after the authorised current evidence, scope, brief and context
 // have been rebuilt. The pack's issuance time is the only volatile input.
 export function canRestoreReportIntent(saved, input, source, geometry, visual, validator) {
-  if (!saved?.generated_at || !validator || saved.validator_fingerprint !== validator ||
+  if (!saved?.generated_at || !validator ||
+      (saved.validator_fingerprint !== validator && !SAME_RULES.has(saved.validator_fingerprint)) ||
       !source?.engineeringFingerprint || !source.calculationFingerprint ||
       !input?.evidence_pack?.pack_fingerprint || saved.evidence_pack_fingerprint !== input.evidence_pack.pack_fingerprint ||
       saved.geometry_fingerprint !== geometry || saved.visual_fingerprint !== visual ||

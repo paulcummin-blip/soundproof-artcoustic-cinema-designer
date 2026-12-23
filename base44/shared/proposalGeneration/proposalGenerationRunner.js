@@ -35,6 +35,7 @@ import { buildWriterInput } from '../proposalWriter/writerInputBuilder.js';
 import { buildWriterDesignContext } from '../proposalWriter/writerDesignContext.js';
 import { assertWriterInputCarriesNoLiveState } from '../proposalWriter/writerPromptBuilder.js';
 import { callWriterProvider } from '../proposalWriter/writerProvider.js';
+import { buildWritingProvenance } from '../adiWriter/writingProvenance.js';
 import { validateWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { buildClientBriefCoverage } from '../proposalWriter/writerClientBriefCoverage.js';
 import { isEligibleForWordingCorrection, WORDING_CORRECTION_REASON } from '../proposalWriter/writerCorrectionPolicy.js';
@@ -139,6 +140,7 @@ export async function runProposalCopyGeneration({
   dealerNotes = null,
   clarificationAnswers = null,
   designRationale = null,
+  operation = 'initial_generation',
 } = {}) {
   // 1. The flag. Nothing is read and nothing is sent while it is off.
   if (flag?.enabled !== true) {
@@ -367,6 +369,15 @@ export async function runProposalCopyGeneration({
       createdAt: now,
       retryOfGenerationId: retryTarget?.generation_id ?? null,
       correction,
+      writingProvenance: buildWritingProvenance({
+        documentType: 'client_proposal',
+        operation,
+        writer: invokeLLM,
+        writerInput,
+        correctionAttempts: correction ? 1 : 0,
+        valid: finalValidation ? finalValidation.valid === true : null,
+        outcome: finalValidation?.valid === true ? 'accepted' : 'refused',
+      }),
     });
   } catch (error) {
     const message = error?.message || 'The attempt could not be recorded.';

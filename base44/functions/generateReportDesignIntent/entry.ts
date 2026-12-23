@@ -100,8 +100,8 @@ async function recordNarrativeFailureIncident(base44, { attempt, accessContext, 
  * of the path allowed to write. This function adds the two things only production
  * does: the access decision, and the response.
  *
- * The provider is the platform AI gateway, called with the server session: there is
- * no API key in this app, in the browser bundle or in any client payload.
+ * The provider is the premium writing authority both customer documents share. Its key
+ * stays on the server and is never in the browser bundle or in any client payload.
  *
  * Nothing is written unless the draft passed validation. A refused, failed or
  * timed-out attempt returns the reason and stores nothing, so an incomplete draft
@@ -168,7 +168,7 @@ export default async function(req) {
         });
         console.log(
           `[generateReportDesignIntent] generate-only refused reason=${attempt.reason} project=${project_id} version=${version_id} `
-          + `by=${user.email || user.id} detail=${attempt.detail || 'none'}`,
+          + `by=${user.email || user.id} detail=${attempt.detail || 'none'} provenance=${JSON.stringify(attempt.writing_provenance || null)}`,
         );
         const diagnostics = accessContext.isMasterAdmin === true
           ? {
@@ -246,7 +246,7 @@ export default async function(req) {
     if (!attempt.ok) {
       console.log(
         `[generateReportDesignIntent] refused reason=${attempt.reason} project=${project_id} version=${version_id} `
-        + `by=${user.email || user.id} detail=${attempt.detail || 'none'}`,
+        + `by=${user.email || user.id} detail=${attempt.detail || 'none'} provenance=${JSON.stringify(attempt.writing_provenance || null)}`,
       );
 
       const diagnostics = accessContext.isMasterAdmin === true

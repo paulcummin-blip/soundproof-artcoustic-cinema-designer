@@ -55,7 +55,6 @@ export default function GptWriterFlagCard() {
   const [config, setConfig] = useState(null);
   const [accounts, setAccounts] = useState("");
   const [emails, setEmails] = useState("");
-  const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
@@ -64,7 +63,6 @@ export default function GptWriterFlagCard() {
     setConfig(next);
     setAccounts((next?.accounts || []).join("\n"));
     setEmails((next?.emails || []).join("\n"));
-    setModel(next?.model || "");
   };
 
   useEffect(() => {
@@ -93,7 +91,6 @@ export default function GptWriterFlagCard() {
         enabled,
         accounts: asList(accounts),
         emails: asList(emails),
-        model: model.trim() || null,
       });
       const data = response?.data || {};
       if (data.error) {
@@ -164,14 +161,11 @@ export default function GptWriterFlagCard() {
       </div>
 
       <div style={{ marginTop: 12 }}>
-        <label style={LABEL} htmlFor="gpt-writer-model">Provider model override (optional)</label>
-        <input
-          id="gpt-writer-model"
-          style={FIELD}
-          value={model}
-          onChange={(event) => setModel(event.target.value)}
-          placeholder="Leave empty for the writer's default model"
-        />
+        <span style={LABEL}>Writing model</span>
+        <div style={{ fontSize: 13, color: BRAND.subtext, lineHeight: 1.5 }}>
+          Fixed. Client Proposals and Technical Reports share the approved premium writing model.
+          To compare other models, use Writer Comparison, which never changes live documents.
+        </div>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16 }}>

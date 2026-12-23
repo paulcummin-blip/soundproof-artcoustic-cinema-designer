@@ -48,6 +48,7 @@ import { buildCorrectionPromptBlock } from '../proposalWriter/writerCorrectionPr
 import { callWriterProvider } from '../proposalWriter/writerProvider.js';
 import { COMMERCIAL_SECTIONS } from './commercialNarrative.js';
 import { buildSectionProvenance } from '../adiWriter/writerProvenance.js';
+import { buildWritingProvenance } from '../adiWriter/writingProvenance.js';
 import { validateWriterOutput, parseWriterOutput } from '../proposalWriter/writerOutputValidator.js';
 import { validatorProvenance } from '../proposalWriter/validatorProvenance.js';
 import {
@@ -425,6 +426,9 @@ export async function runReportDesignIntent({
   if (provider.provider_error || !provider.received) {
     return {
       ...refusal(DESIGN_INTENT_REFUSAL.PROVIDER_FAILED, provider.provider_error || 'The provider returned no output.'),
+      writing_provenance: buildWritingProvenance({
+        documentType: 'technical_report', operation: 'report_narrative', writer: invokeLLM, writerInput, outcome: 'refused',
+      }),
       visual_fingerprint: visualFingerprintOf(visual),
       visual_context: visualContextIdentity(visual),
       record: buildDesignIntentRecord({
@@ -594,6 +598,10 @@ export async function runReportDesignIntent({
     accepted: validation?.valid === true,
   });
   const provenance = validatorProvenance();
+  const writingProvenance = () => buildWritingProvenance({
+    documentType: 'technical_report', operation: 'report_narrative', writer: invokeLLM, writerInput,
+    correctionAttempts: correction ? 1 : 0, valid: validation?.valid === true, outcome: text ? 'accepted' : 'refused',
+  });
 
   const providerIdentity = {
     provider: provider.model === REPORT_MODEL ? 'openai' : (provider.provider ?? null),
@@ -643,6 +651,7 @@ export async function runReportDesignIntent({
       correction,
       draft: provider.output ?? null,
       provider_identity: providerIdentity,
+      writing_provenance: writingProvenance(),
       visual_fingerprint: visualFingerprintOf(visual),
       visual_context: visualContextIdentity(visual),
       evidence_pack_fingerprint: pack.pack_fingerprint ?? null,
@@ -695,6 +704,7 @@ export async function runReportDesignIntent({
 
   record.design_context_coverage = coverage;
   record.correction = correction;
+  record.writing_provenance = writingProvenance();
   return {
     ok: true,
     coverage,

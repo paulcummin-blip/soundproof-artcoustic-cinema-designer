@@ -13,7 +13,7 @@ import {
  *
  * The flag lives in the singleton SystemConfig record and defaults OFF. A master
  * admin may switch it on for listed accounts or emails, or for master admins
- * only, and may pin a provider model for a controlled test. A dealer, client or
+ * only. It does not choose the writing model. A dealer, client or
  * account admin can neither read the scope lists nor change anything: this
  * function refuses them, and the writer function resolves the flag itself from
  * the same record rather than trusting anything a caller sends.
@@ -30,7 +30,7 @@ export default async function(req) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { action, enabled, accounts, emails, model } = body || {};
+    const { action, enabled, accounts, emails } = body || {};
 
     const service = base44.asServiceRole;
     const configResult = await service.entities.SystemConfig.filter({}, { limit: 1 });
@@ -43,7 +43,9 @@ export default async function(req) {
         enabled: enabled === true,
         accounts,
         emails,
-        model: typeof model === 'string' && model.trim().length > 0 ? model.trim() : null,
+        // ADI-WRITER-03A: this control decides who may use the test action, never which
+        // model writes. Production writing uses the premium authority alone.
+        model: null,
         updatedBy: user.full_name || user.email || 'Master admin',
         updatedAt: new Date().toISOString(),
       });

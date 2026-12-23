@@ -4,6 +4,8 @@ import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
 import {readCompleteDocument} from '../../shared/proposalEdit/readCompleteDocument.js';
 import {documentKey,alreadyIssued} from '../../shared/proposalApproval/documentDecision.js';
 import {paragraphs,checkPassage,requestPassage} from '../../shared/proposalEdit/passageReview.js';
+import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
+import { buildWritingProvenance } from '../../shared/adiWriter/writingProvenance.js';
 import { createEditHistory } from '../../shared/proposalEdit/proposalEditRepository.js';
 import { editEntityPayload } from '../../shared/proposalEdit/proposalEditEntity.js';
 import {
@@ -108,7 +110,16 @@ export default async function(req) {
               // under. A generation made without comments carries none, and the live Project is never read.
               {instruction:body.instruction,answers:input?.clarification_answers?.answers,interpretation:input?.design_interpretation,installerDirection:input?.installer_direction});
           }catch(e){return Response.json({error:e.message},{status:422});}
-          const result=await base44.integrations.Core.InvokeLLM(request);
+          const writer=premiumWriter(Deno.env.get('OPENAI_API_KEY'));
+          let result=null;
+          // The saved wording is untouched whatever happens here: a failed request suggests nothing.
+          try{result=await writer(request);}
+          finally{
+            const input=generation.gpt_input;
+            console.log('[writing provenance]',JSON.stringify(buildWritingProvenance({documentType:'client_proposal',operation:'passage_rewrite',writer,
+              productGuidance:request.product_guidance,briefs:{client_brief:Boolean(input?.editorial_brief?.client_brief),installer_direction:input?.installer_direction?.supplied===true,
+                designer_answers:Boolean(input?.clarification_answers?.design_rationale||input?.clarification_answers?.answers?.length)},outcome:result?'returned':'refused'})));
+          }
           replacement=result?.text?.trim();
         }
         const issue=checkPassage(before,replacement,notes,{introducesNothing:Boolean(body.suggest)});

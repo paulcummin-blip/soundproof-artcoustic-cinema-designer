@@ -7,9 +7,10 @@
  * The provider is injected, not constructed. A caller passes the app's own
  * server-side integration call and this module builds the request, makes it, and
  * reports what came back — so the shared pipeline never holds a credential, a
- * client, or a way to reach one. There is no API key anywhere in this app: the
- * gateway is authorised by the platform on the server, the browser is never told
- * the provider or the model, and no dealer or user is ever asked to enter a key.
+ * client, or a way to reach one. Production writing is injected as the premium
+ * writer (adiWriter/premiumWriter.js), whose key is read on the server by the
+ * calling function; comparisons and previews inject the platform gateway. No key
+ * reaches the browser and no dealer or user is ever asked to enter one.
  *
  * A failure is a result here, never an exception: a timeout, a refused request or
  * an empty answer all come back as `provider_error`, which the generation record
@@ -33,13 +34,27 @@ export function writerModelFor(configModel = null) {
   return override.length > 0 ? override : WRITER_DEFAULT_MODEL;
 }
 
+/**
+ * Who a call is really made with. A production writer states its own identity
+ * (premiumWriter.js), and a configured override can never contradict it. Only a
+ * caller with no stated identity, the comparison and preview paths, resolves a
+ * gateway model here.
+ */
+export function writerIdentityFor(invokeLLM, configModel = null) {
+  const stated = invokeLLM?.identity;
+  return stated
+    ? { provider: stated.provider, model: stated.model }
+    : { provider: WRITER_PROVIDER, model: writerModelFor(configModel) };
+}
+
 function cleanError(error) {
   const message = error?.message || error?.toString?.() || 'The provider call failed.';
   return String(message).slice(0, MAX_ERROR_LENGTH);
 }
 
 /** The result shape of one provider call, whatever happened. */
-function outcome({
+function outcomeFor({
+  provider = WRITER_PROVIDER,
   output = null,
   providerError = null,
   model = null,
@@ -51,7 +66,7 @@ function outcome({
     provider_error: providerError,
     // Null when no provider call was reached, so an attempt that never left the
     // app is never recorded as if it had been made.
-    provider: attempted ? WRITER_PROVIDER : null,
+    provider: attempted ? provider : null,
     model: attempted ? model : null,
     duration_ms: durationMs,
     received: output !== null,
@@ -77,7 +92,8 @@ export const MAX_WRITER_IMAGES = 4;
  * @returns {Promise<Object>} { output, provider_error, provider, model, duration_ms, received }
  */
 export async function callWriterProvider({ invokeLLM, input, model = null, fileUrls = null, correction = null } = {}) {
-  const resolvedModel = writerModelFor(model);
+  const { provider, model: resolvedModel } = writerIdentityFor(invokeLLM, model);
+  const outcome = (result) => outcomeFor({ provider, ...result });
   const images = (Array.isArray(fileUrls) ? fileUrls : []).slice(0, MAX_WRITER_IMAGES);
 
   if (typeof invokeLLM !== 'function') {

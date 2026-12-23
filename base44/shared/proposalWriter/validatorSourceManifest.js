@@ -22,7 +22,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
   'base44/shared/proposalWriter/writerValidationRegister.js': '634502ab07c0bf1b13cfe0879d1e2ca2e85f0419c94f377b266a977c38c07b96',
   'base44/shared/proposalWriter/writerInputBuilder.js': '34291c7ba9005a325443c19c36d5fd2c9d9cfdbf5a832107d8b98c5f5d828de2',
-  'base44/shared/productSheetContext.js': '78a8443edba5f25f00f63f3831f6a1cbe3e7e90e744c3abc89f85ec93c42eb94',
+  'base44/shared/productSheetContext.js': '7cde20e829ebc6e76aa2b708af178ab8f96d5eeb217aad55147524f8dc931e83',
   'base44/shared/adiWorkbookSpecs.js': '664cb4b3a00f6799f5d076d8299b795b744e4bb03c2c4d3658d8c066da5a4018',
   // The client narrative register: the story the client is buying, never the
   // mechanism that produces it. It states the instruction the writer reads and the

@@ -26,9 +26,9 @@
 import { WRITER_DEFAULT_MODEL } from '../proposalWriter/writerPromptBuilder.js';
 
 /**
- * The model the Production writer uses, taken from its own configuration authority.
- * `writerModelFor(null)` in writerProvider returns exactly this value, so the
- * comparison control and the live writer can never drift apart.
+ * The gateway model the Client Proposal used before ADI-WRITER-03A, kept as the
+ * comparison control so old rounds stay readable. It no longer describes live
+ * writing: both documents use premiumWriter.js, which this harness never changes.
  */
 export const PRODUCTION_WRITER_MODEL = WRITER_DEFAULT_MODEL;
 

@@ -61,7 +61,9 @@ export function sheetContext(pack) {
   const selected=new Set();
   for(const row of rows) {
     for(const item of String(row?.value||'').toUpperCase().split(/[,/+·]/)) {
-      const key=item.trim().replace(/^(?:ARTCOUSTIC )?SUB ?([234]-12)(?: X | × )(\d+) \((?:FRONT|REAR)\)$/, 'SUB$1').replace(/\s+/g,' ').replace(/^(?:ARTCOUSTIC )?(?:SL )?/,'')
+      // The schedule prints where a product stands after its quantity, and prints no
+      // quantity for a single cabinet: 'SUB3-12 (front)', 'C4-1 × 2 centre cabinets (vertical)'.
+      const key=item.trim().replace(/\s+/g,' ').replace(/ \((?:FRONT|REAR)\)$/,'').replace(/ CENTRE CABINETS(?: \((?:VERTICAL|HORIZONTAL)\))?$/,'').replace(/^(?:ARTCOUSTIC )?(?:SL )?/,'')
         .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([234]-12)(?: SUBWOOFER)?$/,'SUB$1').replace(/^SUB ?4-12 INFRA(?: SUBWOOFER)?$/,'SUB4-12');
       const product=rangeModels.get(key.replace(/^(?:SPITFIRE )?Q ?(?=\d)/,'Q'));
       if(product) selected.add(product);

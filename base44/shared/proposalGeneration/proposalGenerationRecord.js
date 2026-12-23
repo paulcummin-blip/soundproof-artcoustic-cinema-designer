@@ -74,6 +74,7 @@ export const GENERATION_RECORD_FIELDS = Object.freeze([
   'created_by',
   'record_fingerprint',
   'correction',
+  'writing_provenance',
 ]);
 
 /**
@@ -154,6 +155,7 @@ export function buildGenerationRecord(attempt = {}) {
     generationId = null,
     retryOfGenerationId = null,
     correction = null,
+    writingProvenance = null,
   } = attempt;
 
   // The audit identity. Without these there is nothing to audit.
@@ -264,6 +266,8 @@ export function buildGenerationRecord(attempt = {}) {
     // the corrected draft when the correction passed, the initial draft when it
     // did not.
     correction: correction ? jsonClone(correction) : null,
+    // ADI-WRITER-03A: which writer, guidance, product sources and briefs were used.
+    writing_provenance: jsonClone(writingProvenance),
   };
 
   // The ID is derived from the attempt itself — its proposal, its evidence, its
@@ -345,6 +349,7 @@ export function draftAttemptRecord(record, { draftProposalId = null } = {}) {
     // The correction audit travels with the attempt, so a draft filed on the
     // draft identity after rollback still carries its full correction journey.
     correction: record.correction,
+    writingProvenance: record.writing_provenance,
   });
 }
 

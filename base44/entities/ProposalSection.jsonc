@@ -3,9 +3,15 @@
   "type": "object",
   "description": "Editable narrative block with durable frozen calculated table metadata. A generated narrative section also carries the designer's own approval of its wording in metadata.approval: the state, who gave it, when, and the fingerprint of the exact content that was approved. The fingerprint is compared against the section's current content every time the document is read, so a stored approval stops counting the moment that section's wording changes.",
   "properties": {
-    "document_operation_id": { "type": "string" },
-    "project_id": { "type": "string" },
-    "version_id": { "type": "string" },
+    "document_operation_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
     "proposal_id": {
       "type": "string"
     },
@@ -289,6 +295,12 @@
               "description": "Fingerprint of the exact body used by the published page and PDF when approved."
             }
           }
+        },
+        "writing_provenance": {
+          "type": "object",
+          "nullable": true,
+          "additionalProperties": true,
+          "description": "ADI-WRITER-03A. What the last section regeneration used: writer, model, guidance and product source identifiers, brief presence, usage and outcome. Identifiers and flags only."
         },
         "publication_revision": {
           "type": "object",

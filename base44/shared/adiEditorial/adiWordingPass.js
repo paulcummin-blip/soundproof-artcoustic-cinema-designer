@@ -29,7 +29,7 @@
  * Pure apart from the injected calls: no React, no SDK, no runtime-specific APIs.
  */
 
-import { writerModelFor } from '../proposalWriter/writerProvider.js';
+import { writerIdentityFor } from '../proposalWriter/writerProvider.js';
 import { checkWordingConservation } from './adiWordingConservation.js';
 import { approvalPlainText } from '../proposalApproval/sectionApprovalAuthority.js';
 import { ADI_REJECTION_STAGE, buildAdiRejectionDiagnostics } from './adiRejectionDiagnostics.js';
@@ -219,7 +219,7 @@ export async function runAdiWordingPass({
     return asResult(ADI_WORDING_OUTCOME.NOTHING_TO_IMPROVE, { detail: 'The section carries no copy yet.' });
   }
 
-  const model = writerModelFor(flag?.model ?? null);
+  const { model } = writerIdentityFor(invokeLLM, flag?.model ?? null);
   const startedAt = Date.now();
   const html = looksLikeHtml(original);
   const flat = (value) => String(value || '').replace(/\s+/g, ' ').trim();

@@ -4,6 +4,8 @@ import { improveReportDesignIntentWording } from '../../shared/reportDesignInten
 import { improveProposalSectionWording } from '../../shared/adiEditorial/proposalSectionWordingEditorial.js';
 import { persistAdiProposalSectionRevision } from '../../shared/proposalEdit/persistAdiProposalSectionRevision.js';
 import { readOnlyEntities } from '../../shared/reportDesignIntent/readOnlyEntities.js';
+import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
+import { buildWritingProvenance } from '../../shared/adiWriter/writingProvenance.js';
 import { buildProductGrounding, isGroundingUsable } from '../../shared/proposalProductGrounding.js';
 import {
   ADI_KEPT_ORIGINAL_MESSAGE,
@@ -52,8 +54,8 @@ import {
  * it improves. Its entity surface is narrowed to exactly that, so no create and no
  * delete exists anywhere in its path.
  *
- * The provider is the platform AI gateway, called with the server session: there is
- * no API key in this app, in the browser bundle or in any client payload.
+ * The provider is the premium writing authority both customer documents share. Its key
+ * stays on the server and is never in the browser bundle or in any client payload.
  */
 export default async function (req) {
   try {
@@ -101,8 +103,9 @@ export default async function (req) {
     const authority = readOnlyEntities(base44.asServiceRole.entities).entities;
 
     const now = new Date().toISOString();
+    const writer = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
     const common = {
-      invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
+      invokeLLM: writer,
       user,
       now,
       action,
@@ -162,6 +165,11 @@ export default async function (req) {
       `[improveAdiWording] surface=${surface} action=${outcome.action} mode=${outcome.mode} `
       + `applied=${applied} outcome=${outcome.outcome || 'none'} by=${user.email || user.id}`,
     );
+    console.log('[writing provenance]', JSON.stringify(buildWritingProvenance({
+      documentType: surface === 'report_design_intent' ? 'technical_report' : 'client_proposal',
+      operation: 'wording_improvement', writer, briefs: {},
+      correctionAttempts: Math.max(0, writer.calls.length - 1), outcome: applied ? 'accepted' : (outcome.outcome || 'refused'),
+    })));
 
     const message = applied
       ? ADI_IMPROVED_MESSAGE

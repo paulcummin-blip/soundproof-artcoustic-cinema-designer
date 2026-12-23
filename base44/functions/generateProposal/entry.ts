@@ -28,7 +28,7 @@ import { removeParameterCommentary } from '../../shared/clientNarrativeRegister.
 import { suppressExcludedNarrative } from '../../shared/proposalNarrativeExclusions.js';
 import { normaliseNarrativeSteer } from '../../shared/proposalWriter/writerNarrativeSteerRules.js';
 import { readProjectOptionGuidance } from '../../shared/proposalWriter/readProjectOptionGuidance.js';
-import { GPT_WRITER_FLAG_FIELD, normaliseGptWriterConfig } from '../../shared/proposalWriter/proposalWriterFlag.js';
+import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
 import { HIGHLIGHTS_SECTION_TYPE, PRESENTED_OPTIONS_SECTION_TYPE, resolveSectionTitle } from '../../shared/systemDesignSummarySections.js';
 import { comparisonSectionMetadata, verifyComparisonPersisted } from '../../shared/comparisonPersistence.js';
 import { formatInterpretationForLog } from '../../shared/adiProjectInterpretation.js';
@@ -612,23 +612,23 @@ export default async function(req) {
     // frozen rows the gate judged rather than from a second read.
     //
     // Generating a proposal IS the writer's job, so this path is not gated on the
-    // writer's controlled-test flag: only that flag's model override, where a
-    // master admin has set one, is read. There is no second generator here and no
+    // writer's controlled-test flag. The model is the premium authority both customer
+    // documents share (ADI-WRITER-03A) and no setting overrides it here. There is no
+    // second generator and no
     // fallback to one — a refusal, a provider failure or a draft that fails the
     // contract is reported as a failed generation and nothing is saved.
     const generatedAt = new Date().toISOString();
-    const writerConfig = await readWriterConfig(base44);
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });
     const attempt = await runProposalCopyGeneration({
       proposal,
       projectId: project_id,
       accountId: effectiveAccountId,
       existingGenerations: [],
-      flag: { enabled: true, model: writerConfig.model },
+      flag: { enabled: true },
       user,
       now: generatedAt,
       readEvidence: async () => suppliedSnapshots,
-      invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
+      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY')),
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
@@ -896,26 +896,6 @@ export default async function(req) {
  */
 const WRITER_DRAFT_REJECTED_MESSAGE =
   'ADI couldn\'t complete the proposal. Your project and design information are safe. Please try again.';
-
-/**
- * The approved writer's configuration, read for one value only: the model
- * override a master admin may have set through manageProposalWriterFlag.
- *
- * Generation is not gated on the writer's controlled-test flag — writing the
- * proposal IS the writer's job — so the flag's enablement is deliberately not
- * read here. When no override exists the writer's own default model is used.
- */
-async function readWriterConfig(base44) {
-  try {
-    const result = await base44.asServiceRole.entities.SystemConfig.filter({}, { limit: 1 });
-    const record = (Array.isArray(result) ? result : (result?.items || []))[0] || null;
-    return normaliseGptWriterConfig(record?.[GPT_WRITER_FLAG_FIELD] || null);
-  } catch {
-    // An unreadable configuration leaves the writer on its own default model, so
-    // generation is never blocked by a settings read.
-    return normaliseGptWriterConfig(null);
-  }
-}
 
 async function rollbackCreatedProposal(base44, proposalId, knownSections = []) {
   if (!base44 || !proposalId) return true;

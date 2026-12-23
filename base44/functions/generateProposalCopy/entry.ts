@@ -9,6 +9,7 @@ import {
 } from '../../shared/proposalGeneration/proposalGenerationRunner.js';
 import { GPT_WRITER_FLAG_FIELD, resolveGptWriterFlag } from '../../shared/proposalWriter/proposalWriterFlag.js';
 import { readProjectOptionGuidance } from '../../shared/proposalWriter/readProjectOptionGuidance.js';
+import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
 import { applyProposalRevision } from '../../shared/proposalEdit/proposalRevisionHandoff.js';
 
 /**
@@ -26,9 +27,9 @@ import { applyProposalRevision } from '../../shared/proposalEdit/proposalRevisio
  *
  * The writer is given the frozen Phase 1 evidence pack and the Phase 2 contract
  * and nothing else — no live Project, no ProjectVersion, no product catalogue, no
- * report page. The provider is the platform AI gateway, called with the server
- * session: there is no API key in this app, in the browser bundle or in any
- * client payload, and no dealer or user is ever asked to supply one.
+ * report page. The provider is the premium writing authority both customer
+ * documents share. Its key stays on the server: it is never in the browser bundle
+ * or a client payload, and no dealer or user is ever asked to supply one.
  */
 export default async function(req) {
   try {
@@ -107,7 +108,8 @@ export default async function(req) {
         }
         return readProposalReportEvidence(base44.entities, projectId, versions);
       },
-      invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
+      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY')),
+      operation: retry_of_generation_id ? 'retry' : 'regeneration',
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
