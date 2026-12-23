@@ -1,0 +1,74 @@
+{
+  "name": "AdiTranslationRevision",
+  "type": "object",
+  "properties": {
+    "account_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "document_id": {
+      "type": "string"
+    },
+    "document_type": {
+      "type": "string"
+    },
+    "master_locale": {
+      "type": "string"
+    },
+    "master_revision": {
+      "type": "string"
+    },
+    "locale": {
+      "type": "string"
+    },
+    "glossary_revision": {
+      "type": "string"
+    },
+    "sections": {
+      "type": "object"
+    },
+    "status": {
+      "type": "string"
+    },
+    "actor_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "account_id",
+    "project_id",
+    "document_id",
+    "document_type",
+    "master_locale",
+    "master_revision",
+    "locale",
+    "glossary_revision",
+    "sections",
+    "status",
+    "actor_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    }
+  }
+}

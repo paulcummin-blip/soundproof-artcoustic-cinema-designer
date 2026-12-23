@@ -1,0 +1,77 @@
+// ADI-INT-01. Preferences describe future output. They never change the writer input.
+export const MASTER='en-GB';
+export const DOCUMENTS=['technical','proposal','speaker'];
+export const PERSONAL=['workspace',...DOCUMENTS,'region','units'];
+export function locale(value){
+  if(typeof value!=='string'||value.length>45||!/^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?$/i.test(value)) throw Error('Invalid locale');
+  const l=new Intl.Locale(value);
+  if(['und','mul','zxx','mis'].includes(l.language)||!new Intl.DisplayNames(['en'],{type:'language',fallback:'none'}).of(l.language)) throw Error('Unknown language');
+  return l.baseName;
+}
+export function clean(settings,scope){
+  if(!settings||Array.isArray(settings)||typeof settings!=='object')throw Error('Invalid settings');
+  const out={};
+  for(const [k,v] of Object.entries(settings)){
+    if(!(scope==='project'?DOCUMENTS:PERSONAL).includes(k))throw Error('Unknown field');
+    if(v==='')continue;
+    if(k==='units'){
+      if(!['metric','imperial'].includes(v))throw Error('Invalid units');
+      out[k]=v;
+    }else out[k]=locale(v);
+  }
+  return out;
+}
+export function resolve(layers){
+  const effective={},sources={};
+  for(const field of PERSONAL){
+    const source=['project','user','account','distributor'].find(k=>
+      (k!=='project'||DOCUMENTS.includes(field)) && layers[k]?.[field]);
+    sources[field]=source||'default';
+    effective[field]=source?layers[source][field]:field==='units'?'metric':MASTER;
+  }
+  return {effective,sources,master:MASTER};
+}
+export async function preferences({entities,userId,access,projectId,action,scope,settings}){
+  const denied=()=>{throw Error('Forbidden');};
+  if(!userId||!access?.allowed||!access.capabilities?.soundProof)denied();
+  const admin=access.isMasterAdmin===true;
+  const accountId=access.account?.id;
+  const one=async(name,query)=>{
+    const rows=await entities[name].filter(query,'-created_date',1);
+    if(!Array.isArray(rows))throw Error('Read failed');
+    return rows[0];
+  };
+  const account=accountId?await one('Account',{id:accountId}):null;
+  if(!admin && !account)denied();
+  const keys={user:'user:'+userId};
+  const editable=['user'];
+  if(account){
+    keys.account='account:'+account.id;
+    if(access.isAccountAdmin)editable.push('account');
+    if(account.parent_account_id){
+      const parent=await one('Account',{id:account.parent_account_id});
+      if(parent?.account_type==='distributor') keys.distributor='account:'+parent.id;
+    }
+  }
+  let project;
+  if(typeof projectId==='string'&&/^[\w-]{1,100}$/.test(projectId)){
+    project=await one('Project',{id:projectId,...(admin?{}:{account_id:accountId})});
+    if(project && (admin||project.account_id===accountId)){
+      keys.project='project:'+project.id;
+      editable.push('project');
+    }
+  }
+  const layers={};
+  await Promise.all(Object.entries(keys).map(async([k,scope_key])=>{
+    const row=await one('AdiLocalePreference',{scope_key});
+    layers[k]=clean(row?.settings||{},k);
+  }));
+  if(action==='save'){
+    if(!editable.includes(scope))denied();
+    const next=clean(settings,scope);
+    // Append a whole preference revision. Empty settings restore inheritance.
+    await entities.AdiLocalePreference.create({scope_key:keys[scope],settings:next,actor_id:userId});
+    layers[scope]=next;
+  }else if(action!=='read')denied();
+  return {...resolve(layers),layers,editable,accountType:account?.account_type,projectName:project?.name};
+}

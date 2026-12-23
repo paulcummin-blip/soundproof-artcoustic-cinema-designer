@@ -1,0 +1,42 @@
+{
+  "name": "AdiLocalePreference",
+  "type": "object",
+  "properties": {
+    "scope_key": {
+      "type": "string"
+    },
+    "settings": {
+      "type": "object"
+    },
+    "actor_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "scope_key",
+    "settings",
+    "actor_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    }
+  }
+}
