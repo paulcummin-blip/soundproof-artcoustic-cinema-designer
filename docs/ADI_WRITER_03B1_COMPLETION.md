@@ -27,7 +27,19 @@ The two products hold the same registry values for sensitivity, impedance, power
 continuous and peak output, low-frequency limits, dimensions, 22 degree axis and measured
 polar dataset. Each agrees with the approved record. No material discrepancy was found.
 
-## Source limitation
+## Amendment ADI-WRITER-03B.2 · Directional array wording
+
+Starting revision: `ceb19e4ebb8758b06c72cfb485bec43c33ab879e`. Restore it to undo this
+amendment.
+
+Both products may be described as using an angled directional driver array. The shared
+note in `productSheetContext.js` carries the wording, and the product commentary guard
+accepts those terms for these two products alone. It still refuses line array, quasi line
+array, time-aligned array and an unqualified "array" for them. The seven-model
+classification, specifications and engineering values are unchanged. Sources are recorded
+in `ADI_KNOWLEDGE.md`, K-C01-03a.
+
+## Source limitation (03B.1)
 
 The workbook and manual files were not readable in the build session. Figures and
 principles are those stated in the ADI-WRITER-03B.1 instruction. No manual page is cited.

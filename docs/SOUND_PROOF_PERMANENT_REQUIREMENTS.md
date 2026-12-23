@@ -832,7 +832,8 @@ permanent human-readable reference.
 - **Array technology is claimed only for confirmed array models.** Exactly seven
   current models are arrays, confirmed by the manufacturer and the product owner: the
   EVOLVE 4-2, EVOLVE 6-3 and EVOLVE 8-4, and the Spitfire Q 4-3, Q 6-3, Q 4-5 and
-  Q 8-5. Every other model is non-array. The fact is recorded once, as the `array` flag
+  Q 8-5. Every other model is non-array. (ADI-WRITER-03B.2 separately approves narrow
+  directional driver array wording for two overheads.) The fact is recorded once, as the `array` flag
   in the shared product catalogue, and every editorial consumer reads it from there. A
   model recorded in the frozen schedule is resolved to a catalogue product through the
   catalogue's own matcher, which accepts its spelling, case and spacing variants; an
@@ -1193,6 +1194,11 @@ Recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`. Protected by
   Their equivalence is never disclosed in customer copy unless requested. The original
   ARCHITECT 4-2 is a different product: no specification passes between it and either of
   them. The column's 132 dB and 138 dB entries are not approved for either loudspeaker.
+- ARCHITECT 4-2 Mk II and Spitfire Cloud are manufacturer-confirmed as using an angled
+  directional driver array (ADI-WRITER-03B.2). Approved wording is angled driver array,
+  directional driver array and angled acoustic baffle. This is wording only: they are not
+  among the seven array models, and line array, quasi line array and time-aligned array
+  are never used for them. No other product gains array wording from this.
 
 Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
 `productCommentaryGuards.js`, `productCommentaryRecord.js` and

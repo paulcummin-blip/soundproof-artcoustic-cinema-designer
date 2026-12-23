@@ -709,7 +709,7 @@ Manufacturer knowledge, from ART and the existing product authority. Every recor
 
 #### K-B04-04 · The confirmed array models
 - **Class** K3 · **Source** `base44/shared/proposalProductCatalogue.js` · **Lesson** 029
-- **Principle** Exactly seven current models carry the manufacturer-confirmed classification: EVOLVE 4-2, EVOLVE 6-3, EVOLVE 8-4, Spitfire Q 4-3, Spitfire Q 6-3, Spitfire Q 4-5 and Spitfire Q 8-5. No other current model is an array.
+- **Principle** Exactly seven current models carry the manufacturer-confirmed classification: EVOLVE 4-2, EVOLVE 6-3, EVOLVE 8-4, Spitfire Q 4-3, Spitfire Q 6-3, Spitfire Q 4-5 and Spitfire Q 8-5. No other current model is an array. K-C01-03a separately approves directional driver array wording for two overheads.
 - **ADI understanding** The fact is recorded once, in the product catalogue, and read from there.
 - **Qualifications** This reference does not create a second classification. A mixed system attributes array technology only to the applicable models. In the catalogue, Spitfire products are labelled `Q4-3` and so on; the manufacturer's own styling is `Spitfire Q 4-3`.
 - **Status** Approved and implemented
@@ -897,10 +897,11 @@ The catalogue at `base44/shared/proposalProductCatalogue.js` is the product iden
 - **Status** Structure only, except K-C01-03a.
 
 #### K-C01-03a · ARCHITECT 4-2 Mk II and Spitfire Cloud — shared knowledge
-- **Class** K3 · **Source** product authority confirmation (23 December 2026), workbook `Specs Spitfire Q series!J`, Architect Series owner's manual as described in ADI-WRITER-03B.1
+- **Class** K3 · **Source** product authority confirmation (23 December 2026), workbook `Specs Spitfire Q series!J`, Artcoustic SL Architect Series Owner's Manual p. 5 (SL ARCHITECT 4-2 MKII), workbook "1. New specs Dolby Style 19-11-2026.xlsx", worksheet `UPS Spitfire Quasi Array` cells I13–I16 (Spitfire Cloud). Manual and I13–I16 content as supplied by Paul in ADI-WRITER-03B.2, not independently extracted
+- **Manufacturer wording** Manual: "Using an angled driver array for precise coverage and improved localisation." Workbook: a purpose-designed directional driver array, four 3-inch long-throw drivers and dual ring-radiator high-frequency units on an angled acoustic baffle.
 - **Known** Technically equivalent for Sound Proof. 100 Hz to 20 kHz, 97 Hz at -6 dB, 90° x 45°, 98 dB at 1 W, 4 ohms, 120 W, 114 dB continuous and 120 dB peak at 1 m, four 3-inch drive units and two 1-inch ring radiators. Held once in `adiWorkbookSpecs.js`.
-- **Principles** Angled drive units, controlled directivity, overhead sound directed towards the listening area, high sensitivity and output, suitability for immersive overhead channels, shallow architectural integration, better localisation as an aim, and coverage read with mounting position and seating geometry. Held once in `productSheetContext.js`.
-- **Qualifications** Complete seating coverage needs the published results. Fit in a restricted ceiling void needs recorded installation evidence. Neither product is one of the seven confirmed array models, so copy says angled drive units. The 132 dB and 138 dB workbook entries are not approved.
+- **Principles** Angled driver array, directional driver array, angled acoustic baffle, controlled directivity, overhead sound directed towards the listening area, high sensitivity and output, suitability for immersive overhead channels, shallow architectural integration, better localisation as an aim, and coverage read with mounting position and seating geometry. Held once in `productSheetContext.js`.
+- **Qualifications** Complete seating coverage needs the published results. Fit in a restricted ceiling void needs recorded installation evidence. Neither product is one of the seven array models in K-B04-04, so line array, quasi line array and time-aligned array are never used. The worksheet's title is not an approval of quasi line array wording. The 132 dB and 138 dB workbook entries are not approved.
 - **Identity** Two catalogue products, two names, never linked in customer copy. The original ARCHITECT 4-2 (`Specs Architect Series!D`) is separate.
 - **Status** Approved for selection.
 

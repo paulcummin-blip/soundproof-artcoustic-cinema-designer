@@ -150,6 +150,33 @@ for (const [printed, own, other] of [
   for (const wrong of [other, 'ARCHITECT 4-2']) assert.equal(await judge('timbre-consistency', line(wrong), products), 'product_not_in_this_role');
 });
 
+// ADI-WRITER-03B.2: manufacturer-confirmed directional driver arrays, and nothing broader.
+for (const [printed, name] of [['ARCHITECT 4-2 mk II × 6', 'ARCHITECT 4-2 Mk II'], ['SPITFIRE CLOUD × 6', 'Spitfire Cloud']]) {
+  test(`${printed}: only the approved array wording is accepted`, async () => {
+    const products = { ...CABLE_SMART, overheads: printed };
+    const wire = provider({});
+    await write(products, wire);
+    assert.match(promptOf(wire.sent[0]), /angled directional driver array, with its drive units on an angled acoustic baffle/);
+    const line = (term, model = name) => `The ${term} of the ${model} directs overhead sound from the ceiling towards the listening area.`;
+    for (const term of ['angled driver array', 'directional driver array', 'angled directional driver array', 'angled, directional driver array', 'driver array', 'angled acoustic baffle']) {
+      assert.equal(await judge('timbre-consistency', line(term), products), null, term);
+    }
+    for (const term of ['line array', 'quasi line array', 'angled line array', 'time-aligned array', 'time-aligned driver array', 'time aligned directional driver array', 'line driver array', 'array']) {
+      assert.equal(await judge('timbre-consistency', line(term), products), 'not_an_array_product', term);
+    }
+    // Another model in the same system gains nothing, named or included by implication.
+    assert.equal(await judge('timbre-consistency', line('directional driver array', 'EVOLVE 3-1'), { ...products, surrounds: 'EVOLVE 3-1 × 6' }), 'not_an_array_product');
+    assert.equal(await judge('timbre-consistency', 'The directional driver array directs sound from the ceiling towards the listening area.', { ...products, surrounds: 'EVOLVE 3-1 × 6' }), 'not_an_array_product');
+  });
+}
+
+test('the original ARCHITECT 4-2 gains no array wording', async () => {
+  const products = { ...CABLE_SMART, overheads: 'ARCHITECT 4-2 × 6' };
+  const { prompt } = await requestFor(products);
+  assert.doesNotMatch(prompt, /directional driver array|angled driver array|angled acoustic baffle/);
+  assert.equal(await judge('timbre-consistency', 'The angled driver array of the ARCHITECT 4-2 directs overhead sound towards the listening area.', products), 'not_an_array_product');
+});
+
 test('a product with no approved specification stays unconfirmed', async () => {
   const request = await requestFor({ ...CABLE_SMART, overheads: 'ARCHITECT PAS2-2 × 6' });
   assert.match(request.prompt, /"unconfirmed_products":\["ARCHITECT PAS2-2 × 6"\]/);

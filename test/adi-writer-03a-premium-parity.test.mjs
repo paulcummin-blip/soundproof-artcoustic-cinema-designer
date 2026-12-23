@@ -24,6 +24,7 @@ import { requestPassage } from '../base44/shared/proposalEdit/passageReview.js';
 import { introducedReferenceFigure, productGuidanceForRows } from '../base44/shared/proposalWriter/sectionRewriteGuidance.js';
 import { writerSpec } from '../base44/shared/adiWorkbookSpecs.js';
 import { PRODUCT_CATALOGUE, findProductMatches } from '../base44/shared/proposalProductCatalogue.js';
+import { commercialSectionViolations } from '../base44/shared/reportDesignIntent/commercialSectionGuards.js';
 import { editorialProductViolations } from '../base44/shared/proposalEdit/editorialProductValidation.js';
 
 registerHooks({
@@ -162,7 +163,12 @@ for (const [layer, printed, key] of MATRIX) {
       const shared = ['architect-4-2-mk2', 'spitfire-cloud'].includes(key);
       assert.equal(prompt.includes('Specs Spitfire Q series!J'), shared, name);
       assert.equal(prompt.includes('set at an angle'), shared, name);
+      // ADI-WRITER-03B.2: the approved array wording travels with these two products alone.
+      assert.equal(prompt.includes('angled directional driver array'), shared, name);
       if (!shared) continue;
+      assert.match(prompt, /directional driver array[^.]*angled acoustic baffle\. These terms are approved for this product/, name);
+      assert.match(prompt, /Never call it a line array, quasi line array or time-aligned array/, name);
+      assert.doesNotMatch(prompt, /Evolve Time Aligned Array|Fixed quasi line array|For confirmed arrays only|"arrayNote"|"evolveArrays"/, name);
       // Its own name only, nothing from the original ARCHITECT 4-2, no unapproved output figure.
       const [own, other] = key === 'spitfire-cloud' ? [/Spitfire Cloud/i, /ARCHITECT 4-2/i] : [/ARCHITECT 4-2 Mk II/, /Spitfire Cloud/i];
       assert.match(prompt, own, name);
@@ -214,6 +220,10 @@ test('dealer and ADI edits keep the specified name', () => {
     ['SPITFIRE CLOUD × 6', 'Spitfire Cloud', ['ARCHITECT 4-2 Mk II', 'ARCHITECT 4-2']],
   ]) {
     assert.equal(issues(value, line(own)), 0, own);
+    // ADI-WRITER-03B.2: neither document's own checks refuse the approved array wording.
+    const approved = `The angled directional driver array of the ${own} directs overhead sound from the ceiling towards the listening area.`;
+    assert.equal(issues(value, approved), 0, approved);
+    assert.deepEqual(commercialSectionViolations({ section: 'system_products', text: approved }), []);
     for (const other of others) assert.ok(issues(value, line(other)) > 0, `${other} is refused where ${own} is specified`);
   }
 });

@@ -9,6 +9,7 @@
  * reused for the P14 protections, stock illustrations and house style.
  */
 import { findProductMatches, PRODUCT_FAMILY_WORDS } from '../proposalProductCatalogue.js';
+import { DIRECTIONAL_ARRAY_KEYS } from '../productSheetContext.js';
 import { emDashAt, genericClaimPhrase, stockConnective } from '../proposalWriter/writerNaturalWritingRules.js';
 import { commercialSectionViolations } from './commercialSectionGuards.js';
 
@@ -16,6 +17,9 @@ const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, 
 const COUNTED = new RegExp(`\\b(${Object.keys(NUMBERS).join('|')}|pair of)\\b(?:\\s+[\\w-]+){0,3}?\\s+(loudspeakers?|speakers?|subwoofers?|surrounds?|overheads?|cabinets?|channels?|positions?|seats?|rows?|drivers?|drive units?|tweeters?|woofers?)\\b`, 'gi');
 const TECHNICAL = /\b(?:sensitiv\w*|coverage|dispersion|directivity|drivers?|drive units?|tweeters?|woofers?|arrays?|time[- ]aligned|power handling|bandpass|efficien\w*)\b/i;
 const ARRAY = /\b(?:line )?arrays?\b|\btime[- ]aligned\b/i;
+// The only array wording approved for the directional products. A line array, a time-aligned
+// array and an unqualified "array" are still refused for them.
+const DIRECTIONAL_ARRAY = /\b(?:(?:angled|directional),? ){1,2}(?:driver )?arrays?\b|(?<!\b(?:line|aligned) )\bdriver arrays?\b/gi;
 const COMPACT = /\b(?:compact|shallow|slim\w*|discreet\w*|small footprint|flush|recessed|unobtrusive)\b/i;
 const CAPABILITY = /\b(?:sensitiv\w*|output|coverage|dispersion|arrays?|extension|distance|positions?|deployment|aim\w*)\b/i;
 const DENIED = /\b(?:not|below|short of|falls? short|without reaching)\b/i;
@@ -106,7 +110,9 @@ export function productExplanationRefusal({ subject, text, request, accepted = [
   const named = new Set(matches.map((match) => match.product.key));
   const described = named.size ? installed.filter((row) => named.has(row.product?.key)) : installed;
   if (TECHNICAL.test(prose) && described.some((row) => !row.confirmed)) return 'unconfirmed_product_characteristic';
-  if (ARRAY.test(prose) && !described.every((row) => row.product?.array === true)) return 'not_an_array_product';
+  const otherArray = ARRAY.test(prose.replace(DIRECTIONAL_ARRAY, ''));
+  if (ARRAY.test(prose) && !described.every((row) => row.product?.array === true
+    || (!otherArray && DIRECTIONAL_ARRAY_KEYS.has(row.product?.key)))) return 'not_an_array_product';
   if (/time[- ]aligned/i.test(prose) && !described.every((row) => row.product?.family === 'evolve')) return 'not_an_array_product';
 
   if (MOTIVE.test(prose) && !request.hasDirection) return 'invented_motive';
