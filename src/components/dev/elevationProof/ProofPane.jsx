@@ -54,7 +54,7 @@ export default function ProofPane({ pdf, page, zoom, centre, onCentre, height = 
 
   return (
     <figure className="m-0 min-w-0">
-      <figcaption className="mb-2 min-h-10 text-sm">{title}</figcaption>
+      <figcaption className="mb-2 text-sm">{title}</figcaption>
       <div
         ref={holder}
         className={`touch-none overflow-hidden border border-border bg-background ${fit ? 'cursor-crosshair' : 'cursor-grab'}`}

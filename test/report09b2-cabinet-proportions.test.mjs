@@ -5,9 +5,14 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { buildSync } from 'esbuild';
+import { build } from 'esbuild';
 
-const code = buildSync({
+// The drawings need no backend: its client is the one module replaced.
+const offline = { name: 'offline', setup(b) {
+  b.onLoad({ filter: /src\/api\/base44Client\.js$/ }, () => ({ contents: 'export const base44 = {};' }));
+} };
+const code = (await build({
+  plugins: [offline],
   stdin: {
     contents: `
       import React from 'react';
@@ -35,7 +40,7 @@ const code = buildSync({
   alias: { '@': resolve('src') }, external: ['react', 'react-dom', 'react-dom/server', 'jspdf', 'html2canvas', 'pdfjs-dist'],
   loader: { '.css': 'empty', '.png': 'dataurl' },
   define: { 'import.meta.env': '{}', 'import.meta.url': '""', 'import.meta.hot': 'undefined', __SOUND_PROOF_BUILD_ID__: 'null', __SOUND_PROOF_SOURCE_REVISION__: 'null' },
-}).outputFiles[0].text;
+})).outputFiles[0].text;
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', code)(mod, mod.exports, createRequire(import.meta.url));
 const { front, side, marker, getSpeakerModelMeta, artworkProofDesign, TREATMENTS, TREATMENT_IDS, analyseArtwork,

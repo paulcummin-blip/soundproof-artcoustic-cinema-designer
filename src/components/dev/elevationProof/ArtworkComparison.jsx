@@ -43,7 +43,7 @@ export default function ArtworkComparison({ captured, comparison, name, pair, on
               onChange={(e) => onPair(side ? [pair[0], e.target.value] : [e.target.value, pair[1]])}>
               {TREATMENT_IDS.map((value) => <option key={value} value={value}>{TREATMENTS[value].label}</option>)}
             </select>
-            <ProofPane {...view} page={pageOf(id)} zoom={zoom} title={TREATMENTS[id].note} />
+            <ProofPane {...view} page={pageOf(id)} zoom={zoom} title={<span className="block min-h-10">{TREATMENTS[id].note}</span>} />
             <button type="button" className={button} onClick={async () => downloadBlob(await buildCandidate(captured, id), `${name}-${id}.pdf`)}>Download {id}, three sheets</button>
           </div>
         ))}
