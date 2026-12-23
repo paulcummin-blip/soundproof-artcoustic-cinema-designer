@@ -1,3 +1,5 @@
+import {Elapsed,withDocuments} from './BriefFiles';
+import {toast} from 'sonner';
 import { ProjectBrief } from '@/components/projects/ClientBrief';
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { approvedSummary, describeRejection } from '../../../shared/clientBrief.js';
@@ -101,6 +103,8 @@ function readPendingCreation(key) {
 // editProject: if provided, modal is in edit mode
 export default function NewProjectDialog({ open, onOpenChange, onProjectCreated, editProject, onProjectUpdated, onMeasurementUnitChanged }) {
   const isEditMode = !!editProject;
+  const [files,setFiles]=useState([]);
+  const [stage,setStage]=useState('');
   const [briefDirty,setBriefDirty]=useState(false);
   // New-project brief: original correspondence, the editable consolidated Client
   // Brief and the installer's own comments. Held here until Create Project.
@@ -119,7 +123,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   const [dimSources,setDimSources]=useState({});
   const [dimEvidence,setDimEvidence]=useState({});
   useEffect(()=>{
-    setBriefDirty(false);setContextDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);setCommentsConfirmed(null);
+    setFiles([]);setBriefDirty(false);setContextDirty(false);setCorrespondence("");setBriefSummary({});setInstallerComments("");setCommentsEdit(NO_COMMENTS);setCommentsConfirmed(null);
     setDimSources({});setDimEvidence({});
     // An answer still on its way from ADI belongs to the session that asked for it.
     preparation.cancel();
@@ -317,6 +321,27 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
         creating.current = true;
         setCreateStatus('SUBMITTING');
         try {
+          setStage('Preparing your brief…');
+          let preparedSummary=briefCheck.clean;
+          const replay=!isAdmin && operationKey && readPendingCreation(operationKey);
+          if(!replay && createStatus!=='RECOVER'){
+            if(correspondence.trim()&&!preparation.prepared&&!Object.keys(preparedSummary).length){
+              let timeout;
+              try{
+                const response=await Promise.race([invokeBrief({action:'interpret',source:correspondence,existing:{}}),
+                  new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('TIME')),30000);})]);
+                preparedSummary=approvedSummary(response.additions);
+              }catch{toast.warning('ADI could not summarise the email. Your original notes will be kept.');}
+              finally{clearTimeout(timeout);}
+            }
+            if(files.length){
+              setStage('Reading your documents and inspiration…');
+              try{
+                preparedSummary=await withDocuments(files,[installerComments,formData.notes,correspondence].filter(Boolean).join('\n'),preparedSummary,invokeBrief);
+              }catch{toast.warning('ADI could not finish reading the files. Continuing with your brief. You can add the files again in Edit Project.',{duration:10000});}
+            }
+          }
+          setStage('Saving your project…');
           const createPayload = {
             name: formData.name,
             client_name: formData.client_name,
@@ -329,7 +354,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             target_spl: formData.target_spl,
             amplifier_power: formData.amplifier_power ? parseInt(formData.amplifier_power) : null,
             notes: formData.notes,
-            ...(Object.keys(briefCheck.clean).length ? {approved_summary:briefCheck.clean} : {}),
+            ...(Object.keys(preparedSummary).length ? {approved_summary:preparedSummary} : {}),
             ...(correspondence.trim() ? {original_correspondence:correspondence.trim()} : {}),
             ...(installerComments.trim() ? {installer_comments:installerComments.trim()} : {}),
             acoustic_treatment_enabled: false,
@@ -403,14 +428,19 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
     };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next=>{if(!creating.current)onOpenChange(next);}}>
       {/* The header and footer stay in place; only the middle scrolls. */}
       <DialogContent className="bg-white border-[#DCDBD6] text-[#1B1A1A] max-w-3xl flex flex-col gap-0 p-0 overflow-hidden max-h-[90dvh]">
         <DialogHeader className="shrink-0 px-6 pt-6 pb-3 pr-12">
           <DialogTitle className="text-xl font-bold font-header">{isEditMode ? "Edit Cinema Project" : "Create New Cinema Project"}</DialogTitle>
         </DialogHeader>
         
-        {createStatus && createStatus !== 'SUBMITTING' ? (
+        {createStatus === 'SUBMITTING' ? (
+          <div className="px-6 py-10 text-center">
+            <h3 className="text-xl font-semibold text-[#213428]">Creating your project</h3>
+            <Elapsed stage={stage}/>
+          </div>
+        ) : createStatus ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <CreateProjectStatusPanel
             status={createStatus}
@@ -479,7 +509,7 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             </>
           ) : (
             <>
-              <ProjectBriefSection
+              <ProjectBriefSection files={files} setFiles={setFiles}
                 correspondence={correspondence}
                 onCorrespondence={setCorrespondence}
                 summary={briefSummary}
