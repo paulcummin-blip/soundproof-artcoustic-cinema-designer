@@ -85,5 +85,9 @@ export async function preferences({entities,userId,access,projectId,action,scope
     await entities.AdiLocalePreference.create({scope_key:keys[scope],settings:next,actor_id:userId});
     layers[scope]=next;
   }else if(action!=='read')denied();
-  return {...resolve(layers),layers,editable,catalogue:[...catalogue],canRegister:admin,accountType:account?.account_type,projectName:project?.name};
+  return {...resolve(layers),layers,editable,catalogue:[...catalogue],canRegister:admin,accountType:account?.account_type,
+    projectName:project?.name,
+    // The identity the interface shows for the project whose settings are open.
+    // It is read from the server-verified Project record, never from the browser.
+    project:project?{id:project.id,name:project.name||null,client_name:project.client_name||null,project_reference:project.project_reference||null}:null};
 }

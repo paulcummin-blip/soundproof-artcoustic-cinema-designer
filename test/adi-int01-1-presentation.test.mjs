@@ -12,7 +12,16 @@ import { MASTER, clean, resolve } from '../base44/shared/international/policy.js
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(join(root, path), 'utf8');
-const PAGE = 'src/pages/Language.jsx';
+// ADI-INT-01.2 splits the page into focused components, so the page's
+// presentation is read across the page and its own interface components.
+const PAGE_FILES = [
+  'src/pages/Language.jsx',
+  'src/components/i18n/LanguageHeader.jsx',
+  'src/components/i18n/ProjectSwitcher.jsx',
+  'src/components/i18n/UnsavedChangesDialog.jsx',
+  'src/components/i18n/languagePreferenceModel.js',
+];
+const readPage = () => PAGE_FILES.map(read).join('\n');
 const COMMON = 'en-GB en-US en-AU en-CA fr-FR fr-CA fr-BE fr-CH de-DE de-AT de-CH es-ES es-MX es-AR it-IT nl-NL nl-BE da-DK sv-SE fi-FI nb-NO pt-PT pt-BR pl-PL ar-SA ar-AE he-IL ja-JP ko-KR zh-Hans-CN zh-Hant-TW zh-Hant-HK hi-IN tr-TR uk-UA'.split(' ');
 
 test('the master language is described as English', () => {
@@ -45,7 +54,7 @@ test('no internal locale code is ever shown beside a selection', () => {
 });
 
 test('the page header carries no statement about the master language', () => {
-  const page = read(PAGE);
+  const page = readPage();
   assert.equal(page.includes('British English original'), false);
   assert.equal(page.includes('ADI always creates'), false);
   assert.ok(page.includes('Language &amp; region'));
@@ -53,13 +62,13 @@ test('the page header carries no statement about the master language', () => {
 });
 
 test('the supporting message describes the master language as English', () => {
-  const page = read(PAGE);
+  const page = readPage();
   assert.ok(page.includes('You can save your language preferences now. The application and documents will remain in English until translations are available.'));
   assert.equal(page.includes('remain in British English'), false);
 });
 
 test('preference selectors, inherited values and summaries say English, never a code', () => {
-  const page = read(PAGE);
+  const page = readPage();
   assert.ok(page.includes("default:'English'"));
   assert.equal(page.includes('English (United Kingdom)'), false);
   assert.equal(page.includes('({id})'), false, 'a locale code is appended to the option label');
@@ -68,13 +77,13 @@ test('preference selectors, inherited values and summaries say English, never a 
 });
 
 test('technical language-code entry stays available', () => {
-  const page = read(PAGE);
+  const page = readPage();
   assert.ok(page.includes('Add a language or regional variant'));
   assert.ok(page.includes('placeholder="BCP 47 code, e.g. fr-CH"'));
 });
 
 test('no operational Imperial preference is offered', () => {
-  const page = read(PAGE);
+  const page = readPage();
   assert.ok(page.includes("k==='units'?[['metric','Metric']]:codes"));
   assert.equal(page.includes("['imperial','Imperial']"), false);
   assert.ok(page.includes("return k==='units'?'Metric':'English';"));

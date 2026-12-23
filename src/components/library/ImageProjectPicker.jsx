@@ -1,6 +1,7 @@
 import { selectCanonicalVersions } from '@/lib/canonicalVersionSelection';
 import React from 'react';
 import {base44} from '@/api/base44Client';
+import {loadProjectCatalogue} from '@/components/projects/projectCatalogue';
 
 const items = result => Array.isArray(result) ? result : result?.items || [];
 
@@ -12,17 +13,8 @@ export default function ImageProjectPicker({origin, selected, accountId, admin, 
     if(status==='loading'||status==='ready') return;
     setStatus('loading');
     try {
-      const projects=[];
-      const seen=new Set();
-      for(let offset=0;;offset+=200){
-        const page=items(await (admin ? base44.entities.Project.list('-created_date',200,offset)
-          : base44.entities.Project.filter({account_id:accountId},'-created_date',200,offset)));
-        const fresh=page.filter(p=>!seen.has(p.id));
-        projects.push(...fresh);
-        fresh.forEach(p=>seen.add(p.id));
-        if(page.length<200 || !fresh.length) break;
-      }
-      setList(projects.filter(p=>p.id && p.id!==origin.id && p.account_id && (admin||p.account_id===accountId)));
+      const projects=await loadProjectCatalogue({accountId,admin});
+      setList(projects.filter(p=>p.id!==origin.id));
       setStatus('ready');
     } catch {setStatus('error');}
   }

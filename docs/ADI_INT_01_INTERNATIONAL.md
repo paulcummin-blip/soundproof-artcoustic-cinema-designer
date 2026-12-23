@@ -78,11 +78,45 @@ are not implemented and are not verified, so no operational Imperial preference 
 offered. Until that work is complete and verified, the Language & Region page offers
 Metric only, including for the UK and Ireland.
 
-## 4. Verification
+## 4. The two settings scopes (ADI-INT-01.2)
+
+Language & Region has exactly two primary scopes: **My defaults**, the signed-in
+user's own preferences, and **Project settings**, the document languages of one
+named project. A dealer can tell which one they are changing without reading an
+explanation, because the selected scope keeps the dark green selected state and
+because the page header itself changes: under Project settings it carries the
+selected project's name, client and reference.
+
+The selected project is a settings context, not a navigation action. It is chosen
+from the same authorised project catalogue the Project Library uses, identified as
+name · client · reference with **Open in Designer** marking the project currently
+open, and searchable by any of those three values. Choosing a project here never
+writes the active project or version pointer, never hydrates a design, and never
+touches engineering evidence, publications, documents or collaboration leases. An
+account administrator's existing account or distributor scope remains available as
+a third tab; no new preference hierarchy is introduced.
+
+Each project document language is either inherited or an explicit project override.
+The inherited option always names the language it actually resolves to, so the
+dealer never sees a bare "Use default". **Restore defaults** removes only the
+selected project's overrides, as a pending edit, and never changes personal,
+account or distributor defaults.
+
+A save is bound to the identity it was made for: the personal scope to this user,
+the project scope to the project whose settings are open. The interface refuses to
+save while that project's authoritative preferences are loading or unavailable, and
+a delayed response for one project can never populate another. An unsaved edit is
+never discarded silently: switching scope, switching project or leaving the page
+offers Save changes, Discard changes or Cancel.
+
+## 5. Verification
 
 - `test/adi-int01.test.mjs` — preference inheritance, master retention, translation
   history and engineering independence, unchanged.
 - `test/adi-int01-1-presentation.test.mjs` — the presentation rules above: English
   naming, no locale codes beside a selection, the page's supporting message, Metric
   only, and the reserved administration wording.
+- `test/adi-int02-language-scope.test.mjs` — the two scopes, project identity,
+  inheritance against overrides, restore, unsaved-edit protection, the delayed-load
+  guard, and the guarantee that project selection never changes the designer context.
 - Production build, then a restorable development checkpoint.

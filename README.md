@@ -29,6 +29,23 @@ result is never generalised. The regression suites that protect them are
 `test/adi-know-03-exceptional-coverage.test.mjs`, `test/adi-know-03-activation.test.mjs`
 and `test/adi-knowledge-writers.test.mjs`.
 
+## Language and region
+
+`docs/ADI_INT_01_INTERNATIONAL.md` records the internationalisation presentation
+rules, and §14 of the register records ADI-INT-01, ADI-INT-01.1 and ADI-INT-01.2.
+
+Permanent requirement: project-scoped preference management must clearly identify
+its target project and must never change the active design context. Language &
+Region (`src/pages/Language.jsx`) therefore separates the signed-in user's own
+defaults from one named project's document languages, shows that project's name,
+client and reference in its header, reveals the effective language behind every
+inherited document setting, and reads its project list from the same authorised
+catalogue as the Project Library. Selecting a project there is a settings context
+only: it never changes the project or design version open in System Designer, and
+it never touches engineering state, publications or collaboration ownership.
+Protected by `test/adi-int01.test.mjs`, `test/adi-int01-1-presentation.test.mjs`
+and `test/adi-int02-language-scope.test.mjs`.
+
 ## iPad readiness
 
 Section 11 of the register records IPAD-00. Sound Proof is scheduled for
