@@ -1,3 +1,4 @@
+import BriefFiles from './BriefFiles';
 import React, {useState,useEffect} from 'react';
 import {base44} from '@/api/base44Client';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
@@ -101,6 +102,8 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
     <div><h3 className="text-xl font-header mb-1">Client Brief</h3>
     <p className="text-[#545953]">Help us understand your client and what they want from their cinema.</p></div>
     <fieldset disabled={!!busy||readOnly} className="space-y-4 min-w-0">
+    {!readOnly&&<BriefFiles summary={summary} source={source} disabled={!!review}
+      onAdd={text=>change('considerations',[summary.considerations,text].filter(Boolean).join('\n'))}/>}
     {pilot&&!readOnly&&!(hidePrepareWhenSaved&&filled.length)&&<div className="space-y-2">
       <label className="font-medium block" htmlFor="correspondence">{filled.length?'Add correspondence or notes':'Paste an email, conversation or your own notes.'}</label>
       <textarea id="correspondence" rows={filled.length?3:6} className={field} autoComplete="off" spellCheck={false}
