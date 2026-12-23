@@ -1,3 +1,4 @@
+import GuardianReview from './GuardianReview';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import IncidentStatusBadge, { NotificationStatusBadge, SeverityBadge } from './IncidentStatusBadge';
@@ -253,6 +254,9 @@ export default function IncidentDetailDrawer({ incident, onClose, onUpdated, foc
 
         {/* Details */}
         <IncidentHistoryPanels incident={incident} view={view} />
+        {!view.loading && !view.failed && view.data?.current &&
+          (!focusOccurrenceId || view.data.current.occurrence_id === focusOccurrenceId) &&
+          <GuardianReview key={view.data.current.occurrence_id} current={view.data.current} />}
         {view.failed && (
           <div style={{ marginBottom: 20, fontSize: 12, color: '#B23A3A' }}>
             Incident history could not be loaded. Details below describe the first occurrence only.
