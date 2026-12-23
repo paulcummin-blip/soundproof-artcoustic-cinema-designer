@@ -12,6 +12,7 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import { EVIDENCE_AT, option } from './fixtures/proposalEvidenceFixtures.mjs';
+import { writer12Fixture } from './fixtures/proposalWriter12Fixtures.mjs';
 import { PREMIUM_WRITER, premiumWriter } from '../base44/shared/adiWriter/premiumWriter.js';
 import { REPORT_MODEL, reportWriter } from '../base44/shared/reportDesignIntent/reportWriter.js';
 import { runReportDesignIntent } from '../base44/shared/reportDesignIntent/reportDesignIntentRunner.js';
@@ -270,7 +271,7 @@ test('a proposal attempt records what it used, by identifier only', async () => 
 
 test('a caller with no stated identity still uses the gateway, so comparisons are independent', async () => {
   let asked = null;
-  const result = await callWriterProvider({ invokeLLM: async (request) => { asked = request.model; return '{}'; }, input: { section_requirements: [] }, model: 'gpt_5_mini' });
+  const result = await callWriterProvider({ invokeLLM: async (request) => { asked = request.model; return '{}'; }, input: writer12Fixture().input, model: 'gpt_5_mini' });
   assert.equal(asked, 'gpt_5_mini');
   assert.equal(result.provider, 'base44-ai-gateway');
   for (const name of ['runWriterEvaluation', 'previewStrengthProposalWriter', 'previewReportNarrativeComparison']) {

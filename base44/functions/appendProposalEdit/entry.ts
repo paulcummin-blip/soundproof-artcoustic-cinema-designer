@@ -114,6 +114,7 @@ export default async function(req) {
           let result=null;
           // The saved wording is untouched whatever happens here: a failed request suggests nothing.
           try{result=await writer(request);}
+          catch{return Response.json({error:'ADI could not suggest new wording just now. Your saved wording is unchanged. Please try again.'},{status:502});}
           finally{
             const input=generation.gpt_input;
             console.log('[writing provenance]',JSON.stringify(buildWritingProvenance({documentType:'client_proposal',operation:'passage_rewrite',writer,

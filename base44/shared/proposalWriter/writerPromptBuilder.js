@@ -76,13 +76,13 @@ import {
 // product and validation rule below and in the contract is unchanged.
 import { buildAdiLanguageBlock } from '../adiLanguage/selectAdiLanguageGuidance.js';
 
-/** The provider the writer is called on. Never named in the browser. */
+/** The gateway comparisons and previews use. Never named in the browser. */
 export const WRITER_PROVIDER = 'base44-ai-gateway';
 
 /**
- * THE model the Sound Proof proposal writer runs on, named explicitly so a draft
- * never depends on the gateway's own unstated default. A master admin's flag
- * override, where one is set, still takes precedence — see writerModelFor.
+ * The gateway model for a comparison or preview that names none, so it never depends
+ * on the gateway's own unstated default. Live documents do not use it: they are
+ * written by adiWriter/premiumWriter.js (ADI-WRITER-03A).
  */
 export const WRITER_DEFAULT_MODEL = 'gpt_6_astra';
 

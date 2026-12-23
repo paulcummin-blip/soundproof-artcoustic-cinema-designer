@@ -236,3 +236,13 @@ A user-entered physical dimension is converted with the exact constants (1 inch 
 Display and input meet only at src/components/units/LengthField.jsx and src/components/ui/StepperInput.jsx, through src/components/utils/measurementUnits.js. A typed value that displays identically to the stored dimension is not an edit, so switching units, focusing, leaving or reopening a field never rewrites geometry. Never round inside an acoustic, RP22 or ADI calculation: the whole-millimetre rule belongs at the input boundary alone.
 
 Test with node --test test/adi-int01a-amendment1-whole-mm.test.mjs.
+
+### ADI-WRITER-03A · Premium writing for both customer documents
+
+`base44/shared/adiWriter/premiumWriter.js` names the provider, model and reasoning setting for the Technical Report and the Client Proposal. Change them there only. Backend functions read OPENAI_API_KEY and pass it in. A failure throws a safe reason code and is never retried on another model. Comparison and preview functions inject the platform gateway instead and stay independent.
+
+Product guidance comes from `productSheetContext.js` and `adiWorkbookSpecs.js`. First drafts receive it through the writer input; section and passage rewrites through `proposalWriter/sectionRewriteGuidance.js`. The guidance files are hashed in `validatorSourceManifest.js`: update the hash with the file, and add the old identity to `reuseVerifiedIntent.js` only when no validation rule changed.
+
+Provenance is stored on ProposalGeneration, on the report narrative record and in ProposalSection metadata after a section regeneration. Passage and wording rewrites write it to the function log.
+
+Test with node --test test/adi-writer-03a-premium-parity.test.mjs. It intercepts fetch, so it reads the exact outgoing request and costs nothing.

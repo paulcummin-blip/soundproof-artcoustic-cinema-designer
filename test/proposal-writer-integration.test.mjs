@@ -197,11 +197,11 @@ test('there is no legacy generator and no fallback in the live path', () => {
 });
 
 test('the writer is not gated on the controlled-test flag', () => {
-  // Generating a proposal IS the writer's job. Only the flag's model override is
-  // read, so a proposal is never refused because a test flag is off.
-  assert.match(live, /flag: \{ enabled: true, model: writerConfig\.model \}/);
-  assert.doesNotMatch(live, /resolveGptWriterFlag/);
-  assert.match(live, /normaliseGptWriterConfig\(record\?\.\[GPT_WRITER_FLAG_FIELD\]/);
+  // Generating a proposal IS the writer's job, so a proposal is never refused because
+  // a test flag is off. ADI-WRITER-03A: nor can that flag choose the writing model.
+  assert.match(live, /flag: \{ enabled: true \}/);
+  assert.match(live, /premiumWriter\(Deno\.env\.get\('OPENAI_API_KEY'\)\)/);
+  assert.doesNotMatch(live, /resolveGptWriterFlag|normaliseGptWriterConfig/);
 });
 
 test('the frozen evidence the report prints is preserved, not rewritten by copy', () => {

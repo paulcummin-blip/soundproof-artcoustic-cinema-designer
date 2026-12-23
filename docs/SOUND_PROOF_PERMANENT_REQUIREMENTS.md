@@ -1140,3 +1140,30 @@ Recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`. Protected by
 `test/design-intent-writing-contract.test.mjs`,
 `src/test/adi-lang02-commercial-narrative.test.mjs` and
 `src/test/adi-lang02-page-capacity.test.mjs`.
+
+### One premium writer for both customer documents (ADI-WRITER-03A)
+
+- The Technical Report and the Client Proposal are both written with the approved
+  premium commercial writing authority: one provider, model and reasoning setting,
+  stated once in `base44/shared/adiWriter/premiumWriter.js`. This covers first
+  drafts, regeneration, section regeneration, rewrites and bounded corrections.
+- Sharing a writer never merges the documents. Each keeps its own prompt, section
+  contract, validator, subject emphasis and editorial purpose.
+- There is no fallback model. An unavailable, refusing, incomplete, unreadable or
+  differently modelled answer is a stated refusal, and accepted wording stands.
+- No administrator setting changes the production writing model. The Writer
+  Comparison harness and previews stay independent and never affect live documents.
+- Relevant approved product knowledge must be proven in the FINAL provider request,
+  never inferred from an import or an input builder. Only the specified products
+  travel. A product figure explains a product; only published project evidence states
+  what a cinema achieves.
+- Opening, printing, downloading, viewing and manual edits never call a writer, and
+  a change of writer never regenerates an existing document.
+- Each writing operation records its writer, guidance and product source identifiers,
+  brief presence, usage and outcome. Prompts, brief text and credentials are never
+  part of that record.
+
+Enforced by `premiumWriter.js`, `writingProvenance.js`,
+`base44/shared/proposalWriter/sectionRewriteGuidance.js` and
+`base44/shared/productSheetContext.js`. Protected by
+`test/adi-writer-03a-premium-parity.test.mjs`.

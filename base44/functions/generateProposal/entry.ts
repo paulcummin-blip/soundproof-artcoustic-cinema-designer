@@ -614,8 +614,7 @@ export default async function(req) {
     // Generating a proposal IS the writer's job, so this path is not gated on the
     // writer's controlled-test flag. The model is the premium authority both customer
     // documents share (ADI-WRITER-03A) and no setting overrides it here. There is no
-    // second generator and no
-    // fallback to one — a refusal, a provider failure or a draft that fails the
+    // second generator here and no fallback to one — a refusal, a provider failure or a draft that fails the
     // contract is reported as a failed generation and nothing is saved.
     const generatedAt = new Date().toISOString();
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });

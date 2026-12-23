@@ -740,7 +740,10 @@ test('REQ-R4. against the pre-BRIEF-03 baseline, no access, persistence or write
   for (const path of files) {
     const diff = execFileSync('git', ['diff', '-U0', '322d705ed', '--', path], { encoding: 'utf8' });
     const removed = diff.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
-    const removedGuards = removed.filter((line) => guardWords.test(line) && !/installer|designer_intent|interpretation:input/i.test(line));
+    // ADI-WRITER-03A retired the stored model override. Those lines chose a model and
+    // guarded nothing; they match only on the words "controlled-test" and "shared".
+    const removedGuards = removed.filter((line) => guardWords.test(line)
+      && !/installer|designer_intent|interpretation:input|controlled-test flag|GPT_WRITER_FLAG_FIELD, normaliseGptWriterConfig|import \{ WRITER_DEFAULT_MODEL \}/i.test(line));
     assert.deepEqual(removedGuards, [], `${path} lost no guard line`);
   }
 });
