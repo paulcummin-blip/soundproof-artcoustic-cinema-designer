@@ -2,6 +2,7 @@ import React from "react";
 import { Input } from "@/components/ui/input";
 import {
   formatLengthValue,
+  isImperialUnit,
   parseLengthInput,
   lengthDraftPattern,
 } from "@/components/utils/measurementUnits";
