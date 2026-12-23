@@ -67,7 +67,8 @@ export function sheetContext(pack) {
         .replace(/\s*[×X]\s*\d+$/,'').replace(/^SUB ?([234]-12)(?: SUBWOOFER)?$/,'SUB$1').replace(/^SUB ?4-12 INFRA(?: SUBWOOFER)?$/,'SUB4-12');
       const product=rangeModels.get(key.replace(/^(?:SPITFIRE )?Q ?(?=\d)/,'Q'));
       if(product) selected.add(product);
-      const match=product || PRODUCT_CATALOGUE.find(p=>p.label.toUpperCase()===key);
+      // The schedule prints 'MIKRO Ci' for the existing product keyed architect-mikro.
+      const match=product || (key==='MIKRO CI' ? {key:'architect-mikro',label:'MIKRO Ci'} : PRODUCT_CATALOGUE.find(p=>p.label.toUpperCase()===key));
       const record=match && writerSpec(match.key);
       if(record) specs.set(match.key,{model:match.label,...record});
       if(product && qReference[product.label]) found.set(product.label,{model:product.label,...sheets.get(product.label)});

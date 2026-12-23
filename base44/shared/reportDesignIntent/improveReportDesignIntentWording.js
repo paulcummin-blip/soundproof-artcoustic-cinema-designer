@@ -263,7 +263,7 @@ export async function improveReportDesignIntentWording({
     });
 
     await entities.ReportSnapshot.update(snapshot.id, {
-      payload: { ...payload, design_intent: improved, design_intent_previous: saved },
+      payload: { ...payload, design_intent: carryProductCommentary(improved, saved), design_intent_previous: saved },
     });
     return improved;
   };

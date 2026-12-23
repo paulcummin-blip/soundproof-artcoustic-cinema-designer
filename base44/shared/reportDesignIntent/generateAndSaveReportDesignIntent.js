@@ -25,6 +25,7 @@
  */
 
 import { buildReportDesignIntentAttempt } from './buildReportDesignIntentAttempt.js';
+import { carryProductCommentary } from './productCommentaryRecord.js';
 
 /**
  * Build one attempt and save it when it was accepted.
@@ -54,7 +55,7 @@ export async function generateAndSaveReportDesignIntent(input = {}) {
   // ── THE ONE WRITE, and only for an accepted narrative ──
   const payload = {
     ...(snapshot.payload && typeof snapshot.payload === 'object' ? snapshot.payload : {}),
-    design_intent: attempt.record,
+    design_intent: carryProductCommentary(attempt.record, snapshot.payload?.design_intent),
   };
   const saved = await input.entities.ReportSnapshot.update(snapshot.id, { payload });
 

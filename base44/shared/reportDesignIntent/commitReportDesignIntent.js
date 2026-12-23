@@ -16,6 +16,8 @@
  * runtime-specific APIs. The caller decides what it is physically able to reach.
  */
 
+import { carryProductCommentary } from './productCommentaryRecord.js';
+
 /** The minimum length a finished Design Intent paragraph must carry. */
 const MIN_TEXT_LENGTH = 120;
 
@@ -78,7 +80,7 @@ export async function commitReportDesignIntent({
   // Every other payload field — the report evidence, the presentation inputs, the
   // page inventory, the source fingerprints — is preserved exactly as it stands.
   const existingPayload = (snapshot.payload && typeof snapshot.payload === 'object') ? snapshot.payload : {};
-  const payload = { ...existingPayload, design_intent: narrativeRecord };
+  const payload = { ...existingPayload, design_intent: carryProductCommentary(narrativeRecord, existingPayload.design_intent) };
   const saved = await entities.ReportSnapshot.update(snapshot.id, { payload });
 
   return {
