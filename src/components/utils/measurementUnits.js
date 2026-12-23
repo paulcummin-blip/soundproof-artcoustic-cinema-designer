@@ -148,11 +148,25 @@ export function formatSignedLength(metres, unit) {
  */
 export function parseLengthInput(raw, unit, { precisionM = 0.001, allowNonPositive = false } = {}) {
   if (raw == null) return null;
+  const u = normaliseMeasurementUnit(unit);
+  if (u === IMPERIAL_UNIT) {
+    // Feet and inches, fractions, or an explicitly labelled metric measurement.
+    // A malformed or ambiguous entry parses to null and is never guessed at.
+    const parsed = parseImperialDimension(raw, {
+      allowNegative: allowNonPositive,
+      defaultUnit: IMPERIAL_UNIT,
+    });
+    if (!parsed.ok) return null;
+    const imperialMetres = parsed.metres;
+    if (!allowNonPositive && imperialMetres <= 0) return null;
+    const imperialSteps = Math.round(imperialMetres / precisionM + 1e-9);
+    return Number((imperialSteps * precisionM).toFixed(6));
+  }
   const str = String(raw).trim().replace(",", ".");
   if (!str || str === "." || str === "-") return null;
   const num = Number(str);
   if (!Number.isFinite(num)) return null;
-  const metres = unitToMetres(num, unit);
+  const metres = unitToMetres(num, u);
   if (metres === null) return null;
   if (!allowNonPositive && metres <= 0) return null;
   const steps = Math.round(metres / precisionM + 1e-9);
