@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { formatLengthValue, parseLengthInput } from '@/components/utils/measurementUnits';
+import { formatLengthValue, isImperialUnit, lengthDraftPattern, parseLengthInput } from '@/components/utils/measurementUnits';
 
 /**
  * StepperInput — engineering-style numeric input with ▲▼ stepper arrows.

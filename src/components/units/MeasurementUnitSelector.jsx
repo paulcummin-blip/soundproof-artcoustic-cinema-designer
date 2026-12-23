@@ -10,6 +10,11 @@ import {
 // (native radio semantics with arrow-key navigation).
 export default function MeasurementUnitSelector({ value, onChange, disabled = false, label = "Units", className = "" }) {
   const refs = React.useRef([]);
+  useMeasurementPreferenceVersion();
+
+  // A metric sub-unit choice is meaningless while the designer works in feet
+  // and inches. One engineering unit system means one choice, not two.
+  if (isImperialMeasurementAvailable()) return null;
 
   const onKeyDown = (e, index) => {
     if (disabled) return;
