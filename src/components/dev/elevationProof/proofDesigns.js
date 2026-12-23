@@ -41,6 +41,8 @@ const reference = room({
   ],
 });
 
+export { room as proofRoom, speaker as proofSpeaker };
+
 export const PROOF_DESIGNS = Object.freeze({
   reference,
   'room-3.9': room({ label: '3.9 m · EVOLVE', width: 3.9, length: 5.2, height: 2.4, screenInches: 100, lcr: ['evolve-4-2', 'evolve-4-2', 'evolve-4-2'], surround: 'evolve-2-1', rear: 'evolve-1-1', front: [['sub2-12', 0.12]], rearSub: [] }),

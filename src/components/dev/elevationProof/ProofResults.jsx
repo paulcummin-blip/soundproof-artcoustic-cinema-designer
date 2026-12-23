@@ -1,15 +1,7 @@
 import React from 'react';
 import ProofArea from './ProofArea';
 import { PROOF_PAGES } from './runElevationProof';
-
-function download(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+import { downloadBlob as download } from './downloadBlob';
 
 /** The before and after PDFs side by side, then what their files contain. */
 export default function ProofResults({ result, zoom, sheet, name }) {

@@ -5,8 +5,8 @@
  *
  * Every candidate starts from the same original pixels, is worked at the source's
  * own resolution and changes ink only. Size, crop, placement and clipping are
- * never touched, and the outline is strengthened inwards, so the cabinet never
- * becomes larger.
+ * never touched, and ink is added only inside the visible crop, which is the
+ * cabinet's own footprint, so the cabinet never becomes larger.
  *
  *   lineMm    printed line weight aimed for. The growth needed is worked out from
  *             this artwork's own line weight at its own printed size, so a larger
@@ -30,6 +30,8 @@ export const TREATMENT_IDS = Object.keys(TREATMENTS);
 const INK = 0.25;
 /** Away from the middle of a gap, distance to the nearest line rises about 1 per pixel. */
 const SLOPE = 0.75;
+/** A gap narrower than this (half-width, source pixels) is left exactly as drawn. */
+const NARROWEST_GAP_PX = 3;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** Exact distance from every pixel to the nearest marked pixel (Felzenszwalb). */
@@ -86,24 +88,6 @@ function halfWidths(distance, width, height) {
   return half;
 }
 
-/** White reached from the crop's own edge: outside the cabinet, never inked. */
-function outside(ink, width, height) {
-  const seen = new Uint8Array(ink.length);
-  const queue = [];
-  const visit = (i) => { if (!ink[i] && !seen[i]) { seen[i] = 1; queue.push(i); } };
-  for (let x = 0; x < width; x += 1) { visit(x); visit((height - 1) * width + x); }
-  for (let y = 0; y < height; y += 1) { visit(y * width); visit(y * width + width - 1); }
-  while (queue.length) {
-    const i = queue.pop();
-    const x = i % width;
-    if (x) visit(i - 1);
-    if (x < width - 1) visit(i + 1);
-    if (i >= width) visit(i - width);
-    if (i < ink.length - width) visit(i + width);
-  }
-  return seen;
-}
-
 const median = (values) => (values.length ? values.sort((a, b) => a - b)[values.length >> 1] : 0);
 
 /** Printed darkness of the visible part of an artwork, 0 to 1. */
@@ -138,7 +122,6 @@ export function analyseArtwork(data, imageWidth, crop) {
   return {
     crop, darkness, ink, distance,
     half: halfWidths(distance, width, height),
-    outside: outside(ink, width, height),
     linePx: median(lines),
     inkDarkness: inks[Math.floor(inks.length * 0.9)] || 0,
   };
@@ -163,7 +146,7 @@ export function treatArtwork(data, imageWidth, analysis, treatment, mmPerPx) {
       const t = Math.min(1, Math.max(0, (before - from) / (to - from)));
       after = Math.max(after, t * t * (3 - 2 * t) * Math.max(before, inkDarkness));
     }
-    if (growth && distance[p] > 0 && !analysis.outside[p]) {
+    if (growth && distance[p] > 0 && half[p] >= NARROWEST_GAP_PX) {
       const reach = Math.min(growth, treatment.gapShare * half[p]);
       after = Math.max(after, Math.min(1, Math.max(0, reach - distance[p] + 1)) * inkDarkness);
     }

@@ -396,7 +396,7 @@ export function captureCompositionToPdf(input) {
   return withCaptureDeadline((signal, notePage) => captureComposition(input, signal, notePage), 120000, reportGrace(input.bodyClass));
 }
 
-async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null, publishArtwork }, signal, notePage) {
+async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyClass = '', pageFrame = null, pageComposer = null, styles: completedStyles = null, compositionInventory = null, onProgress = () => {}, captureMode = 'batched', telemetry = null, publishArtwork, onPagesPrepared = null }, signal, notePage) {
   if (!nodeHtml || !pageSelector) {
     throw new Error('The print composition could not be captured.');
   }
@@ -724,6 +724,8 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     pageRasters.forEach((raster, index) => {
       if (raster && !raster.artwork) raster.artwork = pageArtwork(artworkSheets, pages[index], raster);
     });
+    // REPORT-09B.2: read-only copy for the elevation proof. No report passes it.
+    onPagesPrepared?.(pageRasters.slice(), paper);
     onProgress({ stage: 'assemble', message: `Assembling PDF (${pageRasters.length} pages)…` });
     telemetry?.beginAssembly();
     const assemblyStart = performance.now();
