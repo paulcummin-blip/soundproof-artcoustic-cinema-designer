@@ -33,6 +33,7 @@ import {
   readCommercialNarrative,
 } from './commercialSectionCatalogue';
 import { buildManualEditRecord } from './designIntentManualEditRecord';
+import { PRODUCT_COMMENTARY_CATALOGUE, editProductCommentary, editableProductSubjects } from './productCommentaryAuthority';
 
 /** The shared event that tells the report to reload its saved narrative. */
 const INTENT_UPDATED_EVENT = 'adi-design-intent-updated';
@@ -63,14 +64,16 @@ function firstPopulatedKey(drafts) {
   return found?.key || DESIGN_INTENT_KEY;
 }
 
-export function useEditDesignIntent({ projectId = null, versionId = null, savedDesignIntentRecord = null, hasAcceptedNarrative = false } = {}) {
+export function useEditDesignIntent({ projectId = null, versionId = null, savedDesignIntentRecord = null, hasAcceptedNarrative = false, productsSelected = null } = {}) {
   const [state, setState] = useState(EMPTY);
 
   const open = useCallback(() => {
     if (!projectId || !versionId || !hasAcceptedNarrative) return;
     const drafts = draftsFrom(savedDesignIntentRecord);
-    setState({ status: EDIT_STATUS.EDITING, drafts, activeKey: firstPopulatedKey(drafts), error: null });
-  }, [projectId, versionId, hasAcceptedNarrative, savedDesignIntentRecord]);
+    const explanations = Object.fromEntries(editableProductSubjects(savedDesignIntentRecord, productsSelected)
+      .map(({ key }) => [key, savedDesignIntentRecord.product_commentary.entries[key].text || '']));
+    setState({ status: EDIT_STATUS.EDITING, drafts: { ...drafts, ...explanations }, activeKey: firstPopulatedKey(drafts), error: null });
+  }, [projectId, versionId, hasAcceptedNarrative, savedDesignIntentRecord, productsSelected]);
 
   /** Which section the editor is showing. Never discards an unsaved edit. */
   const setActiveSection = useCallback((activeKey) => {
@@ -108,6 +111,16 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
       }));
       return;
     }
+    const tooLong = PRODUCT_COMMENTARY_CATALOGUE.find(({ key, max }) => String(drafts[key] || '').trim().length > max);
+    if (tooLong) {
+      setState((prev) => ({
+        ...prev,
+        status: EDIT_STATUS.EDITING,
+        activeKey: tooLong.key,
+        error: `${tooLong.label} is longer than its place in the report. Shorten it to ${tooLong.max} characters or fewer.`,
+      }));
+      return;
+    }
     setState((prev) => ({ ...prev, status: EDIT_STATUS.SAVING, error: null }));
     try {
       let editedBy = null;
@@ -115,11 +128,16 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
         const me = await base44.auth.me();
         editedBy = me?.full_name || me?.email || null;
       } catch { /* edited_by is best-effort */ }
-      const record = buildManualEditRecord(savedDesignIntentRecord, editedText, {
-        editedBy,
-        now: new Date().toISOString(),
-        sections: drafts,
-      });
+      const now = new Date().toISOString();
+      const stored = draftsFrom(savedDesignIntentRecord);
+      const sections = Object.fromEntries(Object.keys(stored).map((key) => [key, drafts[key]]));
+      // Editing a product explanation alone leaves the narrative exactly as it was.
+      const sectionsEdited = Object.keys(stored).some((key) => String(sections[key] || '').trim() !== stored[key].trim());
+      const edited = sectionsEdited
+        ? buildManualEditRecord(savedDesignIntentRecord, editedText, { editedBy, now, sections })
+        : savedDesignIntentRecord;
+      const commentary = editProductCommentary(savedDesignIntentRecord?.product_commentary, drafts, { editedBy, now });
+      const record = commentary ? { ...edited, product_commentary: commentary } : edited;
       const response = await base44.functions.invoke('commitReportDesignIntent', {
         ...documentEditingFields(projectId),
         project_id: projectId,
@@ -157,6 +175,7 @@ export function useEditDesignIntent({ projectId = null, versionId = null, savedD
   return {
     ...state,
     activeKey,
+    productSubjects: editableProductSubjects(savedDesignIntentRecord, productsSelected),
     // The wording of the section currently shown, for a control that edits one
     // section at a time.
     draft: String(state.drafts?.[activeKey] || ''),

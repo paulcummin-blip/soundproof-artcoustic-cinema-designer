@@ -246,3 +246,13 @@ Product guidance comes from `productSheetContext.js` and `adiWorkbookSpecs.js`. 
 Provenance is stored on ProposalGeneration, on the report narrative record and in ProposalSection metadata after a section regeneration. Passage and wording rewrites write it to the function log.
 
 Test with node --test test/adi-writer-03a-premium-parity.test.mjs. It intercepts fetch, so it reads the exact outgoing request and costs nothing.
+
+### ADI-WRITER-03B · Product selection explanations
+
+`generateReportProductCommentary` writes every product explanation in a Technical Report with one premium call, after the six-section narrative is accepted. `requestProductCommentary.js` is its only caller. The result is stored in the report snapshot at `payload.design_intent.product_commentary`, one entry per subject: `written`, `omitted` or `refused` (rule id only).
+
+To add or move a subject, edit `base44/shared/reportDesignIntent/productCommentarySubjects.js` and its browser mirror `productCommentaryAuthority.js`; the test compares them. Character limits come from measured printed pages, so measure again before raising one. Claim rules live in `productCommentaryGuards.js`.
+
+Refusals and failures are recorded in System Health as REPORT_PRODUCT_COMMENTARY_OMITTED at low severity, with rule ids and no wording.
+
+Test with node --test test/adi-writer-03b-product-commentary.test.mjs. Provider answers there are mock text and say nothing about writing quality.

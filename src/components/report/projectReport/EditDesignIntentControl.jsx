@@ -55,6 +55,8 @@ export default function EditDesignIntentControl({
   draft = '',
   drafts = {},
   activeKey = null,
+  // ADI-WRITER-03B: the product explanations this report carries, reviewed here too.
+  productSubjects = [],
   error = null,
   existingText = null,
   onOpen = null,
@@ -68,7 +70,7 @@ export default function EditDesignIntentControl({
   if (!hasAcceptedNarrative) return null;
 
   const saving = status === 'saving';
-  const sections = COMMERCIAL_SECTION_CATALOGUE;
+  const sections = [...COMMERCIAL_SECTION_CATALOGUE, ...productSubjects];
   const current = activeKey || sections[0].key;
   const currentEntry = sections.find((entry) => entry.key === current) || sections[0];
   const written = sections.filter((entry) => String(drafts?.[entry.key] || '').trim().length > 0).length;
@@ -213,7 +215,9 @@ export default function EditDesignIntentControl({
               {currentEntry.label}
             </div>
             <div style={{ fontFamily: FONT_BODY, fontSize: 11, color: MUTED }}>
-              {wordCount(draft)} words
+              {currentEntry.max
+                ? `${String(draft || '').trim().length} of ${currentEntry.max} characters`
+                : `${wordCount(draft)} words`}
             </div>
           </div>
 
@@ -242,7 +246,9 @@ export default function EditDesignIntentControl({
 
           {currentEntry.key !== 'design_intent' && !String(draft || '').trim() && (
             <div style={{ marginTop: 8, fontFamily: FONT_BODY, fontSize: 11.5, color: MUTED }}>
-              This section carries no wording, so the report omits it. That is a legitimate answer where the design has no eligible observation for it.
+              {currentEntry.max
+                ? 'This page carries no product explanation. Its products and result are still printed.'
+                : 'This section carries no wording, so the report omits it. That is a legitimate answer where the design has no eligible observation for it.'}
             </div>
           )}
 

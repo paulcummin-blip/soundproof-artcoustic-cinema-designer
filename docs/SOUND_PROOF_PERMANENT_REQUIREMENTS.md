@@ -1163,7 +1163,38 @@ Recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`. Protected by
   brief presence, usage and outcome. Prompts, brief text and credentials are never
   part of that record.
 
-Enforced by `premiumWriter.js`, `writingProvenance.js`,
+### Product selection explanations (ADI-WRITER-03B)
+
+- An individual product explanation must be commercially useful, relevant to the
+  subject being assessed and grounded in the approved product knowledge and the
+  project's own published evidence. Product knowledge explains a product; it never
+  states what this cinema achieves.
+- Explanations are written together in one premium request that sees every
+  opportunity, the accepted narrative and the recorded brief. A request per parameter
+  is not permitted. Each product capability is explained once.
+- Leaving a subject unexplained is a valid answer and stays left out. A refused
+  explanation is different: the report keeps its own wording there.
+- An explanation occupies the existing product note or parameter card within the
+  space that place has. It never adds a page, card, heading or smaller type, and it
+  replaces commentary that only restated the printed result.
+- Models, quantities, roles, positions, results, levels and seat scope stay
+  deterministic. An explanation is shown only while the evidence, models, quantities,
+  roles and stated positions it was written about are unchanged.
+- Dealer wording and dealer omissions are never replaced while they still describe
+  the design. Wording that no longer does is retained in the record and not printed.
+- The operation is optional: one attempt, no correction call, no retry, and no effect
+  on whether a report can be produced. Opening, printing and downloading never call it.
+- A product with no confirmed specification may be named and its position explained.
+  No technical characteristic may be claimed for it. MIKRO Ci has its own confirmed
+  column; ARCHITECT 4-2 Mk II remains unconfirmed.
+
+Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
+`productCommentaryGuards.js`, `productCommentaryRecord.js` and
+`writeProductCommentary.js` in `base44/shared/reportDesignIntent/`, and
+`src/components/report/projectReport/productCommentaryAuthority.js`. Protected by
+`test/adi-writer-03b-product-commentary.test.mjs`.
+
+**ADI-WRITER-03A** is enforced by `premiumWriter.js`, `writingProvenance.js`,
 `base44/shared/proposalWriter/sectionRewriteGuidance.js` and
 `base44/shared/productSheetContext.js`. Protected by
 `test/adi-writer-03a-premium-parity.test.mjs`.

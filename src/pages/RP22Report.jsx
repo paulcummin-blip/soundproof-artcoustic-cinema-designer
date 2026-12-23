@@ -49,6 +49,8 @@ import {
     reportSectionHeadingStyle,
 } from '@/components/report/typography/reportTypography';
 import RP22ReportParameterGrid from '../components/report/RP22ReportParameterGrid';
+import { useReportDesignIntent } from '@/components/report/projectReport/useReportDesignIntent';
+import { resolveProductCommentary } from '@/components/report/projectReport/productCommentaryAuthority';
 import BassResponseGraphSection from '../components/report/technical/BassResponseGraphSection';
 import TechnicalReportNotice from '../components/report/technical/TechnicalReportNotice';
 import ReportGateDiagnosticsPanel from '@/components/report/ReportGateDiagnosticsPanel';
@@ -1013,6 +1015,16 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
         };
     }, [placedSpeakers, frontSubsCfg, rearSubsCfg, app?.getSpeakerVisibility, app?.acousticTreatmentEnabled, app?.selectedAbfuserQty]);
 
+    // ADI-WRITER-03B: the accepted product explanations saved with the Project Report.
+    // Opened on its own, this report uses them only for the evidence it is showing.
+    const { saved: savedNarrative, sourceFingerprints: narrativeSources } = useReportDesignIntent({ projectId: explicitProjectId, versionId: reportVersionId });
+    const productCommentary = React.useMemo(() => resolveProductCommentary({
+        saved: savedNarrative,
+        currentSourceFingerprints: embed || !savedReport.fingerprint
+            ? narrativeSources : { ...narrativeSources, engineeringFingerprint: savedReport.fingerprint },
+        productsSelected: systemSummary,
+    }), [savedNarrative, narrativeSources, embed, savedReport.fingerprint, systemSummary]);
+
     const exportSystemConfiguration = React.useMemo(() => {
         // The system format a client reads: bed channels . ACTIVE subwoofers .
         // overhead channels, from the one shared client-facing format authority
@@ -1124,6 +1136,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
         // REPORT-04: the same Products Selected schedule the overview page prints,
         // so a parameter's product justification names exactly those products.
         productsSelected: systemSummary,
+        productCommentary,
     };
 
     if (showLoadingReport && isAutoPrintPreparing) {

@@ -42,6 +42,13 @@ export const PARAMETERS_BY_PAGE_TYPE = Object.freeze({
   'p2-system-architecture': [2],
 });
 
+/**
+ * ADI-WRITER-03B. Notes that state seat-group results an explanation must not displace.
+ * Elsewhere the page above already prints the result, so an accepted explanation
+ * replaces the sentence that restated it.
+ */
+const KEEPS_SEAT_RESULTS = new Set(['best-listening-area', 'p9']);
+
 export default function PrintParameterProductNote({
   pageType, sections,
   productsSelected,
@@ -52,6 +59,9 @@ export default function PrintParameterProductNote({
   // stated; the deterministic explanation is not, because the page already
   // explains the system once and must not explain it twice.
   commercialCommentaryPresent = false,
+  // The accepted explanation for this page, { state: 'written' | 'omitted', text }, or
+  // null where there is none and the report keeps its own wording.
+  productCommentary = null,
 }) {
   const narratives = React.useMemo(() => {
     const paramIds = PARAMETERS_BY_PAGE_TYPE[String(pageType || '')];
@@ -93,12 +103,15 @@ export default function PrintParameterProductNote({
   // related results are spoken as ONE observation — never three sentences that
   // each begin with the weakest seat (REPORT-08D).
   const productsLine = [...new Set(narratives.map((n) => n.productsLine).filter(Boolean))].join(' · ');
-  const explanation = narratives.length ? productExplanation(pageType, buildProductFacts(productsSelected), sections) : '';
+  const explanation = narratives.length && !productCommentary ? productExplanation(pageType, buildProductFacts(productsSelected), sections) : '';
   const observation = combinedSeatObservation({
     paramIds: PARAMETERS_BY_PAGE_TYPE[pageType] || [], engineeringSummary,
   }) || narratives.map(n => n.compact).filter(Boolean).join(' ');
-  const reasoning = explanation && ['p5','p2-system-architecture'].includes(pageType)
-    ? explanation : [observation, explanation].filter(Boolean).join(' ');
+  const written = productCommentary?.state === 'written' ? productCommentary.text : '';
+  const reasoning = written
+    ? [KEEPS_SEAT_RESULTS.has(pageType) && observation, written].filter(Boolean).join(' ')
+    : explanation && ['p5','p2-system-architecture'].includes(pageType)
+      ? explanation : [observation, explanation].filter(Boolean).join(' ');
 
   return (
     <div

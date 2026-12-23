@@ -110,6 +110,17 @@ export default function ClientReportPage({
   const sectionHeading = printData?.sectionHeading || null;
   // A page with no printable composition is never laid out for paper.
   const prints = PRINTABLE_PAGE_TYPES.has(printData?.type);
+  const productNote = (
+    <PrintParameterProductNote
+      pageType={printData?.type}
+      sections={printData?.productSections}
+      productCommentary={printData?.productCommentary || null}
+      productsSelected={productsSelected}
+      engineeringSummary={engineeringSummary}
+      commercialCommentaryPresent={Boolean(printData?.commercialNarrative)}
+      bassPerformance={printData?.bassPerformance ?? null}
+    />
+  );
 
   return (
     <div
@@ -154,6 +165,8 @@ export default function ClientReportPage({
       {/* Screen visual — hidden in print */}
       <div className="client-report-page__screen-visual client-report-screen-only">
         {children}
+        {/* An accepted explanation is read on screen exactly as it prints. */}
+        {printData?.productCommentary?.state === 'written' && productNote}
       </div>
 
       {/* Print content — three document regions: heading, drawing, result */}
@@ -550,14 +563,7 @@ export default function ClientReportPage({
             at one sentence, so the page explains what the design achieves and
             why those products are appropriate. A page whose parameter carries
             no product justification adds nothing here. */}
-        <PrintParameterProductNote
-          pageType={printData?.type}
-          sections={printData?.productSections}
-          productsSelected={productsSelected}
-          engineeringSummary={engineeringSummary}
-          commercialCommentaryPresent={Boolean(printData?.commercialNarrative)}
-          bassPerformance={printData?.bassPerformance ?? null}
-        />
+        {productNote}
       </div>
 
     </div>

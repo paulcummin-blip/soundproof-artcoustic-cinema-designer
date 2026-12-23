@@ -13,6 +13,7 @@ import P15P21AssumptionControl from "@/components/report/P15P21AssumptionControl
 import { buildProductFacts } from "@/components/report/technical/productJustification/productFacts";
 import { buildParameterProductNarrative } from "@/components/report/technical/productJustification/productNarrative";
 import { estimateCardMm, planPageTiersDetailed } from "@/components/report/technical/productJustification/parameterPageBudget";
+import { withProductCommentary } from "@/components/report/projectReport/productCommentaryAuthority";
 
 /* ---------- Canonical RP22 parameter definitions ---------- */
 const RP22_PARAMS = RP22_PRESENTATION_PARAMETERS;
@@ -43,6 +44,7 @@ export default function RP22ReportParameterGrid({
   variant = "screen",
   contributionsByKey = null,
   productsSelected = null,
+  productCommentary = null,
 }) {
   const isPrintVariant = variant === "print";
 
@@ -196,12 +198,12 @@ export default function RP22ReportParameterGrid({
     const narrativeByParam = {};
     pages.forEach((page, pageIdx) => {
       const cards = page.pageParams.map((param) => {
-        const narrative = buildParameterProductNarrative({
+        const narrative = withProductCommentary(buildParameterProductNarrative({
           paramId: param.id,
           facts: productFacts,
           systemSummary: productsSelected,
           engineeringSummary,
-        });
+        }), param.id, productCommentary);
         const room = engineeringSummary?.roomResultsByParameter?.[param.id];
         return {
           param,

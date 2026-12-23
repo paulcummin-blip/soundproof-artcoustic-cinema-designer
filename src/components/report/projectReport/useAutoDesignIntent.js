@@ -34,6 +34,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, useState } from '
 import { base44 } from '@/api/base44Client';
 import { reconcileIntentTimeout } from './reconcileIntentTimeout.js';
 import { createIntentStorage } from './autoDesignIntentStorage';
+import { requestProductCommentary } from './requestProductCommentary';
 
 export const INTENT_UPDATED_EVENT = 'adi-design-intent-updated';
 
@@ -217,6 +218,9 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
         refusalReason = recovery?.reason || err?.message || null;
       }
     }
+    // Optional wording, asked for once and before completion is announced. It cannot
+    // change this outcome.
+    if (outcome === AUTO_INTENT.COMPLETE) await requestProductCommentary({ projectId, versionId });
     inFlight.delete(key);
     setStatus(key, outcome, generation, refusalReason);
     if(outcome===AUTO_INTENT.FAILED && designSummaryFailureWarrantsAlert({reason:refusalReason}))reportClientFailure({code:'REPORT_NARRATIVE_FAILED',operation:'report-design-summary',projectId,versionId,detail:refusalReason || 'Report writer did not return an accepted saved summary.'});

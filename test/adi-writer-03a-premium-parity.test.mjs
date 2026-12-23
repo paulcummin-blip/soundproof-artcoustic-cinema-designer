@@ -167,7 +167,8 @@ test('the approved EVOLVE 6-3 correction is what both writers receive', async ()
 });
 
 test('a product with no confirmed workbook column receives no borrowed specification', () => {
-  for (const value of ['ARCHITECT 4-2 mk II × 6', 'MIKRO Ci × 4']) assert.equal(productGuidanceForRows([{ value }]), null);
+  // MIKRO Ci was confirmed against its own workbook column in ADI-WRITER-03B.
+  assert.equal(productGuidanceForRows([{ value: 'ARCHITECT 4-2 mk II × 6' }]), null);
 });
 
 test('a passage that names one product receives that product alone', () => {

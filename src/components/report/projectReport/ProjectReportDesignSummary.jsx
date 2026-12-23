@@ -157,6 +157,7 @@ export default function ProjectReportDesignSummary({
     versionId,
     savedDesignIntentRecord: savedDesignIntentRecord,
     hasAcceptedNarrative,
+    productsSelected,
   });
 
   // REPORT-07E: the deliberate "Rewrite with ADI" flow, beside Edit. It asks
@@ -267,6 +268,7 @@ export default function ProjectReportDesignSummary({
                   draft={editIntent.draft}
                   drafts={editIntent.drafts}
                   activeKey={editIntent.activeKey}
+                  productSubjects={editIntent.productSubjects}
                   error={editIntent.error}
                   existingText={summaryOpening}
                   onOpen={editIntent.open}

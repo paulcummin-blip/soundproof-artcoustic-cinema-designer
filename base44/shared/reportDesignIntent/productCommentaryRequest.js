@@ -87,7 +87,7 @@ export function eligibleSubjects(pack) {
 /** What the customer and designer recorded, each in its own words. */
 function recordedDirection(writerInput) {
   const scope = writerInput?.design_intent_scope || {};
-  const { rule: _rule, ...installer } = writerInput?.installer_direction || {};
+  const installer = writerInput?.installer_direction || {};
   return {
     customer_brief: writerInput?.editorial_brief?.client_brief || null,
     installer_direction: installer.supplied ? installer : null,

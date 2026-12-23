@@ -34,6 +34,7 @@
  */
 
 import { buildReportDesignIntentAttempt } from './buildReportDesignIntentAttempt.js';
+import { carryProductCommentary } from './productCommentaryRecord.js';
 import {
   DESIGN_INTENT_STATUS,
   buildDesignIntentRecord,
@@ -281,7 +282,8 @@ export async function improveReportDesignIntentWording({
     // the stored payload is exactly what the in-place removal produced.
     const { design_intent_previous: _removed, ...next } = payload;
     await entities.ReportSnapshot.update(snapshot.id, {
-      payload: { ...next, design_intent: replaced },
+      // Undo restores this wording alone. Product explanations saved since then stay.
+      payload: { ...next, design_intent: { ...replaced, ...(saved?.product_commentary ? { product_commentary: saved.product_commentary } : {}) } },
     });
     return result({
       applied: true,

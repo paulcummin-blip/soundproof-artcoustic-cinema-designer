@@ -22,7 +22,7 @@ const DENIED = /\b(?:not|below|short of|falls? short|without reaching)\b/i;
 
 /** Wording that is refused whatever the subject. */
 const REFUSED = [
-  ['figure_or_code', /\d|%|\b(?:RP22|decibels?|hertz|watts?|millimetres?|centimetres?|metres?)\b/i],
+  ['figure_or_code', /\d|%|\b(?:RP22|decibels?|hertz|watts?|millimetres?|centimetres?|metres?|inch(?:es)?|degrees?)\b/i],
   ['performance_level', /\blevel (?:one|two|three|four)\b/i],
   ['product_comparison', /\b(?:better|superior|outperform\w*|stronger|louder|more (?:capable|powerful|expensive)|best|unrivalled|unmatched|class[- ]leading|flagship)\b|\b(?:smaller|larger|lesser|bigger|cheaper|different|other|alternative|another|lower) (?:model|loudspeaker|speaker|subwoofer|product|cabinet)s?\b|\bwould (?:have|not|struggle|fall)\b/i],
   ['promise_or_absolute', /\b(?:guarantee\w*|ensur\w*|perfect\w*|flawless\w*|always|never|eliminat\w*|effortless\w*|ultimate|identical (?:sound|tone|timbre|performance))\b/i],
@@ -31,7 +31,7 @@ const REFUSED = [
   ['stock_illustration', /\b(?:aircraft|aeroplanes?|planes?|helicopters?|rain\w*|thunder\w*|explosions?|car chase|spaceships?)\b/i],
   ['process_commentary', /\b(?:evidence|assessment|workbook|data ?sheet|software|Sound Proof|ADI|AI|published|confirmed|specification sheet)\b/i],
   ['surplus_output', /\b(?:headroom|surplus|to spare|in hand|in reserve|spare (?:output|capability|capacity|power)|EQ allowance)\b/i],
-  ['sensitivity_as_result', /\bsensitivity\b[^.]{0,40}\b(?:at the (?:reference )?seats?|achiev\w*|reach\w*)\b|\bmaximum output at the\b/i],
+  ['sensitivity_as_result', /\bsensitivity (?:at|reaching|arriving at) (?:the |your )?(?:reference |listening )?(?:seats?|position)\b|\bachiev\w+ (?:a |the |its )?(?:\w+ )?sensitivity\b|\bmaximum output at the\b/i],
 ];
 const MOTIVE = /\b(?:was|were|is|are|has been|have been)? ?(?:chosen|selected|specified|picked) (?:because|at (?:your|the client's|the customer's) request|to (?:satisfy|please))\b|\bwe (?:chose|selected|wanted)\b/i;
 const PREFERENCE = /\b(?:your?|the client|the customer|the family)(?:'s)? (?:asked|want\w*|request\w*|prefer\w*|wish\w*|priorit\w*)\b/i;
@@ -120,7 +120,7 @@ export function productExplanationRefusal({ subject, text, request, accepted = [
   const claims = productClaims({ subject, text });
   if (accepted.some((entry) => entry.claims.some((claim) => claims.includes(claim)))) return 'repeats_product_rationale';
   const opening = (value) => value.toLowerCase().split(/\s+/).slice(0, 3).join(' ');
-  if (accepted.filter((entry) => opening(entry.text) === opening(text)).length) return 'repeated_opening';
+  if (accepted.some((entry) => opening(entry.text) === opening(text))) return 'repeated_opening';
   return null;
 }
 

@@ -60,6 +60,7 @@ import ProjectReportSystemOverview from "@/components/report/projectReport/Proje
 import { resolveDisplayType } from "@/components/models/screen/displayTypeAuthority";
 import { productEntries } from "@/components/report/projectReport/adiDesignHighlights";
 import { buildAdiPillarHighlights } from "@/components/report/projectReport/adiPillarHighlights";
+import { resolveProductCommentary } from "@/components/report/projectReport/productCommentaryAuthority";
 import { buildViewingExperienceNarrative } from "@/components/report/projectReport/viewingExperienceAuthority";
 
 export function useProjectReportPages({
@@ -165,6 +166,11 @@ export function useProjectReportPages({
     currentGeometryFingerprint,
     currentVisualFingerprint,
   }), [summaryOpening, savedDesignIntent, reportEvidenceFingerprints, currentGeometryFingerprint, currentVisualFingerprint]);
+
+  // ADI-WRITER-03B: the accepted product explanations this report may still show.
+  const productCommentary = useMemo(() => resolveProductCommentary({
+    saved: savedDesignIntent, currentSourceFingerprints: reportEvidenceFingerprints, productsSelected,
+  }), [savedDesignIntent, reportEvidenceFingerprints, productsSelected]);
 
   // Page 1's own opening statement: the project-specific headline and the single
   // supporting line of facts beneath it, composed by the report's opening
@@ -724,7 +730,10 @@ export function useProjectReportPages({
   // assessment tables, no second About page and no parameter card inserted
   // between the Visual pages.
   return useMemo(() => {
-    const pageList = Array.isArray(activePages) ? activePages.filter(Boolean) : [];
+    const pageList = (Array.isArray(activePages) ? activePages.filter(Boolean) : []).map((page) => {
+      const commentary = productCommentary[page.printData?.type];
+      return commentary ? { ...page, printData: { ...page.printData, productCommentary: commentary } } : page;
+    });
 
     // 01 PROJECT SUMMARY — the design's key facts, then one short
     // project-specific paragraph. Nothing else belongs on this page: the
@@ -837,5 +846,5 @@ export function useProjectReportPages({
     // where the complete P1–P21 parameter-card sequence, the drawing set, the
     // bass curves and the single closing About Sound Proof page print.
     return [projectSummaryPage, adiHighlightsPage, systemProductsPage, ...pageList];
-  }, [activePages, summaryOpening, designIntent, opening, projectDetails, roomDims, seatingPositions, screenWidthM, productsSelected, adiHighlights, screenSeating, engineeringSummary, autoIntentStatus, autoIntentReason, onRetryAutoIntent, onReturnToProject]);
+  }, [activePages, productCommentary, summaryOpening, designIntent, opening, projectDetails, roomDims, seatingPositions, screenWidthM, productsSelected, adiHighlights, screenSeating, engineeringSummary, autoIntentStatus, autoIntentReason, onRetryAutoIntent, onReturnToProject]);
 }
