@@ -2,9 +2,9 @@
 // frontSpeakerArtworkSizing.js
 // ---------------------------------------------------------------------------
 // One authority for whether a front-elevation speaker's face icon fills its
-// bounding box edge-to-edge at the cabinet's TRUE physical footprint — the
-// question FrontElevation must answer to draw the cabinet box at the right
-// height. It is the SAME elevation artwork authority FrontSpeakerArt already
+// bounding box edge-to-edge at the cabinet's TRUE physical footprint. It
+// classifies artwork only: since REPORT-09B.2 the cabinet itself is always drawn
+// at its physical size (cabinetDrawingSize.js), whatever this answers. It is the SAME elevation artwork authority FrontSpeakerArt already
 // reads, so the elevation's box height and the face icon's own crop stay in
 // step: a normalised (page-cropped) artwork, or a vector face icon that fills
 // its own viewBox, is drawn at the cabinet's true height; an artwork the
@@ -93,8 +93,7 @@ function isVectorFaceIcon(modelKey) {
  * A normalised (page-cropped) PNG artwork fills its box because its crop is the
  * cabinet's own outline; a vector face icon fills its own viewBox; a multi
  * soundbar draws at its own locked aspect. All of these are edge-to-edge. An
- * artwork the authority does not normalise keeps the long-standing padded
- * enlargement, so the elevation keeps its legacy inflation for it.
+ * artwork the authority does not normalise keeps its own padded page.
  */
 export function isFrontSpeakerEdgeToEdge(modelKey, cabinetLengthMm) {
   const mk = String(modelKey || "");

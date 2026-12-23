@@ -2,6 +2,7 @@
 // cabinet's true physical footprint (no vertical inflation, no letterbox white).
 // Run: node --import ./test/_alias-register.mjs test/front-elevation-edge-to-edge.test.mjs
 import test from "node:test";
+import { cabinetDrawingSize } from "@/components/room/cabinetDrawingSize";
 import assert from "node:assert/strict";
 import { isFrontSpeakerEdgeToEdge } from "@/components/room/front/frontSpeakerArtworkSizing";
 import {
@@ -10,9 +11,9 @@ import {
   verifyElevationArtAlignment,
 } from "@/components/report/elevation/elevationArtAuthority";
 
-// The drawn box height multiplier the Front Elevation now applies.
-function hMultFor(modelKey, cabinetLengthMm) {
-  return isFrontSpeakerEdgeToEdge(modelKey, cabinetLengthMm) ? 1.0 : 1.20;
+// REPORT-09B.2: no cabinet is inflated, with or without product artwork.
+function hMultFor() {
+  return cabinetDrawingSize(1, 1, { spanM: 1, heightM: 1, drawW: 1, drawH: 1 }).height;
 }
 
 test("Evolve 3-1 is edge-to-edge, so the box is the true 270×370 mm footprint", () => {
@@ -79,9 +80,9 @@ test("every normalised Q/Evolve/C face icon is now drawn at its true physical he
   }
 });
 
-test("a model with no face icon keeps the legacy padded inflation (unchanged behaviour)", () => {
+test("a model with no face icon is drawn at its true height too (REPORT-09B.2)", () => {
   assert.equal(isFrontSpeakerEdgeToEdge("some-generic-speaker"), false);
-  assert.equal(hMultFor("some-generic-speaker"), 1.20);
+  assert.equal(hMultFor("some-generic-speaker"), 1.0);
   assert.equal(isFrontSpeakerEdgeToEdge(""), false);
   assert.equal(isFrontSpeakerEdgeToEdge(null), false);
 });

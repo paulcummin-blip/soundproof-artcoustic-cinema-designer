@@ -7,7 +7,7 @@ import { computeSpeakerAnnotation, speakerBBox } from "@/components/room/frontEl
 import { resolveEffectiveViewableDimsM } from "@/components/models/screen/resolveEffectiveScreen";
 import { resolveScreenFrameGeometry } from "@/components/models/screen/screenFrameGeometry";
 import { drawFrontSpeakerArt } from "@/components/room/front/FrontSpeakerArt";
-import { isFrontSpeakerEdgeToEdge } from "@/components/room/front/frontSpeakerArtworkSizing";
+import { cabinetDrawingSize } from "@/components/room/cabinetDrawingSize";
 import FrontScreenLayer from "@/components/room/front/FrontScreenLayer";
 import { detectFrontStageMode } from "@/components/roomdesigner/utils/lcrHeightAuthority";
 import { subwooferCentreZM } from "@/components/utils/subwooferDrawingHeight";
@@ -809,18 +809,8 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
 
         {/* LCR Speakers — via drawSpeakerFront helper */}
         {(Array.isArray(lcrSpeakers) ? lcrSpeakers : []).map((spk, idx) => {
-          // The cabinet box height follows the SAME edge-to-edge authority the
-          // face icon's own crop uses (frontSpeakerArtworkSizing). A normalised
-          // (page-cropped) artwork — every Q/Evolve/C model — or a vector face
-          // icon fills its box edge-to-edge at the cabinet's true physical
-          // height, so the box is the true 270 × 370 mm footprint and the crop
-          // fills it with no letterbox. Only a padded legacy icon keeps the
-          // long-standing vertical inflation, and there are none in the current
-          // catalogue. This replaces a stale c4-1/c-1 string check that left every
-          // other cropped icon drawn inside an over-tall box, letterboxed with a
-          // band of white backing above and below the cabinet.
-          const isEdgeToEdgeSpk = isFrontSpeakerEdgeToEdge(spk.modelKey, spk.cabinetLengthMm);
-          const hMultiplier = isEdgeToEdgeSpk ? 1.0 : 1.20;
+          // Every cabinet, with or without product artwork, is drawn at its true
+          // physical size. No minimum and no inflation: see cabinetDrawingSize.
           const spkCx = rx(spk.x);
           const spkCy = ry(spk.z);
           const { width: spkSw, height: spkSh } = cabinetDrawingSize(spk.wM, spk.hM, drawingScale);
