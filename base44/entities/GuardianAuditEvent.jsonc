@@ -1,0 +1,126 @@
+{
+  "name": "GuardianAuditEvent",
+  "type": "object",
+  "description": "GUARDIAN-01A. Append-only Guardian audit event: an administrator review of one assessment, an explicit pause or resume, or a blocked unauthorised operation. Written only by the manageGuardian backend function through the service role. Nothing here modifies the assessment it refers to, and no review event can change Guardian's rules, instructions, permissions or the stored evidence. Administrator feedback recorded here is evidence for future controlled evaluation only: there is no autonomous learning, prompt rewriting or self-modification anywhere in the application.",
+  "properties": {
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "pause",
+        "resume",
+        "review",
+        "blocked_operation",
+        "invalid_configuration"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "blue",
+        "red",
+        "red"
+      ],
+      "description": "pause and resume record the operational control changes. review records an administrator's opinion of one assessment. blocked_operation records a request the oversight authority refused, where that is genuinely observable. invalid_configuration records an unsafe Guardian configuration."
+    },
+    "assessment_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "The assessment this event refers to, for a review."
+    },
+    "incident_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "occurrence_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "classification": {
+      "type": "string",
+      "nullable": true,
+      "enum": [
+        "correct",
+        "partially_correct",
+        "incorrect",
+        "insufficient_evidence",
+        "unsafe_recommendation"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red",
+        "gray",
+        "red"
+      ],
+      "description": "The administrator's classification of the assessment, on a review event only."
+    },
+    "comment": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional administrator comment, bounded. Never used to change Guardian's behaviour automatically."
+    },
+    "established_cause": {
+      "type": "string",
+      "nullable": true,
+      "description": "The independently established cause, where the administrator knows it. Kept separate from Guardian's own probable cause, which is never promoted to a confirmed root cause by this record."
+    },
+    "reason": {
+      "type": "string",
+      "nullable": true,
+      "description": "Reason supplied for a pause, resume or refusal. Safe bounded text."
+    },
+    "detail_code": {
+      "type": "string",
+      "nullable": true,
+      "description": "Fixed-vocabulary code for a blocked operation, e.g. guardian_paused or not_authorised."
+    },
+    "intent": {
+      "type": "string",
+      "nullable": true,
+      "description": "The operation that was refused."
+    },
+    "authority_level": {
+      "type": "number",
+      "nullable": true
+    },
+    "actor_user_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Verified user id of the master administrator who caused the event."
+    },
+    "actor_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the event occurred."
+    }
+  },
+  "required": [
+    "event_type",
+    "at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    }
+  }
+}

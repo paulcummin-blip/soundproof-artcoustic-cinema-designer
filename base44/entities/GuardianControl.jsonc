@@ -1,0 +1,82 @@
+{
+  "name": "GuardianControl",
+  "type": "object",
+  "description": "GUARDIAN-01A. The single durable Guardian operational control record: whether Guardian is enabled or paused, and its current authority level. Read by master administrators, written only by the manageGuardian backend function through the service role, so neither the browser nor the Guardian agent can change it. A missing record means Guardian has never been configured and the documented default applies (enabled at Level 1). A record whose authority level is unknown, invalid or names a reserved level fails safely and blocks all new Guardian processing. The pause state is persistent: it survives refresh, sign-out, sign-in and access from another device, and it does not depend on an AI provider being available.",
+  "properties": {
+    "record_key": {
+      "type": "string",
+      "default": "guardian",
+      "description": "Fixed key identifying the one Guardian control record."
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "False means Guardian is paused: no new diagnostic assessment, no new AI provider request and no queued Guardian work may start. System Health, incident recording and email alerts are unaffected."
+    },
+    "authority_level": {
+      "type": "number",
+      "default": 1,
+      "description": "The Guardian authority level in force. 0 = Disabled, 1 = Observe (the maximum implemented). 2 and 3 are reserved for future development and are not implemented: naming one fails safely and blocks execution rather than being clamped. Any other value is treated as invalid and also blocks execution."
+    },
+    "paused_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the current pause began. Null when Guardian is enabled."
+    },
+    "paused_by_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Verified user id of the administrator who paused Guardian."
+    },
+    "paused_by_name": {
+      "type": "string",
+      "nullable": true,
+      "description": "Display name of the administrator who paused Guardian."
+    },
+    "pause_reason": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional reason supplied by the administrator when pausing. Never contains evidence, credentials or customer data."
+    },
+    "resumed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When Guardian was last explicitly resumed by an administrator."
+    },
+    "resumed_by_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "resumed_by_name": {
+      "type": "string",
+      "nullable": true
+    }
+  },
+  "required": [
+    "record_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    }
+  }
+}

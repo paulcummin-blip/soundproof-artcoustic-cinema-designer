@@ -1,0 +1,224 @@
+{
+  "name": "GuardianAssessment",
+  "type": "object",
+  "description": "GUARDIAN-01A. One Guardian diagnostic assessment, append-only. Written only by the manageGuardian backend function through the service role, after the independent oversight authority has allowed it. The original assessment is never overwritten: a repeated, corrected or refined assessment is a new record linked by supersedes_assessment_id, and an administrator's opinion is a separate append-only review event. Holds bounded, sanitised diagnostic evidence only: no dealer or client identity, no acting-user identity, no project contents, no credentials, no tokens and no stack traces. Contains no cryptographic tamper-proofing; the append-only behaviour is enforced by the absence of any client write path.",
+  "properties": {
+    "assessment_id": {
+      "type": "string",
+      "description": "Unique assessment identifier, generated server-side. Also the reference shown to administrators."
+    },
+    "incident_id": {
+      "type": "string",
+      "description": "The System Health incident this assessment concerns."
+    },
+    "occurrence_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "The individual occurrence the evidence came from, when one was identified."
+    },
+    "incident_reference": {
+      "type": "string",
+      "nullable": true,
+      "description": "The human-readable INC reference at the time of the assessment."
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the assessment was requested. Also the start of the single-use permit window."
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the assessment reached a terminal state. Null while running or when abandoned."
+    },
+    "trigger_type": {
+      "type": "string",
+      "enum": [
+        "administrator_recorded",
+        "administrator_ai_request"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "description": "administrator_recorded = the deterministic assessment was recorded on its own. administrator_ai_request = an administrator explicitly asked for an AI second opinion."
+    },
+    "invoked_by_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Verified user id of the master administrator who invoked the assessment."
+    },
+    "invoked_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "authority_level": {
+      "type": "number",
+      "description": "The Guardian authority level in force when the assessment began."
+    },
+    "guardian_version": {
+      "type": "string",
+      "description": "Guardian build identity at the time of the assessment."
+    },
+    "diagnostic_rules_version": {
+      "type": "string",
+      "description": "Version of the deterministic diagnostic rules applied."
+    },
+    "application_revision": {
+      "type": "string",
+      "nullable": true,
+      "description": "The application revision reported by the invoking session, when one was reliably available. Never inferred."
+    },
+    "evidence_reference": {
+      "type": "string",
+      "description": "Stable 32-bit content reference identifying the evidence block this assessment was based on. Identification only, not a cryptographic hash."
+    },
+    "evidence": {
+      "type": "object",
+      "description": "The bounded, sanitised evidence block the assessment was based on: component, operation, error code, mechanism, HTTP status, severity, environment, page path, cause classification, diagnostic summary, bounded error detail and the export fit reading. No identity, no customer data, no credentials.",
+      "properties": {}
+    },
+    "deterministic_rule": {
+      "type": "string",
+      "nullable": true,
+      "description": "The rule identifier that matched, or 'unknown' when no rule did. 'unknown' is an honest outcome, never a failure of the assessment."
+    },
+    "deterministic_finding": {
+      "type": "string",
+      "nullable": true
+    },
+    "deterministic_evidence": {
+      "type": "string",
+      "nullable": true
+    },
+    "deterministic_unknown": {
+      "type": "string",
+      "nullable": true,
+      "description": "What the evidence does not establish. Retained so uncertainty travels with the finding."
+    },
+    "deterministic_next": {
+      "type": "string",
+      "nullable": true,
+      "description": "The recommended read-only next check. Inert text: it can never execute anything."
+    },
+    "deterministic_correction": {
+      "type": "string",
+      "nullable": true
+    },
+    "findings_source": {
+      "type": "string",
+      "nullable": true,
+      "description": "Where the deterministic finding came from. 'client_rules_v1' records that the finding was produced by the authorised session's copy of the diagnostic rules, exactly as shown to the administrator. The server does not recompute it and never presents it as a server-verified result."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "completed",
+        "failed",
+        "incomplete"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "red",
+        "yellow"
+      ],
+      "description": "running = an attempt in flight. completed = the assessment finished. failed = a provider or recording failure with a safe reason. incomplete = an attempt abandoned before it finished, which is never counted as assessed."
+    },
+    "failure_reason": {
+      "type": "string",
+      "nullable": true,
+      "description": "Safe fixed-vocabulary failure reason. Never an error message, provider text or stack trace."
+    },
+    "attempt_number": {
+      "type": "number",
+      "default": 1,
+      "description": "How many assessments have been attempted for this occurrence, including this one."
+    },
+    "supersedes_assessment_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "The previous assessment for the same occurrence. Links a later attempt to the original, which stays readable and unchanged."
+    },
+    "permit": {
+      "type": "string",
+      "nullable": true,
+      "description": "Single-use permit issued for one provider request. Server-generated; the outcome can only be recorded with the matching permit."
+    },
+    "permit_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the permit lapses. A running assessment past this point is abandoned, not treated as assessed."
+    },
+    "paused_during_request": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when Guardian was paused while this request was already dispatched. Records honestly that the dispatched request was not cancelled."
+    },
+    "ai_state": {
+      "type": "string",
+      "nullable": true,
+      "description": "not_requested, dispatched, returned or not_dispatched. Distinguishes a request that never left from one that did."
+    },
+    "ai_text": {
+      "type": "string",
+      "nullable": true,
+      "description": "The AI second opinion, bounded and treated as inert data. Never an instruction and never an authority."
+    },
+    "provider": {
+      "type": "string",
+      "nullable": true
+    },
+    "model": {
+      "type": "string",
+      "nullable": true
+    },
+    "provider_usage": {
+      "type": "object",
+      "nullable": true,
+      "description": "Provider usage only when it was genuinely reported: { prompt_tokens, completion_tokens }. Null when unavailable.",
+      "properties": {}
+    },
+    "duration_ms": {
+      "type": "number",
+      "nullable": true
+    },
+    "review_state": {
+      "type": "string",
+      "default": "unreviewed",
+      "description": "Convenience marker only. The authoritative review state is derived from the linked append-only GuardianAuditEvent review events."
+    }
+  },
+  "required": [
+    "assessment_id",
+    "incident_id",
+    "requested_at",
+    "trigger_type",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    }
+  }
+}

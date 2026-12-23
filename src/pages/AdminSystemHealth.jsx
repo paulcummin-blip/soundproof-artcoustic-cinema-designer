@@ -12,6 +12,7 @@ import { assessDealerRun } from "@/lib/commercial/dealerSyncAssessment";
 import StatSection from "@/components/admin/system-health/StatSection";
 import ExportTimingSection from "@/components/admin/system-health/ExportTimingSection";
 import IncidentsSection from "@/components/admin/system-health/IncidentsSection";
+import GuardianSection from "@/components/admin/system-health/guardian/GuardianSection";
 import AlertRecipientSettings from "@/components/admin/system-health/AlertRecipientSettings";
 import { markSectionSeen } from "@/lib/adminDashboardUnread";
 
@@ -179,6 +180,8 @@ export default function AdminSystemHealth() {
           Live status of core systems (placeholder data where noted)
         </div>
       </div>
+
+      <GuardianSection />
 
       <StatSection
         title="Measured Dataset Platform"
