@@ -1,5 +1,9 @@
 import React from "react";
 import { MEASUREMENT_UNITS } from "@/components/utils/measurementUnits";
+import {
+  isImperialMeasurementAvailable,
+  useMeasurementPreferenceVersion,
+} from "@/components/state/measurementPreferenceStore";
 
 // Compact mm / cm / m segmented control. Metric only. Works with mouse, trackpad,
 // touch (pointer events, no hover dependence, comfortable hit area) and keyboard

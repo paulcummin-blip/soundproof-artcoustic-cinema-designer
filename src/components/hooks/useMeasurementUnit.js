@@ -61,6 +61,6 @@ export default function useMeasurementUnit() {
       /** typed text in the unit -> metres */
       parse: (raw, opts) => parseLengthInput(raw, unit, opts),
     }),
-    [unit, setUnit]
+    [unit, setUnit, system, policy]
   );
 }
