@@ -2,7 +2,11 @@
 
 **Sound Proof's permanent shared editorial authority for intelligent customer-facing text.**
 
-ADI-LANG-01. Authority version `adi-language-2026-12-23.12`.
+ADI-LANG-01. Authority version `adi-language-2026-12-23.13`.
+
+Revision 13 (REPORT-10) adds one permanent principle to both documents: recorded installer
+direction leads where relevant, a product's suitability may be explained from verified
+facts, and a person's reason, wish or agreement needs a record.
 
 ADI-LANGUAGE-01B makes the conditional guidance project-aware: it now responds to
 the verified characteristics of the cinema being written about, not only to the

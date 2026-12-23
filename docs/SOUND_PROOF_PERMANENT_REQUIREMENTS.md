@@ -1226,8 +1226,26 @@ Recorded in `docs/ADI_LANG_02_PAGE_CAPACITY.md`. Protected by
   roles and stated positions it was written about are unchanged.
 - Dealer wording and dealer omissions are never replaced while they still describe
   the design. Wording that no longer does is retained in the record and not printed.
-- The operation is optional: one attempt, no correction call, no retry, and no effect
-  on whether a report can be produced. Opening, printing and downloading never call it.
+- The operation is optional: one attempt, at most one bounded correction (REPORT-10,
+  which supersedes the earlier rule of no correction), and no effect on whether a report
+  can be produced. Opening, printing and downloading never call it.
+- **Suitability is not motive (REPORT-10).** ADI may explain why a specified product
+  suits its role, listening distance and published result without a recorded reason. A
+  person's reason, wish or agreement needs a record that says the same thing: the mere
+  presence of a brief or of installer comments is not enough. Recorded installer
+  direction leads wherever it is relevant, and never changes a product or a result.
+- **One correction, for wording only (REPORT-10).** Refused explanations that broke only
+  correctable rules go back together once, with the same evidence, and meet the same
+  rules. Omissions, factual refusals and repeated points are never retried. Accepted
+  wording is never part of a correction and stands if it fails. A correction starts only
+  where it can finish inside the wait the report already allows.
+- **Seat scope travels with the result (REPORT-10).** A primary-seat result is never
+  widened to all seats, a result that varies between seats is never called consistent,
+  and coverage is never treated as output.
+- No quota, minimum or target number of explanations is ever set. An omission records
+  only the reason the writer itself stated, or that none was stated.
+- Refused wording is never saved with a report. The report keeps rule names only. The
+  administrator's record may add the word or short phrase that met the rule.
 - A product with no confirmed specification may be named and its position explained.
   No technical characteristic may be claimed for it. MIKRO Ci has its own confirmed
   column.
@@ -1247,7 +1265,8 @@ Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
 `productCommentaryGuards.js`, `productCommentaryRecord.js` and
 `writeProductCommentary.js` in `base44/shared/reportDesignIntent/`, and
 `src/components/report/projectReport/productCommentaryAuthority.js`. Protected by
-`test/adi-writer-03b-product-commentary.test.mjs`.
+`test/adi-writer-03b-product-commentary.test.mjs` and
+`test/report10-product-commentary.test.mjs`. Evidence: `docs/REPORT_10_COMPLETION.md`.
 
 **ADI-WRITER-03A** is enforced by `premiumWriter.js`, `writingProvenance.js`,
 `base44/shared/proposalWriter/sectionRewriteGuidance.js` and

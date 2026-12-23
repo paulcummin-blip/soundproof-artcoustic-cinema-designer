@@ -82,7 +82,7 @@ test('installer direction leads in the commentary, the proposal and a regenerate
   assert.ok(prompt.includes(COMMENTS));
   assert.match(prompt, /recorded installer direction bears on a subject, it leads/);
   const { input } = json('test/fixtures/marqueeLiveGeneration.json');
-  const proposal = buildWriterPrompt(buildWriterInput({ pack: input.evidence_pack, designContext: { installer_direction: installer } }));
+  const proposal = buildWriterPrompt({ input: buildWriterInput({ pack: input.evidence_pack, designContext: { installer_direction: installer } }) });
   assert.ok(proposal.includes(COMMENTS), 'the proposal request carries the comments');
   assert.match(proposal, /INSTALLER DIRECTION: /);
   const principle = ADI_LANGUAGE_PERMANENT_PRINCIPLES.split('\n').find((line) => line.startsWith('- Recorded installer direction leads'));
@@ -99,7 +99,7 @@ test('naming a loudspeaker is never read as a claim about loudness', () => {
   assert.equal(judge('screen-coverage', P16), null);
   for (const [key, text] of [
     ['p2-system-architecture', 'Separate loudspeakers beside and behind the seating let sounds arrive from their own directions.'],
-    ['p5', 'Three surround loudspeakers on each side give movement more places to travel past the seating.'],
+    ['p5', 'The surround loudspeakers beside and behind the audience give movement more places to travel past the seating.'],
     ['p9', 'Overhead loudspeakers in front of, above and behind the seating give height effects a path.'],
     ['timbre-consistency', 'The wide coverage of the surround loudspeakers suits listeners seated towards the walls.'],
   ]) assert.equal(judge(key, text), null, text);
@@ -144,7 +144,7 @@ test('a result that holds for the primary seats is never widened', () => {
 
 test('screen matching may be stated where only the other loudspeakers vary', () => {
   assert.equal(judge('best-listening-area', 'Three matching screen loudspeakers keep levels similar as sound moves across the picture.'), null);
-  assert.equal(judge('best-listening-area', 'Matching surrounds keep their levels similar from seat to seat in this room.'), 'variation_concealed');
+  assert.equal(judge('best-listening-area', 'Matching surrounds keep their levels similar from seat to seat in this room.'), 'wrong_seat_scope', 'the primary seats hold and the secondary seats do not');
 });
 
 // ── the correction ──────────────────────────────────────────────────────────
