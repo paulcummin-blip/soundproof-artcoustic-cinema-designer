@@ -73,10 +73,44 @@ display preference is untouched.
 
 Measurement availability is territory-controlled and independent of the selected
 application or document language: an account's approved territory decides what may
-be offered, never the language chosen for a document. Imperial input and conversion
-are not implemented and are not verified, so no operational Imperial preference is
-offered. Until that work is complete and verified, the Language & Region page offers
-Metric only, including for the UK and Ireland.
+be offered, never the language chosen for a document. Imperial is offered only to a
+territory on the central policy's positive list (India and the United States, with
+the United States defaulting to imperial); every other territory, including the UK
+and Ireland, is metric only.
+
+### Whole-millimetre input authority (ADI-INT-01A Amendment 1)
+
+A user-entered physical dimension is converted with the exact constants
+(1 inch = 25.4 mm, 1 foot = 304.8 mm), converted completely, and rounded once to the
+nearest whole millimetre, with exact halves rounded away from zero. Feet, inches and
+fractional parts are never rounded independently. Metres remain the canonical
+engineering unit, so 6248 mm is stored as 6.248 m; there is no storage migration and
+existing project data is never bulk-rounded.
+
+Imperial presentation uses feet, inches and eighth-inch fractions, reduced to their
+simplest form and carried correctly (`16' 4 7/8"`, `14' 9 1/8"`, `6' 0"` never
+`5' 12"`). Finer fractional input, including sixteenths, is still accepted and
+converted by the same rule. Metric dimensions in millimetres are displayed as whole
+millimetres only. Dual presentation is whole-millimetre metric followed by the
+imperial equivalent, for example `4,500 mm (14' 9 1/8")`, both from the same
+authoritative metric geometry.
+
+Switching display units never modifies a saved dimension, and neither does focusing,
+leaving, tabbing through, re-typing the displayed reading, changing a preference,
+re-rendering or reopening a project: a value that displays identically is not a
+dimensional edit, so repeated switching produces zero cumulative drift and existing
+higher-precision values survive untouched.
+
+The rule applies at the input boundary only. It introduces no rounding into acoustic
+path lengths, propagation, bass simulation, image-source or reflection work,
+frequency response, delay, EQ, phase, speaker angles, trigonometric work, calculated
+coordinates or acoustic centres, seating geometry, ADI optimisation, RP22
+calculations, engineering intermediates, manufacturer specifications or drawing
+geometry. A display or preference change never alters geometry, changes an
+engineering fingerprint, triggers recalculation, invalidates Performance Current,
+forces a save, changes RP22 results, alters a saved version or modifies an issued
+document.
+
 
 ## 4. The two settings scopes (ADI-INT-01.2)
 
