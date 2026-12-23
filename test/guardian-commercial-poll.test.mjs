@@ -48,7 +48,7 @@ test('real monitoring proxy tags first transport loss only and rejects writes',a
  const reports=[];
  configureExperienceTransport(async (_,payload)=>{reports.push(payload);return {recorded:true};});
  setExperienceContext({pagePath:'/Projects'});
- const client=instrumentClientExperience({functions:{invoke:async()=>{throw new Error('Network Error');}}});
+ const client=instrumentClientExperience({entities:{},functions:{invoke:async()=>{throw new Error('Network Error');}}});
  await assert.rejects(client.functions.invokeDisplayPoll('saveDesignContext'),/Unsupported/);
  await assert.rejects(client.functions.invokeDisplayPoll('getEffectivePromotion'),{quietPoll:true});
  await settle();
