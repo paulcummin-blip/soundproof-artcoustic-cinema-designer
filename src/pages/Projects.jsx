@@ -163,13 +163,13 @@ export default function ProjectsPage() {
   // The account-owner banner filter is a Master-Admin-only usability control.
   // Ordinary admins and dealers see the static banner and no filter behaviour.
   const isMasterAdmin = isStrictMasterAdmin(user);
-  const { available: professionalCapacity, status: capacityStatus, loading: capacityLoading, refresh: refreshCapacity } = useProfessionalCapacity();
+  const { available: professionalCapacity, status: capacityStatus, loading: capacityLoading, refresh: refreshCapacity } = useProfessionalCapacity(true);
   const showCapacityIndicator = capacityStatus === 'OK';
   // Opt-in admin-only illustration for reviewing the dealer header. Display only:
   // never changes capacity, promotions, access, timers, or project creation.
   const illustrativeHeader = isAdmin && capacityStatus === 'ADMIN'
     && new URLSearchParams(window.location.search).get('headerPreview') === '1';
-  const { isEffective: promotionEffective, headline: promoHeadline, message: promoMessage, endsAt: promoEndsAt, loading: promoLoading, refresh: refreshPromotion } = useEffectivePromotion();
+  const { isEffective: promotionEffective, headline: promoHeadline, message: promoMessage, endsAt: promoEndsAt, loading: promoLoading, refresh: refreshPromotion } = useEffectivePromotion(true);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);

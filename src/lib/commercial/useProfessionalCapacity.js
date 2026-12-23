@@ -13,41 +13,24 @@
 // header for them. Dealers with no linked account receive
 // "ACCOUNT_NOT_LINKED" — the UI also hides the commercial header.
 
-import { useState, useEffect, useCallback } from 'react';
-import { base44 } from '@/api/base44Client';
+import { useState } from 'react';
+import { useCommercialPoll } from './useCommercialPoll.js';
+
+const config = {
+  empty: { status: 'ERROR', available: null },
+  valid: data => ['ADMIN', 'ACCOUNT_NOT_LINKED'].includes(data?.status) ||
+    (data?.status === 'OK' && Number.isFinite(data.available)),
+  map: data => ({ status: data.status, available: data.available ?? null })
+};
 
 /**
  * @returns {{ status: string, available: number|null, loading: boolean, refresh: Function }}
  */
-export function useProfessionalCapacity() {
+export function useProfessionalCapacity(projects = false) {
   const [state, setState] = useState({ status: 'LOADING', available: null });
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await base44.functions.invoke('getProfessionalProjectCapacity', {});
-      const data = res?.data || {};
-      setState({ status: data.status || 'ERROR', available: data.available ?? null });
-    } catch (err) {
-      // Fail-closed: show no capacity indicator on error.
-      setState({ status: 'ERROR', available: null });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  // 60-second poll — catches admin grants/reclaims and ledger changes
-  // without requiring a manual page refresh.
-  useEffect(() => {
-    const POLL_MS = 60000;
-    const id = setInterval(refresh, POLL_MS);
-    return () => clearInterval(id);
-  }, [refresh]);
+  const refresh = useCommercialPoll('getProfessionalProjectCapacity', projects, setState, setLoading, config);
 
   return { ...state, loading, refresh };
 }

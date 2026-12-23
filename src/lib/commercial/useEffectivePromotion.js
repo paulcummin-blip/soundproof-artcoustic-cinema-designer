@@ -10,8 +10,18 @@
 // Commercial enforcement remains backend-authoritative. This hook is
 // display-only — it does not decide project-creation eligibility.
 
-import { useState, useEffect, useCallback } from 'react';
-import { base44 } from '@/api/base44Client';
+import { useState, useEffect } from 'react';
+import { useCommercialPoll } from './useCommercialPoll.js';
+
+const config = {
+  empty: { isEffective: false, promotionType: null, headline: null, message: null, endsAt: null },
+  valid: data => typeof data?.is_effective === 'boolean',
+  map: data => ({
+    isEffective: data.is_effective && (!data.ends_at || Date.parse(data.ends_at) > Date.now()),
+    promotionType: data.promotion_type || null, headline: data.headline || null,
+    message: data.message || null, endsAt: data.ends_at || null
+  })
+};
 
 /**
  * @returns {{
@@ -24,7 +34,7 @@ import { base44 } from '@/api/base44Client';
  *   refresh: Function
  * }}
  */
-export function useEffectivePromotion() {
+export function useEffectivePromotion(projects = false) {
   const [state, setState] = useState({
     isEffective: false,
     promotionType: null,
@@ -34,43 +44,7 @@ export function useEffectivePromotion() {
   });
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await base44.functions.invoke('getEffectivePromotion', {});
-      const data = res?.data || {};
-      setState({
-        isEffective: !!data.is_effective,
-        promotionType: data.promotion_type || null,
-        headline: data.headline || null,
-        message: data.message || null,
-        endsAt: data.ends_at || null,
-      });
-    } catch (err) {
-      // Fail-closed: show no promotion on error.
-      setState({
-        isEffective: false,
-        promotionType: null,
-        headline: null,
-        message: null,
-        endsAt: null,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  // Poll for admin "End Early" cancellations — a lightweight periodic re-fetch
-  // so the dealer UI reflects status changes without requiring a page refresh.
-  useEffect(() => {
-    const POLL_MS = 60000; // 60 seconds
-    const id = setInterval(refresh, POLL_MS);
-    return () => clearInterval(id);
-  }, [refresh]);
+  const refresh = useCommercialPoll('getEffectivePromotion', projects, setState, setLoading, config);
 
   // Instant expiry timer — when an effective promotion is showing, schedule a
   // refresh at the exact ends_at boundary so the UI switches to the normal
@@ -81,13 +55,14 @@ export function useEffectivePromotion() {
     if (!Number.isFinite(endMs)) return;
     const delay = endMs - Date.now();
     // If already past the boundary, refresh immediately.
+    const expire = () => { setState(config.empty); refresh(); };
     if (delay <= 0) {
-      refresh();
+      expire();
       return;
     }
     // Cap at ~24h to avoid huge setTimeout values; the poll will also catch it.
     const cappedDelay = Math.min(delay, 24 * 60 * 60 * 1000);
-    const id = setTimeout(refresh, cappedDelay);
+    const id = setTimeout(delay === cappedDelay ? expire : refresh, cappedDelay);
     return () => clearTimeout(id);
   }, [state.isEffective, state.endsAt, refresh]);
 
