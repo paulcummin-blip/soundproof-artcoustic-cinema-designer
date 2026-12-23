@@ -5,6 +5,16 @@ import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import { resolveSpeakerSplMeta } from "@/components/utils/spl/speakerSplMeta";
 import { logRp22SplDiagnostic } from "@/components/utils/rp22RuntimeDiagnostic";
 
+const SPL_ROLE_MAP = { SL: 'SL', LS: 'SL', SR: 'SR', RS: 'SR', SBL: 'SBL', SBR: 'SBR', LW: 'LW', RW: 'RW',
+  FL: 'FL', L: 'FL', FC: 'FC', C: 'FC', FR: 'FR', R: 'FR',
+  TFL: 'TFL', TFR: 'TFR', TL: 'TL', TML: 'TL', TR: 'TR', TMR: 'TR', TBL: 'TBL', TBR: 'TBR' };
+
+/** The role naming the SPL metrics are keyed by. Shared with initial placement. */
+export const canonicalSplRole = (role) => {
+  const r = String(role || '').toUpperCase();
+  return SPL_ROLE_MAP[r] || r;
+};
+
 /**
  * Extracted verbatim from RoomDesigner.jsx:
  * - must not change behaviour
@@ -18,14 +28,6 @@ export function useAllSeatSplMetrics({
   getSpeakerModelMeta: getSpeakerModelMetaProp,
 }) {
   const allSeatSplMetrics = React.useMemo(() => {
-    const getCanonicalRoleLocal = (role) => {
-      const map = { SL: 'SL', LS: 'SL', SR: 'SR', RS: 'SR', SBL: 'SBL', SBR: 'SBR', LW: 'LW', RW: 'RW',
-        FL: 'FL', L: 'FL', FC: 'FC', C: 'FC', FR: 'FR', R: 'FR',
-        TFL: 'TFL', TFR: 'TFR', TL: 'TL', TML: 'TL', TR: 'TR', TMR: 'TR', TBL: 'TBL', TBR: 'TBR' };
-      const r = String(role || '').toUpperCase();
-      return map[r] || r;
-    };
-
     // Get global SPL config from appState (same values used by HUD)
     const splConfig = appState?.splConfig || {};
     const screenLoss = Number(splConfig.screenLossDb) || 0;
@@ -42,7 +44,7 @@ export function useAllSeatSplMetrics({
       heightM: roomHeightM,
       widthM: roomWidthM,
       lengthM: roomLengthM,
-      getCanonicalRole: getCanonicalRoleLocal,
+      getCanonicalRole: canonicalSplRole,
       getEffectiveSplInputs: appState?.getEffectiveSplInputs || (() => ({ powerW: 100, sensitivity_dB_1w1m: 87 })),
       getModelDimsM: (model) => resolveSpeakerSplMeta(model, resolvedGetMeta),
       screenLoss_dB: screenLoss,

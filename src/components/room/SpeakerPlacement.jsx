@@ -22,6 +22,8 @@ import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { currentRestoredWides, isRestoredWide } from '@/components/room/placement/restoredFrontWides';
+import { holdsPosition } from '@/components/room/placement/positionProvenance';
+import { useInitialPlacement } from '@/components/room/placement/useInitialPlacement';
 import { useAppState } from '@/components/AppStateProvider';
 import { audioConfigurations } from '../data/audioConfigurations';
 import SevenLayoutSwitcher from './SevenLayoutSwitcher';
@@ -518,11 +520,15 @@ function SpeakerPlacementImpl(props) {
     )?.mlp || null;
   }, [seatingPositions, effectiveDims?.width, effectiveDims?.widthM, effectiveDims?.length, effectiveDims?.lengthM]);
 
+  // ADI-POS-01B: a speaker installed by this panel gets its starting position in
+  // the same update. Nothing already installed is ever a candidate.
+  const withInitialPlacement = useInitialPlacement(appState, effectiveDims, mlpPoint);
+
   const setSpeakers = useCallback((updater) => {
     setSpeakerSystem(prev => {
       const current = Array.isArray(prev?.placedSpeakers) ? prev.placedSpeakers : [];
       const next = (typeof updater === "function") ? updater(current) : updater;
-      const nextArr = Array.isArray(next) ? next : [];
+      const nextArr = withInitialPlacement(current, Array.isArray(next) ? next : []);
 
       if (typeof __b44SameSpeakers === "function" && __b44SameSpeakers(nextArr, current)) {
         return prev;
@@ -530,7 +536,7 @@ function SpeakerPlacementImpl(props) {
 
       return { ...prev, placedSpeakers: nextArr };
     });
-  }, [setSpeakerSystem]);
+  }, [setSpeakerSystem, withInitialPlacement]);
 
   // Surround and front-wide heights live on the speakers themselves: the panel
   // reads the acoustic centre each group actually holds and writes a typed value
@@ -1155,7 +1161,7 @@ function SpeakerPlacementImpl(props) {
         if (canon !== "LW" && canon !== "RW") return s;
 
         // [B44 POSITION LOCK] Skip user-positioned speakers
-        if (s.positionSource === 'user' || isRestoredWide(restoredWides, s)) return s;
+        if (holdsPosition(s) || isRestoredWide(restoredWides, s)) return s;
 
         const frontRole = canon === "LW" ? "FL" : "FR";
         const sideRole  = canon === "LW" ? "SL" : "SR";
@@ -1277,7 +1283,7 @@ function SpeakerPlacementImpl(props) {
       if (!FL || !FR || !SL || !SR || !LW || !RW) return prev;
       
       // [B44 POSITION LOCK] Skip if user has manually placed either FW speaker
-      if (LW.positionSource === 'user' || RW.positionSource === 'user') return prev;
+      if (holdsPosition(LW) || holdsPosition(RW)) return prev;
 
       const targetYL = (FL.position.y + SL.position.y) / 2;
       const targetYR = (FR.position.y + SR.position.y) / 2;

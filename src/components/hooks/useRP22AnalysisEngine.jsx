@@ -156,7 +156,8 @@ function evaluateParameter5AllLayouts(placedSpeakers, seatingPositions, mlpBasis
   };
 }
 
-function evaluateFrontWideDeviation(speakers, seating, mlpBasis = "front", mlpPointOverride = null, dimensions = null, visiblePlanSpeakers = null) {
+// Exported so initial placement grades P7 with this same function (ADI-POS-01B).
+export function evaluateFrontWideDeviation(speakers, seating, mlpBasis = "front", mlpPointOverride = null, dimensions = null, visiblePlanSpeakers = null) {
   // Use visiblePlanSpeakers when provided
   const speakersToUse = Array.isArray(visiblePlanSpeakers)
     ? visiblePlanSpeakers

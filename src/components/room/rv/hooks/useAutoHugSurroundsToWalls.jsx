@@ -1,4 +1,5 @@
 import { isRestoredWide } from '@/components/room/placement/restoredFrontWides';
+import { holdsPosition } from '@/components/room/placement/positionProvenance';
 import { useEffect } from "react";
 import { resolveWallHugTarget } from "@/components/room/placement/wallHugAuthority";
 
@@ -63,7 +64,9 @@ export function useAutoHugSurroundsToWalls({
           mlp,
           aimState: { aimSideSurroundsAtMLP, aimRearSurroundsAtMLP },
           lcrAngleInfo,
-          sideSurroundDefaultY,
+          // A side surround given its starting position keeps it along the wall;
+          // only its distance from the wall follows the cabinet and the aim.
+          sideSurroundDefaultY: holdsPosition(spk) ? Math.min(Number(spk.position.y), L) : sideSurroundDefaultY,
           position: spk.position,
           getModelDimsM,
           kinds: ['side', 'rear'],

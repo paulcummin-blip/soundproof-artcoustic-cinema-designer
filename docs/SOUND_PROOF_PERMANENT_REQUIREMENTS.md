@@ -676,6 +676,49 @@ intentional, authorised design operation.
 
 ---
 
+### Initial loudspeaker placement (ADI-POS-01B)
+
+A newly installed front wide, side, rear or overhead loudspeaker starts in a
+position an experienced cinema designer would be pleased with. This is
+initialisation only: it is not an optimiser, and it makes no promise of an
+optimum or of installation clearance.
+
+- It acts only on a loudspeaker that becomes installed in that update: absent or
+  Not Selected before, carrying a model after. Saved, manually positioned,
+  restored, duplicated and shared loudspeakers, and channels already installed
+  when others are added, are never candidates, even where a saved coordinate
+  matches a former default.
+- The position is written in the update that installs the model. No intermediate
+  position is drawn, and rerendering, reopening, changing a model, refreshing
+  engineering or producing a document never repeats it.
+- A chosen position is stored with `positionSource: "initial"`. Automatic passes
+  leave it alone exactly as they leave `"user"` alone. It is never recorded as
+  the designer's own movement. Existing intentional resets are unchanged.
+- The existing starting position is always assessed and is kept unless another is
+  materially better. A gain above the target may not be bought with a lower grade
+  elsewhere, and a gain that a 50 mm fitting change would undo is not pursued.
+- Order of preference: no confirmed physical conflict; no achieved target lost;
+  fewest shortfalls at the RSP and Primary seats; the weakest Primary grade;
+  Secondary shortfalls; a mirrored pair; then remaining grades and least movement.
+  Grades are never summed or averaged.
+- Grades come only from the existing RP22 authorities, called as the live engine
+  calls them. No threshold, formula or rounding rule belongs to placement. Level 2
+  is the working target because a design stores no whole-system RP22 target.
+- Overhead starting positions use the same zones P11 assesses, never fixed room
+  fractions. P11 zone membership does not outrank a better overall result.
+- A cabinet, not its centre, must clear doors, skylights, projectors and
+  restricted custom walls, with vertical separation respected. Where nothing is
+  clear the existing start and its existing warning remain. No new warning,
+  control, progress indicator or report wording is introduced.
+- No bass simulation, provider call, network request or write occurs during the
+  search, and front left, centre, right and subwoofer positions are not affected.
+
+Enforced by `applyInitialPlacement.js`, `selectInitialPlacement.js`,
+`placementPreference.js`, `placementCandidates.js`, `placementAssessment.js`,
+`placementFeasibility.js`, `positionProvenance.js` and `useInitialPlacement.js` in
+`src/components/room/placement/`. Protected by
+`test/adi-pos01b-initial-placement.test.mjs`. Evidence: `docs/ADI_POS_01B_COMPLETION.md`.
+
 ## 13. Commercial editorial standard for client documents
 
 REPORT-07D.2 / 07D.2R. Client-facing commercial copy is its own authority, kept

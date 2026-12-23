@@ -4,6 +4,7 @@
 // Do not add logic here; keep it a pure pass-through to existing setters.
 
 import { restoredFrontWides } from '@/components/room/placement/restoredFrontWides';
+import { holdsPosition } from '@/components/room/placement/positionProvenance';
 import { readPersistedScreenPlaneM } from "@/components/utils/screenPlanePersistence";
 import { normaliseCommercialSelections } from "@/components/state/commercialHydrationAuthority";
 import { parseProjectJson } from "@/components/roomdesigner/RoomDesignerHelpers";
@@ -807,7 +808,9 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
     // merge. This preserves id, role, model, position, positionSource,
     // isOnRearWall, and any aiming/rotation metadata on the user speaker.
     const isUserPositioned = (spk) => {
-      if (!spk || spk.positionSource !== "user") return false;
+      // A starting position chosen by initial placement is saved with the speaker
+      // too, so an older node can never move it on reopening (ADI-POS-01B).
+      if (!holdsPosition(spk)) return false;
       const pos = spk.position || {};
       const x = Number(pos.x);
       const y = Number(pos.y);

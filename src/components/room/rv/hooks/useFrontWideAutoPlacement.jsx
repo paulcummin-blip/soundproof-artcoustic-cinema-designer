@@ -1,4 +1,5 @@
 import { isRestoredWide } from '@/components/room/placement/restoredFrontWides';
+import { holdsPosition } from '@/components/room/placement/positionProvenance';
 import { useEffect } from "react";
 import { getPlanAimDeg } from "@/components/room/rv/utils/rvAiming";
 import { sideWallX } from "@/components/room/rv/utils/rvGeometry";
@@ -60,7 +61,7 @@ export function useFrontWideAutoPlacement({
         const role = getCanonicalRole(s?.role);
         if (role !== "LW" && role !== "RW") return s;
 
-        if (s.positionSource === "user" || isRestoredWide(restoredWides, s)) return s;
+        if (holdsPosition(s) || isRestoredWide(restoredWides, s)) return s;
 
         // Validate model independently per side — do not block one side because of the other
         const modelStr = String(s.model || '').toLowerCase();

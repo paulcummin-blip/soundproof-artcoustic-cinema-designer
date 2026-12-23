@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 import { timeNowMs } from "@/components/utils/timeNow";
+import { holdsPosition } from "@/components/room/placement/positionProvenance";
 
 export function useFinalSafetyPass({
   placedSpeakers,
@@ -95,7 +96,7 @@ export function useFinalSafetyPass({
         const lwUser = LW.positionSource === 'user';
         const rwUser = RW.positionSource === 'user';
 
-        if (lwUser && rwUser) return changed ? speakers : prevSpeakers;
+        if (holdsPosition(LW) && holdsPosition(RW)) return changed ? speakers : prevSpeakers;
 
         let sharedY;
         if (lwUser && !rwUser) sharedY = LW.position.y;
