@@ -859,3 +859,5 @@ authority for any performance statement.
 ## ADI-INT-01 · British English originals
 
 Revision adi-language-2026-12-23.12 keeps the original in British English for both writers, including a brief written in another language. Preferences are separate from the writing request. Only accepted English revisions can seed a translation draft. Language availability in preferences does not indicate editorial approval, PDF font support or localised interface coverage.
+
+ADI-INT-01.1 separates how the master language is described from what it is. On screen the master language is simply **English**; in the record it remains British English written under the canonical `en-GB` locale, and this editorial authority is unaffected. Internal locale codes are not shown beside ordinary language selections. See `docs/ADI_INT_01_INTERNATIONAL.md`.

@@ -3,16 +3,17 @@ import {Languages,Check} from 'lucide-react';
 import {base44} from '@/api/base44Client';
 import {useCanonicalProject} from '@/components/state/projectHydrationStore';
 import {useAuth} from '@/lib/AuthContext';
+import {languageLabel} from '@/components/i18n/languageLabels';
 
 const labels={workspace:'Application',technical:'Technical Report',proposal:'Client Proposal',speaker:'Speaker Design',region:'Regional formatting',units:'Measurements'};
 const documents=['technical','proposal','speaker'];
-const scopes={user:'My preferences',project:'This project',account:'Account defaults',distributor:'Distributor',default:'British English'};
+const scopes={user:'My preferences',project:'This project',account:'Account defaults',distributor:'Distributor',default:'English'};
 const field='w-full min-h-11 rounded-lg border border-[#C7C5BE] bg-white px-3 py-2 text-base text-[#213428]';
 const button='rounded-lg bg-[#213428] px-5 py-3 font-bold text-white disabled:opacity-50';
 const common='en-GB en-US en-AU en-CA fr-FR fr-CA fr-BE fr-CH de-DE de-AT de-CH es-ES es-MX es-AR it-IT nl-NL nl-BE da-DK sv-SE fi-FI nb-NO pt-PT pt-BR pl-PL ar-SA ar-AE he-IL ja-JP ko-KR zh-Hans-CN zh-Hant-TW zh-Hant-HK hi-IN tr-TR uk-UA'.split(' ');
-const nameOf=tag=>{
+const nameOf=(tag,codes=common)=>{
   if(tag==='metric'||tag==='imperial')return tag==='metric'?'Metric':'Imperial';
-  try{return new Intl.DisplayNames(['en'],{type:'language',fallback:'none'}).of(tag)||tag;}catch{return tag;}
+  return languageLabel(tag,codes);
 };
 function catalogue(){
   const codes=new Set(common);
@@ -36,7 +37,8 @@ function Preferences({projectId}){
   const codes=useMemo(()=>{
     const set=new Set([...catalogue(),...(data?.catalogue||[]),...extra]);
     for(const layer of Object.values(data?.layers||{}))for(const [key,v] of Object.entries(layer))if(key!=='units')set.add(v);
-    return Array.from(set,c=>[c,nameOf(c)]).sort((a,b)=>a[1].localeCompare(b[1],'en'));
+    const list=Array.from(set);
+    return list.map(c=>[c,nameOf(c,list)]).sort((a,b)=>a[1].localeCompare(b[1],'en'));
   },[data,extra]);
   useEffect(()=>{
     let active=true;
@@ -80,16 +82,15 @@ function Preferences({projectId}){
   const order=['project','user','account','distributor'];
   function inherited(k){
     for(const group of order.slice(order.indexOf(scope)+1))if(data.layers[group]?.[k])return nameOf(data.layers[group][k]);
-    return k==='units'?'Metric':'English (United Kingdom)';
+    return k==='units'?'Metric':'English';
   }
   return <main className="min-h-screen bg-[#F5F4F0] px-4 py-7 text-[#213428]">
     <div className="mx-auto max-w-4xl space-y-5">
-      <header className="rounded-xl bg-[#213428] p-6 text-white sm:p-8">
+      <header className="rounded-xl bg-[#213428] px-6 pb-5 pt-6 text-white sm:px-8 sm:pb-6 sm:pt-8">
         <div className="flex items-center gap-2 text-xs uppercase tracking-[0.15em]"><Languages size={18}/> Sound Proof</div>
         <h1 className="mt-3 text-3xl font-bold">Language &amp; region</h1>
-        <p className="mt-2">ADI always creates and retains the British English original.</p>
       </header>
-      <p className="rounded-lg border border-[#D7D1C6] bg-[#F0EBE2] p-4 text-[#625143]">You can save preferences now. The interface and documents remain in British English until localisation is available.</p>
+      <p className="rounded-lg border border-[#D7D1C6] bg-[#F0EBE2] p-4 text-[#625143]">You can save your language preferences now. The application and documents will remain in English until translations are available.</p>
       {!data && (error?<button className={button} onClick={()=>{setError('');setRetry(retry+1);}}>Retry loading preferences</button>:<p>Loading preferences…</p>)}
       {data && <fieldset disabled={busy} className="min-w-0 rounded-xl border bg-white p-5 sm:p-7">
         <div className="flex flex-wrap gap-2">{data.editable.map(k=><button key={k} aria-pressed={k===scope}
@@ -106,7 +107,7 @@ function Preferences({projectId}){
           <span className="font-bold">{labels[k]}</span>
           <select className={field} value={draft[k]||''} onChange={e=>change({...draft,[k]:e.target.value})}>
             <option value="">Use default · {inherited(k)}</option>
-            {(k==='units'?[['metric','Metric'],['imperial','Imperial']]:codes).map(([id,label])=><option key={id} value={id}>{label} ({id})</option>)}
+            {(k==='units'?[['metric','Metric']]:codes).map(([id,label])=><option key={id} value={id}>{label}</option>)}
           </select>
         </label>)}
         <button className="py-2 text-sm font-bold underline" onClick={()=>{
