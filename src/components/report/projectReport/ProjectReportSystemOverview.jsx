@@ -1,3 +1,4 @@
+import InlineSeatGrades from '../client/InlineSeatGrades';
 /**
  * ProjectReportSystemOverview.jsx
  * -------------------------------
@@ -207,7 +208,7 @@ export default function ProjectReportSystemOverview({
           color: '#3E4349',
           marginBottom: print ? '4mm' : 14,
         }}>
-          {introduction.text}
+          <InlineSeatGrades text={introduction.text} />
         </div>
       )}
 

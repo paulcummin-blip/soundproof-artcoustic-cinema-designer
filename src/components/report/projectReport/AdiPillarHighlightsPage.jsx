@@ -1,3 +1,4 @@
+import InlineSeatGrades from '../client/InlineSeatGrades';
 /**
  * AdiPillarHighlightsPage
  * ------------------------
@@ -173,7 +174,7 @@ function PillarSection({ pillar, print = false }) {
             ...commentaryStyle,
             marginTop: print ? '1.5mm' : 6,
           }}>
-            {pillar.commentary}
+            <InlineSeatGrades text={pillar.commentary} />
           </div>
         ) : null}
       </div>

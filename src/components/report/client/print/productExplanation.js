@@ -29,7 +29,7 @@ export function productExplanation(page, facts, sections) {
   const s = name(surrounds), o = name(overheads), f = name(lcr);
   switch (page) {
     case 'p2-system-architecture':
-      return s && o ? 'The '+s+' surrounds place effects around the audience in the lower layer. The '+o+' loudspeakers above the seats give the soundtrack a separate layer for height effects.' : '';
+      return s && o ? 'The '+s+' surrounds place effects around the audience. The '+o+' loudspeakers above the seats give the soundtrack a separate layer for height effects.' : '';
     case 'p5':
       return s ? 'Using the same '+s+' model around the seating helps keep the tone of a moving effect consistent. Each seat is assessed on the widest angle between neighbouring surrounds, where a pan makes its largest step.' : '';
     case 'p9':
@@ -37,7 +37,7 @@ export function productExplanation(page, facts, sections) {
     case 'front-soundstage-dynamic-range':
       return f ? 'Matching the '+f+' loudspeakers across the screen helps dialogue retain its character as a voice moves from the centre towards either side.' : '';
     case 'non-screen-dynamic-range':
-      return s && o ? 'The '+s+' surrounds and '+o+' overheads reproduce effects at their own positions. Each channel needs enough output for a brief peak in the soundtrack at the reference seat.' : '';
+      return s && o ? 'As an effect moves from the surrounds to the overheads, each channel has to carry the peak in its own right. The assessment takes account of the distance from each loudspeaker to the reference seat.' : '';
     default: return '';
   }
-} 
+}
