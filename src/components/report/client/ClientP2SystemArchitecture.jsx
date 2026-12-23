@@ -282,9 +282,10 @@ export default function ClientP2SystemArchitecture({
             // An overhead cabinet is round, so its plan footprint is a circle of
             // the model's real diameter; the dashed stroke is the height cue.
             const overheadDims = isOverhead ? speakerCabinetDimsM(spk.speaker) : null;
-            const overheadR = overheadDims
-              ? Math.max(5, ((overheadDims.diameterM ?? overheadDims.widthM) / 2) * SCALE)
-              : 6;
+            // A model with no diameter is marked with a symbol, not drawn to size.
+            const overheadR = overheadDims?.diameterM
+              ? (overheadDims.diameterM / 2) * SCALE
+              : Math.max(5, ((overheadDims?.widthM || 0) / 2) * SCALE);
             return (
               <g key={`spk-${i}`}>
                 {isOverhead ? (
@@ -382,8 +383,8 @@ export default function ClientP2SystemArchitecture({
             const subDims = speakerCabinetDimsM(sub);
             const subRot = Number(sub.rotationDeg) || 0;
             const quarterTurn = Math.abs(Math.round(subRot / 90)) % 2 === 1;
-            const SUB_W = Math.max(10, (quarterTurn ? subDims.depthM : subDims.widthM) * SCALE);
-            const SUB_H = Math.max(8, (quarterTurn ? subDims.widthM : subDims.depthM) * SCALE);
+            const SUB_W = (quarterTurn ? subDims.depthM : subDims.widthM) * SCALE;
+            const SUB_H = (quarterTurn ? subDims.widthM : subDims.depthM) * SCALE;
             const WALL_THRESH_M = 0.5;
             const sx = Number(sub.x);
             const sy = Number(sub.y);

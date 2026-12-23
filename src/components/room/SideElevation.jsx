@@ -655,10 +655,10 @@ export default function SideElevation({
                   // Side profile: depth along Y axis (horizontal), height along Z (vertical)
                   const frontX = rx(spkY - spkDepthM / 2); // front face of cabinet
                   const backX  = rx(spkY + spkDepthM / 2); // rear of cabinet
-                  const svgW   = Math.max(3, backX - frontX);
+                  const svgW   = backX - frontX;
                   const svgTop = rz(spkZ + spkHeightM / 2);
                   const svgBot = rz(spkZ - spkHeightM / 2);
-                  const svgH   = Math.max(3, svgBot - svgTop);
+                  const svgH   = svgBot - svgTop;
 
                   const role = canon(spk);
                   return (
@@ -934,10 +934,10 @@ export default function SideElevation({
             const grpHalfD   = grpProj.projectedHalfDepthM;
             const frontX = rx(grpCentreY - grpHalfD); // front face of cabinet
             const backX  = rx(grpCentreY + grpHalfD); // rear of cabinet
-            const svgW   = Math.max(3, backX - frontX);
+            const svgW   = backX - frontX;
             const svgTop  = rz(effectiveGrpZ + spkHeightM / 2);
             const svgBot  = rz(effectiveGrpZ - spkHeightM / 2);
-            const svgH   = Math.max(3, svgBot - svgTop);
+            const svgH   = svgBot - svgTop;
             const label  = grp.roles.length > 1
               ? grp.roles.join('/')
               : grp.roles[0];
@@ -1151,13 +1151,13 @@ export default function SideElevation({
               const cabinetStroke = isRoundCeiling ? "#4A4540" : "#000000";
               const GAP_BELOW_CEILING_M = 0.01; // 10mm below ceiling line
               const cx = rx(spk.y);
-              const svgHalfW = Math.max(4, (spkWidthM / roomL) * drawW / 2);
+              const svgHalfW = (spkWidthM / roomL) * drawW / 2;
               // Bottom of speaker body = 10mm below ceiling; top extends upward into void
               const bodyBottomM = roomH - GAP_BELOW_CEILING_M;
               const bodyTopM = bodyBottomM + spkHeightM;
               const svgBodyBottom = rz(bodyBottomM);
               const svgBodyTop = rz(bodyTopM);
-              const svgBodyH = Math.max(3, svgBodyBottom - svgBodyTop);
+              const svgBodyH = svgBodyBottom - svgBodyTop;
               const svgGrille = rz(roomH); // ceiling line
               return (
                 <g key={`spk-${i}`} opacity={0.92}
@@ -1223,8 +1223,8 @@ export default function SideElevation({
             const spkX   = rx(effectiveY);
             const svgTop = rz(effectiveZ + spkHeightM / 2);
             const svgBot = rz(effectiveZ - spkHeightM / 2);
-            const svgH   = Math.max(3, svgBot - svgTop);
-            const svgW   = Math.max(3, (sideProj.projectedDepthM / roomL) * drawW);
+            const svgH   = svgBot - svgTop;
+            const svgW   = (sideProj.projectedDepthM / roomL) * drawW;
             const ix     = spkX - svgW / 2;
 
             const FaceIcon = FACE_ICON_MAP[normModelKey(spk.model)];

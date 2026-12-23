@@ -70,6 +70,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
   // room-metres → SVG px
   const rx = (m) => offsetX + (m / roomW) * drawW;
   const ry = (m) => offsetY + drawH - (m / roomH) * drawH; // y=0 is floor
+  const drawingScale = { spanM: roomW, heightM: roomH, drawW, drawH };
 
   // ── Front Elevation drag machinery ──────────────────────────────────────
   const svgRef = useRef(null);
@@ -583,23 +584,18 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
   // All speaker/sub bounding boxes — for annotation collision detection
   const allSpeakerBoxes = useMemo(() => {
     const lcr = lcrSpeakers.map((spk, i) => {
-      // The annotation collision box must match the drawn box, so it reads the
-      // SAME edge-to-edge authority the drawing reads: a normalised/edge-to-edge
-      // face icon is drawn at the cabinet's true height, while a padded legacy
-      // icon keeps the long-standing vertical inflation.
-      const hMult = isFrontSpeakerEdgeToEdge(spk.modelKey, spk.cabinetLengthMm) ? 1.0 : 1.20;
+      // The obstruction is the cabinet as drawn. Label clearance is added by the
+      // annotation layout, never by enlarging the cabinet.
       const cx = rx(spk.x);
       const cy = ry(spk.z);
-      const sw = Math.max(12, (spk.wM / roomW) * drawW);
-      const sh = Math.max(12, (spk.hM / roomH) * drawH * hMult);
-      return { id: `lcr-${i}`, box: speakerBBox(cx, cy, sw, sh) };
+      const { width, height } = cabinetDrawingSize(spk.wM, spk.hM, drawingScale);
+      return { id: `lcr-${i}`, box: speakerBBox(cx, cy, width, height) };
     });
     const subs = subItems.map((sub, i) => {
       const cx = rx(sub.x);
       const cy = ry(sub.z);
-      const sw = Math.max(12, (sub.wM / roomW) * drawW);
-      const sh = Math.max(12, (sub.hM / roomH) * drawH);
-      return { id: `sub-${i}`, box: speakerBBox(cx, cy, sw, sh) };
+      const { width, height } = cabinetDrawingSize(sub.wM, sub.hM, drawingScale);
+      return { id: `sub-${i}`, box: speakerBBox(cx, cy, width, height) };
     });
     return [...lcr, ...subs];
   }, [lcrSpeakers, subItems, roomW, roomH, drawW, drawH]);
@@ -827,8 +823,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           const hMultiplier = isEdgeToEdgeSpk ? 1.0 : 1.20;
           const spkCx = rx(spk.x);
           const spkCy = ry(spk.z);
-          const spkSw = Math.max(12, (spk.wM / roomW) * drawW);
-          const spkSh = Math.max(12, (spk.hM / roomH) * drawH * hMultiplier);
+          const { width: spkSw, height: spkSh } = cabinetDrawingSize(spk.wM, spk.hM, drawingScale);
           const heightLabel = Number.isFinite(spk.z) ? `H${fmtDrawing(spk.z)}` : '';
           const sizeLabel = (Number.isFinite(spk.wM) && Number.isFinite(spk.hM)) ? sizeText(spk.wM, spk.hM) : '';
           const otherBoxes = allSpeakerBoxes.filter(b => b.id !== `lcr-${idx}`).map(b => b.box);
@@ -893,8 +888,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
         {(Array.isArray(subItems) ? subItems : []).map((sub, i) => {
           const subCx = rx(sub.x);
           const subCy = ry(sub.z);
-          const subSw = Math.max(12, (sub.wM / roomW) * drawW);
-          const subSh = Math.max(12, (sub.hM / roomH) * drawH);
+          const { width: subSw, height: subSh } = cabinetDrawingSize(sub.wM, sub.hM, drawingScale);
           const heightLabel = Number.isFinite(sub.z) ? `H${fmtDrawing(sub.z)}` : '';
           const sizeLabel = (Number.isFinite(sub.wM) && Number.isFinite(sub.hM)) ? sizeText(sub.wM, sub.hM) : '';
           const otherBoxes = allSpeakerBoxes.filter(b => b.id !== `sub-${i}`).map(b => b.box);
@@ -980,8 +974,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
           const pZ_m = Number.isFinite(Number(projectorEl.z_lens_m)) ? Number(projectorEl.z_lens_m) : (roomH - 0.3);
           const pW_m = Number(projectorEl.body_width_m) || 0.35;
           const pD_m = Number(projectorEl.body_depth_m) || 0.25;
-          const pW_px = Math.max(16, (pW_m / roomW) * drawW);
-          const pD_px = Math.max(10, (pD_m / roomH) * drawH);
+          const { width: pW_px, height: pD_px } = cabinetDrawingSize(pW_m, pD_m, drawingScale);
           const pX_px = rx(pX_m) - pW_px / 2;
           const pY_px = ry(pZ_m) - pD_px / 2;
           return (

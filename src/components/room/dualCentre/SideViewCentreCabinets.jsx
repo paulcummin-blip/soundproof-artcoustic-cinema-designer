@@ -26,8 +26,8 @@ export default function SideViewCentreCabinets({ groups = [], rx, rz, bindSpeake
         const frontX = rx(group.yM + group.depthM);       // baffle face, into the room
         const topPx = rz(group.zM + group.heightM / 2);
         const botPx = rz(group.zM - group.heightM / 2);
-        const boxW = Math.max(3, frontX - rearX);
-        const boxH = Math.max(3, botPx - topPx);
+        const boxW = frontX - rearX;
+        const boxH = botPx - topPx;
 
         return (
           <g

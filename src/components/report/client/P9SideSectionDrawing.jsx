@@ -67,7 +67,7 @@ export default function P9SideSectionDrawing({ geometry, className, style }) {
   // untouched — this is the cabinet's representation, not its position.
   const CEILING_INSERT_GAP_PX = 1.5;
   const ceilingSpeakerFor = (row, spk) => ({ role: row.rowName, model: spk.model });
-  const recessPxFor = (row, spk) => Math.max(3, speakerViewSizeM(ceilingSpeakerFor(row, spk), "side").heightM * scale);
+  const recessPxFor = (row, spk) => speakerViewSizeM(ceilingSpeakerFor(row, spk), "side").heightM * scale;
   const deepestRecessPx = rows.reduce(
     (deepest, row) => Math.max(deepest, ...row.speakers.map((spk) => recessPxFor(row, spk))),
     0,

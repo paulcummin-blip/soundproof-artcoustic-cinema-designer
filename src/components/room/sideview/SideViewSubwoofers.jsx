@@ -49,7 +49,7 @@ export default function SideViewSubwoofers({
             const { halfY } = subwooferCabinetHalfExtents(Number(meta.widthM) || 0.50, subDepthM, sub.rotationDeg);
             const frontX = rx(subCentreY - halfY);
             const backX  = rx(subCentreY + halfY);
-            const svgW   = Math.max(4, backX - frontX);
+            const svgW   = backX - frontX;
             // The stored cabinet-bottom height is the authority, read through the
             // one shared derivation so this drawing can never disagree with the
             // front elevation or the construction detail about the installation.
@@ -61,7 +61,7 @@ export default function SideViewSubwoofers({
             const topZ   = bottomZ + subHeightM;
             const svgTop = rz(topZ);
             const svgBot = rz(bottomZ);
-            const svgH   = Math.max(4, svgBot - svgTop);
+            const svgH   = svgBot - svgTop;
             const label  = `SUB${i + 1}`;
             const canDrag = !!onFrontSubHeightChange;
             return (
@@ -125,7 +125,7 @@ export default function SideViewSubwoofers({
             const { halfY } = subwooferCabinetHalfExtents(Number(meta.widthM) || 0.50, subDepthM, sub.rotationDeg);
             const frontX = rx(subCentreY - halfY);
             const backX  = rx(subCentreY + halfY);
-            const svgW   = Math.max(4, backX - frontX);
+            const svgW   = backX - frontX;
             // Rear cabinets read the same stored authority as the front ones.
             const storedRearBottom = storedSubwooferBottomM(sub, rearSubsCfg);
             const staticBottom = storedRearBottom !== null
@@ -135,7 +135,7 @@ export default function SideViewSubwoofers({
             const topZ   = bottomZ + subHeightM;
             const svgTop = rz(topZ);
             const svgBot = rz(bottomZ);
-            const svgH   = Math.max(4, svgBot - svgTop);
+            const svgH   = svgBot - svgTop;
             const label  = `RSUB${i + 1}`;
             const canDrag = !!onRearSubHeightChange;
             return (

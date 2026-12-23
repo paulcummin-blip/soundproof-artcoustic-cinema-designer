@@ -137,12 +137,11 @@ export function speakerMarkerHalfExtentPx(speaker, scale, view = 'plan', context
   return yHalfExtentM_physical(dims.depthM, dims.widthM, savedSpeakerYawDeg(speaker, context)) * pxPerM;
 }
 
-const MIN_BOX_PX = 4;
 const TONE = '#3E4349';
 
 function CabinetBox({ cx, cy, widthPx, heightPx, tone }) {
-  const w = Math.max(MIN_BOX_PX, widthPx);
-  const h = Math.max(MIN_BOX_PX, heightPx);
+  const w = widthPx;
+  const h = heightPx;
   return (
     <>
       <rect
@@ -163,9 +162,9 @@ function CabinetBox({ cx, cy, widthPx, heightPx, tone }) {
 }
 
 function IsometricCabinet({ cx, cy, widthPx, heightPx, depthPx, tone }) {
-  const w = Math.max(MIN_BOX_PX, widthPx);
-  const h = Math.max(MIN_BOX_PX, heightPx);
-  const d = Math.max(2, depthPx);
+  const w = widthPx;
+  const h = heightPx;
+  const d = depthPx;
   const ox = d * 0.55;
   const oy = -d * 0.45;
   const front = { x: cx - w / 2, y: cy - h / 2 };

@@ -219,7 +219,7 @@ export function drawFrontSpeakerArt(opts, ctx) {
           </g>
         )
       ) : isRound ? (
-        <circle cx={cx} cy={cy} r={Math.max(6, sw / 2)} fill={fill} stroke={stroke} strokeWidth={1.2} opacity={0.90} />
+        <circle cx={cx} cy={cy} r={sw / 2} fill={fill} stroke={stroke} strokeWidth={1.2} opacity={0.90} />
       ) : (
         <rect x={sx} y={sy} width={sw} height={sh} fill={fill} stroke={stroke} strokeWidth={1.2} rx={2} opacity={0.90} />
       )}
