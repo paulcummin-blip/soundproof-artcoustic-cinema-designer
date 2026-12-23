@@ -222,3 +222,13 @@ Technical Report seat comparison uses the saved per-seat curves via bassResponse
 Open /Language. Users can add runtime language, script and region codes recognised by Intl, then save selections. Master administrators can register a shared option. A registered option indicates preference availability only. Account administrators manage their own defaults. Project overrides are shared by users with Sound Proof access to the owning account. Distributor defaults follow Account.parent_account_id.
 
 The adiInternational function resolves access server-side and only exposes preferences. English originals remain in the existing document stores. The internal international/archive.js helpers expect an authorised, accepted source and its immutable revision. Callers must check project access and validate translated evidence before approval. No translation, issuance, regional conversion or UI language switching runs in this phase. Test with node --import ./test/_alias-register.mjs --test test/adi-int01.test.mjs.
+
+### ADI-INT-01A · Measurement systems and whole-millimetre input
+
+Metric is authoritative everywhere. Imperial (feet and inches) is offered only to a territory on the central policy's positive list in base44/shared/international/territoryMeasurement.js, never to a European territory and never decided by the selected language.
+
+A user-entered physical dimension is converted with the exact constants (1 inch = 25.4 mm, 1 foot = 304.8 mm), converted completely, then rounded once to the nearest whole millimetre, halves away from zero. Metres stay canonical: 6248 mm is stored as 6.248 m, with no storage migration. Imperial display is eighth-inch feet and inches, derived from the metric value; metric millimetres display as whole millimetres.
+
+Display and input meet only at src/components/units/LengthField.jsx and src/components/ui/StepperInput.jsx, through src/components/utils/measurementUnits.js. A typed value that displays identically to the stored dimension is not an edit, so switching units, focusing, leaving or reopening a field never rewrites geometry. Never round inside an acoustic, RP22 or ADI calculation: the whole-millimetre rule belongs at the input boundary alone.
+
+Test with node --test test/adi-int01a-amendment1-whole-mm.test.mjs.
