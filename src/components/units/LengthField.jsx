@@ -54,7 +54,7 @@ export default function LengthField({
     <Input
       id={id}
       type="text"
-      inputMode="decimal"
+      inputMode={isImperialUnit(unit) ? "text" : "decimal"}
       autoComplete="off"
       autoCorrect="off"
       spellCheck={false}
@@ -62,7 +62,8 @@ export default function LengthField({
       disabled={disabled}
       placeholder={placeholder}
       className={className}
-      style={style}
+      style={unreadable ? { ...style, borderColor: "#B42318" } : style}
+      aria-invalid={unreadable || undefined}
       onFocus={() => setEditing(true)}
       onChange={(e) => {
         if (lengthDraftPattern(unit).test(e.target.value)) setDraft(e.target.value);
