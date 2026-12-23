@@ -1,4 +1,4 @@
-import BriefFiles from './BriefFiles';
+import BriefFiles,{Elapsed,withDocuments} from './BriefFiles';
 import React, {useState,useEffect} from 'react';
 import {base44} from '@/api/base44Client';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
@@ -49,13 +49,14 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
   const [message,say]=useState('');
   const [extra,expand]=useState(false);
   const {record,refresh,saved}=store;
-  const dirty=!!(source.trim()||draft||busy||review);
+  const [files,setFiles]=useState([]);
+  const dirty=!!(files.length||source.trim()||draft||busy||review);
   useEffect(()=>{onDirty?.(dirty);},[dirty,onDirty]);
   if(!record)return <p role="status">Opening Client Brief…</p>;
   if(record.error)return <p role="alert">Couldn’t read the brief. <button type="button" className={link} onClick={refresh}>Try again</button></p>;
   const summary=draft??record.summary;
   const filled=Object.keys(headings).filter(k=>summary[k]);
-  const reset=()=>{edit(null);showReview('');fail('');setSource('');say('');expand(false);};
+  const reset=()=>{setFiles([]);edit(null);showReview('');fail('');setSource('');say('');expand(false);};
   const change=(k,value)=>{edit({...summary,[k]:value});say('');fail('');};
   const toggle=(k,item)=>{
     const rows=(summary[k]||'').split('\n').filter(Boolean);
@@ -87,7 +88,8 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
   async function save(){
     fail('');working('save');say('');
     try{
-      const clean=approvedSummary(summary);
+      const clean=await withDocuments(files,record.installer_comments||'',approvedSummary(summary),invoke).catch(()=>null);
+      if(!clean)return fail('ADI could not finish reading the files. Try again or remove them to save without them.');
       const result=onStage?{summary:clean,revision:''}:await invoke({...scope(projectId,versionId),action:'save',revision:record.revision,summary:clean});
       saved(result);reset();say(onStage?'Brief ready to save with the new project.':'Client Brief saved.');
     }catch(e){
@@ -102,8 +104,7 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
     <div><h3 className="text-xl font-header mb-1">Client Brief</h3>
     <p className="text-[#545953]">Help us understand your client and what they want from their cinema.</p></div>
     <fieldset disabled={!!busy||readOnly} className="space-y-4 min-w-0">
-    {!readOnly&&<BriefFiles summary={summary} source={source} disabled={!!review}
-      onAdd={text=>change('considerations',[summary.considerations,text].filter(Boolean).join('\n'))}/>}
+    {!readOnly&&<BriefFiles editing files={files} setFiles={setFiles} disabled={!!review}/>}
     {pilot&&!readOnly&&!(hidePrepareWhenSaved&&filled.length)&&<div className="space-y-2">
       <label className="font-medium block" htmlFor="correspondence">{filled.length?'Add correspondence or notes':'Paste an email, conversation or your own notes.'}</label>
       <textarea id="correspondence" rows={filled.length?3:6} className={field} autoComplete="off" spellCheck={false}
@@ -132,9 +133,10 @@ export default function BriefEditor({projectId,versionId,store,onStage,onDirty,r
       </label>)}
     {!extra&&filled.length<4&&!readOnly&&<button type="button" className={link} onClick={()=>expand(true)}>{filled.length?'Add another detail':'Write a summary yourself'}</button>}
     {!readOnly&&<p className="text-xs text-[#545953]">Optional. Save only client-facing details you approve for proposals. Keep private notes separate.</p>}
+    {busy==='save'&&files.length>0&&<Elapsed stage="Saving your brief…"/>}
     {error&&<p role="alert" className="text-[#8b4025]">{error}</p>}
     {!readOnly&&<div className="flex items-center gap-3">
-      <button type="button" className={primary} disabled={!draft||!!review||!!source.trim()} onClick={save}>{busy==='save'?'Saving…':'Save Brief'}</button>
+      <button type="button" className={primary} disabled={(!draft&&!files.length)||!!review||!!source.trim()} onClick={save}>{busy==='save'?'Saving…':'Save Brief'}</button>
       {dirty&&<button type="button" className={link} onClick={reset}>Discard changes</button>}
       {error&&refresh&&<button type="button" className={link} onClick={()=>{reset();refresh();}}>Reload saved brief</button>}
     </div>}
