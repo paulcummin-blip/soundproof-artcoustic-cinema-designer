@@ -42,7 +42,10 @@ function buildNarrativeFailureDiagnostic(attempt) {
   const correctionLine = correction && correction.attempted
     ? `Correction attempted: yes. Succeeded: ${correction.succeeded ? 'yes' : 'no'}.`
     : 'Correction attempted: no.';
-  const passage = extractRejectedPassage(attempt.draft);
+  const issue = violations.find(v => v?.detail?.startsWith('product_role_not_the_one_the_option_uses:')) || violations[0];
+  const passage = issue?.sentence || issue?.clause ||
+    (issue?.section && issue.section !== 'decision_summary' || issue?.code === 'extra_product'
+      ? null : extractRejectedPassage(attempt.draft));
   const passageLine = passage
     ? `Rejected passage: ${safeDiagnostic(passage, 600)}`
     : 'Rejected passage: unavailable.';

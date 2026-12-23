@@ -517,8 +517,13 @@ export async function runReportDesignIntent({
   // Reuse the existing bounded correction call: one correction, same model,
   // same frozen input, followed by ALL engineering and coverage checks again.
   const failures = validation?.violations || [];
+  // A selected model with disputed wording may be rewritten once. Never
+  // waive the role check or extend this exception to other product errors.
+  const roleMismatch = entry => entry?.code === 'extra_product' &&
+    entry.detail?.startsWith('product_role_not_the_one_the_option_uses:');
+  const roleErrors = failures.filter(roleMismatch);
   const correctable = failures.length > 0 && failures.every(entry =>
-    entry.code === COMMERCIAL_SURPLUS_CODE || entry.code === CONTEXT_COVERAGE_MISSING || isEligibleForWordingCorrection([entry]).eligible);
+    roleMismatch(entry) || entry.code === COMMERCIAL_SURPLUS_CODE || entry.code === CONTEXT_COVERAGE_MISSING || isEligibleForWordingCorrection([entry]).eligible);
   if (correctable) {
     const initialValidation = validation;
     // A surplus correction must omit the figures. The generic wording
@@ -530,6 +535,7 @@ export async function runReportDesignIntent({
       'Fix only the listed violations. All other engineering evidence must remain unchanged.',
       JSON.stringify(failures), JSON.stringify(canonicalDraft),
     ].join('\\n') : buildCorrectionPromptBlock({ initialOutput:canonicalDraft, violations:failures }))
+      + (roleErrors.length ? '\nREPORT PRODUCT ROLE: Rewrite only the disputed wording in the flagged sections. Check products_by_layer in the supplied evidence. Give each model its own short sentence with its scheduled role immediately after its name. Do not attach another layer, image dimensions or other model to that sentence. Preserve model, quantity, grades, limitations and citations. Disputed wording: ' + JSON.stringify(roleErrors.map(v => [v.section, v.detail, v.sentence])) : '')
       + '\nDESIGN INTENT ONLY: where a missing saved reason is flagged, add its complete causal meaning in natural prose, using design_intent_scope.required_saved_reasons. The whole decision_summary passage is flagged for that insertion. Keep all other supported meaning, evidence and section structure. Never convert an intended benefit into an achieved result. Remove generic filler if needed to fit the word limit.';
     const corrected = await callWriterProvider({
       invokeLLM, input:writerInput, model:flag?.model ?? null,
