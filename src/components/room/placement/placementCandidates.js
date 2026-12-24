@@ -97,14 +97,12 @@ function overheadCandidates(speakers, roles, ctx) {
   // Match the designer's locked drag geometry from the first install.
   // Four speakers mirror about the listening point. Six have an exact middle pair.
   if (bands.includes("front") && bands.includes("rear")) {
-    const centres = [rsp.y];
-    for (const mid of centres) {
-      const gaps = uniq([...rows.front.map(y => mid-y), ...rows.rear.map(y => y-mid)]);
-      for (const gap of gaps) {
-        const front = mid-gap, rear = mid+gap;
-        if (gap >= half.y && front >= half.y && rear <= dims.lengthM-half.y)
-          out.push(build(pairs[0], { front, mid, rear }));
-      }
+    const mid = rsp.y;
+    const gaps = uniq([...rows.front.map(y => mid-y), ...rows.rear.map(y => y-mid)]);
+    for (const gap of gaps) {
+      const front = mid-gap, rear = mid+gap;
+      if (gap >= half.y && front >= half.y && rear <= dims.lengthM-half.y)
+        out.push(build(pairs[0], { front, mid, rear }));
     }
   } else {
     for (const front of rows.front) for (const rear of rows.rear) for (const mid of rows.mid)

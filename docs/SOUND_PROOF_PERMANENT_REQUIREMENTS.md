@@ -710,7 +710,7 @@ optimum or of installation clearance.
 - A chosen position is stored with `positionSource: "initial"`. Automatic passes
   leave it alone exactly as they leave `"user"` alone. It is never recorded as
   the designer's own movement. Existing intentional resets are unchanged.
-- The existing starting position is always assessed and is kept unless another is
+- For positions that already meet the mirroring rule, keep the start unless another is
   materially better. A gain above the target may not be bought with a lower grade
   elsewhere, and a gain that a 50 mm fitting change would undo is not pursued.
 - Order of preference: no confirmed physical conflict; no achieved target lost;
@@ -1443,5 +1443,5 @@ Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
 ### ADI-POS · Fixed room geometry during initialisation, 24 December 2026
 
 - Initialisation may write positions only for newly selected, unpositioned speaker roles in that update. Never move, resize, reorder or remove any seat, row, reference listening position, room boundary or room element. This includes doors, skylights, projectors and custom walls. An obstruction constrains a speaker. If no suitable position is clear, keep the existing start and warning. Never change the room to make a speaker fit.
-- For three newly installed overhead pairs, consider a less clustered option among materially better candidates. Where there is no existing obstruction, prefer a shorter gap at least half the longer gap only if the alternative preserves every achieved working target of the leading candidate, with no additional conflicts, lost targets, primary or secondary shortfalls or steep grade drops. This is a practical preference for initial placement. It does not define an RP22 threshold. Keep the existing fitting check and saved geometry rules.
+- Newly installed complete overhead sets start mirrored front to back about the reference listening position. With six, the middle pair sits exactly halfway between the front and rear pairs. Preserve the existing locked mirroring and Free Move controls. Use a clear symmetric starting position even when the generic preset scored higher. Let the designer move speakers and see the actual results. Never move an installed speaker to complete a pair.
 - Regression coverage in test/health22-first-open.test.mjs freezes every nested room input in the three clear and obstructed cinemas, checks the room and already installed positions after both installations, rerender and reselection, and protects the original saved design through version copying and reopening.
