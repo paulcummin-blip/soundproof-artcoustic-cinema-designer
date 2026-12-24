@@ -67,39 +67,39 @@ export const STRUCTURE_PARAMETER_KEYS = Object.freeze({
 export const METHOD_PAGE = Object.freeze({
   title: 'What makes great cinema sound?',
   intro: Object.freeze([
-    'The camera stays on a face. Somewhere upstairs, a floorboard creaks. The person on screen looks up and, for a moment, so do you. You already have a picture of the room above, even though you’ve never seen it.',
-    'That’s one of the pleasures of a good film soundtrack. It gives you a sense of a whole place beyond the edges of the screen. Three things in the design help that illusion hold together.',
+    'In a close-up, you can often tell where a scene takes place just by listening to the conversation. The same voice sounds quite different in a car and in an empty church.',
+    'The soundtrack gives you those clues. When we design a cinema, we want you to hear the space around the actors and still catch the words, even when they’re speaking quietly.',
   ]),
   sections: Object.freeze([
     {
       title: 'Spatial Resolution',
-      lede: 'Where is the sound coming from?',
+      lede: 'Start with the voices on screen.',
       body: Object.freeze([
-        'Listen to a conversation in a parked car. The voices feel close. As the door opens, the street outside suddenly has width and depth. You can follow a passing bus long after it leaves the picture.',
-        'Where we position each loudspeaker in relation to the seats helps give that movement a direction, while the conversation stays with the people on screen.',
+        'We want a line of dialogue to sound as though it comes from the actor speaking. That helps you follow a conversation, particularly when several people are talking.',
+        'We look at the screen and the position of each seat together. That tells us where to place the front speakers and how to arrange the surrounds so you can also follow sounds that move out of shot.',
       ]),
     },
     {
       title: 'Dynamic Range',
-      lede: 'Why can a quiet scene feel so tense?',
+      lede: 'How loud do you like the dialogue?',
       body: Object.freeze([
-        'A watch ticking in an empty house can make you hold your breath. Then the front door slams. Much of the shock comes from the difference between those two sounds.',
-        'We consider how far the loudspeakers are from the seats and what they can deliver at that distance. The aim is to give sudden peaks their full impact at a volume that feels right for dialogue.',
+        'Most of us set the volume by ear during a conversation. A few minutes later, the music might swell over the last few words of a scene.',
+        'To give the orchestra room to rise without sounding strained, we check how much sound each speaker can deliver over the distance to the seats. That reserve matters even if you usually watch at a fairly modest volume.',
       ]),
     },
     {
       title: 'Timbre Matching',
-      lede: 'What makes a voice familiar?',
+      lede: 'A voice should keep its character as it moves.',
       body: Object.freeze([
-        'You can tell a heavy china mug from a plastic cup by the sound it makes on a wooden table. You recognise a familiar voice by equally small details in its tone.',
-        'As someone walks past the camera and carries on talking behind you, several loudspeakers may take turns carrying that voice. Choosing speakers with a similar tonal character helps it remain recognisably theirs.',
+        'An actor walks across the picture, still talking. The centre speaker may carry the first few words and the right speaker the rest.',
+        'If one speaker sounds noticeably brighter, the voice can change halfway through the sentence. Choosing speakers with a similar tone makes that handover much harder to hear.',
       ]),
     },
   ]),
   closing: Object.freeze({
-    title: 'Putting it together',
+    title: 'From your seat',
     body: Object.freeze([
-      'The moment we’re aiming for is the one when you find yourself wondering who’s upstairs. By then, you’ve forgotten about the loudspeakers.',
+      'A useful test is to play a scene you know well and move along the row. Can you still place each voice on the screen and follow the quieter lines without reaching for the volume control?',
     ]),
   }),
 });
