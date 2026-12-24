@@ -166,7 +166,10 @@ export function getProjectMeasurementUnit(projectId) {
 
 /** The display unit for a saved metric sub-unit, honouring the personal system. */
 export function effectiveMeasurementUnit(metricUnit) {
-  return resolveDisplayUnit({ system: getMeasurementSystem(), metricUnit });
+  return resolveDisplayUnit({
+    system: getMeasurementSystem(),
+    metricUnit: isMeasurementUnit(metricUnit) ? metricUnit : DEFAULT_MEASUREMENT_UNIT,
+  });
 }
 
 /**

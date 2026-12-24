@@ -51,7 +51,7 @@ function screenDimsM(screen) {
 export default function FrontElevation({ dimensions, screen, placedSpeakers = [], frontSubs = [], frontSubsCfg, roomElements = [], onLcrSpeakerMoved, onFrontSubMoved, onScreenHeightFromFloorChange = null, isDraggingRef }) {
   const roomW = Number(dimensions?.widthM ?? dimensions?.width) || 4.5;
   const roomH = Number(dimensions?.heightM ?? dimensions?.height) || 2.8;
-  const { unit, fmtDrawing, fmtValue } = useMeasurementUnit();
+  const { fmtDrawing, fmtValue } = useMeasurementUnit();
   // Cabinet "W×H" annotation text in the project's unit (presentation only).
   const sizeText = (w, h) => `${fmtValue(w)}×${fmtDrawing(h)}`;
 
