@@ -149,10 +149,6 @@ export default async function(req) {
       return Response.json({ error: 'EVIDENCE_CONFLICT' }, { status: 409 });
     }
     const publication = findPublication(cacheRecord, fingerprint);
-    if(access.isMasterAdmin && projectId==='6b2c6dab3629e02b9abacbbc'){
-      const rows=await service.entities.ReportSnapshot.filter({project_id:projectId,version_id:versionId},'-generated_at',10);
-      console.warn('H23 snapshot',JSON.stringify(rows.map(x=>[x.id,x.report_type,x.status,x.generated_at,x.updated_date,x.account_id===project.account_id,x.source_fingerprints?.engineeringFingerprint,x.payload?.reportEvidence?.identity?.source_fingerprint,x.status_reason?.slice(0,60)])));
-    }
 
     if (!publication || (!explicitFingerprint && !resolvesSelection(project,version,cacheRecord,publication))) {
       // Fingerprint is set on the version but no matching publication exists
