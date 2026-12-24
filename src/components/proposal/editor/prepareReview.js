@@ -1,3 +1,4 @@
+import {photoSpaces} from './photoSpaces';
 import {captureDocumentHtml,captureStylesMarkup} from '@/components/library/compositionCapture';
 import {snapshotIssuedComposition} from '@/components/library/issuedDocument/recordIssuedExport';
 import {preparePrintDocument,describePrintReadinessFailure} from '@/components/report/printReadiness';
@@ -18,14 +19,15 @@ export function applyPhotos(root,layout){
  const selected=JSON.parse(root.dataset.selectedImages||'[]');
  const substitutions=new Map();
  for(const [slot,edit] of Object.entries(layout)){
+  if(slot.startsWith('slot-extra-'))continue;
   const img=photos.find(x=>x.dataset.photoSlot===slot);
   if(!img)throw Error('A selected photograph moved. Restore the image layout before finishing.');
   if(edit.url){
    substitutions.set(img.getAttribute('src'),edit.url);
    img.src=edit.url;
    const label=img.closest('figure')?.querySelector('figcaption');
-   if(label)label.textContent='Artcoustic imagery (illustrative)';
-   img.alt='Artcoustic imagery';
+   if(label)label.textContent=edit.source==='project'?edit.caption||'':'Artcoustic imagery (illustrative)';
+   img.alt=edit.source==='project'?edit.caption||'Project photograph':'Artcoustic imagery';
   }
   Object.assign(img.style,photoStyle(edit));
   img.dataset.zoom=String(edit.zoom);
@@ -57,11 +59,19 @@ export async function prepareReview({frame,documentType,layer,onSelect,position,
   });
  }
  const published=composeBrowserProposal(doc);
+ const {targets,unused}=await photoSpaces(published,layout,photoStyle);
+ if(!valid())return;
  const snapshot={...snapshotIssuedComposition(documentType,published),styles};
  const css=doc.createElement('style');
  css.textContent='html,body{background:#ecece8!important}body.proposal-export-mode .proposal-print-portal{background:#ecece8!important;width:210mm;margin:auto}.proposal-print-portal>.pp-page,.proposal-print-cover{background:white!important;margin:0 auto 18px!important;box-shadow:0 2px 7px #16281916} [data-edit04]{cursor:pointer;outline-offset:4px} [data-edit04]:is(:hover,:focus-visible){outline:1px solid #779283;background-color:#7aa3880e}';
  doc.head.append(css);
+ const passages=new Map();
  const activate=(el,item,label)=>{
+   if(item.slot){
+    el.dataset.dropPhoto='yes';
+    el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});
+    el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();onSelect(item,true);});
+   }else passages.set(el,item);
    el.dataset.edit04='yes';el.title=label;el.tabIndex=0;el.setAttribute('role','button');
    el.setAttribute('aria-label',label);
    el.addEventListener('click',()=>onSelect(item));
@@ -78,10 +88,22 @@ export async function prepareReview({frame,documentType,layer,onSelect,position,
    const slot=key==='cover'?img.closest('.proposal-print-cover'):img;
    if(slot)activate(slot,{slot:key,url:img.src,ratio:img.offsetWidth/img.offsetHeight||rect.width/rect.height,photo:layout[key]},key==='cover'?'Edit cover photograph':'Edit photograph');
  }
+ doc.addEventListener('drop',e=>e.preventDefault());
+ for(const {box,page,slot,ratio} of targets){
+   box.textContent='Add a photograph here';
+   box.style.cssText+=';display:none;place-items:center;border:2px dashed #537465;background:#f0f5ef;color:#213428;box-sizing:border-box';
+   box.dataset.optional='true';
+   page.append(box);
+   activate(box,{slot,ratio,empty:true},'Add photograph');
+ }
+ const choosing=value=>{
+   for(const {box} of targets)box.style.display=value?'grid':'none';
+   for(const el of published.querySelectorAll('[data-drop-photo]'))el.style.outline=value?'3px solid #659572':'';
+ };
  const pages=[...published.querySelectorAll(':scope > .proposal-print-cover, :scope > .pp-page')];
  const adjust=()=>{doc.documentElement.style.zoom=String(Math.min(1,(frame.clientWidth-28)/795));};
  adjust();
  const observer=new ResizeObserver(adjust);observer.observe(frame);
  doc.defaultView.scrollTo(0,position);
- return {snapshot,dispose:()=>observer.disconnect(),pages:pages.map((node,i)=>({label:node.querySelector('h1,h2,.pp-header__title')?.textContent?.trim()?.slice(0,42)||(i?'Page '+(i+1):'Cover'),go:()=>node.scrollIntoView({block:'start'})})),count:n};
+ return {snapshot,choosing,unused,first:passages.values().next().value,dispose:()=>observer.disconnect(),pages:pages.map((node,i)=>({passage:passages.get(node.querySelector('.pp-body p[data-edit04]')),label:node.querySelector('h1,h2,.pp-header__title')?.textContent?.trim()?.slice(0,42)||(i?'Page '+(i+1):'Cover'),go:()=>node.scrollIntoView({block:'start'})})),count:n};
 }

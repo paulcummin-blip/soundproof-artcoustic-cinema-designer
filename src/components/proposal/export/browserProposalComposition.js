@@ -113,6 +113,23 @@ export function composeBrowserProposal(doc) {
   const signature = proposalContentSignature(root);
   const originals = [...root.children].filter((page) => page.matches('.pp-page'));
   const pages = composeProposalFrames(originals);
+  // Only use space remaining AFTER the highlights table has been fitted.
+  // Do not run row selection again to make room for the conclusion.
+  const last = pages.at(-1), previous = pages.at(-2);
+  if (last?.matches('.pp-page--overall_design') && previous?.matches('.pp-page--highlights')
+      && !last.matches('.pp-page--continuation') && !last.querySelector('img,figure,table') && last.nextElementSibling === null) {
+    const tail = doc.createElement('div');
+    tail.style.cssText = 'padding-top:10mm;display:flow-root';
+    tail.append(...last.childNodes);
+    previous.append(tail);
+    if (pageMeasurement(previous).fits) {
+      last.remove();
+      pages.pop();
+    } else {
+      last.append(...tail.childNodes);
+      tail.remove();
+    }
+  }
   if (proposalContentSignature(root) !== signature) throw new Error('Proposal composition changed the content inventory. Printing stopped.');
   assertSelectedImages(root);
   pages.forEach((page, index) => freezePage(page, index));

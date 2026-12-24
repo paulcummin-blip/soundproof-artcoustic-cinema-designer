@@ -451,6 +451,13 @@ export default function ProposalImagePlacementStyles() {
           flex: 1 1 100%;
         }
       }
-    `}</style>
+    
+      .proposal-print-portal [data-editorial-section] .pp-media:not(.pp-media-row .pp-media) {
+        margin-block: 10mm !important;
+      }
+      .proposal-print-portal .pp-image-flow { margin-top: 11mm; }
+      .proposal-print-portal .pp-media-row { gap: 10mm; }
+      .proposal-print-portal .pp-media figcaption { margin-top: 3mm; }
+`}</style>
   );
 }
