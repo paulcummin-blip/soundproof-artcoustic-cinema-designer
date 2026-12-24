@@ -1127,7 +1127,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     snapshotSaving: reportSnapshot.saving,
     snapshotAttention: reportReady && !reportSnapshot.saving
       ? (reportSnapshot.saveFailed
-        ? { heading: 'Your Technical Report could not be saved', message: reportSnapshot.saveBlockedReason || 'Report save failed.', retryLabel: 'Try again', onRetry: reportSnapshot.regenerate }
+        ? { heading: 'Your Technical Report could not be saved', message: 'The report record could not be saved, so the document has not been created. Please try again.', retryLabel: 'Try again', onRetry: reportSnapshot.regenerate }
         : (staleSavedReport && !updateRequested
           ? { heading: 'The design has changed since this report was last saved', message: 'Create an updated Technical Report from the design as it now stands.', retryLabel: 'Create updated report', onRetry: reportSnapshot.regenerate }
           : null))
