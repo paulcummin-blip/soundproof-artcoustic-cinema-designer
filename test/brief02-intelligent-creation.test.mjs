@@ -206,7 +206,7 @@ test('J4. ordinary creation without ADI preparation stays available: no brief, c
   assert.match(dialog, /correspondence\.trim\(\) \? \{original_correspondence/);
   assert.match(dialog, /Object\.keys\(briefCheck\.clean\)\.length \? \{approved_summary/);
   assert.match(dialog, /installerComments\.trim\(\) \? \{installer_comments/);
-  assert.match(dialog, /disabled=\{briefDirty \|\| !formData\.name \|\|/, 'only the name is required to create');
+  assert.match(dialog, /disabled=\{briefDirty \|\| contextDirty \|\| !formData\.name \|\|/, 'only the name is required to create');
 });
 
 test('K. long chain: credentials removed, ordinary correspondence otherwise untouched, unsafe brief wording dropped', () => {
