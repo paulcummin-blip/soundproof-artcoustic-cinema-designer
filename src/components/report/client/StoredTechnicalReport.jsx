@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { readProjectRecord } from '@/components/state/projectReadCache';
 import useDocumentWorkflowStatus from '@/components/documentWorkflow/useDocumentWorkflowStatus';
 import { WORKFLOW_STATE, WORKFLOW_STATE_LABEL } from '@/components/documentWorkflow/documentWorkflowStatus';
-import { downloadIssuedDocument, openIssuedDocument, resolveIssuedDocumentUrl } from '@/components/library/issuedDocument/issuedDocumentActions';
+import { downloadIssuedDocument, openIssuedDocument, readPdfBytes } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { Button } from '@/components/ui/button';
 import BackToProjectLibraryLink from '@/components/report/BackToProjectLibraryLink';
 import BackToProposalLink from '@/components/report/BackToProposalLink';
@@ -42,13 +42,14 @@ export default function StoredTechnicalReport({ projectId, requestedVersionId, d
     let cancelled = false;
     setUrl(null);
     setFileError(null);
-    if (record?.id) resolveIssuedDocumentUrl(record).then(value => {
+    let localUrl;
+    if (record?.id) readPdfBytes(record).then(({blob}) => {
       if (!cancelled) {
-        setUrl(value);
-        if (!value) setFileError('The saved PDF is unavailable. Retry retrieval or return to the project.');
+        localUrl=URL.createObjectURL(blob);
+        setUrl(localUrl);
       }
     }).catch(() => { if (!cancelled) setFileError('The saved PDF could not be retrieved. Check your connection and retry.'); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; if(localUrl) URL.revokeObjectURL(localUrl); };
   }, [record?.id, record?.file_uri, record?.file_url, retry]);
   const run = async action => {
     if (busy || !record) return;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectImage,mediaType} from '../base44/shared/privateProjectImage.js';
+import {projectImage,mediaType,withPrivatePhotos,encodePhoto,writerImage} from '../base44/shared/privateProjectImage.js';
 import {uploadPhoto,readPhoto,displayPhotos,releasePhotos,resolvePhotoLayout} from '../src/components/library/gallery/privateImage.js';
 import {readFileSync} from 'node:fs';
 const project_id='1'.repeat(24),asset_id='2'.repeat(24),key='3'.repeat(24);
@@ -62,4 +62,36 @@ test('public Artcoustic URL unchanged, saved private crop uses fresh in-memory i
 test('missing photo or unexpected response cannot revive a prior public link',async()=>{
  assert.throws(()=>resolvePhotoLayout({cover:{id:row.id,source:'project',url:'old'}},[]));
  await assert.rejects(readPhoto({functions:{invoke:async()=>({data:{reference:'wrong',content:'eA==',mime:'image/png'}})}},row));
+});
+
+test('writer resolves the selected photograph only in the outgoing call',async()=>{
+ const project={id:project_id,account_id:'a'};
+ const brand='https://example.test/product.jpg',request={file_urls:[brand,ref],prompt:'text'};
+ const writer=Object.assign(async input=>input,{identity:{name:'test'},calls:[]});
+ const invoke=withPrivatePhotos(writer,async(p,asset)=>{
+  assert.equal(p,project);assert.equal(asset,row);return 'data:image/png;base64,'+encodePhoto(bytes);
+ },project,[row],'v1');
+ assert.equal(invoke.calls,writer.calls);assert.equal(invoke.identity,writer.identity);
+ const result=await invoke(request);
+ assert.equal(request.file_urls[1],ref);assert.equal(result.file_urls[0],brand);
+ assert.equal(result.file_urls[1],'data:image/png;base64,'+Buffer.from(bytes).toString('base64'));
+});
+test('writer refuses an unavailable or ineligible photo before file access',async()=>{
+ let calls=0;
+ for(const asset of [{...row,scope:'version',version_id:'v2'},{...row,account_id:'b'},{...row,archived:true},{...row,usage:'do_not_use'},{...row,project_id:'other'}]){
+  const invoke=withPrivatePhotos(()=>calls++,()=>calls++,{id:project_id,account_id:'a'},[asset],'v1');
+  await assert.rejects(invoke({file_urls:[ref]}),{imageStatus:404});
+ }
+ assert.equal(calls,0);
+});
+test('writer checks private receipt and consumes a 60 second link without emitting it',async()=>{
+ const {input,receipt}=setup();
+ input.service.integrations.Core.CreateFileSignedUrl=async args=>{
+   assert.deepEqual(args,{file_uri:receipt.file_uri,expires_in:60});
+   return {signed_url:'data:image/png;base64,'+encodePhoto(bytes)};
+ };
+ const project={id:project_id,account_id:'a'};
+ assert.equal(await writerImage(input.service,project,row),'data:image/png;base64,'+encodePhoto(bytes));
+ receipt.account_id='b';
+ await assert.rejects(writerImage(input.service,project,row),{imageStatus:404});
 });

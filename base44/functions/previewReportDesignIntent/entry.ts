@@ -1,3 +1,4 @@
+import { writerImage } from '../../shared/privateProjectImage.js';
 import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { buildReportDesignIntentAttempt } from '../../shared/reportDesignIntent/buildReportDesignIntentAttempt.js';
@@ -53,6 +54,7 @@ export default async function(req) {
     const outcome = await buildReportDesignIntentAttempt({
       entities: guarded.entities,
       authorityEntities: guardedService.entities,
+      readPrivatePhoto: (project,asset)=>writerImage(base44.asServiceRole,project,asset),
       invokeLLM: reportWriter(Deno.env.get('OPENAI_API_KEY')),
       projectId,
       versionId,

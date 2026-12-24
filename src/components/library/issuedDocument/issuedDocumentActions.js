@@ -35,7 +35,7 @@ export async function resolveIssuedDocumentUrl(record, { expiresIn = 60, onRecei
   if (record.file_uri) {
     const result = await base44.integrations.Core.CreateFileSignedUrl({
       file_uri: record.file_uri,
-      expires_in: expiresIn,
+      expires_in: Number.isInteger(expiresIn) && expiresIn>0 ? Math.min(60,expiresIn) : 60,
     });
     return result?.signed_url || null;
   }
@@ -44,7 +44,7 @@ export async function resolveIssuedDocumentUrl(record, { expiresIn = 60, onRecei
 
 /** Open the issued document in a new tab. */
 export async function openIssuedDocument(record) {
-  if (record?.issuedReceipt) {
+  if (record?.issuedReceipt || record?.file_uri || record?.sharedLibraryRecord || (record && isSharedProject(record.project_id))) {
     const { blob } = await readPdfBytes(record);
     const objectUrl = URL.createObjectURL(blob);
     window.open(objectUrl, '_blank', 'noopener');
@@ -56,12 +56,12 @@ export async function openIssuedDocument(record) {
   window.open(url, '_blank', 'noopener');
 }
 
-async function readPdfBytes(record) {
+export async function readPdfBytes(record) {
   let receipt;
   const url = await resolveIssuedDocumentUrl(record,{onReceipt:value=>{receipt=value;}});
   if (!url) throw new Error(NO_FILE_MESSAGE);
 
-  const response = await fetch(url);
+  const response = await fetch(url,{credentials:'omit',cache:'no-store'});
   if (!response.ok) throw new Error(NO_FILE_MESSAGE);
   const blob=await response.blob();
   const verified=await verifyIssuedPdf(blob,receipt);

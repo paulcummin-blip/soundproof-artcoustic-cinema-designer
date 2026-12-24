@@ -1452,3 +1452,8 @@ A conflicting account must remain blocked and receive an ownership check instruc
 ### Proposal review and document storage · 24 December 2026
 
 Use the owning account, project and applicable version together when selecting option guidance. A missing owner supplies no guidance. Keep the proposal specific to the brief and actual room. Avoid scripted scenes in each section. Preserve claim scope, validation and the existing correction boundary. Explain rejections using approved section names without exposing draft text. A missing preparation receipt warrants a fresh read before reporting uncertainty. Never treat it as proof of a different PDF or overwrite a conflicting receipt.
+
+
+## Customer photographs in every Project Library (24 December 2026)
+
+Use privateProjectImage for every customer upload. Authenticate each retrieval and check project membership, the visible asset and the private storage record against the same project and account. Store only the stable reference on the asset. Never fall back to a public upload. Keep Artcoustic marketing photographs public. Preserve approved version and usage rules in the editor, writer and PDF paths. Do not save signed or browser-local URLs in editable records. Limit new document access links to 60 seconds. Test both directions with ordinary dealer identities and verify the stored PDFs. Migrating a library record does not retire an existing public copy. Verify legacy URLs separately before release.

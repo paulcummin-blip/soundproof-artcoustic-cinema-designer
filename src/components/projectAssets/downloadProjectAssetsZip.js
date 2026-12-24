@@ -46,7 +46,7 @@ async function resolveFileUrl(record) {
 }
 
 async function fetchBlob(url) {
-  const response = await fetch(url);
+  const response = await fetch(url,{cache:'no-store',credentials:'omit'});
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.blob();
 }
@@ -99,7 +99,7 @@ export async function downloadProjectAssetsZip({ projectName, exports = [], imag
       skipped.push({ filename: record?.filename || record?.title || 'unknown', reason: 'no stored file' });
       continue;
     }
-    const url = record.sharedLibraryRecord
+    const url = record.sharedLibraryRecord || record.document_operation_id
       ? await signShared?.(record).catch(()=>null)
       : await resolveFileUrl(record);
     if (!url) {

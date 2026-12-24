@@ -1,3 +1,4 @@
+import { withPrivatePhotos } from '../privateProjectImage.js';
 import { currentBrief, asBrief } from '../clientBrief.js';
 import { freezeInstallerComments } from '../installerDirection.js';
 import { REPORT_MODEL } from './reportWriter.js';
@@ -86,6 +87,7 @@ export async function buildReportDesignIntentAttempt({
   entities,
   authorityEntities,
   invokeLLM,
+  readPrivatePhoto,
   projectId = null,
   versionId = null,
   user = null,
@@ -149,7 +151,7 @@ export async function buildReportDesignIntentAttempt({
   const assetPage = await entities.ProposalAsset
     .filter({ project_id: projectId }, { limit: 100 })
     .catch(() => null);
-  const libraryImages = assetPage?.items || [];
+  const libraryImages = Array.isArray(assetPage) ? assetPage : assetPage?.items || [];
 
   // ── THE SAVED DESIGNER CONTEXT for this version ──
   // The designer's own explanations of design decisions the engineering evidence
@@ -244,7 +246,7 @@ export async function buildReportDesignIntentAttempt({
         technicalReport: true,
       });
     }),
-    invokeLLM,
+    invokeLLM: withPrivatePhotos(invokeLLM,readPrivatePhoto,project,libraryImages,version.id),
     // ── THE REPORT'S OWN GEOMETRY, CONFIRMED ──
     // The room and the seat coordinates that produced this saved report and its
     // drawings, read from the report's own frozen geometry and confirmed against the

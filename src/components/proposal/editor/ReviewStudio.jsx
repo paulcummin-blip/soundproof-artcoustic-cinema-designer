@@ -1,3 +1,4 @@
+import {resolvePhotoLayout} from '@/components/library/gallery/privateImage';
 import {projectPhoto} from '@/shared/reportVisualContext';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
 import React,{useCallback,useState,useEffect,useRef,lazy,Suspense} from 'react';
@@ -137,7 +138,11 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    projectImages={images} recoveredComparisonTable={comparison}/>}
   <ProposalPrintStyles/></>;
  // ADI-INT-02. Offered once the English is approved and saved.
- const translate=!shared&&v?.valid&&<TranslateProposalButton proposal={p} identity={identity} projectName={context.projectName} versionNames={versions} photoLayout={layer?.photo_layout||''} className={soft04} disabled={!context.projectName||!!comparisonBlock}/>;
+ let translatedPhotos='';
+ try{
+   if(layer?.photo_layout) translatedPhotos=JSON.stringify(resolvePhotoLayout(JSON.parse(layer.photo_layout),projectPhotos));
+ }catch{translatedPhotos=null;}
+ const translate=translatedPhotos!==null&&!shared&&v?.valid&&<TranslateProposalButton proposal={p} identity={identity} projectName={context.projectName} versionNames={versions} photoLayout={translatedPhotos} className={soft04} disabled={!context.projectName||!!comparisonBlock}/>;
  if(layer?.document_issued&&!saved)return <article className="bg-white mx-auto my-16 p-10 max-w-xl">
     <span className="uppercase tracking-widest text-xs">Issued proposal</span>
     <h1 className="text-2xl my-4">{p.title}</h1>

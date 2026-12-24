@@ -27,7 +27,7 @@ import { ChevronDown, ChevronRight, Download, ExternalLink, FileText, Image as I
 import { useProjectWorkflowAssets } from './useProjectWorkflowAssets';
 import { isSharedProject, subscribeSharedProjects } from '@/components/state/sharedProjectStore';
 import { downloadProjectAssetsZip } from './downloadProjectAssetsZip';
-import { resolveIssuedDocumentUrl } from '@/components/library/issuedDocument/issuedDocumentActions';
+import { openIssuedDocument, downloadIssuedDocument, resolveIssuedDocumentUrl } from '@/components/library/issuedDocument/issuedDocumentActions';
 import { ISSUED_DOCUMENT_LABEL, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { standardFilenameForExportRecord } from './standardAssetFilename';
 import AssetDeleteButton from './AssetDeleteButton';
@@ -56,18 +56,7 @@ function resolveVersionId(record) {
 function downloadSingle(record, fallbackName, downloadName) {
   return async () => {
     try {
-      const url = await resolveIssuedDocumentUrl(record);
-      if (!url) { alert('This document is no longer available in storage.'); return; }
-      const response = await fetch(url);
-      if (!response.ok) { alert('This document is no longer available in storage.'); return; }
-      const objectUrl = URL.createObjectURL(await response.blob());
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download = downloadName || record?.filename || fallbackName || 'document.pdf';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+      await downloadIssuedDocument({...record,filename:downloadName || record?.filename || fallbackName || 'document.pdf'});
     } catch {
       alert('This document could not be downloaded.');
     }
@@ -77,9 +66,7 @@ function downloadSingle(record, fallbackName, downloadName) {
 function openSingle(record) {
   return async () => {
     try {
-      const url = await resolveIssuedDocumentUrl(record);
-      if (!url) { alert('This document is no longer available in storage.'); return; }
-      window.open(url, '_blank', 'noopener');
+      await openIssuedDocument(record);
     } catch {
       alert('This document could not be opened.');
     }

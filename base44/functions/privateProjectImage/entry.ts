@@ -1,6 +1,6 @@
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.71';
 import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
-import {projectImage} from '../../shared/privateProjectImage.js';
+import {projectImage,loadPrivateBytes,encodePhoto} from '../../shared/privateProjectImage.js';
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 export default async function(req) {
@@ -14,19 +14,10 @@ export default async function(req) {
     const form=multipart?await req.formData():null;
     const body=form?Object.fromEntries(form.entries()):await req.json();
     const result=await projectImage({access,caller:api.entities,service,body,file:form?.get('file'),
-      load:async uri=>{
-        const {signed_url}=await service.integrations.Core.CreateFileSignedUrl({file_uri:uri,expires_in:60});
-        const response=await fetch(signed_url,{signal:AbortSignal.timeout(30000),cache:'no-store'});
-        if(!response.ok)throw Error();
-        return new Uint8Array(await response.arrayBuffer());
-      }});
+      load:uri=>loadPrivateBytes(service,uri)});
     if(!result.bytes)return Response.json(result,{headers});
     // Return bytes through the authenticated SDK. No transferable URL.
-    const bytes=result.bytes;
-    let binary='';
-    for(let offset=0;offset<bytes.length;offset+=16384)
-      binary+=String.fromCharCode(...bytes.subarray(offset,offset+16384));
-    return Response.json({reference:result.reference,mime:result.mime,content:btoa(binary)},{headers});
+    return Response.json({reference:result.reference,mime:result.mime,content:encodePhoto(result.bytes)},{headers});
   } catch(e) {
     const status=e.imageStatus || ([401,403,404,429].includes(e.status)?e.status:503);
     return Response.json({error:'Project image unavailable'},{status,headers});

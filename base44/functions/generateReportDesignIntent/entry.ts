@@ -1,3 +1,4 @@
+import { writerImage } from '../../shared/privateProjectImage.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
 import { sharedReportNarrativeAccess } from '../../shared/sharedReportNarrativeAccess.js';
@@ -140,6 +141,7 @@ export default async function(req) {
       reuseVerified: generate_only !== true && body.reuse_verified === true,
       expectedContextRevision: typeof context_revision === 'string' ? context_revision : null,
       authorityEntities: base44.asServiceRole.entities,
+      readPrivatePhoto: (project,asset)=>writerImage(base44.asServiceRole,project,asset),
       invokeLLM: reportWriter(Deno.env.get('OPENAI_API_KEY')),
       projectId: project_id || null,
       versionId: version_id || null,

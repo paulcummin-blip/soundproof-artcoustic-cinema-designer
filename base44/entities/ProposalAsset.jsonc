@@ -62,7 +62,7 @@
     },
     "file_url": {
       "type": "string",
-      "description": "URL of the uploaded image file (public storage)."
+      "description": "Stable sp-photo reference for a private project image or public URL of a selected Artcoustic catalogue image. Legacy public uploads require migration."
     },
     "caption": {
       "type": "string",

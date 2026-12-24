@@ -74,7 +74,11 @@ export default function ProposalAssetsPanel({
 }) {
   const [assets, setAssets] = useState([]);
   const localPhotos = useRef([]);
-  useEffect(() => () => { releasePhotos(localPhotos.current); localPhotos.current=[]; },[projectId]);
+  const mounted=useRef(false);
+  useEffect(() => {
+    mounted.current=true;
+    return () => { mounted.current=false; releasePhotos(localPhotos.current); localPhotos.current=[]; };
+  },[projectId]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [localScope, setScopeFilter] = useState(IMAGE_SCOPE_FILTER.PROJECT);
@@ -114,6 +118,7 @@ export default function ProposalAssetsPanel({
       console.error('Failed to load project images:', err);
     }
     const { shouldCommit, pendingRefresh } = onReadEnd(refreshStateRef.current, { projectId: currentProjectId, generation });
+    if (!mounted.current) { releasePhotos(resultData); return; }
     if (!shouldCommit || currentProjectId!==projectIdRef.current) releasePhotos(resultData);
     if (shouldCommit && currentProjectId===projectIdRef.current) {
       if (resultData) {
