@@ -676,6 +676,22 @@ intentional, authorised design operation.
 
 ---
 
+### Engineering evidence identity on a new project (HEALTH-21)
+
+- Saved placement evidence is looked up only under a real design version. While a new
+  project's version is still being bound, Stage 1 and Stage 2 wait. They never send the
+  `free` placeholder to the server, and never calculate or save under it.
+- A temporary read or verification failure is never permission to replace saved evidence.
+  An uncertain write is checked against saved state before it is attempted again.
+- A failure that arrives without an error object is still recorded and alerted, and states
+  what kind of value it was. Structured contents are never copied.
+
+Enforced by `useStage1PlacementOptimiser.js`, `useStage2PlacementOptimiser.js` and
+`src/components/systemHealth/clientExperienceMonitor.js`. Protected by
+`test/health21-persistence-interruption.test.mjs`.
+
+---
+
 ### Initial loudspeaker placement (ADI-POS-01B)
 
 A newly installed front wide, side, rear or overhead loudspeaker starts in a
