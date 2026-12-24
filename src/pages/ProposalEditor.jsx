@@ -267,7 +267,6 @@ export default function ProposalEditor() {
     setProjectContext({
       projectName: project?.name || null,
       clientName: project?.client_name || null,
-      auditBrand:[account?.name,brand?.company_name,brand?.display_name_override,brand?.account_id===account?.id,dealerName],
       dealerName,
       filenameDealerName: filenameDetails.dealerName,
       filenameClientName: filenameDetails.clientName,

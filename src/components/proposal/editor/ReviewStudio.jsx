@@ -104,7 +104,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     if(missing.length)throw Error(equipmentQuantityMessage(missing));
     const [check,who,source]=await Promise.all([readAction({...args,action:'check_pages'}),identity(),resolveProposalExportSource(p)]);
     if(!check?.ok||source.sourceStatusAtExport!=='current')throw Error('The saved design needs checking before approval.');
-    const filename=buildProposalReportTitle(who?.projectName||context.projectName,p.proposal_type,{dealerName:who?.dealerName,clientName:who?.clientName,projectReference:who?.projectReference,versionNames:who?.versionNames||versions});
+    const filename=buildProposalReportTitle(who?.projectName||context.projectName,p.proposal_type,{dealerName:fixture?"TEST COPY":who?.dealerName,clientName:who?.clientName,projectReference:who?.projectReference,versionNames:who?.versionNames||versions});
     const artifact=await captureCompositionToPdf({...book.snapshot,onProgress:({message})=>status((message||'Preparing PDF…').replace(/report/gi,'proposal'))});
     if(artifact.pageCount!==book.snapshot.compositionInventory.length)throw Error('The page count changed. Please check the proposal.');
     const sha=await hashPdf(artifact.blob);
@@ -131,7 +131,8 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    const a=document.createElement('a');const url=URL.createObjectURL(proof.artifact.blob);
    a.href=url;a.download=proof.filename.replace(/\.pdf$/i,'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
- const pages=<>{v&&<ProposalPrintDocument proposal={p} projectName={context.projectName||p.title} dealerName={context.dealerName} projectReference={context.projectReference}
+ const fixture=location.hostname.startsWith("preview-sandbox--")&&p.id==="6b2d3409e25aea4f5699871d";
+ const pages=<>{v&&<ProposalPrintDocument proposal={p} projectName={context.projectName||p.title} dealerName={fixture?'TEST COPY':context.dealerName} projectReference={context.projectReference}
    versionNames={versions} coverImageUrl={context.coverImageUrl} heroImageUrl={context.heroImageUrl} logoUrl={context.logoUrl}
    sections={snapshot} validatedOptionsCopy={snapshot.some(s=>s.section_type==='presented_options'&&s.is_enabled!==false&&s.body)?'':v.options_text}
    projectImages={images} recoveredComparisonTable={comparison}/>}
@@ -183,7 +184,6 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
       {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
       <section className="mt-6 border-t pt-5 space-y-3">
        <h2 className="text-xl">Project images</h2>
-       {location.hostname.startsWith("preview-sandbox--")&&p.id==="6b2d3409e25aea4f5699871d"&&<p>Brand24 {JSON.stringify(context.auditBrand)}</p>}
        {context.imageNotice && <p role="status">{context.imageNotice}</p>}
        {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
        <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':projectPhotos.length?'No photographs are available for this design. Check the version and image settings in the Project Library.':context.imageNotice?null:'Add photographs in the Project Library to use them here.'}</p>
