@@ -22,3 +22,32 @@ test('Show safe titles, never raw draft content or unrecognised labels',()=>{
   }
   assert.equal(message([{section:'private-text'}],true),null);
 });
+
+test('Both protected project types enforce account boundaries on reads and controlled writes',async()=>{
+  const {readFileSync}=await import('node:fs');
+  function allows(rule,account,row){
+    if(typeof rule==='boolean')return rule;
+    if(rule.$and)return rule.$and.every(r=>allows(r,account,row));
+    if(rule.$or)return rule.$or.some(r=>allows(r,account,row));
+    if(rule.user_condition)return Object.entries(rule.user_condition).every(([k,v])=>account[k]===v);
+    return Object.entries(rule).every(([k,v])=>{
+      if(v==='{{user.data.account_id}}')return row[k]===account['data.account_id'];
+      if(v?.$nin)return !v.$nin.includes(row[k]);
+      if(v && Object.hasOwn(v,'$ne'))return row[k]!==v.$ne;
+      throw Error('Unmodelled condition '+k);
+    });
+  }
+  for(const name of ['Project','ProjectVersion']){
+    const {rls}=JSON.parse(readFileSync('base44/entities/'+name+'.jsonc','utf8'));
+    for(const level of ['FULL_ACCESS','SOUND_PROOF_ONLY']){
+      const user={role:'user','data.account_id':'a','data.access_level':level,'data.soundproof_access_enabled':true};
+      for(const controlled of [true,false]){
+        const own={'data.account_id':'a','data.controlled_save':controlled};
+        const other={...own,'data.account_id':'b'};
+        assert.equal(allows(rls.read,user,own),true);
+        for(const op of ['read','update','delete'])assert.equal(allows(rls[op],user,other),false);
+        for(const op of ['update','delete'])assert.equal(allows(rls[op],user,own),!controlled);
+      }
+    }
+  }
+});
