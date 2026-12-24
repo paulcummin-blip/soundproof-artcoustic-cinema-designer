@@ -6,6 +6,7 @@ import { documentTranslation } from '../../shared/international/documentTranslat
 
 /**
  * ADI-INT-02. Translations of an accepted Technical Report or Client Proposal.
+ * Translation and review use the same protected source number format (writer v2).
  * The English document is read with the caller's own access and is never written. Only
  * the append-only translation and terminology records are, through the service role.
  */
