@@ -29,17 +29,6 @@ export default function ReviewPdf({artifact,onReady}){
      if(closed)return;
      sheet.cleanup();
    }
-   if(location.hostname.startsWith('preview-sandbox--') && location.search.includes('6b2d3409e25aea4f5699871d')){
-     const preview=document.createElement('div');
-     preview.style.cssText='position:fixed;inset:0;background:#ddd;z-index:99999;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:48%;gap:4px;padding:6px';
-     for(const page of root.querySelectorAll('canvas')){
-       const c=document.createElement('canvas'); c.width=500;c.height=708;
-       c.style.cssText='width:100%;height:100%;object-fit:contain';
-       c.getContext('2d').drawImage(page,0,0,500,708);
-       preview.append(c);
-     }
-     const close=document.createElement('button');close.textContent='Close PDF grid';close.onclick=()=>preview.remove();preview.append(close);root.append(preview);
-   }
    onReady(true);
   }
   run().catch(()=>{if(!closed)error('The PDF could not be displayed. Return to the proposal and try again.');});
