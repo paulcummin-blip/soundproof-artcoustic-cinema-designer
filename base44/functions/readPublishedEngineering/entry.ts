@@ -145,14 +145,18 @@ export default async function(req) {
     const publication = findPublication(cacheRecord, fingerprint);
 
     if (!publication || (!explicitFingerprint && !resolvesSelection(project,version,cacheRecord,publication))) {
-      if(publication){
+      if(publication && access.isMasterAdmin && projectId==='6b2c6dab3629e02b9abacbbc'){
+        for(const name of ['ProjectAssetExport','ProposalAsset','ReportSnapshot','ProjectVersion','ProjectAnalysisCache']){
+          const rows=await service.entities[name].filter({project_id:projectId},'-created_date',25,0,['id','account_id','version_id','updated_date']);
+          console.warn('HEALTH-23 '+name,JSON.stringify(rows.map(r=>[r.id,r.account_id,r.version_id,r.updated_date])));
+        }
         const frozen=publication.report_snapshot?.report_project;
         console.warn('HEALTH-23 selection',JSON.stringify({
           projectId,versionId,
           cacheProject:cacheRecord.project_id===project.id, cacheVersion:cacheRecord.version_id===version.id,
           versionOwner:version.account_id===project.account_id, cacheOwner:cacheRecord.account_id===project.account_id,
           cacheMatchesVersion:cacheRecord.account_id===version.account_id, frozenOwner:frozen?.account_id===project.account_id,
-          master:access.isMasterAdmin, projectOwner:project.account_id, resultOwner:cacheRecord.account_id, versionAccount:version.account_id,
+          fp:version.published_fingerprint, frozenAccount:frozen?.account_id,master:access.isMasterAdmin, projectOwner:project.account_id, resultOwner:cacheRecord.account_id, versionAccount:version.account_id,
           cacheId:cacheRecord.id, created:project.created_date,
           time:publication.published_at===version.published_at,
           fingerprint:publication.engineering_fingerprint===version.published_fingerprint,
