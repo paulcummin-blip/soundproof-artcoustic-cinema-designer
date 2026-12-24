@@ -1,7 +1,7 @@
 {
   "name": "ProductPrice",
   "type": "object",
-  "description": "Canonical Sound Proof Product Master record. One record per commercial SKU. Product identity, availability, selector roles and retail pricing live here; detailed acoustic engineering remains linked through engineering_key. Reads are capability-gated and writes are platform-admin only.",
+  "description": "Canonical Sound Proof Product Master record. One record per commercial SKU. Product identity, availability, selector roles and UK retail pricing live here; detailed acoustic engineering remains linked through engineering_key. ADI-INT-01B: only administrators read it directly. Every dealer receives the catalogue, and only the prices their verified account may see, through getAuthorizedProductMaster.",
   "properties": {
     "sku": {
       "type": "string",
@@ -82,23 +82,9 @@
   ],
   "rls": {
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "data.access_level": "FULL_ACCESS"
-          }
-        },
-        {
-          "user_condition": {
-            "data.access_level": "PRICE_LIST_ONLY"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "create": {
       "user_condition": {
