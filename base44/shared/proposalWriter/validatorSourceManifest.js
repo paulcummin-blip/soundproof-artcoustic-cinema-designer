@@ -16,7 +16,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
   'base44/shared/proposalWriter/writerDesignStageRules.js': 'a26d5ff98a2eaf4f6de929cc62cba7e7bc2632540f12d44ded72e8cb7f8bdbb7',
-  'base44/shared/proposalWriter/writerContractSchema.js': '43984b7a3603b8ca37b0895b1f7b7ade32f613e2de70fbf0679840320418ecf9',
+  'base44/shared/proposalWriter/writerContractSchema.js': 'd433eba5d00da8327585a9ee580f3e7a5c4c14cdb542565eea2fffd2f919c2ba',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
@@ -48,7 +48,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': '73b73d95933c998cab4599f7c8c37dfb2193b5cd0431132b4bb09711b68cccc1',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '4343a4fde2e6e4ffe469e9c97c0679adfb796f6abb5099da8efa227829b02254',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
   // The cinema sound editorial knowledge: the opening and overview direction and the

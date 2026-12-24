@@ -1,3 +1,4 @@
+import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';
 import { sharedProposalGenerationAccess } from '../../shared/sharedProposalDocuments.js';
 import { contextRevision } from '../../shared/designContext/designContextPersistence.js';
@@ -506,7 +507,7 @@ export default async function(req) {
       suppliedSnapshots, project, client_brief, resolvedType, resolvedVersionIds, versionLabelById,
       recordedIntentByVersion, installerFrozen,
     });
-    console.log(`[generateProposal] ADI stage 1 interpretation | ${formatInterpretationForLog(primaryInterpretation)}`);
+    console.log(`[generateProposal] prompt=${WRITER_PROMPT_VERSION} ADI stage 1 interpretation | ${formatInterpretationForLog(primaryInterpretation)}`);
 
     // ── The designer's clarifications ──
     // The answers to ADI's questions are project-specific context: the designer's own

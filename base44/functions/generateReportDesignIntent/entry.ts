@@ -1,3 +1,4 @@
+import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
 import { sharedReportNarrativeAccess } from '../../shared/sharedReportNarrativeAccess.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
@@ -245,7 +246,7 @@ export default async function(req) {
     // attempt, not a record.
     if (!attempt.ok) {
       console.log(
-        `[generateReportDesignIntent] refused reason=${attempt.reason} project=${project_id} version=${version_id} `
+        `[generateReportDesignIntent] prompt=${WRITER_PROMPT_VERSION} refused reason=${attempt.reason} project=${project_id} version=${version_id} `
         + `by=${user.email || user.id} detail=${attempt.detail || 'none'} provenance=${JSON.stringify(attempt.writing_provenance || null)}`,
       );
 

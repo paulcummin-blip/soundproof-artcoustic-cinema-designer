@@ -164,7 +164,8 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // Generation 44 is BRIEF-03: the installer's professional direction, frozen with the
 // proposal, reaches the writer as a distinct source. Wording and input only.
 // Generation 45 aligns Dynamic Range with the commercial surplus guard.
-const CURRENT = 'proposal-writer-prompt-45';
+// Generation 46 separates a verified model total from its positions.
+const CURRENT = 'proposal-writer-prompt-46';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);
@@ -227,4 +228,9 @@ test('Dynamic Range leaves P14 margins to the evidence table', () => {
   const instructions = JSON.stringify(input) + buildWriterPrompt({ input });
   assert.doesNotMatch(instructions, /Only Parameter 14 states|Parameter 14 alone may|margin of predicted bass capability over the selected target/i);
   assert.match(instructions, /Leave bass output figures and margins to the evidence table/i);
+});
+
+test('the writer separates a model total from individual positions', () => {
+  const prompt = buildWriterPrompt({ input: buildWriterInput({ pack }) });
+  assert.match(prompt, /Describe positions separately without repeating the model name beside a partial count/);
 });
