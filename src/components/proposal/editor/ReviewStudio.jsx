@@ -1,4 +1,4 @@
-import {projectPhoto} from '../../../../shared/proposalApproval/projectPhoto.js';
+import {projectPhoto} from '@/shared/reportVisualContext';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
 import React,{useCallback,useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {base44} from '@/api/base44Client';

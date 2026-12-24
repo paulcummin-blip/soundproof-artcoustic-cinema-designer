@@ -9,3 +9,5 @@
 
 export * from '../../base44/shared/reportDesignIntent/reportVisualContext.js';
 export { default } from '../../base44/shared/reportDesignIntent/reportVisualContext.js';
+// The Project Library photograph rule, served through this already bundled entry.
+export { projectPhoto } from '../../base44/shared/proposalApproval/projectPhoto.js';
