@@ -74,7 +74,14 @@ export function reportUploadReceiptApi({ invoke, entry, update }) {
         ? await call({ action: 'report_upload_status', operation_id })
         : { state: 'unprepared' };
       if (receipt?.state === 'unprepared') {
-        receipt = await call({ action: 'report_upload_prepare', operation_id, sha256: entry.uploadSha256, size: entry.uploadSize });
+        try {
+          receipt = await call({ action: 'report_upload_prepare', operation_id, sha256: entry.uploadSha256, size: entry.uploadSize });
+        } catch (err) {
+          const code = err?.response?.data?.error || err?.code || err?.message;
+          if (code === 'REPORT_PREPARATION_UNCONFIRMED') throw new Error('The library could not confirm the upload request. Keep this tab open and choose Retry storage to check this PDF again.');
+          if (code === 'REPORT_PDF_IDENTITY_CONFLICT') throw new Error('This save request already belongs to another PDF. Check the saved document in the Project Library before starting a new report.');
+          throw err;
+        }
       }
       if (receipt?.sha256 !== entry.uploadSha256 || receipt?.size !== entry.uploadSize) throw new Error('The upload receipt does not match this completed PDF. No upload was started.');
       if (receipt.state === 'stored') return assertUploadReceipt(receipt, entry);

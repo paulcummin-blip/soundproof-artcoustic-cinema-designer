@@ -125,6 +125,9 @@ export async function handleReportUpload({ service, caller, user, body, file = n
         report_upload: { state: 'ready', sha256: body.sha256, size: Number(body.size), prepared_at: now() },
       } });
       receipt = await read();
+      // A delayed read is not evidence of a different PDF. Never repeat the write here.
+      if (!receipt) receipt = await read();
+      if (!receipt) throw fail('REPORT_PREPARATION_UNCONFIRMED', 503);
     }
     if (!same(receipt)) throw fail('REPORT_PDF_IDENTITY_CONFLICT');
     return view(receipt);

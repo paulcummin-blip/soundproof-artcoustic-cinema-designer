@@ -69,7 +69,7 @@ export default function GenerateStep({
           {GENERATION_PHASE.FAILED}
         </h3>
         <p role="alert" className="text-sm text-[#8A3A3A] mt-3 mb-2 max-w-md">{error || "ADI could not finish this proposal."}</p>
-        <p className="text-sm text-[#8A8477] mb-4 max-w-md">{PHASE_DETAIL[GENERATION_PHASE.FAILED]}</p>
+        {!error && <p className="text-sm text-[#8A8477] mb-4 max-w-md">{PHASE_DETAIL[GENERATION_PHASE.FAILED]}</p>}
 
         {incidentRecorded && incidentReference && (
           <p className="text-xs text-[#625143] mb-6 max-w-md">

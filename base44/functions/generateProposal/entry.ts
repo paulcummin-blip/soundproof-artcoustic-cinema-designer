@@ -1,3 +1,4 @@
+import { draftReviewMessage } from '../../shared/proposalWriter/draftReviewMessage.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';
 import { sharedProposalGenerationAccess } from '../../shared/sharedProposalDocuments.js';
@@ -76,6 +77,7 @@ export default async function(req) {
   let sharedAccess = null;
   let sectionRecords = [];
   let incidentContext = null;
+  let reviewMessage = null;
   let protectNarrative = false;
   let requestProjectId = null;
   let requestAccountId = null;
@@ -709,6 +711,7 @@ export default async function(req) {
           ? (attempt.correction?.succeeded ? 'Bounded wording correction succeeded.' : 'Bounded wording correction attempted but failed.')
           : 'No automatic recovery available.',
       };
+      reviewMessage = draftReviewMessage(violations, resolvedVersionIds.length === 1);
       throw new Error(WRITER_DRAFT_REJECTED_MESSAGE);
     }
 
@@ -879,7 +882,7 @@ export default async function(req) {
     }
 
     return Response.json({
-      error: dealerMessage,
+      error: cleanupSucceeded && !unconfirmed && recoveryAvailable && reviewMessage ? reviewMessage : dealerMessage,
       cleanup_succeeded: unconfirmed ? false : cleanupSucceeded,
       proposal_id: cleanupSucceeded ? null : proposal?.id || null,
       incident_reference: incidentResult?.reference || null,
