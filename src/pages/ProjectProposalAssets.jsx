@@ -117,7 +117,6 @@ function ProjectLibrary({ user, canonical }) {
             renders nothing for anyone else, and nothing when the session has had
             no failure. */}
         <ProjectLibraryStorageDiagnostics className="mb-6" />
-        <SampleReadCheck user={user} projectId={projectId} />
 
         {!other && <ProjectLibraryTabs active={activeTab} onChange={setActiveTab} disabled={busy} />}
 
@@ -170,48 +169,3 @@ function ProjectLibrary({ user, canonical }) {
     </div>
   );
 }
-import {base44 as qaClient} from '@/api/base44Client';
-import {resolveIssuedDocumentUrl} from '@/components/library/issuedDocument/issuedDocumentActions';
-const qaCases = [
-  ['6b2d6b8dcb26a2ba3cf8f2d0','6b2d5f6fd1683aa7554ada76','6b2d6c0a8d4097f2be9c6633','6b2da6b6186a69b66e5f0585','6b2da6b6cfe45dbb7f5422be','6b2da6b7cc49d26c123645b4'],
-  ['6b2d6ba44261d8aa0935c11f','6b2d5f8c1cbf7bd7e2788095','6b2d6c0a8d4097f2be9c6634','6b2da6b8a2c77eb42ea8edec','6b2da6b944c1b3beb0285499','6b2da6b9a7092b14ddc49bf0']
-];
-function SampleReadCheck({user, projectId}) {
-  const [log,setLog]=React.useState('');
-  const mine=qaCases.findIndex(([uid,account,p])=>user?.id===uid && user.account_id===account && projectId===p);
-  if(mine<0 || user.role!=='user'|| !['preview--sound-proof-cinema-designer.base44.app','preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app'].includes(location.hostname) || new URLSearchParams(location.search).get('base44_data_env')!=='dev') return null;
-  async function check(){
-    let lines=['Test files '+(mine?'B':'A')];
-    setLog('Checking');
-    try{
-      const me=await qaClient.auth.me();
-      if(me.id!==user.id || me.role!=='user' || me.account_id!==user.account_id)throw Error();
-      for(const index of [mine,1-mine]) {
-        const [uid,acct,p,...assets]=qaCases[index];
-        for(const [j,id] of assets.entries()){
-          const label=(index===mine?'Own ':'Other ')+['report','proposal','image'][j];
-          try {
-            const entity=j===2?qaClient.entities.ProposalAsset:qaClient.entities.ProjectAssetExport;
-            const list=await entity.filter({id,project_id:p},'-created_date',2);
-            const rows=Array.isArray(list)?list:list.items;
-            if(!rows.length){lines.push(label+' no record');continue}
-            const item=rows[0];
-            if(rows.length!==1 || item.id!==id||item.project_id!==p||item.account_id!==acct)throw Error();
-            if(index!==mine){lines.push(label+' UNEXPECTED READ');continue}
-            const url=j===2?item.file_url:await resolveIssuedDocumentUrl(item);
-            if(!url || !url.startsWith('https://'))throw Error();
-            const r=await fetch(url,{cache:'no-store',credentials:'omit'});
-            if(!r.ok){lines.push(label+' HTTP '+r.status);continue}
-            const buf=await r.arrayBuffer();
-            const format=new TextDecoder().decode(buf.slice(0,5));
-            const valid=j===2?r.headers.get('Content-Type')?.startsWith('image/') && (await createImageBitmap(new Blob([buf]))).width>0:format==='%PDF-';
-            lines.push(label+' '+(valid?'OK':'INVALID')+' '+buf.byteLength+' bytes '+(j===2?'without credentials':item.file_uri?'private':'public'));
-          }catch(e){lines.push(label+' error '+(e.status||e.response?.status||e.name))}
-        }
-      }
-      setLog(lines.join(' • '));
-    } catch(e){setLog('Identity check stopped')}
-  }
-  return <aside><button type="button" disabled={log==='Checking'} onClick={check}>Check sample files</button><p>{log}</p></aside>
-}
-
