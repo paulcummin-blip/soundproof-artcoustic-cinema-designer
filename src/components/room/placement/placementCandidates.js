@@ -102,8 +102,7 @@ function overheadCandidates(speakers, roles, ctx) {
       const gaps = uniq([...rows.front.map(y => mid-y), ...rows.rear.map(y => y-mid)]);
       for (const gap of gaps) {
         const front = mid-gap, rear = mid+gap;
-        if (gap > 0 && front >= half.y && rear <= dims.lengthM-half.y &&
-            front <= byBand.front.y2 && rear >= byBand.rear.y1)
+        if (gap >= half.y && front >= half.y && rear <= dims.lengthM-half.y)
           out.push(build(pairs[0], { front, mid, rear }));
       }
     }
