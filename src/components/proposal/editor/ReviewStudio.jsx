@@ -35,7 +35,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  const revision=layer?.document_revision;
  const snapshot=v?.document_sections||[];
  const outdated=!!brief.record?.revision&&!p.metadata?.without_brief&&asBrief(brief.record.summary)!==(p.client_brief||'');
- const key=JSON.stringify([revision,context.projectName,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images.map(a=>[a.id,a.file_url]),versions,!!comparison,retry]);
+ const key=JSON.stringify([revision,context.projectName,context.clientName,context.projectReference,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images,versions,!!comparison,retry]);
  const [picked,pick]=useState(null);
  const choice=useRef(null);
  const block=!ready||dirty||!!panel?.brief||!!panel?.slot||paused||!!busy||loading;
@@ -99,7 +99,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  function finish(){
   if(!ready||issues||dirty||!book?.snapshot||block||book.unused.length||picked)return;
   return work('Checking the final pages…',async()=>{
-    if(proof?.key===key){display(false);setStage('proof');return;}
+    if(proof?.key===key && proof.snapshot===book.snapshot){display(false);setStage('proof');return;}
     const missing=unresolvedPackageQuantities(p.engineering_snapshot);
     if(missing.length)throw Error(equipmentQuantityMessage(missing));
     const [check,who,source]=await Promise.all([readAction({...args,action:'check_pages'}),identity(),resolveProposalExportSource(p)]);
@@ -112,7 +112,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   });
  }
  function issue(){
-   if(!proof||proof.key!==key||!pdfReady||saved)return;
+   if(!proof||proof.key!==key||proof.snapshot!==book?.snapshot||!pdfReady||saved)return;
    return work('Confirming approval…',async()=>{
     const res=await readAction({...args,action:'approve_document',pdf_sha256:proof.sha,pages:proof.artifact.pageCount});
     if(!res.ok||res.revision!==revision)throw Error('Approval was not confirmed.');
@@ -154,7 +154,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
     <button className={action04} disabled={!ready||!!issues||block||!!picked||!!book?.unused.length} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
-    <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
+    <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key||proof?.snapshot!==book?.snapshot} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
     <><button className={soft04} onClick={revise}>New revision</button>{translate}<button className={action04} onClick={download}>Download PDF</button></>}
    </div>
   </header>
