@@ -273,7 +273,7 @@ export function useReportSnapshot({
           : async () => room,
       });
 
-      const refreshing = !!saved?.id && !readStoredEvidence(saved);
+      const refreshing = !!saved?.id && saved.status !== REPORT_SNAPSHOT_STATUS.STALE && !readStoredEvidence(saved);
       const record = buildSnapshotRecord({
         projectId,
         versionId,
@@ -318,6 +318,7 @@ export function useReportSnapshot({
       });
       // The write is only a save once the database has accepted the record. A
       // write that returned no stored record is a failure, never a success.
+      if (written?.status === REPORT_SNAPSHOT_STATUS.STALE) throw new Error('The refreshed report was not accepted.');
       if (!written?.id) throw new Error('The saved report was not confirmed by the database.');
       if (mountedRef.current) {
         setSaved(written);

@@ -651,7 +651,8 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // the writer.
   // An explicit update replaces stale frozen evidence first. The confirmed
   // snapshot save republishes savedReport and enables one writer invocation.
-  const refreshingEvidence = updateRequested && (!savedReport.resolved || !!savedReport.error ||
+  // The writer also checks the stored status, even when fingerprints agree.
+  const refreshingEvidence = updateRequested && (savedReport.saved?.status === REPORT_SNAPSHOT_STATUS.STALE || !savedReport.resolved || !!savedReport.error ||
     (savedReport.saved && !savedReport.presentationOnlyMove && savedReport.currentFingerprint &&
       savedReport.saved.source_fingerprints?.engineeringFingerprint !== savedReport.currentFingerprint));
   // Opened to translate: the saved report is read, and nothing is generated or saved.
@@ -1043,18 +1044,19 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // publication.
   useReportActionIntent({
     requested: reportIntent.exportPdf,
-    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE,
+    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE && !refreshingEvidence,
     onRun: handleStoreOnly,
   });
   useReportActionIntent({
     requested: reportIntent.autoStore || reportIntent.updateReport || reportIntent.regenerateIntent,
-    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE,
+    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE && !refreshingEvidence,
     onRun: handleStoreOnly,
   });
   useReportActionIntent({
     requested: reportIntent.updateReport,
     ready: reportReady
-      && reportSnapshot.status === REPORT_SNAPSHOT_STATUS.STALE
+      && !reportSnapshot.loading
+      && (reportSnapshot.status === REPORT_SNAPSHOT_STATUS.STALE || reportSnapshot.saved?.status === REPORT_SNAPSHOT_STATUS.STALE)
       && !reportSnapshot.saving,
     onRun: reportSnapshot.regenerate,
   });
