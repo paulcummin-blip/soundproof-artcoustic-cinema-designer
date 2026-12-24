@@ -491,6 +491,7 @@
         }
       }
     },
+    "initial_version_claim": { "type": "string", "nullable": true },
     "active_version_id": {
       "type": "string",
       "description": "ID of the active ProjectVersion. Single source of truth for which version is currently loaded in the Room Designer. Null = not yet migrated (legacy project). When set, the Room Designer loads this version's design_state. There is NO is_active flag on ProjectVersion \u2014 this pointer is the only authority.",

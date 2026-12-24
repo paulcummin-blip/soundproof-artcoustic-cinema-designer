@@ -67,14 +67,14 @@ export default function RoomDesignerHeader({
 
   // The version the report area opens for: the version being edited — the same
   // version the Project CAD export names — never another version's saved report.
-  const reportVersionId = activeVersionRecord?.id || activeVersionId || null;
+  const reportVersionId = loadedVersionId ? (activeVersionRecord?.id === loadedVersionId ? loadedVersionId : null) : activeVersionRecord?.id || activeVersionId || null;
 
   // Base44 preview mirrors the iframe path into its outer route. A client-side
   // path-only transition could update that outer route while leaving the Room
   // Designer tree mounted. Load the same explicit project/version URL used by a
   // direct report open so the router and ProjectGate start from one identity.
   const openReport = (pathname, options = {}) => {
-    if (!effectiveProjectId) return;
+    if (!effectiveProjectId || !reportVersionId) return;
     const params = new URLSearchParams();
     params.set("projectId", effectiveProjectId);
     if (reportVersionId) params.set("versionId", reportVersionId);
@@ -159,7 +159,7 @@ export default function RoomDesignerHeader({
             engineeringFingerprint={workflowStatus?.engineeringFingerprint || null}
             workflowStatus={deferred || (!isLoaded && !hasError) ? { ...workflowStatus, loading: true } : workflowStatus}
             onRetryVerification={workflowStatus?.retry || null}
-            disabled={!isLoaded || checking || deferred}
+            disabled={!isLoaded || checking || deferred || !reportVersionId}
             onOpenReport={handleProjectReportClick}
             priceData={priceData}
           />

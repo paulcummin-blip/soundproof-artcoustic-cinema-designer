@@ -136,6 +136,12 @@ export default function CreateProjectStatusPanel({ status, onPurchaseProjects, o
     );
   }
 
+  if (status === 'ELIGIBILITY_CHECK_FAILED' || status === 'FORBIDDEN') {
+    return <div role="alert" className="space-y-4 py-4">
+      <p>{status === 'FORBIDDEN' ? 'Sound Proof access is disabled for this login.' : 'Sound Proof could not verify your account.'} Contact Sound Proof support before trying again.</p>
+      <Button onClick={onClose}>Close</Button>
+    </div>;
+  }
   // CREATION_FAILED (default)
   return (
     <div className="space-y-6 font-body py-4">

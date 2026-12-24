@@ -7,7 +7,7 @@ import {
 } from '../../shared/projectCorrespondence.js';
 import { isRsCommercialProjectBlocked, rsCommercialReleaseBlocked } from '../../shared/richerSoundsCommercialRelease.js';
 import { hasPendingStoreCharge, readRsAllocations, rsCentralPosition } from '../../shared/rsAllocationLedger.js';
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import { getAvailableCapacity, getCapacityLedgerEntries, findActivationEntry } from '../../shared/capacityAuthority.js';
 import { findEffectivePromotion } from '../../shared/promotionAuthority.js';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -79,7 +79,7 @@ export default async function(req) {
     // ── 1. Resolve authoritative account_id from the authenticated user ──
     const userRecords = await base44.asServiceRole.entities.User.filter({ id: user.id });
     const authoritativeUser = (Array.isArray(userRecords) && userRecords.length > 0) ? userRecords[0] : null;
-    const accountId = authoritativeUser?.account_id || null;
+    let accountId = authoritativeUser?.account_id || null;
     const userRole = authoritativeUser?.role || user?.role || 'user';
     const isAdmin = userRole === 'admin';
 
@@ -261,7 +261,11 @@ export default async function(req) {
     if (isAdmin) {
       if (accountId) {
         const [adminAccount] = await base44.asServiceRole.entities.Account.filter({ id: accountId });
-        if (!adminAccount) return Response.json({ status: 'ELIGIBILITY_CHECK_FAILED' }, { status: 403 });
+        // A master administrator can use the existing accountless INTERNAL path
+        // in isolated test data. Never attach a production account or dealer to it.
+        if (!adminAccount && user.role === 'admin' && accessContext.isMasterAdmin &&
+            req.headers.get('X-Data-Env') === 'dev') accountId = null;
+        else if (!adminAccount) return Response.json({ status: 'ELIGIBILITY_CHECK_FAILED' }, { status: 403 });
         if (isRsCommercialProjectBlocked(adminAccount)) return rsCommercialReleaseBlocked();
       }
       let adminProject = null;
@@ -269,8 +273,8 @@ export default async function(req) {
         adminProject = await base44.asServiceRole.entities.Project.create({
           ...projectFields,
           account_id: accountId || null,
-          dealer_account_id: dealerAccountId || null,
-          dealer_name: dealerName || null,
+          dealer_account_id: accountId ? dealerAccountId || null : null,
+          dealer_name: accountId ? dealerName || null : null,
           commercial_tier: 'INTERNAL',
           lifecycle_status: 'Draft',
         });

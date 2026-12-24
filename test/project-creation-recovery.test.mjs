@@ -7,6 +7,7 @@ function makeService({ project = null, ledger = null, usage = null, ledgerCreate
   const state = { project, ledger, usage, ledgerCreateThrows, usageCreateThrows, capacity, receiptUpdates: [] };
   const service = {
     entities: {
+      Account: { async filter({ id }) { return [{ id, dealer_group: null }]; } },
       Project: {
         async filter(q) { return q?.id && state.project?.id === q.id ? [state.project] : []; },
         async update() { return state.project; },

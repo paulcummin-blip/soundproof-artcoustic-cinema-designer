@@ -49,8 +49,10 @@ export function computeP10RspNormalisedSpread(seatUppers, rspUppers) {
   const rolesUsed = [];
 
   for (const role of P10_UPPER_ROLES) {
-    const seatVal = seatUppers[role]?.value;
-    const rspVal  = rspUppers[role]?.value;
+    // Seat metrics label the middle pair TL/TR. Count each physical role once.
+    const alias = role === 'TML' ? 'TL' : role === 'TMR' ? 'TR' : role;
+    const seatVal = (seatUppers[role] ?? seatUppers[alias])?.value;
+    const rspVal = (rspUppers[role] ?? rspUppers[alias])?.value;
     // Include only channels with finite SPL at both the seat and RSP
     if (isNum(seatVal) && isNum(rspVal)) {
       normalisedDeltas.push(seatVal - rspVal);
