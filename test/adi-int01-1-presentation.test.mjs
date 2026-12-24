@@ -63,7 +63,7 @@ test('the page header carries no statement about the master language', () => {
 
 test('the supporting message describes the master language as English', () => {
   const page = readPage();
-  assert.ok(page.includes('You can save your language preferences now. The application and documents will remain in English until translations are available.'));
+  assert.ok(page.includes('The application stays in English. To translate a Technical Report or Client Proposal, open the approved document and choose Translate.'));
   assert.equal(page.includes('remain in British English'), false);
 });
 

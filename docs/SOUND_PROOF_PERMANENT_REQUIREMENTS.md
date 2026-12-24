@@ -1225,6 +1225,39 @@ and `test/adi-int01b-price-lists.test.mjs`.
 
 ---
 
+## 21. Document translation (ADI-INT-02)
+
+- Only the Technical Report and the Client Proposal are translated. The application stays in
+  English. The accepted `en-GB` document is never written, re-approved or re-issued by a
+  translation, and is stored beside every revision made from it.
+- The server reads the accepted English itself, through the existing access, acceptance and
+  approval authorities, and refuses page text that does not carry it. A translation is bound
+  to the exact English on the page. Any change to it makes the approval stale.
+- Every printed passage is covered: narrative, headings, labels, lists, table text and
+  drawing captions. Words inside pictures stay in English, and the designer is told so.
+- Figures, units, prices, RP22 levels and parameters, products, codes and names must appear
+  exactly as in the English. Decimal points are not localised. Quantities in words, approved
+  terms, completeness and formatting are checked, then an editorial check looks for omitted,
+  invented or altered meaning. A check that did not run is never a pass.
+- Terminology must be approved by a master administrator before a language can be used.
+  Suggested terms are never used until approved. Changing terms re-opens approvals.
+- Drafts, edits, approvals and terminology are append-only. A save against an older revision
+  is refused. Approval is always a person's explicit act.
+- Translated pages use the document's own components, compositor, continuation composer and
+  capture. Nothing is shrunk, stretched, clipped or withheld to fit: a translation that does
+  not fit is refused by name. A language is offered only when the embedded document font
+  holds its characters, and that font is loaded before capture.
+- A translated PDF is its own document type and names its approved revision, never the
+  proposal or report, so it can never mark an English original as issued.
+- Projects shared for editing are not translated.
+
+**Enforced by** `base44/shared/international/documentTranslation/`, `archive.js`,
+`documentTranslation`, `src/components/documentTranslation/`, the `AdiTranslationRevision`
+access rules and `test/adi-int02-document-translation.test.mjs`. The page and PDF proof is
+`test/translated-pdf-proof/`. Checkpoint: `docs/ADI_INT_02_CHECKPOINT.md`.
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

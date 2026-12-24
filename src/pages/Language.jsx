@@ -261,7 +261,7 @@ function Preferences({originProjectId,user}){
     <div className="mx-auto max-w-4xl space-y-5">
       <LanguageHeader project={data?.project||null} showProject={scope==='project'&&!!selected}
         backLabel={canonical.projectId?'Back to Project':'Back to Projects'} onBack={goBack} disabled={busy}/>
-      <p className="rounded-lg border border-[#D7D1C6] bg-[#F0EBE2] p-4 text-[#625143]">You can save your language preferences now. The application and documents will remain in English until translations are available.</p>
+      <p className="rounded-lg border border-[#D7D1C6] bg-[#F0EBE2] p-4 text-[#625143]">The application stays in English. To translate a Technical Report or Client Proposal, open the approved document and choose Translate.</p>
 
       <div role="tablist" aria-label="Settings scope" className="flex flex-wrap gap-2">
         {tabs.map(k=><button key={k} type="button" role="tab" aria-selected={k===scope} aria-pressed={k===scope} disabled={busy}

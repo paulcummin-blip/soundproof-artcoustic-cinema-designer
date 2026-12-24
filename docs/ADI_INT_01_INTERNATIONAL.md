@@ -32,8 +32,11 @@ control, so a designer can still add a variant the catalogue does not list.
 
 The supporting message on that page reads:
 
-> You can save your language preferences now. The application and documents will
-> remain in English until translations are available.
+> The application stays in English. To translate a Technical Report or Client
+> Proposal, open the approved document and choose Translate.
+
+(ADI-INT-02 replaced the earlier sentence, which said documents would stay in
+English until translations were available.)
 
 ## 2. Administration, pricing and brand
 
