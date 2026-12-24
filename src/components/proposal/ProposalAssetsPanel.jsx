@@ -1,3 +1,5 @@
+import { readProjectRecord } from '@/components/state/projectReadCache';
+import { imageOwner } from '@/components/library/gallery/imageOwner';
 import { imageDestination } from '@/components/library/libraryNavigation';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -59,13 +61,11 @@ import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypograph
  *
  * Props:
  * - projectId: string (null if no active project)
- * - accountId: string (null for admin)
  * - versions: the project's saved versions — the name authority, and the options
  *   on each stored image's scope choice.
  */
 export default function ProposalAssetsPanel({
   projectId,
-  accountId,
   activeVersionId = null,
   versions = [],
   scopeFilter: selectedScope, onBusy, onCounts,
@@ -224,6 +224,16 @@ export default function ProposalAssetsPanel({
     }
     setNotice(null);
     setUploading(true);
+    let accountId;
+    try {
+      accountId = await imageOwner(projectId, readProjectRecord);
+      if (projectIdRef.current !== projectId) throw new Error('Project switched');
+    } catch {
+      setUploading(false);
+      setLibraryOpen(false);
+      setNotice('We couldn’t verify the project owner. No images were added. Check the project and try again.');
+      return;
+    }
     const results = await Promise.allSettled(images.slice(0, accepted).map(async (file, index) => {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       await base44.entities.ProposalAsset.create({
@@ -269,6 +279,16 @@ export default function ProposalAssetsPanel({
     }
     setNotice(null);
     setUploading(true);
+    let accountId;
+    try {
+      accountId = await imageOwner(projectId, readProjectRecord);
+      if (projectIdRef.current !== projectId) throw new Error('Project switched');
+    } catch {
+      setUploading(false);
+      setLibraryOpen(false);
+      setNotice('We couldn’t verify the project owner. No images were added. Check the project and try again.');
+      return;
+    }
     const results = await Promise.allSettled(selected.slice(0, accepted).map((image, index) => (
       base44.entities.ProposalAsset.create(buildLibraryAssetRecord({
         image,
