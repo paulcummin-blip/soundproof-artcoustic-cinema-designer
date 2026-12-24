@@ -773,26 +773,34 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     navigate(`/RoomDesigner?${params.toString()}`);
   };
 
-  const proposalIdentity = selectedProjectId ? (
-    <div className="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-      <div className="border-l-4 border-[#213428] pl-4 flex-1 min-w-0" aria-label="Proposal project">
-        <div className="text-xs uppercase tracking-widest text-[#625143]">Creating proposal for</div>
-        <div className="text-lg text-[#1B1A1A]">{selectedProject?.name || 'Identifying project…'}</div>
-        {selectedProject && <div className="text-sm text-[#625143]">Client: {selectedProject.client_name || 'Not recorded'} · Reference: {selectedProject.project_reference || 'Not recorded'}</div>}
-        <div className="text-sm text-[#625143]">Version: {selectedVersionIds.map((id) => canonicalVersions.find((v) => v.id === id)?.version_name || 'Identifying version…').join(', ') || 'Not selected'}</div>
-        {restoredDraft?.projectId === selectedProjectId && <div className="text-xs text-[#625143] mt-1">Resumed proposal draft for this project.</div>}
+  const proposalIdentity = (
+    <header className="mb-6 rounded-xl bg-[#213428] px-5 py-5 sm:px-7 sm:py-6 text-white" aria-label="Proposal project">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-base font-bold uppercase tracking-[0.12em] text-[#F5F4F0]">{regenerateFrom ? 'Create New Revision' : 'Create Client Proposal'}</h1>
+        <div className="flex flex-wrap items-center gap-4">
+          {onCancel && <button type="button" disabled={briefBusy || generating} onClick={onCancel}
+            className="text-sm font-semibold text-white underline underline-offset-4 disabled:opacity-50">Project Library</button>}
+          {selectedProjectId && <button type="button" disabled={briefBusy || generating} onClick={handleBackToSystemDesigner}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#F5F4F0] px-4 py-2.5 text-sm font-bold text-[#213428] hover:bg-white disabled:opacity-50">
+            <ArrowLeft size={17} aria-hidden="true"/>Back to Project
+          </button>}
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={handleBackToSystemDesigner}
-        className="flex items-center gap-2 px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-white shrink-0 self-start transition-colors hover:bg-[#3E4349]"
-        style={{ backgroundColor: '#213428', fontFamily: 'Didact Gothic, sans-serif' }}
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        Back to System Designer
-      </button>
-    </div>
-  ) : null;
+      {selectedProjectId && <div className="mt-3">
+        <h2 className="text-3xl sm:text-4xl font-bold leading-tight [overflow-wrap:anywhere]">{selectedProject?.name || 'Opening project…'}</h2>
+        <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 border-t border-white/25 pt-4">
+          {[
+            ['Client', selectedProject?.client_name],
+            ['Reference', selectedProject?.project_reference],
+            [selectedVersionIds.length>1?'Design versions':'Design version', selectedVersionIds.map(id=>canonicalVersions.find(v=>v.id===id)?.version_name || 'Loading…').join(', ')],
+          ].map(([label, value])=>value ? <div key={label} className="min-w-0 max-w-full">
+            <dt className="text-xs uppercase tracking-[0.1em] text-[#D5DCD2]">{label}</dt>
+            <dd className="mt-0.5 text-lg font-bold [overflow-wrap:anywhere]">{value}</dd>
+          </div> : null)}
+        </dl>
+      </div>}
+    </header>
+  );
 
   const direct=projectLocked && canonicalVersionCount===1 && proposalType==='system_summary';
   useEffect(()=>{
@@ -909,7 +917,6 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const visibleStepIndexes = STEPS.map((_, i) => i).filter((i) => !(
     (i === 0 && projectLocked) || (i === 1 && typeStepHidden)
   ));
-  const visiblePosition = Math.max(1, visibleStepIndexes.filter((i) => i <= step).length);
   const previousVisibleStep = [...visibleStepIndexes].reverse().find((i) => i < step);
 
   const handleNext = () => {
@@ -922,25 +929,16 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   return (
     <div>
       {imageryDialog}
-      <div className="text-[11px] uppercase tracking-[0.24em] text-[#A79E8C] mb-4">
-        {step===3?'Client Brief   /   Create Proposal   /   Review & Edit   /   Finish':'Client Proposal'}
-      </div>
-      <h2
-        className="text-[32px] leading-none font-normal text-[#1B1A1A] tracking-tight mb-10"
-        style={{ fontFamily: 'Didact Gothic, sans-serif' }}
-      >
-        {regenerateFrom ? 'Create New Revision' : 'Create Client Proposal'}
-      </h2>
-
-      {parentProposalId && (
-        <p className="text-sm text-[#625143] leading-relaxed mb-10 -mt-6">
-          This creates a new revision from the latest design. The original proposal is kept exactly
-          as it is; to change its wording, edit it instead.
-        </p>
-      )}
-
       {proposalIdentity}
-
+      <ol className="mb-5 flex flex-wrap gap-x-6 gap-y-2 border-b border-[#dadbd6] text-xs sm:text-sm font-bold uppercase tracking-[0.08em]" aria-label="Proposal progress">
+        {[[0,'Project'],[1,'Proposal type'],[2,'Design'],[3,'Client brief'],[6,'Review & edit'],[7,'Finish']]
+          .filter(([i])=>!(i===0&&projectLocked || i===1&&typeStepHidden || i===2&&direct))
+          .map(([i,title])=> <li key={i} aria-current={Math.min(step,3)===i?'step':undefined}
+            className={'border-b-[3px] py-3 '+(Math.min(step,3)===i?'border-[#213428] text-[#213428]':'border-transparent text-[#686863]')}>{title}</li>)}
+      </ol>
+      {parentProposalId && <p className="mb-5 text-sm text-[#545953]">This creates a new revision from the latest design. Your original proposal is kept.</p>}
+      <section hidden={step >= 3} className="rounded-xl border border-[#deddd6] bg-white p-5 sm:p-6">
+        <h2 className="mb-4 text-xl font-bold text-[#213428]">{['Choose a project','Choose a proposal type',proposalType==='comparison'?'Choose the designs to compare':'Choose a design'][step]}</h2>
 
       {/* Step 0 — Select Project */}
       {step === 0 && (
@@ -979,6 +977,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         />
       )}
 
+      </section>
       {/* Step 3 — Client Brief & Narrative Focus */}
       {step === 3 && (
         <fieldset disabled={briefBusy} className="min-w-0">
@@ -1072,58 +1071,34 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex gap-4 mt-12 pt-8 border-t border-[#E5E1D8]">
+      <footer className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#d9d9d2] pt-5">
         {previousVisibleStep !== undefined && !(step===3 && direct) && (
-          <button
-            disabled={step === 3 && briefDirty}
-            onClick={() => setStep(previousVisibleStep)}
-            className="px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#625143] hover:text-[#1B1A1A] transition-colors"
-          >
-            Back
-          </button>
+          <button type="button" disabled={briefBusy} onClick={()=>setStep(previousVisibleStep)}
+            className="rounded-lg border border-[#213428] px-4 py-2.5 text-sm font-bold text-[#213428]">Back</button>
         )}
-        {step < STEPS.length - 1 && step!==3 && (
-          <button
-            onClick={handleNext}
-            disabled={!canProceed[step] || (step === 2 && !readiness.ready)}
-            className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40 transition-colors hover:bg-[#3E4349]"
-            style={{ backgroundColor: '#213428', fontFamily: 'Didact Gothic, sans-serif' }}
-          >
-            Next
-          </button>
-        )}
-        {(step === STEPS.length - 1 || step===3) && (
-          <button
-            onClick={handleGenerate}
-            disabled={!!generateBlockReason}
-            className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40 transition-colors hover:bg-[#3E4349]"
-            style={{ backgroundColor: '#213428', fontFamily: 'Didact Gothic, sans-serif' }}
-          >
-            Create Proposal
-          </button>
-        )}
-        {/* A disabled Generate Proposal always says why, in the same words the
-            gate itself is decided by. */}
-        {(step === STEPS.length - 1 || step===3) && generateBlockReason && !briefDirty && (
-          <span role="alert" className="self-center text-xs text-[#7A2E10] max-w-md">
-            {generateBlockReason}
-            {step===3 && readinessReadError && !briefProblem && (
-              <button type="button" className="ml-2 underline" onClick={retryDocumentReadiness}>
-                Retry document check
-              </button>
-            )}
-          </span>
-        )}
-        {onCancel && (
-          <button
-            onClick={onCancel}
-            className="px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#A79E8C] hover:text-[#625143] transition-colors"
-          >
-            Cancel
-          </button>
-        )}
-      </div>
+        {onCancel && <button type="button" disabled={briefBusy} onClick={onCancel}
+          className="px-2 py-2 text-sm font-semibold text-[#545953] hover:underline">Cancel</button>}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          {(step === STEPS.length - 1 || step===3) && generateBlockReason && (
+            <span role="alert" className="text-sm text-[#7A2E10] max-w-md">
+              {generateBlockReason}
+              {step===3 && readinessReadError && !briefProblem && (
+                <button type="button" className="ml-2 underline" onClick={retryDocumentReadiness}>Retry document check</button>
+              )}
+            </span>
+          )}
+          {step < STEPS.length - 1 && step!==3 && (
+            <button type="button" onClick={handleNext} disabled={!canProceed[step] || (step === 2 && !readiness.ready)}
+              className="rounded-lg bg-[#213428] text-white px-6 py-3 text-sm font-bold disabled:opacity-40 hover:bg-[#3E4349]">Next</button>
+          )}
+          {(step === STEPS.length - 1 || step===3) && (
+            <button type="button" onClick={handleGenerate} disabled={!!generateBlockReason || briefBusy} aria-busy={briefBusy}
+              className="rounded-lg bg-[#213428] text-white px-6 py-3 text-sm font-bold disabled:opacity-40 hover:bg-[#3E4349]">
+              {briefBusy?'Preparing client brief…':'Create Proposal'}
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }
