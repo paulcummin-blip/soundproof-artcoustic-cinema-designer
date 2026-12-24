@@ -174,6 +174,15 @@ export function instrumentClientExperience(client){
  }});
  return new Proxy(client,{get(target,key){if(key==='functions')return functionClient;if(key==='entities')return entities;return Reflect.get(target,key);}});
 }
+// HEALTH-21: a rejection that carries no Error was recorded with no evidence at all.
+// State what kind of value it was. Its contents are never copied, except plain text,
+// which passes through the same sanitiser as every other detail.
+export function describeRejection(reason){
+ if(reason?.message||reason?.name)return undefined;
+ if(typeof reason==='string'&&reason.trim())return `Rejected with text: ${reason.slice(0,300)}`;
+ const kind=reason===null?'null':typeof reason==='object'?(Object.prototype.toString.call(reason).slice(8,-1)||'object'):typeof reason;
+ return `Rejected without an error object. Value type: ${kind}.`;
+}
 export function installGlobalExperienceMonitoring(){
  if(!browser())return()=>{};
  const onError=e=>{
@@ -181,7 +190,7 @@ export function installGlobalExperienceMonitoring(){
   if(!e.error&&!e.message)return;
   setTimeout(()=>{if((!e.error||!handledErrors.has(e.error)) && Date.now()-(handledMessages.get(e.error?.message || e.message)||0)>2000)reportClientFailure({code:'UNHANDLED_ERROR',operation:'browser',error:e.error,detail:e.message});},1000);
  };
- const onReject=e=>{if((e.reason && typeof e.reason==='object' && handledErrors.has(e.reason)) || !requestFailureWarrantsAlert(e.reason))return;reportClientFailure({code:'UNHANDLED_REJECTION',operation:'async-action',error:e.reason});};
+ const onReject=e=>{if((e.reason && typeof e.reason==='object' && handledErrors.has(e.reason)) || !requestFailureWarrantsAlert(e.reason))return;reportClientFailure({code:'UNHANDLED_REJECTION',operation:'async-action',error:e.reason,detail:describeRejection(e.reason)});};
  let last=performance.now(),visible=document.visibilityState==='visible';
  const visibility=()=>{last=performance.now();visible=document.visibilityState==='visible';};
  const heartbeat=setInterval(()=>{const now=performance.now(),delay=now-last;last=now;

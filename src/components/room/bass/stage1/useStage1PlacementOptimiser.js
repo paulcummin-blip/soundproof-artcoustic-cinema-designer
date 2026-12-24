@@ -76,6 +76,9 @@ export function useStage1PlacementOptimiser({ projectId, versionId = "free", roo
   // cannot turn an unsuccessful lookup into permission to replace the cache.
   useEffect(() => {
     if (previous?.scope === scopeKey && !retryUnavailable) return undefined;
+    // HEALTH-21: "free" is the placeholder until a new project's version is bound. It is
+    // not a record id, so the server cannot look it up. The real version starts the read.
+    if (projectId && projectId !== "free" && versionId === "free") return undefined;
     let cancelled = false;
     setCacheRead(null);
     const load = !projectId || projectId === "free"

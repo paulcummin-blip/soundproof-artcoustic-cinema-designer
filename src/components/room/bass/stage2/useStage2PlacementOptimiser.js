@@ -242,6 +242,8 @@ export function useStage2PlacementOptimiser({
   // Retry an unavailable read when the designer explicitly starts another request.
   useEffect(() => {
     if ((previous && !retryUnavailable) || (!fingerprint && !placementFingerprint && projectId && projectId !== "free")) return undefined;
+    // HEALTH-21: as Stage 1. Wait for the real version, never look up the placeholder.
+    if (projectId && projectId !== "free" && versionId === "free") return undefined;
 
     let cancelled = false;
     setCacheRead(null);
