@@ -267,7 +267,7 @@ export default function ProposalEditor() {
     setProjectContext({
       projectName: project?.name || null,
       clientName: project?.client_name || null,
-      dealerName:location.hostname.startsWith("preview-sandbox--")&&proposalRecord.project_id==="6b2c6dab3629e02b9abacbbc"?"TEST COPY":dealerName,
+      dealerName,
       filenameDealerName: filenameDetails.dealerName,
       filenameClientName: filenameDetails.clientName,
       projectReference: project?.project_reference || null,
