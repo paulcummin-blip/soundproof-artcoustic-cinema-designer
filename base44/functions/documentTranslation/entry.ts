@@ -10,6 +10,7 @@ import { documentTranslation } from '../../shared/international/documentTranslat
  * the append-only translation and terminology records are, through the service role.
  */
 export default async function(req: Request) {
+  let stage = 'authorisation';
   try {
     const client = createClientFromRequest(req);
     const user = await client.auth.me();
@@ -20,11 +21,13 @@ export default async function(req: Request) {
     }
     const body = await req.json().catch(() => ({}));
     const documentAction = !['languages', 'terms', 'save_terms'].includes(body.action);
+    stage = 'english-source';
     const source = documentAction ? await readDocumentSource({
       type: body.type, projectId: body.project_id, versionId: body.version_id, proposalId: body.proposal_id,
       caller: client.entities, access,
       readApproval: async (proposal_id: string) => (await client.functions.invoke('readProposalEditLayer', { proposal_id }))?.data?.layer,
     }) : null;
+    stage = documentAction ? 'document' : 'languages-or-terms';
     return Response.json(await documentTranslation({
       body, access, user, source, store: client.asServiceRole.entities,
       writer: () => premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Document translator' }),
@@ -35,7 +38,8 @@ export default async function(req: Request) {
     if (/^(Invalid locale|Unknown language|Unsupported document language|Original is immutable)$/.test(message)) {
       return Response.json({ error: 'Documents cannot be issued in that language yet.' }, { status: 400 });
     }
-    console.error(`[documentTranslation] ${message}`);
+    console.error(`[documentTranslation] stage=${stage} error=${error instanceof Error ? error.name : 'unknown'}`);
+    if (message === 'Translation history unavailable') return Response.json({ error: 'The translation history could not be read. Try again before creating a translation.' }, { status: 503 });
     const provider = /^(Document translator unavailable|Unexpected document translator)/.test(message);
     return Response.json({ error: provider ? 'The translation service did not answer. Finished parts are kept. Try again.' : 'The translation could not be completed.' },
       { status: provider ? 503 : 500 });
