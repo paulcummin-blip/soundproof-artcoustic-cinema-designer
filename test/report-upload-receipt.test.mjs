@@ -92,3 +92,25 @@ test('held completed PDFs are not silently evicted by additional attempts',async
   assert.throws(()=>store.holdPendingExport({identity:{projectId:'sixth',documentType:'project'},filename:'report.pdf',blob:new Blob(['%PDF-sixth'])}),/earlier PDF/);
   assert.equal(store.heldPendingExportCount(),5);for(const key of keys){assert.ok(store.peekPendingExport(key).blob);store.clearPendingExport(key);}
 });
+
+test('Delayed prepare read is checked again without a second write',async()=>{
+  const f=fixture(), read=f.operations.filter, write=f.operations.updateMany;
+  let writes=0, missed=false;
+  f.operations.updateMany=async(q,u)=>{if(u.$set.report_upload)writes++;return write(q,u)};
+  f.operations.filter=async q=>{
+    const rows=await read(q);
+    if(!missed&&rows[0]?.report_upload?.state==='ready'){missed=true;rows[0].report_upload=null}
+    return rows;
+  };
+  await f.save();
+  assert.equal(writes,1);assert.equal(f.calls.upload,1);assert.equal(f.assets.length,1);
+});
+test('Absent receipt stops before upload, same operation can resume',async()=>{
+  const f=fixture(), write=f.operations.updateMany;
+  f.operations.updateMany=async()=>({updated:0});
+  await assert.rejects(f.save(),/confirm the upload request/);
+  assert.equal(f.calls.upload,0);
+  f.operations.updateMany=write;
+  await f.save();
+  assert.equal(f.calls.upload,1);assert.equal(f.assets.length,1);
+});
