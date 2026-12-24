@@ -23,3 +23,9 @@ test('Unverified, wrong or inaccessible projects refuse before file upload',asyn
  for(const row of [null,{id:'p'},{id:'other',account_id:'x'}]) await assert.rejects(imageOwner('p',async()=>row));
  await assert.rejects(imageOwner('p',async()=>{throw new Error('offline')}));
 });
+test('Reusing or approving a PDF requires the same measured composition, including photo settings',()=>{
+ const editor=readFileSync(new URL('../src/components/proposal/editor/ReviewStudio.jsx',import.meta.url),'utf8');
+ assert.match(editor,/proof\?\.key===key && proof\.snapshot===book\.snapshot/);
+ assert.match(editor,/if\(!proof\|\|proof.key!==key\|\|proof.snapshot!==book\?\.snapshot/);
+ assert.match(editor,/context.coverImageUrl,images,versions/);
+});
