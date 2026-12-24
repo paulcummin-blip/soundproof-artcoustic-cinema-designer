@@ -65,7 +65,6 @@ import ProjectGate from '@/components/state/ProjectGate';
 // imports, never join the bundle a dealer session downloads.
 const AdminSpeakerDataLibrary = lazy(() => import('./pages/AdminSpeakerDataLibrary'));
 // REPORT-09B: preview-only publication comparison, never in a dealer's bundle.
-const AdminCinemaReviews = lazy(() => import('./components/dev/cinemaReviews/AdminCinemaReviews'));
 const AdminElevationProof = lazy(() => import('./pages/AdminElevationProof'));
 const AdminPriceLists = lazy(() => import('./pages/AdminPriceLists'));
 const AdminLocalPricing = lazy(() => import('./pages/AdminLocalPricing'));
@@ -197,7 +196,6 @@ const AuthenticatedApp = () => {
         <Route path="/admin/education" element={<AccessGate masterAdmin><AdminEducation /></AccessGate>} />
         <Route path="/admin/artcoustic-imagery" element={<AccessGate masterAdmin><AdminArtcousticImagery /></AccessGate>} />
         <Route path="/admin/speaker-data-library" element={<AccessGate masterAdmin><Suspense fallback={null}><AdminSpeakerDataLibrary /></Suspense></AccessGate>} />
-        <Route path="/admin/cinema-reviews" element={<AccessGate masterAdmin><Suspense fallback={null}><AdminCinemaReviews /></Suspense></AccessGate>} />
         <Route path="/admin/elevation-proof" element={<AccessGate masterAdmin><Suspense fallback={null}><AdminElevationProof /></Suspense></AccessGate>} />
         <Route path="/admin/proposal-diagnostics" element={<AccessGate masterAdmin><AdminProposalDiagnostics /></AccessGate>} />
         <Route path="/admin/adi-design-knowledge" element={<AccessGate masterAdmin><AdminAdiDesignKnowledge /></AccessGate>} />
