@@ -117,6 +117,7 @@ function ProjectLibrary({ user, canonical }) {
             renders nothing for anyone else, and nothing when the session has had
             no failure. */}
         <ProjectLibraryStorageDiagnostics className="mb-6" />
+        <SampleReadCheck user={user} projectId={projectId} />
 
         {!other && <ProjectLibraryTabs active={activeTab} onChange={setActiveTab} disabled={busy} />}
 
@@ -168,4 +169,157 @@ function ProjectLibrary({ user, canonical }) {
       </div>
     </div>
   );
+}
+import {base44 as qaClient} from '@/api/base44Client';
+import {resolveIssuedDocumentUrl} from '@/components/library/issuedDocument/issuedDocumentActions';
+const qaCases = [
+  ['6b2d6b8dcb26a2ba3cf8f2d0','6b2d5f6fd1683aa7554ada76','6b2d6c0a8d4097f2be9c6633','6b2da6b6186a69b66e5f0585','6b2da6b6cfe45dbb7f5422be','6b2da6b7cc49d26c123645b4'],
+  ['6b2d6ba44261d8aa0935c11f','6b2d5f8c1cbf7bd7e2788095','6b2d6c0a8d4097f2be9c6634','6b2da6b8a2c77eb42ea8edec','6b2da6b944c1b3beb0285499','6b2da6b9a7092b14ddc49bf0']
+];
+import {readPhoto,uploadPhoto,privatePhoto,displayPhotos,releasePhotos,resolvePhotoLayout} from '@/components/library/gallery/privateImage';
+import {snapshotIssuedComposition,storeIssuedDocument} from '@/components/library/issuedDocument/recordIssuedExport';
+import {proposalPageInventory} from '@/components/proposal/export/composition/proposalCompositionInventory';
+import {captureCompositionToPdf} from '@/components/library/compositionCapture';
+import * as qaPdf from 'pdfjs-dist';
+import workerUrlQA from 'pdfjs-dist/build/pdf.worker.min.js?url';
+const versionsQA=['6b2d6c3b282be60cdd9b4fd1','6b2d6c3bdd579a1618e4c99f'];
+const getQA=async (e,q,limit=20)=>{const a=await qaClient.entities[e].filter(q,'-created_date',limit);return Array.isArray(a)?a:a.items};
+const fetchQA=async url=>fetch(url,{credentials:'omit',cache:'no-store'});
+const digestQA=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+const statusQA=e=>e?.response?.status||e?.status||String(e.message||e.name).split('http')[0].slice(0,110);
+function SampleReadCheck({user,projectId}){
+ const [log,L]=React.useState(''),[busy,B]=React.useState(false);
+ const mine=qaCases.findIndex(([uid,acct,p])=>user?.id===uid && user.account_id===acct && projectId===p);
+ if(!['preview--sound-proof-cinema-designer.base44.app','preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app'].includes(location.hostname)||new URLSearchParams(location.search).get('base44_data_env')!=='dev'||!(user?.role==='admin'||(user?.role==='user'&&mine>=0)))return null;
+ async function run(admin=false){
+  B(true);let lines=[];const out=x=>{lines.push(x);L(lines.join(' • '))};
+  const links=[];
+  const addLink=async (name,url)=>{
+    const r=await fetchQA(url);if(!r.ok)throw Error('HTTP '+r.status);
+    const blob=await r.blob();
+    out(name+' signed omit '+r.status+' '+blob.size+' bytes');
+    links.push({name,url,t:Date.now()});return blob;
+  };
+  let items;
+  try {
+   const me=await qaClient.auth.me();
+   if(me.id!==user.id||me.role!==user.role||(!admin&&(mine<0||me.account_id!==user.account_id)))throw Error('Wrong user');
+   out('Auth '+me.role+' '+(admin?'QA':mine?'B':'A'));
+   if(admin){
+    if(me.role!=='admin')throw Error('stop');
+    const rows=await getQA('ProposalAsset',{},500);
+    out('Total '+rows.length+' marketing '+rows.filter(a=>a.artcoustic_library_id).length+' public customer '+rows.filter(a=>!a.artcoustic_library_id&&!privatePhoto(a.file_url)).length);
+    const art=(await getQA('ArtcousticImage',{},20)).find(a=>!a.archived&&a.file_url);
+    if(art){const resp=await fetchQA(art.file_url);out('Marketing '+resp.status+' '+(await createImageBitmap(await resp.blob())).width)}
+    for(const [uid,acct,p,t,pr,id] of qaCases){
+      const asset=rows.find(a=>a.id===id&&a.project_id===p&&a.account_id===acct);
+      if(!asset){out('No asset');continue}
+      out('Asset '+id.slice(-4)+' '+(privatePhoto(asset.file_url)?'private':new URL(asset.file_url).hostname));
+      if(privatePhoto(asset.file_url)){
+        const binding=(await getQA('PrivateProjectImage',{project_id:p,id:asset.file_url.split(':')[1].split('.')[0]}))[0];
+        if(!binding){out('No binding');continue}
+        const {signed_url}=await qaClient.integrations.Core.CreateFileSignedUrl({file_uri:binding.file_uri,expires_in:60});
+        await addLink(id.slice(-4),signed_url);
+      }
+    }
+   } else {
+    const [uid,acct,p,t,pr,id]=qaCases[mine],versionId=versionsQA[mine];
+    const [oth,acct2,p2,t2,pr2,id2]=qaCases[1-mine];
+    const own={project_id:p,account_id:acct},name=mine?'Blue':'Amber';
+    const [v]=await getQA('ProjectVersion',{id:versionId,project_id:p});
+    if(!v||v.id!==versionId)throw Error('version');
+    out('Version '+(v.published_fingerprint?'published':'no engineering'));
+    const [asset]=await getQA('ProposalAsset',{...own,id});
+    if(!asset||asset.artcoustic_library_id||asset.id!==id||asset.account_id!==acct)throw Error('QA record');
+    let expected;
+    if(!privatePhoto(asset.file_url)){
+      const pic=await (await fetchQA(asset.file_url)).blob();
+      if(pic.size!==(mine?1639:1786))throw Error('wrong size');
+      expected=await digestQA(pic);
+      out('Original '+pic.type+' '+pic.size);
+      const file=new File([pic],name+'.png',{type:pic.type});
+      const ref=await uploadPhoto(qaClient,p,file);
+      out('Private upload OK');
+      const [current]=await getQA('ProposalAsset',{...own,id});
+      if(current.file_url!==asset.file_url)throw Error('changed');
+      await qaClient.entities.ProposalAsset.update(id,{file_url:ref});
+      out('Rebound QA photo');
+    }
+    const [row]=await getQA('ProposalAsset',{...own,id});
+    if(!privatePhoto(row.file_url))throw Error('Wrong binding');
+    items=await displayPhotos(qaClient,p,[row]);
+    const layout=resolvePhotoLayout({cover:{source:'project',id,url:row.file_url}},items);
+    const pic=await (await fetch(layout.cover.url)).blob();
+    const mark=await digestQA(pic);
+    if(expected&&expected!==mark)throw Error('Bytes changed');
+    out('Photo verified '+mark.slice(0,12)+' '+pic.size);
+    const bmp=await createImageBitmap(pic);
+    const c=document.createElement('canvas');c.width=4;c.height=4;const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,4,4);
+    const rgb=Array.from(ctx.getImageData(2,2,1,1).data).slice(0,3);
+    out('Colour '+rgb.join('/'));
+    for(const [action,params] of [['other',{project_id:p2,asset_id:id2}],['mixed',{project_id:p,asset_id:id2}]]){
+     try {let r=await qaClient.functions.invoke('privateProjectImage',{action:'read',...params});out(action+' UNEXPECTED '+r.status)}
+     catch(e){out(action+' image '+statusQA(e))}
+    }
+    out('Other rows '+(await getQA('ProposalAsset',{project_id:p2,id:id2})).length+' PDFs '+(await getQA('ProjectAssetExport',{project_id:p2})).length+' bindings '+(await getQA('PrivateProjectImage',{project_id:p2})).length);
+    const records=await getQA('ProjectAssetExport',own);
+    for(const [type,source] of [['project',t],['proposal',pr]]){
+      try{
+      const original=records.find(r=>r.id===source);
+      if(!original)throw Error('no source');
+      const isReport=type==='project',label=isReport?'Technical Report':'Client Proposal';
+      const filename='SP-Private-'+name+'-'+type+'.pdf';
+      let record=records.find(r=>r.filename===filename);
+      let hash;
+      if(!record){
+        out('Capturing '+label);
+        const root=document.createElement('div');
+        root.className=isReport?'client-report-root':'proposal-print-portal';
+        root.dataset.browserComposed='true';
+        const page=document.createElement('section');root.append(page);
+        page.className=isReport?'client-report-page':'proposal-print-cover';
+        page.style.cssText='width:'+(isReport?186:210)+'mm;height:'+(isReport?273:297)+'mm;box-sizing:border-box;background:white;color:#22352d;padding:16mm;font-family:Arial,sans-serif;display:block';
+        page.innerHTML='<p style="letter-spacing:3px;font-size:12pt">SOUND PROOF   /   PREVIEW</p><h1 style="margin:12mm 0;font-size:24pt">'+label+'</h1><p style="font-size:18pt">QA '+name+' · Original Design</p><img alt="Private test swatch" style="display:block;width:125mm;height:90mm;object-fit:contain;margin:15mm auto" /><p style="font-size:12pt">Private image check · '+mark.slice(0,12)+'</p><p style="font-size:11pt;margin-top:5mm">Sample for access testing only. No client or engineering assessment.</p>';
+        page.querySelector('img').src=layout.cover.url;
+        root.dataset.compositionInventory=JSON.stringify(proposalPageInventory(root));
+        const snapshot=snapshotIssuedComposition(type,root);
+        const artifact=await captureCompositionToPdf(snapshot);
+        if(artifact.pageCount!==1)throw Error('wrong count');
+        hash=await digestQA(artifact.blob);
+        out('Rendered '+artifact.blob.size);
+        const result=await storeIssuedDocument({identity:{projectId:p,accountId:acct,versionId,selectedVersionIds:[versionId],documentType:type,title:'QA '+name+' · '+label+' · private photo check',filename,sourceRecordId:original.source_record_id,sourceStatusAtExport:'missing_source'},snapshot:{...snapshot,reviewedPdf:artifact}});
+        record=result.record;
+      }
+      const [saved]=await getQA('ProjectAssetExport',{...own,id:record.id});
+      if(!saved?.file_uri||saved.filename!==filename)throw Error('no saved PDF');
+      const b=await addLink(type,await resolveIssuedDocumentUrl(saved));
+      const check=await digestQA(b);if(hash&&check!==hash)throw Error('hash mismatch');
+      qaPdf.GlobalWorkerOptions.workerSrc=workerUrlQA;
+      const pdf=await qaPdf.getDocument({data:await b.arrayBuffer(),isEvalSupported:false}).promise;
+      const sheet=await pdf.getPage(1),viewport=sheet.getViewport({scale:0.7});
+      const canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;
+      const context=canvas.getContext('2d');
+      await sheet.render({canvasContext:context,viewport}).promise;
+      const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+      let n=0;for(let j=0;j<pixels.length;j+=4)if(rgb.every((ch,k)=>Math.abs(pixels[j+k]-ch)<12))n++;
+      out(type+' id '+saved.id+' '+check.slice(0,12)+' pages '+pdf.numPages+' matching pixels '+n);
+      await pdf.destroy();
+      }catch(e){out(type+' ERR '+statusQA(e)+' '+(e?.detail||'').slice(0,80))}
+    }
+   }
+   if(links.length){
+     out('Waiting for expiry');
+     await new Promise(r=>setTimeout(r,70000));
+     for(const {name,url,t} of links){
+       try{const res=await fetchQA(url);out(name+' '+Math.floor((Date.now()-t)/1000)+'s HTTP '+res.status)}catch{out(name+' fetch blocked')}
+     }
+     if(!admin){
+       const [row]=await getQA('ProposalAsset',{project_id:projectId,id:qaCases[mine][5]});
+       out('Reopen '+(await readPhoto(qaClient,row)).size);
+     }
+   }
+   out('Finished');
+  } catch(e){out('Stopped '+statusQA(e))}finally{releasePhotos(items);B(false)}
+ }
+ return <div><button disabled={busy} onClick={()=>run(user.role==='admin')}>{user.role==='admin'?'Inventory test photos':'Verify private samples'}</button><p>{log}</p></div>
 }
