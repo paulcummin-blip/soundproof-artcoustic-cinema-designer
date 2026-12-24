@@ -149,6 +149,11 @@ export default async function(req) {
         const frozen=publication.report_snapshot?.report_project;
         console.warn('HEALTH-23 selection',JSON.stringify({
           projectId,versionId,
+          cacheProject:cacheRecord.project_id===project.id, cacheVersion:cacheRecord.version_id===version.id,
+          versionOwner:version.account_id===project.account_id, cacheOwner:cacheRecord.account_id===project.account_id,
+          cacheMatchesVersion:cacheRecord.account_id===version.account_id, frozenOwner:frozen?.account_id===project.account_id,
+          master:access.isMasterAdmin, projectOwner:project.account_id, resultOwner:cacheRecord.account_id, versionAccount:version.account_id,
+          cacheId:cacheRecord.id, created:project.created_date,
           time:publication.published_at===version.published_at,
           fingerprint:publication.engineering_fingerprint===version.published_fingerprint,
           scope:cacheRecord.version_id===version.id && cacheRecord.project_id===project.id && (!cacheRecord.account_id||cacheRecord.account_id===project.account_id),
