@@ -45,6 +45,8 @@ export function selectInitialPlacement(speakers, roles, ctx) {
   };
 
   const overhead = [...roles].some(role => role.startsWith("T"));
+  const linked = roles.has("TFL") && roles.has("TFR") &&
+    ((roles.has("TRL") && roles.has("TRR")) || (roles.has("TBL") && roles.has("TBR")));
   const baseline = evaluate({});
   reference = baseline.result;
   const keep = () => ({ moves: null, evaluated, baseline, chosen: baseline });
@@ -64,7 +66,8 @@ export function selectInitialPlacement(speakers, roles, ctx) {
       held = alone[0]?.moves ?? held;
     }
   }
-  pool = pool.filter((c) => isMaterialImprovement(c.score, baseline.score)).sort(comparePlacements);
+  // An asymmetric preset is not a valid fallback for a new linked array.
+  pool = pool.filter(c => linked ? !c.blocked.size : isMaterialImprovement(c.score, baseline.score)).sort(comparePlacements);
   if (!pool.length) return keep();
 
   // Among equally good results, take the least movement that survives fitting tolerance.
@@ -86,6 +89,6 @@ export function selectInitialPlacement(speakers, roles, ctx) {
   }
   // A gain that ordinary fitting would undo is not worth moving a sound start for.
   const essential = chosen.score.conflicts < baseline.score.conflicts || chosen.score.primaryShort < baseline.score.primaryShort;
-  if (fewest && !essential) return keep();
+  if (fewest && !essential && !linked) return keep();
   return { moves: chosen.moves, evaluated, baseline, chosen, toleranceFailures: fewest };
 }
