@@ -1,5 +1,6 @@
 // PROPOSAL-04. Only the editorial decision changes. All existing evidence,
 // writer, publication, private-note and complete-document checks run first.
+import {projectPhoto} from './projectPhoto.js';
 import {authorizeProposalExport} from '../proposalEdit/proposalExportAuthorization.js';
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 export async function digest(value){
@@ -57,9 +58,12 @@ export async function decisionAction({api,user,access,p,v,body:b,layer,origin,co
   else{
    if(!validCrop(b.photo))return fail('Check the crop.');
    const {id,x,y,zoom}=b.photo;
-   const asset=id?await api.entities.ArtcousticImage.get(id):null;
+   const project=b.photo.source==='project';
+   const asset=project && id ? await api.entities.ProposalAsset.get(id) : id?await api.entities.ArtcousticImage.get(id):null;
+   if(project&&!projectPhoto(asset,p))return fail('Choose a photograph available for this design.',403);
+   if(b.slot.startsWith('slot-extra-')&&!asset)return fail('Choose a photograph.');
    if(id && (!asset?.file_url||asset.archived===true))return fail('This image is no longer in the library.');
-   edits[b.slot]={id:id||null,url:asset?.file_url||null,x,y,zoom};
+   edits[b.slot]={id:id||null,url:asset?.file_url||null,x,y,zoom,...(project?{source:"project",caption:asset.artcoustic_label|| (asset.artcoustic_library_id?"Artcoustic imagery (illustrative)":"") }:{})};
   }
   const value=JSON.stringify(edits);
   if(control)await control.saveDecision({photo_layout:value});

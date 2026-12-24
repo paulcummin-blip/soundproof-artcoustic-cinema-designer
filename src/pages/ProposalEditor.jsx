@@ -1020,7 +1020,7 @@ export default function ProposalEditor() {
     return <ProposalRenderBoundary onReturn={goToProposalCentre}>
       {reviewLease.paused && <EditingPause control={reviewLease} />}
       <ReviewStudio paused={reviewLease.paused} shared={shared} key={proposal.id} proposal={proposal} context={projectContext} versions={proposalVersionNames}
-        images={composedImages} records={artcousticRecords} comparison={comparisonTableForDisplay} comparisonBlock={comparisonBlockReason}
+        projectPhotos={projectContext.projectImages} images={composedImages} records={artcousticRecords} comparison={comparisonTableForDisplay} comparisonBlock={comparisonBlockReason}
         identity={resolveExportIdentity} brief={projectBrief} library={goToProposalCentre} revise={goToRegeneration}/>
     </ProposalRenderBoundary>;
   }
