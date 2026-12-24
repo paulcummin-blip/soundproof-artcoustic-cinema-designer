@@ -826,6 +826,7 @@ export default function Layout({ children, currentPageName }) {
                   priceListAvailable={priceSummary.priceListAvailable}
                   incompletePriceCount={priceSummary.incompletePriceCount}
                   breakdown={priceSummary.breakdown}
+                  internationalPricing={priceSummary.internationalPricing}
                 />
               </div>
             )}

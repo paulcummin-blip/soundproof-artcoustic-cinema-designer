@@ -19,9 +19,9 @@ import { subwooferAmplifierCount } from "@/components/pricing/subwooferAmplifier
 
 const VAT_RATE = 0.2;
 
-function displayAmount(exVatAmount, priceMode) {
+function displayAmount(exVatAmount, priceMode, taxRate) {
   const safe = Number(exVatAmount) || 0;
-  return priceMode === 'incVat' ? safe * (1 + VAT_RATE) : safe;
+  return priceMode === 'incVat' ? safe * (1 + taxRate) : safe;
 }
 
 function getModelLabel(modelKey) {
@@ -222,9 +222,16 @@ export function computeCommercialPriceBreakdown({
   territoryCode = null,
   territoryLabel = null,
   currency = null,
+  // ADI-INT-01B. The authorised international list's terms, or null for the UK.
+  // Only the tax rate enters the arithmetic. A list that states no tax is always
+  // shown before tax.
+  internationalPricing = null,
   screen = null,
 } = {}) {
-  const mode = priceMode === 'exVat' ? 'exVat' : 'incVat';
+  const taxRate = internationalPricing ? internationalPricing.tax_rate ?? 0 : VAT_RATE;
+  const taxStated = !internationalPricing || internationalPricing.tax_rate != null;
+  const mode = priceMode === 'exVat' || !taxStated ? 'exVat' : 'incVat';
+  const internationalMeta = internationalPricing ? { internationalPricing } : {};
   const linesByKey = new Map();
 
   // The derived CPH-1000D subwoofer amplifier count, from the ONE authority both
@@ -325,8 +332,8 @@ export function computeCommercialPriceBreakdown({
       ...line,
       roles: line.rolesList.join(', '),
       subtotal: line.subtotalExVat,
-      displayUnitPrice: hasPrice ? displayAmount(line.unitPriceExVat, mode) : null,
-      displaySubtotal: hasPrice ? displayAmount(line.subtotalExVat, mode) : null,
+      displayUnitPrice: hasPrice ? displayAmount(line.unitPriceExVat, mode, taxRate) : null,
+      displaySubtotal: hasPrice ? displayAmount(line.subtotalExVat, mode, taxRate) : null,
     };
   });
 
@@ -350,8 +357,8 @@ export function computeCommercialPriceBreakdown({
         roles: 'Manual extra',
         note: unitPriceExVat <= 0 ? 'price not set' : '',
         isManual: true,
-        displayUnitPrice: displayAmount(unitPriceExVat, mode),
-        displaySubtotal: displayAmount(subtotalExVat, mode),
+        displayUnitPrice: displayAmount(unitPriceExVat, mode, taxRate),
+        displaySubtotal: displayAmount(subtotalExVat, mode, taxRate),
       };
     })
     .filter(Boolean);
@@ -366,10 +373,19 @@ export function computeCommercialPriceBreakdown({
   }, 0);
   const multiplier = Number.isFinite(difficultyMultiplier) && difficultyMultiplier > 0 ? difficultyMultiplier : 1.0;
   const finalTotalExVat = baseTotalExVat * multiplier;
-  const vatAmount = finalTotalExVat * VAT_RATE;
+  const vatAmount = finalTotalExVat * taxRate;
   const finalTotalIncVat = finalTotalExVat + vatAmount;
   const displayTotal = mode === 'incVat' ? finalTotalIncVat : finalTotalExVat;
-  const baseTotal = displayAmount(baseTotalExVat, mode);
+  const baseTotal = displayAmount(baseTotalExVat, mode, taxRate);
+
+  // An international design in which nothing has a price has no total. It is never zero.
+  if (internationalPricing && incompletePriceCount > 0 && !breakdown.some((line) => Number(line.subtotalExVat) > 0)) {
+    return {
+      priceListAvailable: true, territoryCode, territoryLabel, currency, baseTotal: null, finalTotal: null, displayTotal: null,
+      difficultyMultiplier: multiplier, breakdown, baseTotalExVat: null, vatAmount: null, finalTotalExVat: null, finalTotalIncVat: null,
+      priceMode: mode, incompletePriceCount, soundbarOptions, priceMapLoading: priceListLoading, inactiveBreakdown, ...internationalMeta,
+    };
+  }
 
   return {
     priceListAvailable: true,
@@ -383,12 +399,13 @@ export function computeCommercialPriceBreakdown({
     baseTotalExVat,
     vatAmount,
     finalTotalExVat,
-    finalTotalIncVat,
+    finalTotalIncVat: taxStated ? finalTotalIncVat : null,
     displayTotal,
     priceMode: mode,
     incompletePriceCount,
     soundbarOptions,
     priceMapLoading: priceListLoading,
     inactiveBreakdown,
+    ...internationalMeta,
   };
 }

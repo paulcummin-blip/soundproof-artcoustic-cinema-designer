@@ -1006,6 +1006,7 @@ function RoomDesignerWithState() {
     vatAmount: priceData.vatAmount,
     finalTotalExVat: priceData.finalTotalExVat,
     finalTotalIncVat: priceData.finalTotalIncVat,
+    ...(priceData.internationalPricing ? { internationalPricing: priceData.internationalPricing } : {}),
   }), [resolvedProjectId, showPrices, priceData]);
 
   // Publish the same complete snapshot for the persistent sidebar.

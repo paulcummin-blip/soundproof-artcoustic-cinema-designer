@@ -46,5 +46,7 @@ export function buildSnapshotPricing(priceCalculation) {
     difficulty_multiplier: priceCalculation.difficultyMultiplier ?? null,
     incomplete_price_count: priceCalculation.incompletePriceCount ?? 0,
     breakdown,
+    // ADI-INT-01B. The exact international list these amounts came from. Absent for the UK.
+    ...(priceCalculation.internationalPricing ? { price_list: priceCalculation.internationalPricing } : {}),
   };
 }

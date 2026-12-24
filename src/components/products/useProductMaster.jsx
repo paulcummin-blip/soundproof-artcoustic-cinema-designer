@@ -7,14 +7,17 @@ import { buildProductPriceIndex } from '@/components/products/productPriceIndex'
 export const PRODUCT_MASTER_QUERY_KEY = ['productMaster'];
 const EMPTY_PRODUCTS = Object.freeze([]);
 
-export function useProductMaster(enabled = true) {
+/** `projectId` is honoured by the server for administrators only: it selects that project's account prices. */
+export function useProductMaster(enabled = true, projectId = null) {
   const query = useQuery({
-    queryKey: PRODUCT_MASTER_QUERY_KEY,
+    queryKey: projectId ? [...PRODUCT_MASTER_QUERY_KEY, projectId] : PRODUCT_MASTER_QUERY_KEY,
     queryFn: async () => {
-      const response = await base44.functions.invoke('getAuthorizedProductMaster', {});
+      const response = await base44.functions.invoke('getAuthorizedProductMaster', projectId ? { project_id: projectId } : {});
       return response?.data || { products: [] };
     },
     staleTime: 5 * 60 * 1000,
+    // A replaced international list reaches an open design within five minutes.
+    refetchInterval: (current) => (current.state.data?.price_list?.list_id ? 5 * 60 * 1000 : false),
     enabled,
   });
 
@@ -35,6 +38,7 @@ export function useProductMaster(enabled = true) {
     ...derived,
     canEdit: query.data?.can_edit === true,
     canViewPrices: query.data?.can_view_prices === true,
+    priceList: query.data?.price_list || null,
     territory: query.data?.territory || 'UK',
     loading: query.isLoading,
     error: query.error,

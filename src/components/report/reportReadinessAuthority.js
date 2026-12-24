@@ -220,7 +220,9 @@ export function buildPricingMissingItem(priceData = null) {
   return {
     key: 'pricing',
     label,
-    action: 'Set the price for these products in the Product Master.',
+    action: priceData?.internationalPricing
+      ? 'Ask Sound Proof to add these products to your price list.'
+      : 'Set the price for these products in the Product Master.',
   };
 }
 
