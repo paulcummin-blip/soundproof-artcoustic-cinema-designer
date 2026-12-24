@@ -7,7 +7,7 @@
 import { assessPlacement } from "./placementAssessment";
 import { conflictingRoles } from "./placementFeasibility";
 import { applyMoves, independentMoves, placementCandidates } from "./placementCandidates";
-import { comparePlacements, isMaterialImprovement, scorePlacement } from "./placementPreference";
+import { PLACEMENT_TARGET_LEVEL, comparePlacements, isMaterialImprovement, scorePlacement } from "./placementPreference";
 import { resolveSeatPriority, hasNoPrimarySeat, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 
@@ -60,7 +60,7 @@ export function selectInitialPlacement(speakers, roles, ctx) {
     return Math.min(middle-front, rear-middle) / Math.max(0.001, rear-front);
   };
   if (pool.length && balance(pool[0]) !== null) {
-    const spread = pool.slice().sort((a,b) => a.moves.TFL.y - b.moves.TFL.y).slice(0, 8);
+    const spread = pool.filter(c => balance(c) !== null).sort((a,b) => a.moves.TFL.y - b.moves.TFL.y).slice(0, 8);
     pool = pool.concat(spread.flatMap(c => refine(c.moves)).map(m => evaluate(m)));
   }
   if (baseline.blocked.size) {
@@ -79,11 +79,15 @@ export function selectInitialPlacement(speakers, roles, ctx) {
 
   // Practical preference, not an RP22 limit. Avoid one gap less than half the
   // other only when no additional target is lost or shortfall introduced.
-  const best = pool[0].score;
+  const { score: best, result: preferred } = pool[0];
+  const protectedRow = (before, after) => Object.entries(before).every(([key, grade]) =>
+    grade < PLACEMENT_TARGET_LEVEL || after?.[key] >= PLACEMENT_TARGET_LEVEL);
+  const retainsTargets = result => protectedRow(preferred.room, result.room) &&
+    Object.entries(preferred.seats).every(([seat, row]) => protectedRow(row, result.seats[seat]));
   if (balance(pool[0]) !== null && !baseline.blocked.size) {
     const balanced = pool.filter(c => balance(c) >= 1/3 && c.score.conflicts <= best.conflicts &&
       c.score.losses <= best.losses && c.score.primaryShort <= best.primaryShort &&
-      c.score.secondaryShort <= best.secondaryShort && c.score.steep <= best.steep);
+      c.score.secondaryShort <= best.secondaryShort && c.score.steep <= best.steep && retainsTargets(c.result));
     if (balanced.length) pool = balanced;
   }
   // Among equally good results, take the least movement that survives fitting tolerance.
