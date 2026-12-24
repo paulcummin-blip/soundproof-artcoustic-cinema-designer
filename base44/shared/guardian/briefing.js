@@ -23,10 +23,28 @@ const IMPACT = {
   unconfirmed: 'Dealer impact is not confirmed.',
 };
 const RECOVERY = {
-  recovered: 'Later work of the same kind completed.',
+  recovered: 'Recovered. Later related work completed.',
   still_failing: 'The same failure happened again and no later success is recorded.',
   not_established: 'No later success is recorded.',
 };
+
+/** What a failed request was for. Anything unlisted keeps System Health's own sentence. */
+const REQUESTS = {
+  sharedEngineeringPersistence: 'saved engineering results',
+  publishEngineering: 'publishing engineering results',
+  getEffectivePromotion: 'current promotions',
+  getProfessionalProjectCapacity: 'the project allowance',
+  getAuthorizedProductMaster: 'the product list',
+  projectSharePilot: 'project sharing',
+  readIssuedProjectDocuments: 'issued documents',
+};
+
+function headline(occ, finding) {
+  const request = REQUESTS[String(occ.operation || '').replace(/^function:/, '')];
+  if (request && occ.error_code === 'DATA_REQUEST_FAILED') return `A request for ${request} failed.`;
+  if (request && occ.error_code === 'DATA_REQUEST_STALLED') return `A request for ${request} did not finish.`;
+  return String(occ.diagnostic_summary || finding || '').split(/(?<=\.)\s/)[0].slice(0, 200);
+}
 
 function recurrenceText({ recurrence, occurrences, dealers }) {
   const times = `${occurrences} times in 7 days`;
@@ -82,9 +100,8 @@ export async function buildGuardianBriefing({ store, now = () => Date.now() }) {
       incident_id: occ.incident_id || null,
       reference: row.incident_reference,
       at: occ.timestamp,
-      what: String(occ.diagnostic_summary || row.deterministic_finding || '').split(/(?<=\.)\s/)[0].slice(0, 200),
-      operation: occ.operation,
-      dealer: occ.dealer_name || occ.account_name || null,
+      what: headline(occ, row.deterministic_finding),
+      dealer: occ.account_name || occ.dealer_name || null,
       project: occ.project_name || null,
       impact: IMPACT[pattern.impact],
       recovered: recovery === 'recovered',
