@@ -94,6 +94,10 @@ export async function buildGuardianBriefing({ store, now = () => Date.now() }) {
     const pattern = { ...row.pattern, recovery };
     const level = attentionOf(pattern);
     if (!(level in ORDER)) { counts.watch += 1; continue; }
+    // The recorded block is answered first by the rules. Ask again without it, so a
+    // cause the same evidence supports is still stated.
+    const cause = assessOccurrence({ ...occ, user_blocked: null });
+    const known = CAUSE_RULES.has(cause.rule);
     items.push({
       level,
       occurrence_id: occ.id,
@@ -107,9 +111,9 @@ export async function buildGuardianBriefing({ store, now = () => Date.now() }) {
       recovered: recovery === 'recovered',
       recovery: RECOVERY[recovery],
       recurrence: recurrenceText(pattern),
-      cause: CAUSE_RULES.has(row.deterministic_rule) ? row.deterministic_finding : null,
-      uncertain: row.deterministic_unknown,
-      next: nextText(level, pattern, row.deterministic_next),
+      cause: known ? cause.finding : null,
+      uncertain: known ? cause.unknown : row.deterministic_unknown,
+      next: nextText(level, pattern, known ? cause.next : row.deterministic_next),
       email: incident?.notification_status || null,
     });
   }

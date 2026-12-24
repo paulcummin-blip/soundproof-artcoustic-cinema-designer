@@ -13,6 +13,8 @@ export function matches(row, query = {}) {
       if ('$in' in cond) return cond.$in.includes(value);
       if ('$nin' in cond) return Array.isArray(value) ? !cond.$nin.some((x) => value.includes(x)) : !cond.$nin.includes(value);
       if ('$ne' in cond) return value !== cond.$ne;
+      if ('$gte' in cond || '$lte' in cond) return value != null &&
+        (!('$gte' in cond) || String(value) >= String(cond.$gte)) && (!('$lte' in cond) || String(value) <= String(cond.$lte));
       if ('$gt' in cond) return value != null && String(value) > String(cond.$gt);
       if ('$lt' in cond) return value != null && String(value) < String(cond.$lt);
       return JSON.stringify(value) === JSON.stringify(cond);
