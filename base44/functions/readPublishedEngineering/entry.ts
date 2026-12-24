@@ -1,5 +1,4 @@
-import { auditPublicationContract } from '../../shared/engineeringPublicationContract.js';
-import { matchesSelectionInputs, resolvesSelection, hasSelectedBassEvidence } from '../../shared/publicationSelectionIdentity.js';
+import { matchesSelectionInputs, resolvesSelection } from '../../shared/publicationSelectionIdentity.js';
 import { restorePublicationBassGraphEvidence } from '../../shared/bassEvidencePublication.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -139,35 +138,19 @@ export default async function(req) {
     stage='evidence';
     const cacheRecord = await loadCacheRecord(service, projectId, versionId,
       ['id','project_id','account_id','version_id','current_fingerprint','completed_by_fingerprint','engineering_publications']);
-    if (sharedRead && !cacheMatchesSharedIdentity(cacheRecord, project, version)) {
+    // HEALTH-23. Never return another account's cache, including historical reads.
+    if (!cacheMatchesSharedIdentity(cacheRecord, project, version)) {
+      console.warn('engineering_read',{stage:'ownership',status:409,projectId,versionId});
+      if (!sharedRead && !explicitFingerprint) return Response.json({
+        publication:null,status:'stale',evidence_state:'ownership_conflict',
+        version:{id:version.id,published_fingerprint:version.published_fingerprint,revision:version.updated_date},
+        acknowledgement:acknowledgementFor(notPublished),
+      });
       return Response.json({ error: 'EVIDENCE_CONFLICT' }, { status: 409 });
     }
     const publication = findPublication(cacheRecord, fingerprint);
 
     if (!publication || (!explicitFingerprint && !resolvesSelection(project,version,cacheRecord,publication))) {
-      if(publication && access.isMasterAdmin && projectId==='6b2c6dab3629e02b9abacbbc'){
-        for(const name of ['ProjectAssetExport','ProposalAsset','ReportSnapshot','ProjectVersion','ProjectAnalysisCache']){
-          const rows=await service.entities[name].filter({project_id:projectId},'-created_date',25,0,['id','account_id','version_id','updated_date']);
-          console.warn('HEALTH-23 '+name,JSON.stringify(rows.map(r=>[r.id,r.account_id,r.version_id,r.updated_date])));
-        }
-        const frozen=publication.report_snapshot?.report_project;
-        console.warn('HEALTH-23 selection',JSON.stringify({
-          projectId,versionId,
-          cacheProject:cacheRecord.project_id===project.id, cacheVersion:cacheRecord.version_id===version.id,
-          versionOwner:version.account_id===project.account_id, cacheOwner:cacheRecord.account_id===project.account_id,
-          cacheMatchesVersion:cacheRecord.account_id===version.account_id, frozenOwner:frozen?.account_id===project.account_id,
-          fp:version.published_fingerprint, frozenAccount:frozen?.account_id,master:access.isMasterAdmin, projectOwner:project.account_id, resultOwner:cacheRecord.account_id, versionAccount:version.account_id,
-          cacheId:cacheRecord.id, created:project.created_date,
-          time:publication.published_at===version.published_at,
-          fingerprint:publication.engineering_fingerprint===version.published_fingerprint,
-          scope:cacheRecord.version_id===version.id && cacheRecord.project_id===project.id && (!cacheRecord.account_id||cacheRecord.account_id===project.account_id),
-          project:frozen?.project_id===project.id,version:frozen?.version_id===version.id,
-          inputs:matchesSelectionInputs(project,version,publication),
-          bassPointer:!cacheRecord.current_fingerprint||cacheRecord.current_fingerprint===publication.provenance?.bass_fingerprint,
-          bass:hasSelectedBassEvidence(cacheRecord,publication),
-          invalid:auditPublicationContract(publication).missing.slice(0,3)
-        }));
-      }
       // Fingerprint is set on the version but no matching publication exists
       // in the cache — the publication is stale or the cache was cleared.
       return Response.json({

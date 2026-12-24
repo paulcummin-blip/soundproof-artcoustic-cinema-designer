@@ -261,6 +261,9 @@ export default function DocumentCard({
           {reason || 'Results need updating.'}
         </p>
       )}
+      {groupNotice && !onOpen && state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
+        <p className="text-xs text-[#555650]">Creation is paused until the saved results can be verified.</p>
+      )}
       {!groupNotice && state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
         <p className="text-[10px] text-[#6C7A89] leading-snug">
           {reason || 'Results need updating.'}

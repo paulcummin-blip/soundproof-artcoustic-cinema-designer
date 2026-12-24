@@ -117,6 +117,7 @@ export function ensureSpeakerDesignForVersion(input = {}) {
 }
 
 async function runEnsureSpeakerDesign({
+  regenerate = false,
   projectId = null,
   versionId = null,
   engineeringFingerprint = null,
@@ -140,7 +141,8 @@ async function runEnsureSpeakerDesign({
     //    the newest, so a matching older export is reused even when a newer
     //    export exists for a different design fingerprint. A stale document for a
     //    changed design is never reused.
-    if (engineeringFingerprint) {
+    // Only an explicit Create New requests a fresh copy. Companion calls still reuse.
+    if (engineeringFingerprint && !regenerate) {
       const page = isSharedProject(projectId)
         ? await readSharedIssuedDocuments(projectId, versionId)
         : await base44.entities.ProjectAssetExport.filter(

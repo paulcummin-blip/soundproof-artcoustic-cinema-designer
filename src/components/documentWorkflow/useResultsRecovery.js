@@ -37,7 +37,7 @@ export function useResultsRecovery({ projectId, versionId, workflowStatus, canWr
       return () => clearTimeout(timer);
     }
     const delay = nextVerificationRetryDelay(m.retries);
-    if (!retry || delay === null || /HTTP (401|403|429)/.test(verificationError)) {
+    if (verificationError === 'ownership_conflict' || !retry || delay === null || /HTTP (401|403|429)/.test(verificationError)) {
       setOutcome('unavailable');
       return;
     }

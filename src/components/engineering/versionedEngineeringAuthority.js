@@ -178,7 +178,7 @@ export function fetchDurablePublication(
           || (data.version?.id && data.version.id!==versionId)) {
         throw new Error(data?.message || data?.error || 'Saved engineering results could not be read.');
       }
-      const evidenceState = ['missing','design_changed','selection_conflict','incomplete'].includes(data.evidence_state)
+      const evidenceState = ['missing','design_changed','ownership_conflict','selection_conflict','incomplete'].includes(data.evidence_state)
         ? data.evidence_state : data.status;
       if(interrupted || data.status==='stale') noteCheck(evidenceState,interrupted?failedStage(interrupted):'verification',
         interrupted?.response?.status || interrupted?.status || null, upstreamStatus(interrupted));

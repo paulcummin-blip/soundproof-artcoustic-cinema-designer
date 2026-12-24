@@ -34,7 +34,7 @@ export async function readPublicationMap(projectId, versionId, fingerprints, { f
   if (result.version?.published_fingerprint !== current || !verified(result, current)) {
     const state = result.version?.published_fingerprint === current ? result.evidenceState : 'pointer_changed';
     throw Object.assign(new Error("Current engineering evidence could not be verified."), {
-      code: ['missing','incomplete','selection_conflict','pointer_changed'].includes(state) ? state : 'unverified',
+      code: ['missing','incomplete','ownership_conflict','selection_conflict','pointer_changed'].includes(state) ? state : 'unverified',
     });
   }
   const historical = [];

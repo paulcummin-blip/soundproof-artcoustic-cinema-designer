@@ -185,7 +185,7 @@ export function useDocumentWorkflowStatus({ projectId = null, versionId = null }
               setAnalysisCache(null);
               setEngineeringFingerprint(null);
               const httpStatus = Number(error?.response?.status || error?.status || 0);
-              setVerificationError(['DESIGN_CHANGED','selection_conflict','incomplete','missing','pointer_changed','unverified'].includes(error?.code)
+              setVerificationError(['DESIGN_CHANGED','ownership_conflict','selection_conflict','incomplete','missing','pointer_changed','unverified'].includes(error?.code)
                 ? error.code : httpStatus
                 ? `The saved engineering evidence could not be loaded (HTTP ${httpStatus}). Retry when access is restored.`
                 : 'The saved engineering evidence request failed. Check your connection and retry.');

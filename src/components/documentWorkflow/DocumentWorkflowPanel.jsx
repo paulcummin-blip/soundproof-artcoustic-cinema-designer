@@ -1,4 +1,3 @@
-import {base44} from '@/api/base44Client';
 import { imageLibraryPath } from '@/components/library/libraryNavigation';
 /**
  * DocumentWorkflowPanel
@@ -99,7 +98,6 @@ export default function DocumentWorkflowPanel({
   // The one creation decision: installed 5.1+ system AND complete, current
   // engineering evidence (the same authority the report page validates with).
   const creation = useDocumentCreationReadiness({ projectId, versionId, priceData });
-  const [fixture,setFixture]=React.useState("");
   const { technicalReport, speakerDesign, clientProposal, proposalAvailable, loading, verificationError } = workflowStatus;
   // Quiet automatic recovery first; the one working "Update results" action only
   // when it could not finish. The retry prop is kept for callers but no longer
@@ -229,9 +227,10 @@ export default function DocumentWorkflowPanel({
     });
   };
 
-  const handleSpeakerDesignAct = () => {
+  const handleSpeakerDesignAct = (regenerate = false) => {
     if (disabled || !creation.canCreate || !projectId || !versionId) return;
     void ensureSpeakerDesignForVersion({
+      regenerate: regenerate === true,
       projectId,
       versionId,
       engineeringFingerprint: workflowStatus.currentIssueFingerprint || engineeringFingerprint || null,
@@ -338,8 +337,6 @@ export default function DocumentWorkflowPanel({
 
   return (
     <div className="space-y-2.5">
-      {projectId==='6b2c6dab3629e02b9abacbbc' && versionId==='6b2c6da93629e02b9abacb21' && location.hostname.startsWith('preview-sandbox--') &&
-      <button type="button" disabled={!!fixture} onClick={async()=>{setFixture('Waiting');try{const r=await base44.functions.invoke('health23LeighFixture',{projectId,versionId});setFixture(r.data.result)}catch(e){setFixture('Check response '+e.response?.status)}}}>HEALTH-23 repair Preview cache {fixture}</button>}
       {combinedCheck && !loading && <div role="status" className="text-sm text-[#555650] py-1">
         {VERIFICATION_UNAVAILABLE_COPY}
         {(needsUpdate || !verificationError) && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
@@ -364,7 +361,7 @@ export default function DocumentWorkflowPanel({
           onAct={trOnAct}
           onOpen={technicalReport.record ? () => openStoredPdf(technicalReport.record) : null}
           openLabel="Open"
-          onSecondary={(trState === WORKFLOW_STATE.READY || freshReport) && creation.canCreate ? handleTechnicalReportAct : null}
+          onSecondary={(trState === WORKFLOW_STATE.READY || freshReport) && canIssueFresh && creation.canCreate ? handleTechnicalReportAct : null}
           secondaryLabel="Create New"
           onDownload={onTrDownload}
           downloadState={trDownloadState}
@@ -385,13 +382,16 @@ export default function DocumentWorkflowPanel({
           onAct={sdOnAct}
           onOpen={speakerDesign.record ? () => openStoredPdf(speakerDesign.record) : null}
           openLabel="Open"
-          onSecondary={freshSchedule && creation.canCreate ? handleSpeakerDesignAct : null}
+          onSecondary={(sdState === WORKFLOW_STATE.READY || freshSchedule) && creation.canCreate && canIssueFresh
+            ? () => handleSpeakerDesignAct(true) : null}
           secondaryLabel="Create New"
           onDownload={onSdDownload}
           downloadState={sdDownloadState}
         />
       </div>
 
+      {!loading && !verificationError && !creation.canCreate && !creationHint && (trState===WORKFLOW_STATE.READY || sdState===WORKFLOW_STATE.READY) &&
+        <p role="status" className="text-sm text-[#555650]">{creation.message}</p>}
       {creationHint && (
         <p className="text-[11px] text-[#8B8378] leading-snug px-0.5" role="status">
           {selection?.message || creationHint}

@@ -93,7 +93,9 @@ export function recoveryMessage(error, outcome) {
   if (error === 'DESIGN_CHANGED') return 'The saved results are for an earlier design. Update them before creating new documents.';
   if (error === 'missing') return 'The saved results for this version are missing. Check Bass Performance under Subwoofer Design.';
   if (error === 'incomplete') return 'The saved results are incomplete. Check Bass Performance and Live RP22 Analysis.';
-  if (error === 'selection_conflict' || error === 'pointer_changed') return 'The saved results and design version don’t match. Reopen this version to load the latest results.';
+  if (error === 'ownership_conflict') return 'The saved results and this project have different account records. Ask your administrator to check project ownership (HEALTH-23), then select Check again. You do not need to edit the design.';
+  if (error === 'selection_conflict') return 'We couldn’t verify the saved results for this version. Select Check again. If this continues, contact support with the project and version name.';
+  if (error === 'pointer_changed') return 'The saved results changed during verification. Select Check again to load the latest results.';
   if (/HTTP 40[13]/.test(error)) return 'Access to the saved results was denied. Check that you’re signed in to the correct account.';
   if (/HTTP 429/.test(error)) return 'Too many requests. Wait a minute before checking again.';
   const http = String(error).match(/HTTP [0-9]{3}/)?.[0];
