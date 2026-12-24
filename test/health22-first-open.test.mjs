@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import './_placement-loader.mjs';
 import {computeP10RspNormalisedSpread as score} from '../src/components/utils/rp22/p10RspNormalisation.js';
+import {cloneSavedDesignVersion} from '../src/components/versions/cloneSavedDesignVersion.js';
 
 async function handler(name) {
   const out=await build({entryPoints:['base44/functions/'+name+'/entry.ts'],bundle:true,write:false,platform:'node',format:'esm',
@@ -71,3 +73,52 @@ test('middle channels count once even with both spellings',()=>{
   assert.equal(score({...a,TL:{value:10}},a).level,1);
 });
 
+
+import fs from 'node:fs';
+const {openDesign}=await import('./fixtures/initialPlacementHarness.mjs');
+const {serializeProject}=await import('@/components/utils/serializeProject');
+const {mergeProjectAndVersion}=await import('../src/lib/versionAuthority.js');
+for(const [i,x] of JSON.parse(fs.readFileSync(new URL('./fixtures/health22-cinemas.json',import.meta.url))).entries()){
+ const room=x.fixtureRoom;
+ test(room.name,async()=>{
+ const {db,client,invoke}=fixture();
+ const {room_length,room_width,room_height,name}=x.Project;
+ const dims={room_length,room_width,room_height};
+ const r=await invoke(create,{name,...(i===0?{}:i===1?dims:{room_length,room_width})});
+ assert.equal(r.status,201);const p=db.Project[0];assert.equal(p.room_dimensions_pending,i!==1);
+ if(i!==1)Object.assign(p,dims,{room_dimensions_pending:false});
+ const open=()=>invoke(migrate,{project_id:p.id});
+ const replies=await Promise.all([open(),open(),open()]);
+ assert.equal(db.ProjectVersion.length,1);
+ for(const rr of replies)assert.equal((await rr.json()).version_id,p.active_version_id);
+ const d=openDesign(room); d.chooseSurrounds();d.chooseOverheads();
+ const levels=d.levels(),saved=JSON.parse(JSON.stringify(serializeProject({placedSpeakers:d.speakers()}))).selected_speakers;
+ d.close();
+ const expected=structuredClone(x.observedGrades);
+ for(const [seat,,,,,,grade] of x.p10Comparison?.arr||[])expected.seats[seat].p10=grade;
+
+ 
+ const xyz=a=>a.map(s=>[s.role,s.model,s.position.x,s.position.y,s.position.z]);
+ const old=x.ProjectVersion.design_state.selected_speakers;
+ const orig=openDesign({...room,surroundModel:'evolve-2-1',overheadModel:'architect-2-1'},structuredClone(old));
+ assert.deepEqual(xyz(orig.speakers()),xyz(old)); assert.deepEqual(orig.levels(),expected); orig.close();
+ const moved=xyz(saved).filter((v,i)=>JSON.stringify(v)!==JSON.stringify(xyz(old)[i]));
+
+ if(i<2){assert.deepEqual(levels,expected);assert.equal(moved.length,0)}
+ else {assert.deepEqual(room.seats.map(s=>levels.seats[s.id].p10),[3,4,4,3,2,3,3,2]); assert.ok(moved.every(v=>v[0].startsWith('T')));}
+ const v=db.ProjectVersion[0];v.design_state={...x.ProjectVersion.design_state,selected_speakers:saved};
+ const original=JSON.stringify(v);
+ const copy=()=>cloneSavedDesignVersion({client,projectId:p.id,sourceVersionId:v.id,slot:2,name:'Copy'});
+ const v2=await copy();await assert.rejects(copy(),/occupied/);
+ assert.equal(JSON.stringify(v),original);
+ for(const ver of [v2,v]){
+ p.active_version_id=ver.id;
+ const [cold,rows]=JSON.parse(JSON.stringify([p,db.ProjectVersion]));
+ const merged=mergeProjectAndVersion(cold,rows.find(a=>a.id===cold.active_version_id));
+ assert.deepEqual(merged.subwooferInstances,v.design_state.subwooferInstances);
+ assert.deepEqual(merged.seating_positions,v.design_state.seating_positions);
+ const restored=openDesign({...room,surroundModel:'evolve-2-1',overheadModel:'architect-2-1'},merged.selected_speakers);
+ assert.deepEqual(xyz(restored.speakers()),xyz(saved));assert.deepEqual(restored.levels(),levels);restored.close();
+ }
+ });
+}

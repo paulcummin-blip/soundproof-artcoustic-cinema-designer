@@ -1,0 +1,1197 @@
+[
+  {
+    "fixtureRoom": {
+      "name": "QA22 A · Compact",
+      "dims": {
+        "widthM": 3.6,
+        "lengthM": 4.8,
+        "heightM": 2.4
+      },
+      "layout": "5.1.2",
+      "rsp": {
+        "x": 1.8,
+        "y": 2.95,
+        "z": 1.2
+      },
+      "seats": [
+        {
+          "id": "r1s1",
+          "x": 1.1,
+          "y": 2.95,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s2",
+          "x": 1.8,
+          "y": 2.95,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s3",
+          "x": 2.5,
+          "y": 2.95,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        }
+      ]
+    },
+    "Project": {
+      "room_length": 4.8,
+      "room_width": 3.6,
+      "room_height": 2.4,
+      "name": "QA22 A · Compact"
+    },
+    "ProjectVersion": {
+      "design_state": {
+        "dolby_config": "5.1.2",
+        "selected_speakers": [
+          {
+            "id": "FL",
+            "role": "FL",
+            "label": "FL",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 0.4365997316012591,
+              "y": 0.051000000000000004,
+              "z": 1.2
+            }
+          },
+          {
+            "id": "FC",
+            "role": "FC",
+            "label": "FC",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 1.8,
+              "y": 0.051000000000000004,
+              "z": 1.2
+            }
+          },
+          {
+            "id": "FR",
+            "role": "FR",
+            "label": "FR",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 3.163400268398741,
+              "y": 0.051000000000000004,
+              "z": 1.2
+            }
+          },
+          {
+            "id": "SL",
+            "role": "SL",
+            "label": "SL",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 0.05100000000000001,
+              "y": 3.625,
+              "z": 1.1
+            }
+          },
+          {
+            "id": "SR",
+            "role": "SR",
+            "label": "SR",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 3.5490000000000004,
+              "y": 3.625,
+              "z": 1.1
+            }
+          },
+          {
+            "id": "TML",
+            "role": "TML",
+            "label": "TML",
+            "model": "architect-2-1",
+            "position": {
+              "x": 0.9,
+              "y": 2.53,
+              "z": 2.25
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TMR",
+            "role": "TMR",
+            "label": "TMR",
+            "model": "architect-2-1",
+            "position": {
+              "x": 2.7,
+              "y": 2.53,
+              "z": 2.25
+            },
+            "positionSource": "initial"
+          }
+        ],
+        "seating_positions": [
+          {
+            "id": "r1s1",
+            "x": 1.1,
+            "y": 2.95,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s2",
+            "x": 1.8,
+            "y": 2.95,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s3",
+            "x": 2.5,
+            "y": 2.95,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          }
+        ],
+        "subwooferInstances": [
+          {
+            "id": "sub1",
+            "model": "SUB2-12",
+            "position": {
+              "x": 1.1,
+              "y": 0.29
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "front"
+          }
+        ]
+      }
+    },
+    "observedGrades": {
+      "room": {
+        "p11": 4,
+        "p13": 4
+      },
+      "seats": {
+        "r1s1": {
+          "p5": 1,
+          "p6": 2,
+          "p17": 3
+        },
+        "r1s2": {
+          "p5": 1,
+          "p6": 4,
+          "p17": 4
+        },
+        "r1s3": {
+          "p5": 1,
+          "p6": 2,
+          "p17": 3
+        },
+        "mlp": {
+          "p5": 1,
+          "p6": 4,
+          "p17": 4
+        }
+      }
+    }
+  },
+  {
+    "fixtureRoom": {
+      "name": "QA22 B · Family",
+      "dims": {
+        "widthM": 3.747,
+        "lengthM": 6.248,
+        "heightM": 2.755
+      },
+      "layout": "7.1.4",
+      "rsp": {
+        "x": 1.8735,
+        "y": 3.3,
+        "z": 1.2
+      },
+      "seats": [
+        {
+          "id": "r1s1",
+          "x": 1.14,
+          "y": 3.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s2",
+          "x": 1.8735,
+          "y": 3.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s3",
+          "x": 2.607,
+          "y": 3.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r2s1",
+          "x": 1.14,
+          "y": 4.95,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        },
+        {
+          "id": "r2s2",
+          "x": 1.8735,
+          "y": 4.95,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        },
+        {
+          "id": "r2s3",
+          "x": 2.607,
+          "y": 4.95,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        }
+      ]
+    },
+    "Project": {
+      "room_length": 6.248,
+      "room_width": 3.747,
+      "room_height": 2.755,
+      "name": "QA22 B · Family"
+    },
+    "ProjectVersion": {
+      "design_state": {
+        "dolby_config": "7.1.4",
+        "selected_speakers": [
+          {
+            "id": "FL",
+            "role": "FL",
+            "label": "FL",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 0.33657606107778304,
+              "y": 0.051000000000000004,
+              "z": 1.3775
+            }
+          },
+          {
+            "id": "FC",
+            "role": "FC",
+            "label": "FC",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 1.8735,
+              "y": 0.051000000000000004,
+              "z": 1.3775
+            }
+          },
+          {
+            "id": "FR",
+            "role": "FR",
+            "label": "FR",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 3.410423938922217,
+              "y": 0.051000000000000004,
+              "z": 1.3775
+            }
+          },
+          {
+            "id": "SL",
+            "role": "SL",
+            "label": "SL",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 0.05100000000000001,
+              "y": 5.648,
+              "z": 1.1
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "SR",
+            "role": "SR",
+            "label": "SR",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 3.696,
+              "y": 5.648,
+              "z": 1.1
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "SBL",
+            "role": "SBL",
+            "label": "SBL",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 0.9364999999999999,
+              "y": 6.197,
+              "z": 1.5
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "SBR",
+            "role": "SBR",
+            "label": "SBR",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 2.8105,
+              "y": 6.197,
+              "z": 1.5
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TFL",
+            "role": "TFL",
+            "label": "TFL",
+            "model": "architect-2-1",
+            "position": {
+              "x": 0.6094999999999999,
+              "y": 3.22,
+              "z": 2.605
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TFR",
+            "role": "TFR",
+            "label": "TFR",
+            "model": "architect-2-1",
+            "position": {
+              "x": 3.1375,
+              "y": 3.22,
+              "z": 2.605
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TRL",
+            "role": "TRL",
+            "label": "TRL",
+            "model": "architect-2-1",
+            "position": {
+              "x": 0.6094999999999999,
+              "y": 4.96,
+              "z": 2.605
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TRR",
+            "role": "TRR",
+            "label": "TRR",
+            "model": "architect-2-1",
+            "position": {
+              "x": 3.1375,
+              "y": 4.96,
+              "z": 2.605
+            },
+            "positionSource": "initial"
+          }
+        ],
+        "seating_positions": [
+          {
+            "id": "r1s1",
+            "x": 1.14,
+            "y": 3.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s2",
+            "x": 1.8735,
+            "y": 3.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s3",
+            "x": 2.607,
+            "y": 3.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r2s1",
+            "x": 1.14,
+            "y": 4.95,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          },
+          {
+            "id": "r2s2",
+            "x": 1.8735,
+            "y": 4.95,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          },
+          {
+            "id": "r2s3",
+            "x": 2.607,
+            "y": 4.95,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          }
+        ],
+        "subwooferInstances": [
+          {
+            "id": "sub1",
+            "model": "SUB3-12",
+            "position": {
+              "x": 0.75,
+              "y": 0.3
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "front"
+          },
+          {
+            "id": "sub2",
+            "model": "SUB3-12",
+            "position": {
+              "x": 2.997,
+              "y": 5.95
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "rear"
+          }
+        ]
+      }
+    },
+    "observedGrades": {
+      "room": {
+        "p11": 4,
+        "p13": 2
+      },
+      "seats": {
+        "r1s1": {
+          "p5": 4,
+          "p6": 4,
+          "p9": 3,
+          "p10": 3,
+          "p17": 2
+        },
+        "r1s2": {
+          "p5": 4,
+          "p6": 4,
+          "p9": 3,
+          "p10": 4,
+          "p17": 2
+        },
+        "r1s3": {
+          "p5": 4,
+          "p6": 4,
+          "p9": 3,
+          "p10": 3,
+          "p17": 2
+        },
+        "r2s1": {
+          "p5": 2,
+          "p6": 2,
+          "p9": 3,
+          "p10": 2,
+          "p17": 2
+        },
+        "r2s2": {
+          "p5": 2,
+          "p6": 4,
+          "p9": 3,
+          "p10": 3,
+          "p17": 2
+        },
+        "r2s3": {
+          "p5": 2,
+          "p6": 2,
+          "p9": 3,
+          "p10": 2,
+          "p17": 2
+        },
+        "mlp": {
+          "p5": 4,
+          "p6": 4,
+          "p9": 3,
+          "p10": 4,
+          "p17": 2
+        }
+      }
+    },
+    "p10Comparison": {
+      "name": "QA22 B · Family",
+      "upper": [
+        "TFL",
+        "TFR",
+        "TRL",
+        "TRR"
+      ],
+      "arr": [
+        [
+          "r1s1",
+          4,
+          4,
+          3.749,
+          3.749,
+          3,
+          3
+        ],
+        [
+          "r1s2",
+          4,
+          4,
+          0,
+          0,
+          4,
+          4
+        ],
+        [
+          "r1s3",
+          4,
+          4,
+          3.749,
+          3.749,
+          3,
+          3
+        ],
+        [
+          "r2s1",
+          4,
+          4,
+          8.899,
+          8.899,
+          2,
+          2
+        ],
+        [
+          "r2s2",
+          4,
+          4,
+          5.147,
+          5.147,
+          3,
+          3
+        ],
+        [
+          "r2s3",
+          4,
+          4,
+          8.899,
+          8.899,
+          2,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "fixtureRoom": {
+      "name": "QA22 C · Reference",
+      "dims": {
+        "widthM": 5.6,
+        "lengthM": 8.4,
+        "heightM": 3.1
+      },
+      "layout": "9.1.6",
+      "rsp": {
+        "x": 2.8,
+        "y": 4.3,
+        "z": 1.2
+      },
+      "seats": [
+        {
+          "id": "r1s1",
+          "x": 1.6,
+          "y": 4.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s2",
+          "x": 2.4,
+          "y": 4.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s3",
+          "x": 3.2,
+          "y": 4.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r1s4",
+          "x": 4,
+          "y": 4.3,
+          "z": 1.2,
+          "rowNumber": 1,
+          "priority": "primary",
+          "platformHeightM": 0
+        },
+        {
+          "id": "r2s1",
+          "x": 1.6,
+          "y": 6.15,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        },
+        {
+          "id": "r2s2",
+          "x": 2.4,
+          "y": 6.15,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        },
+        {
+          "id": "r2s3",
+          "x": 3.2,
+          "y": 6.15,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        },
+        {
+          "id": "r2s4",
+          "x": 4,
+          "y": 6.15,
+          "z": 1.5,
+          "rowNumber": 2,
+          "priority": "secondary",
+          "platformHeightM": 0.3
+        }
+      ]
+    },
+    "Project": {
+      "room_length": 8.4,
+      "room_width": 5.6,
+      "room_height": 3.1,
+      "name": "QA22 C · Reference"
+    },
+    "ProjectVersion": {
+      "design_state": {
+        "dolby_config": "9.1.6",
+        "selected_speakers": [
+          {
+            "id": "FL",
+            "role": "FL",
+            "label": "FL",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 0.7672941452964225,
+              "y": 0.051000000000000004,
+              "z": 1.55
+            }
+          },
+          {
+            "id": "FC",
+            "role": "FC",
+            "label": "FC",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 2.8,
+              "y": 0.051000000000000004,
+              "z": 1.55
+            }
+          },
+          {
+            "id": "FR",
+            "role": "FR",
+            "label": "FR",
+            "model": "evolve-4-2",
+            "position": {
+              "x": 4.832705854703577,
+              "y": 0.051000000000000004,
+              "z": 1.55
+            }
+          },
+          {
+            "id": "SL",
+            "role": "SL",
+            "label": "SL",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 0.05100000000000001,
+              "y": 6.1,
+              "z": 1.1
+            }
+          },
+          {
+            "id": "SR",
+            "role": "SR",
+            "label": "SR",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 5.5489999999999995,
+              "y": 6.1,
+              "z": 1.1
+            }
+          },
+          {
+            "id": "SBL",
+            "role": "SBL",
+            "label": "SBL",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 1.4,
+              "y": 8.349,
+              "z": 1.5
+            }
+          },
+          {
+            "id": "SBR",
+            "role": "SBR",
+            "label": "SBR",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 4.199999999999999,
+              "y": 8.349,
+              "z": 1.5
+            }
+          },
+          {
+            "id": "LW",
+            "role": "LW",
+            "label": "LW",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 0.05100000000000001,
+              "y": 2.8710727076030964,
+              "z": 1.1
+            }
+          },
+          {
+            "id": "RW",
+            "role": "RW",
+            "label": "RW",
+            "model": "evolve-2-1",
+            "position": {
+              "x": 5.5489999999999995,
+              "y": 2.871072707603097,
+              "z": 1.1
+            }
+          },
+          {
+            "id": "TFL",
+            "role": "TFL",
+            "label": "TFL",
+            "model": "architect-2-1",
+            "position": {
+              "x": 1.4,
+              "y": 1.37,
+              "z": 2.95
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TFR",
+            "role": "TFR",
+            "label": "TFR",
+            "model": "architect-2-1",
+            "position": {
+              "x": 4.199999999999999,
+              "y": 1.37,
+              "z": 2.95
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TML",
+            "role": "TML",
+            "label": "TML",
+            "model": "architect-2-1",
+            "position": {
+              "x": 1.4,
+              "y": 4.2,
+              "z": 2.95
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TMR",
+            "role": "TMR",
+            "label": "TMR",
+            "model": "architect-2-1",
+            "position": {
+              "x": 4.199999999999999,
+              "y": 4.2,
+              "z": 2.95
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TRL",
+            "role": "TRL",
+            "label": "TRL",
+            "model": "architect-2-1",
+            "position": {
+              "x": 1.4,
+              "y": 6.16,
+              "z": 2.95
+            },
+            "positionSource": "initial"
+          },
+          {
+            "id": "TRR",
+            "role": "TRR",
+            "label": "TRR",
+            "model": "architect-2-1",
+            "position": {
+              "x": 4.199999999999999,
+              "y": 6.16,
+              "z": 2.95
+            },
+            "positionSource": "initial"
+          }
+        ],
+        "seating_positions": [
+          {
+            "id": "r1s1",
+            "x": 1.6,
+            "y": 4.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s2",
+            "x": 2.4,
+            "y": 4.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s3",
+            "x": 3.2,
+            "y": 4.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r1s4",
+            "x": 4,
+            "y": 4.3,
+            "z": 1.2,
+            "rowNumber": 1,
+            "priority": "primary",
+            "platformHeightM": 0
+          },
+          {
+            "id": "r2s1",
+            "x": 1.6,
+            "y": 6.15,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          },
+          {
+            "id": "r2s2",
+            "x": 2.4,
+            "y": 6.15,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          },
+          {
+            "id": "r2s3",
+            "x": 3.2,
+            "y": 6.15,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          },
+          {
+            "id": "r2s4",
+            "x": 4,
+            "y": 6.15,
+            "z": 1.5,
+            "rowNumber": 2,
+            "priority": "secondary",
+            "platformHeightM": 0.3
+          }
+        ],
+        "subwooferInstances": [
+          {
+            "id": "sub1",
+            "model": "SUB4-12",
+            "position": {
+              "x": 1.12,
+              "y": 0.35
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "front"
+          },
+          {
+            "id": "sub2",
+            "model": "SUB4-12",
+            "position": {
+              "x": 4.48,
+              "y": 0.35
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "front"
+          },
+          {
+            "id": "sub3",
+            "model": "SUB4-12",
+            "position": {
+              "x": 1.12,
+              "y": 8.05
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "rear"
+          },
+          {
+            "id": "sub4",
+            "model": "SUB4-12",
+            "position": {
+              "x": 4.48,
+              "y": 8.05
+            },
+            "bottomHeightM": 0,
+            "gainDb": 0,
+            "delayMs": 0,
+            "polarity": 1,
+            "enabled": true,
+            "legacyGroup": "rear"
+          }
+        ]
+      }
+    },
+    "observedGrades": {
+      "room": {
+        "p7": 4,
+        "p11": 4,
+        "p13": 1
+      },
+      "seats": {
+        "r1s1": {
+          "p5": 1,
+          "p6": 2,
+          "p9": 3,
+          "p10": 4,
+          "p17": 2
+        },
+        "r1s2": {
+          "p5": 2,
+          "p6": 4,
+          "p9": 3,
+          "p10": 4,
+          "p17": 2
+        },
+        "r1s3": {
+          "p5": 2,
+          "p6": 4,
+          "p9": 3,
+          "p10": 4,
+          "p17": 2
+        },
+        "r1s4": {
+          "p5": 1,
+          "p6": 2,
+          "p9": 3,
+          "p10": 4,
+          "p17": 2
+        },
+        "r2s1": {
+          "p5": 1,
+          "p6": 1,
+          "p9": 3,
+          "p10": 2,
+          "p17": 2
+        },
+        "r2s2": {
+          "p5": 2,
+          "p6": 1,
+          "p9": 3,
+          "p10": 2,
+          "p17": 2
+        },
+        "r2s3": {
+          "p5": 2,
+          "p6": 1,
+          "p9": 3,
+          "p10": 2,
+          "p17": 2
+        },
+        "r2s4": {
+          "p5": 1,
+          "p6": 1,
+          "p9": 3,
+          "p10": 2,
+          "p17": 2
+        },
+        "mlp": {
+          "p5": 3,
+          "p6": 4,
+          "p9": 3,
+          "p10": 4,
+          "p17": 3
+        }
+      }
+    },
+    "p10Comparison": {
+      "name": "QA22 C · Reference",
+      "upper": [
+        "TFL",
+        "TFR",
+        "TL",
+        "TR",
+        "TRL",
+        "TRR"
+      ],
+      "arr": [
+        [
+          "r1s1",
+          4,
+          6,
+          2.89,
+          4.527,
+          4,
+          3
+        ],
+        [
+          "r1s2",
+          4,
+          6,
+          1.064,
+          1.717,
+          4,
+          4
+        ],
+        [
+          "r1s3",
+          4,
+          6,
+          1.064,
+          1.717,
+          4,
+          4
+        ],
+        [
+          "r1s4",
+          4,
+          6,
+          2.89,
+          4.527,
+          4,
+          3
+        ],
+        [
+          "r2s1",
+          4,
+          6,
+          8.972,
+          9.121,
+          2,
+          1
+        ],
+        [
+          "r2s2",
+          4,
+          6,
+          7.104,
+          7.104,
+          2,
+          2
+        ],
+        [
+          "r2s3",
+          4,
+          6,
+          7.104,
+          7.104,
+          2,
+          2
+        ],
+        [
+          "r2s4",
+          4,
+          6,
+          8.972,
+          9.121,
+          2,
+          1
+        ]
+      ]
+    }
+  }
+]
