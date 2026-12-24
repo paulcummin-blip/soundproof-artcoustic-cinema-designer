@@ -9,7 +9,7 @@ const SEGMENT = '(?=\\p{L}*\\d)[\\p{L}\\p{N}]+';
 const PATTERNS = [
   /\[\[\/?\d+\/?\]\]/gu,
   /[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/\S+|www\.\S+/gu,
-  /(?<![\p{L}\p{N}])(?:Powered by Artcoustic Design Intelligence|Artcoustic Design Intelligence|Sound Proof|Artcoustic|Dolby[ -]Atmos|Dolby|DTS:X|Auro-3D|CEDIA|CTA|THX|IMAX|ADI)(?![\p{L}\p{N}])/gu,
+  /(?<![\p{L}\p{N}])(?:Powered by Artcoustic Design Intelligence|Artcoustic Design Intelligence|Sound Proof|SOUND PROOF|Artcoustic|ARTCOUSTIC|Dolby[ -]Atmos|Dolby|DTS:X|Auro-3D|CEDIA|CTA|THX|IMAX|ADI)(?![\p{L}\p{N}])/gu,
   /(?<![\p{L}\p{N}])(?:Spitfire|SPITFIRE|Evolve|EVOLVE|ARCHITECT|Mikro|MIKRO|Abfuser|ABFUSER|SUB)(?![\p{L}\p{N}])/gu,
   /(?<![\p{L}\p{N}])Levels?[ \u00a0-]\d(?![\p{L}\p{N}])/gu,
   new RegExp(`(?<![\\p{L}\\p{N}])[£€$₹]\\s?${NUMBER}`, 'gu'),

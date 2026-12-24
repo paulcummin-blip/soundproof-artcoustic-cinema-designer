@@ -8,7 +8,7 @@
  * capture. The existing capture then makes the PDF.
  */
 import { captureCompositionToPdf, captureDocumentHtml, captureStylesMarkup } from '@/components/library/compositionCapture';
-import { reportFontCSS } from '@/components/library/reportCaptureFont';
+import { reportFontCSS, reportFontSource } from '@/components/library/reportCaptureFont';
 import { snapshotIssuedComposition } from '@/components/library/issuedDocument/recordIssuedExport';
 import { ISSUED_DOCUMENT_COMPOSITION, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { composeBrowserProposal } from '@/components/proposal/export/browserProposalComposition';
@@ -103,8 +103,13 @@ export async function composeTranslation({ type, english, authorised }) {
 }
 
 /** The PDF, through the same capture every issued document uses. It refuses a page that overflows. */
-export function captureTranslation(snapshot, onProgress) {
-  return captureCompositionToPdf({ ...snapshot, onProgress });
+export async function captureTranslation(snapshot, onProgress = () => {}) {
+  // Page text is painted with the fonts of THIS document. The embedded face is loaded here
+  // first, so no page can be drawn in a substitute while the web font is still arriving.
+  const face = await new FontFace('Didact Gothic', reportFontSource).load();
+  document.fonts.add(face);
+  try { return await captureCompositionToPdf({ ...snapshot, styles: `${snapshot.styles}\n${reportFontCSS}`, onProgress }); }
+  finally { document.fonts.delete(face); }
 }
 
 export const translatedDocumentType = (type) => KIND[type].documentType;

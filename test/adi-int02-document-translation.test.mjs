@@ -68,7 +68,7 @@ test('protected facts: figures, units, prices, levels, products and names', () =
   assert.deepEqual(check('RP22 target of Level 3, P14 at 114 dB, a Dolby Atmos layout with SUB3-12 subwoofers and Q8-5 speakers',
     'RP22-Ziel Level-3, P14-Wert 114-dB, Dolby-Atmos-Anordnung mit SUB3-12-Subwoofern und Q8-5-Lautsprechern'), same);
   assert.deepEqual(check('4K image, 7.1.4 layout, C-1 and VPL-XW7000', '4K-Bild, 7.1.4-Anordnung, C-1 und VPL-XW7000'), same);
-  for (const [english, text] of [['6.25 m', '6,25 m'], ['114 dBC', '115 dBC'], ['Level 3', 'Level 4'], ['Spitfire Q8-5', 'Spitfire Q6-3'], ['£48,500', '€48,500'], ['RP22', 'RP23'], ['Dolby Atmos', 'Atmos'], ['12 dB', '12 Hz'], ['P14', 'P16'], ['7.1.4', '7.1.6']]) {
+  for (const [english, text] of [['6.25 m', '6,25 m'], ['114 dBC', '115 dBC'], ['Level 3', 'Level 4'], ['Spitfire Q8-5', 'Spitfire Q6-3'], ['£48,500', '€48,500'], ['RP22', 'RP23'], ['Dolby Atmos', 'Atmos'], ['12 dB', '12 Hz'], ['SOUND PROOF', 'SCHALLDICHT'], ['P14', 'P16'], ['7.1.4', '7.1.6']]) {
     const { missing, added } = check(english, text);
     assert.ok(missing.length + added.length, `${english} → ${text}`);
   }
