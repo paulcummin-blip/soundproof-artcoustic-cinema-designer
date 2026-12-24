@@ -18,9 +18,9 @@ const { hydrateProjectIntoAppState } = await import('../src/components/utils/hyd
 
 // Execute the production callback in a small harness, without mounting the
 // unrelated acoustic engines and provider network requests of RoomVisualisation.
-const source = fs.readFileSync(new URL('../src/components/room/RoomVisualisation.jsx', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../src/components/room/rv/hooks/useRoomElementAndProjectorDrag.js', import.meta.url), 'utf8');
 const start = source.indexOf('const handleRoomElementDrag = useCallback(');
-const end = source.indexOf('\n  // Projector drag', start);
+const end = source.indexOf('\n  const handleProjectorDrag =', start);
 const callbackSource = source.slice(start, end);
 const getDrag = new Function('useCallback', 'onSetRoomElements', 'roomElements',
   'widthM', 'lengthM', 'setRoomElementDragInfo', 'skylightRectM',

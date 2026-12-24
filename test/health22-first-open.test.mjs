@@ -105,7 +105,10 @@ for(const [i,x] of JSON.parse(fs.readFileSync(new URL('./fixtures/health22-cinem
  const moved=xyz(saved).filter((v,i)=>JSON.stringify(v)!==JSON.stringify(xyz(old)[i]));
 
  if(i<2){assert.deepEqual(levels,expected);assert.equal(moved.length,0)}
- else {assert.deepEqual(room.seats.map(s=>levels.seats[s.id].p10),[3,4,4,3,2,3,3,2]); assert.ok(moved.every(v=>v[0].startsWith('T')));}
+ else {assert.deepEqual(room.seats.map(s=>levels.seats[s.id].p10),[3,4,4,3,2,2,2,2]);
+   const [f,m,r]=['TFL','TML','TRL'].map(role=>saved.find(s=>s.role===role).position.y);
+   assert.ok(Math.min(m-f,r-m) >= (r-f)/3 && f<m && m<r);
+   assert.equal(levels.room.p11,4); assert.ok(moved.every(v=>v[0].startsWith('T')));}
  const v=db.ProjectVersion[0];v.design_state={...x.ProjectVersion.design_state,selected_speakers:saved};
  const original=JSON.stringify(v);
  const copy=()=>cloneSavedDesignVersion({client,projectId:p.id,sourceVersionId:v.id,slot:2,name:'Copy'});
@@ -122,3 +125,15 @@ for(const [i,x] of JSON.parse(fs.readFileSync(new URL('./fixtures/health22-cinem
  }
  });
 }
+
+test('300 mm ceiling faces warn at a 149 mm edge and clear at 151 mm', async () => {
+  const {getSpeakerModelMeta} = await import('@/components/models/speakers/registry');
+  const {skylightClashingSpeakers} = await import('@/components/room/rv/utils/skylightGeometry');
+  for (const model of ['architect-4-2-mk2', 'spitfire-cloud']) {
+    const speaker = {role:'TML', model, position:{x:2,y:2,z:2.95}};
+    for (const axis of ['x','y']) for (const offset of [0.149,0.151]) {
+      const opening = {x:1.8,y:1.8,w:0.5,h:0.5,[axis]:2+offset};
+      assert.equal(skylightClashingSpeakers([speaker],opening,{heightM:3.1,getModelDimsM:getSpeakerModelMeta}).length,offset<0.15?1:0);
+    }
+  }
+});
