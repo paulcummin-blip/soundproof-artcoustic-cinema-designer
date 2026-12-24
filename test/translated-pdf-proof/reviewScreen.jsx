@@ -36,7 +36,7 @@ export async function showReviewScreen({ step, lengthen, report }) {
   document.body.append(host);
   createRoot(host).render(
     <AuthProvider>
-      <TranslationDialog onClose={() => report('Closed', true)} document={{ type: 'proposal', projectId: 'proof', proposalId: 'proof', filename: async () => 'Fictional House', resolveSource: async () => ({}) }} />
+      <TranslationDialog onClose={() => report('Closed', true)} document={{ type: 'proposal', projectId: 'proof', proposalId: 'proof', filename: async () => 'Fictional House', accountId: 'dealer-a', resolveSource: async () => ({ versionId: 'version-a', selectedVersionIds: ['version-a'], sourceRecordId: 'proof', sourceFingerprints: { engineeringFingerprint: 'proof' }, sourceStatusAtExport: 'current' }) }} />
     </AuthProvider>,
   );
   const button = async (label) => {
@@ -59,6 +59,29 @@ export async function showReviewScreen({ step, lengthen, report }) {
   (await button('Approve translation')).click();
   (await button('Create German PDF')).click();
   await button('Open PDF');
-  await button('Save to Project Library');
-  report(`Review screen: ${asked.join(', ')}`, asked.join() === 'languages,open,translate,translate,assemble,edit,approve,export');
+  if (step === '3') return;
+  // An in-memory file and record: the real save path, with no storage behind it.
+  const stored = { files: new Map(), rows: [] };
+  base44.integrations = { Core: {
+    UploadPrivateFile: async ({ file }) => { const uri = `memory/${stored.files.size}`; stored.files.set(uri, file); return { file_uri: uri }; },
+    CreateFileSignedUrl: async ({ file_uri }) => ({ signed_url: URL.createObjectURL(stored.files.get(file_uri)) }),
+  } };
+  const table = { get: async () => ({ id: 'proof', account_id: 'dealer-a' }), filter: async () => [] };
+  base44.entities = { Project: table, ProjectAssetExport: {
+    filter: async (query) => stored.rows.filter((row) => Object.entries(query).every(([key, value]) => row[key] === value)),
+    create: async (row) => { const saved = { ...row, id: 'asset' }; stored.rows.push(saved); return saved; },
+  } };
+  (await button('Save to Project Library')).click();
+  for (let tries = 0; tries < 200 && !/Saved to Project Library/.test(document.querySelector('[role=dialog]').textContent) && !document.querySelector('[role=dialog] [role=alert]'); tries += 1) await wait(100);
+  const [row] = stored.rows;
+  const result = document.createElement('pre');
+  result.style.cssText = 'position:fixed;inset:0;z-index:99;background:white;padding:24px;font-size:13px;white-space:pre-wrap;pointer-events:none';
+  result.textContent = [
+    `${/Saved to Project Library/.test(document.querySelector('[role=dialog]').textContent) ? 'PASS' : 'FAIL'} saved ${document.querySelector('[role=dialog] [role=alert]')?.textContent || ''}`,
+    `${asked.join() === 'languages,open,translate,translate,assemble,edit,approve,export,export' ? 'PASS' : 'FAIL'} requests: ${asked.join(', ')}`,
+    `${stored.files.size === 1 && stored.rows.length === 1 ? 'PASS' : 'FAIL'} one private file, one record`,
+    `App requests blocked: ${JSON.stringify(window.blockedRequests.map((url) => url.replace(/^https?:\/\/[^/]+/, '').slice(0, 90)))}`,
+    JSON.stringify(row, null, 2),
+  ].join('\n');
+  document.body.append(result);
 }

@@ -5,7 +5,7 @@
 // Runs before every module: nothing on this page can reach the app or its data.
 window.blockedRequests = [];
 (() => {
-  const app = (url) => /\/api\/|\/functions\/|base44\.(app|com)\/(?!images)/.test(String(url));
+  const app = (url) => !String(url).startsWith('blob:') && /\/api\/|\/functions\/|base44\.(app|com)\/(?!images)/.test(String(url));
   const network = window.fetch.bind(window);
   window.fetch = (input, init) => { const url = String((input && input.url) || input); if (!app(url)) return network(input, init); window.blockedRequests.push(url); return Promise.reject(new Error('Blocked in the proof.')); };
   const open = XMLHttpRequest.prototype.open;
