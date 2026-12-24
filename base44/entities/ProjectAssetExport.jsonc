@@ -3,7 +3,10 @@
   "type": "object",
   "description": "One issued document: a PDF the designer exported from the app and that Project Library keeps as a fixed, read-only project asset. A report or proposal remains the live, editable authority where it is created; this record is the copy that was actually issued, kept so the exact document sent to a client is never lost when the design or the document is regenerated later. THE STORED PDF IS THE DOCUMENT: file_uri holds it, and its existence never depends on a page preview. The preview fields state what the stored copy's page images are \u2014 available, partial, or unavailable \u2014 and are a statement about the preview alone. Append-only: an exported document is never updated in place, never overwritten and never deleted. Supersession is derived at read time \u2014 a newer export of the same document type, version and source is the current one, and every earlier export stays available and is shown as superseded by newer export. Background generation and previewing never create a record: capture happens only on an explicit export action.",
   "properties": {
-    "document_operation_id": { "type": "string", "description": "Identity of the verified controlled document write." },
+    "document_operation_id": {
+      "type": "string",
+      "description": "Identity of the verified controlled document write."
+    },
     "project_id": {
       "type": "string",
       "description": "ID of the Project this issued document belongs to. Project Library is scoped to one project, so every read filters on this field."
@@ -22,9 +25,11 @@
         "system_design_summary",
         "proposal",
         "comparison",
-        "speaker_design"
+        "speaker_design",
+        "translated_report",
+        "translated_proposal"
       ],
-      "description": "Which issued document this is: the consolidated Project Report, the Current Speaker Design schedule, a Technical Report, a System Design Summary, a single-version Proposal, or a System Design Comparison. 'visual' is the legacy Visual Report identity, retained so documents issued under it remain readable history. Decides which Library section and label the asset appears under."
+      "description": "Which issued document this is: the consolidated Project Report, the Current Speaker Design schedule, a Technical Report, a System Design Summary, a single-version Proposal, or a System Design Comparison. 'visual' is the legacy Visual Report identity, retained so documents issued under it remain readable history. ADI-INT-02: 'translated_report' and 'translated_proposal' are approved translations, kept apart so a translation is never read as the English original. Decides which Library section and label the asset appears under."
     },
     "title": {
       "type": "string",
@@ -49,8 +54,24 @@
     },
     "source_record_id": {
       "type": "string",
-      "description": "ID of the live record this document was exported from \u2014 the saved report (ReportSnapshot) or the proposal (Proposal). Links the issued asset to the editable authority it was issued from, so supersession is judged within one source.",
+      "description": "ID of the live record this document was exported from \u2014 the saved report (ReportSnapshot) or the proposal (Proposal). Links the issued asset to the editable authority it was issued from, so supersession is judged within one source. A translated document names its approved AdiTranslationRevision instead, so it never marks the English original as issued.",
       "nullable": true
+    },
+    "translation": {
+      "type": "object",
+      "nullable": true,
+      "description": "ADI-INT-02. Present only on a translated document: { locale, document_id, master_revision } \u2014 its language, the English document it translates and the exact English it was approved against.",
+      "properties": {
+        "locale": {
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string"
+        },
+        "master_revision": {
+          "type": "string"
+        }
+      }
     },
     "file_uri": {
       "type": "string",
