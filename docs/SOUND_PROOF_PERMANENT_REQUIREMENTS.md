@@ -1182,6 +1182,12 @@ An empty, zero or unreadable field cannot enable a save. Drafts stay local
 until explicit save, using the length field's own metric conversion and
 unchanged-reading protection. Regression: test/room-dimensions-first-save.test.mjs.
 
+**Enforced by** `base44/shared/international/territoryMeasurement.js`,
+`base44/shared/international/policy.js`, `measurementPreferenceStore.js`,
+`measurementUnits.js`, `LengthField.jsx` and `RoomDimensionsRequired.jsx`.
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.
