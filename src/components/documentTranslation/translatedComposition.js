@@ -12,7 +12,7 @@ import { reportFontCSS, reportFontSource } from '@/components/library/reportCapt
 import { snapshotIssuedComposition } from '@/components/library/issuedDocument/recordIssuedExport';
 import { ISSUED_DOCUMENT_COMPOSITION, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { composeBrowserProposal } from '@/components/proposal/export/browserProposalComposition';
-import { describePrintReadinessFailure, preparePrintDocument } from '@/components/report/printReadiness';
+import { describePrintReadinessFailure, preparePrintDocument, withDeadline, PRINT_READINESS_BUDGET_MS } from '@/components/report/printReadiness';
 import { photoSpaces } from '@/components/proposal/editor/photoSpaces';
 import { applyPhotos, photoStyle } from '@/components/proposal/editor/prepareReview';
 import { measureLayout } from './layoutCheck';
@@ -45,6 +45,15 @@ async function withCopy({ composition, nodeHtml, styles }, work, { ready = true 
     copy.open();
     copy.write(captureDocumentHtml({ nodeHtml, bodyClass: composition.bodyClass, styles: `${styles}\n${reportFontCSS}` }));
     copy.close();
+    // The read-only clone is discarded immediately after extracting passages.
+    // Let the embedded font finish first so removal cannot cancel the next frame's load.
+    if (!ready && copy.fonts?.load) {
+      try {
+        await withDeadline(copy.fonts.load('16px "Didact Gothic"'), PRINT_READINESS_BUDGET_MS.fonts);
+      } catch {
+        throw new Error('The document font could not be loaded. Reopen the translation to try again.');
+      }
+    }
     const root = copy.querySelector(composition.nodeSelector);
     if (ready) {
       const readiness = await preparePrintDocument({ win: frame.contentWindow, doc: copy, root });
