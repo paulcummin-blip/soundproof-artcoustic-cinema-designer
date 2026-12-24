@@ -10,6 +10,7 @@ import { useProjectStatuses } from "@/components/projects/useProjectStatuses";
 import { normalizeStatusId, getStatusColor } from "@/components/projects/statusDefaults";
 import { useProjectsSortPreference } from "@/components/projects/useProjectsSortPreference";
 import { useProjectVersionsBatched } from "@/components/versions/useProjectVersionsBatched";
+import { runtimeEnvironment } from '@/components/adiWriter/evaluationRequestDiagnostic';
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { isStrictMasterAdmin } from "@/lib/accountAccess";
@@ -1069,6 +1070,9 @@ export default function ProjectsPage() {
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>
+          {isMasterAdmin && runtimeEnvironment().environment === 'preview' && (
+            <button type="button" className="text-sm underline" onClick={() => navigate('/admin/cinema-reviews')}>Cinema review drafts</button>
+          )}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
               type="button"
