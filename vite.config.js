@@ -50,6 +50,7 @@ function publicSharedEntries() {
     "reportEvidenceFingerprint", "pinnedReportEvidenceParity", "seatingBoundaryPrinciple",
     "strengthImportance", "strengthStories", "strengthStoryEvidence",
     "reportDesignIntent/reportGeometryContext", "reportDesignIntent/reportVisualContext",
+    "proposalApproval/projectPhoto",
     "bassPlacement/stage1/stage1FamilyRegistry", "bassPlacement/stage1/stage1Constants",
     "bassPlacement/stage1/stage1ThreeSubFamilies", "bassPlacement/stage2/stage2ConfirmationCoverage",
     "bassPlacement/stage2/stage2PlacementRanking", "bassPlacement/stage2/stage2Constants",
