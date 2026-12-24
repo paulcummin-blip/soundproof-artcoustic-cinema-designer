@@ -1,4 +1,5 @@
-import { matchesSelectionInputs, resolvesSelection } from '../../shared/publicationSelectionIdentity.js';
+import { auditPublicationContract } from '../../shared/engineeringPublicationContract.js';
+import { matchesSelectionInputs, resolvesSelection, hasSelectedBassEvidence } from '../../shared/publicationSelectionIdentity.js';
 import { restorePublicationBassGraphEvidence } from '../../shared/bassEvidencePublication.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -144,6 +145,20 @@ export default async function(req) {
     const publication = findPublication(cacheRecord, fingerprint);
 
     if (!publication || (!explicitFingerprint && !resolvesSelection(project,version,cacheRecord,publication))) {
+      if(publication){
+        const frozen=publication.report_snapshot?.report_project;
+        console.warn('HEALTH-23 selection',JSON.stringify({
+          projectId,versionId,
+          time:publication.published_at===version.published_at,
+          fingerprint:publication.engineering_fingerprint===version.published_fingerprint,
+          scope:cacheRecord.version_id===version.id && cacheRecord.project_id===project.id && (!cacheRecord.account_id||cacheRecord.account_id===project.account_id),
+          project:frozen?.project_id===project.id,version:frozen?.version_id===version.id,
+          inputs:matchesSelectionInputs(project,version,publication),
+          bassPointer:!cacheRecord.current_fingerprint||cacheRecord.current_fingerprint===publication.provenance?.bass_fingerprint,
+          bass:hasSelectedBassEvidence(cacheRecord,publication),
+          invalid:auditPublicationContract(publication).missing.slice(0,3)
+        }));
+      }
       // Fingerprint is set on the version but no matching publication exists
       // in the cache — the publication is stale or the cache was cleared.
       return Response.json({
