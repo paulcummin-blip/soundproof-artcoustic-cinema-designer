@@ -72,8 +72,12 @@ export async function readApprovedTranslation(store,master,tag){
 export async function readTranslationHistory(store,master,tag,id){
   const {account_id,project_id,document_id,document_type,locale:tagKey}=documentKey(master,tag);
   const key={account_id,project_id,document_id,document_type,locale:tagKey};
-  return id?store.AdiTranslationRevision.filter({...key,id:required(id)},'-created_date',1)
-    :store.AdiTranslationRevision.filter(key,{sort:'-created_date',limit:30,fields:['id','status','master_revision','actor_name','created_date']});
+  const result = await (id?store.AdiTranslationRevision.filter({...key,id:required(id)},'-created_date',1)
+    :store.AdiTranslationRevision.filter(key,{sort:'-created_date',limit:30,fields:['id','status','master_revision','actor_name','created_date']}));
+  // The options overload returns a cursor page. The positional overload returns rows.
+  const rows = Array.isArray(result) ? result : result?.items;
+  if (!Array.isArray(rows)) throw Error('Translation history unavailable');
+  return rows;
 }
 export async function readTranslation(store,master,tag){
   const key=documentKey(master,tag);
