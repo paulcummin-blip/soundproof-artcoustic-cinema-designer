@@ -81,7 +81,7 @@ async function readProposal({ caller, access, proposalId, readApproval }) {
   };
 }
 
-export function readDocumentSource(request) {
+export async function readDocumentSource(request) {
   if (request.type === 'technical') return readReport(request);
   if (request.type === 'proposal') return readProposal(request);
   return refuse(400, 'Choose a Technical Report or a Client Proposal.');

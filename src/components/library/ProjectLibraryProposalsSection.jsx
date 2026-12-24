@@ -47,7 +47,8 @@ export default function ProjectLibraryProposalsSection({
   // Newest document first: groups follow their newest PDF, rows follow their own
   // creation time.
   sortNewestFirst(proposalExports).forEach((entry) => {
-    const key = entry.record.source_record_id || entry.record.title || entry.record.id;
+    const { translation } = entry.record;
+    const key = (translation && `${translation.document_id}:${translation.locale}`) || entry.record.source_record_id || entry.record.title || entry.record.id;
     let group = groups.find((candidate) => candidate.key === key);
     if (!group) {
       group = { key, title: entry.record.title || 'Proposal', rows: [] };

@@ -5,20 +5,23 @@ import { findProductMatches } from '../../proposalProductCatalogue.js';
 
 const UNIT = '(?:mm|cm|m²|m³|m|kHz|Hz|dBC|dBA|dB|kW|W|kg|ms|Ω|°C|°|%|"|″|\'|′)(?![\\p{L}\\p{N}])';
 const NUMBER = '\\d+(?:[.,:×x]\\d+)*';
+const SEGMENT = '(?=\\p{L}*\\d)[\\p{L}\\p{N}]+';
 const PATTERNS = [
   /\[\[\/?\d+\/?\]\]/gu,
   /[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/\S+|www\.\S+/gu,
-  /(?<![\p{L}\p{N}])(?:Powered by Artcoustic Design Intelligence|Artcoustic Design Intelligence|Sound Proof|Artcoustic|Dolby Atmos|Dolby|DTS:X|Auro-3D|CEDIA|CTA|THX|IMAX|ADI)(?![\p{L}\p{N}])/gu,
+  /(?<![\p{L}\p{N}])(?:Powered by Artcoustic Design Intelligence|Artcoustic Design Intelligence|Sound Proof|Artcoustic|Dolby[ -]Atmos|Dolby|DTS:X|Auro-3D|CEDIA|CTA|THX|IMAX|ADI)(?![\p{L}\p{N}])/gu,
   /(?<![\p{L}\p{N}])(?:Spitfire|SPITFIRE|Evolve|EVOLVE|ARCHITECT|Mikro|MIKRO|Abfuser|ABFUSER|SUB)(?![\p{L}\p{N}])/gu,
-  /(?<![\p{L}\p{N}])Levels? \d(?![\p{L}\p{N}])/gu,
+  /(?<![\p{L}\p{N}])Levels?[ \u00a0-]\d(?![\p{L}\p{N}])/gu,
   new RegExp(`(?<![\\p{L}\\p{N}])[£€$₹]\\s?${NUMBER}`, 'gu'),
-  // Model numbers and codes: letters and digits in one word (RP22, P14, L3, 4K, VPL-XW7000).
-  /(?<![\p{L}\p{N}])(?!\d+(?:st|nd|rd|th|mm|cm|m|kHz|Hz|dB[AC]?|kW|W|kg|ms)(?![\p{L}\p{N}]))(?=[\p{L}\p{N}./-]*\d)(?=[\p{L}\p{N}./-]*\p{L})[\p{L}\p{N}]+(?:[./-][\p{L}\p{N}]+)*/gu,
-  new RegExp(`(?:(?<![\\p{L}\\p{N}])[-−+±<>≤≥~≈])?${NUMBER}(?:\\s?${UNIT})?`, 'gu'),
+  // Model numbers and codes (RP22, P14, L3, C-1, VPL-XW7000, 4K). A word joined on by a hyphen
+  // ("RP22-Parameter") is ordinary grammar in several languages, not part of the code.
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:\\p{L}+\\d[\\p{L}\\p{N}]*|\\p{Lu}+[./-]${SEGMENT})(?:[./-]${SEGMENT})*`, 'gu'),
+  /(?<![\p{L}\p{N}.,])\d+(?!(?:st|nd|rd|th|mm|cm|m|m²|m³|kHz|Hz|dB[AC]?|kW|W|kg|ms)(?![\p{L}\p{N}]))\p{L}[\p{L}\p{N}]*/gu,
+  new RegExp(`(?:(?<![\\p{L}\\p{N}])[-−+±<>≤≥~≈])?${NUMBER}(?:[\\s-]?${UNIT})?`, 'gu'),
   /(?<![\p{L}\p{N}])(?:LCR|MLP|RSP|LFE|SPL|EQ|DSP|FL|FR|FC|SL|SR|SBL|SBR|FW|NCB)(?![\p{L}\p{N}])/gu,
 ];
 
-const canonical = (token) => token.replace(/[\s\u00a0]+/g, '').replace(/−/g, '-').replace(/″/g, '"').replace(/′/g, "'");
+const canonical = (token) => token.replace(/[\s\u00a0]+/g, '').replace(/^(Levels?|Dolby)-/, '$1').replace(/(?<=\d)-(?=(?:mm|cm|m|kHz|Hz|dB|kW|W|kg|ms)(?:[²³AC]|$))/, '').replace(/−/g, '-').replace(/″/g, '"').replace(/′/g, "'");
 
 function take(state, start, end) {
   state.found.push(canonical(state.text.slice(start, end)));
