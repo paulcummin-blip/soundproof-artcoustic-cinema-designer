@@ -1,6 +1,7 @@
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.71';
 import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
-import {projectImage,loadPrivateBytes,encodePhoto} from '../../shared/privateProjectImage.js';
+import {projectImage} from '../../shared/privateProjectImage.js';
+import {loadPrivateBytes,encodePhoto} from '../../shared/privatePhotoRead.js';
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 export default async function(req) {

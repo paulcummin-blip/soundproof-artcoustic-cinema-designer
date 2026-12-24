@@ -85,7 +85,12 @@ describe('the preview is structurally incapable of writing', () => {
 
     // The whole import list, stated: the request client, the pure core, and the
     // wrapper that refuses writes. There is no persistence helper to call.
+    const reader = read('base44/shared/privatePhotoRead.js');
+    expect(countMutations(reader)).toEqual({ CREATE: 0, UPDATE: 0, DELETE: 0 });
+    expect(reader).not.toMatch(/Upload(Private|Public)?File/);
+    expect(source).toContain('entities:guardedService.entities');
     expect(imports).toEqual([
+      '../../shared/privatePhotoRead.js',
       '../../shared/reportDesignIntent/reportWriter.js',
       'npm:@base44/sdk@0.8.52',
       '../../shared/reportDesignIntent/buildReportDesignIntentAttempt.js',

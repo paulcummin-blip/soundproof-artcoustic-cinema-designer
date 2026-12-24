@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectImage,mediaType,withPrivatePhotos,encodePhoto,writerImage} from '../base44/shared/privateProjectImage.js';
+import {projectImage} from '../base44/shared/privateProjectImage.js';
+import {mediaType,withPrivatePhotos,encodePhoto,writerImage} from '../base44/shared/privatePhotoRead.js';
 import {uploadPhoto,readPhoto,displayPhotos,releasePhotos,resolvePhotoLayout} from '../src/components/library/gallery/privateImage.js';
 import {readFileSync} from 'node:fs';
 const project_id='1'.repeat(24),asset_id='2'.repeat(24),key='3'.repeat(24);

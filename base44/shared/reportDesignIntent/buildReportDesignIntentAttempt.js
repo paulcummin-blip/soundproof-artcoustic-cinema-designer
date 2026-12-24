@@ -1,4 +1,4 @@
-import { withPrivatePhotos } from '../privateProjectImage.js';
+import { withPrivatePhotos } from '../privatePhotoRead.js';
 import { currentBrief, asBrief } from '../clientBrief.js';
 import { freezeInstallerComments } from '../installerDirection.js';
 import { REPORT_MODEL } from './reportWriter.js';

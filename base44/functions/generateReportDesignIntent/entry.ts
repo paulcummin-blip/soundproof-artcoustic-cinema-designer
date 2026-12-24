@@ -1,4 +1,4 @@
-import { writerImage } from '../../shared/privateProjectImage.js';
+import { writerImage } from '../../shared/privatePhotoRead.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
 import { sharedReportNarrativeAccess } from '../../shared/sharedReportNarrativeAccess.js';

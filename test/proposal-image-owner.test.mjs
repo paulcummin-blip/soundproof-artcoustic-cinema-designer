@@ -8,7 +8,10 @@ test('Both upload routes verify the parent before creating a record',()=>{
  const panel=readFileSync(new URL('../src/components/proposal/ProposalAssetsPanel.jsx',import.meta.url),'utf8');
  assert.equal(panel.match(/const accountId = await verifiedOwner\(\);\s+if \(!accountId\) return;/g)?.length,2);
  assert.ok(panel.includes('projectIdRef.current !== projectId'));
- assert.ok(panel.indexOf('await verifiedOwner()')<panel.indexOf('Core.UploadFile('));
+ const upload=panel.indexOf('await uploadPhoto(base44,projectId,file)');
+ assert.ok(upload>panel.indexOf('await verifiedOwner()'));
+ assert.ok(upload<panel.indexOf('await base44.entities.ProposalAsset.create(',upload));
+ assert.doesNotMatch(panel,/Core\.Upload(Public)?File\(/);
 });
 test('Admin switches project, destination owns the new image',async()=>{
  for(const id of ['one','two']){
