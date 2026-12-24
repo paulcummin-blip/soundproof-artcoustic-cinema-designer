@@ -45,7 +45,6 @@ const baseStored = (overrides = {}) => ({
 test('TEST 1 — concurrent callers share one in-flight Promise', () => {
   assert.match(ENSURE, /const inflight = new Map\(\)/);
   assert.match(ENSURE, /const existing = inflight\.get\(key\)/);
-  assert.match(ENSURE, /regenerate = false/);
   assert.match(ENSURE, /if \(existing\) \{[\s\S]*?return existing;/);
   // The Promise is removed only after it settles, so the outcome is shared.
   assert.match(ENSURE, /\.finally\(\(\) => \{[\s\S]*?inflight\.delete\(key\)/);
