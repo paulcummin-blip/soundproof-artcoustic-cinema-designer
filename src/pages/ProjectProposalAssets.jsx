@@ -206,22 +206,37 @@ function SampleReadCheck({user,projectId}){
    if(me.id!==user.id||me.role!==user.role||(!admin&&(mine<0||me.account_id!==user.account_id)))throw Error('Wrong user');
    out('Auth '+me.role+' '+(admin?'QA':mine?'B':'A'));
    if(admin){
-    if(me.role!=='admin')throw Error('stop');
+    if(me.role!=='admin'||!qaCases.some(a=>a[2]===projectId)||new URLSearchParams(location.search).get('base44_data_env')!=='dev')throw Error('stop');
     const rows=await getQA('ProposalAsset',{},500);
     out('Total '+rows.length+' marketing '+rows.filter(a=>a.artcoustic_library_id).length+' public customer '+rows.filter(a=>!a.artcoustic_library_id&&!privatePhoto(a.file_url)).length);
-    const art=(await getQA('ArtcousticImage',{},20)).find(a=>!a.archived&&a.file_url);
-    if(art){const resp=await fetchQA(art.file_url);out('Marketing '+resp.status+' '+(await createImageBitmap(await resp.blob())).width)}
-    for(const [uid,acct,p,t,pr,id] of qaCases){
-      const asset=rows.find(a=>a.id===id&&a.project_id===p&&a.account_id===acct);
-      if(!asset){out('No asset');continue}
-      out('Asset '+id.slice(-4)+' '+(privatePhoto(asset.file_url)?'private':new URL(asset.file_url).hostname));
-      if(privatePhoto(asset.file_url)){
-        const binding=(await getQA('PrivateProjectImage',{project_id:p,id:asset.file_url.split(':')[1].split('.')[0]}))[0];
-        if(!binding){out('No binding');continue}
-        const {signed_url}=await qaClient.integrations.Core.CreateFileSignedUrl({file_uri:binding.file_uri,expires_in:60});
-        await addLink(id.slice(-4),signed_url);
-      }
+    const artRows=await getQA('ArtcousticImage',{},500);
+    for(const old of rows.filter(a=>!a.artcoustic_library_id&&!privatePhoto(a.file_url))){
+      const project=(await getQA('Project',{id:old.project_id}))[0];
+      let u;try{u=new URL(old.file_url)}catch{}
+      const match=artRows.some(a=>a.file_url===old.file_url);
+      out('Legacy '+old.id+' project '+old.project_id+' parent '+(project?.account_id===old.account_id)+' matches art '+match+' host '+(u?.hostname||'embedded')+' QA '+/^QA/.test(project?.name));
+      if(match || !project || project.account_id!==old.account_id || !old.account_id || rows.length>=500 || artRows.length>=500 || !/^https:$/.test(u?.protocol)||!['media.base44.com','base44.app','base44.com'].includes(u?.hostname))continue;
+      const resp=await fetchQA(old.file_url);
+      const pic=await resp.blob();
+      out('Legacy probe '+resp.status+' '+pic.size+' '+pic.type);
+      if(!resp.ok||!pic.type.startsWith('image/')||pic.size>10000000)continue;
+      const ref=await uploadPhoto(qaClient,old.project_id,new File([pic],'gallery.'+pic.type.slice(6),{type:pic.type}));
+      const [binding]=await getQA('PrivateProjectImage',{id:ref.split(':')[1].split('.')[0],project_id:old.project_id,account_id:old.account_id});
+      if(!binding)throw Error('No receipt');
+      const link=(await qaClient.integrations.Core.CreateFileSignedUrl({file_uri:binding.file_uri,expires_in:60})).signed_url;
+      const proof=await (await fetchQA(link)).blob();
+      const expected=await digestQA(pic);
+      if(await digestQA(proof)!==expected)throw Error('Copy mismatch');
+      const [latest]=await getQA('ProposalAsset',{id:old.id,project_id:old.project_id,account_id:old.account_id});
+      if(latest.file_url!==old.file_url||latest.updated_date!==old.updated_date||latest.artcoustic_library_id)throw Error('Changed');
+      await qaClient.entities.ProposalAsset.update(old.id,{file_url:ref});
+      const [saved]=await getQA('ProposalAsset',{id:old.id,project_id:old.project_id,account_id:old.account_id});
+      if(await digestQA(await readPhoto(qaClient,saved))!==expected)throw Error('Read-back mismatch');
+      out('Legacy matched and verified');
     }
+    const final=await getQA('ProposalAsset',{},500);
+    out('After private '+final.filter(a=>privatePhoto(a.file_url)).length+' legacy '+final.filter(a=>!a.artcoustic_library_id&&!privatePhoto(a.file_url)).length);
+    return out('Done');
    } else {
     const [uid,acct,p,t,pr,id]=qaCases[mine],versionId=versionsQA[mine];
     const [oth,acct2,p2,t2,pr2,id2]=qaCases[1-mine];
@@ -321,5 +336,5 @@ function SampleReadCheck({user,projectId}){
    out('Finished');
   } catch(e){out('Stopped '+statusQA(e))}finally{releasePhotos(items);B(false)}
  }
- return <div><button disabled={busy} onClick={()=>run(user.role==='admin')}>{user.role==='admin'?'Inventory test photos':'Verify private samples'}</button><p>{log}</p></div>
+ return <div><button disabled={busy} onClick={()=>run(user.role==='admin')}>{user.role==='admin'?'Protect remaining test photos':'Verify private samples'}</button><p>{log}</p></div>
 }
