@@ -184,6 +184,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
       {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
       <section className="mt-6 border-t pt-5 space-y-3">
        <h2 className="text-xl">Project images</h2>
+       {fixture&&<p>Final24 {JSON.stringify(book.snapshot.compositionInventory.map(a=>[a.page,a.page===1?a.text.slice(0,145):a.fits,a.images.map(x=>x.slice(-20))]))}</p>}
        {context.imageNotice && <p role="status">{context.imageNotice}</p>}
        {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
        <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':projectPhotos.length?'No photographs are available for this design. Check the version and image settings in the Project Library.':context.imageNotice?null:'Add photographs in the Project Library to use them here.'}</p>

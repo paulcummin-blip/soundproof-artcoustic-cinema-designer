@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {imageOwner} from '../src/components/library/gallery/imageOwner.js';
+import {projectPhoto} from '../base44/shared/proposalApproval/projectPhoto.js';
+import {buildLibraryAssetRecord} from '../src/components/library/gallery/artcousticLibraryAssetRecord.js';
+import {readFileSync} from 'node:fs';
+test('Both upload routes verify the parent before creating a record',()=>{
+ const panel=readFileSync(new URL('../src/components/proposal/ProposalAssetsPanel.jsx',import.meta.url),'utf8');
+ assert.equal(panel.match(/const accountId = await verifiedOwner\(\);\s+if \(!accountId\) return;/g)?.length,2);
+ assert.ok(panel.includes('projectIdRef.current !== projectId'));
+ assert.ok(panel.indexOf('await verifiedOwner()')<panel.indexOf('Core.UploadFile('));
+});
+test('Admin switches project, destination owns the new image',async()=>{
+ for(const id of ['one','two']){
+ const accountId=await imageOwner(id,async (key,options)=>{assert.equal(options.force,true);return {id:key,account_id:'owner-'+key}});
+ const a=buildLibraryAssetRecord({image:{id:'i',file_url:'photo.png'},projectId:id,accountId,slot:'image_2',scope:'project'});
+ assert.equal(a.account_id,'owner-'+id);
+ assert.ok(projectPhoto({...a,id:'asset'},{project_id:id,account_id:'owner-'+id}));
+ assert.equal(projectPhoto({...a,id:'asset'},{project_id:id,account_id:'operator'}),false);
+ }
+});
+test('Unverified, wrong or inaccessible projects refuse before file upload',async()=>{
+ for(const row of [null,{id:'p'},{id:'other',account_id:'x'}]) await assert.rejects(imageOwner('p',async()=>row));
+ await assert.rejects(imageOwner('p',async()=>{throw new Error('offline')}));
+});
