@@ -1,0 +1,83 @@
+{
+  "name": "PriceListAlias",
+  "type": "object",
+  "description": "ADI-INT-01B. A reviewed statement that a name a distributor uses means one product in the global catalogue. Belongs to that distributor only and never renames the product. A mapping is retired, never overwritten. Written only by managePriceLists through the service role.",
+  "properties": {
+    "owner_key": {
+      "type": "string"
+    },
+    "alias": {
+      "type": "string",
+      "description": "The name exactly as the distributor writes it."
+    },
+    "alias_key": {
+      "type": "string",
+      "description": "The name with only case and spacing normalised."
+    },
+    "sku": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    },
+    "approved_by_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "approved_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "retired_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "retired_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    }
+  },
+  "required": [
+    "owner_key",
+    "alias",
+    "alias_key",
+    "sku",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    }
+  }
+}

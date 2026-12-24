@@ -1,0 +1,154 @@
+{
+  "name": "PriceList",
+  "type": "object",
+  "description": "ADI-INT-01B. One version of an international retail price list. A draft is reviewed row by row; an approved list is never edited or deleted, and a correction is a new version. Written only by managePriceLists through the service role. Holds retail prices only, never trade or cost prices. It prices products of the one global catalogue by SKU and never names, creates or changes a product.",
+  "properties": {
+    "scope_id": {
+      "type": "string"
+    },
+    "scope_key": {
+      "type": "string"
+    },
+    "owner_key": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number"
+    },
+    "territory": {
+      "type": "string"
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217. Amounts are never converted."
+    },
+    "pricing_basis": {
+      "type": "string",
+      "enum": [
+        "retail"
+      ]
+    },
+    "tax_treatment": {
+      "type": "string",
+      "enum": [
+        "exclusive",
+        "inclusive",
+        "not_added"
+      ],
+      "description": "exclusive = tax is added at the stated rate. inclusive = the prices already include it. not_added = the prices exclude tax and Sound Proof states no tax amount."
+    },
+    "tax_label": {
+      "type": "string",
+      "nullable": true
+    },
+    "tax_rate_percent": {
+      "type": "number",
+      "nullable": true
+    },
+    "source_name": {
+      "type": "string",
+      "nullable": true,
+      "description": "Name of the file the rows were read from. The file itself is not stored."
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "The imported rows exactly as read: { row, name, price, currency, excluded }."
+    },
+    "entries": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object"
+      },
+      "description": "The approved prices: { sku, price }. Empty until approval."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "approved",
+        "discarded"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ]
+    },
+    "revision": {
+      "type": "number",
+      "default": 1
+    },
+    "approved_digest": {
+      "type": "string",
+      "nullable": true
+    },
+    "imported_by_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "imported_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "approved_by_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "approved_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "discarded_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "discarded_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    }
+  },
+  "required": [
+    "scope_id",
+    "scope_key",
+    "owner_key",
+    "version",
+    "territory",
+    "currency",
+    "pricing_basis",
+    "tax_treatment",
+    "rows",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    }
+  }
+}

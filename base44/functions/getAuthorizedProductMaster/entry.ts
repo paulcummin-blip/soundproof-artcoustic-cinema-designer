@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
+import { applyPriceAuthority, resolvePriceAuthority, UK_PRICE_LIST } from '../../shared/pricing/priceAuthority.js';
 
 function forbidden() {
   const error = new Error('FORBIDDEN');
@@ -20,18 +21,27 @@ export default async function(req) {
 
     if (!context?.allowed || (!canUseSoundProof && !canViewPrices)) forbidden();
 
-    const products = await base44.asServiceRole.entities.ProductPrice.filter({ trashed: { $ne: true } }, 'selector_order', 500);
-    const safeProducts = (Array.isArray(products) ? products : []).map((record) => {
-      if (canViewPrices) return record;
-      const { price_ex_vat: _redactedPrice, ...redacted } = record;
-      return redacted;
-    });
+    // Only an administrator's project_id is read: it selects the owning account, whose
+    // record decides the prices. A dealer's prices never depend on the request.
+    const { project_id } = await req.json().catch(() => ({}));
+    const entities = base44.asServiceRole.entities;
+    const [products, authority] = await Promise.all([
+      entities.ProductPrice.filter({ trashed: { $ne: true } }, 'selector_order', 500),
+      canViewPrices
+        ? resolvePriceAuthority({ entities, access: context, projectId: canEdit && typeof project_id === 'string' ? project_id : null })
+        : null,
+    ]);
+    const records = Array.isArray(products) ? products : [];
 
     return Response.json({
-      products: safeProducts,
-      can_edit: canEdit,
+      products: authority
+        ? applyPriceAuthority(records, authority)
+        : records.map(({ price_ex_vat: _redactedPrice, ...redacted }) => redacted),
+      // International amounts are never written back into the UK Product Master.
+      can_edit: canEdit && authority?.priceList === UK_PRICE_LIST,
       can_view_prices: canViewPrices,
-      territory: context.account?.territory || context.user?.territory || 'UK',
+      price_list: authority?.priceList || null,
+      territory: authority?.priceList.territory || context.account?.territory || context.user?.territory || 'UK',
     });
   } catch (error) {
     if (error?.code === 'FORBIDDEN' || error?.message === 'FORBIDDEN') {

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { assertCapability, resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
+import { applyPriceAuthority, resolvePriceAuthority } from '../../shared/pricing/priceAuthority.js';
 
 export default async function(req) {
   try {
@@ -10,10 +11,15 @@ export default async function(req) {
     const context = await resolveAccountAccess(base44, sessionUser);
     assertCapability(context, 'priceList');
 
-    const prices = await base44.asServiceRole.entities.ProductPrice.list('-created_date', 500);
+    const entities = base44.asServiceRole.entities;
+    // Resolved before any price is read into the answer: an account without an
+    // authorised list receives no amounts at all.
+    const authority = await resolvePriceAuthority({ entities, access: context });
+    const prices = await entities.ProductPrice.list('-created_date', 500);
     return Response.json({
-      prices: Array.isArray(prices) ? prices : [],
-      territory: context.account?.territory || context.user?.territory || 'UK',
+      prices: applyPriceAuthority(Array.isArray(prices) ? prices : [], authority),
+      price_list: authority.priceList,
+      territory: authority.priceList.territory,
     });
   } catch (error) {
     if (error?.code === 'FORBIDDEN' || error?.message === 'FORBIDDEN') {

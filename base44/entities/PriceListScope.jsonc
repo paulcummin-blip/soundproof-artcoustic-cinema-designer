@@ -1,0 +1,93 @@
+{
+  "name": "PriceListScope",
+  "type": "object",
+  "description": "ADI-INT-01B. One international pricing scope: a distributor and territory, or a territory Sound Proof serves directly. It names the single price list in use and whether dealers may see it. Written only by managePriceLists through the service role. The United Kingdom has no scope: its prices are the Product Master's.",
+  "properties": {
+    "scope_key": {
+      "type": "string",
+      "description": "Owner and territory. Unique by construction; two records for one key means no prices are served."
+    },
+    "owner_key": {
+      "type": "string",
+      "description": "distributor:<account id>, or sound-proof for direct territories. Also owns the name register."
+    },
+    "distributor_account_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "distributor_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "territory": {
+      "type": "string"
+    },
+    "pricing_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Off by default. Dealers receive no prices until an administrator switches this on, whatever has been approved."
+    },
+    "active_list_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "active_digest": {
+      "type": "string",
+      "nullable": true,
+      "description": "SHA-256 of the terms and prices approved. The list is served only while it still matches."
+    },
+    "revision": {
+      "type": "number",
+      "default": 0,
+      "description": "Raised by every change. An approval made against an older revision is refused."
+    },
+    "next_version": {
+      "type": "number",
+      "default": 1
+    },
+    "history": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object"
+      },
+      "description": "Every list ever put in use: { list_id, version, digest, replaced_list_id, by_id, by_name, at }. Appended in the same write that changes the list in use."
+    },
+    "enabled_changed_by_name": {
+      "type": "string",
+      "nullable": true
+    },
+    "enabled_changed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    }
+  },
+  "required": [
+    "scope_key",
+    "owner_key",
+    "territory"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__PRICE_LIST_SERVICE_ONLY__"
+      }
+    }
+  }
+}
