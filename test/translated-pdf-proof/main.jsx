@@ -12,6 +12,7 @@ import '@/index.css';
 import { openProofPdf } from '@/components/dev/elevationProof/inspectProofPdf';
 import { captureTranslation, cloneEnglish, composeTranslation, readEnglish } from '@/components/documentTranslation/translatedComposition';
 import { SyntheticProposal, SyntheticReport } from './syntheticDocuments';
+import { showReviewScreen } from './reviewScreen';
 
 // index.html blocks every request to the app before any module runs.
 const blocked = window.blockedRequests;
@@ -74,4 +75,6 @@ app.innerHTML = '<main style="padding:16px;background:#eee;font:14px sans-serif"
 window.addEventListener('error', (event) => report('Page error', false, `${event.message} ${event.error?.stack?.split('\n').slice(1, 4).join(' ') || ''}`));
 createRoot(document.getElementById('document')).render(type === 'proposal' ? <SyntheticProposal /> : <SyntheticReport />);
 function report(name, passed, detail = '') { const line = document.createElement('li'); line.style.color = passed ? '#164' : '#b00'; line.textContent = `${passed ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`; document.getElementById('log').append(line); }
-prove(report).then((pdf) => draw(pdf, document.getElementById('sheet'))).then(() => report('Finished', true)).catch((error) => report('Stopped', false, `${error.message} ${error.stack?.split('\n')[1] || ''} ${JSON.stringify(error.captureDiagnostics?.clippedPages || '')}`));
+if (params.has('step')) {
+  setTimeout(() => showReviewScreen({ step: params.get('step'), lengthen, report }).catch((error) => { document.title = 'FAIL'; document.body.prepend(error.message); }), 1500);
+} else prove(report).then((pdf) => draw(pdf, document.getElementById('sheet'))).then(() => report('Finished', true)).catch((error) => report('Stopped', false, `${error.message} ${error.stack?.split('\n')[1] || ''} ${JSON.stringify(error.captureDiagnostics?.clippedPages || '')}`));
