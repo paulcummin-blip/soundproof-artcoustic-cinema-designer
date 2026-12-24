@@ -80,9 +80,6 @@ export class SegmentBoundary extends React.Component {
 
     // If a descendant threw, render a badge (this path is caught)
     if (this.state.hasError) {
-      if (location.hostname.startsWith("preview-sandbox--") && ["6b2cf44c5a5e087d9c2b6b24","6b2cf46dbce37bd23e76c861","6b2cf47e290d69cccf8cf3c0"].includes(new URLSearchParams(location.search).get("project"))) {
-        return <Badge text={name+" failed to render "+String(this.state.err?.message).split("?")[0].slice(0,150)+" "+String(this.state.err?.stack).split("\n").slice(1,4).map(l=>l.split("?")[0].slice(0,180)).join(" ")} tone="red" />;
-      }
       return <Badge text={`${name} failed to render`} tone="red" />;
     }
 
