@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { removeAbsentFeatureFraming } from '../../shared/proposalWriter/absentFeatureFraming.js';
+import { removeParameterCommentary } from '../../shared/clientNarrativeRegister.js';
 import {controlledReview,reviewFields} from '../../shared/controlledProposalReview.js';
 import {decisionAction} from '../../shared/proposalApproval/documentDecision.js';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
@@ -129,6 +131,16 @@ export default async function(req) {
         Array.isArray(documentValidation.sections) ? documentValidation.sections : [];
       delete documentValidation.sections;
       const origin=generationRecords.find(row=>row.generation_id===documentValidation.generation_id);
+      if (canViewAudit && documentValidation.errors?.length && origin?.gpt_output) {
+        const raw=composeWriterSectionBodies({output:origin.gpt_output,mode:origin.evidence_pack?.mode||'single'}).bodies;
+        const differences=raw.flatMap(b=>{
+          const s=storedSections.find(row=>row.section_type===b.section_type);
+          if(!s||s.body===b.html)return [];
+          const stripped=removeParameterCommentary(removeAbsentFeatureFraming(b.html,{}));
+          return [[b.section_type, b.html.length,s.body?.length, stripped===s.body,removeParameterCommentary(b.html)===s.body,removeAbsentFeatureFraming(b.html,{})===s.body]];
+        });
+        console.info('ReviewCheck53',JSON.stringify([documentValidation.errors.map(e=>e.code),differences]));
+      }
       layer.original_paragraphs=Object.fromEntries((origin?.gpt_output?.sections||[]).map(s=>[s.section,s.text]));
       const decided=await decisionAction({api:base44,control,user,access:accessContext,p:proposal,v:documentValidation,body,layer,origin});
       if(decided)return decided;
