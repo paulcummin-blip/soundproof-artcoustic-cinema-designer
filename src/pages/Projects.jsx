@@ -1071,7 +1071,7 @@ export default function ProjectsPage() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>
           {isMasterAdmin && runtimeEnvironment().environment === 'preview' && (
-            <button type="button" className="text-sm underline" onClick={() => navigate('/admin/cinema-reviews')}>Cinema review drafts</button>
+            <Review9/>
           )}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <button
@@ -1709,4 +1709,27 @@ export default function ProjectsPage() {
       )}
     </div>
   );
+}
+function Review9(){
+ const [result,set]=useState('');
+ const run=async()=>{
+  if(location.hostname!=='preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app')return;
+  let lines=[];
+  for(const [i,project_id] of ["6b2cf44c5a5e087d9c2b6b24","6b2cf46dbce37bd23e76c861","6b2cf47e290d69cccf8cf3c0"].entries()){
+    const v=["6b2d0a7b56141ff92a21c3bf","6b2d0a7c589167f296c3758e","6b2d0a7e1dcf5901b46da9f4"][i];
+    const [version]=await base44.entities.ProjectVersion.filter({project_id,id:v});
+    if(version?.version_name!=='Cinema review')continue;
+    for(const t of ['ProposalGeneration','IncidentOccurrence','ReportSnapshot','Proposal']){
+      try{
+       const data=await base44.entities[t].filter({project_id},'-created_date',8);
+       for(const d of data){
+        let details=t==='ProposalGeneration'?[d.generation_id,d.prompt_version,d.status,d.proposal_id,JSON.stringify(d.validation_errors)?.slice(0,460)]:t==='IncidentOccurrence'?[d.operation,d.diagnostic_summary?.slice(0,630)]:t==='ReportSnapshot'?[d.id,d.version_id,d.status,d.page_count,d.engineering_fingerprint,JSON.stringify(d).match(/.{0,50}SUB[ 234-]+12.{0,55}/ig)?.slice(0,3)]:[d.id,d.status];
+        lines.push('Review9 '+'ABC'[i]+' '+t+' '+d.created_date.slice(11,19)+' '+details.join(' '));
+       }
+      }catch(e){lines.push('Review9 '+t+' '+e.message.slice(0,72))}
+    }
+  }
+  set(lines);
+ };
+ return <div><button onClick={run}>Check review records</button>{result&&result.map((l,i)=><p key={i}>{l}</p>)}</div>
 }
