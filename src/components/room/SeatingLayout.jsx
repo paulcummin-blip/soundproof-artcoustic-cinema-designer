@@ -110,7 +110,9 @@ export default function SeatingLayout({
   onSetDesignatedRspSeatId,
   }) {
   // Project measurement unit (presentation only; all values stay in metres).
-  const { unit, fmt, fmtPrecise } = useMeasurementUnit();
+  const { unit, imperial, fmt, fmtPrecise } = useMeasurementUnit();
+  // Feet and inches carry their own marks, so no unit follows the field.
+  const unitSuffix = imperial ? null : <span className="text-xs" style={{ color: '#625143' }}>{unit}</span>;
   // Build rowsArray purely from props (parent is the source of truth)
   const rowsArray = React.useMemo(() => {
     if (Array.isArray(seatsPerRowByRow) && seatsPerRowByRow.length) {
@@ -434,7 +436,7 @@ export default function SeatingLayout({
                 <HeightInput
                   value={currentZ}
                   disabled={disabled}
-                  className="h-8 w-20 text-xs text-center"
+                  className={`h-8 ${imperial ? 'w-24' : 'w-20'} text-xs text-center`}
                   style={{ backgroundColor: '#ffffff', border: '1px solid #C1B6AD', color: '#1B1A1A' }}
                   onChange={(val) => {
                     if (disabled) return;
@@ -460,7 +462,7 @@ export default function SeatingLayout({
                     }
                   }}
                 />
-                <span className="text-xs" style={{ color: '#625143' }}>{unit}</span>
+                {unitSuffix}
               </div>
 
               {/* Platform height — rows > 1 */}
@@ -496,7 +498,7 @@ export default function SeatingLayout({
                       }
                     }}
                   />
-                  <span className="text-xs" style={{ color: '#625143' }}>{unit}</span>
+                  {unitSuffix}
                 </div>
               )}
 

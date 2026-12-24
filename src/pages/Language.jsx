@@ -11,6 +11,7 @@ import UnsavedChangesDialog from '@/components/i18n/UnsavedChangesDialog';
 import {confirmationMessage,createLoadGate,saveLabel} from '@/components/i18n/languagePreferenceModel';
 import {loadProjectCatalogue} from '@/components/projects/projectCatalogue';
 import {libraryReturnPath} from '@/components/library/libraryNavigation';
+import {hydrateMeasurementPreferences} from '@/components/state/measurementPreferenceStore';
 
 const labels={workspace:'Application',technical:'Technical Report',proposal:'Client Proposal',speaker:'Speaker Design',region:'Regional formatting',units:'Measurements'};
 const documents=['technical','proposal','speaker'];
@@ -125,7 +126,7 @@ function Preferences({originProjectId,user}){
 
   function inherited(k){
     for(const group of order.slice(order.indexOf(scope)+1))if(data.layers[group]?.[k])return nameOf(data.layers[group][k]);
-    return k==='units'?'Metric':'English';
+    return k==='units'?nameOf(data.measurement?.default||'metric'):'English';
   }
   function change(next){setDraft(next);setNotice('');setError('');}
   function applyScope(k){setScope(k);setDraft(data?.layers[k]||{});setNotice('');setError('');}
@@ -190,6 +191,7 @@ function Preferences({originProjectId,user}){
       if(!d?.layers?.[scope])throw Error();
       if((selectedRef.current||null)!==binding.projectId)return false;
       setData(d);setDraft(d.layers[scope]);
+      if(d.measurement)hydrateMeasurementPreferences({units:d.effective?.units,measurement:d.measurement});
       setNotice(confirmationMessage(scope,d.project?.name));
       return true;
     }catch{setError('Unable to save. Your selections are still here.');return false;}
@@ -230,7 +232,7 @@ function Preferences({originProjectId,user}){
       </span>
       <select className={field} value={draft[k]||''} onChange={e=>change({...draft,[k]:e.target.value})}>
         <option value="">Use default · {inherited(k)}</option>
-        {(k==='units'?[['metric','Metric']]:codes).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        {(k==='units'?(data.measurement?.systems||['metric']).map(id=>[id,nameOf(id)]):codes).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
     </label>)}
   </div>;

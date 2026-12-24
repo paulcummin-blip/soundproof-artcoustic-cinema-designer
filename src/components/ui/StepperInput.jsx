@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { formatLengthValue, isImperialUnit, lengthDraftPattern, parseLengthInput } from '@/components/utils/measurementUnits';
+import { formatLengthValue, isDisplayedReading, isImperialUnit, lengthDraftPattern, parseLengthInput } from '@/components/utils/measurementUnits';
 
 /**
  * StepperInput — engineering-style numeric input with ▲▼ stepper arrows.
@@ -74,11 +74,10 @@ export default function StepperInput({
     if (draft === null) return;
     if (lengthUnit) {
       const parsed = parseLengthInput(draft, lengthUnit, { allowNonPositive: true });
-      // A value that displays identically is not a dimensional edit: focusing a
+      // Repeating the displayed reading is not a dimensional edit: focusing a
       // field, retyping the shown imperial reading or tabbing through it must
       // never rewrite the authoritative metric dimension.
-      if (parsed !== null
-        && formatLengthValue(parsed, lengthUnit) !== formatLengthValue(value, lengthUnit)) {
+      if (parsed !== null && !(Number.isFinite(value) && isDisplayedReading(parsed, value, lengthUnit))) {
         onChange(clamp(round(parsed)));
       }
       setDraft(null);

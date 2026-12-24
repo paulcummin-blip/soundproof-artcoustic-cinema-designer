@@ -44,6 +44,8 @@ const INCH_TOKEN = `(${NUM})\\s*(?:"|${INCH_WORDS})`;
 // designer can mix architectural plans with metric product and construction data.
 const METRIC_TOKEN = /(?:^|[^a-z0-9])(\d+(?:[.,]\d+)?)\s*(mm|cm|m)(?![a-z0-9])/i;
 
+const METRIC_ENTRY = /^(\d+(?:[.,]\d+)*)\s*(mm|cm|m)$/i;
+
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /**
@@ -129,11 +131,18 @@ export function parseImperialDimension(raw, { allowNegative = false, defaultUnit
     if (/['"]/.test(text) || new RegExp(`\\b(?:${FEET_WORDS}|${INCH_WORDS})\\b`, "i").test(text)) {
       return { ok: false, reason: "mixed" };
     }
-    const value = Number(metric[1].replace(",", "."));
+    // The whole entry must be that one measurement: "5 m 20 cm" is never read as 5 m.
+    const whole = METRIC_ENTRY.exec(text);
+    if (!whole) return { ok: false, reason: "invalid" };
+    const unit = whole[2].toLowerCase();
+    // "4,500 mm" is how the application itself writes millimetres; otherwise a
+    // comma is a decimal comma.
+    const digits = unit === "mm" && /^\d{1,3}(,\d{3})+$/.test(whole[1])
+      ? whole[1].replace(/,/g, "")
+      : whole[1].replace(",", ".");
+    const value = Number(digits);
     if (!Number.isFinite(value)) return { ok: false, reason: "invalid" };
-    const divisor = { mm: 1000, cm: 100, m: 1 }[metric[2].toLowerCase()];
-    if (!divisor) return { ok: false, reason: "invalid" };
-    return { ok: true, metres: (sign * value) / divisor, unit: metric[2].toLowerCase() };
+    return { ok: true, metres: (sign * value) / { mm: 1000, cm: 100, m: 1 }[unit], unit };
   }
 
   const feetOnly = new RegExp(`^${FEET_TOKEN}$`, "i").exec(text);

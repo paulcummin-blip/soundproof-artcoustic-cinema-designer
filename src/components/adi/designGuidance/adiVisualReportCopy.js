@@ -32,6 +32,7 @@
 // PURE: no React, no side effects, no stores.
 // ---------------------------------------------------------------------------
 
+import { activeLength } from '@/components/utils/activeLengthText';
 import {
   OPTIMISER_LEVER_STATE,
   OPTIMISER_RECORD_KIND,
@@ -85,7 +86,6 @@ export const ADI_VISUAL_STRENGTH_SENTENCES = Object.freeze({
 export const ADI_VISUAL_PARAGRAPH_LIMIT = 3;
 
 const hasLength = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
-const metres = (value) => Number(value).toFixed(1);
 
 /**
  * How the layout suits this room — built only from the room geometry and
@@ -106,7 +106,7 @@ export function buildRoomSentence({ roomDims, seatCount } = {}) {
     : '';
 
   if (hasDims) {
-    return `The speaker layout works with this room’s ${metres(dims.widthM)} m × ${metres(dims.lengthM)} m × ${metres(dims.heightM)} m proportions${seatClause}, rather than fighting them.`;
+    return `The speaker layout works with this room’s ${activeLength(dims.widthM)} × ${activeLength(dims.lengthM)} × ${activeLength(dims.heightM)} proportions${seatClause}, rather than fighting them.`;
   }
   return `The speaker layout works with the space available${seatClause}, rather than fighting it.`;
 }

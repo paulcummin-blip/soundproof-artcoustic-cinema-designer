@@ -105,7 +105,6 @@ export default function TechnicalProjectOverview({
     };
   });
 
-  const fmtCm = (m) => (Number.isFinite(m) ? `${Math.round(m * 100)}` : "—");
 
   const cardStyle = {
     background: COLORS.cardBg,
@@ -233,7 +232,7 @@ export default function TechnicalProjectOverview({
             </div>
             <div style={{ fontSize: "11pt", color: COLORS.body, fontFamily: FONT_BODY }}>
               {screenMetrics?.viewWm
-                ? `${fmtCm(screenMetrics.viewWm)} × ${fmtCm(screenMetrics.viewHm)} cm`
+                ? `${activeLength(screenMetrics.viewWm)} × ${activeLength(screenMetrics.viewHm)}`
                 : "—"}
             </div>
           </div>
@@ -252,7 +251,7 @@ export default function TechnicalProjectOverview({
             </div>
             <div style={{ fontSize: "11pt", color: COLORS.body, fontFamily: FONT_BODY }}>
               {screenMetrics?.overallWm
-                ? `${fmtCm(screenMetrics.overallWm)} × ${fmtCm(screenMetrics.overallHm)} cm`
+                ? `${activeLength(screenMetrics.overallWm)} × ${activeLength(screenMetrics.overallHm)}`
                 : "—"}
             </div>
           </div>

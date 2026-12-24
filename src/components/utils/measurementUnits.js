@@ -181,6 +181,18 @@ export function parseLengthInput(raw, unit, { precisionM = 0.001, allowNonPositi
 }
 
 /**
+ * Whether a parsed entry only repeats the reading the field already shows for
+ * `valueM`, in any equivalent form. Such an entry is not a dimensional edit, so
+ * it must never replace the authoritative dimension the reading was derived
+ * from. A different dimension is an edit even when it rounds to the same
+ * displayed reading (3748 mm typed over a stored 3747 mm).
+ */
+export function isDisplayedReading(parsedM, valueM, unit) {
+  return parsedM === Number(valueM)
+    || parsedM === parseLengthInput(formatLengthValue(valueM, unit), unit, { allowNonPositive: true });
+}
+
+/**
  * Re-express the linear distances written inside a presentation sentence
  * ("Move the subwoofers 250 mm towards the front wall", "2.60 m from the wall")
  * in the project's unit. Presentation only: it rewrites display text, never

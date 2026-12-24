@@ -53,7 +53,7 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
   const roomH = Number(dimensions?.heightM ?? dimensions?.height) || 2.8;
   const { unit, fmtDrawing, fmtValue } = useMeasurementUnit();
   // Cabinet "W×H" annotation text in the project's unit (presentation only).
-  const sizeText = (w, h) => `${fmtValue(w)}×${fmtValue(h)} ${unit}`;
+  const sizeText = (w, h) => `${fmtValue(w)}×${fmtDrawing(h)}`;
 
   // Internal coordinate system — fixed virtual canvas
   const SVG_W = 640;

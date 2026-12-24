@@ -1,4 +1,5 @@
 // ADI-INT-01. Preferences describe future output. They never change the writer input.
+import {measurementPolicy} from './territoryMeasurement.js';
 export const MASTER='en-GB';
 export const DOCUMENTS=['technical','proposal','speaker'];
 export const PERSONAL=['workspace',...DOCUMENTS,'region','units'];
@@ -66,6 +67,10 @@ export async function preferences({entities,userId,access,projectId,action,scope
     const row=await one('AdiLocalePreference',{scope_key});
     layers[k]=clean(row?.settings||{},k);
   }));
+  // Measurement systems follow the account's own commercial territory, read from the
+  // verified account record. A stored or inherited system it does not permit is ignored.
+  const measurement=measurementPolicy(account?.territory);
+  for(const layer of Object.values(layers))if(layer.units&&!measurement.systems.includes(layer.units))delete layer.units;
   // Shared options are discoverable without a new application build. This
   // catalogue is independent of approval for issuing translated documents.
   const catalogueKey='catalogue:languages';
@@ -81,11 +86,14 @@ export async function preferences({entities,userId,access,projectId,action,scope
   }else if(action==='save'){
     if(!editable.includes(scope))denied();
     const next=clean(settings,scope);
+    if(next.units&&!measurement.systems.includes(next.units))throw Error('Invalid units');
     // Append a whole preference revision. Empty settings restore inheritance.
     await entities.AdiLocalePreference.create({scope_key:keys[scope],settings:next,actor_id:userId});
     layers[scope]=next;
   }else if(action!=='read')denied();
-  return {...resolve(layers),layers,editable,catalogue:[...catalogue],canRegister:admin,accountType:account?.account_type,
+  const resolved=resolve(layers);
+  if(resolved.sources.units==='default')resolved.effective.units=measurement.default;
+  return {...resolved,measurement,layers,editable,catalogue:[...catalogue],canRegister:admin,accountType:account?.account_type,
     projectName:project?.name,
     // The identity the interface shows for the project whose settings are open.
     // It is read from the server-verified Project record, never from the browser.

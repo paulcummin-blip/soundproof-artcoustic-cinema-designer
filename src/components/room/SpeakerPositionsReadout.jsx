@@ -223,9 +223,11 @@ export default function SpeakerPositionsReadout({
   const copyCSV = () => {
     if (installerRows.length === 0) return;
     
+    // An inch mark is a CSV quote, so a value that carries one is quoted and escaped.
+    const csvCell = (text) => (String(text).includes('"') ? `"${String(text).replace(/"/g, '""')}"` : text);
     const header = `Role,Model,Wall,Along wall (${unit}),Nearest end (${unit}),Height (${unit})`;
     const lines = installerRows.map(r => 
-      `${r.role},${modelLabel(r.model)},${r.wall},${mToCm(r.along)},${mToCm(r.nearestEnd)},${mToCm(r.height)}`
+      `${r.role},${modelLabel(r.model)},${r.wall},${csvCell(mToCm(r.along))},${csvCell(mToCm(r.nearestEnd))},${csvCell(mToCm(r.height))}`
     );
     
     const text = [header, ...lines].join('\n');

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import LengthField from "@/components/units/LengthField";
 import MeasurementUnitSelector from "@/components/units/MeasurementUnitSelector";
-import { getLastUsedMeasurementUnit } from "@/components/state/measurementPreferenceStore";
+import { effectiveMeasurementUnit, getLastUsedMeasurementUnit, useMeasurementPreferenceVersion } from "@/components/state/measurementPreferenceStore";
 import { invalidateProjectRead } from "@/components/state/projectReadCache";
 import { setProjectIdentity } from "@/components/state/projectHydrationStore";
 
@@ -25,7 +25,9 @@ const valid = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
 
 export default function RoomDimensionsRequired({ projectId, projectName }) {
   const [values, setValues] = React.useState(null);
-  const [unit, setUnit] = React.useState(() => getLastUsedMeasurementUnit());
+  const [metricUnit, setUnit] = React.useState(() => getLastUsedMeasurementUnit());
+  useMeasurementPreferenceVersion();
+  const unit = effectiveMeasurementUnit(metricUnit);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
 

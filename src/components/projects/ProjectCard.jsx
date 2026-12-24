@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { formatPreciseLength } from "@/components/utils/measurementUnits";
-import { getProjectMeasurementUnit } from "@/components/state/measurementPreferenceStore";
+import { effectiveMeasurementUnit, getProjectMeasurementUnit, useMeasurementPreferenceVersion } from "@/components/state/measurementPreferenceStore";
 
 // local safe text helper (stringify common shapes and primitives)
 function text(v, fb = "—") {
@@ -37,13 +37,16 @@ function text(v, fb = "—") {
 const cardLength = (project, metres) => {
   const n = Number(metres);
   return Number.isFinite(n) && n > 0
-    ? formatPreciseLength(n, project?.measurement_unit || getProjectMeasurementUnit(project?.id))
+    ? formatPreciseLength(n, project?.measurement_unit
+      ? effectiveMeasurementUnit(project.measurement_unit)
+      : getProjectMeasurementUnit(project?.id))
     : 'N/A';
 };
 const roomLengthText = (project) => cardLength(project, project?.room_length);
 const roomWidthText = (project) => cardLength(project, project?.room_width);
 
 function ProjectCard({ project, onDelete }) {
+  useMeasurementPreferenceVersion();
   if (!project) {
     return null;
   }

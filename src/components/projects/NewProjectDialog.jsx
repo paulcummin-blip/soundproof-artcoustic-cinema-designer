@@ -45,7 +45,9 @@ import LengthField from "@/components/units/LengthField";
 import MeasurementUnitSelector from "@/components/units/MeasurementUnitSelector";
 import { normaliseMeasurementUnit } from "@/components/utils/measurementUnits";
 import {
+  effectiveMeasurementUnit,
   getLastUsedMeasurementUnit,
+  useMeasurementPreferenceVersion,
   rememberMeasurementUnitForNewProjects,
   hydrateProjectMeasurementUnit,
   setProjectMeasurementUnit,
@@ -143,6 +145,10 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
   // room dimensions stay in canonical metres whichever unit is shown.
   const [unit, setUnit] = useState(() => getLastUsedMeasurementUnit());
   const [originalUnit, setOriginalUnit] = useState(() => getLastUsedMeasurementUnit());
+  // What the fields show: feet and inches for a designer who works in imperial.
+  // `unit` stays the project's own metric choice, which is what is saved.
+  useMeasurementPreferenceVersion();
+  const shownUnit = effectiveMeasurementUnit(unit);
   const [isSaving, setIsSaving] = useState(false);
   const [createStatus, setCreateStatus] = useState(null);
   const creating = useRef(false);
@@ -544,12 +550,12 @@ export default function NewProjectDialog({ open, onOpenChange, onProjectCreated,
             {[["length", "room_length", "Length"], ["width", "room_width", "Width"], ["height", "room_height", "Height"]].map(([dim, key, label]) => (
               <div key={dim}>
                 <label htmlFor={`project-${key}`} className={isEditMode ? "text-[#3E4349]" : "mb-1.5 block text-sm font-semibold text-[#213428]"}>
-                  Room {label} ({unit})
+                  Room {label} ({shownUnit})
                 </label>
                 <LengthField
                   id={`project-${key}`}
                   valueM={toMetres(formData[key])}
-                  unit={unit}
+                  unit={shownUnit}
                   onCommitM={commitDimension(dim, key)}
                   className={isEditMode
                     ? "bg-white border-[#DCDBD6] text-[#1B1A1A]"

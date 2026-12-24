@@ -64,7 +64,7 @@ import { hasCapability, isStrictMasterAdmin, isRicherSoundsAdmin } from "@/lib/a
 import { useEducationNewContent } from "@/components/education/useEducationNewContent";
 import ShareNotificationSettings from "@/components/account/ShareNotificationSettings";
 import SidebarSignOut from "@/components/account/SidebarSignOut";
-import { loadUserDefaultMeasurementUnit } from "@/components/state/measurementPreferenceStore";
+import { loadMeasurementPreferences, loadUserDefaultMeasurementUnit } from "@/components/state/measurementPreferenceStore";
 import { isPilotRecipient } from "@/components/state/sharedProjectStore";
 import { requestDealerNavigationUrl } from "@/components/projects/dealerNavigationRequest";
 
@@ -131,6 +131,11 @@ export default function Layout({ children, currentPageName }) {
   React.useEffect(() => {
     if (user?.id) loadUserDefaultMeasurementUnit();
   }, [user?.id]);
+  // Which measurement systems this account may use is decided by the server from its territory.
+  const measurementOwner = user?.id ? `${user.id}:${user.access_context?.account?.id || user.account_id || ""}` : null;
+  React.useEffect(() => {
+    if (measurementOwner) loadMeasurementPreferences(measurementOwner);
+  }, [measurementOwner]);
   const availableMenuItems = menuItems.filter((item) =>
   (item.alwaysVisible || hasCapability(user, item.capability)) && (!item.adminOnly || isStrictMasterAdmin(user))
   );

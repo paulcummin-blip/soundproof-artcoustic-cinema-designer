@@ -2,6 +2,7 @@ import React from "react";
 import { Input } from "@/components/ui/input";
 import {
   formatLengthValue,
+  isDisplayedReading,
   isImperialUnit,
   parseLengthInput,
   lengthDraftPattern,
@@ -46,12 +47,10 @@ export default function LengthField({
       return;
     }
     const parsed = parseLengthInput(text, unit, { precisionM, allowNonPositive });
-    // A value that displays identically is not a dimensional edit. This is what
+    // Repeating the displayed reading is not a dimensional edit. This is what
     // stops a rounded imperial reading, retyped or re-focused, from overwriting
     // the authoritative metric dimension it was derived from.
-    const unchanged = parsed === null
-      || parsed === Number(valueM)
-      || formatLengthValue(parsed, unit) === shown;
+    const unchanged = parsed === null || (shown !== "" && isDisplayedReading(parsed, valueM, unit));
     if (!unchanged) onCommitM(parsed);
     else setDraft(shown);
   };

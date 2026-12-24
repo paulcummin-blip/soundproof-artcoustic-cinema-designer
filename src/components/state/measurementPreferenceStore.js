@@ -37,6 +37,8 @@ import {
 const LAST_USED_KEY = "soundproof.measurementUnit.lastUsed";
 const SYSTEM_KEY = "soundproof.measurementSystem";
 const POLICY_KEY = "soundproof.measurementPolicy";
+const OWNER_KEY = "soundproof.measurementPolicy.owner"; // the person and account the cached copy belongs to
+const CONFIRMED_KEY = "soundproof.measurementPolicy.confirmed"; // sessionStorage: read once per session
 const localKey = (projectId) => `soundproof.measurementUnit.project.${projectId}`;
 
 const METRIC = "metric";
@@ -86,11 +88,8 @@ export function getMeasurementPolicy() {
 export function getMeasurementSystem() {
   const stored = system === METRIC || system === IMPERIAL ? system : readLocal(SYSTEM_KEY);
   const value = stored === IMPERIAL ? IMPERIAL : METRIC;
-  const permitted = getMeasurementPolicy()?.systems;
-  if (Array.isArray(permitted) && permitted.length && !permitted.includes(value)) {
-    return permitted.includes(METRIC) ? METRIC : permitted[0];
-  }
-  return value;
+  // Without a server-confirmed policy, metric only.
+  return value === IMPERIAL && getMeasurementPolicy()?.systems?.includes(IMPERIAL) ? IMPERIAL : METRIC;
 }
 
 /** Whether imperial entry and display are available to this designer. */
@@ -107,7 +106,7 @@ export function hydrateMeasurementPreferences({ units, measurement } = {}) {
   const systems = Array.isArray(nextPolicy?.systems) ? nextPolicy.systems : null;
   const candidate = units === IMPERIAL ? IMPERIAL : units === METRIC ? METRIC : null;
   let resolved;
-  if (candidate && (!systems || systems.includes(candidate))) resolved = candidate;
+  if (candidate && systems?.includes(candidate)) resolved = candidate;
   else if (systems?.includes(IMPERIAL) && nextPolicy?.default === IMPERIAL) resolved = IMPERIAL;
   else resolved = METRIC;
 
@@ -123,13 +122,35 @@ export function hydrateMeasurementPreferences({ units, measurement } = {}) {
 /**
  * Read the designer's measurement preference and territory policy once per
  * session. Failure leaves the cached policy in place and never blocks the app.
+ *
+ * `owner` identifies the signed-in person and account. A copy cached on this
+ * device for anyone else is discarded before the read, so one account's
+ * territory can never decide what another account sees.
  */
-export async function loadMeasurementPreferences() {
+export async function loadMeasurementPreferences(owner) {
+  if (!owner) return null;
+  if (readLocal(OWNER_KEY) !== owner) {
+    system = null;
+    policy = null;
+    try {
+      [SYSTEM_KEY, POLICY_KEY].forEach((key) => window.localStorage.removeItem(key));
+      window.sessionStorage.removeItem(CONFIRMED_KEY);
+    } catch { /* storage unavailable */ }
+    writeLocal(OWNER_KEY, owner);
+    emit();
+  }
+  try {
+    if (window.sessionStorage.getItem(CONFIRMED_KEY) === owner && getMeasurementPolicy()) return getMeasurementSystem();
+  } catch { /* storage unavailable: read it again */ }
   try {
     const { base44 } = await import("@/api/base44Client");
-    const { data } = await base44.functions.invoke("adiInternational", { action: "read" });
-    if (!data?.measurement) return null;
-    return hydrateMeasurementPreferences({ units: data.effective?.units, measurement: data.measurement });
+    // Optional: the design is fully usable in metric while this is unanswered.
+    const outcome = await base44.functions.invokeOptional("adiInternational", { action: "read" });
+    const data = outcome?.response?.data;
+    if (!data?.measurement || readLocal(OWNER_KEY) !== owner) return null;
+    const resolved = hydrateMeasurementPreferences({ units: data.effective?.units, measurement: data.measurement });
+    try { window.sessionStorage.setItem(CONFIRMED_KEY, owner); } catch { /* storage unavailable */ }
+    return resolved;
   } catch {
     return null;
   }
