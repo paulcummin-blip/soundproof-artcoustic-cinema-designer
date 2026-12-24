@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import './_placement-loader.mjs';
-import {computeP10RspNormalisedSpread as score} from '../src/components/utils/rp22/p10RspNormalisation.js';
-import {cloneSavedDesignVersion} from '../src/components/versions/cloneSavedDesignVersion.js';
+const {computeP10RspNormalisedSpread: score}=await import('../src/components/utils/rp22/p10RspNormalisation.js');
+const {cloneSavedDesignVersion}=await import('../src/components/versions/cloneSavedDesignVersion.js');
 
 async function handler(name) {
   const out=await build({entryPoints:['base44/functions/'+name+'/entry.ts'],bundle:true,write:false,platform:'node',format:'esm',
@@ -97,7 +97,7 @@ for(const [i,x] of JSON.parse(fs.readFileSync(new URL('./fixtures/health22-cinem
  const expected=structuredClone(x.observedGrades);
  for(const [seat,,,,,,grade] of x.p10Comparison?.arr||[])expected.seats[seat].p10=grade;
 
- 
+
  const xyz=a=>a.map(s=>[s.role,s.model,s.position.x,s.position.y,s.position.z]);
  const old=x.ProjectVersion.design_state.selected_speakers;
  const orig=openDesign({...room,surroundModel:'evolve-2-1',overheadModel:'architect-2-1'},structuredClone(old));
