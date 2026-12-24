@@ -1,4 +1,3 @@
-import {usePublicationAttempt as useQA9} from '@/components/engineering/publicationAcknowledgementStore';
 import { imageLibraryPath } from '@/components/library/libraryNavigation';
 /**
  * DocumentWorkflowPanel
@@ -96,7 +95,6 @@ export default function DocumentWorkflowPanel({
   priceData = null,
 }) {
   const navigate = useNavigate();
-  const q9=useQA9(projectId,versionId);
   // The one creation decision: installed 5.1+ system AND complete, current
   // engineering evidence (the same authority the report page validates with).
   const creation = useDocumentCreationReadiness({ projectId, versionId, priceData });
@@ -338,7 +336,6 @@ export default function DocumentWorkflowPanel({
 
   return (
     <div className="space-y-2.5">
-      {location.hostname.startsWith("preview-sandbox--") && ["6b2d0a7b56141ff92a21c3bf","6b2d0a7c589167f296c3758e","6b2d0a7e1dcf5901b46da9f4"].includes(versionId) && <small>Test status {versionId} {q9?.status} {q9?.message} {String(q9?.verificationStage||"")} {JSON.stringify(q9?.missing||[])}</small>}
       {combinedCheck && !loading && <div role="status" className="text-sm text-[#555650] py-1">
         {VERIFICATION_UNAVAILABLE_COPY}
         {(needsUpdate || !verificationError) && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
