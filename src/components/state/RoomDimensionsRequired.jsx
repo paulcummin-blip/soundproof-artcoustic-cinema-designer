@@ -28,6 +28,9 @@ export default function RoomDimensionsRequired({ projectId, projectName }) {
   const [metricUnit, setUnit] = React.useState(() => getLastUsedMeasurementUnit());
   useMeasurementPreferenceVersion();
   const unit = effectiveMeasurementUnit(metricUnit);
+  // A valid final field can still have focus when Save is pressed.
+  // Keep its draft separate until blur or an explicit save.
+  const [draft, setDraft] = React.useState(null);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
 
@@ -62,7 +65,8 @@ export default function RoomDimensionsRequired({ projectId, projectName }) {
     return () => { live = false; };
   }, [projectId, save]);
 
-  const complete = values && FIELDS.every(([k]) => valid(values[k]));
+  const next = draft && values ? { ...values, [draft.key]: draft.metres } : values;
+  const complete = next && FIELDS.every(([k]) => valid(next[k]));
 
   return (
     <div style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "#F5F4F0" }}>
@@ -82,6 +86,7 @@ export default function RoomDimensionsRequired({ projectId, projectName }) {
                     valueM={values[key]}
                     unit={unit}
                     disabled={saving}
+                    onDraftM={(metres) => setDraft(metres === undefined ? null : { key, metres })}
                     onCommitM={(m) => setValues((v) => ({ ...v, [key]: m }))}
                     className="bg-white border-[#DCDBD6] text-[#1B1A1A]"
                   />
@@ -95,7 +100,7 @@ export default function RoomDimensionsRequired({ projectId, projectName }) {
           <Link to="/Projects" style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #DCDBD6", color: "#213428", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
             Return to Projects
           </Link>
-          <Button type="button" disabled={!complete || saving} onClick={() => save(values)} style={{ backgroundColor: "#213428", color: "#FFFFFF" }}>
+          <Button type="button" disabled={!complete || saving} onClick={() => save(next)} style={{ backgroundColor: "#213428", color: "#FFFFFF" }}>
             {saving ? "Saving…" : "Save and open design"}
           </Button>
         </div>

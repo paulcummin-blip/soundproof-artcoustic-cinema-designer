@@ -20,6 +20,7 @@ export default function LengthField({
   valueM,
   unit,
   onCommitM,
+  onDraftM,
   disabled,
   precisionM = 0.001,
   allowEmpty = true,
@@ -38,6 +39,7 @@ export default function LengthField({
 
   const commit = () => {
     setEditing(false);
+    onDraftM?.(undefined);
     const text = String(draft).trim();
     // Untouched field: never re-commit a display-rounded value over precise geometry.
     if (text === shown) return;
@@ -77,7 +79,14 @@ export default function LengthField({
       aria-invalid={unreadable || undefined}
       onFocus={() => setEditing(true)}
       onChange={(e) => {
-        if (lengthDraftPattern(unit).test(e.target.value)) setDraft(e.target.value);
+        const raw = e.target.value;
+        if (!lengthDraftPattern(unit).test(raw)) return;
+        setDraft(raw);
+        if (onDraftM) {
+          // Preview only. Never round-trip a displayed approximation over stored metres.
+          const parsed = parseLengthInput(raw, unit, { precisionM, allowNonPositive });
+          onDraftM(parsed != null && shown !== "" && isDisplayedReading(parsed, valueM, unit) ? valueM : parsed);
+        }
       }}
       onBlur={commit}
       onKeyDown={(e) => {

@@ -1157,6 +1157,31 @@ must not publish engineering, alter a live project or modify an issued document.
 
 ---
 
+## 18. Regional measurement acceptance (ADI-INT-01A.2)
+
+The verified account territory controls measurement. India permits either
+system, configured US accounts default to imperial and Europe stays metric.
+The measurement system follows the authorised preference, separately from
+document languages. A project keeps its metric sub-unit. British English
+(en-GB) is the master. Keep conventional screen inches and product names.
+
+Use the shared length controls for physical edits. Convert a committed imperial
+entry once to the nearest whole millimetre. An untouched displayed reading
+never replaces saved geometry. Preserve engineering precision and fingerprints
+through unit switches, new sessions, duplication and reopening. Unit-only
+changes must never trigger optimisation, repositioning or recalculation.
+See test/adi-int01a2-regional-acceptance.test.mjs and
+test/adi-int01a2-engineering-protection.test.mjs.
+
+### Completing a pending room
+
+On the Room dimensions needed screen a valid final field must enable Save and
+open design while it still has focus. A first click must save the current
+three valid dimensions once. No prior blur or second click is required.
+An empty, zero or unreadable field cannot enable a save. Drafts stay local
+until explicit save, using the length field's own metric conversion and
+unchanged-reading protection. Regression: test/room-dimensions-first-save.test.mjs.
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.
