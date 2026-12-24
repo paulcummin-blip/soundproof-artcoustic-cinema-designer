@@ -165,7 +165,14 @@ export function scanProse({ input, vocabulary, section, text, claims = [], claim
       context = { text, sentence, clause };
       const claimed = stripOptionNames(clause, vocabulary.optionNames)
         .replace(/\bLevel\s?[1-4]\b(?:\s+versions?)?/gi, ' ');
-      const asserted = assertedKind(claimed, anchors);
+      // Sound moving between speakers is not a revision to their placement.
+      // Read every other assertion, including changes in the very same clause.
+      const handoverAim = singleOption && section === 'timbre_matching'
+        && /\b(?:loud)?speaker hands (?:a |the )?(?:voice|sound|effect) (?:on )?to the next\b/i.test(claimed);
+      const assertionText = handoverAim
+        ? claimed.replace(/\bthe aim is for its direction to change\b/i, 'the aim is for its direction to shift')
+        : claimed;
+      const asserted = assertedKind(assertionText, anchors);
       const kind = asserted === 'change' && briefScreenContingency(clause, input, section)
         ? null : asserted;
       // A contrast sentence that places the difference between the options is

@@ -22,5 +22,5 @@ test('unapproved changes and edited bodies keep the original check',()=>{
 test('a later valid edit stays authoritative',()=>assert.deepEqual(compare(saved,'changed'),[saved,'changed']));
 test('writer examples explain a choice and avoid assuming viewing comfort',()=>{
   assert.match(naturalWritingReferenceBlock(),/promise viewing comfort/);
-  assert.match(naturalWritingReferenceBlock(),/footsteps in the hall/);
+  assert.match(naturalWritingReferenceBlock(),/space behind that row/);
 });

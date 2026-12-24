@@ -437,7 +437,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     // THE APPROVED REFERENCE PASSAGES: the standard shown at its best, carried as
     // editorial references and never as templates. No negative example of wording
     // to avoid is shown anywhere in this prompt.
-    naturalWritingReferenceBlock(),
+    naturalWritingReferenceBlock(!isDesignIntent),
     'ONE PRIMARY SECTION PER CHARACTERISTIC: each significant design characteristic is developed in one section. Another section may return to it only when it contributes genuinely different information, never to restate it in different adjectives, and never to repeat the same paragraph.',
     'COMPLETE EACH THOUGHT, AND STATE A SIMPLE SPECIFICATION ONCE: a design fact is mentioned only together with what it means for the client, or not at all, so no technical statement stands alone and none is repeated. A centre channel built from two cabinets, such as 2 x C4-1 (mono), is stated in the specification; its design significance is explained at most once in the narrative, and never by repeatedly explaining that two cabinets are not two independent logical channels.',
     'CLIENT BRIEF RESPONSIBILITY: address every substantive supported request in the section where it belongs, not all of them in the Design Summary. Never silently ignore a supported request, never restate one for the sake of coverage, and where a request is not supported by the frozen evidence, leave it out rather than inventing support for it. Keep this proportionate: an ordinary requirement is not an unusual motivation, so refer to the brief only where a specific requirement genuinely influenced the design, and never in every section or in the conclusion.',

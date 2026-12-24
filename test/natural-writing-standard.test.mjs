@@ -156,7 +156,7 @@ describe('A. The standard the proposal is written to', () => {
     }
     expect(NATURAL_WRITING_REFERENCE_PASSAGES.length).toBe(7);
     expect(NATURAL_WRITING_REFERENCE_PASSAGES[0]).toMatch(/space behind the sofa/);
-    expect(NATURAL_WRITING_REFERENCE_PASSAGES[1]).toMatch(/footsteps in the hall/);
+    expect(NATURAL_WRITING_REFERENCE_PASSAGES[1]).toMatch(/space behind that row/);
     expect(NATURAL_WRITING_REFERENCE_PASSAGES[2]).toMatch(/opposite ends of the same sofa/);
     expect(naturalWritingReferenceBlock()).toMatch(/references and never templates/);
     expect(naturalWritingReferenceBlock()).toContain(NATURAL_WRITING_REFERENCE_PASSAGES[2]);
@@ -218,7 +218,7 @@ describe('B. It reaches the prompt the writer is really called with', () => {
   });
 
   it('is the natural-writing generation, with the contract unchanged', () => {
-    expect(WRITER_PROMPT_VERSION).toBe('proposal-writer-prompt-50');
+    expect(WRITER_PROMPT_VERSION).toBe('proposal-writer-prompt-51');
     expect(WRITER_CONTRACT_VERSION).toBe(2);
     // The natural language refinement reaches the prompt the writer is really
     // called with, so the refinement is not merely documented.

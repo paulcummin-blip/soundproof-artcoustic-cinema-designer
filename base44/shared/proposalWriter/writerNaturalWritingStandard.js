@@ -130,9 +130,20 @@ export const NATURAL_ALOUD_RULE = 'SAY IT THE WAY YOU WOULD SAY IT: this copy is
  * produce. NO negative example is carried anywhere: the writer is never handed a
  * sentence in order to avoid it.
  */
+const originalReferences = Object.freeze([
+  'This dedicated cinema brings the scale and excitement of the big screen into a compact room, with a spectacular projection image providing the centrepiece.',
+  'The loudspeaker arrangement creates a convincing sense of space and movement. Front-wide and surround speakers extend the action beyond the screen, while dedicated overhead loudspeakers bring another dimension to the experience.',
+  'Positioning subwoofers at the front and rear helps manage the room\'s low-frequency behaviour, while providing the depth and impact that make demanding film soundtracks so enjoyable.',
+  // Cinemation editorial references: depth, plain explanation and a closing line
+  // that states the intent. Wording only; no project fact is to be carried over.
+  'The loudspeaker layout is designed to extend the soundtrack beyond the screen and create a clear sense of space around the audience. Side surrounds carry sound away from the screen, while the overhead speakers add a clear height layer above the listener.',
+  'A voice or an effect should keep the same character as it moves through the room. That consistency helps the soundtrack feel natural and keeps attention on the film rather than the individual speakers.',
+  'The subwoofer provides the low-frequency weight that gives the system scale. Deep bass adds body to the score, tension to quieter scenes and greater impact when the soundtrack calls for it.',
+  'The aim is simple: clear sound at normal listening levels, with enough reserve for energetic moments to feel open and convincing rather than compressed or strained.',
+]);
 export const NATURAL_WRITING_REFERENCE_PASSAGES = Object.freeze([
   "With one row of seats, we can give everyone a direct view of the screen. That leaves the space behind the sofa free for the pool table.",
-  "The camera stays in the kitchen. You hear a key turn in the front door, then footsteps in the hall. The surround speakers give those sounds a place in the room before anyone comes into shot.",
+  "A second row puts some of you closer to the rear speakers. We’ve kept space behind that row so you can hear a sound move past you and carry on towards the back wall.",
   "Bass can sound very different at opposite ends of the same sofa. Putting subwoofers at the front and rear gives us more scope to even it out across the row.",
   "We’ve put the centre speaker behind the screen. The aim is for each voice to come from the person you’re watching, so you can follow a conversation even as the camera cuts between faces.",
   "A car passing the camera should still sound like the same car as it moves behind you. This is where the close tonal match between the front and surround speakers matters.",
@@ -147,13 +158,13 @@ export const NATURAL_WRITING_REFERENCE_PASSAGES = Object.freeze([
  *
  * @returns {string} the block, carried as a single prompt entry
  */
-export function naturalWritingReferenceBlock() {
+export function naturalWritingReferenceBlock(proposal = true) {
   return [
     '=== EDITORIAL REFERENCES (the standard, written at its best) ===',
     'These passages show how Sound Proof writing reads when the standard above is met: confident, natural British English, professional design reasoning, and a clear enjoyment of the cinema being described. Read them for their voice, their rhythm and the way each one reasons about the design.',
     'They are references and never templates. Never carry their project-specific detail into another design, and never copy their wording or their structure: what they demonstrate is how this project\'s own copy should read, not what it should say.',
-    "Start with the decision that makes this room work for its owners. Give the designer’s recorded reason first when there is one. Let the reader hear or picture the difference. A brief film moment can explain one unfamiliar idea, once in the document. Never invent a listening habit or promise viewing comfort from a dimension. Keep screen dimensions in the specification unless they explain a choice. Avoid opening with a general observation about conversation, pairing measurements in a sentence, or telling the reader how much of the frame they can take in. Read the first and last paragraphs together and cut any repeated pitch.",
-    ...NATURAL_WRITING_REFERENCE_PASSAGES.map((passage) => `- ${passage}`),
+    ...(proposal ? ["Start with the decision that makes this room work for its owners. Give the designer’s recorded reason first when there is one. Let the reader hear or picture the difference. The introduction already illustrates how film sound works. Stay with the actual room throughout the remaining pages. Never invent a listening habit or promise viewing comfort from a dimension. Keep screen dimensions in the specification unless they explain a choice. Avoid opening with a general observation about conversation, pairing measurements in a sentence, or telling the reader how much of the frame they can take in. Read the first and last paragraphs together and cut any repeated pitch."] : []),
+    ...(proposal ? NATURAL_WRITING_REFERENCE_PASSAGES : originalReferences).map((passage) => `- ${passage}`),
     '',
   ].join('\n');
 }
