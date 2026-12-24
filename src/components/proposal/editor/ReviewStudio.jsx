@@ -1,3 +1,4 @@
+import {projectPhoto} from '../../../../base44/shared/proposalApproval/projectPhoto';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
 import React,{useCallback,useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {base44} from '@/api/base44Client';
@@ -20,7 +21,7 @@ const ReviewPdf=lazy(()=>import('./ReviewPdf'));
 const hashPdf=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
 
 
-export default function ReviewStudio({proposal:p,shared=false,paused=false,context,versions,images,records,comparison,comparisonBlock,identity,brief,library,revise}){
+export default function ReviewStudio({proposal:p,shared=false,paused=false,context,versions,images,projectPhotos=[],records,comparison,comparisonBlock,identity,brief,library,revise}){
  const reviewAccess=useCallback(()=>shared?{shared:true,project_id:p.project_id,version_id:p.version_id,
    proposal_id:p.id,...documentEditingFields(p.project_id)}:{},[shared,p.id,p.project_id,p.version_id]);
  const readAction=async args=>(await base44.functions.invoke('readProposalEditLayer',{...args,...reviewAccess()})).data;
@@ -35,8 +36,23 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  const snapshot=v?.document_sections||[];
  const outdated=!!brief.record?.revision&&!p.metadata?.without_brief&&asBrief(brief.record.summary)!==(p.client_brief||'');
  const key=JSON.stringify([revision,context.projectName,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images.map(a=>[a.id,a.file_url]),versions,!!comparison,retry]);
- const onSelect=item=>{if(!lock.current&&!selection.current){mark(false);select(item);warn('');}};
- selection.current=panel;
+ const [picked,pick]=useState(null);
+ const choice=useRef(null);
+ const block=dirty||!!panel?.brief||!!panel?.slot||paused||!!busy||loading;
+ selection.current=block;
+ const choose=asset=>{choice.current=asset;pick(asset);book?.choosing(!!asset);};
+ const onSelect=(item,drop=false)=>{
+   if(lock.current||selection.current)return;
+   const asset=choice.current;
+   if(drop&&!asset)return;
+   if(item.empty&&!asset)return;
+   if(asset&&!item.slot)return;
+   select(asset?{...item,photo:{source:'project',id:asset.id,url:asset.file_url,x:50,y:50,zoom:1}}:item);
+   choice.current=null;pick(null);warn('');
+ };
+ useEffect(()=>{book?.choosing(!!picked);},[picked,book]);
+ const photos=projectPhotos.filter(a=>projectPhoto(a,p));
+ const currentPanel=panel||book?.first;
  const remember=()=>{scroll.current=frame.current?.contentWindow?.scrollY||0;};
  useEffect(()=>{
   if(layer?.document_issued||!v||!context.projectName||!revision||!frame.current)return;
@@ -71,15 +87,15 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    remember();setReady(false);setProof(null);confirm(false);mark(false);
    select(next||null);await refresh();if(!next)again(x=>x+1);
  }
- function photo(save){
+ function photo(save,slot=panel?.slot){
   return work('Saving image…',async()=>{
-   const res=await readAction({proposal_id:p.id,revision,action:'save_photo',slot:panel.slot,photo:save});
+   const res=await readAction({proposal_id:p.id,revision,action:'save_photo',slot,photo:save});
    if(!res?.ok)throw Error('The image was not saved.');
    await changed();
   });
  }
  function finish(){
-  if(!ready||issues||dirty||!book?.snapshot||panel)return;
+  if(!ready||issues||dirty||!book?.snapshot||block||book.unused.length||picked)return;
   return work('Checking the final pages…',async()=>{
     if(proof?.key===key){display(false);setStage('proof');return;}
     const missing=unresolvedPackageQuantities(p.engineering_snapshot);
@@ -133,7 +149,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    <div><button className="text-xs tracking-widest uppercase text-[#636b63]" onClick={library} disabled={dirty||!!busy}>‹ Project Library</button>
     <h1 className="text-[21px] font-normal leading-tight mt-1">{context.projectName||p.title}</h1></div>
    <div className="flex items-center gap-3 text-sm">
-   {editing?<><button className={soft04} disabled={!!panel||!!busy} onClick={()=>select({brief:true})}>Client Brief</button>
+   {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
     <button className={action04} disabled={!ready||!!issues||!!panel||dirty||!!busy||loading} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
     <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
@@ -142,12 +158,12 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   </header>
   {(notice||issues)&&<div role="alert" className="bg-[#fff1e1] text-sm px-6 py-3">{notice||issues} {!ready&&!busy&&<button className="underline ml-3" onClick={()=>{again(x=>x+1);refresh();}}>Try again</button>}</div>}
   {busy&&<div role="status" className="bg-[#213428] text-white text-sm py-3 px-6">{busy}</div>}
-  {outdated&&editing&&<div role="status" className="px-6 py-2 text-sm bg-[#f6eddc]">The Client Brief has changed. Your edits are intact. <button className="underline" disabled={!!panel||!!busy} onClick={revise}>Create a revision with the new brief</button></div>}
-  <div className="flex flex-1 min-h-0 relative">
+  {outdated&&editing&&<div role="status" className="px-6 py-2 text-sm bg-[#f6eddc]">The Client Brief has changed. Your edits are intact. <button className="underline" disabled={block||!!picked} onClick={revise}>Create a revision with the new brief</button></div>}
+  <div className="flex flex-1 min-h-0 relative max-md:flex-col">
    <aside className="hidden xl:block w-[188px] shrink-0 bg-white border-r p-5 overflow-auto">
     <h2 className="text-lg">{editing?'Review & Edit':checking?'Final review':'Saved'}</h2>
     <p className="text-sm my-3 text-[#65695f]">{editing?'Select a paragraph or photograph to change it.':checking?'Approve these pages once to save them to the Project Library.':'The approved PDF is in the Project Library.'}</p>
-    {editing&&book?.pages.map((x,i)=><button key={i} className={'block w-full text-left p-2 mb-1 text-[13px] rounded '+(page===i?'bg-[#e7ece6]':'hover:bg-[#f5f4f0]')} onClick={()=>{x.go();see(i);}}><span className="text-[#73766b] mr-2">{String(i+1).padStart(2,'0')}</span>{x.label}</button>)}
+    {editing&&book?.pages.map((x,i)=><button key={i} className={'block w-full text-left p-2 mb-1 text-[13px] rounded '+(page===i?'bg-[#e7ece6]':'hover:bg-[#f5f4f0]')} onClick={()=>{x.go();see(i);if(x.passage&&!picked)onSelect(x.passage);}}><span className="text-[#73766b] mr-2">{String(i+1).padStart(2,'0')}</span>{x.label}</button>)}
     {!editing&&<p className="text-sm">{proof?.artifact.pageCount} pages</p>}
     {editing&&layer?.document_approved&&<p className="text-sm mt-4">Approved revision</p>}
    </aside>
@@ -156,12 +172,28 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     {editing&&!ready&&!notice&&!issues&&<p className="absolute inset-0 grid place-content-center text-sm">Preparing the proposal…</p>}
     {!editing&&proof&&<div className="absolute inset-0"><Suspense fallback={<p>Opening PDF…</p>}><ReviewPdf artifact={proof.artifact} onReady={display}/></Suspense></div>}
    </div>
-   {panel&&editing&&<aside className="max-xl:absolute right-0 top-0 bottom-0 w-[390px] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
-     <button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>
-     {panel.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
+   {editing&&book&&<aside className="w-[390px] shrink-0 max-md:w-full max-md:h-[42%] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
+     {panel?.brief&&<button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>}
+     {panel?.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
      <details className="text-sm mt-5"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{p.client_brief||'Design alone'}</p></details></>:
-     panel.slot?<EditPhoto item={panel} records={records} save={photo} busy={paused||!!busy} close={close}/>:
-     <EditPassage reviewAccess={reviewAccess} item={panel} layer={layer} onSaved={changed} onClose={close} onDirty={mark} disabled={paused||!!busy||!ready||loading}/>}
+     panel?.slot?<EditPhoto key={panel.slot} item={panel} records={records} save={photo} busy={paused||!!busy} close={close}/>:
+     <>
+      {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
+      <section className="mt-6 border-t pt-5 space-y-3">
+       <h2 className="text-xl">Project images</h2>
+       {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
+       <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':'Add photographs in the Project Library to use them here.'}</p>
+       {picked&&<button className={soft04} onClick={()=>choose(null)}>Cancel selection</button>}
+       <div className="grid grid-cols-2 gap-3">{photos.map(a=><button key={a.id} disabled={block||!ready}
+         className={'rounded overflow-hidden '+(picked?.id===a.id?'ring-2 ring-green-900':'')}
+         aria-pressed={picked?.id===a.id} draggable={!block&&ready}
+         onClick={()=>choose(picked?.id===a.id?null:a)}
+         onDragStart={e=>{if(block||!ready){e.preventDefault();return;}e.dataTransfer.setData('text/plain','Project photograph');e.dataTransfer.effectAllowed='copy';choose(a);}}
+         onDragEnd={()=>choose(null)}>
+         <img draggable={false} src={a.file_url} loading="lazy" alt={a.caption||a.slot||'Project photograph'} className="w-full aspect-[3/2] object-cover"/>
+       </button>)}</div>
+      </section>
+     </>}
    </aside>}
   </div>
   {pages}

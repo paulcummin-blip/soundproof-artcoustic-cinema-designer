@@ -42,7 +42,7 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
  return <div className="space-y-4">
   <p className="text-xs tracking-widest uppercase text-[#6c736d]">{item.title}</p>
   <h2 className="text-2xl font-normal">Edit paragraph</h2>
-  <textarea ref={ref} aria-label="Edit paragraph" disabled={!!working||!!suggest||disabled} autoFocus value={text} onChange={e=>change(e.target.value)}
+  <textarea ref={ref} aria-label="Edit paragraph" disabled={!!working||!!suggest||disabled} value={text} onChange={e=>change(e.target.value)}
    className="bg-white text-[15px] leading-relaxed p-3 rounded-lg w-full h-56 border focus:outline-[#354b3b] resize-y"/>
   {!!error&&<p role="alert" className="text-[#943f1e]">{error}</p>}
   <div role="status" className="text-xs text-[#51614f]">{working?working==='save'?'Saving and checking…':'ADI is writing an alternative…':pending?'Unsaved changes':saved?'Saved':'Edit directly or try another wording.'}</div>
@@ -60,7 +60,7 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
      <button disabled={!instruction.trim()} className={action04} onClick={()=>send('instruct')}>Rewrite</button></div>}
     <div className="flex gap-2 flex-wrap">{item.undo&&<button className={soft04} onClick={()=>change(item.undo)}>Undo</button>}
     {item.original&&item.original!==item.before&&<button className={soft04} onClick={()=>change(item.original)}>Restore original</button>}</div>
-    <button className={action04} onClick={onClose}>Done</button></>}
+    </>}
    </fieldset>}
  </div>
 }
@@ -77,7 +77,7 @@ export function EditPhoto({item,records,save,busy,close}){
    </div>
    {['x','y','zoom'].map((k,i)=><label className="flex items-center gap-3 text-sm" key={k}><span className="w-24">{['Horizontal','Vertical','Crop'][i]}</span><input type="range" className="flex-1 accent-[#213428]" min={i===2?1:0} max={i===2?2:100} value={photo[k]} step={i===2?0.05:1} onChange={e=>change({...photo,[k]:Number(e.target.value)})}/></label>)}
    <div className="flex gap-2 flex-wrap"><button disabled={busy} className={action04} onClick={()=>save(photo)}>Save image</button>
-    <button disabled={busy} className={soft04} onClick={()=>save(null)}>Restore original</button><button className={soft04} onClick={close} disabled={busy}>Cancel</button></div>
+    <button disabled={busy} className={soft04} onClick={()=>save(null)}>{item.slot.startsWith("slot-extra-")?"Remove image":"Restore original"}</button><button className={soft04} onClick={close} disabled={busy}>Cancel</button></div>
    <div className="flex items-center justify-between gap-2"><h3>Artcoustic Library</h3>
    <select aria-label="Image category" className="border rounded px-2 py-1 bg-white text-sm" value={cat} onChange={e=>filter(e.target.value)}>
    <option value="">All images</option>{[...new Set(available.map(r=>r.category).filter(Boolean))].map(c=><option key={c} value={c}>{c.replaceAll('_',' ')}</option>)}</select></div>
