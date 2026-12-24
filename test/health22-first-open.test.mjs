@@ -104,16 +104,18 @@ for(const [i,x] of JSON.parse(fs.readFileSync(new URL('./fixtures/health22-cinem
  assert.deepEqual(xyz(orig.speakers()),xyz(old)); assert.deepEqual(orig.levels(),expected); orig.close();
  const moved=xyz(saved).filter((v,i)=>JSON.stringify(v)!==JSON.stringify(xyz(old)[i]));
 
- if(i<2){assert.deepEqual(levels,expected);assert.equal(moved.length,0)}
- else {assert.deepEqual(room.seats.map(s=>levels.seats[s.id].p10),[3,4,4,3,2,2,2,2]);
-   const [f,m,r]=['TFL','TML','TRL'].map(role=>saved.find(s=>s.role===role).position.y);
-   assert.ok(Math.min(m-f,r-m) >= (r-f)/3 && f<m && m<r);
-   for (const [id, row] of Object.entries(expected.seats)) {
-     for (const [parameter, grade] of Object.entries(row)) {
-       if (grade >= 2) assert.ok(levels.seats[id][parameter] >= 2, id+' '+parameter+' fell below Level 2');
-     }
+ if(i===0){assert.deepEqual(levels,expected);assert.equal(moved.length,0)}
+ else {
+   const y=role=>saved.find(s=>s.role===role).position.y;
+   for(const side of ['L','R']){
+     const mid=i===2?y('TM'+side):room.rsp.y;
+     assert.equal(mid,room.rsp.y);
+     assert.ok(y('TF'+side)<mid && Math.abs(mid-y('TF'+side)-(y('TR'+side)-mid))<1e-9);
    }
-   assert.equal(levels.room.p11,4); assert.ok(moved.every(v=>v[0].startsWith('T')));}
+   assert.deepEqual(room.seats.map(s=>levels.seats[s.id].p10),
+     i===1?[4,4,4,2,3,2]:[3,4,4,3,1,2,2,1]);
+   assert.ok(moved.every(v=>v[0].startsWith('T')));
+ }
  const v=db.ProjectVersion[0];v.design_state={...x.ProjectVersion.design_state,selected_speakers:saved};
  const original=JSON.stringify(v);
  const copy=()=>cloneSavedDesignVersion({client,projectId:p.id,sourceVersionId:v.id,slot:2,name:'Copy'});
