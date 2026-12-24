@@ -13,7 +13,8 @@ import { snapshotIssuedComposition } from '@/components/library/issuedDocument/r
 import { ISSUED_DOCUMENT_COMPOSITION, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { composeBrowserProposal } from '@/components/proposal/export/browserProposalComposition';
 import { describePrintReadinessFailure, preparePrintDocument } from '@/components/report/printReadiness';
-import { applyPhotos } from '@/components/proposal/editor/prepareReview';
+import { photoSpaces } from '@/components/proposal/editor/photoSpaces';
+import { applyPhotos, photoStyle } from '@/components/proposal/editor/prepareReview';
 import { measureLayout } from './layoutCheck';
 import { pageFrames, printedPassages, readPassages, writePassages } from './passages';
 
@@ -28,7 +29,7 @@ export function cloneEnglish(type, { photoLayout = '' } = {}) {
   const node = document.querySelector(composition.nodeSelector)?.cloneNode(true);
   if (!node) throw new Error('The English document is not ready yet.');
   if (photoLayout) applyPhotos(node, JSON.parse(photoLayout));
-  return { composition, nodeHtml: node.outerHTML.replace(/<\/script/gi, '<\\/script'), styles: captureStylesMarkup(document) };
+  return { composition, photoLayout, nodeHtml: node.outerHTML.replace(/<\/script/gi, '<\\/script'), styles: captureStylesMarkup(document) };
 }
 
 /** Runs `work` on a disposable copy laid out exactly as it prints. */
@@ -78,7 +79,7 @@ export async function composeTranslation({ type, english, authorised }) {
   const printed = type === 'proposal'
     ? await withCopy(english, (root, copy) => { read(root, type, composition); composeBrowserProposal(copy); return printedPassages(root); })
     : null;
-  return withCopy(english, (root, copy) => {
+  return withCopy(english, async (root, copy) => {
     const page = read(root, type, composition);
     if (JSON.stringify(page.passages) !== JSON.stringify(authorised.english)) throw new Error('The English document changed. Reopen the translation before creating the PDF.');
     const frames = pageFrames(root, composition.pageSelector);
@@ -94,6 +95,10 @@ export async function composeTranslation({ type, english, authorised }) {
     if (problems.length) refuseLayout(problems);
     if (printed) {
       composeBrowserProposal(copy);
+      if (english.photoLayout) {
+        const {unused}=await photoSpaces(root,JSON.parse(english.photoLayout),photoStyle);
+        if(unused.length) throw new Error('A photograph no longer fits the translated page. Check the wording and images before exporting.');
+      }
       const kept = printedPassages(root);
       const lost = [...printed].filter((id) => !kept.has(id));
       if (lost.length) throw new Error(`The translation is too long to keep every row of a summary. Shorten: ${lost.slice(0, 3).map((id) => `“${authorised.sections[id]}”`).join(', ')}.`);

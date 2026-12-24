@@ -38,7 +38,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  const key=JSON.stringify([revision,context.projectName,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images.map(a=>[a.id,a.file_url]),versions,!!comparison,retry]);
  const [picked,pick]=useState(null);
  const choice=useRef(null);
- const block=dirty||!!panel?.brief||!!panel?.slot||paused||!!busy||loading;
+ const block=!ready||dirty||!!panel?.brief||!!panel?.slot||paused||!!busy||loading;
  selection.current=block;
  const choose=asset=>{choice.current=asset;pick(asset);book?.choosing(!!asset);};
  const onSelect=(item,drop=false)=>{
@@ -53,6 +53,8 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  useEffect(()=>{book?.choosing(!!picked);},[picked,book]);
  const photos=projectPhotos.filter(a=>projectPhoto(a,p));
  const currentPanel=panel||book?.first;
+ useEffect(()=>{if(panel?.slot)tools.current?.scrollTo(0,0);},[panel?.slot]);
+ const tools=useRef(null);
  const remember=()=>{scroll.current=frame.current?.contentWindow?.scrollY||0;};
  useEffect(()=>{
   if(layer?.document_issued||!v||!context.projectName||!revision||!frame.current)return;
@@ -172,7 +174,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     {editing&&!ready&&!notice&&!issues&&<p className="absolute inset-0 grid place-content-center text-sm">Preparing the proposal…</p>}
     {!editing&&proof&&<div className="absolute inset-0"><Suspense fallback={<p>Opening PDF…</p>}><ReviewPdf artifact={proof.artifact} onReady={display}/></Suspense></div>}
    </div>
-   {editing&&book&&<aside className="w-[390px] shrink-0 max-md:w-full max-md:h-[42%] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
+   {editing&&book&&<aside ref={tools} className="w-[390px] shrink-0 max-md:w-full max-md:h-[42%] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
      {panel?.brief&&<button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>}
      {panel?.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
      <details className="text-sm mt-5"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{p.client_brief||'Design alone'}</p></details></>:

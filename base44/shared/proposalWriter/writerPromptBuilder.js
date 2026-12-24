@@ -298,6 +298,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     // design philosophy, carried whole as its own block. It adds no claim, changes
     // no rule and states no figure: the frozen evidence still governs every fact.
     SOUND_PROOF_DESIGN_PHILOSOPHY,
+    'For each important choice, make the connection a client cares about. What do we want them to experience? What in this design makes that possible? Why will it matter when they sit down to watch a film? Weave the answers into the story in natural British English. Vary the order, never print those questions or repeat a three-part formula. For instance, if supported, explain how the screen speakers place a voice with the actor, so a conversation feels believable and the listener can follow the exchange even when the camera cuts away. Clear, crisp dialogue is a listening goal. Localisation alone cannot prove intelligibility. Never invent installer intent, a result or a guarantee. Use this as a way of thinking, never as stock copy.',
     '',
     '=== THE WRITER INPUT (your only source) ===',
     'This JSON carries the frozen evidence pack, every section you must write with its own word limit and requirement, the verified design interpretation, the designer\'s brief, the writing rules, the claims you may make, the claims that are blocked, the bass contract, the grounding rule and the exact output schema. The pack is the only source of every fact, figure, Performance Level and product name.',
