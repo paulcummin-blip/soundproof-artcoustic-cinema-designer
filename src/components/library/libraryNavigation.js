@@ -12,3 +12,14 @@ export function imageDestination(groups, key, versions) {
   if(key==='project') return groups.find(g=>g.key==='project' && g.versionId===null);
   return groups.find(g=>g.key===key && key==='version:'+g.versionId && versions.some(v=>v.id===g.versionId));
 }
+
+// A missing remembered ID is different from an explicit request or a failed read.
+export function libraryEntry(pathname, search, hydration) {
+  if (!/^\/ProjectProposalAssets\/?$/i.test(pathname)) return 'normal';
+  const params = new URLSearchParams(search);
+  const requested = params.get('projectId') || params.get('project') || params.get('id');
+  if (requested) return requested === hydration.projectId ? 'normal' : 'switching';
+  if (hydration.status === 'none' ||
+      (hydration.status === 'failed' && hydration.identityMissing && !hydration.identity)) return 'choose';
+  return 'normal';
+}

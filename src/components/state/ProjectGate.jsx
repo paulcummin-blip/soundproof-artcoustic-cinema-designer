@@ -16,7 +16,8 @@ import { runPilotReopenRetry } from "@/components/state/pilotRequestCoordination
 // and render as soon as the project identity is known.
 
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { libraryEntry } from "@/components/library/libraryNavigation";
 import log from "@/components/utils/logger";
 import {
   useCanonicalProject,
@@ -71,6 +72,8 @@ function Shell({ title, message, children }) {
 
 export default function ProjectGate({ children, requiresDesign = true }) {
   const hydration = useCanonicalProject();
+  const { pathname, search } = useLocation();
+  const entry = libraryEntry(pathname, search, hydration);
   // The opening panel is held by the restore checklist: it stays until EVERY row
   // has reached a terminal state — ready, loaded, complete, current, out of date,
   // not generated yet, not calculated yet, not applicable, or failed. "The record
@@ -136,11 +139,16 @@ export default function ProjectGate({ children, requiresDesign = true }) {
   ]);
 
 
-  if (hydration.status === "none") {
+  // A specific link must never render the previously open library.
+  if (entry === "switching") return <ProjectLoadingShell />;
+
+  if (entry === "choose" || hydration.status === "none") {
     return (
       <Shell
-        title="No project selected"
-        message="Open a project from the Projects page to work on it here. No default room or system is shown."
+        title={entry === "choose" ? "Project Library" : "No project selected"}
+        message={entry === "choose"
+          ? "Choose a project to see its images, reports and proposals."
+          : "Open a project from the Projects page to work on it here. No default room or system is shown."}
       >
         <Link
           to="/Projects"
@@ -156,7 +164,7 @@ export default function ProjectGate({ children, requiresDesign = true }) {
             fontWeight: 600,
           }}
         >
-          Return to Projects
+          {entry === "choose" ? "Choose a project" : "Return to Projects"}
         </Link>
       </Shell>
     );

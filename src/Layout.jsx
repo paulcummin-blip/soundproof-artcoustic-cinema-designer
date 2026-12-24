@@ -255,6 +255,7 @@ export default function Layout({ children, currentPageName }) {
     };
   }, [projectHydration.projectId, projectHydration.identity]);
 
+  const librarySearch = /^\/ProjectProposalAssets\/?$/i.test(location.pathname) ? location.search : null;
   // The URL is only an entry point for "open this project": it sets the active
   // project id, which the shared provider then hydrates for the whole app.
   React.useEffect(() => {
@@ -270,7 +271,7 @@ export default function Layout({ children, currentPageName }) {
     } catch (e) {
       console.error("[Layout] Failed to parse URL for active project:", e);
     }
-  }, [currentPageName]);
+  }, [currentPageName, librarySearch]);
   
   // The sidebar is a direct subscriber to the same published engineering
   // authority as every report. It never rebuilds or polls a separate rating.
