@@ -29,3 +29,9 @@ test('Reusing or approving a PDF requires the same measured composition, includi
  assert.match(editor,/if\(!proof\|\|proof.key!==key\|\|proof.snapshot!==book\?\.snapshot/);
  assert.match(editor,/context.coverImageUrl,images,versions/);
 });
+test('Copying accepted sections omits absent optional values and preserves real values',async()=>{
+ const code=readFileSync(new URL('../base44/functions/duplicateProposal/entry.ts',import.meta.url),'utf8');
+ const helper=code.slice(code.indexOf('function sanitiseSectionMetadata'),code.indexOf('function cloneValue'));
+ const {clean}=await import('data:text/javascript,'+encodeURIComponent(code.match(/const TRANSIENT_METADATA_KEY = .*;/)[0]+helper+';export const clean=sanitiseSectionMetadata;'));
+ assert.deepEqual(clean({comparison:null,highlight_rows:[{what_you_hear:null},{what_you_hear:'Clear dialogue'}],enabled:false,count:0}),{highlight_rows:[{},{what_you_hear:'Clear dialogue'}],enabled:false,count:0});
+});

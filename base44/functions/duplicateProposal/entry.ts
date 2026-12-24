@@ -96,7 +96,7 @@ export default async function(req) {
         order_index: Number.isFinite(section.order_index) ? section.order_index : index,
         is_enabled: section.is_enabled !== false,
         locked: false,
-        metadata: sanitiseSectionMetadata(section.metadata),
+        metadata: sanitiseSectionMetadata(section.metadata ?? {}),
       }));
 
     duplicateSections = await base44.entities.ProposalSection.bulkCreate(sectionCopies);
@@ -138,12 +138,12 @@ function sanitiseProposalMetadata(metadata) {
 
 function sanitiseSectionMetadata(value) {
   if (Array.isArray(value)) return value.map(sanitiseSectionMetadata);
-  if (!value || typeof value !== 'object') return value ?? {};
+  if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value)
-      // An absent optional caption must stay absent. Recursing into null
-      // would turn it into {} and invalidate the copied highlight row.
-      .filter(([key, item]) => !TRANSIENT_METADATA_KEY.test(key) && !(key === 'what_you_hear' && item == null))
+      // An absent optional field must stay absent. Recursing into null
+      // would turn it into {} and invalidate typed fields in the copied section.
+      .filter(([key, item]) => !TRANSIENT_METADATA_KEY.test(key) && item != null)
       .map(([key, item]) => [key, sanitiseSectionMetadata(item)])
   );
 }
