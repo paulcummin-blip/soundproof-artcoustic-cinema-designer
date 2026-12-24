@@ -163,7 +163,8 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // Generation 43 is the PROPOSAL-05E.1B writing refinement (Natural Writing Standard 10).
 // Generation 44 is BRIEF-03: the installer's professional direction, frozen with the
 // proposal, reaches the writer as a distinct source. Wording and input only.
-const CURRENT = 'proposal-writer-prompt-44';
+// Generation 45 aligns Dynamic Range with the commercial surplus guard.
+const CURRENT = 'proposal-writer-prompt-45';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);
@@ -220,4 +221,10 @@ test('the full writing authority is carried as one intact block', () => {
     'no line of the prompt is a single character: the authority is not spread',
   );
   assert.ok(prompt.includes(CURRENT), 'the prompt carries the input, which states the version it was written under');
+});
+test('Dynamic Range leaves P14 margins to the evidence table', () => {
+  const input = buildWriterInput({ pack });
+  const instructions = JSON.stringify(input) + buildWriterPrompt({ input });
+  assert.doesNotMatch(instructions, /Only Parameter 14 states|Parameter 14 alone may|margin of predicted bass capability over the selected target/i);
+  assert.match(instructions, /Leave bass output figures and margins to the evidence table/i);
 });
