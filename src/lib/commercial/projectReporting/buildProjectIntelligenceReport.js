@@ -28,6 +28,14 @@ import { buildProductDemand } from './productDemand';
 import { detectPossibleDuplicates, roomDimsOf } from './possibleDuplicates';
 import { buildWarnings } from './reportWarnings';
 import { safeArray, safeObject, text, timeOf } from './reportingUtils';
+import { isUkPricedAccount } from '@/components/pricing/priceListInfo';
+
+/** ADI-INT-01B. UK prices never value a project owned by an international account. */
+function contextForProject(project, accountsById, priceContext) {
+  const account = accountsById.get(project?.account_id);
+  if (!account || isUkPricedAccount(account, accountsById.get(account.parent_account_id) || null)) return priceContext;
+  return { ...priceContext, priceListAvailable: false, territoryCode: account.territory || null };
+}
 
 function buildStatusLookup(statusDefsByAccountId) {
   const byAccount = new Map();
@@ -294,7 +302,8 @@ export function sumValues(families, valueKey) {
 
   const currencies = new Set(families.map((family) => family[currencyKey]).filter(Boolean));
   return {
-    total: values.reduce((sum, value) => sum + (Number(value) || 0), 0),
+    // Amounts in different currencies have no total.
+    total: currencies.size > 1 ? null : values.reduce((sum, value) => sum + (Number(value) || 0), 0),
     currency: currencies.size === 1 ? [...currencies][0] : null,
     mixedCurrency: currencies.size > 1,
   };
@@ -362,7 +371,7 @@ export function buildProjectIntelligenceReport({
     proposals: proposalsByProjectId[project?.id] || [],
     statusLookup,
     accountsById,
-    priceContext,
+    priceContext: contextForProject(project, accountsById, priceContext),
   }));
 
   // Quoted demand lines come from the same frozen snapshot the quoted value is

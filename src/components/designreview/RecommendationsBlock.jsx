@@ -17,6 +17,7 @@
 
 import React, { useMemo } from "react";
 import TechnicalAsdrRecommendations from "@/components/report/technical/TechnicalAsdrRecommendations";
+import { taxWording } from "@/components/pricing/priceListInfo";
 
 const COLORS = {
   bg: "transparent",
@@ -49,7 +50,9 @@ export default function RecommendationsBlock({ asdrData, priceData }) {
   const showPrices = !!priceData?.showPrices;
   const priceMode = priceData?.priceMode || "exVat";
   const territoryLabel = priceData?.territoryLabel || "";
+  const listUnavailable = priceData?.priceListAvailable === false;
   const currency = priceData?.currency || "GBP";
+  const internationalPricing = priceData?.internationalPricing || null;
   const difficultyMultiplier = Number(priceData?.difficultyMultiplier) || 1.0;
   const incompletePriceCount = Number(priceData?.incompletePriceCount) || 0;
 
@@ -168,7 +171,7 @@ export default function RecommendationsBlock({ asdrData, priceData }) {
             gap: 4,
           }}>
             <PriceRow
-              label="Subtotal (ex VAT)"
+              label={`Subtotal (${taxWording("exVat", internationalPricing)})`}
               value={formatCurrency(priceData.finalTotalExVat, currency)}
               muted
             />
@@ -176,7 +179,7 @@ export default function RecommendationsBlock({ asdrData, priceData }) {
               <PriceRow label={`Difficulty multiplier ×${difficultyMultiplier.toFixed(2)}`} value={null} muted />
             )}
             {priceMode === "incVat" && Number.isFinite(Number(priceData.vatAmount)) && (
-              <PriceRow label="VAT" value={formatCurrency(priceData.vatAmount, currency)} muted />
+              <PriceRow label={internationalPricing?.tax_label || "VAT"} value={formatCurrency(priceData.vatAmount, currency)} muted />
             )}
             <div style={{
               display: "flex",
@@ -192,7 +195,7 @@ export default function RecommendationsBlock({ asdrData, priceData }) {
                 color: COLORS.primary,
                 fontFamily: FONT_BODY,
               }}>
-                Total ({priceMode === "incVat" ? "inc VAT" : "ex VAT"})
+                Total ({taxWording(priceMode, internationalPricing)})
               </span>
               <span style={{
                 fontSize: 16,
@@ -210,7 +213,7 @@ export default function RecommendationsBlock({ asdrData, priceData }) {
                 fontFamily: FONT_BODY,
                 marginTop: 2,
               }}>
-                {territoryLabel} · {currency}
+                {listUnavailable ? `Price list not available for ${territoryLabel}` : `${territoryLabel} · ${currency}`}
               </div>
             )}
             {incompletePriceCount > 0 && (

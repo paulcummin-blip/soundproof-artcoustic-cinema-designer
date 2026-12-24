@@ -5,6 +5,7 @@ import { useActiveProjectId } from "@/components/state/project-session";
 import { useRoomDimensions } from "@/components/hooks/useRoomDimensions";
 import { useProductMaster } from "@/components/products/useProductMaster";
 import { PRODUCT_ROLES } from "@/components/products/productMaster";
+import { formatListPrice, internationalTerms, taxWording } from "@/components/pricing/priceListInfo";
 import { getModelsByCategoryOrdered, normaliseModelKey } from "@/components/models/speakers/registry";
 import { computeSpeakerCapabilityAtDistance } from "@/components/utils/spl/centralSplEngine";
 import { resolveP12P13DualLevels } from "@/components/report/technical/roomParameterLevelAuthority";
@@ -178,7 +179,7 @@ function evidenceStanding(record) {
 // The C-class comparison statement is defined once, alongside the confidence
 // classes, in speakerDbComparisonCandidates (ADI_ESTIMATE_STATEMENT).
 
-function artcousticInfoRows(speaker, price, result = null) {
+function artcousticInfoRows(speaker, priceText, retailLabel, result = null) {
   if (!speaker) return [];
   const key = speaker.p12Key || speaker.p13Key || speaker.id;
   const meta = resolveSpeakerSplMeta(key);
@@ -186,7 +187,7 @@ function artcousticInfoRows(speaker, price, result = null) {
     ["Manufacturer", "Artcoustic"],
     ["Model", speaker.model],
     ["Sound Proof role availability", [speaker.p12Key ? "Screen / P12" : null, speaker.p13Key ? "Non-screen / P13" : null].filter(Boolean).join(" · ")],
-    ["Retail inc VAT", formatPrice(price)],
+    [retailLabel, priceText],
     ["Sensitivity 1 W / 1 m", dbInfoValue(meta?.sensitivity_db_1w_1m)],
     ["Sensitivity 2.83 V / 1 m", dbInfoValue(meta?.sensitivity_dB_2p83)],
     ["Nominal impedance", infoValue(meta?.nominalOhms, " Ω")],
@@ -225,7 +226,7 @@ function SpeakerRow({ eyebrow, manufacturer, model, price, result, accent = fals
         {note && <div style={{ marginTop: 3, fontSize: 12, color: BRAND.subtext }}>{note}</div>}
       </div>
       <div />
-      <div style={{ fontSize: 20, fontWeight: 600, color: BRAND.text, textAlign: "right" }}>{formatPrice(price)}</div>
+      <div style={{ fontSize: 20, fontWeight: 600, color: BRAND.text, textAlign: "right" }}>{price}</div>
       <Rp22Pill parameter="P12" level={result?.grades?.p12} />
       <Rp22Pill parameter="P13" level={result?.grades?.p13} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
@@ -246,7 +247,14 @@ export default function SPLCalculatorPage() {
   const { user } = useAuth();
   const canManageCompetitors = isMasterAdmin(user);
   const { dims, loadDims } = useRoomDimensions(activeId);
-  const { priceMap, roleOptions } = useProductMaster(true);
+  const { priceMap, roleOptions, priceList } = useProductMaster(true);
+  // ADI-INT-01B. The authorised list words and formats Artcoustic prices. Competitor
+  // prices are UK figures, so they are shown only beside UK prices.
+  const ukPrices = !priceList || priceList.territory === "UK";
+  const terms = internationalTerms(priceList);
+  const retailLabel = ukPrices ? "Retail inc VAT" : terms ? `Retail ${taxWording("incVat", terms)}` : "Retail";
+  const artPriceText = (value) => (ukPrices ? formatPrice(value) : formatListPrice(value, priceList.currency, { missing: "—" }));
+  const competitorPriceText = (record) => (record && ukPrices ? formatPrice(numeric(record.retail_price_inc_vat)) : "—");
 
   const [distance, setDistance] = useState("3.0");
   const [ampPower, setAmpPower] = useState("100");
@@ -352,11 +360,11 @@ export default function SPLCalculatorPage() {
     if (!speaker) return null;
     const preferredKey = speaker.p12Key || speaker.p13Key || normaliseModelKey(speaker.model || speaker.id);
     const baseKey = String(preferredKey || '').replace(/_s$/, '');
-    const rec = priceMap?.get(preferredKey) || priceMap?.get(baseKey);
+    const rec = priceMap?.get(ukPrices ? preferredKey : baseKey) || priceMap?.get(baseKey);
     return rec?.price_ex_vat != null && Number.isFinite(Number(rec.price_ex_vat))
-      ? Number(rec.price_ex_vat) * 1.2
+      ? Number(rec.price_ex_vat) * (ukPrices ? 1.2 : 1 + (priceList.tax_rate || 0))
       : null;
-  }, [priceMap]);
+  }, [priceMap, ukPrices, priceList]);
 
   const calculateArtResult = useCallback((speaker) => {
     if (!speaker || !Number.isFinite(d) || !Number.isFinite(p)) {
@@ -572,7 +580,7 @@ export default function SPLCalculatorPage() {
 
         <div style={{ background: BRAND.panel, border: `1px solid ${BRAND.border}`, borderRadius: 14, padding: 18 }}>
           <div style={{ display: "grid", gridTemplateColumns: ROW_GRID, gap: "8px 12px", alignItems: "end", padding: "0 16px 8px", fontSize: 11, color: BRAND.hint, textTransform: "uppercase", letterSpacing: "0.07em" }}>
-            <div>Artcoustic speaker model</div><div /><div style={{ textAlign: "right" }}>Retail inc VAT</div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>LCR SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P12</div></div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>Surround SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P13</div></div><div />
+            <div>Artcoustic speaker model</div><div /><div style={{ textAlign: "right" }}>{retailLabel}</div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>LCR SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P12</div></div><div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, color: BRAND.subtext }}>Surround SPL</div><div style={{ fontSize: 9, color: BRAND.hint, marginTop: 1, letterSpacing: 0 }}>P13</div></div><div />
           </div>
 
           <div style={{ marginBottom: 8 }}>
@@ -583,11 +591,11 @@ export default function SPLCalculatorPage() {
                 </select>
               </SpeakerNameCell>
               <div />
-              <div style={{ fontSize: 20, fontWeight: 600, textAlign: "right" }}>{formatPrice(artPrice(art))}</div>
+              <div style={{ fontSize: 20, fontWeight: 600, textAlign: "right" }}>{artPriceText(artPrice(art))}</div>
               <Rp22Pill parameter="P12" level={artResult?.grades?.p12} />
               <Rp22Pill parameter="P13" level={artResult?.grades?.p13} />
               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
-                <SpeakerInfo rows={artcousticInfoRows(art, artPrice(art), artResult)} />
+                <SpeakerInfo rows={artcousticInfoRows(art, artPriceText(artPrice(art)), retailLabel, artResult)} />
               </div>
               {artShowDataNote && <DataNote record={artWarningRecord} />}
             </div>
@@ -599,12 +607,12 @@ export default function SPLCalculatorPage() {
                 eyebrow="Suggested Artcoustic equivalent"
                 manufacturer="Artcoustic"
                 model={suggestedArt.speaker.model}
-                price={suggestedArt.price}
+                price={artPriceText(suggestedArt.price)}
                 result={suggestedArt.result}
                 accent
-                note="Lowest-priced Artcoustic option that matches or exceeds the strongest selected comparison result."
+                note={`${suggestedArt.price == null ? "Artcoustic" : "Lowest-priced Artcoustic"} option that matches or exceeds the strongest selected comparison result.`}
                 dataNoteRecord={buildArtcousticWarningRecord(suggestedArt?.speaker)}
-                infoRows={artcousticInfoRows(suggestedArt.speaker, suggestedArt.price, suggestedArt.result)}
+                infoRows={artcousticInfoRows(suggestedArt.speaker, artPriceText(suggestedArt.price), retailLabel, suggestedArt.result)}
               />
             </div>
           )}
@@ -637,7 +645,7 @@ export default function SPLCalculatorPage() {
                         </select>
                       </SpeakerNameCell>
                       <div />
-                      <div style={{ fontSize: 20, fontWeight: 600, textAlign: "right" }}>{record ? formatPrice(numeric(record?.retail_price_inc_vat)) : "—"}</div>
+                      <div style={{ fontSize: 20, fontWeight: 600, textAlign: "right" }}>{competitorPriceText(record)}</div>
                       <Rp22Pill parameter="P12" level={item?.result?.grades?.p12} subLabel={candidate?.pillLabel} />
                       <Rp22Pill parameter="P13" level={item?.result?.grades?.p13} subLabel={candidate?.pillLabel} />
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
@@ -647,7 +655,7 @@ export default function SPLCalculatorPage() {
                               <ComparisonDataStatusSection
                                 record={record}
                                 candidate={candidate}
-                                price={formatPrice(numeric(record?.retail_price_inc_vat))}
+                                price={competitorPriceText(record)}
                                 sourceUrl={candidate?.sourceUrl || record.source_url}
                                 datasheetUrl={candidate?.datasheetUrl || record.datasheet_url}
                               />

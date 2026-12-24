@@ -66,6 +66,7 @@ import ProjectGate from '@/components/state/ProjectGate';
 const AdminSpeakerDataLibrary = lazy(() => import('./pages/AdminSpeakerDataLibrary'));
 // REPORT-09B: preview-only publication comparison, never in a dealer's bundle.
 const AdminElevationProof = lazy(() => import('./pages/AdminElevationProof'));
+const AdminPriceLists = lazy(() => import('./pages/AdminPriceLists'));
 
 // Pages that render saved project design state. They are gated on the canonical
 // project hydration state, so placeholder or previous-project data can never be
@@ -186,6 +187,7 @@ const AuthenticatedApp = () => {
         <Route path="/admin/project-licensing/:userId" element={<AccessGate masterAdmin><AdminUserLicensingDetail /></AccessGate>} />
         <Route path="/admin/project-intelligence" element={<AccessGate masterAdmin><AdminProjectIntelligence /></AccessGate>} />
         <Route path="/admin/pricing" element={<AccessGate masterAdmin><AdminPlaceholderPage title="Pricing" description="Price lists, discounts and difficulty multipliers." /></AccessGate>} />
+        <Route path="/admin/price-lists" element={<AccessGate masterAdmin><Suspense fallback={null}><AdminPriceLists /></Suspense></AccessGate>} />
         <Route path="/admin/product-prices" element={<AccessGate masterAdmin><Navigate to="/PriceList" replace /></AccessGate>} />
         <Route path="/admin/rp22-config" element={<AccessGate masterAdmin><AdminPlaceholderPage title="RP22 Configuration" description="Compliance parameters and grading thresholds." /></AccessGate>} />
         <Route path="/admin/content" element={<AccessGate masterAdmin><AdminPublicationContent /></AccessGate>} />

@@ -89,6 +89,8 @@ function pricingFacts(priceData) {
     currency: text(priceData.currency),
     priceListAvailable: priceData.priceListAvailable === true,
     breakdown: roundDeep(priceData.breakdown ?? [], 2),
+    // Absent for the UK, so existing report identities are unchanged.
+    ...(priceData.internationalPricing ? { tax: [priceData.internationalPricing.tax_treatment, priceData.internationalPricing.tax_label, priceData.internationalPricing.tax_rate] } : {}),
   };
 }
 

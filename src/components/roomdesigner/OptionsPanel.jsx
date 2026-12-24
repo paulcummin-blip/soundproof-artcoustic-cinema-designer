@@ -6,9 +6,8 @@ import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 import { describeAbfuserInclusion, ABFUSER_STATUS } from "@/components/utils/adiAbfuserRecommendation";
 import { isManualAbfuserOverride } from "@/components/utils/abfuserInclusionAuthority";
 import ExpertViewDesignWeighting from "@/components/roomdesigner/ExpertViewDesignWeighting";
+import { formatListPrice, taxWording } from "@/components/pricing/priceListInfo";
 
-const formatPrice = (value) =>
-  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(value || 0));
 
 const emptyManualItem = () => ({
   id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -117,6 +116,10 @@ export default function OptionsPanel({
   // calculation or publishes a competing partial snapshot.
   const activePriceData = priceData;
   const priceListAvailable = activePriceData?.priceListAvailable !== false;
+  const internationalPricing = activePriceData?.internationalPricing || null;
+  const taxStated = !internationalPricing || internationalPricing.tax_rate != null;
+  const taxLabel = internationalPricing?.tax_label || 'VAT';
+  const formatPrice = (value) => formatListPrice(value, activePriceData?.currency || 'GBP');
 
   const updateManualItem = (id, patch) => {
     setManualExtras((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
@@ -236,7 +239,7 @@ export default function OptionsPanel({
           {/* 3. PRICE SUMMARY */}
           <SectionCard
             title="Price Summary"
-            action={
+            action={taxStated && (
               <div className="flex items-center gap-2">
                 <Label htmlFor="price-display" className="text-[11px] text-[#625143] whitespace-nowrap">Price display</Label>
                 <select
@@ -245,28 +248,28 @@ export default function OptionsPanel({
                   onChange={(e) => setPriceMode(e.target.value)}
                   className="text-xs px-2 py-1 border border-[#DCDBD6] rounded bg-white text-[#1B1A1A] focus:outline-none focus:ring-1 focus:ring-[#213428]"
                 >
-                  <option value="exVat">Ex VAT</option>
-                  <option value="incVat">Inc VAT</option>
+                  <option value="exVat">Ex {taxLabel}</option>
+                  <option value="incVat">Inc {taxLabel}</option>
                 </select>
               </div>
-            }
+            )}
           >
             {priceListAvailable ? (
               <div>
                 <div className="text-xs text-[#625143]">
-                  System Price{priceMode === 'incVat' ? ', inc VAT' : ', ex VAT'}
+                  System Price, {taxWording(priceMode, internationalPricing)}
                 </div>
                 <div className="text-2xl font-bold text-[#213428] mt-1">
                   {formatPrice(activePriceData.displayTotal ?? activePriceData.finalTotal)}
                 </div>
-                {activePriceData.difficultyMultiplier !== 1.0 && (
+                {activePriceData.difficultyMultiplier !== 1.0 && activePriceData.baseTotal !== null && (
                   <div className="text-xs text-[#625143] mt-1">
                     Base {formatPrice(activePriceData.baseTotal)} × {activePriceData.difficultyMultiplier.toFixed(2)}
                   </div>
                 )}
-                {priceMode === 'incVat' && (
+                {priceMode === 'incVat' && taxStated && activePriceData.vatAmount !== null && (
                   <div className="text-xs text-[#625143] mt-1">
-                    VAT {formatPrice(activePriceData.vatAmount)} included
+                    {taxLabel} {formatPrice(activePriceData.vatAmount)} included
                   </div>
                 )}
               </div>
@@ -407,7 +410,7 @@ export default function OptionsPanel({
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="Unit £"
+                        placeholder={internationalPricing ? `Unit ${activePriceData.currency}` : 'Unit £'}
                         value={item.unitPriceExVat}
                         onChange={(e) => updateManualItem(item.id, { unitPriceExVat: e.target.value })}
                         className="px-2 py-1 border border-[#DCDBD6] rounded text-xs bg-white text-[#1B1A1A] focus:outline-none focus:ring-1 focus:ring-[#213428]"

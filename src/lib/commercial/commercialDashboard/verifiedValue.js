@@ -78,6 +78,19 @@ export function resolveVerifiedRetailIncVat(proposals, { territory = null } = {}
     };
   }
 
+  // ADI-INT-01B. The dashboard totals GBP. Another currency is never added to it or converted.
+  if (pricing.currency && pricing.currency !== 'GBP') {
+    return {
+      value: null,
+      available: false,
+      basis: 'other_currency',
+      currency: pricing.currency,
+      proposalId: latest.id || null,
+      at: latest.proposal_date || latest.created_date || null,
+      reason: `Quoted in ${pricing.currency}, so it is not part of the GBP total.`,
+    };
+  }
+
   const priceMode = text(pricing.price_mode).toLowerCase();
   const normalizedTerritory = text(territory).toUpperCase().trim();
   const isUk = normalizedTerritory === 'UK' || normalizedTerritory === 'GB';

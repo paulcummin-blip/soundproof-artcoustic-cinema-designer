@@ -1188,6 +1188,23 @@ unchanged-reading protection. Regression: test/room-dimensions-first-save.test.m
 
 ---
 
+## 19. International pricing (ADI-INT-01B)
+
+- One global catalogue. A price list prices existing products by SKU and never creates,
+  renames or changes one. A distributor's own names are reviewed mappings, never guesses.
+- United Kingdom prices are the Product Master's and are unchanged.
+- The server decides the list from the verified account and its distributor. A dealer never
+  receives another distributor's prices, UK prices in place of missing ones, or a zero.
+- Currency, retail basis and tax are stated on every list. Amounts are never converted.
+- An approved version is never edited. A correction is a new version. New lists stay hidden
+  from dealers until an administrator switches the territory on.
+- Prices never influence engineering results or recommendations.
+
+**Enforced by** `base44/shared/pricing/`, `managePriceLists`, `getAuthorizedProductMaster`
+and `test/adi-int01b-price-lists.test.mjs`.
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

@@ -15,6 +15,7 @@ import {
   Loader2
 } from "lucide-react";
 import { useProductPriceMap } from "@/components/pricing/useProductPriceMap";
+import { formatListPrice } from "@/components/pricing/priceListInfo";
 import { normaliseModelKey } from "@/components/models/speakers/registry";
 
 export default function SpeakerDatabasePage() {
@@ -24,7 +25,7 @@ export default function SpeakerDatabasePage() {
   const [search, setSearch] = useState('');
 
   // Canonical commercial authority comes only from Product Master.
-  const { priceMap } = useProductPriceMap();
+  const { priceMap, priceList } = useProductPriceMap();
 
   // Data state
   const [serverSpeakers, setServerSpeakers] = useState(null); // null => fallback to local
@@ -323,7 +324,7 @@ export default function SpeakerDatabasePage() {
                       <div className="flex justify-between items-center">
                         <span className="text-[#3E4349]">Price:</span>
                         <span className="text-[#1B1A1A] font-medium">
-                          {canonicalPrice == null ? 'Price on request' : `£${canonicalPrice.toLocaleString()}`}
+                          {canonicalPrice == null ? 'Price on request' : priceList?.list_id ? formatListPrice(canonicalPrice, priceList.currency) : `£${canonicalPrice.toLocaleString()}`}
                         </span>
                       </div>
                     );

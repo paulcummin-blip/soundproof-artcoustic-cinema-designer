@@ -48,7 +48,8 @@ export function createPriceListAdmin({ entities: E, actor, now = () => new Date(
   async function review(list) {
     const [scope, aliases, products] = await Promise.all([get('PriceListScope', list.scope_id, 'Territory'), aliasesFor(list.owner_key), catalogue()]);
     const base = { ...list, territory_label: territoryLabel(list.territory), distributor_name: scope.distributor_name,
-      scope_revision: scope.revision, in_use: scope.active_list_id === list.id };
+      scope_revision: scope.revision, in_use: scope.active_list_id === list.id,
+      never_used: !(scope.history || []).some((h) => h.list_id === list.id) };
     if (list.status !== 'draft') return base;
     const result = reconcile({ rows: list.rows, currency: list.currency, aliases, products });
     return { ...base, ...result, review_digest: await digestOf(list, result.entries) };

@@ -72,6 +72,13 @@ const PRODUCTS_ENGINEERING_CARDS = [
     href: "/PriceList",
   },
   {
+    title: "International Price Lists",
+    description: "Import, review and approve retail price lists for distributors and territories outside the United Kingdom.",
+    status: "Ready",
+    count: "Administrator only",
+    href: "/admin/price-lists",
+  },
+  {
     title: "RP22 Speaker Capability",
     description: "Add and manage competitor speakers, read manufacturer specifications with ADI, and compare RP22 P12/P13 capability.",
     status: "Healthy",

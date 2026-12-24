@@ -3,6 +3,7 @@ import { AlertTriangle, Check, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Se
 import { base44 } from '@/api/base44Client';
 import { useProductMaster } from '@/components/products/useProductMaster';
 import ProductDangerZone from '@/components/products/ProductDangerZone';
+import { formatListPrice } from '@/components/pricing/priceListInfo';
 import {
   defaultProductRolesForEngineeringKey,
   effectiveProductRoles,
@@ -14,20 +15,8 @@ import {
   PRODUCT_ROLE_OPTIONS,
 } from '@/components/products/productMaster';
 
-const VAT_RATE = 0.2;
 const CATEGORIES = ['All', 'Loudspeaker', 'Subwoofer', 'Amplifier', 'Acoustic Treatment', 'Accessory'];
 const EDIT_CATEGORIES = CATEGORIES.slice(1);
-
-function money(value) {
-  if (value === null || value === undefined || value === '') return 'Price on request';
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return 'Price on request';
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 2,
-  }).format(amount);
-}
 
 function statusStyle(status) {
   if (status === 'Complete') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
@@ -258,6 +247,10 @@ function ProductEditor({ product, records, onClose, onSaved }) {
 
 export default function PriceList() {
   const master = useProductMaster(true);
+  const list = master.priceList;
+  const showPrices = master.canViewPrices && list?.available === true;
+  const taxStated = showPrices && list.tax_rate != null;
+  const money = (value) => formatListPrice(value, list?.currency, { decimals: 2 });
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [editMode, setEditMode] = useState(false);
@@ -312,7 +305,9 @@ export default function PriceList() {
             <p className="mt-1 text-sm text-[#3E4349]">
               {editMode
                 ? 'Single authority for product identity, availability, selector roles and retail pricing.'
-                : `Current ${master.territory} retail pricing.`}
+                : !list ? 'Retail pricing.' : list.available
+                  ? `Current ${list.list_id ? list.territory_label : list.territory} retail pricing.`
+                  : `Price list not available for ${list.territory_label}.`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -366,8 +361,8 @@ export default function PriceList() {
                     {editMode && <th className="px-4 py-3">Sound Proof roles</th>}
                     {editMode && <th className="px-4 py-3">Technical data</th>}
                     {editMode && <th className="px-4 py-3">Status</th>}
-                    {master.canViewPrices && <th className="px-4 py-3 text-right">Ex VAT</th>}
-                    {master.canViewPrices && <th className="px-4 py-3 text-right">Inc VAT</th>}
+                    {showPrices && <th className="px-4 py-3 text-right">{taxStated ? `Ex ${list.tax_label}` : 'Tax not included'}</th>}
+                    {taxStated && <th className="px-4 py-3 text-right">Inc {list.tax_label}</th>}
                     {editMode && <th className="px-4 py-3" />}
                   </tr>
                 </thead>
@@ -402,8 +397,8 @@ export default function PriceList() {
                               {item.active === false ? 'Inactive' : 'Active'}
                             </td>
                           )}
-                          {master.canViewPrices && <td className="px-4 py-3 text-right text-sm">{money(item.price_ex_vat)}</td>}
-                          {master.canViewPrices && <td className="px-4 py-3 text-right text-sm font-semibold">{item.price_ex_vat == null ? 'Price on request' : money(Number(item.price_ex_vat) * (1 + VAT_RATE))}</td>}
+                          {showPrices && <td className="px-4 py-3 text-right text-sm">{money(item.price_ex_vat)}</td>}
+                          {taxStated && <td className="px-4 py-3 text-right text-sm font-semibold">{item.price_ex_vat == null ? 'Price on request' : money(Number(item.price_ex_vat) * (1 + list.tax_rate))}</td>}
                           {editMode && (
                             <td className="px-4 py-3 text-right">
                               <button onClick={() => startEdit(item)} className="rounded-lg border border-[#DCDBD6] p-2 hover:bg-[#F4F3F1]" aria-label={`Edit ${item.label}`}><Pencil className="h-4 w-4" /></button>
