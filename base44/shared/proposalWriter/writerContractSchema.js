@@ -277,7 +277,7 @@ export const WRITER_CONTRACT_VERSION = 2;
 // achieved result, a client agreement or a reason the installer did not record.
 // Section identities, word limits, claim grounding, validation rules and every
 // engineering safeguard are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-46';
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-47';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;
@@ -506,7 +506,7 @@ export const WRITER_SECTIONS = Object.freeze([
     title_single: 'Why This Specification',
     word_limit: 220,
     requirement: 'State only the differences the pack records, and call one a gain only where the pack allows a gain.',
-    requirement_single: 'Explain why these particular products and system capabilities suit this cinema: the loudspeaker family, the layout and the bass approach, and what each one gives the client in this room. Leave the detailed account of the soundfield, the dynamics and the tonal character to their own sections. Write from the ranked strength stories and the credibility claims the pack allows, and from the design decisions and constraints the interpretation states. Never state or imply a comparison with another option or a baseline, and never write filler such as "there are no changes to report". This is the judgement section of the document: explain why this solution suits this particular room, how the competing priorities were balanced, which decisions carry the most value, why a compromise is reasonable where the interpretation records one, and what the client gains from the finished design. Where the design already takes an improvement without substantial additional expenditure, say what it gives the client; where an opportunity remains a design choice, say nothing about it.',
+    requirement_single: "Explain why this specification suits the room. Choose the verified product or layout choice that most affects how the client will watch a film. Where the installer supplied a relevant reason, use it. Give one concrete listening consequence, in the seats the claim covers. Use the allowed strengths and credibility claims only. A trade-off belongs here only if recorded. Describe what the listener may notice, without judgement or advice about further work. Never compare with an imagined alternative. Leave detail about space, dynamics and tone to their own sections.",
   },
   {
     section: 'key_performance_highlights',
@@ -550,7 +550,7 @@ export const WRITER_SECTIONS = Object.freeze([
   {
     section: 'overall_design',
     title: 'Overall Design',
-    requirement_single: 'Bring the proposal to a natural, engaging conclusion that is specific to this customer and this cinema: why the design is well considered for the way this household watches films, and why owning it will be enjoyable. Write it as the designer\'s own closing judgement, not a summary: do not walk back through the strengths the earlier sections have described, repeat no number, specification list or earlier sentence, and introduce no new claim. Never claim a consistent overall experience for every viewer from tonal evidence, and never close on an announcement that the design is recommended or on a stock invitation.',
+    requirement_single: "End with the point you would leave this client with if you were looking at the plan together. A short paragraph is enough. Let one detail already established answer a real concern from the brief, or explain why the arrangement suits the room. No recap, new claims, figures, promise about every seat, assumed household habits, invitation or sales pitch.",
     word_limit: 200,
     requirement: 'Close on the design as a whole, using only the credibility claims the pack allows: where the pack also carries a recommendation claim it may be used, and where it does not, the closing states the design intent without one.',
   },

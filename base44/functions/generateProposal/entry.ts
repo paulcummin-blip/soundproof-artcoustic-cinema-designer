@@ -633,7 +633,7 @@ export default async function(req) {
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
-      readOptionGuidance: () => readProjectOptionGuidance(entities, project_id, resolvedVersionIds),
+      readOptionGuidance: () => readProjectOptionGuidance(entities, project_id, resolvedVersionIds, effectiveAccountId),
       // The ADI interpretation Stage 1 has just built for this proposal, handed to
       // the writer as the design story it writes from. It is the same object saved
       // with the proposal above, and the runner still verifies it before it is used.
