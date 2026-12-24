@@ -132,6 +132,9 @@ async function migrateSingleProject(base44, projectId, user) {
         createdId = v.id;
         inserted = true;
       }
+      if (v && (v.project_id !== projectId || (current.account_id && v.account_id !== current.account_id))) {
+        throw new Error('Original Design ownership mismatch');
+      }
       if (v?.id && current.initial_version_claim) {
         await Project.updateMany({ ...empty, initial_version_claim: current.initial_version_claim },
           { $set: { active_version_id: v.id, initial_version_claim: null } });

@@ -58,6 +58,7 @@ const SHARED_PROJECT_FIELDS = new Set([
   "metrics_exports",
   // Versioning
   "active_version_id",
+  "initial_version_claim",
   // Built-in (never serialised by the app, but present on loaded records)
   "id",
   "created_date",

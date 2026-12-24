@@ -79,7 +79,7 @@ export default async function(req) {
     // ── 1. Resolve authoritative account_id from the authenticated user ──
     const userRecords = await base44.asServiceRole.entities.User.filter({ id: user.id });
     const authoritativeUser = (Array.isArray(userRecords) && userRecords.length > 0) ? userRecords[0] : null;
-    let accountId = authoritativeUser?.account_id || null;
+    const accountId = authoritativeUser?.account_id || null;
     const userRole = authoritativeUser?.role || user?.role || 'user';
     const isAdmin = userRole === 'admin';
 
@@ -259,13 +259,14 @@ export default async function(req) {
 
     // ── 3a. Admin bypass: unrestricted internal/support use ──
     if (isAdmin) {
+      let isolatedAdmin = false;
       if (accountId) {
         const [adminAccount] = await base44.asServiceRole.entities.Account.filter({ id: accountId });
-        // A master administrator can use the existing accountless INTERNAL path
-        // in isolated test data. Never attach a production account or dealer to it.
-        if (!adminAccount && user.role === 'admin' && accessContext.isMasterAdmin &&
-            req.headers.get('X-Data-Env') === 'dev') accountId = null;
-        else if (!adminAccount) return Response.json({ status: 'ELIGIBILITY_CHECK_FAILED' }, { status: 403 });
+        // Test data can lack the account row. Keep the authenticated ownership ID
+        // for version isolation, with no dealer attribution, ledger or account activity.
+        isolatedAdmin = !adminAccount && user.role === 'admin' && accessContext.isMasterAdmin &&
+          req.headers.get('X-Data-Env') === 'dev';
+        if (!adminAccount && !isolatedAdmin) return Response.json({ status: 'ELIGIBILITY_CHECK_FAILED' }, { status: 403 });
         if (isRsCommercialProjectBlocked(adminAccount)) return rsCommercialReleaseBlocked();
       }
       let adminProject = null;
@@ -273,8 +274,8 @@ export default async function(req) {
         adminProject = await base44.asServiceRole.entities.Project.create({
           ...projectFields,
           account_id: accountId || null,
-          dealer_account_id: accountId ? dealerAccountId || null : null,
-          dealer_name: accountId ? dealerName || null : null,
+          dealer_account_id: isolatedAdmin ? null : dealerAccountId || null,
+          dealer_name: isolatedAdmin ? null : dealerName || null,
           commercial_tier: 'INTERNAL',
           lifecycle_status: 'Draft',
         });
@@ -284,7 +285,7 @@ export default async function(req) {
           message: 'Unable to create the project. Please try again.'
         }, { status: 500 });
       }
-      await recordProjectCreatedAudit(adminProject, accountId);
+      if (!isolatedAdmin) await recordProjectCreatedAudit(adminProject, accountId);
       return Response.json(await withCorrespondence({
         status: 'SUCCESS',
         project: adminProject,
