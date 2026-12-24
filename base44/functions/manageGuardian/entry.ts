@@ -29,11 +29,11 @@ function items(page) {
 function createAdapter(base44) {
   const E = base44.asServiceRole.entities;
 
-  const findControl = async () => items(await E.GuardianControl.filter({ record_key: 'guardian' }, { limit: 1 }))[0] || null;
+  const findControl = async () => items(await E.GuardianControl.filter({ record_key: 'guardian' }, '-created_date', 1))[0] || null;
 
   const findAssessment = async (assessmentId) => {
     if (!id(assessmentId)) return null;
-    return items(await E.GuardianAssessment.filter({ assessment_id: assessmentId }, { limit: 1 }))[0] || null;
+    return items(await E.GuardianAssessment.filter({ assessment_id: assessmentId }, '-created_date', 1))[0] || null;
   };
 
   const windowQuery = (sinceIso) => (sinceIso ? { requested_at: { $gte: sinceIso } } : {});
@@ -63,17 +63,17 @@ function createAdapter(base44) {
       if (!id(key)) return [];
       const page = await E.GuardianAssessment.filter(
         { $or: [{ occurrence_id: key }, { incident_id: key }] },
-        { sort: '-requested_at', limit: 20 },
+        '-requested_at', 20,
       );
       return items(page);
     },
 
     async listRecentAssessments(limit) {
-      return items(await E.GuardianAssessment.list({ sort: '-requested_at', limit }));
+      return items(await E.GuardianAssessment.list('-requested_at', limit));
     },
 
     async listAssessmentsInWindow(sinceIso, limit) {
-      return items(await E.GuardianAssessment.filter(windowQuery(sinceIso), { sort: '-requested_at', limit }));
+      return items(await E.GuardianAssessment.filter(windowQuery(sinceIso), '-requested_at', limit));
     },
 
     async getAssessment(assessmentId) {
@@ -96,7 +96,7 @@ function createAdapter(base44) {
 
     async listAuditEventsInWindow(sinceIso, limit) {
       const query = sinceIso ? { at: { $gte: sinceIso } } : {};
-      return items(await E.GuardianAuditEvent.filter(query, { sort: '-at', limit }));
+      return items(await E.GuardianAuditEvent.filter(query, '-at', limit));
     },
   };
 }
