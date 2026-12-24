@@ -38,7 +38,7 @@ export function SyntheticProposal() {
   const images = [['cover', '#213428'], ['image_1', '#625143'], ['image_2', '#3E4349']].map(([slot, colour]) => ({ id: slot, slot, file_url: picture(slot, colour), caption: slot === 'cover' ? '' : 'The seating row', image_presentation: 'full_width', image_purpose: 'whole_room' }));
   return (
     <MemoryRouter>
-      <ProposalPackDocument proposal={proposal} projectName={names.project_name} projectReference={names.project_reference} versionNames={['Option One']} coverImageUrl={images[0].file_url}
+      <ProposalPackDocument proposal={proposal} projectName={names.project_name} projectReference={names.project_reference} versionNames={['Option One']} logoUrl={picture('logo', '#213428')} heroImageUrl={null} coverImageUrl={images[0].file_url}
         projectImages={images} sections={SECTIONS.map(([section_type, title, body], index) => ({ id: section_type, proposal_id: 'proof', section_type, section_key: section_type, title, body, is_enabled: true, order_index: index, metadata: section_type === 'key_performance_highlights' ? { highlight_rows: ROWS } : {} }))} />
       <ProposalPrintStyles />
     </MemoryRouter>
