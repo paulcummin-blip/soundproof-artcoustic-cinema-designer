@@ -25,9 +25,7 @@ import { composeWriterSectionBodies } from '../../shared/proposalWriter/writerSe
 // mechanism explained, a boundary distance quoted in the main narrative or the
 // seating explained in acoustic terms can never reach a client even when the model
 // writes it. Wording only: no figure, level, product or claim is touched.
-import { removeAbsentFeatureFraming } from '../../shared/proposalWriter/absentFeatureFraming.js';
-import { removeParameterCommentary } from '../../shared/clientNarrativeRegister.js';
-import { suppressExcludedNarrative } from '../../shared/proposalNarrativeExclusions.js';
+import { prepareGeneratedBody } from '../../shared/proposalEdit/generatedBody.js';
 import { normaliseNarrativeSteer } from '../../shared/proposalWriter/writerNarrativeSteerRules.js';
 import { readProjectOptionGuidance } from '../../shared/proposalWriter/readProjectOptionGuidance.js';
 import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
@@ -764,10 +762,7 @@ export default async function(req) {
     // still shows precisely what the writer returned.
     const bodyByType = new Map(bodies.map((body) => [
       body.section_type,
-      removeParameterCommentary(removeAbsentFeatureFraming(
-        suppressExcludedNarrative(body.html, { excluded: excludedNarrativeTopics }),
-        {},
-      )),
+      prepareGeneratedBody(body.html, excludedNarrativeTopics),
     ]));
     // The calculated highlights rows are frozen engineering evidence, not copy:
     // they are read from the same frozen snapshot the report was generated from,

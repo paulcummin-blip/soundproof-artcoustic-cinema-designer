@@ -1,3 +1,4 @@
+import { reconcileGeneratedBodies } from './generatedBody.js';
 import { latestValidGeneration } from '../proposalGeneration/proposalGenerationHistory.js';
 import { blockedReasonSentence } from './proposalEditEditorCopy.js';
 import { proposalIssueGate, renderableProposalCopy } from './proposalEditHistory.js';
@@ -97,6 +98,7 @@ export function validateCompleteDocument({ proposal, sections = [], generationRe
   const mapped = composeWriterSectionBodies({ output: { sections: copy }, mode: input?.proposal_mode || generation?.evidence_pack?.mode });
   const copyBodies = new Map(mapped.bodies.map(body => [body.section_type, body.html]));
   const originalBodies = new Map(composeWriterSectionBodies({ output: generation?.gpt_output, mode: input?.evidence?.proposal_mode || generation?.evidence_pack?.mode }).bodies.map(body => [body.section_type, body.html]));
+  reconcileGeneratedBodies(storedDocumentSections, originalBodies, copyBodies, input?.narrative_steer);
   const highChannelDensity = resolveReportLayout(proposal?.engineering_snapshot).highDensity;
   // ── THE PUBLICATION COPY AUTHORITY ────────────────────────────────────────
   // The copy this document PUBLISHES is the current saved ProposalSection body
