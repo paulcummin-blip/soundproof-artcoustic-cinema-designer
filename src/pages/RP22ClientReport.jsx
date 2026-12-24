@@ -1,6 +1,7 @@
 import EditingPause from '@/components/roomdesigner/EditingPause';
 import {narrativeIsCurrent} from '@/components/report/projectReport/reportNarrativeCurrent';
 import useReportFailureMonitoring from '@/components/systemHealth/useReportFailureMonitoring';
+import { useMeasurementPreferenceVersion } from '@/components/state/measurementPreferenceStore';
 /**
  * RP22ClientReport
  * ----------------
@@ -160,6 +161,7 @@ export default function RP22ClientReport() {
 
 export { GenerateClientReport as TmpGenerateClientReport }; // TEMP REPORT-05B.1 probe
 function GenerateClientReport({ reportIntent, onStored }) {
+  useMeasurementPreferenceVersion(); // restate dimensions if the account's units arrive after the page
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 

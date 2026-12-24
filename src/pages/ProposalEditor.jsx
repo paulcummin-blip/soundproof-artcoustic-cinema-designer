@@ -1,4 +1,5 @@
 import EditingPause from '@/components/roomdesigner/EditingPause';
+import { useMeasurementPreferenceVersion } from '@/components/state/measurementPreferenceStore';
 import {useEditingControl} from '@/components/roomdesigner/useEditingControl';
 import ReviewStudio from '@/components/proposal/editor/ReviewStudio';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
@@ -87,6 +88,7 @@ import { useToast } from '@/components/ui/ToastProvider';
  * are created from the Proposal Centre wizard and opened here by ID.
  */
 export default function ProposalEditor() {
+  useMeasurementPreferenceVersion(); // restate dimensions if the account's units arrive after the page
   const [searchParams] = useSearchParams();
   const proposalId = searchParams.get('proposalId');
   const sharedProjectId = searchParams.get('projectId');

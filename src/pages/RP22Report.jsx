@@ -1,4 +1,5 @@
 import useReportFailureMonitoring from '@/components/systemHealth/useReportFailureMonitoring';
+import { useMeasurementPreferenceVersion } from '@/components/state/measurementPreferenceStore';
 import React, { useEffect, useState, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { authoritativeTechnicalReportUrl } from '@/components/report/technical/technicalReportIssuance';
@@ -1559,6 +1560,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
 }
 
 export default function RP22Report() {
+    useMeasurementPreferenceVersion(); // restate dimensions if the account's units arrive after the page
     // REPORT-03D.4: autoPrint=1 is retired. A legacy link never starts a browser
     // print or a second storage attempt; it leads to the authoritative report
     // route, which retrieves the current registered PDF only.
