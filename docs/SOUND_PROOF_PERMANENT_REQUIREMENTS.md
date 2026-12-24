@@ -1218,7 +1218,7 @@ and `test/adi-int01b-price-lists.test.mjs`.
 - Currency starts as the territory's own and stays editable.
 - Exact wording: "Request local prices", "Send to Sound Proof", "Your request has been sent
   to Sound Proof." and "Sound Proof will contact you when your local price list is
-  available." Never "Send to Artcoustic".
+  available." Requests are never addressed to Artcoustic.
 
 **Enforced by** `base44/shared/localPricing/`, `localPricingRequest`, the
 `LocalPricingRequest` access rules and `test/adi-int01c-local-pricing.test.mjs`.
