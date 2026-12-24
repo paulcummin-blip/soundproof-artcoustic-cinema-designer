@@ -6,7 +6,7 @@ import {isEligibleForWordingCorrection as policy} from '../base44/shared/proposa
 test('Option guidance requires the same project, owner and permitted version',async()=>{
   const own={account_id:'a',project_id:'p',comparison_option_label:'One',comparison_enabled:true,file_url:'fixture'};
   let calls=0;
-  const api=rows=>({ProposalAsset:{filter:async q=>{calls++;assert.deepEqual(q,{account_id:'a',project_id:'p'});return rows}}});
+  const api=rows=>({ProposalAsset:{filter:async q=>{calls++;assert.deepEqual(q,{account_id:'a',project_id:'p'});return [...rows,{...own,comparison_option_label:'Two'}]}}});
   assert.equal(await guidance(api([own]),'p',['v']),null);
   assert.equal(calls,0);
   for(const change of [{account_id:'b'},{account_id:null},{project_id:'q'},{scope:'version',version_id:'z'},{usage:'do_not_use'}])

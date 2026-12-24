@@ -550,7 +550,7 @@ export const WRITER_SECTIONS = Object.freeze([
   {
     section: 'overall_design',
     title: 'Overall Design',
-    requirement_single: "End with the point you would leave this client with if you were looking at the plan together. A short paragraph is enough. Let one detail already established answer a real concern from the brief, or explain why the arrangement suits the room. No recap, new claims, figures, promise about every seat, assumed household habits, invitation or sales pitch.",
+    requirement_single: "Write a natural, engaging conclusion that is specific to this customer. Keep it conversational and do not walk back through the strengths. A short paragraph is enough. Let one detail already established answer a real concern from the brief, or explain why the arrangement suits the room. No recap, new claims, figures, promise about every seat, assumed household habits, invitation or sales pitch.",
     word_limit: 200,
     requirement: 'Close on the design as a whole, using only the credibility claims the pack allows: where the pack also carries a recommendation claim it may be used, and where it does not, the closing states the design intent without one.',
   },
