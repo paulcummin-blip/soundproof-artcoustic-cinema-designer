@@ -11,7 +11,9 @@ import { useAuth } from '@/lib/AuthContext';
 import { setActiveProjectId } from '@/components/state/project-session';
 import { ArrowLeft } from 'lucide-react';
 import { getProposalType, availableProposalTypes } from '@/components/proposal/proposalTypes';
-import WizardStepper from '@/components/proposal/wizard/WizardStepper';
+import { withDocuments } from '@/components/projects/BriefFiles';
+import { prepareProposalBrief } from './wizard/prepareProposalBrief';
+import { describeRejection } from '../../../shared/clientBrief.js';
 import ProjectSelectStep from '@/components/proposal/wizard/ProjectSelectStep';
 import ProposalTypeStep from '@/components/proposal/wizard/ProposalTypeStep';
 import VersionSelectStep from '@/components/proposal/wizard/VersionSelectStep';
@@ -117,7 +119,9 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     return () => { cancelled = true; };
   }, [selectedProjectId]);
   const briefStore = useProjectBrief(selectedProjectId,selectedVersionIds[0]);
-  const [briefDirty, setBriefDirty] = useState(false);
+  const [briefInput, setBriefInput] = useState({});
+  const [briefBusy, setBriefBusy] = useState(false);
+  const [briefError, setBriefError] = useState('');
   const [omitBrief, setOmitBrief] = useState(false);
   const approved = briefStore.record;
   const clientBrief = omitBrief || !approved?.summary ? '' : asBrief(approved.summary);
@@ -130,8 +134,15 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   const rationale = note.scope === scopeKey ? note.text : '';
   const noteProblem = rationale.length > 1500 ? 'Shorten your design notes to 1,500 characters.'
     : unsafeLine(rationale) ? 'Remove contact details, prices or private instructions from your design notes.' : '';
-  const briefProblem = noteProblem || (briefDirty ? 'Save your brief or discard changes before continuing.'
-    : !omitBrief && (!approved || approved.error) ? 'Review the Client Brief or continue without one.' : '');
+  const briefScope = JSON.stringify([scopeKey, approved?.revision]);
+  const input = briefInput.scope === briefScope ? briefInput : {};
+  const briefProblem = noteProblem || (!omitBrief && (!approved || approved.error)
+    ? 'Review the client brief or continue without one.'
+    : !omitBrief && input.review ? 'Check the detail flagged in the client brief.' : '');
+  const updateBrief = patch => {
+    setBriefError('');
+    setBriefInput({ ...input, ...patch, scope: briefScope });
+  };
   // ── ADI clarifications ──
   // The questions ADI asks about a design decision the evidence records no reason
   // for, and the designer's own answers to them. The answers are held SEPARATELY
@@ -382,7 +393,8 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     setSelectedProjectId(projectId);
     setSelectedVersionIds([]);
     setOmitBrief(false);
-    setBriefDirty(false);
+    setBriefInput({});
+    setBriefError('');
     setClarificationAnswers({});
     setClarifications([]);
     setExplainedQuestions([]);
@@ -584,6 +596,33 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       return;
     }
     generationInFlightRef.current = true;
+    let proposalBrief;
+    if (!omitBrief && (input.source?.trim() || input.files?.length || Object.values(input.details || {}).some(Boolean))) {
+      setBriefBusy(true);
+      setBriefError('');
+      try {
+        const result = await prepareProposalBrief({
+          input, saved: approved, withDocuments,
+          invoke: async payload => (await base44.functions.invoke('manageClientBrief', payload)).data,
+        });
+        // Keep only the validated draft for a retry. Never reprocess an email or file on a writer failure.
+        setBriefInput({ scope: briefScope, details: result.additions, review: result.review });
+        if (result.review) {
+          generationInFlightRef.current = false;
+          return;
+        }
+        if (Object.keys(result.additions).length) proposalBrief = result.additions;
+      } catch (err) {
+        generationInFlightRef.current = false;
+        setBriefError(err?.field ? describeRejection(err.field, err.reason)
+          : err?.message === 'NOTES' ? 'Use shorter notes with client preferences and remove private details.'
+          : err?.message === 'EMPTY' ? 'No new client requirements found. Edit the notes or clear them to continue.'
+          : 'ADI could not read the brief. Your entries are still here. Check the notes and files and try again.');
+        return;
+      } finally {
+        setBriefBusy(false);
+      }
+    }
     // The Generate has been honoured: the designer's progress is kept, and the
     // draft never asks for generation twice, so no duplicate can be created.
     markGenerationStarted();
@@ -641,6 +680,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
             }) }),
         narrative_goal: 'luxury_cinema',
         brief_revision: approved?.revision,
+        ...(proposalBrief ? { proposal_brief: proposalBrief } : {}),
         without_brief: omitBrief,
         ...(rationale.trim() ? { design_rationale: rationale.trim() } : {}),
         // The designer's own answers to ADI's clarification questions. They are
@@ -941,12 +981,10 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
       {/* Step 3 — Client Brief & Narrative Focus */}
       {step === 3 && (
-        <>
+        <fieldset disabled={briefBusy} className="min-w-0">
         <ClientBriefStep
           value={clientBrief}
-          store={briefStore}
-          omit={omitBrief} setOmit={setOmitBrief}
-          dirty={briefDirty} onDirty={setBriefDirty}
+          briefForm={{store: briefStore, input, update: updateBrief, omit: omitBrief, setOmit: setOmitBrief, busy: briefBusy, problem: briefError}}
           previous={regenerateFrom?.client_brief||restoredDraft?.clientBrief}
           projectId={selectedProjectId}
           selectedVersionIds={selectedVersionIds}
@@ -959,7 +997,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
           onClarifications={setClarifications}
         />
         <DesignNotes rationale={rationale} noteProblem={noteProblem} onChange={text=>setNote({scope:scopeKey,text})}/>
-        </>
+        </fieldset>
       )}
 
       {/* Step 4 — Clarifications */}

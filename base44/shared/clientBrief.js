@@ -94,6 +94,17 @@ export function writingBrief(project,body) {
   // No caller may silently introduce free text via a legacy wizard request.
   // Existing proposal snapshots keep their original text on read and regeneration.
   if(body.client_brief && body.client_brief!==asBrief(saved.summary)) throw Error('STALE');
+  // Add only structured, validated context to this draft, never to Project.
+  if (body.proposal_brief != null) {
+    if (body.brief_revision !== saved.revision) throw Error('STALE');
+    const additions = approvedSummary(body.proposal_brief);
+    const merged = { ...saved.summary };
+    for (const [key, value] of Object.entries(additions)) {
+      if (!merged[key]) merged[key] = value;
+      else if (!merged[key].toLowerCase().includes(value.toLowerCase())) merged[key] += '\n' + value;
+    }
+    return asBrief(merged);
+  }
   return asBrief(saved.summary);
 }
 export function extractionRequest(source,existing) {

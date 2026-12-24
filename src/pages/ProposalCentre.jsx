@@ -8,7 +8,7 @@ import CreateProposalWizard from '@/components/proposal/CreateProposalWizard';
 import useProposalEntryContext from '@/components/proposal/wizard/useProposalEntryContext';
 import { projectProposalsPath } from '@/components/proposal/proposalRoutes';
 import { useActiveProjectId } from '@/components/state/project-session';
-import { ChevronLeft } from 'lucide-react';
+import { REPORT_FONT_BODY } from '@/components/report/typography/reportTypography';
 
 /**
  * Create Client Proposal.
@@ -90,16 +90,9 @@ export default function ProposalCentre() {
   const failure = source.id === regenerateId && source.error ? source.error : (!regenerateId && entryContext.error) || null;
 
   return (
-    <div className="min-h-screen bg-[#FBFAF7]">
+    <div className="min-h-screen bg-[#F5F4F0] p-4 sm:p-6 lg:p-8" style={{ fontFamily: REPORT_FONT_BODY }}>
       {editing.paused && <EditingPause control={editing} />}
-      <div className="max-w-3xl mx-auto px-8 lg:px-0 py-16">
-        <button
-          onClick={() => navigate(libraryPath)}
-          className="flex items-center gap-1.5 text-xs uppercase tracking-[0.18em] text-[#8A8477] hover:text-[#213428] mb-10 transition-colors"
-        >
-          <ChevronLeft className="w-3.5 h-3.5" />
-          Project Library
-        </button>
+      <div className="max-w-5xl mx-auto">
         {failure ? <p role="alert">{failure}</p>
           : waiting ? <p role="status">Loading</p>
           : <CreateProposalWizard

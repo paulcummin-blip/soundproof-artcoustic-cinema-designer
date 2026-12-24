@@ -51,7 +51,7 @@ export async function withDocuments(files,context,summary,invoke){
   })]);}finally{clearTimeout(timer);}
 }
 
-export default function BriefFiles({files,setFiles,disabled,editing=false}) {
+export default function BriefFiles({files,setFiles,disabled,editing=false,proposal=false}) {
   const [message,setMessage]=useState('');
   function choose(event,kind){
     const batch=Array.from(event.target.files);
@@ -70,7 +70,7 @@ export default function BriefFiles({files,setFiles,disabled,editing=false}) {
         <input type="file" multiple className="sr-only" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e=>choose(e,kind)}/>
       </label>)}</div>
     {!!files.length&&<>
-      <p>When you {editing?'save the brief':'create the project'}, ADI reads these files with your notes using OpenAI. Only the brief context is retained from the files.</p>
+      <p>When you {proposal?'create the proposal':editing?'save the brief':'create the project'}, ADI reads these files with your notes using OpenAI. Only the brief context is retained from the files.</p>
       {files.map((item,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
         <span className="flex-1 break-all">{item.kind==='document'?'Document':'Inspiration'} · {item.file.name}</span>
         <button type="button" onClick={()=>drop(item)}>Remove</button>

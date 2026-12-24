@@ -89,7 +89,7 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    protectNarrative = Boolean(body.design_rationale || body.client_brief || body.clarification_answers || body.narrative_steer);
+    protectNarrative = Boolean(body.design_rationale || body.proposal_brief || body.client_brief || body.clarification_answers || body.narrative_steer);
     const { request_id, project_id, version_id, account_id, narrative_goal, proposal_type, selected_version_ids, parent_proposal_id, clarification_answers, narrative_steer } = body;
     const rationale = typeof body.design_rationale === 'string' ? body.design_rationale.trim() : '';
     if (rationale.length > 1500 || unsafeLine(rationale)) {
@@ -567,6 +567,7 @@ export default async function(req) {
         ...(rationale ? { design_rationale: rationale } : {}),
         project_brief_revision: body.brief_revision ?? null,
         without_brief: body.without_brief === true,
+        ...(body.proposal_brief && !body.without_brief ? { proposal_brief_added: true } : {}),
         project_interpretation: primaryInterpretation,
         // The Installer's Comments this proposal was written from, frozen verbatim with
         // their provenance. A separate, identifiable source: never merged into the Client
