@@ -202,7 +202,7 @@ for(const [i,a] of all.entries()){
 const after=await read();
 btn.textContent='Verified24 '+after.filter(a=>projectPhoto(a,p)&&all.some(b=>a.id===b.id&&a.file_url===b.file_url&&a.slot===b.slot)).length;
 }catch(err){btn.textContent='Check24 '+(err.status||err.message).toString().slice(0,55)}
-}}>Align five Preview files</button></div>
+}}>Align five Preview files</button></div>}
        {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
        <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':'Add photographs in the Project Library to use them here.'}</p>
        {picked&&<button className={soft04} onClick={()=>choose(null)}>Cancel selection</button>}
