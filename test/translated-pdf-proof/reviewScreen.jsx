@@ -61,15 +61,10 @@ export async function showReviewScreen({ step, lengthen, report }) {
   await button('Open PDF');
   if (step === '3') return;
   // An in-memory file and record: the real save path, with no storage behind it.
-  const stored = { files: new Map(), rows: [] };
+  const stored = { files: new Map(), rows: window.memoryRows };
   base44.integrations = { Core: {
     UploadPrivateFile: async ({ file }) => { const uri = `memory/${stored.files.size}`; stored.files.set(uri, file); return { file_uri: uri }; },
     CreateFileSignedUrl: async ({ file_uri }) => ({ signed_url: URL.createObjectURL(stored.files.get(file_uri)) }),
-  } };
-  const table = { get: async () => ({ id: 'proof', account_id: 'dealer-a' }), filter: async () => [] };
-  base44.entities = { Project: table, ProjectAssetExport: {
-    filter: async (query) => stored.rows.filter((row) => Object.entries(query).every(([key, value]) => row[key] === value)),
-    create: async (row) => { const saved = { ...row, id: 'asset' }; stored.rows.push(saved); return saved; },
   } };
   (await button('Save to Project Library')).click();
   for (let tries = 0; tries < 200 && !/Saved to Project Library/.test(document.querySelector('[role=dialog]').textContent) && !document.querySelector('[role=dialog] [role=alert]'); tries += 1) await wait(100);

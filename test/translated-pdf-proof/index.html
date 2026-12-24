@@ -9,7 +9,18 @@ window.blockedRequests = [];
   const network = window.fetch.bind(window);
   window.fetch = (input, init) => { const url = String((input && input.url) || input); if (!app(url)) return network(input, init); window.blockedRequests.push(url); return Promise.reject(new Error('Blocked in the proof.')); };
   const open = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (method, url, ...rest) { if (app(url)) { window.blockedRequests.push(String(url)); throw new Error('Blocked in the proof.'); } return open.call(this, method, url, ...rest); };
+  // The one exception: Project Library records are answered from this page's own memory.
+  const { send, setRequestHeader } = XMLHttpRequest.prototype;
+  window.memoryRows = [];
+  XMLHttpRequest.prototype.setRequestHeader = function (...header) { if (!this.memory) setRequestHeader.apply(this, header); };
+  XMLHttpRequest.prototype.send = function (body) {
+    if (!this.memory) return send.call(this, body);
+    let answer;
+    if (this.memory.method.toUpperCase() === 'POST') { answer = { ...JSON.parse(body), id: `asset-${window.memoryRows.length}` }; window.memoryRows.push(answer); } else answer = window.memoryRows;
+    open.call(this, 'GET', URL.createObjectURL(new Blob([JSON.stringify(answer)], { type: 'application/json' })));
+    return send.call(this);
+  };
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) { if (/\/entities\/ProjectAssetExport/.test(String(url))) { this.memory = { method }; return undefined; } if (app(url)) { window.blockedRequests.push(String(url)); throw new Error('Blocked in the proof.'); } return open.call(this, method, url, ...rest); };
   navigator.sendBeacon = (url) => { window.blockedRequests.push(String(url)); return false; };
 })();
 </script></head>
