@@ -1,3 +1,4 @@
+import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
 import {pageMeasurement} from '../export/composition/proposalPageGeometry';
 import {proposalPageInventory} from '../export/composition/proposalCompositionInventory';
 
@@ -31,7 +32,7 @@ export async function photoSpaces(root,layout,style){
   img.style.cssText='display:block;width:100%!important;height:76mm!important;max-height:none!important';
   Object.assign(img.style,style(edit));
   box.append(img);
-  const caption=edit.source==='project'?edit.caption:img.alt;
+  const caption=visiblePhotoCaption(edit.source==='project'?edit.caption:img.alt);
   if(caption){
    const label=doc.createElement('div');
    label.textContent=caption;

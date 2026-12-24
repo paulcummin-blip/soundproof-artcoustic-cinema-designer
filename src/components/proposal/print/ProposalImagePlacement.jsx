@@ -1,3 +1,4 @@
+import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
 /**
  * ProposalImagePlacement
  * ----------------------
@@ -37,7 +38,8 @@ export default function ProposalImagePlacement({
 }) {
   if (!placement?.source_file_url) return null;
   const treatment = TREATMENT[placement.editorial_role] || 'landscape';
-  const captionText = caption ?? placement.source_caption ?? null;
+  const description = caption ?? placement.source_caption ?? null;
+  const captionText = visiblePhotoCaption(description);
   const closingClass = placement.editorial_role === EDITORIAL_ROLE.CLOSING_FEATURE
     ? ' pp-media--closing-feature'
     : '';
@@ -66,7 +68,7 @@ export default function ProposalImagePlacement({
       <img
         data-photo-slot={!protectedDrawing && !detail && !fullWidth && placement.source_asset_id && ['landscape','portrait'].includes(treatment)?'slot-'+placement.source_asset_id:undefined}
         src={placement.source_file_url}
-        alt={captionText || ''}
+        alt={description || ''}
         // A detail image is shown whole: the frame takes the image's own
         // aspect ratio and nothing is cropped, so a dimensioned drawing keeps
         // every dimension, label and annotation it carries. Where cropping is

@@ -1,3 +1,4 @@
+import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
 import {photoSpaces} from './photoSpaces';
 import {captureDocumentHtml,captureStylesMarkup} from '@/components/library/compositionCapture';
 import {snapshotIssuedComposition} from '@/components/library/issuedDocument/recordIssuedExport';
@@ -25,8 +26,15 @@ export function applyPhotos(root,layout){
   if(edit.url){
    substitutions.set(img.getAttribute('src'),edit.url);
    img.src=edit.url;
-   const label=img.closest('figure')?.querySelector('figcaption');
-   if(label)label.textContent=edit.source==='project'?edit.caption||'':'Artcoustic imagery (illustrative)';
+   const figure=img.closest('figure');
+   const label=figure?.querySelector('figcaption');
+   const caption=visiblePhotoCaption(edit.source==='project'?edit.caption||'':'Artcoustic imagery (illustrative)');
+   if(!caption)label?.remove();
+   else if(figure){
+    const next=label||img.ownerDocument.createElement('figcaption');
+    if(!label){next.className='pp-media__caption';figure.append(next);}
+    next.textContent=caption;
+   }
    img.alt=edit.source==='project'?edit.caption||'Project photograph':'Artcoustic imagery';
   }
   Object.assign(img.style,photoStyle(edit));
