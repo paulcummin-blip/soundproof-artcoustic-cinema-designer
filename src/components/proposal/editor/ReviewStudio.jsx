@@ -183,6 +183,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
       {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
       <section className="mt-6 border-t pt-5 space-y-3">
        <h2 className="text-xl">Project images</h2>
+       {location.hostname.startsWith("preview-sandbox--")&&p.id==="6b2d3409e25aea4f5699871d"&&<div>Photo audit {JSON.stringify([p.account_id,projectPhotos.map(a=>[a.slot,a.id,a.account_id?.slice(-5),a.file_url?.split("?")[0].slice(-29),a.scope,a.usage,a.asset_type,a.image_purpose,a.comparison_enabled,a.seating_style,a.proposal_importance,a.category,projectPhoto({...a,account_id:p.account_id},p)])])}</div>}
        {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
        <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':'Add photographs in the Project Library to use them here.'}</p>
        {picked&&<button className={soft04} onClick={()=>choose(null)}>Cancel selection</button>}
