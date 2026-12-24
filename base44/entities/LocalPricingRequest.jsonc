@@ -1,0 +1,132 @@
+{
+  "name": "LocalPricingRequest",
+  "type": "object",
+  "description": "ADI-INT-01C. One distributor or dealer request for local pricing. It records a request only: nothing reads it to create products, map names, set prices or activate a price list. Written only by localPricingRequest through the service role, which stamps the account from the verified session. Holds contact details, so only administrators read it.",
+  "properties": {
+    "account_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "The verified account of the signed-in sender. Never taken from the form. Null when a master administrator sent it."
+    },
+    "account_name": {
+      "type": "string",
+      "nullable": true,
+      "description": "The verified account's own name at the time of the request."
+    },
+    "submitted_by_user_id": {
+      "type": "string"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "The distributor or company as typed. Descriptive only: it grants no access and identifies no account."
+    },
+    "territory": {
+      "type": "string"
+    },
+    "contact_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217, as requested. It changes no other currency."
+    },
+    "message": {
+      "type": "string",
+      "nullable": true
+    },
+    "attachment": {
+      "type": "object",
+      "nullable": true,
+      "description": "{ file_uri, file_name, size, sha256 } of a privately stored file. Its content is never interpreted or imported.",
+      "properties": {}
+    },
+    "fingerprint": {
+      "type": "string",
+      "description": "SHA-256 of the sender and the request content, used to refuse duplicates."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "received",
+        "in_review",
+        "completed"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green"
+      ],
+      "default": "received"
+    },
+    "status_history": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object"
+      },
+      "description": "{ from, to, by_id, by_name, at } for every change."
+    },
+    "notification_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "sending",
+        "sent",
+        "failed",
+        "not_required"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "pending"
+    },
+    "notification_attempts": {
+      "type": "number",
+      "default": 0
+    },
+    "notified_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    }
+  },
+  "required": [
+    "submitted_by_user_id",
+    "company_name",
+    "territory",
+    "contact_name",
+    "email",
+    "currency",
+    "fingerprint",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__LOCAL_PRICING_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__LOCAL_PRICING_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__LOCAL_PRICING_SERVICE_ONLY__"
+      }
+    }
+  }
+}

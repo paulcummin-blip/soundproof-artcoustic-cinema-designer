@@ -79,6 +79,13 @@ const PRODUCTS_ENGINEERING_CARDS = [
     href: "/admin/price-lists",
   },
   {
+    title: "Local Pricing Requests",
+    description: "Requests from distributors and dealers for local prices, with contact details, attachments and status.",
+    status: "Ready",
+    count: "Administrator only",
+    href: "/admin/local-pricing",
+  },
+  {
     title: "RP22 Speaker Capability",
     description: "Add and manage competitor speakers, read manufacturer specifications with ADI, and compare RP22 P12/P13 capability.",
     status: "Healthy",

@@ -1205,6 +1205,26 @@ and `test/adi-int01b-price-lists.test.mjs`.
 
 ---
 
+## 20. Local pricing requests (ADI-INT-01C)
+
+- A request collects information only. It never creates or renames a product, maps a name,
+  sets or activates a price, or changes a specification, currency, credit or entitlement.
+- The server stamps the account from the verified session. The typed company name is
+  descriptive and grants no access. Dealers cannot list or open requests or attachments.
+- Attachments are optional XLSX, CSV or PDF files of up to 10 MB, stored privately. They are
+  never interpreted, imported or run, and only a master administrator can open one.
+- The request is saved before any email is attempted and stays saved if the email fails. The
+  same open request is recorded once.
+- Currency starts as the territory's own and stays editable.
+- Exact wording: "Request local prices", "Send to Sound Proof", "Your request has been sent
+  to Sound Proof." and "Sound Proof will contact you when your local price list is
+  available." Never "Send to Artcoustic".
+
+**Enforced by** `base44/shared/localPricing/`, `localPricingRequest`, the
+`LocalPricingRequest` access rules and `test/adi-int01c-local-pricing.test.mjs`.
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

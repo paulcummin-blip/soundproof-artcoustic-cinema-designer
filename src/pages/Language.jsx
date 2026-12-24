@@ -8,6 +8,7 @@ import {languageLabel} from '@/components/i18n/languageLabels';
 import LanguageHeader from '@/components/i18n/LanguageHeader';
 import ProjectSwitcher from '@/components/i18n/ProjectSwitcher';
 import UnsavedChangesDialog from '@/components/i18n/UnsavedChangesDialog';
+import LocalPricingSection from '@/components/localPricing/LocalPricingSection';
 import {confirmationMessage,createLoadGate,saveLabel} from '@/components/i18n/languagePreferenceModel';
 import {loadProjectCatalogue} from '@/components/projects/projectCatalogue';
 import {libraryReturnPath} from '@/components/library/libraryNavigation';
@@ -295,6 +296,7 @@ function Preferences({originProjectId,user}){
           {renderActions()}
         </>}
       </section>}
+      {scope!=='project'&&<LocalPricingSection/>}
     </div>
     <UnsavedChangesDialog open={!!pending} busy={busy} onCancel={()=>resolvePending('cancel')}
       onSave={()=>resolvePending('save')} onDiscard={()=>resolvePending('discard')}/>

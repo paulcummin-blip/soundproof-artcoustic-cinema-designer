@@ -49,6 +49,7 @@ test('the permanent requirements register exists with every accepted section', (
     '## 16. Report capture and issued-document storage integrity',
     '## 18. Regional measurement acceptance (ADI-INT-01A.2)',
     '## 19. International pricing (ADI-INT-01B)',
+    '## 20. Local pricing requests (ADI-INT-01C)',
     '## 17. Guardian: continuous read-only monitoring (GUARDIAN-02)',
   ]) {
     assert.ok(doc.includes(heading), `${heading} is missing from the register`);
@@ -60,10 +61,10 @@ test('the permanent requirements register exists with every accepted section', (
 test('every requirement section names its enforcing authority', () => {
   const doc = read(REGISTER);
   const sections = doc.split(/\n## \d+\. /).slice(1);
-  // The register holds nineteen numbered requirement sections. The count is kept
+  // The register holds twenty numbered requirement sections. The count is kept
   // equal to the register itself so a section added without an enforcing
   // authority is caught, rather than silently accepted because the number moved.
-  assert.equal(sections.length, 19);
+  assert.equal(sections.length, 20);
   for (const section of sections) {
     assert.ok(
       section.includes('**Enforced by**'),
