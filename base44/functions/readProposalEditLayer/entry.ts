@@ -165,6 +165,7 @@ export default async function(req) {
             copyBodies.set(entry.section_type, entry.html);
           }
         }
+        // Keep editor fields consistent with the saved, prepared generation.
         if (origin?.gpt_output) {
           const original = composeWriterSectionBodies({ output: origin.gpt_output, mode: proposalMode });
           reconcileGeneratedBodies(storedSections, new Map(original.bodies.map(b => [b.section_type, b.html])), copyBodies, origin.gpt_input?.narrative_steer);
