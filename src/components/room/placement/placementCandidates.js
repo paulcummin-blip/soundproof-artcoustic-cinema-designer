@@ -94,8 +94,26 @@ function overheadCandidates(speakers, roles, ctx) {
 
   const build = (pair, y) => Object.fromEntries(mine.map((r) => [r, { x: isLeft(r) ? pair.L : pair.R, y: y[BAND[r]] }]));
   const out = [];
-  for (const front of rows.front) for (const rear of rows.rear) for (const mid of rows.mid) {
-    out.push(build(pairs[0], { front, mid, rear }));
+  // Match the designer's locked drag geometry from the first install.
+  // Four speakers mirror about the listening point. Six have an exact middle pair.
+  if (bands.includes("front") && bands.includes("rear")) {
+    if (bands.includes("mid")) {
+      for (const front of rows.front) for (const rear of rows.rear) {
+        const mid = (front + rear) / 2;
+        if (front < mid && mid >= byBand.mid.y1 && mid <= byBand.mid.y2)
+          out.push(build(pairs[0], { front, mid, rear }));
+      }
+    } else {
+      const gaps = uniq([...rows.front.map(y => rsp.y-y), ...rows.rear.map(y => y-rsp.y)]);
+      for (const gap of gaps) {
+        const front = rsp.y-gap, rear = rsp.y+gap;
+        if (gap > 0 && front >= half.y && rear <= dims.lengthM-half.y)
+          out.push(build(pairs[0], { front, rear }));
+      }
+    }
+  } else {
+    for (const front of rows.front) for (const rear of rows.rear) for (const mid of rows.mid)
+      out.push(build(pairs[0], { front, mid, rear }));
   }
   return { first: out, refine: (moves) => pairs.slice(1).map((pair) => build(pair, {
     front: moves.TFL?.y, mid: moves.TML?.y, rear: (moves.TRL || moves.TBL)?.y,

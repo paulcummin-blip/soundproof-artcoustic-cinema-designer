@@ -7,7 +7,7 @@
 import { assessPlacement } from "./placementAssessment";
 import { conflictingRoles } from "./placementFeasibility";
 import { applyMoves, independentMoves, placementCandidates } from "./placementCandidates";
-import { PLACEMENT_TARGET_LEVEL, comparePlacements, isMaterialImprovement, scorePlacement } from "./placementPreference";
+import { comparePlacements, isMaterialImprovement, scorePlacement } from "./placementPreference";
 import { resolveSeatPriority, hasNoPrimarySeat, PRIMARY } from "@/components/utils/seatPriorityAuthority";
 import { getCanonicalRole } from "@/components/utils/surroundRoleMap";
 
@@ -44,6 +44,7 @@ export function selectInitialPlacement(speakers, roles, ctx) {
     return { moves, independent, blocked, result, score: scorePlacement(result, blocked.size, primaryIds, reference) };
   };
 
+  const overhead = [...roles].some(role => role.startsWith("T"));
   const baseline = evaluate({});
   reference = baseline.result;
   const keep = () => ({ moves: null, evaluated, baseline, chosen: baseline });
@@ -52,18 +53,7 @@ export function selectInitialPlacement(speakers, roles, ctx) {
   let pool = first.map((m) => evaluate(m)).sort(comparePlacements);
   // The two leading row arrangements are then tried along the other overhead lines.
   pool = pool.concat(pool.slice(0, 2).flatMap((c) => refine(c.moves)).map((m) => evaluate(m)));
-  // For three new overhead rows also try the widest fore/aft separation
-  // along the other permitted lines. The two score leaders can be clustered.
-  const balance = ({moves:m}) => {
-    const front = m.TFL?.y, middle = m.TML?.y, rear = (m.TRL || m.TBL)?.y;
-    if (![front, middle, rear].every(Number.isFinite)) return null;
-    return Math.min(middle-front, rear-middle) / Math.max(0.001, rear-front);
-  };
-  if (pool.length && balance(pool[0]) !== null) {
-    const spread = pool.filter(c => balance(c) !== null).sort((a,b) => a.moves.TFL.y - b.moves.TFL.y).slice(0, 8);
-    pool = pool.concat(spread.flatMap(c => refine(c.moves)).map(m => evaluate(m)));
-  }
-  if (baseline.blocked.size) {
+  if (baseline.blocked.size && !overhead) {
     // Each obstructed speaker may also move alone, one after another, with the
     // rest left at their existing start.
     const options = pool.map((c) => c.moves);
@@ -77,19 +67,6 @@ export function selectInitialPlacement(speakers, roles, ctx) {
   pool = pool.filter((c) => isMaterialImprovement(c.score, baseline.score)).sort(comparePlacements);
   if (!pool.length) return keep();
 
-  // Practical preference, not an RP22 limit. Avoid one gap less than half the
-  // other only when no additional target is lost or shortfall introduced.
-  const { score: best, result: preferred } = pool[0];
-  const protectedRow = (before, after) => Object.entries(before).every(([key, grade]) =>
-    grade < PLACEMENT_TARGET_LEVEL || after?.[key] >= PLACEMENT_TARGET_LEVEL);
-  const retainsTargets = result => protectedRow(preferred.room, result.room) &&
-    Object.entries(preferred.seats).every(([seat, row]) => protectedRow(row, result.seats[seat]));
-  if (balance(pool[0]) !== null && !baseline.blocked.size) {
-    const balanced = pool.filter(c => balance(c) >= 1/3 && c.score.conflicts <= best.conflicts &&
-      c.score.losses <= best.losses && c.score.primaryShort <= best.primaryShort &&
-      c.score.secondaryShort <= best.secondaryShort && c.score.steep <= best.steep && retainsTargets(c.result));
-    if (balanced.length) pool = balanced;
-  }
   // Among equally good results, take the least movement that survives fitting tolerance.
   const travel = (c) => speakers.reduce((sum, s) => {
     const m = c.moves[getCanonicalRole(s.role)];
