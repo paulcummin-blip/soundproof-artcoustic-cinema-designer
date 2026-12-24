@@ -19,7 +19,9 @@ export function libraryEntry(pathname, search, hydration) {
   const params = new URLSearchParams(search);
   const requested = params.get('projectId') || params.get('project') || params.get('id');
   if (requested) return requested === hydration.projectId ? 'normal' : 'switching';
+  const missing = hydration.failureType === 'not_found' &&
+    ['project_identity', 'readProjectRecord'].includes(hydration.failureOperation);
   if (hydration.status === 'none' ||
-      (hydration.status === 'failed' && hydration.identityMissing && !hydration.identity)) return 'choose';
+      (hydration.status === 'failed' && missing && !hydration.identity)) return 'choose';
   return 'normal';
 }

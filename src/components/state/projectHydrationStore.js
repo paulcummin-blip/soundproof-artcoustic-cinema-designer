@@ -49,7 +49,6 @@ const EMPTY = Object.freeze({
 
 // Clears carried failure metadata wherever the error state is reset.
 const CLEAR_FAILURE_META = {
-  identityMissing: false,
   failureHttpStatus: null,
   failureRetryAfter: null,
   failureType: null,
@@ -160,7 +159,6 @@ export function failDesignHydration(projectId, error, {
 } = {}) {
   if (state.projectId !== projectId) return;
   publish({
-    identityMissing: false,
     error: error || "Project could not be loaded",
     failureHttpStatus: Number.isFinite(Number(httpStatus)) ? Number(httpStatus) || null : null,
     failureRetryAfter: retryAfter || null,
@@ -180,7 +178,7 @@ export function failProjectHydration(projectId, error, context) {
 
 export function markIdentityMissing(projectId) {
   if (state.projectId !== projectId) return;
-  publish({ error: "Project not found", identity: null, identityMissing: true });
+  publish({ error: "Project not found", identity: null, ...CLEAR_FAILURE_META, failureType: "not_found", failureOperation: "project_identity" });
 }
 
 // Retry: clear the failure and re-run every loader from scratch. A full reload

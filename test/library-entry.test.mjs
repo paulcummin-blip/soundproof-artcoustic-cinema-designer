@@ -38,3 +38,13 @@ test('Explicit link waits for the requested project and retains the standard che
   assert.equal(getProjectHydration().identity.name,'My room');
   resetProjectHydration();
 });
+
+test('A null project read from Designer stays blocked on direct links, not on implicit Library entry',()=>{
+  beginProjectHydration('old');
+  failProjectHydration('old','Project not found',{failureType:'not_found',operation:'readProjectRecord'});
+  assert.equal(entry(),'choose');
+  assert.equal(entry('?projectId=old'),'normal');
+  failProjectHydration('old','Missing version',{failureType:'not_found',operation:'readProjectVersionRecord'});
+  assert.equal(entry(),'normal');
+  resetProjectHydration();
+});

@@ -229,8 +229,10 @@ export default function ProjectGate({ children, requiresDesign = true }) {
   }
 
   // Identity-only surfaces: render once the project record is known.
-  if (!requiresDesign && hydration.identity) {
-    return children;
+  if (!requiresDesign) {
+    // The provider already reads the project. Do not also restore the design
+    // while that read is pending or let its result replace the identity decision.
+    return hydration.identity ? children : <ProjectLoadingShell />;
   }
 
   // Design-dependent pages: the saved design state is hydrated AND the project
