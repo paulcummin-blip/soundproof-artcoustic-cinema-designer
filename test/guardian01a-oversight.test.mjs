@@ -403,6 +403,25 @@ test('21 repeated provider failures cannot generate an uncontrolled retry loop',
   assert.equal(status.ai.breakerOpen, true);
 });
 
+// GUARDIAN-02 — the hourly ceiling covers every AI request, whichever occurrence it concerns.
+test('21b the hourly AI limit applies across different occurrences', async () => {
+  const h = harness();
+  for (let i = 0; i < LIMITS.maxAiRequestsPerHour; i += 1) {
+    h.state.occurrences[`many${i}`] = { ...h.state.occurrences.occ1, id: `many${i}` };
+    const begun = await h.service.assess({ user: ADMIN, incidentId: 'inc1', occurrenceId: `many${i}`, mode: 'ai', finding: FINDING });
+    await h.service.completeAiOpinion({ user: ADMIN, assessmentId: begun.assessment.assessment_id, permit: begun.permit, opinion: 'Bounded opinion.' });
+    h.advance(1000);
+  }
+  await rejection(h.service.assess({ user: ADMIN, incidentId: 'inc1', occurrenceId: 'occ1', mode: 'ai', finding: FINDING }), 'guardian_limit_reached');
+});
+
+// GUARDIAN-02 — the live control read failed for days while these tests passed, because
+// the installed SDK does not accept an options object where it expects a sort order.
+test('21c the Guardian function uses the call form its SDK version supports', () => {
+  const source = readFileSync(new URL('../base44/functions/manageGuardian/entry.ts', import.meta.url), 'utf8');
+  assert.ok(!/\{\s*(?:sort|limit)\b/.test(source.replace(/\/\*[\s\S]*?\*\//g, '')), 'filter and list take positional sort and limit here');
+});
+
 // 22 — no recursive monitoring.
 test('22 Guardian failure incidents cannot recursively invoke Guardian', async () => {
   const h = harness();
@@ -570,12 +589,13 @@ test('33 no existing dealer-facing application workflow acquires a dependency on
 });
 
 // 34 — no background execution.
-test('34 no background schedule or automatic recovery function has been introduced', () => {
+// Superseded in part by GUARDIAN-02, which adds exactly one read-only monitor and its schedule.
+test('34 only the approved monitor is scheduled and no automatic recovery function exists', () => {
   const workflows = readdirSync('base44/workflows');
-  assert.ok(!workflows.some((f) => /guardian/i.test(f)), 'no Guardian workflow may exist');
+  assert.deepEqual(workflows.filter((f) => /guardian/i.test(f)), ['Guardian Monitoring.jsonc']);
   const functions = readdirSync('base44/functions');
-  assert.deepEqual(functions.filter((f) => /guardian/i.test(f)), ['manageGuardian']);
-  for (const file of ['service.js', 'oversight.js', 'summary.js', 'records.js', 'evidence.js', 'policy.js']) {
+  assert.deepEqual(functions.filter((f) => /guardian/i.test(f)).sort(), ['manageGuardian', 'runGuardianMonitor']);
+  for (const file of ['service.js', 'oversight.js', 'summary.js', 'records.js', 'evidence.js', 'policy.js', 'monitor.js', 'monitorStore.js', 'patterns.js', 'briefing.js']) {
     const source = readFileSync(new URL(`../base44/shared/guardian/${file}`, import.meta.url), 'utf8');
     assert.ok(!/\bsetInterval\b|\bsetTimeout\b|cron\.schedule|node-cron/i.test(source), `${file} must not schedule anything`);
   }

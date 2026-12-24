@@ -49,7 +49,6 @@ export default function GuardianStatusPanel({ status, summary, busy, onPause, on
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, marginTop: 18 }}>
         <Field label="Authority level" value={status.authorityLabel} />
         <Field label="Maximum available" value={`Level ${status.maximumAuthorityLevel} · Observe`} />
-        <Field label="Monitoring mode" value="On demand" />
         <Field label="Guardian version" value={status.versions?.guardian || '—'} />
         <Field label="Diagnostic rules" value={status.versions?.diagnosticRules || '—'} />
         <Field label="Last successful assessment" value={when(summary?.lastSuccessfulAssessmentAt)} tone={summary?.lastSuccessfulAssessmentAt ? GREEN : SUBTEXT} />
@@ -58,7 +57,7 @@ export default function GuardianStatusPanel({ status, summary, busy, onPause, on
       </div>
 
       <p style={{ margin: '14px 0 0', fontSize: 12, color: SUBTEXT, lineHeight: 1.6 }}>
-        Guardian runs only when a master administrator asks it to. There is no schedule, no heartbeat and no continuous incident coverage, so a quiet period is not a Guardian failure.
+        Pausing stops new assessments, automatic and requested. It never stops incident recording or dealer-impact emails. An AI second opinion is only ever sent when you ask for one.
         {paused && status.pausedAt ? ` Paused ${when(status.pausedAt)}${status.pausedBy ? ` by ${status.pausedBy}` : ''}${status.pauseReason ? `: ${status.pauseReason}` : '.'}` : ''}
       </p>
       {invalid && (

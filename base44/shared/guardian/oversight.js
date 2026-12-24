@@ -181,8 +181,9 @@ export function evaluateRequest({ isMasterAdmin, control, intent, context = {} }
 
 /**
  * GUARDIAN-02 — whether a scheduled monitoring run may process anything. The
- * same stored pause state and authority level govern it. The schedule holds no
- * administrator rights, so it can never reach any intent above.
+ * same stored pause state and authority level govern it as an administrator's own
+ * request. The intent is fixed here to recording an assessment: a schedule can
+ * never ask for an AI opinion, a pause, a resume or a review.
  */
 export function evaluateMonitorRun({ control, available }) {
   if (!available) return deny('guardian_control_unavailable', 503, 'The Guardian control record could not be read.');

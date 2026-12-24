@@ -18,6 +18,7 @@ export function guardianErrorCode(error) {
 
 export default function useGuardianState(days) {
   const [status, setStatus] = useState(null);
+  const [briefing, setBriefing] = useState(null);
   const [summary, setSummary] = useState(null);
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,13 +32,16 @@ export default function useGuardianState(days) {
     setLoading(true);
     setError(null);
     try {
-      const [nextStatus, nextSummary, nextHistory] = await Promise.all([
+      const [nextStatus, nextBriefing, nextSummary, nextHistory] = await Promise.all([
         guardianCall('status'),
+        // Shown as unreadable on its own; it never hides the controls or the history.
+        guardianCall('briefing').catch(() => null),
         guardianCall('summary', { days }),
         guardianCall('history', { days }),
       ]);
       if (!mounted.current) return;
       setStatus(nextStatus);
+      setBriefing(nextBriefing);
       setSummary(nextSummary);
       setHistory(nextHistory);
     } catch (err) {
@@ -66,6 +70,7 @@ export default function useGuardianState(days) {
 
   return {
     status,
+    briefing,
     summary,
     history,
     loading,

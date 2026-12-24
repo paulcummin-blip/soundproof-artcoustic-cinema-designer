@@ -22,6 +22,7 @@ const when = (iso) => {
 const TRIGGER_LABEL = {
   administrator_recorded: 'Recorded assessment',
   administrator_ai_request: 'AI second opinion',
+  automatic_monitoring: 'Automatic assessment',
 };
 
 function Row({ label, value }) {
@@ -47,7 +48,7 @@ export default function GuardianAssessmentHistory({ history, classifications, bu
 
       {!assessments.length ? (
         <p style={{ fontSize: 13, color: SUBTEXT }}>
-          No assessment has been recorded in this period. Guardian is on demand, so this is not a failure.
+          No assessment has been recorded in this period.
         </p>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>

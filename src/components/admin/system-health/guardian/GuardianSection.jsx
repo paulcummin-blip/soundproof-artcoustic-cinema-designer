@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import useGuardianState from './useGuardianState';
+import GuardianMonitoringPanel from './GuardianMonitoringPanel';
+import GuardianBriefing from './GuardianBriefing';
 import GuardianStatusPanel from './GuardianStatusPanel';
 import GuardianSummaryStats from './GuardianSummaryStats';
 import GuardianPermissions from './GuardianPermissions';
@@ -22,7 +24,7 @@ function Warning({ children }) {
 export default function GuardianSection() {
   const [days, setDays] = useState(7);
   const guardian = useGuardianState(days);
-  const { status, summary, history, loading, busy, error } = guardian;
+  const { status, briefing, summary, history, loading, busy, error } = guardian;
 
   const breakerOpen = status?.ai?.breakerOpen === true;
   const controlUnavailable = status && status.controlAvailable === false;
@@ -32,7 +34,7 @@ export default function GuardianSection() {
       <div style={{ marginBottom: 14 }}>
         <h2 style={{ margin: 0, fontSize: 22, color: GREEN }}>Guardian</h2>
         <p style={{ margin: '4px 0 0', fontSize: 13, color: SUBTEXT, maxWidth: 780 }}>
-          Independent, read-only diagnostic supervision of System Health incidents. Guardian is on demand, at Level 1 authority, and cannot recover, close, suppress or change anything.
+          Independent, read-only diagnostic supervision of System Health incidents. Guardian works at Level 1 authority and cannot recover, close, suppress or change anything.
         </p>
       </div>
 
@@ -45,6 +47,13 @@ export default function GuardianSection() {
       )}
       {status && status.configurationValid === false && (
         <Warning>Guardian's stored configuration is not valid. Execution is blocked until it is corrected. Guardian cannot change this itself.</Warning>
+      )}
+
+      {status && (
+        <>
+          <GuardianMonitoringPanel monitoring={status.monitoring} />
+          <GuardianBriefing briefing={briefing} notStarted={status.monitoring?.health === 'not_started'} onChanged={guardian.reload} />
+        </>
       )}
 
       <GuardianStatusPanel

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {safeDiagnostic,safeRoute,requestFailureWarrantsAlert} from '../base44/shared/systemHealth/clientIncidentPolicy.js';
+import {safeDiagnostic,safeRoute} from '../base44/shared/systemHealth/clientIncidentPolicy.js';
+import {requestFailureWarrantsAlert} from '../src/components/systemHealth/clientIncidentPolicy.js';
 import {instrumentClientExperience,configureExperienceTransport,setExperienceContext,reportClientFailure,flushExperienceIncidents} from '../src/components/systemHealth/clientExperienceMonitor.js';
 test('diagnostics remove credentials, queries, email and quoted payloads',()=>{
  const x=safeDiagnostic('Failed https://example.test/api?token=secret user@example.test Bearer abc password=xyz "client brief"');
@@ -10,7 +11,9 @@ test('diagnostics remove credentials, queries, email and quoted payloads',()=>{
 test('ordinary validation, denied access and cancellation do not trigger infrastructure alerts',()=>{
  for(const status of [400,401,403,404,409,422])assert.equal(requestFailureWarrantsAlert({status}),false);
  assert.equal(requestFailureWarrantsAlert({name:'AbortError'}),false);
- for(const status of [0,408,429,500,503])assert.equal(requestFailureWarrantsAlert({status}),true);
+ // A verified rate limit is waited out by the browser's request coordination, not alerted.
+ assert.equal(requestFailureWarrantsAlert({status:429}),false);
+ for(const status of [0,408,500,503])assert.equal(requestFailureWarrantsAlert({status}),true);
 });
 test('SDK instrumentation preserves values, rejection and synchronous subscriptions',async()=>{
  const unsubscribe=()=>{};
@@ -35,5 +38,10 @@ test('queued incident preserves initiating project/version and deduplicates rere
 
 test('browser and server diagnostic policies stay identical',async()=>{
  const {readFile}=await import('node:fs/promises');
- assert.equal(await readFile(new URL('../src/components/systemHealth/clientIncidentPolicy.js',import.meta.url),'utf8'),await readFile(new URL('../base44/shared/systemHealth/clientIncidentPolicy.js',import.meta.url),'utf8'));
+ const read=path=>readFile(new URL(path,import.meta.url),'utf8');
+ const shared=source=>source.slice(source.indexOf('// Only bounded')).split('export function requestFailureWarrantsAlert')[0].trim();
+ // Whether to report a request is decided only in the browser. Everything both sides use must match.
+ const server=await read('../base44/shared/systemHealth/clientIncidentPolicy.js');
+ assert.ok(!server.includes('requestFailureWarrantsAlert'));
+ assert.equal(shared(await read('../src/components/systemHealth/clientIncidentPolicy.js')),shared(server));
 });
