@@ -4,6 +4,7 @@ import {base44} from '@/api/base44Client';
 import useProposalEditLayer from '../generation/useProposalEditLayer';
 import ProposalPrintDocument from '../export/ProposalPrintDocument';
 import ProposalPrintStyles from '../export/ProposalPrintStyles';
+import TranslateProposalButton from '@/components/documentTranslation/TranslateProposalButton';
 import {captureCompositionToPdf} from '@/components/library/compositionCapture';
 import {storeIssuedDocument} from '@/components/library/issuedDocument/recordIssuedExport';
 import {documentTypeForProposalType} from '@/components/library/issuedDocument/issuedDocumentTypes';
@@ -112,12 +113,20 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    const a=document.createElement('a');const url=URL.createObjectURL(proof.artifact.blob);
    a.href=url;a.download=proof.filename.replace(/\.pdf$/i,'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
+ const pages=<>{v&&<ProposalPrintDocument proposal={p} projectName={context.projectName||p.title} dealerName={context.dealerName} projectReference={context.projectReference}
+   versionNames={versions} coverImageUrl={context.coverImageUrl} heroImageUrl={context.heroImageUrl} logoUrl={context.logoUrl}
+   sections={snapshot} validatedOptionsCopy={snapshot.some(s=>s.section_type==='presented_options'&&s.is_enabled!==false&&s.body)?'':v.options_text}
+   projectImages={images} recoveredComparisonTable={comparison}/>}
+  <ProposalPrintStyles/></>;
+ // ADI-INT-02. Offered once the English is approved and saved.
+ const translate=!shared&&v?.valid&&<TranslateProposalButton proposal={p} identity={identity} projectName={context.projectName} versionNames={versions} photoLayout={layer?.photo_layout||''} className={soft04} disabled={!context.projectName||!!comparisonBlock}/>;
  if(layer?.document_issued&&!saved)return <article className="bg-white mx-auto my-16 p-10 max-w-xl">
     <span className="uppercase tracking-widest text-xs">Issued proposal</span>
     <h1 className="text-2xl my-4">{p.title}</h1>
     <p>The approved PDF is in the Project Library. Start a new revision to make changes. The original stays as issued.</p>
     <div className="flex flex-wrap gap-3 mt-6"><button className={soft04} onClick={library}>Project Library</button>
-      <button className={action04} onClick={revise}>New revision</button></div></article>;
+      {translate}
+      <button className={action04} onClick={revise}>New revision</button></div>{pages}</article>;
  const editing=stage==='edit',checking=stage==='proof';
  return <div className="h-screen flex flex-col min-h-0 bg-[#ecece8] text-[#202e25]">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white py-4 px-6">
@@ -128,7 +137,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     <button className={action04} disabled={!ready||!!issues||!!panel||dirty||!!busy||loading} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
     <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
-    <><button className={soft04} onClick={revise}>New revision</button><button className={action04} onClick={download}>Download PDF</button></>}
+    <><button className={soft04} onClick={revise}>New revision</button>{translate}<button className={action04} onClick={download}>Download PDF</button></>}
    </div>
   </header>
   {(notice||issues)&&<div role="alert" className="bg-[#fff1e1] text-sm px-6 py-3">{notice||issues} {!ready&&!busy&&<button className="underline ml-3" onClick={()=>{again(x=>x+1);refresh();}}>Try again</button>}</div>}
@@ -155,10 +164,6 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
      <EditPassage reviewAccess={reviewAccess} item={panel} layer={layer} onSaved={changed} onClose={close} onDirty={mark} disabled={paused||!!busy||!ready||loading}/>}
    </aside>}
   </div>
-  {v&&<ProposalPrintDocument proposal={p} projectName={context.projectName||p.title} dealerName={context.dealerName} projectReference={context.projectReference}
-   versionNames={versions} coverImageUrl={context.coverImageUrl} heroImageUrl={context.heroImageUrl} logoUrl={context.logoUrl}
-   sections={snapshot} validatedOptionsCopy={snapshot.some(s=>s.section_type==='presented_options'&&s.is_enabled!==false&&s.body)?'':v.options_text}
-   projectImages={images} recoveredComparisonTable={comparison}/>}
-  <ProposalPrintStyles/>
+  {pages}
  </div>
 }

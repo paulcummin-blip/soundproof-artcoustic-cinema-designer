@@ -78,6 +78,9 @@ export function buildIssuedDocumentRow({
   if (previewStatus) row.preview_status = previewStatus;
   if (rendering) row.rendering = rendering;
 
+  // Stated only for an approved translation: its language and the English it translates.
+  if (issued.translation) row.translation = issued.translation;
+
   // Stated only when the project has an owning account. Absent is the honest
   // record for an admin-owned project; null is not an accepted value.
   if (accountId) row.account_id = accountId;

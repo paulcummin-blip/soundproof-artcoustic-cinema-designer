@@ -88,6 +88,9 @@ export default function StoredTechnicalReport({ projectId, requestedVersionId, d
         disabled={!record || status.loading}
         className="h-9 px-4 text-[12px] font-medium border-0"
       />
+      {status.technicalReport?.state === WORKFLOW_STATE.READY && (
+        <Button onClick={() => window.location.assign(`/RP22ClientReport?projectId=${encodeURIComponent(projectId)}&versionId=${encodeURIComponent(version)}&translate=1`)}>Translate</Button>
+      )}
     </div>
     <p role="status">{pending ? 'Checking saved report…' : identityError || status.verificationError || (record ? WORKFLOW_STATE_LABEL[status.technicalReport.state] : 'No completed PDF is stored for this version. Return to Documents & Assets to create or recover the report.')}</p>
     {record && <p>{record.filename}</p>}

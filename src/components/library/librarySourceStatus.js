@@ -153,6 +153,8 @@ export function groupArchivedDocuments(entries = []) {
 export const CURRENT_FILE_EXPLANATION = Object.freeze({
   project: 'This version’s report. Client Proposals read it as their source.',
   speaker_design: 'This version’s equipment schedule. Supporting documentation, not a proposal source.',
+  translated_report: 'An approved translation. The English report remains the original.',
+  translated_proposal: 'An approved translation. The English proposal remains the original.',
 });
 
 /** What a current file states when the vocabulary holds no note for its type. */
@@ -268,6 +270,8 @@ export function documentVersionIds(record) {
 /** The key two issued documents must share to supersede one another. */
 export function supersessionKey(record) {
   const versions = documentVersionIds(record).slice().sort().join('+');
+  // Each language of a document is its own line of copies.
+  if (record?.translation) return `${record.document_type}::${versions}::${record.translation.document_id}::${record.translation.locale}`;
   return `${record?.document_type || ''}::${versions}::${record?.source_record_id || ''}`;
 }
 
@@ -305,7 +309,7 @@ export function markSuperseded(records = []) {
  */
 export function latestExportKey(record) {
   const versions = documentVersionIds(record).slice().sort().join('+');
-  return `${record?.document_type || ''}::${versions}`;
+  return `${record?.document_type || ''}::${versions}${record?.translation ? `::${record.translation.locale}` : ''}`;
 }
 
 /**

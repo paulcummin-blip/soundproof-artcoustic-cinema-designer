@@ -18,9 +18,15 @@ const entities = { '&nbsp;': ' ', '&amp;': '&', '&quot;': '"', '&#39;': "'", '&a
 const blocks = (html) => String(html || '').replace(/<\/(?:p|h\d|li|div|td|th|blockquote)>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
   .replace(/&(?:nbsp|amp|quot|#39|apos|lt|gt);/g, (entity) => entities[entity]).split('\n');
 
+/** A record this person cannot read is absent. Any other failure is a failure. */
+const get = (entity, id) => (id ? entity.get(id).catch((error) => {
+  if ([403, 404].includes(error?.response?.status || error?.status)) return null;
+  throw error;
+}) : null);
+
 /** The project as this person may read it, or a refusal that reveals nothing. */
 async function authorisedProject(caller, access, projectId) {
-  const project = projectId ? await caller.Project.get(projectId).catch(() => null) : null;
+  const project = await get(caller.Project, projectId);
   if (!project?.id || !(access.isMasterAdmin === true || (access.account?.id && project.account_id === access.account.id))) {
     refuse(404, 'That document was not found.');
   }
@@ -33,7 +39,7 @@ const identitiesOf = (project, names = []) => [...new Set([project.name, project
 
 async function readReport({ caller, access, projectId, versionId }) {
   const project = await authorisedProject(caller, access, projectId);
-  const version = versionId ? await caller.ProjectVersion.get(versionId).catch(() => null) : null;
+  const version = await get(caller.ProjectVersion, versionId);
   if (version?.project_id !== project.id) refuse(404, 'That document was not found.');
   if (version.controlled_save === true) refuse(409, 'Translation is not available while this project is shared for editing.');
   const snapshot = selectCanonicalReportSnapshot(rows(await caller.ReportSnapshot.filter(
@@ -55,7 +61,7 @@ async function readReport({ caller, access, projectId, versionId }) {
 }
 
 async function readProposal({ caller, access, proposalId, readApproval }) {
-  const proposal = proposalId ? await caller.Proposal.get(proposalId).catch(() => null) : null;
+  const proposal = await get(caller.Proposal, proposalId);
   const project = await authorisedProject(caller, access, proposal?.project_id);
   if (proposal.account_id && proposal.account_id !== project.account_id) refuse(404, 'That document was not found.');
   // The same server check the English export passes: evidence, then a person's approval.
@@ -70,7 +76,7 @@ async function readProposal({ caller, access, proposalId, readApproval }) {
     // The Highlights section prints its introduction and the calculated table only.
     narrative: sections.flatMap(({ section_type, body }) => blocks(section_type === 'key_performance_highlights'
       ? String(body || '').replace(/<(ul|ol|table)[\s\S]*?<\/\1>/gi, '') : body)),
-    revision: await digest([proposal.id, sections.map(({ section_type, title, body, order_index, metadata }) => [section_type, title, body, order_index, metadata?.highlight_rows, metadata?.comparison_rows]),
+    revision: await digest([proposal.id, layer.document_revision || null, sections.map(({ section_type, title, body, order_index, metadata }) => [section_type, title, body, order_index, metadata?.highlight_rows, metadata?.comparison_rows]),
       layer.document_validation.image_revision, proposal.engineering_snapshot?.identity?.engineeringFingerprint, project.name, project.client_name]),
   };
 }

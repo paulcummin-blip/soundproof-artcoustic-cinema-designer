@@ -110,6 +110,8 @@ import { invalidateProjectRead } from '@/components/state/projectReadCache';
 import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
 import { fetchSharedRecord, isSharedProject } from '@/components/state/sharedProjectStore';
 import StoredTechnicalReport from '@/components/report/client/StoredTechnicalReport';
+import TranslateReportPanel from '@/components/documentTranslation/TranslateReportPanel';
+import { buildProjectReportTitle } from '@/components/report/reportPdfTitle';
 
 export default function RP22ClientReport() {
   const [params, setParams] = useSearchParams();
@@ -147,7 +149,7 @@ export default function RP22ClientReport() {
     }
   }
   if (!consumed) return <p role="status">Loading</p>;
-  if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent)) {
+  if (completed || !(intent.autoStore || intent.updateReport || intent.regenerateIntent || intent.translate)) {
     return <>
       <StoredTechnicalReport key={projectId + ':' + versionId} projectId={projectId} requestedVersionId={versionId} downloadOnOpen={intent.exportPdf} />
       {completion && <TechnicalReportReadyOverlay completion={completion} onView={dismissCompletion} />}
@@ -652,7 +654,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
   const refreshingEvidence = updateRequested && (!savedReport.resolved || !!savedReport.error ||
     (savedReport.saved && !savedReport.presentationOnlyMove && savedReport.currentFingerprint &&
       savedReport.saved.source_fingerprints?.engineeringFingerprint !== savedReport.currentFingerprint));
-  const autoIntentEnabled = !refreshingEvidence && authority.geometryVerified &&
+  // Opened to translate: the saved report is read, and nothing is generated or saved.
+  const translating = reportIntent.translate && !reportIntent.autoStore && !updateRequested && !reportIntent.regenerateIntent;
+  const autoIntentEnabled = !translating && !refreshingEvidence && authority.geometryVerified &&
     (updateRequested || !savedReport.saved || reportIntent.regenerateIntent);
   // The pre-generation context review for the auto-generation flow. Before the
   // first Design Intent is generated, ADI asks the designer about design
@@ -829,6 +833,28 @@ function GenerateClientReport({ reportIntent, onStored }) {
   ]);
 
   const filenameIdentity = useReportFilenameIdentity(projectDetails);
+  // Exporting this report also stores the issued PDF in the project library.
+  // The source identity is resolved at export time, in the background.
+  const issuedDocument = {
+    projectId,
+    versionId: authority.versionId || null,
+    accountId: projectDetails?.account_id || null,
+    documentType: PROJECT_REPORT_DOCUMENT_TYPE,
+    issueFingerprint: authority.publication?.engineering_fingerprint || null,
+    requireDesignRating: reportShowDesignRating && !!engineeringSummary?.project?.rating,
+    activeCabinets: authority.publication?.report_snapshot?.report_project?.subwooferInstances
+      ?.filter(sub => sub && sub.enabled !== false).length || 0,
+    title: PROJECT_REPORT_TITLE,
+    resolveSource: () => ({
+      versionId: authority.versionId || null,
+      selectedVersionIds: authority.versionId ? [authority.versionId] : [],
+      sourceRecordId: reportSnapshot.saved?.id || null,
+      sourceFingerprints: snapshotFingerprints,
+      sourceStatusAtExport: reportSnapshot.status === REPORT_SNAPSHOT_STATUS.STALE
+        ? 'source_changed'
+        : 'current',
+    }),
+  };
   const { exporting, progressStore, error: exportError, handleExport: rawHandleExport, publication, retryMissing } = useClientReportPdfExport({
     activePageCount: authority.geometryVerified && readinessBase.state === REPORT_STATE.READY && filenameIdentity.ready ? orderedPages.length : 0,
     // The project name is read from the authoritative Project record, like every
@@ -843,28 +869,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     dealerName: filenameIdentity.dealerName,
     clientName: filenameIdentity.clientName,
     projectReference: filenameIdentity.projectReference,
-    // Exporting this report also stores the issued PDF in the project library.
-    // The source identity is resolved at export time, in the background.
-    issuedDocument: {
-      projectId,
-      versionId: authority.versionId || null,
-      accountId: projectDetails?.account_id || null,
-      documentType: PROJECT_REPORT_DOCUMENT_TYPE,
-      issueFingerprint: authority.publication?.engineering_fingerprint || null,
-      requireDesignRating: reportShowDesignRating && !!engineeringSummary?.project?.rating,
-      activeCabinets: authority.publication?.report_snapshot?.report_project?.subwooferInstances
-        ?.filter(sub => sub && sub.enabled !== false).length || 0,
-      title: PROJECT_REPORT_TITLE,
-      resolveSource: () => ({
-        versionId: authority.versionId || null,
-        selectedVersionIds: authority.versionId ? [authority.versionId] : [],
-        sourceRecordId: reportSnapshot.saved?.id || null,
-        sourceFingerprints: snapshotFingerprints,
-        sourceStatusAtExport: reportSnapshot.status === REPORT_SNAPSHOT_STATUS.STALE
-          ? 'source_changed'
-          : 'current',
-      }),
-    },
+    issuedDocument,
     // The report's companion document: the same version's Current Speaker Design,
     // created and stored in the Library when this report is exported, so the
     // designer never has to remember a second PDF button.
@@ -1025,7 +1030,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     payload: snapshotPayload,
     reportSource: { project: projectDetails, engineeringSummary, app: appState,
       presentation: { seatingPositions, placedSpeakers, priceData: reportPricing.priceSummary } },
-    ready: reportReady && orderedPages.length > 0 && snapshotSaveReady,
+    ready: !translating && reportReady && orderedPages.length > 0 && snapshotSaveReady,
   });
 
   // ── Report actions requested by the link that opened this report ──────────
@@ -1064,7 +1069,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // Project Documents update: a current report also brings this version's Speaker
   // Design up to date when it is missing or made for another design fingerprint.
   useAutoStoreSpeakerDesign({
-    enabled: authority.geometryVerified && reportReady && !staleSavedReport && !!reportSnapshot.saved?.id && filenameIdentity.ready,
+    enabled: !translating && authority.geometryVerified && reportReady && !staleSavedReport && !!reportSnapshot.saved?.id && filenameIdentity.ready,
     projectId,
     versionId: authority.versionId || null,
     engineeringFingerprint: snapshotFingerprints.engineeringFingerprint || null,
@@ -1442,7 +1447,18 @@ function GenerateClientReport({ reportIntent, onStored }) {
       </div>
 
       <ClientReportPrintStyles />
-      {generationScreen && <TechnicalReportGenerationOverlay {...generationScreen} />}
+      {generationScreen && !translating && <TechnicalReportGenerationOverlay {...generationScreen} />}
+      {translating && !generationFailed && (
+        <TranslateReportPanel
+          ready={reportFullyReady && orderedPages.length > 0 && filenameIdentity.ready && isometricReportImageReady && exportIntegrity.ready
+            && reportSnapshot.status === REPORT_SNAPSHOT_STATUS.CURRENT}
+          message={staleSavedReport ? 'The design has changed. Update the English Technical Report before translating it.' : 'Opening the accepted Technical Report…'}
+          issuedDocument={issuedDocument}
+          filename={buildProjectReportTitle(filenameIdentity.projectName || projectDetails?.name, { number: versionNumber, name: versionName },
+            { dealerName: filenameIdentity.dealerName, clientName: filenameIdentity.clientName, projectReference: filenameIdentity.projectReference })}
+          onClose={() => window.location.assign(`/RP22ClientReport?projectId=${projectId}&versionId=${authority.versionId || requestedVersionId || ''}`)}
+        />
+      )}
     </div>
   );
 }

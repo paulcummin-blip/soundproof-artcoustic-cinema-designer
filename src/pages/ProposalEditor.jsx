@@ -28,6 +28,7 @@ import { proposalRoleStyle } from '@/components/proposal/typography/proposalTypo
 import { resolveDealerBrandPresentation } from '@/components/account/defaultDealerBranding';
 import { resolveDealerIdentityName } from '@/components/account/dealerIdentityDisplay';
 import ProposalWorkspaceToolbar from '@/components/proposal/ProposalWorkspaceToolbar';
+import TranslateProposalButton from '@/components/documentTranslation/TranslateProposalButton';
 import ProposalCoverPage from '@/components/proposal/cover/ProposalCoverPage';
 import ProjectImagesBlock, { projectGalleryImages } from '@/components/proposal/ProjectImagesBlock';
 import ProposalImagePlacement from '@/components/proposal/print/ProposalImagePlacement';
@@ -1042,7 +1043,17 @@ export default function ProposalEditor() {
         error={exportError}
         retryable={exportRetryable}
         errorDetail={exportErrorDetail}
-      />
+      >
+        {!shared && !orderUnsaved && !comparisonBlockReason && canMountPrintComposition({ proposal, sections: documentSections }) && (
+          <TranslateProposalButton
+            proposal={proposal}
+            identity={resolveExportIdentity}
+            projectName={projectContext.projectName}
+            versionNames={proposalVersionNames}
+            className="px-3 py-2 text-xs uppercase tracking-[0.12em] rounded-md border border-[#DCDBD6] bg-white text-[#3E4349] hover:bg-[#F5F4F0]"
+          />
+        )}
+      </ProposalWorkspaceToolbar>
 
       {briefOutdated && <div role="status" className="bg-[#f6eddc] px-6 py-2 text-sm">The project brief changed. This copy may be out of date. Your edits are intact. Create a new proposal to use the latest brief.</div>}
       <ProposalReviewRequiredDialog

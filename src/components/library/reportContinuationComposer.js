@@ -31,12 +31,13 @@ import { splitParameterPage } from '@/components/library/technicalParameterConti
 const FRAME = '.client-report-page, .rp22-report .report-page-block--summary, .rp22-report .tech-param-page';
 const FLOW = '[data-print-flow]';
 const MAX_CONTINUATIONS_PER_PAGE = 6;
-const CONTINUED = ' \u2014 Continued';
+const CONTINUED = 'Continued';
 
-function continuationHeading(heading) {
+// A translated report (ADI-INT-02) states its own approved word; English never does.
+function continuationHeading(heading, label) {
   if (!heading) return;
   const title = heading.querySelector('[data-print-heading-title]');
-  if (title && !/continued/i.test(title.textContent || '')) title.textContent = `${title.textContent}${CONTINUED}`;
+  if (title && !(title.textContent || '').toLowerCase().includes(label.toLowerCase())) title.textContent = `${title.textContent} \u2014 ${label}`;
   heading.querySelector('[data-print-heading-subtitle]')?.remove();
 }
 
@@ -60,7 +61,7 @@ function buildContinuation(frame, flow, moved, head) {
   const copyHeading = copyFlow.querySelector('[data-print-heading]');
   Array.from(copyFlow.children).forEach((child) => { if (child !== copyHeading) child.remove(); });
   // A page whose title sits outside the flow (the About page) carries it into the clone: it gains "Continued" there.
-  continuationHeading(copyHeading || copy);
+  continuationHeading(copyHeading || copy, frame.closest('[data-continued-label]')?.getAttribute('data-continued-label') || CONTINUED);
   if (head) copyFlow.appendChild(head.cloneNode(true));
   moved.forEach((unit) => copyFlow.appendChild(unit));
   frame.after(copy);

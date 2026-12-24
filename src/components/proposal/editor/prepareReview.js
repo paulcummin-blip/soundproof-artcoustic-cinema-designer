@@ -13,7 +13,7 @@ export function photoStyle(photo){
  return {objectFit:'cover',objectPosition:anchor,transformOrigin:anchor,transform:'scale('+photo.zoom+')',
  clipPath:'inset('+[photo.y,100-photo.x,100-photo.y,photo.x].map(x=>x*amount+'%').join(' ')+')'};
 }
-function applyPhotos(root,layout){
+export function applyPhotos(root,layout){
  const photos=[...root.querySelectorAll('img[data-photo-slot]')];
  const selected=JSON.parse(root.dataset.selectedImages||'[]');
  const substitutions=new Map();

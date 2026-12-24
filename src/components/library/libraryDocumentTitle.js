@@ -39,6 +39,8 @@ function isCustomTitle(record) {
 /** The title one issued document is listed under. */
 export function shortDocumentTitle(record) {
   const type = record?.document_type;
+  // A translation is listed by its document and language, as it was saved.
+  if (record?.translation && record.title) return record.title;
   if (CUSTOMISABLE.has(type) && isCustomTitle(record)) return String(record.title).trim();
   return SHORT_DOCUMENT_TITLE[type] || 'Document';
 }

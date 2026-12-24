@@ -55,6 +55,8 @@ export default function ProposalWorkspaceToolbar({
   errorDetail = null,
   // True while the automatic ADI pass is unfinished: the export button is disabled.
   exportDisabled = false,
+  // The document's other actions, beside Export (ADI-INT-02: Translate).
+  children = null,
 }) {
   const message = blockedReason || error;
 
@@ -89,6 +91,7 @@ export default function ProposalWorkspaceToolbar({
             <FileText className="w-3.5 h-3.5" />
             Client Brief
           </button>
+          {children}
 
           <button
             type="button"

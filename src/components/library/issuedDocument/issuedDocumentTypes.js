@@ -30,6 +30,9 @@ export const ISSUED_DOCUMENT_TYPE = Object.freeze({
    * changes a report's status.
    */
   SPEAKER_DESIGN: 'speaker_design',
+  /** ADI-INT-02. Approved translations, kept apart from the English originals. */
+  TRANSLATED_REPORT: 'translated_report',
+  TRANSLATED_PROPOSAL: 'translated_proposal',
 });
 
 export const ISSUED_DOCUMENT_LABEL = Object.freeze({
@@ -40,6 +43,8 @@ export const ISSUED_DOCUMENT_LABEL = Object.freeze({
   [ISSUED_DOCUMENT_TYPE.PROPOSAL]: 'Proposal',
   [ISSUED_DOCUMENT_TYPE.COMPARISON]: 'System Design Comparison',
   [ISSUED_DOCUMENT_TYPE.SPEAKER_DESIGN]: 'Speaker Design',
+  [ISSUED_DOCUMENT_TYPE.TRANSLATED_REPORT]: 'Translated Technical Report',
+  [ISSUED_DOCUMENT_TYPE.TRANSLATED_PROPOSAL]: 'Translated Client Proposal',
 });
 
 /**
@@ -67,6 +72,7 @@ export const REPORT_DOCUMENT_TYPES = Object.freeze([
   ISSUED_DOCUMENT_TYPE.VISUAL,
   ISSUED_DOCUMENT_TYPE.TECHNICAL,
   ISSUED_DOCUMENT_TYPE.SPEAKER_DESIGN,
+  ISSUED_DOCUMENT_TYPE.TRANSLATED_REPORT,
 ]);
 
 /** The document types that belong to the Library's Proposals section. */
@@ -74,6 +80,7 @@ export const PROPOSAL_DOCUMENT_TYPES = Object.freeze([
   ISSUED_DOCUMENT_TYPE.SYSTEM_DESIGN_SUMMARY,
   ISSUED_DOCUMENT_TYPE.PROPOSAL,
   ISSUED_DOCUMENT_TYPE.COMPARISON,
+  ISSUED_DOCUMENT_TYPE.TRANSLATED_PROPOSAL,
 ]);
 
 /**
@@ -136,7 +143,7 @@ const TECHNICAL_REPORT_PAGES = [
   '.rp22-report .rp22-bass-graph-page',
 ].join(', ');
 
-export const ISSUED_DOCUMENT_COMPOSITION = Object.freeze({
+const ENGLISH_COMPOSITION = Object.freeze({
   // The consolidated Project Report prints from the same mounted composition the
   // Project Report route renders — the same node, the same page frames and the
   // same export body class.
@@ -198,6 +205,13 @@ export const ISSUED_DOCUMENT_COMPOSITION = Object.freeze({
     pageFrame: PROPOSAL_PAGE_FRAME,
     paginate: false,
   }),
+});
+
+// A translation prints on exactly the pages its English original does.
+export const ISSUED_DOCUMENT_COMPOSITION = Object.freeze({
+  ...ENGLISH_COMPOSITION,
+  [ISSUED_DOCUMENT_TYPE.TRANSLATED_REPORT]: ENGLISH_COMPOSITION[ISSUED_DOCUMENT_TYPE.PROJECT],
+  [ISSUED_DOCUMENT_TYPE.TRANSLATED_PROPOSAL]: ENGLISH_COMPOSITION[ISSUED_DOCUMENT_TYPE.PROPOSAL],
 });
 
 /** The document type a proposal's report type exports as. */

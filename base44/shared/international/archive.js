@@ -49,7 +49,7 @@ export async function saveTranslationRevision(store,master,tag,{sections,status,
   const key=documentKey(master,tag);
   const english=textMap(master.sections),copy=textMap(sections);
   if(!['draft','approved'].includes(status))throw Error('Invalid status');
-  if(Object.keys(english).join()!==Object.keys(copy).join())throw Error('Section mismatch');
+  if(Object.keys(english).sort().join()!==Object.keys(copy).sort().join())throw Error('Section mismatch');
   return store.AdiTranslationRevision.create({...key,...record,glossary_revision:required(glossaryRevision),
     sections:copy,master_sections:english,actor_id:required(actorId),status});
 }

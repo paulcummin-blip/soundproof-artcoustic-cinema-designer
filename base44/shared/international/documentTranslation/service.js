@@ -33,7 +33,8 @@ export function planBatches(sections, identities) {
 function problemsOf({ master, sections, review = {}, locale, terms, identities }) {
   const problems = {};
   for (const [id, english] of Object.entries(master.sections)) {
-    const reasons = [...validateTranslation({ english, text: sections[id], locale, terms, identities }), ...(review[id] || [])];
+    const facts = validateTranslation({ english, text: sections[id], locale, terms, identities });
+    const reasons = facts.length ? facts : review[id] || [];
     if (reasons.length) problems[id] = reasons;
   }
   return problems;
@@ -71,12 +72,11 @@ export async function documentTranslation({ body, access, user, source, store, w
   };
   const latest = async () => (await readTranslation(store, master, locale))?.row || null;
   const state = async () => {
-    const [row, approved, history, parts] = await Promise.all([latest(), readApprovedTranslation(store, master, locale),
-      readTranslationHistory(store, master, locale), readTranslationParts(store, master, locale, revision, batches.length)]);
+    const [row, history, parts] = await Promise.all([latest(), readTranslationHistory(store, master, locale), readTranslationParts(store, master, locale, revision, batches.length)]);
     return {
       master_revision: master.revision, terminology_approved: Boolean(glossary), batches: batches.length,
       pending: parts.flatMap((part, index) => (part ? [] : [index])),
-      current: present(row), approved_id: approved && approved.glossary_revision === revision ? approved.id : null,
+      current: present(row),
       history: history.map((item) => ({ ...item, current_english: item.master_revision === master.revision })),
     };
   };
@@ -131,9 +131,12 @@ export async function documentTranslation({ body, access, user, source, store, w
       for (const id of ids) {
         delete review[id];
         const english = master.sections[id];
-        if (!validateTranslation({ english, text: sections[id], locale, terms, identities }).length && isTranslatable(english, identities)) check.push({ id, english, translation: sections[id] });
+        if (!isTranslatable(english, identities)) continue;
         // An edit the fact check refuses still needs its editorial check once corrected.
+        if (validateTranslation({ english, text: sections[id], locale, terms, identities }).length) review[id] = [UNCHECKED];
+        else check.push({ id, english, translation: sections[id] });
       }
+      if (!changes.length && !check.length) return state();
       const write = check.length ? writer() : null;
       if (write) Object.assign(review, await reviewTranslations(write, { locale, items: check }));
       await saveTranslationRevision(store, master, locale, { ...author, status: 'draft', glossaryRevision: revision, sections, review,

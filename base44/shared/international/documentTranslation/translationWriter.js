@@ -84,12 +84,13 @@ export async function translateBatch({ write, items, locale, terms, identities, 
     const passing = ids.filter((id) => !facts(id).length);
     const found = await reviewTranslations(write, { locale, timeout: Math.min(60000, Math.max(5000, left())),
       items: passing.map((id) => ({ id, english: english[id], translation: sections[id] })) });
-    for (const id of ids) { delete review[id]; if (found[id]) review[id] = found[id]; }
+    // A passage the fact check refused has not had its editorial check, and says so.
+    for (const id of ids) { delete review[id]; if (!passing.includes(id)) review[id] = [UNCHECKED]; else if (found[id]) review[id] = found[id]; }
   };
   await check(items.map(({ id }) => id));
   const refused = items.filter(({ id }) => facts(id).length || (review[id] && review[id][0] !== UNCHECKED));
   if (refused.length && left() > 60000) {
-    const again = refused.map(({ id }) => ({ id, english: english[id], previous: sections[id] || '', reasons: [...facts(id), ...(review[id] || [])] }));
+    const again = refused.map(({ id }) => ({ id, english: english[id], previous: sections[id] || '', reasons: [...facts(id), ...(review[id] || [])].filter((reason) => reason !== UNCHECKED) }));
     const corrected = await translate(write, context, again, Math.min(70000, left() - 20000)).catch(() => ({}));
     const ids = Object.keys(corrected).filter((id) => corrected[id]);
     Object.assign(sections, corrected);

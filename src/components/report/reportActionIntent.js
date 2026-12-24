@@ -23,6 +23,8 @@ export const REPORT_AUTOPRINT_PARAM = 'autoPrint';
 export const REPORT_UPDATE_PARAM = 'updateReport';
 export const REPORT_AUTOSTORE_PARAM = 'autoStore';
 export const REPORT_REGENERATE_INTENT_PARAM = 'regenerateIntent';
+/** ADI-INT-02. Opens the saved report's own pages to translate them. Generates and stores nothing. */
+export const REPORT_TRANSLATE_PARAM = 'translate';
 
 /** What a report URL asks the report page to do. */
 export function readReportActionIntent(search) {
@@ -34,6 +36,7 @@ export function readReportActionIntent(search) {
     updateReport: params.get(REPORT_UPDATE_PARAM) === '1',
     autoStore: params.get(REPORT_AUTOSTORE_PARAM) === '1',
     regenerateIntent: params.get(REPORT_REGENERATE_INTENT_PARAM) === '1',
+    translate: params.get(REPORT_TRANSLATE_PARAM) === '1',
   };
 }
 
@@ -44,7 +47,7 @@ export function readReportActionIntent(search) {
  */
 export function withoutReportActionIntent(search) {
   const next = new URLSearchParams(search);
-  for (const key of [REPORT_AUTOPRINT_PARAM, REPORT_UPDATE_PARAM, REPORT_AUTOSTORE_PARAM, REPORT_REGENERATE_INTENT_PARAM]) next.delete(key);
+  for (const key of [REPORT_AUTOPRINT_PARAM, REPORT_UPDATE_PARAM, REPORT_AUTOSTORE_PARAM, REPORT_REGENERATE_INTENT_PARAM, REPORT_TRANSLATE_PARAM]) next.delete(key);
   return next;
 }
 

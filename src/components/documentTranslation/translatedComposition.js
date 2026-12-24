@@ -13,6 +13,7 @@ import { snapshotIssuedComposition } from '@/components/library/issuedDocument/r
 import { ISSUED_DOCUMENT_COMPOSITION, ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issuedDocumentTypes';
 import { composeBrowserProposal } from '@/components/proposal/export/browserProposalComposition';
 import { describePrintReadinessFailure, preparePrintDocument } from '@/components/report/printReadiness';
+import { applyPhotos } from '@/components/proposal/editor/prepareReview';
 import { measureLayout } from './layoutCheck';
 import { pageFrames, printedPassages, readPassages, writePassages } from './passages';
 
@@ -21,11 +22,12 @@ const KIND = {
   proposal: { documentType: ISSUED_DOCUMENT_TYPE.TRANSLATED_PROPOSAL, extra: [] },
 };
 
-/** The mounted English composition, cloned once. */
-export function cloneEnglish(type) {
+/** The mounted English composition, cloned once, with the proposal's approved photograph choices. */
+export function cloneEnglish(type, { photoLayout = '' } = {}) {
   const composition = ISSUED_DOCUMENT_COMPOSITION[KIND[type].documentType];
-  const node = document.querySelector(composition.nodeSelector);
+  const node = document.querySelector(composition.nodeSelector)?.cloneNode(true);
   if (!node) throw new Error('The English document is not ready yet.');
+  if (photoLayout) applyPhotos(node, JSON.parse(photoLayout));
   return { composition, nodeHtml: node.outerHTML.replace(/<\/script/gi, '<\\/script'), styles: captureStylesMarkup(document) };
 }
 
@@ -53,8 +55,8 @@ async function withCopy({ composition, nodeHtml, styles }, work, { ready = true 
 
 const read = (root, type, composition) => readPassages(root, composition.pageSelector, KIND[type].extra);
 
-export function readEnglish(type) {
-  const english = cloneEnglish(type);
+export function readEnglish(type, options) {
+  const english = cloneEnglish(type, options);
   return withCopy(english, (root) => read(root, type, english.composition).passages, { ready: false });
 }
 
@@ -96,7 +98,7 @@ export async function composeTranslation({ type, english, authorised }) {
       const lost = [...printed].filter((id) => !kept.has(id));
       if (lost.length) throw new Error(`The translation is too long to keep every row of a summary. Shorten: ${lost.slice(0, 3).map((id) => `“${authorised.sections[id]}”`).join(', ')}.`);
     }
-    return snapshotIssuedComposition(documentType, root);
+    return { ...snapshotIssuedComposition(documentType, root), styles: english.styles };
   });
 }
 
