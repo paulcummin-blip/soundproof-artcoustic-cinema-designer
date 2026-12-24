@@ -96,6 +96,11 @@ export async function composeTranslation({ type, english, authorised }) {
     const frames = pageFrames(root, composition.pageSelector);
     const check = measureLayout(root, frames);
     writePassages(page, authorised.sections);
+    // Reserve the gap between longer translated role names and the model.
+    for (const row of root.querySelectorAll('[data-product-summary-row]')) {
+      row.style.gridTemplateColumns = '42mm minmax(0, 1fr)';
+      row.style.overflowWrap = 'anywhere';
+    }
     copy.documentElement.lang = authorised.locale;
     root.setAttribute('lang', authorised.locale);
     if (extra.length) {

@@ -362,6 +362,7 @@ export default function TechnicalProjectOverview({
           {productGroups.map(({ key, label, models }, i, arr) => (
             <div
               key={label}
+              data-product-summary-row=""
               style={{
                 display: "grid",
                 gridTemplateColumns: "32mm 1fr",
