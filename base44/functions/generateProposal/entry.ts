@@ -760,6 +760,7 @@ export default async function(req) {
     // changed — the sentence that states an assessed result stays exactly where it
     // is — and the attempt's own stored output is untouched, so the audit record
     // still shows precisely what the writer returned.
+    // The editor checks this same preparation against the frozen writer response.
     const bodyByType = new Map(bodies.map((body) => [
       body.section_type,
       prepareGeneratedBody(body.html, excludedNarrativeTopics),
