@@ -15,11 +15,13 @@ test('no browser file imports a backend file directly', () => {
   assert.deepEqual(offenders, [], 'the preview server answers these with 403; use the root shared/ re-export');
 });
 
-test('every shared re-export of a backend file is bundled for the preview', () => {
+test('every shared re-export the browser uses is bundled for the preview', () => {
   const config = read('vite.config.js');
+  const browserCode = files('src', /\.(jsx?|tsx?)$/).map(read).join('\n');
   const missing = files('shared', /\.js$/)
     .filter((name) => BACKEND_IMPORT.test(read(name)))
     .map((name) => name.replace(/^shared\//, '').replace(/\.js$/, ''))
+    .filter((name) => new RegExp(`['"][^'"]*shared/${name}(?:\\.js)?['"]`).test(browserCode))
     .filter((name) => !config.includes(`"${name}"`));
   assert.deepEqual(missing, []);
 });
