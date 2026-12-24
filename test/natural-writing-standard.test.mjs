@@ -96,7 +96,7 @@ describe('A. The standard the proposal is written to', () => {
     expect(STANDARD_TEXT).toMatch(/natural, confident, professional British English/);
     expect(STANDARD_TEXT).toMatch(/never as an engineering report, a marketing brochure, a software generated assessment, a technical validator or an assistant/);
     expect(STANDARD_TEXT).toMatch(/never forcing a contraction into a formal passage/);
-    expect(NATURAL_WRITING_STANDARD_VERSION).toBe(10);
+    expect(NATURAL_WRITING_STANDARD_VERSION).toBe(11);
   });
 
   it('states the sentence craft and the connectives it refuses', () => {
@@ -155,9 +155,9 @@ describe('A. The standard the proposal is written to', () => {
       expect(NATURAL_ALOUD_RULE).not.toContain(avoided);
     }
     expect(NATURAL_WRITING_REFERENCE_PASSAGES.length).toBe(7);
-    expect(NATURAL_WRITING_REFERENCE_PASSAGES[0]).toMatch(/brings the scale and excitement of the big screen into a compact room/);
-    expect(NATURAL_WRITING_REFERENCE_PASSAGES[1]).toMatch(/creates a convincing sense of space and movement/);
-    expect(NATURAL_WRITING_REFERENCE_PASSAGES[2]).toMatch(/make demanding film soundtracks so enjoyable/);
+    expect(NATURAL_WRITING_REFERENCE_PASSAGES[0]).toMatch(/space behind the sofa/);
+    expect(NATURAL_WRITING_REFERENCE_PASSAGES[1]).toMatch(/footsteps in the hall/);
+    expect(NATURAL_WRITING_REFERENCE_PASSAGES[2]).toMatch(/opposite ends of the same sofa/);
     expect(naturalWritingReferenceBlock()).toMatch(/references and never templates/);
     expect(naturalWritingReferenceBlock()).toContain(NATURAL_WRITING_REFERENCE_PASSAGES[2]);
     expect(NATURAL_ALOUD_RULE).toMatch(/anything that would not be said aloud is rewritten/);
@@ -218,7 +218,7 @@ describe('B. It reaches the prompt the writer is really called with', () => {
   });
 
   it('is the natural-writing generation, with the contract unchanged', () => {
-    expect(WRITER_PROMPT_VERSION).toBe('proposal-writer-prompt-49');
+    expect(WRITER_PROMPT_VERSION).toBe('proposal-writer-prompt-50');
     expect(WRITER_CONTRACT_VERSION).toBe(2);
     // The natural language refinement reaches the prompt the writer is really
     // called with, so the refinement is not merely documented.

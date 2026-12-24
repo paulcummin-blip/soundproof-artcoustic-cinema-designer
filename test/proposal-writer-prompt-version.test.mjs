@@ -165,7 +165,7 @@ const VERSION_3 = 'proposal-writer-prompt-3';
 // proposal, reaches the writer as a distinct source. Wording and input only.
 // Generation 45 aligns Dynamic Range with the commercial surplus guard.
 // Generation 46 separates a verified model total from its positions.
-const CURRENT = 'proposal-writer-prompt-49';
+const CURRENT = 'proposal-writer-prompt-50';
 
 test('the writer prompt version is the current one', () => {
   assert.equal(WRITER_PROMPT_VERSION, CURRENT);

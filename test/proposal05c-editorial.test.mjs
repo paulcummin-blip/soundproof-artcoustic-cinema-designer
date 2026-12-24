@@ -48,8 +48,8 @@ const sectionRequirement = (key) => {
 };
 
 test('the writer is on the PROPOSAL-05C generation, with the contract unchanged', () => {
-  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-49');
-  assert.equal(NATURAL_WRITING_STANDARD_VERSION, 10);
+  assert.equal(WRITER_PROMPT_VERSION, 'proposal-writer-prompt-50');
+  assert.equal(NATURAL_WRITING_STANDARD_VERSION, 11);
   assert.equal(WRITER_CONTRACT_VERSION, 2);
   const { input } = run({});
   assert.equal(input.prompt_version, WRITER_PROMPT_VERSION);
