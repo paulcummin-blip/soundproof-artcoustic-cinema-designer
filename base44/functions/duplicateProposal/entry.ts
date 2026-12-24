@@ -141,7 +141,9 @@ function sanitiseSectionMetadata(value) {
   if (!value || typeof value !== 'object') return value ?? {};
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([key]) => !TRANSIENT_METADATA_KEY.test(key))
+      // An absent optional caption must stay absent. Recursing into null
+      // would turn it into {} and invalidate the copied highlight row.
+      .filter(([key, item]) => !TRANSIENT_METADATA_KEY.test(key) && !(key === 'what_you_hear' && item == null))
       .map(([key, item]) => [key, sanitiseSectionMetadata(item)])
   );
 }
