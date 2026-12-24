@@ -1,6 +1,7 @@
 {
   "name": "AdiTranslationRevision",
   "type": "object",
+  "description": "ADI-INT-02. One revision of a document translation, append-only. A draft, an edit and an approval are each a new record; nothing is updated or deleted. It is bound to the exact accepted English it was made from, which is stored beside it. Written only by documentTranslation through the service role. It never changes the English document, its approval or an issued PDF.",
   "properties": {
     "account_id": {
       "type": "string"
@@ -9,7 +10,8 @@
       "type": "string"
     },
     "document_id": {
-      "type": "string"
+      "type": "string",
+      "description": "The saved report or the proposal. A finished batch carries this id with ':part:' and its number."
     },
     "document_type": {
       "type": "string"
@@ -18,7 +20,13 @@
       "type": "string"
     },
     "master_revision": {
-      "type": "string"
+      "type": "string",
+      "description": "SHA-256 of the accepted source and every English passage on the page."
+    },
+    "source_revision": {
+      "type": "string",
+      "nullable": true,
+      "description": "SHA-256 of the accepted records the server read."
     },
     "locale": {
       "type": "string"
@@ -27,13 +35,66 @@
       "type": "string"
     },
     "sections": {
-      "type": "object"
+      "type": "object",
+      "description": "Translated passages by passage number."
+    },
+    "master_sections": {
+      "type": "object",
+      "nullable": true,
+      "description": "The English passages this revision was made from. Null on a batch."
+    },
+    "review": {
+      "type": "object",
+      "nullable": true,
+      "description": "Editorial faults still open, by passage number."
     },
     "status": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "part",
+        "draft",
+        "approved"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ]
+    },
+    "previous_revision_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "edited_passages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "nullable": true
+    },
+    "part_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "nullable": true
+    },
+    "provenance": {
+      "type": "object",
+      "nullable": true,
+      "description": "Writer identity, prompt version and safe call evidence. No prompt, copy or key."
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
     },
     "actor_id": {
       "type": "string"
+    },
+    "actor_name": {
+      "type": "string",
+      "nullable": true
     }
   },
   "required": [
