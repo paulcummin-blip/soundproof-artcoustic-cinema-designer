@@ -105,6 +105,8 @@ test('requests are administrator-only and cannot reach a product, price or credi
   assert.deepEqual(rls.read, { user_condition: { role: 'admin' } });
   for (const op of ['create', 'update', 'delete']) assert.deepEqual(rls[op], { user_condition: { role: '__LOCAL_PRICING_SERVICE_ONLY__' } });
   const entry = read('base44/functions/localPricingRequest/entry.ts');
+  // The alert settings are read through the full client. The service client alone reads as "alerts off".
+  assert.match(entry, /readAlertConfig\(base44\)/);
   assert.match(entry, /isMasterAdmin !== true[\s\S]*?403[\s\S]*?pricing\[action\]/);
   assert.deepEqual([...new Set(entry.match(/entities\.\w+/g))].sort(), ['entities.Account', 'entities.LocalPricingRequest']);
   assert.doesNotMatch(read('base44/shared/localPricing/requestService.js'), /accounts\.(?!filter)\w+\(/);

@@ -32,7 +32,7 @@ export default async function (req) {
       },
       // The existing administrator alert recipients and switch. Plain text, so nothing typed in the form can become markup.
       notify: async (row) => {
-        const config = await readAlertConfig(service);
+        const config = await readAlertConfig(base44);
         if (!config.enabled || !config.recipients?.length) return 'not_required';
         const territory = TERRITORIES.find((t) => t.code === row.territory)?.label || row.territory;
         const text = ['A request for local pricing has been received.', '',

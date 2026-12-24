@@ -11,7 +11,7 @@ const NOTICE = {
   failed: 'The email notification was not delivered.',
   pending: 'The email notification was not sent.',
   sending: 'The email notification was not confirmed.',
-  not_required: 'No email was sent because administrator alerts are switched off.',
+  not_required: 'No email was sent. Check that administrator alerts are on in System Health.',
 };
 
 export default function LocalPricingRequestCard({ request, onChanged }) {
@@ -66,7 +66,7 @@ export default function LocalPricingRequestCard({ request, onChanged }) {
       )}
       {NOTICE[request.notification_status] && (
         <p className="mt-4 text-sm text-[#625143]">{NOTICE[request.notification_status]}{' '}
-          {request.notification_status !== 'not_required' && <button type="button" disabled={busy} className="min-h-11 font-semibold underline" onClick={() => update('notify_again')}>Send again</button>}
+          <button type="button" disabled={busy} className="min-h-11 font-semibold underline" onClick={() => update('notify_again')}>Send again</button>
         </p>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
