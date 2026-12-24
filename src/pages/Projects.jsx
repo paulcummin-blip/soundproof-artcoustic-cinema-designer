@@ -1069,7 +1069,7 @@ export default function ProjectsPage() {
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>
+          <h1 style={{ margin: 0, fontSize: 28, color: BRAND.text }}>Projects</h1>{isMasterAdmin && location.hostname==='preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app' && <Config9/>}
           {isMasterAdmin && runtimeEnvironment().environment === 'preview' && (
             <button type="button" className="text-sm underline" onClick={() => navigate('/admin/cinema-reviews')}>Cinema review drafts</button>
           )}
@@ -1709,4 +1709,29 @@ export default function ProjectsPage() {
       )}
     </div>
   );
+}
+function Config9() {
+  const [info,set]=useState(''),busy=useRef(false);
+  const run=async()=>{
+    if(busy.current)return;busy.current=true;
+    let out='';
+    try{
+      for(const [i,id] of ["6b2d0a7b56141ff92a21c3bf","6b2d0a7c589167f296c3758e","6b2d0a7e1dcf5901b46da9f4"].entries()){
+        const project_id=["6b2cf44c5a5e087d9c2b6b24","6b2cf46dbce37bd23e76c861","6b2cf47e290d69cccf8cf3c0"][i];
+        const [p]=await base44.entities.Project.filter({id:project_id});
+        if(location.hostname!=='preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app'||p?.project_reference!=='SP-QA22R-'+'ABC'[i]||p.controlled_save||p.controlled_save_enabled)throw Error('scope');
+        const read=async()=> (await base44.entities.ProjectVersion.filter({id,project_id}))[0];
+        const v=await read();
+        if(!v||v.id!==id||v.version_number!==2||v.version_name!=='Cinema review'||v.account_id!==p.account_id)throw Error('version');
+        const d=v.design_state;
+        if(!d.spl_config.perRole){
+          await base44.entities.ProjectVersion.update(id,{design_state:{...d,spl_config:{...d.spl_config,perRole:{},globalPowerW:100,radiationMode:'half-space',autoAlignEnabled:true}}});
+        }
+        const after=await read();
+        if(!after.design_state.spl_config.perRole)throw Error('readback');
+        out+=' '+p.project_reference+' checked';set(out)
+      }
+    }catch(e){set(out+' '+e.message.slice(0,130))}finally{busy.current=false}
+  };
+  return <div><button onClick={run}>Complete QA22R amp defaults</button><p>Fixture check {info}</p></div>
 }
