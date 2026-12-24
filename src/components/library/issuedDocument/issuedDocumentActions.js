@@ -17,7 +17,7 @@ export const readIssuedFile = issuedReadRecovery((name,body) => base44.functions
 const NO_FILE_MESSAGE = 'This document is no longer available in storage.';
 
 /** A short-lived URL for the stored file, or null when there is none. */
-export async function resolveIssuedDocumentUrl(record, { expiresIn = 300, onReceipt } = {}) {
+export async function resolveIssuedDocumentUrl(record, { expiresIn = 60, onReceipt } = {}) {
   if (!record) return null;
   if (record.sharedLibraryRecord || isSharedProject(record.project_id) ||
       (record.file_uri && record.document_operation_id && record.id)) {

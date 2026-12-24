@@ -1,3 +1,4 @@
+import { privatePhoto, readPhoto } from '@/components/library/gallery/privateImage';
 /**
  * downloadProjectAssetsZip
  * ------------------------
@@ -34,7 +35,7 @@ async function resolveFileUrl(record) {
     try {
       const result = await base44.integrations.Core.CreateFileSignedUrl({
         file_uri: record.file_uri,
-        expires_in: 300,
+        expires_in: 60,
       });
       return result?.signed_url || null;
     } catch {
@@ -75,7 +76,7 @@ export async function downloadProjectAssetsZip({ projectName, exports = [], imag
 
   const addFile = async (folder, filename, url) => {
     try {
-      const blob = await fetchBlob(url);
+      const blob = typeof url==="function" ? await url() : await fetchBlob(url);
       const safeName = sanitizeName(filename) || 'file';
       // Deduplicate filenames within the same folder
       let candidate = safeName;
@@ -129,7 +130,7 @@ export async function downloadProjectAssetsZip({ projectName, exports = [], imag
     const ext = (record?.file_url || '').match(/\.([a-zA-Z0-9]+)(\?|$)/);
     const extStr = ext ? `.${ext[1]}` : '.png';
     const name = sanitizeName(record?.caption || record?.slot || 'image') + extStr;
-    await addFile(folder, name, record.file_url);
+    await addFile(folder, name, privatePhoto(record.file_url)?()=>readPhoto(base44,record):record.file_url);
   }
 
   // Manifest of skipped files

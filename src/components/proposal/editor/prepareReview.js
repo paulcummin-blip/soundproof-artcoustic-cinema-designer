@@ -1,3 +1,4 @@
+import { resolvePhotoLayout } from '@/components/library/gallery/privateImage';
 import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
 import {photoSpaces} from './photoSpaces';
 import {captureDocumentHtml,captureStylesMarkup} from '@/components/library/compositionCapture';
@@ -42,12 +43,12 @@ export function applyPhotos(root,layout){
  }
  root.dataset.selectedImages=JSON.stringify(selected.map(url=>substitutions.get(url)||url));
 }
-export async function prepareReview({frame,documentType,layer,onSelect,position,valid}){
+export async function prepareReview({frame,documentType,layer,projectPhotos=[],onSelect,position,valid}){
  const source=findPrintNode();
  if(!source)throw Error('The document has not opened yet. Try again.');
  const styles=captureStylesMarkup(document);
  const clone=source.cloneNode(true);
- const layout=JSON.parse(layer.photo_layout||'{}');
+ const layout=resolvePhotoLayout(JSON.parse(layer.photo_layout||'{}'),projectPhotos);
  applyPhotos(clone,layout);
  const doc=frame.contentDocument;
  if(!doc)throw Error('Review window unavailable.');

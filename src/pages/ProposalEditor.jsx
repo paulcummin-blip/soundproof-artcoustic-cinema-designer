@@ -1,3 +1,4 @@
+import { displayPhotos, releasePhotos } from '@/components/library/gallery/privateImage';
 import EditingPause from '@/components/roomdesigner/EditingPause';
 import { useMeasurementPreferenceVersion } from '@/components/state/measurementPreferenceStore';
 import {useEditingControl} from '@/components/roomdesigner/useEditingControl';
@@ -221,7 +222,11 @@ export default function ProposalEditor() {
 
   // Proposal context — project/client/dealer metadata for the workspace toolbar
   // and the exported PDF cover. Read-only: it never changes proposal content.
+  const localPhotos=useRef([]);
+  const photoVisit=useRef(0);
+  useEffect(()=>()=>{photoVisit.current++; releasePhotos(localPhotos.current);localPhotos.current=[];},[proposalId]);
   const loadProjectContext = useCallback(async (proposalRecord) => {
+    const visit=++photoVisit.current;
     const [projectResult, brandResult, coverResult, accountResult] = await Promise.allSettled([
       proposalRecord.project_id
         ? (shared ? readProjectRecord(proposalRecord.project_id).then(row => [row]) : base44.entities.Project.filter({ id: proposalRecord.project_id }))
@@ -242,8 +247,12 @@ export default function ProposalEditor() {
     const brand = brandResult.status === 'fulfilled' ? brandResult.value?.[0] : null;
     const readFailed = coverResult.status !== 'fulfilled' || !Array.isArray(coverResult.value);
     const rows = readFailed ? [] : coverResult.value;
-    const projectImages = rows.filter(a => a.project_id === proposalRecord.project_id &&
+    const validPhotos = rows.filter(a => a.project_id === proposalRecord.project_id &&
       !!proposalRecord.account_id && a.account_id === proposalRecord.account_id);
+    const projectImages=await displayPhotos(base44,proposalRecord.project_id,validPhotos);
+    if(visit!==photoVisit.current){releasePhotos(projectImages);return;}
+    releasePhotos(localPhotos.current);
+    localPhotos.current=projectImages;
     const imageNotice = readFailed ? 'Project images could not be loaded. Reopen the proposal to try again.'
       : rows.length !== projectImages.length ? 'Some images have different ownership records. Ask your administrator to check them in the Project Library.' : '';
     // The cover for THIS document: the covered version's own cover first, and

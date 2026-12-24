@@ -64,7 +64,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   const timeout=setTimeout(()=>{if(live)warn('The pages are taking longer than expected. Check the images and try again.');},35000);
   const tick=requestAnimationFrame(async()=>{
    try{
-    const result=await prepareReview({frame:frame.current,documentType:type,layer,onSelect,position:scroll.current,valid:()=>live});
+    const result=await prepareReview({frame:frame.current,documentType:type,layer,projectPhotos,onSelect,position:scroll.current,valid:()=>live});
     if(!live)return;
     dispose=result.dispose;show(result);setReady(true);warn('');
    }catch(e){if(live)warn(messageOf(e));}finally{clearTimeout(timeout);}
@@ -91,7 +91,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  }
  function photo(save,slot=panel?.slot){
   return work('Saving image…',async()=>{
-   const res=await readAction({proposal_id:p.id,revision,action:'save_photo',slot,photo:save});
+   const res=await readAction({proposal_id:p.id,revision,action:'save_photo',slot,photo:save?.source==="project"?{...save,url:undefined}:save});
    if(!res?.ok)throw Error('The image was not saved.');
    await changed();
   });

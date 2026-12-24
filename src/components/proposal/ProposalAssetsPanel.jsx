@@ -1,3 +1,4 @@
+import { uploadPhoto, displayPhotos, releasePhotos } from '@/components/library/gallery/privateImage';
 import { readProjectRecord } from '@/components/state/projectReadCache';
 import { imageOwner } from '@/components/library/gallery/imageOwner';
 import { imageDestination } from '@/components/library/libraryNavigation';
@@ -72,6 +73,8 @@ export default function ProposalAssetsPanel({
   versionNameById = new Map(),
 }) {
   const [assets, setAssets] = useState([]);
+  const localPhotos = useRef([]);
+  useEffect(() => () => { releasePhotos(localPhotos.current); localPhotos.current=[]; },[projectId]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [localScope, setScopeFilter] = useState(IMAGE_SCOPE_FILTER.PROJECT);
@@ -104,15 +107,19 @@ export default function ProposalAssetsPanel({
     let resultData = null;
     let caughtError = null;
     try {
-      resultData = await base44.entities.ProposalAsset.filter({ project_id: currentProjectId });
+      const rows = await base44.entities.ProposalAsset.filter({ project_id: currentProjectId });
+      resultData = await displayPhotos(base44,currentProjectId,Array.isArray(rows)?rows:rows.items);
     } catch (err) {
       caughtError = err;
       console.error('Failed to load project images:', err);
     }
     const { shouldCommit, pendingRefresh } = onReadEnd(refreshStateRef.current, { projectId: currentProjectId, generation });
-    if (shouldCommit) {
+    if (!shouldCommit || currentProjectId!==projectIdRef.current) releasePhotos(resultData);
+    if (shouldCommit && currentProjectId===projectIdRef.current) {
       if (resultData) {
-        setAssets(resultData || []);
+        releasePhotos(localPhotos.current);
+        localPhotos.current=resultData;
+        setAssets(resultData);
         setError(null);
       } else {
         setError(caughtError || new Error('Images could not be loaded.'));
@@ -240,7 +247,7 @@ export default function ProposalAssetsPanel({
     const accountId = await verifiedOwner();
     if (!accountId) return;
     const results = await Promise.allSettled(images.slice(0, accepted).map(async (file, index) => {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const file_url = await uploadPhoto(base44,projectId,file);
       await base44.entities.ProposalAsset.create({
         project_id: projectId,
         account_id: accountId,
@@ -261,7 +268,7 @@ export default function ProposalAssetsPanel({
       });
     }));
     const failed = results.filter((result) => result.status === 'rejected');
-    failed.forEach((result) => console.error('Failed to add image:', result.reason));
+    if (failed.length) console.warn('Could not add all project photographs.');
     if (failed.length < results.length) notifyProjectImagesChanged(projectId);
     const messages = [];
     if (failed.length > 0) messages.push(`${failed.length === 1 ? '1 image' : `${failed.length} images`} could not be added. Please try again.`);

@@ -1,3 +1,4 @@
+import { privatePhoto, readPhoto } from '@/components/library/gallery/privateImage';
 /**
  * ProjectAssetsSection
  * --------------------
@@ -84,17 +85,27 @@ function openSingle(record) {
   };
 }
 
-function openImage(url) {
-  return () => {
+function openImage(record) {
+  return async () => {
+    const url=record.file_url;
+    if(privatePhoto(url)){
+      try{
+        const local=URL.createObjectURL(await readPhoto(base44,record));
+        window.open(local,'_blank','noopener');
+        setTimeout(()=>URL.revokeObjectURL(local),60000);
+      } catch { alert('This image could not be opened.'); }
+      return;
+    }
     if (!url) { alert('This image is no longer available.'); return; }
     window.open(url, '_blank', 'noopener');
   };
 }
 
-function downloadImage(url, caption) {
+function downloadImage(record, caption) {
+  const url=record.file_url;
   return async () => {
     try {
-      const response = await fetch(url);
+      const response = privatePhoto(url)?new Response(await readPhoto(base44,record)):await fetch(url);
       if (!response.ok) { alert('This image could not be downloaded.'); return; }
       const objectUrl = URL.createObjectURL(await response.blob());
       const anchor = document.createElement('a');
@@ -192,8 +203,8 @@ function renderSortedAssetRows({ exportRecords, imageRecords, versionNameById, p
         name={label}
         sub={imageLabel}
         rowTitle={fullTimestamp}
-        onOpen={onImageOpen ? onImageOpen(record.file_url) : undefined}
-        onDownload={downloadImage(record.file_url, record.caption || 'image')}
+        onOpen={onImageOpen ? onImageOpen(record) : undefined}
+        onDownload={downloadImage(record, record.caption || 'image')}
         deleteButton={
           <AssetDeleteButton
             record={record}
