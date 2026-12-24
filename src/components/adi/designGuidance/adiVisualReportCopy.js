@@ -32,7 +32,7 @@
 // PURE: no React, no side effects, no stores.
 // ---------------------------------------------------------------------------
 
-import { activeLength } from '@/components/utils/activeLengthText';
+import { formatActiveLength, getActiveMeasurementUnit } from '@/components/utils/activeProjectLength';
 import {
   OPTIMISER_LEVER_STATE,
   OPTIMISER_RECORD_KIND,
@@ -87,6 +87,9 @@ export const ADI_VISUAL_PARAGRAPH_LIMIT = 3;
 
 const hasLength = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
 
+// The approved sentence states metres to one decimal; any other unit is stated as the drawings state it.
+const stated = (value) => (getActiveMeasurementUnit() === 'm' ? `${Number(value).toFixed(1)} m` : formatActiveLength(value));
+
 /**
  * How the layout suits this room — built only from the room geometry and
  * seating already published for this version. No dimension is invented: an
@@ -106,7 +109,7 @@ export function buildRoomSentence({ roomDims, seatCount } = {}) {
     : '';
 
   if (hasDims) {
-    return `The speaker layout works with this room’s ${activeLength(dims.widthM)} × ${activeLength(dims.lengthM)} × ${activeLength(dims.heightM)} proportions${seatClause}, rather than fighting them.`;
+    return `The speaker layout works with this room’s ${stated(dims.widthM)} × ${stated(dims.lengthM)} × ${stated(dims.heightM)} proportions${seatClause}, rather than fighting them.`;
   }
   return `The speaker layout works with the space available${seatClause}, rather than fighting it.`;
 }
