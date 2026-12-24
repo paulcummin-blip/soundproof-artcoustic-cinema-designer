@@ -108,7 +108,8 @@ async function migrateSingleProject(base44, projectId, user) {
   const owner = claim?.updated === 1;
   const read = async () => (await Project.filter({ id: projectId }))[0];
   const slots = () => ProjectVersion.filter({ project_id: projectId, version_number: 1 });
-  let createdId;\n  let inserted = false;
+  let createdId;
+  let inserted = false;
   let held = owner;
   try {
     for (let i = 0; i < 16; i++) {
