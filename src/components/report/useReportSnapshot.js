@@ -212,7 +212,7 @@ export function useReportSnapshot({
           setPublicationBlocked(bassConflict.conflict
             ? 'Final report blocked: conflicting completed bass contracts found for the current fingerprint.'
             : 'Final report blocked: durable current bass pointer does not match the restored authority.');
-          setSaveFailure({ reason: 'The saved report does not match the published engineering assessment for this version.' });
+          setSaveFailure({ reason: JSON.stringify([bassConflict.noCurrent,bassConflict.conflict,publicationBassFp === bass?.currentFingerprint,assessRestoredBassAuthorityCurrentness(bass).reason,caches.length]) });
         }
         return null;
       }
