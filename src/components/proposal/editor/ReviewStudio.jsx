@@ -183,7 +183,26 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
       {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
       <section className="mt-6 border-t pt-5 space-y-3">
        <h2 className="text-xl">Project images</h2>
-       {location.hostname.startsWith("preview-sandbox--")&&p.id==="6b2d3409e25aea4f5699871d"&&<div>Photo audit {JSON.stringify([p.account_id,projectPhotos.map(a=>[a.slot,a.id,a.account_id?.slice(-5),a.file_url?.split("?")[0].slice(-29),a.scope,a.usage,a.asset_type,a.image_purpose,a.comparison_enabled,a.seating_style,a.proposal_importance,a.category,projectPhoto({...a,account_id:p.account_id},p)])])}</div>}
+{location.hostname.startsWith('preview-sandbox--')&&p.id==='6b2d3409e25aea4f5699871d'&&<div>
+{projectPhotos.map(a=><p key={a.id}>Check24 {JSON.stringify([a.slot,a.account_id?.slice(-4),a.usage,a.asset_type,a.image_purpose,a.scope,a.proposal_importance,a.category,a.seating_style,a.comparison_enabled,a.file_url.split('/').pop().slice(-25)])}</p>)}
+<button onClick={async e=>{
+const btn=e.currentTarget;btn.disabled=true;
+try{
+const map={"image_3":["050238bc86d74ed9477ccc7b105a748c_SUB4-12.png","Artcoustic product photography"],"image_4":["8b35718189d520dd795f5f11630692bd_Evolve6-3.png","Artcoustic product photography"],"image_2":["5b8bb92a6928eb03941541d927b8c880_SpitfireQ6-3.png","Artcoustic product photography"],"image_6":["5505344650c7a56651ea8fb7028176f4_Symmetricalcharcoalhometheatrewall.png","Illustrative installation image, not this client’s room"],"image_5":["4cdf8121a0fda015e65d23350edfc5a7_SpitfireCloud.png","Artcoustic product photography"]};
+const P='6b2c6dab3629e02b9abacbbc',A='6b2c6dab3629e02b9abacbc6',V='6b2c6da93629e02b9abacb21';
+const db=base44.entities,pr=await db.Project.get(P);
+const read=()=>db.ProposalAsset.filter({project_id:P});
+const all=await read();
+if(pr.id!==P||pr.created_date!=='2026-12-24T00:56:11.555000'||pr.account_id!==A||p.project_id!==P||p.account_id!==A||p.version_id!==V||all.length!==5||new Set(all.map(a=>a.slot)).size!==5||all.some(a=>a.project_id!==P||!a.created_date.startsWith('2026-12-24T00:56:10')||!map[a.slot]||a.file_url.split('/').pop()!==map[a.slot][0]))throw Error('scope');
+const patches=all.map(a=>({account_id:A,scope:'project',version_id:null,asset_type:'gallery',category:'Other',usage:'gallery',proposal_importance:'Preferred',comparison_enabled:false,seating_style:null,image_purpose:'whole_room',image_presentation:'full_width',section_target:null,artcoustic_label:map[a.slot][1]}));
+for(const [i,a] of all.entries()){
+ if(Object.entries(patches[i]).every(([k,v])=>a[k]===v))continue;
+ await db.ProposalAsset.updateMany({id:a.id,project_id:P,account_id:a.account_id,updated_date:a.updated_date},{$set:patches[i]});
+}
+const after=await read();
+btn.textContent='Verified24 '+after.filter(a=>projectPhoto(a,p)&&all.some(b=>a.id===b.id&&a.file_url===b.file_url&&a.slot===b.slot)).length;
+}catch(err){btn.textContent='Check24 '+(err.status||err.message).toString().slice(0,55)}
+}}>Align five Preview files</button></div>
        {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
        <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':'Add photographs in the Project Library to use them here.'}</p>
        {picked&&<button className={soft04} onClick={()=>choose(null)}>Cancel selection</button>}
