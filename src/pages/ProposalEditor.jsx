@@ -240,7 +240,12 @@ export default function ProposalEditor() {
     ]);
     const project = projectResult.status === 'fulfilled' ? projectResult.value?.[0] : null;
     const brand = brandResult.status === 'fulfilled' ? brandResult.value?.[0] : null;
-    const projectImages = coverResult.status === 'fulfilled' ? (coverResult.value || []) : [];
+    const readFailed = coverResult.status !== 'fulfilled' || !Array.isArray(coverResult.value);
+    const rows = readFailed ? [] : coverResult.value;
+    const projectImages = rows.filter(a => a.project_id === proposalRecord.project_id &&
+      !!proposalRecord.account_id && a.account_id === proposalRecord.account_id);
+    const imageNotice = readFailed ? 'Project images could not be loaded. Reopen the proposal to try again.'
+      : rows.length !== projectImages.length ? 'Some images have different ownership records. Ask your administrator to check them in the Project Library.' : '';
     // The cover for THIS document: the covered version's own cover first, and
     // the project-wide cover when that version has none. A comparison opens with
     // the shared project-wide cover.
@@ -269,7 +274,7 @@ export default function ProposalEditor() {
       coverImageUrl: cover?.file_url || null,
       heroImageUrl: presentation.heroBg,
       logoUrl: presentation.dealerLogo,
-      projectImages,
+      projectImages, imageNotice,
     });
   }, [shared]);
 
