@@ -1,0 +1,51 @@
+{
+  "name": "PrivateProjectImage",
+  "type": "object",
+  "description": "Service-owned storage binding for a project photograph. Only its opaque ID is used in editable proposal data.",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "file_uri": {
+      "type": "string"
+    },
+    "mime": {
+      "type": "string"
+    },
+    "size": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "project_id",
+    "account_id",
+    "file_uri",
+    "mime",
+    "size"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
