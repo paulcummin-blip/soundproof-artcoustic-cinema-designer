@@ -1,0 +1,44 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "guardian_monitoring",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "assess_new_incidents": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "runGuardianMonitor"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Assess new incidents",
+            "description": "Read-only diagnostic rules"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Every 15 minutes, assesses new System Health incidents with Guardian's existing diagnostic rules. Read-only: it records only Guardian's own assessments and monitoring state. It uses no AI, sends no email, and changes no project, incident, alert or permission.",
+  "name": "Guardian Monitoring"
+}
