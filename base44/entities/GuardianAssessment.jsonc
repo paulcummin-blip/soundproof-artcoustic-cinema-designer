@@ -1,7 +1,7 @@
 {
   "name": "GuardianAssessment",
   "type": "object",
-  "description": "GUARDIAN-01A. One Guardian diagnostic assessment, append-only. Written only by the manageGuardian backend function through the service role, after the independent oversight authority has allowed it. The original assessment is never overwritten: a repeated, corrected or refined assessment is a new record linked by supersedes_assessment_id, and an administrator's opinion is a separate append-only review event. Holds bounded, sanitised diagnostic evidence only: no dealer or client identity, no acting-user identity, no project contents, no credentials, no tokens and no stack traces. Contains no cryptographic tamper-proofing; the append-only behaviour is enforced by the absence of any client write path.",
+  "description": "GUARDIAN-01A. One Guardian diagnostic assessment, append-only. Written only by the manageGuardian and runGuardianMonitor backend functions through the service role, after the independent oversight authority has allowed it. The original assessment is never overwritten: a repeated, corrected or refined assessment is a new record linked by supersedes_assessment_id, and an administrator's opinion is a separate append-only review event. Holds bounded, sanitised diagnostic evidence only: no dealer or client identity, no acting-user identity, no project contents, no credentials, no tokens and no stack traces. Contains no cryptographic tamper-proofing; the append-only behaviour is enforced by the absence of any client write path.",
   "properties": {
     "assessment_id": {
       "type": "string",
@@ -36,18 +36,20 @@
       "type": "string",
       "enum": [
         "administrator_recorded",
-        "administrator_ai_request"
+        "administrator_ai_request",
+        "automatic_monitoring"
       ],
       "enumColors": [
         "blue",
-        "purple"
+        "purple",
+        "green"
       ],
-      "description": "administrator_recorded = the deterministic assessment was recorded on its own. administrator_ai_request = an administrator explicitly asked for an AI second opinion."
+      "description": "administrator_recorded = the deterministic assessment was recorded on its own. administrator_ai_request = an administrator explicitly asked for an AI second opinion. automatic_monitoring = GUARDIAN-02, recorded by the scheduled monitor from the deterministic rules, never with an AI request."
     },
     "invoked_by_id": {
       "type": "string",
       "nullable": true,
-      "description": "Verified user id of the master administrator who invoked the assessment."
+      "description": "Verified user id of the master administrator who invoked the assessment. Null for automatic monitoring."
     },
     "invoked_by_name": {
       "type": "string",
@@ -77,6 +79,12 @@
     "evidence": {
       "type": "object",
       "description": "The bounded, sanitised evidence block the assessment was based on: component, operation, error code, mechanism, HTTP status, severity, environment, page path, cause classification, diagnostic summary, bounded error detail and the export fit reading. No identity, no customer data, no credentials.",
+      "properties": {}
+    },
+    "pattern": {
+      "type": "object",
+      "nullable": true,
+      "description": "GUARDIAN-02. What the incident history established at the time of an automatic assessment: { impact, recovery, recurrence, occurrences, dealers, projects, first_at }. Counts only, never identities. Null on administrator assessments.",
       "properties": {}
     },
     "deterministic_rule": {
@@ -109,7 +117,7 @@
     "findings_source": {
       "type": "string",
       "nullable": true,
-      "description": "Where the deterministic finding came from. 'client_rules_v1' records that the finding was produced by the authorised session's copy of the diagnostic rules, exactly as shown to the administrator. The server does not recompute it and never presents it as a server-verified result."
+      "description": "Where the deterministic finding came from. 'client_rules_v1' records that the finding was produced by the authorised session's copy of the diagnostic rules, exactly as shown to the administrator. The server does not recompute it and never presents it as a server-verified result. 'server_rules' = the scheduled monitor applied the server's copy of the same rules."
     },
     "status": {
       "type": "string",

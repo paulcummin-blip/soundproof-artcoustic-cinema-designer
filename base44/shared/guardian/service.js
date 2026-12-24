@@ -74,6 +74,8 @@ export function createGuardianService({
 }) {
   const iso = () => new Date(now()).toISOString();
 
+  const aiWindow = () => entities.listAssessmentsInWindow(new Date(now() - 3600000).toISOString(), LIMITS.summaryMaxRows);
+
   async function readControl() {
     try {
       return { control: await entities.readControl(), available: true };
@@ -114,7 +116,7 @@ export function createGuardianService({
     const operational = operationalStatus(control);
     let rows = [];
     try {
-      rows = await entities.listRecentAssessments(LIMITS.summaryMaxRows);
+      rows = await aiWindow();
     } catch {
       rows = [];
     }
@@ -242,7 +244,16 @@ export function createGuardianService({
       const liveRows = await entities.listAssessmentsForOccurrence(resolvedOccurrenceId || incidentId).catch(() => rows);
       const inFlight = liveRows.some((r) => isInFlight(r, nowMs));
 
-      const activity = aiActivity(liveRows, nowMs);
+      // The hourly ceiling and the failure breaker cover every AI request, not only
+      // those for this occurrence. If they cannot be counted, no AI request begins.
+      let activity = { requestsLastHour: 0, breakerOpen: false };
+      if (mode === 'ai') {
+        try {
+          activity = aiActivity(await aiWindow(), nowMs);
+        } catch {
+          throw new GuardianError('guardian_audit_unavailable', 'Recent Guardian AI requests could not be counted, so no new request may begin.', 503);
+        }
+      }
       const decision = evaluateRequest({
         isMasterAdmin: user?.isMasterAdmin === true,
         control,

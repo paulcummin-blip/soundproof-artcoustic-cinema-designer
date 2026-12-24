@@ -37,8 +37,3 @@ export function safeRoute(value) {
  const path=String(value||'/').split(/[?#]/)[0];
  return /^\/[a-zA-Z0-9/_-]*$/.test(path) ? path.slice(0,160) : '/';
 }
-export function requestFailureWarrantsAlert(error) {
- if (error?.name==='AbortError' || error?.code==='ERR_CANCELED') return false;
- const status=Number(error?.response?.status || error?.status || 0);
- return status===0 || status===408 || status===429 || status>=500;
-}

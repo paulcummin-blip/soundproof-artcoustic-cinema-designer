@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { STALL_THRESHOLDS, stallSeverity, operationInitialStage } from '../../shared/systemHealth/operationMonitor.js';
 import { checkDealerSyncs } from '../../shared/systemHealth/dealerSyncHealth.js';
+import { checkGuardianMonitor } from '../../shared/systemHealth/guardianWatch.js';
 import { recordSystemIncident } from '../../shared/systemHealth/incidentRecorder.js';
 import { isDocumentIssued } from '../../shared/systemHealth/collaborationFailurePolicy.js';
 import { actingUserIdentity, ACTING_USER_SOURCE } from '../../shared/systemHealth/actingUserIdentity.js';
@@ -127,6 +128,13 @@ export default async function(req) {
     } catch (e) {
       results.errors++;
       results.dealer_sync_error = String(e?.message || 'Dealer run history unavailable').slice(0,300);
+    }
+    // GUARDIAN-02: an independent check that Guardian's own monitor is still completing.
+    try {
+      results.guardian = await checkGuardianMonitor(base44, now, recordSystemIncident);
+    } catch (e) {
+      console.error(`[watchdog] Guardian monitoring could not be checked: ${e?.message}`);
+      results.errors++;
     }
     const signIns = await reconcilePlatformAuthEvents(base44);
 

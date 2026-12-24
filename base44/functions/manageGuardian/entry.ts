@@ -1,6 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { GuardianError, createGuardianService } from '../../shared/guardian/service.js';
+import { createGuardianMonitor } from '../../shared/guardian/monitor.js';
+import { createMonitorStore, createPreviewStore } from '../../shared/guardian/monitorStore.js';
+import { buildGuardianBriefing } from '../../shared/guardian/briefing.js';
 
 /**
  * GUARDIAN-01A — the single controlled backend mechanism for Guardian.
@@ -16,7 +19,7 @@ import { GuardianError, createGuardianService } from '../../shared/guardian/serv
  * incident, an alert recipient or the Guardian history itself.
  */
 
-const ACTIONS = new Set(['status', 'pause', 'resume', 'assess', 'complete_ai_opinion', 'review', 'summary', 'history']);
+const ACTIONS = new Set(['status', 'pause', 'resume', 'assess', 'complete_ai_opinion', 'review', 'summary', 'history', 'briefing', 'preview_monitoring']);
 
 const str = (value, max) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
 const id = (value) => (typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value) ? value : null);
@@ -66,10 +69,6 @@ function createAdapter(base44) {
         '-requested_at', 20,
       );
       return items(page);
-    },
-
-    async listRecentAssessments(limit) {
-      return items(await E.GuardianAssessment.list('-requested_at', limit));
     },
 
     async listAssessmentsInWindow(sinceIso, limit) {
@@ -129,7 +128,22 @@ export default async function (req) {
       isMasterAdmin,
     };
 
-    if (action === 'status') return Response.json(await service.status());
+    if (action === 'status') {
+      const monitor = createGuardianMonitor({ store: createMonitorStore(base44) });
+      const [status, monitoring] = await Promise.all([service.status(), monitor.describe().catch(() => null)]);
+      return Response.json({ ...status, monitoring });
+    }
+
+    if (action === 'briefing') {
+      return Response.json(await buildGuardianBriefing({ store: createMonitorStore(base44) }));
+    }
+
+    // The first monitoring run on current evidence, with nothing recorded.
+    if (action === 'preview_monitoring') {
+      const store = createPreviewStore(createMonitorStore(base44));
+      const run = await createGuardianMonitor({ store }).run();
+      return Response.json({ run, briefing: await buildGuardianBriefing({ store }) });
+    }
 
     if (action === 'pause') {
       return Response.json(await service.pause({ user: actor, reason: str(body.reason, 300) }));

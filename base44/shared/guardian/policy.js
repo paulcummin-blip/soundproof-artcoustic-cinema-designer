@@ -10,16 +10,12 @@
  * so the interface can only ever describe what is actually enforced here.
  */
 
-export const GUARDIAN_VERSION = 'GUARDIAN-01A';
+export const GUARDIAN_VERSION = 'GUARDIAN-02';
 export const DIAGNOSTIC_RULES_VERSION = 'rules-v2';
 
 /** The component name that marks a Guardian-originated record. Guardian never
  *  investigates a record carrying this component (no recursive monitoring). */
 export const GUARDIAN_COMPONENT = 'guardian';
-
-/** Monitoring mode. Guardian is on demand: there is no schedule, no heartbeat
- *  and no continuous coverage. A quiet period is not a Guardian failure. */
-export const MONITORING_MODE = 'on_demand';
 
 export const AUTHORITY = Object.freeze({
   0: Object.freeze({
@@ -71,6 +67,7 @@ export const PERMITTED_OPERATIONS = Object.freeze([
   { key: 'read_evidence', label: 'Read approved, sanitised incident evidence' },
   { key: 'compare_history', label: 'Analyse historical incidents' },
   { key: 'apply_rules', label: 'Apply the diagnostic rules' },
+  { key: 'monitor', label: 'Assess new incidents on a schedule with the diagnostic rules, never with AI' },
   { key: 'state_uncertainty', label: 'State uncertainty and missing evidence' },
   { key: 'recommend_next_check', label: 'Recommend a read-only next check' },
   { key: 'ai_opinion', label: 'Request an AI second opinion, administrator initiated' },
@@ -93,7 +90,7 @@ export const PROHIBITED_OPERATIONS = Object.freeze([
 ]);
 
 /** Who or what asked for an assessment. Fixed vocabulary. */
-export const ASSESSMENT_TRIGGERS = Object.freeze(['administrator_recorded', 'administrator_ai_request']);
+export const ASSESSMENT_TRIGGERS = Object.freeze(['administrator_recorded', 'administrator_ai_request', 'automatic_monitoring']);
 
 /** Administrator review classifications. Fixed vocabulary. */
 export const REVIEW_CLASSIFICATIONS = Object.freeze([
@@ -123,6 +120,7 @@ export const FAILURE_REASONS = Object.freeze([
   'control_unavailable',
   'self_investigation_blocked',
   'request_abandoned',
+  'assessment_error',
 ]);
 
 /** Append-only audit event types. */

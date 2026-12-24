@@ -1,0 +1,140 @@
+{
+  "name": "GuardianMonitorState",
+  "type": "object",
+  "description": "GUARDIAN-02. The single durable record of Guardian's own scheduled monitoring: where it has reached, whether a run is in progress, and whether recent runs succeeded. Kept apart from GuardianControl so the worker can never write the pause state or its own authority. No record means automatic monitoring has never started. Written only by runGuardianMonitor, plus health_alert_at, which is claimed by the independent System Health Watchdog. Holds no dealer, client or project identity.",
+  "properties": {
+    "record_key": {
+      "type": "string",
+      "default": "guardian_monitor"
+    },
+    "run_token": {
+      "type": "string",
+      "nullable": true,
+      "description": "Token of the run in progress. Still present after its lease has expired means that run was interrupted."
+    },
+    "lease_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "Until when the run in progress holds the only right to assess."
+    },
+    "monitoring_from": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The earliest occurrence automatic monitoring covers. Older history is never scanned."
+    },
+    "cursor_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of the last occurrence handled, in order."
+    },
+    "cursor_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Occurrences already handled at exactly cursor_at, so none is repeated or missed."
+    },
+    "retry_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Occurrences whose assessment failed and will be tried again, up to three attempts in total."
+    },
+    "last_attempt_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "last_success_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "last_outcome": {
+      "type": "string",
+      "nullable": true,
+      "enum": [
+        "running",
+        "completed",
+        "paused",
+        "blocked",
+        "failed"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "gray",
+        "yellow",
+        "red"
+      ]
+    },
+    "last_failure_reason": {
+      "type": "string",
+      "nullable": true,
+      "description": "Fixed-vocabulary reason. Never an error message."
+    },
+    "last_assessed_occurrence_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "last_assessed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "last_run": {
+      "type": "object",
+      "nullable": true,
+      "description": "{ assessed, skipped, failed, duration_ms } of the last finished run.",
+      "properties": {}
+    },
+    "consecutive_failures": {
+      "type": "number",
+      "default": 0
+    },
+    "interrupted_runs": {
+      "type": "number",
+      "default": 0
+    },
+    "failed_assessments": {
+      "type": "number",
+      "default": 0,
+      "description": "Failed assessment attempts since monitoring began."
+    },
+    "health_alert_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the independent watchdog last reported this monitor as unhealthy. At most one report in 24 hours."
+    }
+  },
+  "required": [
+    "record_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    }
+  }
+}

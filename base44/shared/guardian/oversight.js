@@ -15,7 +15,6 @@ import {
   DEFAULT_CONTROL,
   LIMITS,
   MAXIMUM_AUTHORITY_LEVEL,
-  MONITORING_MODE,
   RESERVED_AUTHORITY_LEVELS,
 } from './policy.js';
 
@@ -90,7 +89,6 @@ export function operationalStatus(control) {
   const state = readControlState(control);
   const paused = state.configurationValid ? !state.enabled : false;
   return {
-    monitoringMode: MONITORING_MODE,
     configurationValid: state.configurationValid,
     configurationReason: state.reason,
     paused,
@@ -179,6 +177,16 @@ export function evaluateRequest({ isMasterAdmin, control, intent, context = {} }
   }
 
   return allow(state);
+}
+
+/**
+ * GUARDIAN-02 — whether a scheduled monitoring run may process anything. The
+ * same stored pause state and authority level govern it. The schedule holds no
+ * administrator rights, so it can never reach any intent above.
+ */
+export function evaluateMonitorRun({ control, available }) {
+  if (!available) return deny('guardian_control_unavailable', 503, 'The Guardian control record could not be read.');
+  return evaluateRequest({ isMasterAdmin: true, control, intent: 'begin_assessment' });
 }
 
 /**
