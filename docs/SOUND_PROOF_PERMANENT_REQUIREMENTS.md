@@ -1114,6 +1114,49 @@ must not publish engineering, alter a live project or modify an issued document.
 
 ---
 
+## 17. Guardian: continuous read-only monitoring (GUARDIAN-02)
+
+- **Level 1 and read-only.** Scheduled monitoring reads incident evidence and writes only
+  its own assessments and monitoring state. It receives a fixed list of methods, never the
+  database client, so nothing else can be reached. It never closes, changes or deletes an
+  incident, retries dealer work, or sends an email.
+- **Independent alerts.** Incident recording and dealer-impact emails never depend on
+  Guardian. They continue unchanged when Guardian is paused, broken or absent.
+- **Pause.** Pausing stops all new assessments, including part-way through a run. Waiting
+  incidents are assessed after an administrator resumes. Monitoring never resumes itself.
+- **Bounded and interruption-safe.** Runs are every 15 minutes, at most 50 occurrences
+  each, in order from a stored position. The first run looks back 24 hours. An assessment is
+  written before the position moves, and an assessed occurrence is never assessed again. A
+  failed assessment is kept, linked and retried, up to three attempts.
+- **No routine AI.** The deterministic rules are used alone. The AI second opinion stays
+  administrator-initiated, and its hourly limit covers all requests together.
+- **Repeats need a real match.** A shared HTTP status or generic message never joins two
+  failures. A lost connection or an unresponsive device at two dealers is never called a
+  common fault. A record too general to compare says so.
+- **Recovery needs evidence.** Recovery is stated only from a recorded recovery or a later
+  completed operation on the same design. Otherwise it is not established.
+- **Guardian is watched by something else.** The System Health Watchdog reports three missed
+  or three failed runs, once in 24 hours. Guardian never assesses its own incidents.
+- **Identity stays with the incident.** Dealer and project names are read from the original
+  occurrence for display and never copied into Guardian's history.
+- **Rate limits.** The browser alone decides whether a failed request is reported. A verified
+  rate limit is waited out and is not reported as a failure.
+
+**Enforced by**
+
+| Concern | Authority |
+|---|---|
+| Monitoring run, position and retries | `base44/shared/guardian/monitor.js` |
+| Permitted reads and writes | `base44/shared/guardian/monitorStore.js` |
+| Pause and authority level | `evaluateMonitorRun` in `base44/shared/guardian/oversight.js` |
+| Impact, recurrence and recovery | `base44/shared/guardian/patterns.js` |
+| Administrator summary | `base44/shared/guardian/briefing.js` |
+| Independent stall detection | `base44/shared/systemHealth/guardianWatch.js`, called by `runSystemHealthWatchdog` |
+| Schedule | `base44/workflows/Guardian Monitoring.jsonc` |
+| Regression protection | `test/guardian02-monitoring.test.mjs`, `test/guardian01a-oversight.test.mjs` |
+
+---
+
 ## Working rules that follow from the above
 
 1. Change the smallest thing that removes the defect.

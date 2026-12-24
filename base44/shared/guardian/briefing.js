@@ -20,7 +20,7 @@ const CAUSE_RULES = new Set(['writer_disabled', 'verification_wording', 'product
 
 const IMPACT = {
   interrupted: 'Recorded as interrupting the dealer\'s work.',
-  unconfirmed: 'Dealer impact is not confirmed.',
+  unconfirmed: 'Not confirmed.',
 };
 const RECOVERY = {
   recovered: 'Recovered. Later related work completed.',
