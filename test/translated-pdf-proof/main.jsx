@@ -71,7 +71,7 @@ async function draw(pdf, sheet) {
 
 const app = document.getElementById('root');
 app.innerHTML = '<main style="padding:16px;background:#eee;font:14px sans-serif"><ul id="log" style="columns:2"></ul><div id="sheet" style="display:grid;grid-template-columns:repeat(2,max-content);gap:12px"></div></main><div id="document"></div>';
+window.addEventListener('error', (event) => report('Page error', false, `${event.message} ${event.error?.stack?.split('\n').slice(1, 4).join(' ') || ''}`));
 createRoot(document.getElementById('document')).render(type === 'proposal' ? <SyntheticProposal /> : <SyntheticReport />);
-const log = document.getElementById('log');
-const report = (name, passed, detail = '') => { const line = document.createElement('li'); line.style.color = passed ? '#164' : '#b00'; line.textContent = `${passed ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`; log.append(line); };
+function report(name, passed, detail = '') { const line = document.createElement('li'); line.style.color = passed ? '#164' : '#b00'; line.textContent = `${passed ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`; document.getElementById('log').append(line); }
 prove(report).then((pdf) => draw(pdf, document.getElementById('sheet'))).then(() => report('Finished', true)).catch((error) => report('Stopped', false, `${error.message} ${error.stack?.split('\n')[1] || ''} ${JSON.stringify(error.captureDiagnostics?.clippedPages || '')}`));
