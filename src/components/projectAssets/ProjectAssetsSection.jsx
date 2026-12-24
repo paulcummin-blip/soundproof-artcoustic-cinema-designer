@@ -1,3 +1,4 @@
+import { base44 } from '@/api/base44Client';
 import { privatePhoto, readPhoto } from '@/components/library/gallery/privateImage';
 /**
  * ProjectAssetsSection
