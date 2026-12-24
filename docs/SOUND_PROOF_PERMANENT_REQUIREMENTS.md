@@ -1432,3 +1432,10 @@ Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
 `base44/shared/proposalWriter/sectionRewriteGuidance.js` and
 `base44/shared/productSheetContext.js`. Protected by
 `test/adi-writer-03a-premium-parity.test.mjs`.
+
+### HEALTH-22 · First opens and six-overhead grading
+
+- A confirmed master administrator working in isolated dev data may create an internal test project when the account row is absent. Keep authenticated ownership. Never attach a dealer or consume credits on that path. Preserve Production eligibility checks and commercial holds.
+- Claim an empty first version atomically per project across lazy and batch loads. Return the verified saved version. Never repeat an uncertain insert or silently select between multiple unlinked originals. Never open another version’s report when the loaded record is unresolved.
+- P10 counts the physical middle pair once under TL/TR or TML/TMR. Preserve saved positions. New installations use the same corrected scoring authority.
+- Regression coverage lives in test/health22-first-open.test.mjs and test/fixtures/health22-cinemas.json.
