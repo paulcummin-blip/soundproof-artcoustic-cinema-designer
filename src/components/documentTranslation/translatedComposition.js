@@ -56,8 +56,10 @@ async function withCopy({ composition, nodeHtml, styles }, work, { ready = true 
     }
     const root = copy.querySelector(composition.nodeSelector);
     if (ready) {
-      const readiness = await preparePrintDocument({ win: frame.contentWindow, doc: copy, root });
-      if (!readiness.ready) throw new Error(describePrintReadinessFailure(readiness));
+      // Off-screen frames can stop receiving animation ticks. The visible host
+      // supplies the clock while every measurement still uses the cloned document.
+      const readiness = await preparePrintDocument({ win: frame.ownerDocument.defaultView, doc: copy, root });
+      if (!readiness.ready) throw new Error(describePrintReadinessFailure(readiness) + (readiness.diagnostics?.conditionNotMet ? " (" + readiness.diagnostics.conditionNotMet + ")" : ""));
     }
     return await work(root, copy);
   } finally { frame.remove(); }
