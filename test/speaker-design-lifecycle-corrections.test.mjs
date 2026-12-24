@@ -45,6 +45,7 @@ const baseStored = (overrides = {}) => ({
 test('TEST 1 — concurrent callers share one in-flight Promise', () => {
   assert.match(ENSURE, /const inflight = new Map\(\)/);
   assert.match(ENSURE, /const existing = inflight\.get\(key\)/);
+  assert.match(ENSURE, /regenerate = false/);
   assert.match(ENSURE, /if \(existing\) \{[\s\S]*?return existing;/);
   // The Promise is removed only after it settles, so the outcome is shared.
   assert.match(ENSURE, /\.finally\(\(\) => \{[\s\S]*?inflight\.delete\(key\)/);
@@ -175,7 +176,8 @@ test('TEST 9b — selectStoredSpeakerDesign filters by project id', () => {
 test('TEST 10 — repeated saves reuse a matching stored export instead of duplicating', () => {
   // The reuse path runs before any build or store, so a second save for the
   // same fingerprint finds the existing record and returns 'reused'.
-  assert.match(ENSURE, /if \(engineeringFingerprint\) \{[\s\S]*?records\.find/);
+  assert.match(ENSURE, /regenerate = false/);
+  assert.match(ENSURE, /if \(engineeringFingerprint && !regenerate\) \{[\s\S]*?records\.find/);
   assert.match(ENSURE, /return \{ status: 'reused', record: match \};/);
 });
 
