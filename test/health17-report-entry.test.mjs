@@ -6,7 +6,10 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 const page=fs.readFileSync('src/pages/RP22ClientReport.jsx','utf8');
-const source=page.slice(page.indexOf('export default function RP22ClientReport'),page.indexOf('function GenerateClientReport('));
+const start=page.indexOf('export default function RP22ClientReport');
+const end=page.indexOf('\n}',start);
+assert.ok(start>=0 && end>start,'the report entry component must exist');
+const source=page.slice(start,end+2);
 const js=transformSync(source,{loader:'jsx',format:'cjs'}).code;
 const owner={id:'owner'},recipient={id:'recipient'};
 const lease={projectId:'p',status:'editing',designerEntry:'controlled',session:'fixture',fence:3,expiresAt:Date.now()+120000};

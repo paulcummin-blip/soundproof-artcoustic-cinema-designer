@@ -142,3 +142,49 @@ test('300 mm ceiling faces warn at a 149 mm edge and clear at 151 mm', async () 
     }
   }
 });
+
+// Placement consumes room geometry as read-only input, including nested points.
+// Freeze each object so a temporary in-place move followed by a reset fails too.
+function freezeGeometry(value) {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) freezeGeometry(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+const {door} = await import('./fixtures/initialPlacementRooms.mjs');
+for (const {fixtureRoom} of JSON.parse(fs.readFileSync(new URL('./fixtures/health22-cinemas.json', import.meta.url)))) {
+  for (const blocked of [false,true]) {
+    test(fixtureRoom.name+' holds seats, RSP, room elements and installed speakers fixed · '+(blocked?'obstructed':'clear'),()=>{
+      const {widthM:w,lengthM:l,heightM:h}=fixtureRoom.dims;
+      const elements=blocked?[
+        door('left',0,{length_m:l}),
+        {id:'k', type:'skylight', surface:'ceiling', x_m:w/2, y_m:l/2, length_m:w, width_m:l},
+        {id:'p', type:'projector', wall:'rear', x_lens_m:w/2, y_lens_m:l-0.8, z_lens_m:h-0.2,
+          body_width_m:0.46, body_height_m:0.21, body_depth_m:0.517},
+        {id:'c', type:'custom_wall', restriction:'on', thickness_m:0.1, p1:{x:0.2,y:l-1}, p2:{x:0.2,y:l}},
+      ]:[];
+      const room=freezeGeometry(structuredClone({...fixtureRoom,elements}));
+      const before=structuredClone(room);
+      const d=openDesign(room);
+      const positions=()=>d.speakers().filter(s=>s.model && !/^(none|off)$/i.test(s.model)).map(s=>[s.role,structuredClone(s.position)]);
+      const verify=(installed)=>{
+        assert.deepEqual(room,before);
+        assert.deepEqual(globalThis.__app.seatingPositions,before.seats);
+        assert.deepEqual(globalThis.__app.roomElements,before.elements);
+        assert.deepEqual(globalThis.__app.roomDims,before.dims);
+        assert.deepEqual([globalThis.__app.mlpX_m,globalThis.__app.mlpY_m],[before.rsp.x,before.rsp.y]);
+        for(const [role,position] of installed) assert.deepEqual(d.at(role),position,role);
+      };
+      try {
+        const fronts=positions();
+        d.chooseSurrounds(); verify(fronts);
+        const bed=positions(); assert.ok(bed.length>fronts.length);
+        d.chooseOverheads(); verify(bed);
+        const installed=positions(); assert.ok(installed.length>bed.length);
+        d.setRoom(freezeGeometry(structuredClone(before))); verify(installed);
+        d.chooseOverheads(); verify(installed);
+      } finally {d.close();}
+    });
+  }
+}
