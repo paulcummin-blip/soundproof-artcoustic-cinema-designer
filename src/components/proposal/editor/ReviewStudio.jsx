@@ -58,7 +58,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   if(layer?.document_issued||!v||!context.projectName||!revision||!frame.current)return;
   if(proof&&proof.key!==key){setProof(null);setStage('edit');display(false);}
   let live=true,dispose;
-  setReady(false);warn('');show(null);
+  setReady(false);warn('');
   const timeout=setTimeout(()=>{if(live)warn('The pages are taking longer than expected. Check the images and try again.');},35000);
   const tick=requestAnimationFrame(async()=>{
    try{
@@ -150,7 +150,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     <h1 className="text-[21px] font-normal leading-tight mt-1">{context.projectName||p.title}</h1></div>
    <div className="flex items-center gap-3 text-sm">
    {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
-    <button className={action04} disabled={!ready||!!issues||!!panel||dirty||!!busy||loading} onClick={finish}>Finish</button></>:
+    <button className={action04} disabled={!ready||!!issues||block||!!picked||!!book?.unused.length} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
     <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
     <><button className={soft04} onClick={revise}>New revision</button>{translate}<button className={action04} onClick={download}>Download PDF</button></>}
