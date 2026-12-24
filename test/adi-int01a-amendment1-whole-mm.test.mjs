@@ -19,8 +19,8 @@ import {
 
 const mm = (metres) => Math.round(Number(metres) * 1000);
 
-// The commit rule of the dimension field, reproduced exactly: a typed value that
-// displays identically to the stored dimension is not a dimensional edit.
+// The commit rule of the dimension field for a retyped reading. The real controls,
+// including a 1 mm edit that reads the same, are covered by adi-int01a2-regional-acceptance.
 function commit(valueM, typedText, unit) {
   const shown = formatLengthValue(valueM, unit);
   const text = String(typedText).trim();

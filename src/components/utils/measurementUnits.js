@@ -258,7 +258,7 @@ export function lengthStepInUnit(stepM, unit) {
 // Imperial drafts may contain feet and inch marks, fractions, typographic
 // primes and an explicitly labelled metric measurement. Permissive while typing;
 // parseLengthInput decides on commit.
-const IMPERIAL_DRAFT_PATTERN = /^-?[\d\s'′’"″.,\/a-zA-Z½¼¾⅛⅜⅝⅞]*$/;
+const IMPERIAL_DRAFT_PATTERN = /^-?[\d\s'′’‘`´"″”“.,\/a-zA-Z½¼¾⅛⅜⅝⅞]*$/;
 
 /** Allowed typing pattern for a draft field in this unit. */
 export function lengthDraftPattern(unit) {

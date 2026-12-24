@@ -82,11 +82,11 @@ test('technical language-code entry stays available', () => {
   assert.ok(page.includes('placeholder="BCP 47 code, e.g. fr-CH"'));
 });
 
-test('no operational Imperial preference is offered', () => {
+test('Imperial is offered only where the server permits it (ADI-INT-01A.2)', () => {
   const page = readPage();
-  assert.ok(page.includes("k==='units'?[['metric','Metric']]:codes"));
+  assert.ok(page.includes("(k==='units'?(data.measurement?.systems||['metric'])"));
   assert.equal(page.includes("['imperial','Imperial']"), false);
-  assert.ok(page.includes("return k==='units'?'Metric':'English';"));
+  assert.ok(page.includes("return k==='units'?nameOf(data.measurement?.default||'metric'):'English';"));
 });
 
 test('the British English master and canonical locale are unchanged', () => {
