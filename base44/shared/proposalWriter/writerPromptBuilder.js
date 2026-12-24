@@ -407,7 +407,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
       'key_performance_highlights',
     ]) : []),
     ...(!isDesignIntent ? [
-      'For a single cinema, give the reader time to imagine watching a film here. Where supported, develop each sound section in two short paragraphs. Pick a recognisable moment and follow it through to a real choice in this design, how it works from the relevant seats and why the client would care. Vary the scene and rhythm. The introduction already covers a creaking floorboard, passing bus, ticking watch, slamming door and a moving voice. Do not repeat them. For example, consider how a soft bed of street noise holds a scene together across camera cuts. Keep examples hypothetical. Never infer room treatment, measured audibility or client preferences. For Overall Design, aim for two or three developed paragraphs (around 110–150 words where evidence allows), drawing a personal conclusion from the brief and a specific design decision. Respect the existing limits and evidence rules. Never pad thin evidence.',
+      "For a single cinema the introduction already illustrates how film sound works. Write the rest about the actual room. No invented film scenes, fictional sound effects or staged anecdotes anywhere. Explain the listening consequence through the seating, the sightline, the chosen speakers or a specific point the installer raised. When explaining dialogue, connect where the voice appears to why it helps you follow the conversation. Do not assume intelligibility has been measured. Let each section find its own length. Use a second paragraph only if it adds a different point. Never pad thin evidence.",
       'EXPERIENCE LEADS, THE EVIDENCE CONFIRMS: in every one of these sections the client\'s experience and the design decision behind it lead, with its recorded reason, and a figure supports the point where one genuinely helps. The order within a section follows the design\'s own story and is never a fixed sequence. Where this section list and the narrative priority block above differ in wording, the priority governs the order of the meaning and this list governs what the section is for.',
     ] : []),
     ...(!isDesignIntent ? [
@@ -513,7 +513,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     ] : []),
     ...(cinema && !correction?.needed && !briefRevision?.needed ? [finalReading(input)] : []),
     ...(!isDesignIntent && !correction?.needed && !briefRevision?.needed ? [
-      "Final evidence check across all sections. For each claim check the subject, seat group and result against its own citation. Keep aims as aims. Remove unsupported claims. State real limits plainly without recommending future work. End each paragraph when the reader has the point."
+      "Final evidence check across all sections. For each claim check the subject, seat group and result against its own citation. Keep aims as aims. Remove invented scenes. Cut repeated claims about scale and avoid promises of viewing comfort. State real limits plainly without recommending future work. End each paragraph when the reader has the point."
     ] : []),
     '=== WHAT TO RETURN ===',
     `Return one JSON object only, matching the output schema in the input exactly (${WRITER_OUTPUT_MODE}).`,
