@@ -1,3 +1,4 @@
+import {projectPhoto} from '@/shared/reportVisualContext';
 import React from 'react';
 import { proposalRoleStyle } from '@/components/proposal/typography/proposalTypography';
 import {
@@ -18,7 +19,7 @@ export default function ProposalGalleryFigure({ asset, className = '', preserveN
   const natural = preserveNatural || imagePresentationOf(asset) === IMAGE_PRESENTATION.FULL_WIDTH;
   return (
     <figure className={`pp-gallery__figure ${className}`.trim()}>
-      <img src={asset.file_url} alt={asset.caption || 'Project image'}
+      <img data-photo-slot={asset.account_id && projectPhoto(asset,{...asset,selected_version_ids:[]})?'slot-'+asset.id:undefined} src={asset.file_url} alt={asset.caption || 'Project image'}
         style={natural ? NATURAL_PRESENTATION : undefined} />
       {asset.caption ? (
         <figcaption className="pp-gallery__caption" style={proposalRoleStyle('caption')}>

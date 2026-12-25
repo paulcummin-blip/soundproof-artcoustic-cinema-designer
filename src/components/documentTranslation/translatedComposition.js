@@ -28,7 +28,10 @@ export function cloneEnglish(type, { photoLayout = '' } = {}) {
   const composition = ISSUED_DOCUMENT_COMPOSITION[KIND[type].documentType];
   const node = document.querySelector(composition.nodeSelector)?.cloneNode(true);
   if (!node) throw new Error('The English document is not ready yet.');
-  if (photoLayout) applyPhotos(node, JSON.parse(photoLayout));
+  if (photoLayout) {
+    applyPhotos(node, JSON.parse(photoLayout));
+    if(JSON.parse(node.dataset.unplacedPhotos||'[]').length)throw Error('A photograph needs repositioning before translation.');
+  }
   return { composition, photoLayout, nodeHtml: node.outerHTML.replace(/<\/script/gi, '<\\/script'), styles: captureStylesMarkup(document) };
 }
 

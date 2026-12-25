@@ -8,10 +8,12 @@ const subjects=['system_design_summary','spatial_resolution','dynamic_range','ti
 // Never create an additional page to accommodate an optional photograph.
 export async function photoSpaces(root,layout,style){
  const doc=root.ownerDocument;
- const unused=new Set(Object.keys(layout).filter(k=>k.startsWith('slot-extra-')));
+ const unused=new Set(Object.keys(layout).filter(k=>k.startsWith('slot-extra-')&&!layout[k].mode));
  const targets=[];
+ for(const slot of JSON.parse(root.dataset.unplacedPhotos||'[]'))unused.add(slot);
  for(const subject of subjects){
   const slot='slot-extra-'+subject;
+  if(!layout[slot] || layout[slot].mode)continue;
   const nodes=root.querySelectorAll('[data-editorial-section="'+subject+'"]');
   const page=nodes[nodes.length-1]?.closest('.pp-page');
   if(!page||page.querySelector('img,table,figure')||page.matches('.pp-page--highlights'))continue;

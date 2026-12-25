@@ -126,6 +126,7 @@ export function fitMediaUnit(unit, prefix, measureUnits, options = {}) {
  * @returns {boolean} whether the unit fitted at its reserved size.
  */
 export function reserveMediaUnit(unit, prefix, measureUnits) {
+  if(unit.source?.matches?.('[data-flow-photo]') || unit.source?.querySelector?.('[data-flow-photo]')) return false;
   const budgetMm = measureUnits(prefix).availableMm;
   // A FULL WIDTH photograph is a page element, not a space-filler: it is composed
   // at the full content width in its own proportions and is NEVER reduced to fit

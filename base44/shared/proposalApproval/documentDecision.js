@@ -55,15 +55,26 @@ export async function decisionAction({api,user,access,p,v,body:b,layer,origin,co
   if(!/^(cover|slot-[a-zA-Z0-9_-]{1,120})$/.test(b.slot))return fail('Choose a photograph from the proposal.');
   const edits=JSON.parse(p.photo_layout||'{}');
   if(!b.photo)delete edits[b.slot];
+  else if(b.photo.removed===true){
+    if(b.slot==='cover'||/^slot-(extra|flow)-/.test(b.slot))return fail('Choose a body photograph.');
+    edits[b.slot]={removed:true};
+  }
   else{
    if(!validCrop(b.photo))return fail('Check the crop.');
-   const {id,x,y,zoom}=b.photo;
+   const {id,x,y,zoom,mode,anchor}=b.photo;
+   const positioned=mode!==undefined||anchor!==undefined;
+   if(positioned && (b.slot==='cover'||!['full','left','right'].includes(mode)||
+      typeof anchor!=='string'||!/^[a-z_]{1,64}-[0-9]{1,4}$/.test(anchor)||
+      !v.document_sections.some(s=>s.section_type===anchor.split('-')[0]&&s.is_enabled!==false)))
+     return fail('Choose a highlighted paragraph.');
+   if(positioned&&Object.entries(edits).some(([k,e])=>k!==b.slot&&e.anchor===anchor))return fail('That paragraph already has a photograph. Choose another.');
+   if(b.slot.startsWith('slot-flow-')&&!positioned)return fail('Choose a position.');
    const project=b.photo.source==='project';
    const asset=project && id ? await api.entities.ProposalAsset.get(id) : id?await api.entities.ArtcousticImage.get(id):null;
    if(project&&!projectPhoto(asset,p))return fail('Choose a photograph available for this design.',403);
-   if(b.slot.startsWith('slot-extra-')&&!asset)return fail('Choose a photograph.');
+   if(/^slot-(extra|flow)-/.test(b.slot)&&!asset)return fail('Choose a photograph.');
    if(id && (!asset?.file_url||asset.archived===true))return fail('This image is no longer in the library.');
-   edits[b.slot]={id:id||null,url:asset?.file_url||null,x,y,zoom,...(project?{source:"project",caption:asset.artcoustic_label|| (asset.artcoustic_library_id?"Artcoustic imagery (illustrative)":"") }:{})};
+   edits[b.slot]={...(positioned?{mode,anchor}:{}),id:id||null,url:asset?.file_url||null,x,y,zoom,...(project?{source:"project",caption:asset.artcoustic_label|| (asset.artcoustic_library_id?"Artcoustic imagery (illustrative)":"") }:{})};
   }
   const value=JSON.stringify(edits);
   if(control)await control.saveDecision({photo_layout:value});

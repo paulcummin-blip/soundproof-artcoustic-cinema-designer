@@ -25,7 +25,7 @@ export function pageMeasurement(page) {
     bottom = Math.max(bottom, childRect.bottom + margin);
     // A fixed-height or flex wrapper must not hide overflowing descendants.
     for (const node of child.querySelectorAll('*')) {
-      if (node.tagName === 'STYLE') continue;
+      if (node.tagName === 'STYLE' || node.matches('img[data-photo-slot]') && node.closest('[data-crop-frame]')) continue;
       bottom = Math.max(bottom, node.getBoundingClientRect().bottom);
     }
   }

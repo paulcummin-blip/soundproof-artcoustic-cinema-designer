@@ -164,6 +164,7 @@ export function proposalContentUnits(page, measureUnits) {
   for (let index = 0; index < units.length; index += 1) {
     const unit = units[index];
     if (unit.source.matches?.('.kph-table__note,.pp-endnote') && index > 0) units[index - 1].keepNext = true;
+    if (unit.source.matches?.('[data-flow-photo]') && units[index+1]?.source.matches?.('p')) unit.keepNext=true;
     if (unit.source.matches?.('img') && units[index + 1]?.source.matches?.('figcaption')) unit.keepNext = true;
     // A heading keeps its first image with it. A gallery photograph is content in
     // its own right, so it never drags the next photograph onto its own sheet.

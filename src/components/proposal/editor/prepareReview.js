@@ -1,3 +1,4 @@
+import {placePhotos,photoTargets} from './flowPhotos';
 import { mentionsCost } from '../proposalVoice.js';
 import { resolvePhotoLayout } from '@/components/library/gallery/privateImage';
 import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
@@ -18,11 +19,12 @@ export function photoStyle(photo){
  clipPath:'inset('+[photo.y,100-photo.x,100-photo.y,photo.x].map(x=>x*amount+'%').join(' ')+')'};
 }
 export function applyPhotos(root,layout){
+ placePhotos(root,layout);
  const photos=[...root.querySelectorAll('img[data-photo-slot]')];
  const selected=JSON.parse(root.dataset.selectedImages||'[]');
  const substitutions=new Map();
  for(const [slot,edit] of Object.entries(layout)){
-  if(slot.startsWith('slot-extra-'))continue;
+  if(edit.mode||edit.removed||slot.startsWith('slot-extra-'))continue;
   const img=photos.find(x=>x.dataset.photoSlot===slot);
   if(!img)throw Error('A selected photograph moved. Restore the image layout before finishing.');
   if(edit.url){
@@ -69,7 +71,7 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
   });
  }
  const published=composeBrowserProposal(doc);
- const {targets,unused}=await photoSpaces(published,layout,photoStyle);
+ const {unused}=await photoSpaces(published,layout,photoStyle);
  if(!valid())return;
  const snapshot={...snapshotIssuedComposition(documentType,published),styles};
  const css=doc.createElement('style');
@@ -95,20 +97,42 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
  for(const img of published.querySelectorAll('img[data-photo-slot]')){
    const key=img.dataset.photoSlot;
    const rect=img.getBoundingClientRect();
-   const slot=key==='cover'?img.closest('.proposal-print-cover'):img;
-   if(slot)activate(slot,{slot:key,url:img.src,ratio:img.offsetWidth/img.offsetHeight||rect.width/rect.height,photo:layout[key]},key==='cover'?'Edit cover photograph':'Edit photograph');
+   const slot=key==='cover'?img.closest('.proposal-print-cover'):img.closest('[data-crop-frame]')||img;
+   if(slot)activate(slot,{slot:key,anchor:layout[key]?.anchor||img.dataset.homeAnchor||published.querySelector('p[data-photo-anchor]')?.dataset.photoAnchor,url:img.src,ratio:img.offsetWidth/img.offsetHeight||rect.width/rect.height,photo:layout[key]},key==='cover'?'Edit cover photograph':'Edit photograph');
  }
  doc.addEventListener('drop',e=>e.preventDefault());
- for(const {box,page,slot,ratio} of targets){
-   box.textContent='Add a photograph here';
-   box.style.cssText+=';display:none;place-items:center;border:2px dashed #537465;background:#f0f5ef;color:#213428;box-sizing:border-box';
-   box.dataset.optional='true';
-   page.append(box);
-   activate(box,{slot,ratio,empty:true},'Add photograph');
+ const targets=photoTargets(published);
+ let active=false;
+ for(const {p,anchor} of targets){
+   const label=p.getAttribute('aria-label'),oldTitle=p.title;
+   const place=e=>{
+    if(!active)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    onSelect({slot:'slot-flow-'+crypto.randomUUID(),anchor,empty:true},e.type==='drop');
+   };
+   p.addEventListener('dragover',e=>{if(active){e.preventDefault();e.dataTransfer.dropEffect='copy';p.style.backgroundColor='#cfe4d6'}});
+   p.addEventListener('dragleave',()=>p.style.removeProperty('background-color'));
+   p.addEventListener('drop',place,true);
+   p.addEventListener('click',place,true);
+   p.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key))place(e)},true);
+   p.togglePlacement=value=>{
+     if(value){
+       p.setAttribute('role','button');p.tabIndex=0;
+       p.title='Place image before this paragraph';
+       p.setAttribute('aria-label','Place image · '+p.textContent.slice(0,52));
+       p.style.outline='2px dashed #537465';p.style.outlineOffset='3px';
+     }else{
+       p.title=oldTitle;
+       if(label)p.setAttribute('aria-label',label);
+       else for(const k of ['aria-label','role','tabindex'])p.removeAttribute(k);
+       for(const k of ['outline','outline-offset','background-color'])p.style.removeProperty(k);
+     }
+   };
  }
  const choosing=value=>{
-   for(const {box} of targets)box.style.display=value?'grid':'none';
-   for(const el of published.querySelectorAll('[data-drop-photo]'))el.style.outline=value?'3px solid #659572':'';
+   active=!!value;
+   for(const {p} of targets)p.togglePlacement(active);
+   for(const el of published.querySelectorAll('[data-drop-photo]'))el.style.outline=value&&!value.moving?'3px solid #659572':'';
  };
  const pages=[...published.querySelectorAll(':scope > .proposal-print-cover, :scope > .pp-page')];
  const adjust=()=>{doc.documentElement.style.zoom=String(Math.min(1,(frame.clientWidth-28)/795));};
