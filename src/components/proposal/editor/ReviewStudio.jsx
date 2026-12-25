@@ -1,3 +1,4 @@
+import {testing,startProof,Pairs} from './ReviewPairTest';
 import {resolvePhotoLayout} from '@/components/library/gallery/privateImage';
 import {projectPhoto} from '@/shared/reportVisualContext';
 import {documentEditingFields} from '@/components/state/documentEditingAuthority';
@@ -119,10 +120,11 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     const [check,who,source]=await Promise.all([readAction({...args,action:'check_pages'}),identity(),resolveProposalExportSource(p)]);
     if(!check?.ok||source.sourceStatusAtExport!=='current')throw Error('The saved design needs checking before approval.');
     const filename=buildProposalReportTitle(who?.projectName||context.projectName,p.proposal_type,{dealerName:who?.dealerName,clientName:who?.clientName,projectReference:who?.projectReference,versionNames:who?.versionNames||versions});
-    const artifact=await captureCompositionToPdf({...book.snapshot,onProgress:({message})=>status((message||'Preparing PDF…').replace(/report/gi,'proposal'))});
+    const paired=testing?startProof(frame.current,book.snapshot.compositionInventory):null;
+    const artifact=await captureCompositionToPdf({...book.snapshot,...(paired?{onPagesPrepared:r=>{paired.rasters=r}}:{}),onProgress:({message})=>status((message||'Preparing PDF…').replace(/report/gi,'proposal'))});
     if(artifact.pageCount!==book.snapshot.compositionInventory.length)throw Error('The page count changed. Please check the proposal.');
     const sha=await hashPdf(artifact.blob);
-    setProof({artifact,snapshot:book.snapshot,key,filename,sha});display(false);setStage('proof');
+    setProof({paired,artifact,snapshot:book.snapshot,key,filename,sha});display(false);setStage('proof');
   });
  }
  function issue(){
@@ -169,7 +171,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    <div><button className="text-xs tracking-widest uppercase text-[#636b63]" onClick={library} disabled={dirty||!!busy}>‹ Project Library</button>
     <h1 className="text-[21px] font-normal leading-tight mt-1">{context.projectName||p.title}</h1></div>
    <div className="flex items-center gap-3 text-sm">
-   {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
+   {testing&&<span>Paired review · {p.title}</span>} {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
     <button className={action04} disabled={!ready||!!issues||block||!!picked||!!book?.unused.length} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
     <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key||proof?.snapshot!==book?.snapshot} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
@@ -190,7 +192,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    <div className="flex-1 min-w-0 relative">
     <iframe title="Review and edit proposal" className="border-0 w-full h-full" style={{visibility:editing&&ready?'visible':'hidden'}} sandbox="allow-same-origin" ref={frame}/>
     {editing&&!ready&&!notice&&!issues&&<p className="absolute inset-0 grid place-content-center text-sm">Preparing the proposal…</p>}
-    {!editing&&proof&&<div className="absolute inset-0"><Suspense fallback={<p>Opening PDF…</p>}><ReviewPdf artifact={proof.artifact} onReady={display}/></Suspense></div>}
+    {!editing&&proof&&<div className="absolute inset-0"><Suspense fallback={<p>Opening PDF…</p>}><ReviewPdf paired={proof.paired} artifact={proof.artifact} onReady={display}/></Suspense></div>}
    </div>
    {editing&&book&&<aside ref={tools} className="w-[390px] shrink-0 max-md:w-full max-md:h-[42%] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
      {panel?.brief&&<button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>}
@@ -219,6 +221,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
      </>}
    </aside>}
   </div>
+  {proof?.paired&&pdfReady&&checking&&<Pairs test={proof.paired} sha={proof.sha}/>}
   {pages}
  </div>
 }
