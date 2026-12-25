@@ -580,24 +580,6 @@ export default function ProposalAssetsPanel({
       <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePicked} />
 
       <ImageDropArea onFiles={handleFiles} disabled={uploading || !uploadGroup}>
-{['preview--sound-proof-cinema-designer.base44.app','preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app'].includes(location.hostname) && ['6b2d6c0a8d4097f2be9c6633','6b2d6c0a8d4097f2be9c6634'].includes(projectId) && <div style={{padding:8}}>
-<button type="button" disabled={uploading||!uploadGroup} onClick={async()=>{
-const isA=projectId.endsWith('33'); const me=await base44.auth.me();
-if(me.email!=='sp-isolation-'+(isA?'a':'b')+'-241226-7c93@example.com'){setNotice('QA dealer required');return;}
-const c=document.createElement('canvas');c.width=720;c.height=480;const x=c.getContext('2d');
-x.fillStyle=isA?'#ff9900':'#0066ff';x.fillRect(0,0,720,480);x.font='36px sans-serif';x.fillStyle='#fff';x.fillText(isA?'QA 06B AMBER':'QA 06B BLUE',150,220);
-c.toBlob(blob=>handleFiles([new File([blob],'QA06B.png',{type:'image/png'})]),'image/png')
-}}>06B add sample</button> · <button type="button" onClick={async()=>{
-const isA=projectId.endsWith('33'),me=await base44.auth.me(),other=isA?'6b2d6c0a8d4097f2be9c6634':'6b2d6c0a8d4097f2be9c6633';
-if(me.email!=='sp-isolation-'+(isA?'a':'b')+'-241226-7c93@example.com'){setNotice('QA dealer required');return;}
-const read=async (pid,aid)=>{try{let r=await base44.functions.invoke('privateProjectImage',{action:'read',project_id:pid,asset_id:aid});return r.data?.content?'image returned':'empty'}catch(e){return String(e.status||e.response?.status||'unknown')}};
-const own=assets.find(a=>a.privateReference&&a.created_date?.startsWith('2026-12-25'));
-if(!own){setNotice('No new sample yet');return;}
-localStorage.setItem('report-06b-'+projectId,own.id);
-const foreign=localStorage.getItem('report-06b-'+other);
-const ok=await read(projectId,own.id);
-setNotice('QA 06B own '+ok+(foreign?' other '+await read(other,foreign)+' swapped '+await read(projectId,foreign):' awaiting other sample'))
-}}>06B check test pair</button></div>}
         {!uploadGroup && selectedScope!=null ? <p className="mb-4 text-sm text-[#625143]">Choose All versions or a specific design above to add images.</p> : <ImageGalleryToolbar
           count={totalShown}
           uploading={uploading}
