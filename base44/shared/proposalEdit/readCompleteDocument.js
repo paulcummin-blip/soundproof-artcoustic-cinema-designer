@@ -1,3 +1,4 @@
+import {ownedDocumentPhotos} from '../privatePhotoRead.js';
 import {digest} from '../proposalApproval/documentDecision.js';
 import { validateCompleteDocument } from './completeDocumentValidation.js';
 import { buildOptionGuidance } from '../proposalWriter/writerOptionGuidance.js';
@@ -19,10 +20,10 @@ export async function readCompleteDocument(entities, proposal, history = {}) {
   const query = { proposal_id: proposal.id };
   const [sections, generationRecords, editRecords, assets] = await Promise.all([
     readProposalRecords(entities.ProposalSection, query), history.generationRecords || readProposalRecords(entities.ProposalGeneration, query),
-    history.editRecords || readProposalRecords(entities.ProposalEdit, query), readProposalRecords(entities.ProposalAsset, { project_id: proposal.project_id }),
+    history.editRecords || readProposalRecords(entities.ProposalEdit, query), readProposalRecords(entities.ProposalAsset, { project_id: proposal.project_id, account_id: proposal.account_id }),
   ]);
   const ids = proposal.selected_version_ids?.length ? proposal.selected_version_ids : [proposal.version_id].filter(Boolean);
-  const eligible = assets.filter(asset => asset.scope !== 'version' || ids.includes(asset.version_id));
+  const eligible = ownedDocumentPhotos(assets,proposal.project_id,proposal.account_id,ids);
   const validation = validateCompleteDocument({ proposal, sections, generationRecords, editRecords,
     optionGuidance: buildOptionGuidance(eligible), privateNotes: eligible.map(asset => asset.comparison_note),
     publishedAssetText: eligible.filter(asset => asset.usage !== 'do_not_use' && asset.proposal_importance !== 'Do Not Use')

@@ -1,4 +1,4 @@
-import { withPrivatePhotos } from '../privatePhotoRead.js';
+import { readReportPhotos, withPrivatePhotos } from '../privatePhotoRead.js';
 import { currentBrief, asBrief } from '../clientBrief.js';
 import { freezeInstallerComments } from '../installerDirection.js';
 import { REPORT_MODEL } from './reportWriter.js';
@@ -148,10 +148,7 @@ export async function buildReportDesignIntentAttempt({
   // writes the text-only narrative it has always written. The renders are
   // NON-AUTHORITATIVE: they add no fact, override no canonical value, and are read
   // only as soft context for the room the client is buying.
-  const assetPage = await entities.ProposalAsset
-    .filter({ project_id: projectId }, { limit: 100 })
-    .catch(() => null);
-  const libraryImages = Array.isArray(assetPage) ? assetPage : assetPage?.items || [];
+  const libraryImages = await readReportPhotos(entities,project,version.id);
 
   // ── THE SAVED DESIGNER CONTEXT for this version ──
   // The designer's own explanations of design decisions the engineering evidence

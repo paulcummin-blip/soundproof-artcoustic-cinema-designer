@@ -67,3 +67,20 @@ export function withPrivatePhotos(invoke,readPrivatePhoto,project,assets,version
   return Object.assign(send,invoke);
 }
 export {types,bad,id,rows};
+
+// Privileged reviewers may see several dealers. Only the parent project's rows
+// may influence a document. Check again after reading, including pinned readers.
+export function ownedDocumentPhotos(assets,projectId,accountId,versionIds){
+  if(!projectId || !accountId)return [];
+  return assets.filter(asset=>asset?.project_id===projectId && asset.account_id===accountId &&
+    (asset.scope!=='version' || (!!asset.version_id && versionIds.includes(asset.version_id))));
+}
+
+export async function readReportPhotos(entities,project,versionId){
+  if(!project?.id || !project.account_id || !versionId)return [];
+  const page=await entities.ProposalAsset.filter({
+    project_id:project.id,account_id:project.account_id
+  },{limit:100}).catch(()=>null);
+  const assets=rows(page);
+  return ownedDocumentPhotos(Array.isArray(assets)?assets:[],project.id,project.account_id,[versionId]);
+}

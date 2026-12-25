@@ -1,3 +1,4 @@
+import { readReportPhotos, withPrivatePhotos, writerImage } from '../../shared/privatePhotoRead.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { readProposalReportEvidence } from '../../shared/proposalReportEvidenceReader.js';
 import { buildProposalEvidence, proposalEvidenceFingerprint } from '../../shared/proposalEvidence/proposalEvidenceBuilder.js';
@@ -247,7 +248,7 @@ async function runModel({ base44, model, prompt, fingerprint, part = null }) {
  */
 async function designIntentVisualComparison({ base44, user, projectId, versionId }) {
   // Both the user client and the service client are wrapped: the service role is used
-  // ONLY to read the writer's own switch and the published-engineering authority, and
+  // ONLY for writer settings, engineering evidence and private image receipts, and
   // through this guard it cannot write either.
   const guarded = readOnlyEntities(base44.entities);
   const guardedService = readOnlyEntities(base44.asServiceRole.entities);
@@ -281,10 +282,11 @@ async function designIntentVisualComparison({ base44, user, projectId, versionId
   });
 
   // The Project Library's image METADATA, read with the designer's own session.
-  const assetPage = await guarded.entities.ProposalAsset
-    .filter({ project_id: projectId }, { limit: 100 })
-    .catch(() => null);
-  const libraryImages = assetPage?.items || [];
+  const libraryImages = await readReportPhotos(guarded.entities,project,version.id);
+  const readPhoto = (owner,asset)=>writerImage({
+    entities:guardedService.entities,
+    integrations:{Core:{CreateFileSignedUrl:args=>base44.asServiceRole.integrations.Core.CreateFileSignedUrl(args)}}
+  },owner,asset);
 
   const result = await runDesignIntentVisualComparison({
     flag,
@@ -319,7 +321,8 @@ async function designIntentVisualComparison({ base44, user, projectId, versionId
       briefSupplied: false, // private project notes are not client context
     }),
     // The one provider call, the same integration the production writer uses.
-    invokeLLM: (request) => base44.integrations.Core.InvokeLLM(request),
+    invokeLLM: withPrivatePhotos((request) => base44.integrations.Core.InvokeLLM(request),
+      readPhoto,project,libraryImages,version.id),
   });
 
   const attempts = [...guarded.attempts, ...guardedService.attempts];
