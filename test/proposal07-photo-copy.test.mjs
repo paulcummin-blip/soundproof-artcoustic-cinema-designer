@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {attempt} from './fixtures/proposalGenerationFixtures.mjs';
+import {twoOptions} from './fixtures/proposalEvidenceFixtures.mjs';
+import {validDraft} from './fixtures/proposalWriterFixtures.mjs';
+import {composeWriterSectionBodies} from '../base44/shared/proposalWriter/writerSectionMapping.js';
+import {documentKey,hasDecision,matchPreview} from '../base44/shared/proposalApproval/documentDecision.js';
+import {readCompleteDocument} from '../base44/shared/proposalEdit/readCompleteDocument.js';
+
+async function fixture(){
+  const f=attempt({versions:twoOptions().slice(0,1),draft(input){
+    const d=validDraft(input);
+    d.sections.find(s=>s.section==='what_changes').text='The picture and sound belong together.';
+    return d;
+  }});
+  assert.equal(f.validation.valid,true);
+  const source={id:'source',project_id:'project',account_id:'dealer',proposal_type:'system_summary',
+    status:'generated',version_id:'a',selected_version_ids:['a'],engineering_snapshot:{identity:{projectId:'project',versionId:'a'}}};
+  const draft={...structuredClone(source),id:'draft',status:'draft',parent_proposal_id:'source',
+    creation_request_id:'request',photo_layout:JSON.stringify({'slot-photo':{mode:'right',anchor:'system_design_summary-0',zoom:1,x:50,y:50}})};
+  const gen={proposal_id:source.id,generation_id:'written',status:'valid_generated',project_id:source.project_id,
+    account_id:source.account_id,gpt_output:f.output,gpt_input:f.writerInput,validation_result:f.validation,
+    evidence_pack:f.pack,evidence_pack_fingerprint:f.pack.pack_fingerprint};
+  const original=composeWriterSectionBodies({output:f.output,mode:'single'}).bodies.map((s,i)=>({
+    proposal_id:source.id,id:'s'+i,body:s.html,section_type:s.section_type,title:s.section_type,order_index:i}));
+  const rows=original.map((s,i)=>({...s,id:'d'+i,proposal_id:draft.id}));
+  const edits=[],generations=[gen];
+  const table=list=>({filter:async query=>list.filter(row=>Object.entries(query).every(([k,v])=>row[k]===v))});
+  const db={Proposal:table([source,draft]),ProposalGeneration:table(generations),ProposalEdit:table(edits),
+    ProposalAsset:table([]),ProposalSection:table([...rows,...original])};
+  const checked=await readCompleteDocument(db,source);
+  assert.equal(checked.valid,true,JSON.stringify(checked.errors).slice(0,450));
+  source.review_receipts=JSON.stringify([{revision:await documentKey(source,checked),generation_id:gen.generation_id}]);
+  return {rows,draft,source,edits,generations,read:()=>readCompleteDocument(db,draft)};
+}
+test('a saved layout revalidates the same wording without inheriting approval or modifying the original',async()=>{
+  const {source,draft,read}=await fixture();
+  const before=structuredClone(source),proof=await read();
+  assert.equal(proof.valid,true);
+  assert.deepEqual(source,before);
+  assert.equal(await hasDecision(draft,proof),false);
+  assert.ok(proof.document_sections.every(s=>s.proposal_id===draft.id));
+  assert.ok(matchPreview(draft,proof,{rendered_sections:proof.document_sections,engineering_snapshot:draft.engineering_snapshot}).allowed);
+  assert.deepEqual(proof,await read());
+});
+for(const [label,change] of Object.entries({
+  account:x=>x.draft.account_id='elsewhere',project:x=>x.draft.project_id='elsewhere',
+  engineering:x=>x.draft.engineering_snapshot.changed=true,brief:x=>x.draft.client_brief='New',
+  wording:x=>x.rows[0].body+=' Extra',order:x=>x.rows[0].order_index=44,
+  stale:x=>x.source.title='Changed',unapproved:x=>x.source.review_receipts=null,
+  failed:x=>x.generations.push({proposal_id:x.draft.id,generation_id:'bad',status:'validation_failed'}),
+  edit:x=>x.edits.push({proposal_id:x.draft.id,edit_id:'bad',validation_status:'needs_human_review'})
+})) test('blocks photo copy with mismatched or missing evidence – '+label,async()=>{
+  const x=await fixture();change(x);assert.equal((await x.read()).valid,false);
+});
