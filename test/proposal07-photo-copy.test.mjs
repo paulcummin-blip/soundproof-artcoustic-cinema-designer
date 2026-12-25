@@ -56,3 +56,29 @@ for(const [label,change] of Object.entries({
 })) test('blocks photo copy with mismatched or missing evidence – '+label,async()=>{
   const x=await fixture();change(x);assert.equal((await x.read()).valid,false);
 });
+
+test('failure messages distinguish the blocked copy from its source without leaking dealer data',async()=>{
+  const x=await fixture();
+  const original=x.source.review_receipts;
+  x.source.review_receipts=null;
+  const missing=await x.read();
+  assert.equal(missing.valid,false);
+  assert.match(missing.blocked_reason,/unavailable/);
+  x.source.review_receipts=original;
+  x.draft.account_id='other';
+  const inaccessible=await x.read();
+  assert.equal(inaccessible.blocked_reason,missing.blocked_reason);
+  x.draft.account_id=x.source.account_id;
+  x.source.title='Changed';
+  const stale=await x.read();
+  assert.equal(stale.valid,false);
+  assert.match(stale.blocked_reason,/since approval/);
+  x.rows[0].body+=' Edited text';
+  const changed=await x.read();
+  assert.equal(changed.valid,false);
+  assert.match(changed.blocked_reason,/sections in this copy/);
+  assert.ok(changed.errors.some(e=>e.code==='copy_not_valid'));
+  assert.equal(matchPreview(x.draft,changed,{rendered_sections:changed.document_sections,engineering_snapshot:x.draft.engineering_snapshot}).allowed,false);
+  x.draft.client_brief='A different brief';
+  assert.match((await x.read()).blocked_reason,/design or brief/);
+});
