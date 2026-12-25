@@ -58,7 +58,7 @@ import {
   settleIllustrationAttemptFailure,
 } from "./isometricPreparation";
 
-const RENDER_WIDTH = 1200; // verify clean Preview
+const RENDER_WIDTH = 1200;
 const RENDER_HEIGHT = 1600;
 
 const LOG_PREFIX = "[IsometricReportImage]";
