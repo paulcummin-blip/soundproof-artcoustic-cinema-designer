@@ -97,3 +97,26 @@ test('an absent table and its empty schema default match without dropping popula
   x.rows[0].metadata.other=[];
   assert.equal((await x.read()).valid,false);
 });
+
+import {sourcePhotoHistory} from '../base44/shared/proposalEdit/sourcePhotoHistory.js';
+import {digest} from '../base44/shared/proposalApproval/documentDecision.js';
+test('a sample restoration can reconstruct a prior timestamp only for the complete unchanged restored record',async()=>{
+  const project={id:'project',account_id:'dealer',is_sample:true};
+  const source={project_id:project.id,account_id:project.account_id};
+  const db={Project:{get:async()=>project}};
+  const row={...source,id:'detail',file_url:'photo',caption:'Caption',is_sample:true,updated_date:'2026-06-03T01:00:00.000000'};
+  const at='2026-06-02T01:00:00Z', old='2026-06-01T01:00:00.000000';
+  const dates={[await digest(row)]:old};
+  const history=(change={},when=at)=>sourcePhotoHistory(db,source,[{...row,...change}],when,dates);
+  assert.deepEqual(await history(),[{...row,updated_date:old}]);
+  for (const patch of [{id:'other'},{caption:'Other'},{file_url:'other'},{is_sample:false},{updated_date:'2026-06-04T01:00:00.000000'}])
+    assert.equal(await history(patch),null);
+  assert.equal(await history({},'2026-06-04T00:00:00Z'),null);
+  assert.equal(await history({},'2026-05-25T00:00:00Z'),null);
+  assert.equal(await history({},'not a date'),null);
+  project.is_sample=false;
+  assert.equal(await history(),null);
+  project.is_sample=true;
+  project.account_id='another';
+  assert.equal(await history(),null);
+});
