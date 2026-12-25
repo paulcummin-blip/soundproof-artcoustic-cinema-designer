@@ -116,6 +116,10 @@ import { buildProjectReportTitle } from '@/components/report/reportPdfTitle';
 
 export default function RP22ClientReport() {
   const [params, setParams] = useSearchParams();
+  // Capture the selection alongside the creation request. Consuming the action
+  // replaces the navigation entry before the generating child mounts.
+  const location = useLocation();
+  const [selection] = React.useState(() => location.state?.reportPhotos);
   const { intent, consumed } = useConsumedReportActionIntent(params, setParams);
   const [completed, setCompleted] = React.useState(false);
   // REPORT-05A: the verified completion carries the project, version and elapsed time of the
@@ -158,12 +162,12 @@ export default function RP22ClientReport() {
   }
   return <>
     {editing.paused && <EditingPause control={editing} />}
-    <GenerateClientReport reportIntent={intent} onStored={onStored} />
+    <GenerateClientReport reportIntent={intent} onStored={onStored} selection={selection} />
   </>;
 }
 
 export { GenerateClientReport as TmpGenerateClientReport }; // TEMP REPORT-05B.1 probe
-function GenerateClientReport({ reportIntent, onStored }) {
+function GenerateClientReport({ reportIntent, onStored, selection }) {
   useMeasurementPreferenceVersion(); // restate dimensions if the account's units arrive after the page
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -716,7 +720,6 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // composition authority (projectReportRegistry) owns the document — the section
   // order, each page's heading and continuation state, and the P1–P21 inclusion
   // rule. No competing page order or heading logic exists here.
-  const selection = useLocation().state?.reportPhotos;
   const photos = useReportPhotos(projectId, authority.versionId, selection);
   const basePages = useProjectReportPages({
     hydrating,
@@ -1038,7 +1041,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     payload: snapshotPayload,
     reportSource: { project: projectDetails, engineeringSummary, app: appState,
       presentation: { seatingPositions, placedSpeakers, priceData: reportPricing.priceSummary } },
-    ready: !translating && reportReady && orderedPages.length > 0 && snapshotSaveReady,
+    ready: !translating && !photos.pending && reportReady && orderedPages.length > 0 && snapshotSaveReady,
   });
 
   // ── Report actions requested by the link that opened this report ──────────
