@@ -580,7 +580,7 @@ export default function ProposalAssetsPanel({
       <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePicked} />
 
       <ImageDropArea onFiles={handleFiles} disabled={uploading || !uploadGroup}>
-{location.hostname==='preview--sound-proof-cinema-designer.base44.app' && ['6b2d6c0a8d4097f2be9c6633','6b2d6c0a8d4097f2be9c6634'].includes(projectId) && <div style={{padding:8}}>
+{['preview--sound-proof-cinema-designer.base44.app','preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app'].includes(location.hostname) && ['6b2d6c0a8d4097f2be9c6633','6b2d6c0a8d4097f2be9c6634'].includes(projectId) && <div style={{padding:8}}>
 <button type="button" disabled={uploading||!uploadGroup} onClick={async()=>{
 const isA=projectId.endsWith('33'); const me=await base44.auth.me();
 if(me.email!=='sp-isolation-'+(isA?'a':'b')+'-241226-7c93@example.com'){setNotice('QA dealer required');return;}
