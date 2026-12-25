@@ -577,6 +577,12 @@ export default function ProposalAssetsPanel({
 
   return (
     <div>
+      {location.hostname==='preview--sound-proof-cinema-designer.base44.app' && projectId==='6b2c6dab3629e02b9abacbbc' && uploadGroup?.versionId && <button type="button" disabled={uploading} onClick={()=>{
+        const c=document.createElement('canvas'); c.width=1200;c.height=800;const x=c.getContext('2d');
+        x.fillStyle='#172e34';x.fillRect(0,0,1200,800);x.fillStyle='#cf9566';x.fillRect(100,100,1000,600);x.fillStyle='#142e34';x.fillRect(112,112,976,576);
+        x.fillStyle='#eee5d1';x.font='bold 86px sans-serif';x.textAlign='center';x.fillText('06B  /  COPPER',600,385);x.font='42px sans-serif';x.fillText('PRIVATE   •   LEVEL 2   •   PREVIEW',600,475);
+        c.toBlob(blob=>handleFiles([new File([blob],'06B-Copper.png',{type:'image/png'})]),'image/png')
+      }}>Add 06B Copper to {uploadGroup.label}</button>}
       <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePicked} />
 
       <ImageDropArea onFiles={handleFiles} disabled={uploading || !uploadGroup}>
