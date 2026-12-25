@@ -1,5 +1,5 @@
 import { draftReviewMessage } from '../../shared/proposalWriter/draftReviewMessage.js';
-import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
+import { CLIENT_PROMPT_VERSION as WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/clientProposalVoice.js';
 import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';
 import { sharedProposalGenerationAccess } from '../../shared/sharedProposalDocuments.js';
 import { contextRevision } from '../../shared/designContext/designContextPersistence.js';
