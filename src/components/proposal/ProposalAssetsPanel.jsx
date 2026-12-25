@@ -88,7 +88,7 @@ export default function ProposalAssetsPanel({
   const [openId, setOpenId] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const fileInputRef = useRef(null);
+  const fileInputRef = useRef(null); // verify clean Preview
 
   // The current project identity is held in a ref so the stable load callback
   // always reads the live project. The state machine's activeProjectId is
