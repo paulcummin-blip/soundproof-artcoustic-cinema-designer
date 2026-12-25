@@ -1,3 +1,4 @@
+import {reportFontCSS} from '@/components/library/reportCaptureFont';
 import {placePhotos,photoTargets} from './flowPhotos';
 import { mentionsCost } from '../proposalVoice.js';
 import { resolvePhotoLayout } from '@/components/library/gallery/privateImage';
@@ -49,7 +50,7 @@ export function applyPhotos(root,layout){
 export async function prepareReview({frame,documentType,layer,projectPhotos=[],onSelect,position,valid}){
  const source=findPrintNode();
  if(!source)throw Error('The document has not opened yet. Try again.');
- const styles=captureStylesMarkup(document);
+ const styles=captureStylesMarkup(document)+'\n'+reportFontCSS;
  const clone=source.cloneNode(true);
  const layout=resolvePhotoLayout(JSON.parse(layer.photo_layout||'{}'),projectPhotos);
  applyPhotos(clone,layout);
@@ -57,6 +58,8 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
  if(!doc)throw Error('Review window unavailable.');
  doc.open();doc.write(captureDocumentHtml({nodeHtml:clone.outerHTML,styles,bodyClass:'proposal-export-mode'}));doc.close();
  const root=doc.querySelector('.proposal-print-portal');
+ if(doc.fonts?.load)await doc.fonts.load('16px "Didact Gothic"');
+ if(!valid())return;
  const ready=await preparePrintDocument({doc,root});
  if(!valid())return;
  if(!ready.ready)throw Error(describePrintReadinessFailure(ready));
