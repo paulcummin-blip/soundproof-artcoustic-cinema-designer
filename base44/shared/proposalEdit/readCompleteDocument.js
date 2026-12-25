@@ -1,5 +1,5 @@
+import {digest,hasDecision,decisions} from '../proposalApproval/documentDecision.js';
 import {ownedDocumentPhotos} from '../privatePhotoRead.js';
-import {digest} from '../proposalApproval/documentDecision.js';
 import { validateCompleteDocument } from './completeDocumentValidation.js';
 import { buildOptionGuidance } from '../proposalWriter/writerOptionGuidance.js';
 
@@ -24,14 +24,60 @@ export async function readCompleteDocument(entities, proposal, history = {}) {
   ]);
   const ids = proposal.selected_version_ids?.length ? proposal.selected_version_ids : [proposal.version_id].filter(Boolean);
   const eligible = ownedDocumentPhotos(assets,proposal.project_id,proposal.account_id,ids);
-  const validation = validateCompleteDocument({ proposal, sections, generationRecords, editRecords,
+  const inputs = {
     optionGuidance: buildOptionGuidance(eligible), privateNotes: eligible.map(asset => asset.comparison_note),
     publishedAssetText: eligible.filter(asset => asset.usage !== 'do_not_use' && asset.proposal_importance !== 'Do Not Use')
-      .flatMap(asset => [asset.caption, asset.comparison_option_label, asset.comparison_group]) });
+      .flatMap(asset => [asset.caption, asset.comparison_option_label, asset.comparison_group]) };
   // The stored rows travel with the validation. Whether a section's approval still
   // counts is judged against BOTH the wording the document publishes and the wording
   // the editor shows, and only the stored record carries the second of those — so
   // the approval authority is given it here rather than re-reading the rows.
   const image_revision=await digest(eligible.map(({id,updated_date,file_url})=>[id,updated_date,file_url]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+  const checked = !generationRecords.length && !editRecords.length
+    ? await validatePhotoDuplicate(entities, proposal, sections, inputs, image_revision)
+    : null;
+  const validation = checked || validateCompleteDocument({ proposal, sections, generationRecords, editRecords, ...inputs });
   return { ...validation, image_revision, sections };
+}
+
+// A photo-only duplicate has no generation of its own. Its original's writing
+// evidence can be checked again, but neither its approval nor its editable
+// generation is transferred. Never follow a chain of copies.
+async function validatePhotoDuplicate(entities, proposal, sections, inputs, image_revision) {
+  const parentId = proposal.parent_proposal_id;
+  if (proposal.status !== 'draft' || !proposal.photo_layout || !proposal.creation_request_id ||
+      !proposal.account_id || !proposal.project_id || !parentId || parentId === proposal.id ||
+      !['single','system_summary'].includes(proposal.proposal_type) ||
+      !entities.Proposal?.filter) return null;
+  const scope = {id:parentId, project_id:proposal.project_id, account_id:proposal.account_id};
+  const parents = await readProposalRecords(entities.Proposal, scope);
+  const source = parents[0];
+  if (parents.length !== 1 || !source || Object.keys(scope).some(k=>source[k]!==scope[k]) ||
+      !source.review_receipts || source.status === 'archived') return null;
+
+  const design = p => [p.proposal_type, p.version_id || null, p.selected_version_ids || [],
+    p.engineering_snapshot, p.client_brief || '', p.narrative_brief || null, p.template || null];
+  if (await digest(design(source)) !== await digest(design(proposal))) return null;
+  const query = {proposal_id:parentId};
+  const [original, generationRecords, editRecords] = await Promise.all([
+    readProposalRecords(entities.ProposalSection, query),
+    readProposalRecords(entities.ProposalGeneration, query),
+    readProposalRecords(entities.ProposalEdit, query)
+  ]);
+  if (!generationRecords.length || !sections.length ||
+      [...original,...generationRecords,...editRecords].some(row=>row.proposal_id!==parentId ||
+        (row.account_id && row.account_id!==proposal.account_id) ||
+        (row.project_id && row.project_id!==proposal.project_id))) return null;
+  const copy = rows => rows.map(s=>[s.section_type,s.section_key,s.title,s.body||'',s.dealer_notes||'',
+    s.order_index,s.is_enabled!==false]).sort((a,b)=>a[5]-b[5] || String(a[0]).localeCompare(String(b[0])));
+  if (await digest(copy(original)) !== await digest(copy(sections))) return null;
+  const validate = (p, rows) => validateCompleteDocument({...inputs, proposal:p, sections:rows, generationRecords, editRecords});
+  const verified = validate(source, original);
+  const receipt = decisions(source).at(-1);
+  if (!receipt || !verified.valid || verified.generation_id!==receipt.generation_id ||
+      (verified.edit_id||null)!==(receipt.edit_id||null) ||
+      !await hasDecision(source,{...verified,image_revision})) return null;
+  const result = validate(proposal, sections);
+  if (!result.valid || await digest(copy(result.document_sections)) !== await digest(copy(verified.document_sections))) return null;
+  return result;
 }
