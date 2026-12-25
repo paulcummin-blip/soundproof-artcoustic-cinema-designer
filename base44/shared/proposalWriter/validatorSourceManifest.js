@@ -1,6 +1,6 @@
 /** SHA-256 of the bundled validator sources; regenerated with every rules edit. */
 export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
-  'base44/shared/proposalWriter/clientProposalVoice.js': 'f8d11fd768d514e0d8d597f9b2684f0e6584d202ca9d2629644b79cf3c884861',
+  'base44/shared/proposalWriter/clientProposalVoice.js': 'fadcfdc87cde756854b5ca53f38a67c1713e827644d6bf5756836317921b6853',
   'base44/shared/proposalEdit/generatedBody.js': '8bfc5a3a9af41d6a7cd4c54f21a7d1f01fd7b1e920649c9c6a403c98be2dc55e',
   'base44/shared/proposalWriter/writerOutputValidator.js': '1cd713051c9af53f82e9d0bca423f14954c97d521f5093456bad7ef45644ada1',
   'base44/shared/proposalWriter/writerProseScanner.js': '4534c4d2a4c68141432234942ffe1a12d00bae77e3d9fddee560c66d5d1300ee',

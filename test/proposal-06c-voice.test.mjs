@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CLIENT_PROMPT_VERSION, clientWordingIssue} from '../base44/shared/proposalWriter/clientProposalVoice.js';
+import {buildWriterInput} from '../base44/shared/proposalWriter/writerInputBuilder.js';
+import {buildWriterProviderRequest} from '../base44/shared/proposalWriter/writerPromptBuilder.js';
+import {validateWriterOutput} from '../base44/shared/proposalWriter/writerOutputValidator.js';
+import {isEligibleForWordingCorrection} from '../base44/shared/proposalWriter/writerCorrectionPolicy.js';
+import {validDraft} from './fixtures/proposalWriterFixtures.mjs';
+const source=JSON.parse(readFileSync('test/fixtures/marqueeLiveGeneration.json','utf8')).input.evidence_pack;
+for(const mode of ['single','comparison']) test('The '+mode+' proposal has one voice and retains the full engineering record',()=>{
+ const pack={...source, mode, options:source.options.slice(0,mode==='single'?1:2)};
+ const input=buildWriterInput({pack,promptVersion:CLIENT_PROMPT_VERSION});
+ const {prompt}=buildWriterProviderRequest({input});
+ assert.ok(prompt.includes(JSON.stringify(input)));
+ assert.deepEqual(input.evidence_pack,pack);
+ assert.deepEqual(input.allowed_claims,buildWriterInput({pack}).allowed_claims);
+ assert.match(prompt,/Retain every material unresolved limitation/);
+ assert.doesNotMatch(prompt,/worth what it costs|explicitly discuss the range and its investment|lower-priced version records|why a compromise is reasonable/i);
+ const raw=validDraft(input);
+ const draft=typeof raw==='string'?JSON.parse(raw):raw;
+ draft.sections[0].text='The subwoofers present the biggest practical challenge in this room.';
+ const v=validateWriterOutput({input,output:draft});
+ assert.ok(v.violations.some(x=>x.code==='client_proposal_wording'));
+});
+test('Practical and financial boilerplate is a wording issue. Evidence errors are never eligible.',()=>{
+ for(const text of ['The biggest challenge was bass.','The subwoofers present the biggest practical challenge in this room.','We balanced the space they occupy against the need for even bass.','The price is £900.','Worth the investment.','Fits the budget.','An affordable choice.','What works particularly well here is the seating.']) assert.ok(clientWordingIssue(text),text);
+ for(const text of ['The roof limits the available screen height.','The rustle of a costume.','The lateral speakers reach 96 dBC.']) assert.equal(clientWordingIssue(text),null);
+ const issue={code:'client_proposal_wording'};
+ assert.ok(isEligibleForWordingCorrection([issue]).eligible);
+ assert.equal(isEligibleForWordingCorrection([issue,{code:'unsupported_claim'}]).eligible,false);
+});
