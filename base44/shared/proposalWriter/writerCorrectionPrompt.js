@@ -26,6 +26,8 @@ import { WRITER_SECTIONS } from './writerContractSchema.js';
  */
 function rejectionGuidance(code) {
   switch (code) {
+    case 'client_proposal_wording':
+      return 'Follow the wording detail for this section. Keep all supported technical facts and citations. State the practical choice through its effect on the cinema, without cost language, a design challenge or a stock opening.';
     case 'generic_marketing_phrase':
       return 'Replace the generic marketing phrase with a project-specific explanation of what was chosen, why it suits this room, what the client gains and what the engineering supports. Never invent a reason to do it.';
     case 'em_dash_in_narrative':

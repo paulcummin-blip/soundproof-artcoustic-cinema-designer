@@ -1,7 +1,8 @@
 /** SHA-256 of the bundled validator sources; regenerated with every rules edit. */
 export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
+  'base44/shared/proposalWriter/clientProposalVoice.js': 'f8d11fd768d514e0d8d597f9b2684f0e6584d202ca9d2629644b79cf3c884861',
   'base44/shared/proposalEdit/generatedBody.js': '8bfc5a3a9af41d6a7cd4c54f21a7d1f01fd7b1e920649c9c6a403c98be2dc55e',
-  'base44/shared/proposalWriter/writerOutputValidator.js': '696e959b18f44e94a10fddd494be61bf5dd93f8601a4eb01dc5bf229dca62994',
+  'base44/shared/proposalWriter/writerOutputValidator.js': '1cd713051c9af53f82e9d0bca423f14954c97d521f5093456bad7ef45644ada1',
   'base44/shared/proposalWriter/writerProseScanner.js': '4534c4d2a4c68141432234942ffe1a12d00bae77e3d9fddee560c66d5d1300ee',
   'base44/shared/proposalWriter/writerOutputTextRules.js': 'ab466312229102216109229586a07a9e6401820ba3a548f726ee6c5c2618ed74',
   // The established-principle register: which sentences are design reasoning (an
@@ -22,7 +23,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',
   'base44/shared/proposalWriter/writerCabinetLanguage.js': '18e37edb21bd8422c6293c5fde809984d185e7188d0fe4a12fa2ff352d4b72c7',
   'base44/shared/proposalWriter/writerValidationRegister.js': '634502ab07c0bf1b13cfe0879d1e2ca2e85f0419c94f377b266a977c38c07b96',
-  'base44/shared/proposalWriter/writerInputBuilder.js': '4e5b06c1aa097e5cf098451e4f063e83dea71ac882e05d8d8a9eb52557c0ae06',
+  'base44/shared/proposalWriter/writerInputBuilder.js': '0e63593e58333a69c9403f7997e9e3e5830ededd974c7e8f90205db650356a35',
   'base44/shared/productSheetContext.js': '850dbfd1c5b2970ab8b6935f190069e37fbc44feaa2a4d8a30a07a560d202b3a',
   'base44/shared/adiWorkbookSpecs.js': 'fd92b7934581db86eab66eec3a619bc478d35f4ed0ebd7917db028142168cda4',
   // The client narrative register: the story the client is buying, never the
@@ -49,7 +50,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': 'd25559a8bd52bfce4530733606b472e61d08630c6ae93bd94d80b109132dc077',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': 'd0a15a90570692659cf4d5a540634df292f8449193baf5b887ffca0e9efc9f16',
   'base44/shared/proposalWriter/writerSectionMapping.js': '822e2cb2b7fea7df336628bdf9e0438faecb93d6c300fc240297235df14d900d',
   'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
   // The cinema sound editorial knowledge: the opening and overview direction and the

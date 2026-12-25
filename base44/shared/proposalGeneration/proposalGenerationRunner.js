@@ -29,6 +29,7 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
+import { CLIENT_PROMPT_VERSION } from '../proposalWriter/clientProposalVoice.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProposalNarrativeContext } from '../proposalNarrativeContext.js';
 import { buildWriterInput } from '../proposalWriter/writerInputBuilder.js';
@@ -224,6 +225,7 @@ export async function runProposalCopyGeneration({
     // already produced for this proposal, verified against this frozen evidence,
     // and the designer's own brief. Neither is a source of figures.
     writerInput = buildWriterInput({
+      promptVersion: CLIENT_PROMPT_VERSION,
       pack,
       optionGuidance,
       designContext: buildWriterDesignContext({
@@ -351,6 +353,7 @@ export async function runProposalCopyGeneration({
   let record = null;
   try {
     record = history.append({
+      promptVersion: writerInput.prompt_version,
       proposalId: proposal?.id ?? null,
       draftProposalId: proposal?.id ? null : (proposal?.draft_proposal_id ?? null),
       projectId: projectId ?? proposal?.project_id ?? null,

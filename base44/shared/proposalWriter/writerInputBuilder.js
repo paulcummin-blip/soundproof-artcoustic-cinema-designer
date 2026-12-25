@@ -1,3 +1,4 @@
+import { applyClientVoice, CLIENT_PROMPT_VERSION } from './clientProposalVoice.js';
 import { sheetContext } from '../productSheetContext.js';
 import {opening,overview} from './cinemaEditorial.js';
 /**
@@ -413,6 +414,7 @@ export function buildWriterInput({
 
   // The same content fingerprint authority the pack uses, so an input and the
   // pack it was built from are identified the same way and can never drift.
+  if (promptVersion === CLIENT_PROMPT_VERSION) applyClientVoice(core);
   return { ...core, input_fingerprint: proposalEvidenceFingerprint(core) };
 }
 

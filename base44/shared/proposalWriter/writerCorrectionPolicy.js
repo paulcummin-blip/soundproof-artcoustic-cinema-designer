@@ -48,6 +48,7 @@ import { WRITER_REJECTION } from './writerContractSchema.js';
  * is refused, never accepted.
  */
 export const WORDING_CORRECTION_ELIGIBLE_REJECTIONS = Object.freeze([
+  'client_proposal_wording',
   WRITER_REJECTION.GENERIC_MARKETING_PHRASE,
   WRITER_REJECTION.EM_DASH_IN_NARRATIVE,
   WRITER_REJECTION.STOCK_CONNECTIVE,

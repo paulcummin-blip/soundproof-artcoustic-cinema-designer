@@ -200,6 +200,8 @@ function indexSections({ draft, violations, sections = WRITER_SECTIONS }) {
  * @param {Object|string} output — the returned draft (an object, or raw JSON text)
  * @returns {{ valid: boolean, contract_version, pack_fingerprint, sections, violations }}
  */
+import { CLIENT_PROMPT_VERSION, clientWordingIssue } from './clientProposalVoice.js';
+
 export function validateWriterOutput({ input, output } = {}) {
   const violations = [];
   let draft = output;
@@ -311,6 +313,10 @@ export function validateWriterOutput({ input, output } = {}) {
       }
     }
 
+    if (!input.design_intent_scope && input.prompt_version === CLIENT_PROMPT_VERSION) {
+      const detail = clientWordingIssue(text);
+      if (detail) violations.push(violation('client_proposal_wording', {section: spec.section, detail}));
+    }
     violations.push(...scanProse({
       input,
       vocabulary,

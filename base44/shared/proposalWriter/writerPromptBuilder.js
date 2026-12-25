@@ -231,6 +231,8 @@ export function writerOutputJsonSchema(sections = null) {
  * @param {Object} input.input — buildWriterInput output
  * @returns {string}
  */
+import { clientVoicePrompt, CLIENT_PROMPT_VERSION } from './clientProposalVoice.js';
+
 export function buildWriterPrompt({ input, briefRevision = null, correction = null } = {}) {
   if (!input || typeof input !== 'object' || !input.evidence_pack?.pack_fingerprint) {
     throw new Error('A writer input built from the frozen evidence pack is required: the writer is given no other source.');
@@ -243,6 +245,9 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
   // section guidance. The proposal path and every other proposal section are
   // unchanged.
   const isDesignIntent = !!input.design_intent_scope;
+  if (!isDesignIntent && input.prompt_version === CLIENT_PROMPT_VERSION) {
+    return clientVoicePrompt(input, correction, briefRevision);
+  }
   // The sections THIS request asks for. A proposal asks for its own set; the
   // report's coordinated commercial narrative asks for six, two of which a
   // proposal never carries, so the instruction and the schema both read the
