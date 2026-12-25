@@ -263,7 +263,7 @@ export default function IsometricReportImage({
 
       // Stage 4: confirm WebGL exists, then create the renderer. An unsupported
       // browser fails here, once, without constructing a renderer.
-      const useCPU = location.hostname==='preview--sound-proof-cinema-designer.base44.app' && readinessKey?.startsWith('6b2c6dab3629e02b9abacbbc::') && !probeWebGlSupport();
+      const useCPU = ['preview--sound-proof-cinema-designer.base44.app','preview-sandbox--6a1166c68ddc81e5ea2cdf6b.base44.app'].includes(location.hostname) && readinessKey?.startsWith('6b2c6dab3629e02b9abacbbc::') && !probeWebGlSupport();
       if (!useCPU && !probeWebGlSupport()) throw illustrationError(ISOMETRIC_FAILURE.WEBGL_UNAVAILABLE,'WebGL unavailable');
       renderer=useCPU?QA3D():new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
       renderer.setPixelRatio(1);
