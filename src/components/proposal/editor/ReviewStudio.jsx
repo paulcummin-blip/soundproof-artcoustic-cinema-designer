@@ -15,7 +15,7 @@ import {buildProposalReportTitle} from '@/components/report/reportPdfTitle';
 import {unresolvedPackageQuantities} from '../print/proposalPackAuthority';
 import {equipmentQuantityMessage} from '../print/equipmentQuantityAuthority';
 import {prepareReview} from './prepareReview';
-import {action04,soft04,messageOf,EditPassage,EditPhoto} from './ReviewTools';
+import {action04,soft04,messageOf,EditPassage,EditPhoto,ImageWidth} from './ReviewTools';
 import BriefEditor from '@/components/projects/ClientBrief';
 import {asBrief} from '../../../../shared/clientBrief.js';
 const ReviewPdf=lazy(()=>import('./ReviewPdf'));
@@ -38,22 +38,33 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  const outdated=!!brief.record?.revision&&!p.metadata?.without_brief&&asBrief(brief.record.summary)!==(p.client_brief||'');
  const key=JSON.stringify([revision,context.projectName,context.clientName,context.projectReference,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images,versions,!!comparison,retry]);
  const [picked,pick]=useState(null);
+ const [mode,setMode]=useState('full'),[brand,setBrand]=useState(false);
+ const widthChoice=useRef(mode);
+ widthChoice.current=mode;
  const choice=useRef(null);
  const block=!ready||dirty||!!panel?.brief||!!panel?.slot||paused||!!busy||loading;
  selection.current=block;
- const choose=asset=>{choice.current=asset;pick(asset);book?.choosing(!!asset);};
+ const choose=asset=>{choice.current=asset;pick(asset);book?.choosing(asset);};
  const onSelect=(item,drop=false)=>{
    if(lock.current||selection.current)return;
    const asset=choice.current;
    if(drop&&!asset)return;
    if(item.empty&&!asset)return;
    if(asset&&!item.slot)return;
-   select(asset?{...item,photo:{source:'project',id:asset.id,url:asset.file_url,x:50,y:50,zoom:1}}:item);
+   if(asset?.moving){
+     if(!item.empty){warn('Choose a highlighted paragraph to move the photograph.');return;}
+     select({...asset.moving,anchor:item.anchor,photo:{...asset.photo,mode:widthChoice.current}});
+   }else if(asset){
+     const mode=item.photo?.mode||widthChoice.current;
+     select({...item,mode,photo:{source:asset.brand?'brand':'project',id:asset.id,url:asset.file_url,x:50,y:50,zoom:1}});
+   }else select(item);
    choice.current=null;pick(null);warn('');
  };
- useEffect(()=>{book?.choosing(!!picked);},[picked,book]);
+ useEffect(()=>{book?.choosing(picked);},[picked,book]);
  const photos=projectPhotos.filter(a=>projectPhoto(a,p));
- const currentPanel=panel||book?.first;
+ const tray=brand?records.filter(a=>a.file_url&&!a.archived).map(a=>({...a,brand:true})):photos;
+ const removed=Object.entries(JSON.parse(layer?.photo_layout||'{}')).filter(([,e])=>e.removed);
+ const currentPanel=panel?.section?panel:book?.first;
  useEffect(()=>{if(panel?.slot)tools.current?.scrollTo(0,0);},[panel?.slot]);
  const tools=useRef(null);
  const remember=()=>{scroll.current=frame.current?.contentWindow?.scrollY||0;};
@@ -79,6 +90,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   return ()=>window.removeEventListener('beforeunload',leave);
  },[busy,dirty]);
  const close=()=>{select(null);mark(false);};
+ const move=photo=>{setMode(photo.mode||'full');choose({moving:panel,photo});close();};
  const issues=error||comparisonBlock||v?.blocked_reason||(layer&&!revision?'The document revision is unavailable. Reopen the draft.':'');
  const args={proposal_id:p.id,revision,rendered_sections:snapshot,engineering_snapshot:p.engineering_snapshot};
  async function work(label,fn){
@@ -92,7 +104,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  }
  function photo(save,slot=panel?.slot){
   return work('Saving image…',async()=>{
-   const res=await readAction({proposal_id:p.id,revision,action:'save_photo',slot,photo:save?.source==="project"?{...save,url:undefined}:save});
+   const res=await readAction({proposal_id:p.id,revision,action:'save_photo',slot,photo:save?{...save,url:undefined}:null});
    if(!res?.ok)throw Error('The image was not saved.');
    await changed();
   });
@@ -184,18 +196,20 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
      {panel?.brief&&<button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>}
      {panel?.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
      <details className="text-sm mt-5"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{p.client_brief||'Design alone'}</p></details></>:
-     panel?.slot?<EditPhoto key={panel.slot} item={panel} records={records} save={photo} busy={paused||!!busy} close={close}/>:
+     panel?.slot?<EditPhoto key={panel.slot} item={panel} photos={photos} records={records} save={photo} move={move} busy={paused||!!busy} close={close}/>:
      <>
       {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
       <section className="mt-6 border-t pt-5 space-y-3">
-       <h2 className="text-xl">Project images</h2>
+       <div className="flex gap-2">{['Project images','Artcoustic Library'].map((name,i)=><button className={soft04+' aria-pressed:bg-[#e8eee8]'} key={name} aria-pressed={brand===!!i} disabled={block||!!picked?.moving} onClick={()=>{choose(null);setBrand(!!i)}}>{name}</button>)}</div>
+       <ImageWidth mode={mode} set={setMode} disabled={block}/>
+       {removed.map(([slot],i)=><button className="underline text-sm" key={slot} disabled={block} onClick={()=>photo(null,slot)}>Restore removed image {i+1}</button>)}
        {context.imageNotice && <p role="status">{context.imageNotice}</p>}
-       {book.unused.map(slot=><div role="alert" key={slot}>The image in {slot.slice(11).replaceAll('_',' ')} no longer fits or could not load. Shorten the text or <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
-       <p className="text-sm">{picked?'Choose a highlighted space or photograph on the page.':photos.length?'Drag a photograph onto the page or select one to see where it fits.':projectPhotos.length?'No photographs are available for this design. Check the version and image settings in the Project Library.':context.imageNotice?null:'Add photographs in the Project Library to use them here.'}</p>
+       {book.unused.map(slot=><div role="alert" key={slot}>A photograph needs a new position. You can <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
+       <p className="text-sm">{picked?'Choose a dashed paragraph to place the image or a photograph to replace it.':tray.length?'Drag a photograph onto a paragraph, or select it to see available positions.':brand?'No Artcoustic images available.':projectPhotos.length?'No photographs are available for this design. Check the version and image settings in the Project Library.':context.imageNotice?null:'Add photographs in the Project Library to use them here.'}</p>
        {picked&&<button className={soft04} onClick={()=>choose(null)}>Cancel selection</button>}
-       <div className="grid grid-cols-2 gap-3">{photos.map(a=><button key={a.id} disabled={block||!ready}
+       <div className="grid grid-cols-2 gap-3">{tray.map(a=><button key={a.id} disabled={block||!ready||!!picked?.moving}
          className={'rounded overflow-hidden '+(picked?.id===a.id?'ring-2 ring-green-900':'')}
-         aria-pressed={picked?.id===a.id} draggable={!block&&ready}
+         aria-pressed={picked?.id===a.id} draggable={!block&&ready&&!picked?.moving}
          onClick={()=>choose(picked?.id===a.id?null:a)}
          onDragStart={e=>{if(block||!ready){e.preventDefault();return;}e.dataTransfer.setData('text/plain','Project photograph');e.dataTransfer.effectAllowed='copy';choose(a);}}
          onDragEnd={()=>choose(null)}>

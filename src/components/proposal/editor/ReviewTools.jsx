@@ -1,3 +1,4 @@
+import {frameRatio,extraSlot} from './flowPhotos';
 import React,{useState,useEffect,useRef} from 'react';
 import {base44} from '@/api/base44Client';
 import {photoStyle} from './prepareReview';
@@ -65,25 +66,74 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
  </div>
 }
 
-export function EditPhoto({item,records,save,busy,close}){
- const [photo,change]=useState(item.photo||{x:50,y:50,zoom:1});
- const [cat,filter]=useState(records.some(a=>a.category==='cinema'&&a.file_url&&!a.archived)?'cinema':'');
+export function ImageWidth({mode,set,disabled}){
+ return <div role="group" aria-label="Image layout" className="grid grid-cols-3 gap-2">
+  {Object.entries({full:'Full width',left:'Half left',right:'Half right'}).map(([value,label])=>
+   <button key={value} type="button" disabled={disabled} aria-pressed={mode===value}
+     className={'border rounded-lg py-2 text-sm disabled:opacity-40 '+(mode===value?'bg-[#e8eee8] ring-1 ring-[#365342] border-[#365342]':'bg-white')}
+     onClick={()=>set(value)}>
+    <svg className="mx-auto mb-1" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true">
+     <g transform={value==='right'?'translate(28,0) scale(-1,1)':undefined}>
+      <rect width={value==='full'?28:13} height={value==='full'?10:15} rx="1" fill="currentColor"/>
+      <path d={value==='full'?'M0 14H28M0 18H22':'M16 2H28M16 6H28M16 10H28M16 14H25M0 18H26'} stroke="currentColor"/>
+     </g>
+    </svg>{label}
+   </button>)}
+ </div>
+}
+
+export function EditPhoto({item,records,photos,save,busy,close,move}){
+ const cover=item.slot==='cover';
+ const free=!cover&&!!item.anchor;
+ const [photo,change]=useState(()=>({
+  x:50,y:50,zoom:1,...item.photo,
+  ...(free?{anchor:item.anchor,mode:item.photo?.mode||item.mode||'full'}:{})
+ }));
+ const [cat,filter]=useState('project');
  const available=records.filter(r=>r.file_url&&!r.archived);
- const shown=available.filter(r=>!cat||r.category===cat);
+ const shown=cat==='project'?photos:available.filter(r=>!cat||r.category===cat);
+ const ratio=free?frameRatio(photo.mode):item.ratio;
+ const start=useRef(null);
+ const bound=v=>Math.max(0,Math.min(100,v));
+ const pan=e=>{
+   const a=start.current;
+   if(!a)return;
+   change(prev=>({...prev,x:a.dx>0.5?bound(a.x-100*(e.clientX-a.clientX)/a.dx):a.x,
+     y:a.dy>0.5?bound(a.y-100*(e.clientY-a.clientY)/a.dy):a.y}));
+ };
  return <div className="space-y-4">
-   <h2 className="text-2xl">{item.slot==='cover'?'Cover photograph':'Photograph'}</h2>
-   <div className="overflow-hidden bg-[#e2e4dc] rounded-md mx-auto" style={{aspectRatio:item.ratio,width:'min(100%, '+(34*item.ratio)+'vh)'}}>
-    <img alt="Proposed crop" className="w-full h-full" src={photo.url||item.url} style={photoStyle(photo)}/>
+   <h2 className="text-2xl">{cover?'Cover photograph':'Edit image'}</h2>
+   {free&&<ImageWidth mode={photo.mode} disabled={busy} set={mode=>change({...photo,mode})}/>}
+   <div className="overflow-hidden bg-[#e2e4dc] rounded-md mx-auto touch-none cursor-grab active:cursor-grabbing"
+    style={{aspectRatio:ratio,width:'min(100%, '+(34*ratio)+'vh)'}}
+    onPointerDown={e=>{
+      const box=e.currentTarget, img=box.firstElementChild;
+      if(!img.naturalWidth||busy)return;
+      const {width:w,height:h}=box.getBoundingClientRect();
+      const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*photo.zoom;
+      start.current={clientX:e.clientX,clientY:e.clientY,x:photo.x,y:photo.y,dx:img.naturalWidth*scale-w,dy:img.naturalHeight*scale-h};
+      box.setPointerCapture(e.pointerId);
+    }} onPointerMove={pan} onLostPointerCapture={()=>{start.current=null}}>
+    <img alt="Proposed crop" draggable={false} className="w-full h-full pointer-events-none" src={photo.url||item.url} style={photoStyle(photo)}/>
    </div>
-   {['x','y','zoom'].map((k,i)=><label className="flex items-center gap-3 text-sm" key={k}><span className="w-24">{['Horizontal','Vertical','Crop'][i]}</span><input type="range" className="flex-1 accent-[#213428]" min={i===2?1:0} max={i===2?2:100} value={photo[k]} step={i===2?0.05:1} onChange={e=>change({...photo,[k]:Number(e.target.value)})}/></label>)}
-   <div className="flex gap-2 flex-wrap"><button disabled={busy} className={action04} onClick={()=>save(photo)}>Save image</button>
-    <button disabled={busy} className={soft04} onClick={()=>save(null)}>{item.slot.startsWith("slot-extra-")?"Remove image":"Restore original"}</button><button className={soft04} onClick={close} disabled={busy}>Cancel</button></div>
-   <div className="flex items-center justify-between gap-2"><h3>Artcoustic Library</h3>
-   <select aria-label="Image category" className="border rounded px-2 py-1 bg-white text-sm" value={cat} onChange={e=>filter(e.target.value)}>
-   <option value="">All images</option>{[...new Set(available.map(r=>r.category).filter(Boolean))].map(c=><option key={c} value={c}>{c.replaceAll('_',' ')}</option>)}</select></div>
-   {!shown.length&&<p className="text-sm">Choose another category to see more photographs.</p>}
+   <p className="text-sm text-[#52665a]">Drag the photograph to adjust the crop.</p>
+   {['x','y','zoom'].map((k,i)=><label className="flex items-center gap-3 text-sm" key={k}><span className="w-24">{['Horizontal','Vertical','Zoom'][i]}</span><input type="range" className="flex-1 accent-[#213428]" min={i===2?1:0} max={i===2?2:100} value={photo[k]} step={i===2?0.05:1} onChange={e=>change({...photo,[k]:Number(e.target.value)})}/></label>)}
+   <div className="flex gap-2 flex-wrap">
+    <button disabled={busy} className={action04} onClick={()=>save(photo)}>Save image</button>
+    {!cover&&<button disabled={busy} className={soft04} onClick={()=>move(photo)}>Move</button>}
+    {!cover&&!item.empty&&<button disabled={busy} className={soft04} onClick={()=>save(extraSlot(item.slot)?null:{removed:true})}>Remove image</button>}
+    {!extraSlot(item.slot)&&<button disabled={busy} className={soft04} onClick={()=>save(null)}>Restore original</button>}
+    <button className={soft04} onClick={close} disabled={busy}>Cancel</button>
+   </div>
+   <div className="flex items-center justify-between gap-2"><h3>Replace image</h3>
+    <select aria-label="Image category" className="border rounded px-2 py-1 bg-white text-sm max-w-[65%]" value={cat} onChange={e=>filter(e.target.value)}>
+      <option value="project">Project images</option>
+      <option value="">Artcoustic Library</option>{[...new Set(available.map(r=>r.category).filter(Boolean))].map(c=><option key={c} value={c}>{c.replaceAll('_',' ')}</option>)}
+    </select>
+   </div>
+   {!shown.length&&<p className="text-sm">Choose another image library.</p>}
    <div className="grid grid-cols-2 gap-2">{shown.map((r,i)=><button aria-label={'Select '+cat+' photograph '+(i+1)} type="button" key={r.id}
-     className={'rounded overflow-hidden '+(photo.id===r.id?'ring-2 ring-[#35513c]':'')} onClick={()=>change({id:r.id,url:r.file_url,x:50,y:50,zoom:1})}>
-     <img className="object-cover w-full aspect-[3/2]" loading="lazy" alt={r.name||r.category} src={r.file_url}/></button>)}</div>
+     className={'rounded overflow-hidden '+(photo.id===r.id?'ring-2 ring-[#35513c]':'')} onClick={()=>change({...photo,source:cat==='project'?'project':'brand',id:r.id,url:r.file_url,x:50,y:50,zoom:1})}>
+     <img className="object-cover w-full aspect-[3/2]" loading="lazy" alt={r.name||r.category||'Photograph'} src={r.file_url}/></button>)}</div>
  </div>
 }
