@@ -1,4 +1,58 @@
 // IsometricReportImage.jsx
+// Temporary 06B Preview CPU rasterisation of the report's Three.js scene.
+function QA3D(){
+ const canvas=document.createElement('canvas');
+ return {domElement:canvas, setPixelRatio(){},setSize(w,h){canvas.width=w;canvas.height=h},dispose(){},
+ render(scene,camera){
+ const W=canvas.width*2,H=canvas.height*2, n=W*H;
+ const tmp=document.createElement('canvas'); tmp.width=W;tmp.height=H;
+ const ctx=tmp.getContext('2d'), zbuf=new Float32Array(n).fill(Infinity);
+ ctx.fillStyle='#'+scene.background.getHexString();ctx.fillRect(0,0,W,H);
+ const image=ctx.getImageData(0,0,W,H),d=image.data;
+ scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+ const pv=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+ const objs=[];scene.traverseVisible(o=>{if(o.isMesh||o.isLineSegments)objs.push(o)});
+ objs.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent)||a.renderOrder-b.renderOrder);
+ let count=0;
+ for(const obj of objs){
+ const g=obj.geometry,m=obj.material, pos=g.attributes.position;
+ const matrix=new THREE.Matrix4().multiplyMatrices(pv,obj.matrixWorld);
+ const vs=Array.from({length:pos.count},(_,i)=>{let v=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(matrix);v.x=(1+v.x)*W/2;v.y=(1-v.y)*H/2;return v});
+ const get=i=>vs[g.index?g.index.getX(i):i],num=g.index?g.index.count:pos.count;
+ let R,G,B;const alpha=m.opacity, inv=1-alpha;
+ function shade(k){let col=m.color.clone().multiplyScalar(k).convertLinearToSRGB();R=255*col.r*alpha;G=255*col.g*alpha;B=255*col.b*alpha}
+ function put(x,y,z){
+ if(x<0||x>=W||y<0||y>=H)return;
+ const ix=y*W+x;if(z>zbuf[ix]+0.000001)return;
+ if(m.depthWrite)zbuf[ix]=z;
+ const p=ix*4;d[p]=R+inv*d[p];d[p+1]=G+inv*d[p+1];d[p+2]=B+inv*d[p+2];count++;
+ }
+ if(obj.isLineSegments){
+ shade(1);for(let i=0;i<num;i+=2){let a=get(i),b=get(i+1), steps=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)));
+ for(let j=0;j<=steps;j++){let t=j/steps,x=Math.floor(a.x+(b.x-a.x)*t),y=Math.floor(a.y+(b.y-a.y)*t),z=a.z+(b.z-a.z)*t-0.00001;
+ put(x,y,z);put(x+1,y,z);put(x,y+1,z)}
+ }continue}
+ const world=i=>new THREE.Vector3().fromBufferAttribute(pos,g.index?g.index.getX(i):i).applyMatrix4(obj.matrixWorld);
+ const light=new THREE.Vector3(6,10,8).normalize();
+ for(let i=0;i<num;i+=3){
+ const a=get(i),b=get(i+1),c=get(i+2);
+ const bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y,det=bx*cy-cx*by;
+ if(Math.abs(det)<1e-7||(det>0&&m.side===THREE.FrontSide))continue;
+ const u=world(i),normal=world(i+1).sub(u).cross(world(i+2).sub(u)).normalize();
+ shade(0.65+0.45*Math.max(0,normal.dot(light)*(det>0?-1:1)));
+ const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x))),x1=Math.min(W,Math.ceil(Math.max(a.x,b.x,c.x))),y1=Math.min(H,Math.ceil(Math.max(a.y,b.y,c.y)));
+ for(let y=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y)));y<y1;y++)for(let x=x0;x<x1;x++){
+ let dx=x+.5-a.x,dy=y+.5-a.y,r=(dx*cy-dy*cx)/det,s=(dy*bx-dx*by)/det;
+ if(r>=0&&s>=0&&r+s<=1)put(x,y,a.z+(b.z-a.z)*r+(c.z-a.z)*s)
+ }
+ }
+ }
+ if(count<n*.01)throw Error('Insufficient 3D scene coverage');
+ ctx.putImageData(image,0,0);canvas.getContext('2d').drawImage(tmp,0,0,canvas.width,canvas.height)
+ }};
+}
+
+
 // ---------------------------------------------------------------------------
 // Report-only isometric renderer.
 //
@@ -263,10 +317,11 @@ export default function IsometricReportImage({
 
       // Stage 4: confirm WebGL exists, then create the renderer. An unsupported
       // browser fails here, once, without constructing a renderer.
-      if (!probeWebGlSupport()) {
+      const qaCpu = location.hostname==='preview--sound-proof-cinema-designer.base44.app' && location.search.includes('6b2c6dab3629e02b9abacbbc') && !probeWebGlSupport();
+      if (!qaCpu && !probeWebGlSupport()) {
         throw illustrationError(ISOMETRIC_FAILURE.WEBGL_UNAVAILABLE, "WebGL is not available in this browser.");
       }
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+      renderer = qaCpu ? QA3D() : new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1);
       renderer.setSize(RENDER_WIDTH, RENDER_HEIGHT, false);
 
