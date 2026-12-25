@@ -1,9 +1,8 @@
-import {verifySheet} from './ReviewPairTest';
 import React,{useRef,useState,useEffect} from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url';
 pdfjs.GlobalWorkerOptions.workerSrc=workerUrl;
-export default function ReviewPdf({artifact,onReady,paired}){
+export default function ReviewPdf({artifact,onReady}){
  const host=useRef(null);
  const [problem,error]=useState('');
  useEffect(()=>{
@@ -28,12 +27,11 @@ export default function ReviewPdf({artifact,onReady,paired}){
      view=sheet.render({canvasContext:canvas.getContext('2d'),viewport});
      await view.promise;
      if(closed)return;
-     if(paired)await verifySheet(paired,sheet,pdfjs,i,canvas);
      sheet.cleanup();
    }
    onReady(true);
   }
-  run().catch(e=>{if(!closed)error(paired?'Verification stopped '+e.message:'The PDF could not be displayed. Return to the proposal and try again.');});
+  run().catch(()=>{if(!closed)error('The PDF could not be displayed. Return to the proposal and try again.');});
   return ()=>{closed=true;view?.cancel();job?.destroy();};
  },[artifact]);
  return <div className="h-full overflow-auto bg-[#e8e8e4] px-4 py-6" ref={host}>{problem&&<p role="alert">{problem}</p>}</div>
