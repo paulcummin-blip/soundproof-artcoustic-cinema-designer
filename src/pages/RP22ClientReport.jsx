@@ -16,7 +16,8 @@ import { useMeasurementPreferenceVersion } from '@/components/state/measurementP
  */
 
 import React, { useCallback, useMemo, useSyncExternalStore } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useReportPhotos } from '@/components/documentWorkflow/ReportPhotoPicker';
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   readPlanDrawingReadiness,
   subscribePlanDrawingReadiness,
@@ -715,7 +716,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // composition authority (projectReportRegistry) owns the document — the section
   // order, each page's heading and continuation state, and the P1–P21 inclusion
   // rule. No competing page order or heading logic exists here.
-  const orderedPages = useProjectReportPages({
+  const selection = useLocation().state?.reportPhotos;
+  const photos = useReportPhotos(projectId, authority.versionId, selection);
+  const basePages = useProjectReportPages({
     hydrating,
     engineeringSummary,
     projectDetails,
@@ -767,6 +770,8 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // incomplete report can never export. It never fabricates missing results and
   // never substitutes old evidence — it only reports what is present.
   const reportShowDesignRating = authority.authoritySnapshot?.showAsdr !== false;
+  const orderedPages = useMemo(() => basePages.length && photos.pages?.length
+    ? [...basePages, ...photos.pages] : basePages, [basePages, photos.pages]);
   const pageIntegrity = useMemo(() => validateReportExportIntegrity({
     publication: authority.publication,
     engineeringSummary,
@@ -857,7 +862,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
     }),
   };
   const { exporting, progressStore, error: exportError, handleExport: rawHandleExport, publication, retryMissing } = useClientReportPdfExport({
-    activePageCount: authority.geometryVerified && readinessBase.state === REPORT_STATE.READY && filenameIdentity.ready ? orderedPages.length : 0,
+    activePageCount: !photos.failed && !photos.pending && authority.geometryVerified && readinessBase.state === REPORT_STATE.READY && filenameIdentity.ready ? orderedPages.length : 0,
     // The project name is read from the authoritative Project record, like every
     // other identity segment: the filename never depends on the report's frozen
     // presentation object, which does not carry the project's identity fields.
@@ -881,7 +886,9 @@ function GenerateClientReport({ reportIntent, onStored }) {
   const issueGeometryBlocked = !authority.geometryVerified && !authority.hydrating && !hydrating && savedReport.resolved &&
     !!authority.publication && (reportIntent.exportPdf || reportIntent.autoStore || reportIntent.regenerateIntent || updateRequested);
   const authorityReadFailed = issueGeometryBlocked || authority.readFailed || authority.bassRestoreFailed || !!savedReport.error;
-  const readiness = authorityReadFailed
+  const readiness = photos.failed
+    ? { state: REPORT_STATE.FAILED, missing: [], canExport: false, reason: 'A selected project photograph could not be loaded.', nextAction: 'Return to Documents & Assets and choose the photographs again.' }
+    : authorityReadFailed
     ? {
         state: REPORT_STATE.FAILED,
         missing: [],
@@ -928,7 +935,7 @@ function GenerateClientReport({ reportIntent, onStored }) {
   // The report is fully ready to display once engineering/pages are ready AND
   // the ADI narrative is accepted — either just generated or reused from the
   // saved snapshot.
-  const reportFullyReady = reportReady && !adiRunning && (narrativeNotEnabled || (reportIntent.regenerateIntent ? autoIntentVerified : (savedNarrativeAccepted || autoIntentVerified)));
+  const reportFullyReady = !photos.pending && reportReady && !adiRunning && (narrativeNotEnabled || (reportIntent.regenerateIntent ? autoIntentVerified : (savedNarrativeAccepted || autoIntentVerified)));
   // Every export entry point must wait for both the narrative and drawings.
   // Downloads are handled by StoredTechnicalReport only after durable storage.
 

@@ -54,6 +54,7 @@ function printLevelColor(lvl) {
 // `client-report-page--no-print` in the print stylesheet) while the on-screen
 // report keeps showing it unchanged.
 const PRINTABLE_PAGE_TYPES = new Set([
+  "project-photo",
   // The consolidated front section: the project summary, the ADI design
   // highlights this design's own evidence selected, then the system and
   // products brought forward.
@@ -171,6 +172,7 @@ export default function ClientReportPage({
 
       {/* Print content — three document regions: heading, drawing, result */}
       <div className="client-report-page__print-content client-report-print-only">
+        {printData?.type === "project-photo" && children}
         {printData?.type === "p5" && (
           <PrintP5Content
             p5Snapshot={printData.p5Snapshot}

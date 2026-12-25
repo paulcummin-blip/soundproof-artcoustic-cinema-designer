@@ -1,3 +1,4 @@
+import { mentionsCost } from '../proposalVoice.js';
 import { resolvePhotoLayout } from '@/components/library/gallery/privateImage';
 import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
 import {photoSpaces} from './photoSpaces';
@@ -114,5 +115,6 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
  adjust();
  const observer=new ResizeObserver(adjust);observer.observe(frame);
  doc.defaultView.scrollTo(0,position);
- return {snapshot,choosing,unused,first:passages.values().next().value,dispose:()=>observer.disconnect(),pages:pages.map((node,i)=>({passage:passages.get(node.querySelector('.pp-body p[data-edit04]')),label:node.querySelector('h1,h2,.pp-header__title')?.textContent?.trim()?.slice(0,42)||(i?'Page '+(i+1):'Cover'),go:()=>node.scrollIntoView({block:'start'})})),count:n};
+ const costPage = pages.findIndex(page => [...page.querySelectorAll('.pp-body p, .pp-body li, figcaption, .pp-body td, .pp-body h2')].some(el => mentionsCost(el.textContent)));
+ return {costPage,snapshot,choosing,unused,first:passages.values().next().value,dispose:()=>observer.disconnect(),pages:pages.map((node,i)=>({passage:passages.get(node.querySelector('.pp-body p[data-edit04]')),label:node.querySelector('h1,h2,.pp-header__title')?.textContent?.trim()?.slice(0,42)||(i?'Page '+(i+1):'Cover'),go:()=>node.scrollIntoView({block:'start'})})),count:n};
 }

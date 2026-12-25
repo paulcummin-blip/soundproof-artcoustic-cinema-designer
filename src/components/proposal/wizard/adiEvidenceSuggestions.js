@@ -57,7 +57,7 @@ export const COMPARISON_GENERAL_EXAMPLES = Object.freeze([
   'Compare the seating and viewing experience of the options',
   'Explain which option best suits the client priorities',
   'Explain where the options perform the same',
-  'Explain the cost and performance difference',
+  'Explain what changes for the listener',
 ]);
 
 /** The label shown over the general examples, so they are never read as this design's. */

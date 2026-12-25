@@ -118,7 +118,7 @@ export const TOPIC_LIBRARY = Object.freeze({
   documented_constraint: { label: 'Documented constraint', area: 'documented_constraint' },
   // Comparison-only subjects. They name an editorial job rather than a single
   // parameter, so they carry no exclusion of their own.
-  comparison_cost: { label: 'Cost and performance difference', area: 'comparison' },
+  comparison_cost: { label: 'Differences in the listening experience', area: 'comparison' },
   comparison_shared: { label: 'Shared design decisions', area: 'comparison' },
   comparison_changes: { label: 'What changes between the options', area: 'comparison' },
 });

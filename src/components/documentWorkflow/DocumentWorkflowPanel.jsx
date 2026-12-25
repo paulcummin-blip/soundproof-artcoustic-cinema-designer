@@ -44,6 +44,7 @@ import { RESULTS_MESSAGE, RESULTS_NOTICE } from './resultsNotice';
 import { useDocumentCreationReadiness } from './useDocumentCreationReadiness';
 import { useDocumentDownloadStatus } from './useDocumentDownloadStatus';
 import DocumentCard from './DocumentCard';
+import ReportPhotoPicker from './ReportPhotoPicker';
 import { createProposalPath } from '@/components/proposal/proposalRoutes';
 
 /**
@@ -108,6 +109,8 @@ export default function DocumentWorkflowPanel({
       && creation.status === 'blocked', creation.publicationStatus);
   const recovering = notice.kind === RESULTS_NOTICE.UPDATING || notice.kind === RESULTS_NOTICE.CHECKING;
   const needsUpdate = notice.kind === RESULTS_NOTICE.NEEDS_UPDATE;
+  const [pickedPhotos, pickPhotos] = React.useState(null);
+  const photoIds = pickedPhotos?.projectId === projectId && pickedPhotos?.versionId === versionId ? pickedPhotos.ids : [];
   const { count: imageCount, loading: imageCountLoading } = useProjectImageCount(projectId);
 
   // Per-user, per-issued-document download tracking. Each issued document has
@@ -198,7 +201,7 @@ export default function DocumentWorkflowPanel({
       versionId,
       shared: isSharedProject(projectId),
       ...options,
-    }));
+    }), photoIds.length ? {state:{reportPhotos:pickedPhotos}} : undefined);
   };
 
   const handleTechnicalReportAct = async () => {
@@ -423,6 +426,9 @@ export default function DocumentWorkflowPanel({
         downloadState={cpDownloadState}
         />
 
+      {imageCount > 0 && !disabled && canIssueFresh && <ReportPhotoPicker key={projectId+':'+versionId}
+        projectId={projectId} versionId={versionId} ids={photoIds}
+        onPick={ids => pickPhotos({projectId,versionId,ids})} />}
       <UploadedImagesRow
         count={imageCount}
         loading={imageCountLoading}

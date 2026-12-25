@@ -4,6 +4,7 @@ import { proposalOwnerAccount } from './proposalOwnerAccount';
 import { isSharedProject } from '@/components/state/sharedProjectStore';
 import { documentEditingFields } from '@/components/state/documentEditingAuthority';
 import { readProjectRecord } from '@/components/state/projectReadCache';
+import { proposalVoice } from './proposalVoice.js';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -679,6 +680,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
               versionIds: selectedVersionIds, versions: canonicalVersions,
             }) }),
         narrative_goal: 'luxury_cinema',
+        narrative_steer: proposalVoice,
         brief_revision: approved?.revision,
         ...(proposalBrief ? { proposal_brief: proposalBrief } : {}),
         without_brief: omitBrief,

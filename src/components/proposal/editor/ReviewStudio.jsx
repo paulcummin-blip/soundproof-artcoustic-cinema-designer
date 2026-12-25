@@ -99,6 +99,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  }
  function finish(){
   if(!ready||issues||dirty||!book?.snapshot||block||book.unused.length||picked)return;
+  if(book.costPage>=0){book.pages[book.costPage].go();warn('Remove the reference to cost on page '+(book.costPage+1)+' before saving. Describe what the client will see or hear instead.');return;}
   return work('Checking the final pages…',async()=>{
     if(proof?.key===key && proof.snapshot===book.snapshot){display(false);setStage('proof');return;}
     const missing=unresolvedPackageQuantities(p.engineering_snapshot);
