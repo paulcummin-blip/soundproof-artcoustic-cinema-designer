@@ -82,3 +82,18 @@ test('failure messages distinguish the blocked copy from its source without leak
   x.draft.client_brief='A different brief';
   assert.match((await x.read()).blocked_reason,/design or brief/);
 });
+
+test('an absent table and its empty schema default match without dropping populated rows',async()=>{
+  const x=await fixture();
+  for(const row of x.rows) row.metadata={comparison_versions:[],highlight_rows:[],comparison_rows:[]};
+  const checked=await x.read();
+  assert.equal(checked.valid,true);
+  assert.equal(await hasDecision(x.draft,checked),false);
+  for(const name of ['comparison_rows','comparison_versions','highlight_rows']){
+    x.rows[0].metadata[name]=[{key:'extra'}];
+    assert.equal((await x.read()).valid,false);
+    x.rows[0].metadata[name]=[];
+  }
+  x.rows[0].metadata.other=[];
+  assert.equal((await x.read()).valid,false);
+});

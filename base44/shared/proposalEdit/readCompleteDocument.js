@@ -81,23 +81,20 @@ async function validatePhotoDuplicate(entities, proposal, sections, inputs, imag
     !value || typeof value !== 'object' ? value : Object.fromEntries(Object.entries(value)
       .filter(([key,item]) => !/(autosave|dirty|pending|save_status|unsaved|in_flight)/i.test(key) && item != null)
       .map(([key,item]) => [key,normalise(item)]));
-  const copy = rows => rows.map(s=>[s.section_type,s.section_key,s.title,s.body||'',s.dealer_notes||'',
-    s.order_index,s.is_enabled!==false,normalise(s.metadata||{})]).sort((a,b)=>a[5]-b[5] || String(a[0]).localeCompare(String(b[0])));
-  const changed = {reason:'The sections in this copy differ from the approved wording, order or table data. Review the original before continuing.'};
-  const describe=async(a,b,where)=>{
-    const issues=[];
-    for(let i=0;i<Math.max(a.length,b.length);i++){
-      if(!a[i]||!b[i]) {issues.push('missing '+i);continue;}
-      for(let j=0;j<a[i].length;j++){
-        const x=a[i][j], y=b[i][j];
-        if(await digest([x])===await digest([y]))continue;
-        const desc=v=>v==null?String(v):typeof v==='string'?'chars='+v.length:typeof v==='object'?Object.keys(v).sort().join(','):String(v);
-        issues.push([i+1,['type','key','title','body','notes','order','enabled','metadata'][j],desc(x),desc(y)].join(':'));
-      }
+  // Bulk creation materialises these optional arrays on an empty metadata
+  // object. The source can omit them entirely. Only empty top-level lists
+  // are equivalent to absence. Keep every populated row and all other keys.
+  const sectionMetadata = data => {
+    const value = normalise(data ?? {});
+    for (const key of ['highlight_rows','comparison_versions','comparison_rows']) {
+      if (Array.isArray(value[key]) && value[key].length === 0) delete value[key];
     }
-    return {reason:where+' '+issues.slice(0,6).join(' | ')}
+    return value;
   };
-  if (await digest(copy(original)) !== await digest(copy(sections))) return describe(copy(original),copy(sections),'Stored');
+  const copy = rows => rows.map(s=>[s.section_type,s.section_key,s.title,s.body||'',s.dealer_notes||'',
+    s.order_index,s.is_enabled!==false,sectionMetadata(s.metadata)]).sort((a,b)=>a[5]-b[5] || String(a[0]).localeCompare(String(b[0])));
+  const changed = {reason:'The sections in this copy differ from the approved wording, order or table data. Review the original before continuing.'};
+  if (await digest(copy(original)) !== await digest(copy(sections))) return changed;
   const validate = (p, rows) => validateCompleteDocument({...inputs, proposal:p, sections:rows, generationRecords, editRecords});
   const verified = validate(source, original);
   const receipt = decisions(source).at(-1);
@@ -111,6 +108,6 @@ async function validatePhotoDuplicate(entities, proposal, sections, inputs, imag
   }
   const result = validate(proposal, sections);
   if (!result.valid) return {reason:result.blocked_reason};
-  if (await digest(copy(result.document_sections)) !== await digest(copy(verified.document_sections))) return describe(copy(verified.document_sections),copy(result.document_sections),'Prepared');
+  if (await digest(copy(result.document_sections)) !== await digest(copy(verified.document_sections))) return changed;
   return {validation:result};
 }
