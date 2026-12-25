@@ -47,6 +47,9 @@ for(const [label,change] of Object.entries({
   account:x=>x.draft.account_id='elsewhere',project:x=>x.draft.project_id='elsewhere',
   engineering:x=>x.draft.engineering_snapshot.changed=true,brief:x=>x.draft.client_brief='New',
   wording:x=>x.rows[0].body+=' Extra',order:x=>x.rows[0].order_index=44,
+  metadata:x=>x.rows[0].metadata={layout:'changed'},
+  versions:x=>x.draft.selected_version_ids=['a','b'],
+  receipt:x=>x.source.review_receipts=JSON.stringify([{revision:'wrong',generation_id:'written'}]),
   stale:x=>x.source.title='Changed',unapproved:x=>x.source.review_receipts=null,
   failed:x=>x.generations.push({proposal_id:x.draft.id,generation_id:'bad',status:'validation_failed'}),
   edit:x=>x.edits.push({proposal_id:x.draft.id,edit_id:'bad',validation_status:'needs_human_review'})

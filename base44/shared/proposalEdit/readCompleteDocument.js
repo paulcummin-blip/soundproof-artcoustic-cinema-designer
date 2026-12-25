@@ -48,7 +48,7 @@ async function validatePhotoDuplicate(entities, proposal, sections, inputs, imag
   if (proposal.status !== 'draft' || !proposal.photo_layout || !proposal.creation_request_id ||
       !proposal.account_id || !proposal.project_id || !parentId || parentId === proposal.id ||
       !['single','system_summary'].includes(proposal.proposal_type) ||
-      !entities.Proposal?.filter) return null;
+      (proposal.selected_version_ids?.length || 0) > 1 || !entities.Proposal?.filter) return null;
   const scope = {id:parentId, project_id:proposal.project_id, account_id:proposal.account_id};
   const parents = await readProposalRecords(entities.Proposal, scope);
   const source = parents[0];
@@ -68,8 +68,13 @@ async function validatePhotoDuplicate(entities, proposal, sections, inputs, imag
       [...original,...generationRecords,...editRecords].some(row=>row.proposal_id!==parentId ||
         (row.account_id && row.account_id!==proposal.account_id) ||
         (row.project_id && row.project_id!==proposal.project_id))) return null;
+  // Match the duplicator's removal of temporary editor fields and nulls.
+  const normalise = value => Array.isArray(value) ? value.map(normalise) :
+    !value || typeof value !== 'object' ? value : Object.fromEntries(Object.entries(value)
+      .filter(([key,item]) => !/(autosave|dirty|pending|save_status|unsaved|in_flight)/i.test(key) && item != null)
+      .map(([key,item]) => [key,normalise(item)]));
   const copy = rows => rows.map(s=>[s.section_type,s.section_key,s.title,s.body||'',s.dealer_notes||'',
-    s.order_index,s.is_enabled!==false]).sort((a,b)=>a[5]-b[5] || String(a[0]).localeCompare(String(b[0])));
+    s.order_index,s.is_enabled!==false,normalise(s.metadata||{})]).sort((a,b)=>a[5]-b[5] || String(a[0]).localeCompare(String(b[0])));
   if (await digest(copy(original)) !== await digest(copy(sections))) return null;
   const validate = (p, rows) => validateCompleteDocument({...inputs, proposal:p, sections:rows, generationRecords, editRecords});
   const verified = validate(source, original);
