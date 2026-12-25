@@ -1,3 +1,4 @@
+import {sourcePhotoHistory} from './sourcePhotoHistory.js';
 import {digest,hasDecision,decisions} from '../proposalApproval/documentDecision.js';
 import {ownedDocumentPhotos} from '../privatePhotoRead.js';
 import { validateCompleteDocument } from './completeDocumentValidation.js';
@@ -14,6 +15,8 @@ export async function readProposalRecords(entity, query) {
   } while (cursor);
   return rows;
 }
+
+const photoRevision = eligible => digest(eligible.map(({id,updated_date,file_url})=>[id,updated_date,file_url]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 
 /** All reads are caller-scoped. This never changes historical records. */
 export async function readCompleteDocument(entities, proposal, history = {}) {
@@ -32,10 +35,10 @@ export async function readCompleteDocument(entities, proposal, history = {}) {
   // counts is judged against BOTH the wording the document publishes and the wording
   // the editor shows, and only the stored record carries the second of those — so
   // the approval authority is given it here rather than re-reading the rows.
-  const image_revision=await digest(eligible.map(({id,updated_date,file_url})=>[id,updated_date,file_url]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+  const image_revision=await photoRevision(eligible);
   const duplicate = !generationRecords.length && !editRecords.length &&
     proposal.status === 'draft' && proposal.parent_proposal_id && proposal.photo_layout
-    ? await validatePhotoDuplicate(entities, proposal, sections, inputs, image_revision)
+    ? await validatePhotoDuplicate(entities, proposal, sections, inputs, image_revision, eligible)
     : null;
   const validation = duplicate?.validation || validateCompleteDocument({ proposal, sections, generationRecords, editRecords, ...inputs });
   // Keep the original errors. Never expose another account's record details.
@@ -48,7 +51,7 @@ export async function readCompleteDocument(entities, proposal, history = {}) {
 // A photo-only duplicate has no generation of its own. Its original's writing
 // evidence can be checked again, but neither its approval nor its editable
 // generation is transferred. Never follow a chain of copies.
-async function validatePhotoDuplicate(entities, proposal, sections, inputs, image_revision) {
+async function validatePhotoDuplicate(entities, proposal, sections, inputs, image_revision, eligible) {
   const parentId = proposal.parent_proposal_id;
   const unavailable = {reason:'The original approved proposal is unavailable. Open the original in the Project Library to check its status.'};
   if (proposal.status !== 'draft' || !proposal.photo_layout || !proposal.creation_request_id ||
@@ -104,7 +107,10 @@ async function validatePhotoDuplicate(entities, proposal, sections, inputs, imag
     return {reason:'The original wording has changed since it was approved. Review the latest revision.'};
   }
   if (!await hasDecision(source,{...verified,image_revision})) {
-    return {reason:'The original proposal or its image library has changed since approval. Review the original before continuing.'};
+    const history = await sourcePhotoHistory(entities,source,eligible,receipt.approved_at);
+    if (!history || !await hasDecision(source,{...verified,image_revision:await photoRevision(history)})) {
+      return {reason:'The original proposal or its image library has changed since approval. Review the original before continuing.'};
+    }
   }
   const result = validate(proposal, sections);
   if (!result.valid) return {reason:result.blocked_reason};
