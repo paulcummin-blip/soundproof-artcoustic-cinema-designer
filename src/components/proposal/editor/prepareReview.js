@@ -75,6 +75,10 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
   });
  }
  const published=composeBrowserProposal(doc);
+ // The partitioner may have cloned images into new sheets. Wait for those
+ // nodes to decode before reading line boxes and freezing the export.
+ await Promise.all([...published.querySelectorAll('img')].map(img=>img.decode()));
+ if(!valid())return;
  const {unused}=await photoSpaces(published,layout,photoStyle);
  if(!valid())return;
  const snapshot={...snapshotIssuedComposition(documentType,published),styles};
@@ -153,5 +157,5 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
  const observer=new ResizeObserver(adjust);observer.observe(frame);
  doc.defaultView.scrollTo(0,position);
  const costPage = pages.findIndex(page => [...page.querySelectorAll('.pp-body p, .pp-body li, figcaption, .pp-body td, .pp-body h2')].some(el => mentionsCost(el.textContent)));
- return {costPage,snapshot,choosing,unused,first:passages.values().next().value,dispose:()=>observer.disconnect(),pages:pages.map((node,i)=>({passage:passages.get(node.querySelector('.pp-body p[data-edit04]')),label:node.querySelector('h1,h2,.pp-header__title')?.textContent?.trim()?.slice(0,42)||(i?'Page '+(i+1):'Cover'),go:()=>node.scrollIntoView({block:'start'})})),count:n};
+ return {costPage,snapshot,choosing,unused,removed:Object.entries(layout).filter(([,e])=>e?.removed),first:passages.values().next().value,dispose:()=>observer.disconnect(),pages:pages.map((node,i)=>({passage:passages.get(node.querySelector('.pp-body p[data-edit04]')),label:node.querySelector('h1,h2,.pp-header__title')?.textContent?.trim()?.slice(0,42)||(i?'Page '+(i+1):'Cover'),go:()=>node.scrollIntoView({block:'start'})})),count:n};
 }

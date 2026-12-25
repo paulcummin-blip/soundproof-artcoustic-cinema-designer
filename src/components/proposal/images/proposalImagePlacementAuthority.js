@@ -693,7 +693,9 @@ export function makePlacement({ source, role, sectionId, pagePosition, order, co
     crop_allowed: cropAllowed,
     // Stated so the renderer and the composer can say WHY an image is shown
     // whole rather than appearing to ignore the presentation that was selected.
-    crop_protected: isDrawingPurpose(purpose),
+    crop_protected: isDrawingPurpose(purpose) || ['Plan','Elevation'].includes(source?.category)
+      || ['plan','elevation','technical_drawings','documents','client_logo'].includes(source?.asset_type)
+      || /\.(pdf|svg)([?#]|$)/i.test(source?.file_url || ''),
     // The share the composer and the renderer compose this image at. A
     // dimensioned drawing that must be shown whole keeps the legible drawing
     // share rather than the supporting share, because at the supporting size its

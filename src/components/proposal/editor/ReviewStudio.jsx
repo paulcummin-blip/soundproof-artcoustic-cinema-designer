@@ -63,7 +63,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  useEffect(()=>{book?.choosing(picked);},[picked,book]);
  const photos=projectPhotos.filter(a=>projectPhoto(a,p));
  const tray=brand?records.filter(a=>a.file_url&&!a.archived).map(a=>({...a,brand:true})):photos;
- const removed=Object.entries(JSON.parse(layer?.photo_layout||'{}')).filter(([,e])=>e.removed);
+ const removed=book?.removed||[];
  const currentPanel=panel?.section?panel:book?.first;
  useEffect(()=>{if(panel?.slot)tools.current?.scrollTo(0,0);},[panel?.slot]);
  const tools=useRef(null);
@@ -205,7 +205,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
        {removed.map(([slot],i)=><button className="underline text-sm" key={slot} disabled={block} onClick={()=>photo(null,slot)}>Restore removed image {i+1}</button>)}
        {context.imageNotice && <p role="status">{context.imageNotice}</p>}
        {book.unused.map(slot=><div role="alert" key={slot}>A photograph needs a new position. You can <button className="underline" disabled={block} onClick={()=>photo(null,slot)}>remove it from this proposal</button>.</div>)}
-       <p className="text-sm">{picked?'Choose a dashed paragraph to place the image or a photograph to replace it.':tray.length?'Drag a photograph onto a paragraph, or select it to see available positions.':brand?'No Artcoustic images available.':projectPhotos.length?'No photographs are available for this design. Check the version and image settings in the Project Library.':context.imageNotice?null:'Add photographs in the Project Library to use them here.'}</p>
+       <p className="text-sm">{picked?'Choose a dashed paragraph to place the image beside or above it.':tray.length?'Drag a photograph onto a paragraph, or select it to see available positions.':brand?'No Artcoustic images available.':projectPhotos.length?'No photographs are available for this design. Check the version and image settings in the Project Library.':context.imageNotice?null:'Add photographs in the Project Library to use them here.'}</p>
        {picked&&<button className={soft04} onClick={()=>choose(null)}>Cancel selection</button>}
        <div className="grid grid-cols-2 gap-3">{tray.map(a=><button key={a.id} disabled={block||!ready||!!picked?.moving}
          className={'rounded overflow-hidden '+(picked?.id===a.id?'ring-2 ring-green-900':'')}
