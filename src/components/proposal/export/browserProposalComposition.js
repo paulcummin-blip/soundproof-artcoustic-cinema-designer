@@ -110,6 +110,13 @@ export function composeBrowserProposal(doc) {
     .forEach((page) => {
       if (!fitHighlightsSection(page, pageMeasurement)) throw new Error(HIGHLIGHTS_OVERFLOW);
     });
+  // A newly cloned, auto-height image may have no intrinsic size until the next
+  // paint. Give every probe the same aspect ratio as its decoded source.
+  for (const img of root.querySelectorAll('img')) {
+    if (img.naturalWidth && img.naturalHeight && !img.closest('[data-crop-frame]')) {
+      img.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+    }
+  }
   const signature = proposalContentSignature(root);
   const originals = [...root.children].filter((page) => page.matches('.pp-page'));
   const pages = composeProposalFrames(originals);

@@ -139,7 +139,16 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
    for(const el of published.querySelectorAll('[data-drop-photo]'))el.style.outline=value&&!value.moving?'3px solid #659572':'';
  };
  const pages=[...published.querySelectorAll(':scope > .proposal-print-cover, :scope > .pp-page')];
- const adjust=()=>{doc.documentElement.style.zoom=String(Math.min(1,(frame.clientWidth-28)/795));};
+ // Scale the composed paper as a whole. CSS zoom can rewrap a line at a
+ // different sidebar width, even after the PDF snapshot has been taken.
+ const adjust=()=>{
+   const factor=Math.max(.1,Math.min(1,(frame.clientWidth-28)/795));
+   published.style.transformOrigin='top left';
+   published.style.transform='scale('+factor+')';
+   published.style.marginBottom=-(1-factor)*published.offsetHeight+'px';
+   doc.documentElement.style.overflowX='hidden';
+ };
+ 
  adjust();
  const observer=new ResizeObserver(adjust);observer.observe(frame);
  doc.defaultView.scrollTo(0,position);

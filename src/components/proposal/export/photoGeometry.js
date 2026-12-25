@@ -10,7 +10,7 @@ export function frameProposalPhotos(root){
   const win=root.ownerDocument.defaultView;
   for(const img of root.querySelectorAll('img')){
     const style=win.getComputedStyle(img);
-    const w=img.offsetWidth,h=img.offsetHeight;
+    const w=parseFloat(style.width)||img.offsetWidth,h=parseFloat(style.height)||img.offsetHeight;
     if(!w||!h)continue;
     if(!img.naturalWidth || !img.naturalHeight)throw Error('A proposal image was unavailable. Check the selection and try again.');
     const [x,y]=style.objectPosition.split(' ').map(v=>v.endsWith('%')?parseFloat(v):50);
