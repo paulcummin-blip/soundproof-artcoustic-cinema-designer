@@ -46,6 +46,9 @@ const PEOPLE = /\b(?:you|your|clients?|customers?|family|we|us|our|designers?|in
 const CONSISTENT = /\b(?:consisten\w*|evenly|evenness|even (?:bass|tone|response|level|balance)|uniform\w*|balanced|similar\w*|well matched|the same)\b/i;
 const VARIES = /\b(?:var(?:y|ies|iation|iations)|differs?|different|less|not|cannot|rather than)\b/i;
 const SCREEN_NAMED = /\b(?:screen|front) (?:loud)?speakers?\b|\bacross the (?:screen|front)\b/i;
+// P12/P13 describe output. Quiet dialogue is a valid point of contrast,
+// but a claim of intelligibility or an explanation based on dispersion is not.
+const OTHER_OUTPUT_CLAIM = /\b(?:dispersion|coverage|directivity|intelligib\w*|(?:clear\w*|crisp\w*|understandable)\s+(?:speech|dialogue|voices?)|(?:speech|dialogue|voices?)\s+(?:(?:is|stays?|remains?|sounds?)\s+)?(?:clear\w*|clarity|crisp\w*|easy to (?:hear|follow|understand)))\b/i;
 const PREFERENCE = /\b(?:your?|the client|the customer|the family)(?:'s)? (?:asked|want\w*|request\w*|prefer\w*|wish\w*|priorit\w*)\b/i;
 const ACHIEVED = /\b(?:achiev\w*|meets?|meeting|reach\w*|satisf\w*|fulfil\w*|well suited|suits?|suitable|ideal|delivers?|capable of|comfortabl\w*|requirement|required)\b/i;
 const SEATING_WIDE = /\b(?:across|around|over) (?:the |all )?(?:seat\w*|audience|listening area|rows?)\b|\b(?:both|all) rows\b/i;
@@ -166,7 +169,8 @@ export function productExplanationRefusals({ subject, text, request, accepted = 
     const match = prose.match(pattern);
     if (match) refuse(rule, match[0]);
   }
-  const strayed = subject.unrelated && prose.match(subject.unrelated);
+  const output = subject.parameters.some(id => id === 12 || id === 13);
+  const strayed = output ? prose.match(OTHER_OUTPUT_CLAIM) : subject.unrelated && prose.match(subject.unrelated);
   if (strayed) refuse('unrelated_to_subject', strayed[0]);
   // Every commercial section's protections apply: any of them could be printed here.
   if (['subwoofer_system', 'dynamic_range', 'timbre_matching'].some((section) => commercialSectionViolations({ section, text }).length)) refuse('report_protection');
@@ -189,7 +193,7 @@ export function productExplanationRefusals({ subject, text, request, accepted = 
 
   const motive = unsupportedMotive(proseLines, described, request);
   if (motive) refuse('invented_motive', motive);
-  const wish = proseLines.find((line) => PREFERENCE.test(line) && !recorded(line, [request.brief, ...request.reasons]));
+  const wish = proseLines.find((line) => PREFERENCE.test(line) && !recorded(line, [request.brief]));
   if (wish) refuse('invented_preference', wish.match(PREFERENCE)[0]);
   if (COMPACT.test(prose) && !CAPABILITY.test(prose) && !request.reasons.length) refuse('compactness_alone');
   if (subject.below && proseLines.some((line) => ACHIEVED.test(line) && !DENIED.test(line))) refuse('shortfall_concealed');

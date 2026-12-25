@@ -82,6 +82,10 @@ const OUTCOME_VERB = /\b(?:will|guarantee\w*|ensur\w+|deliver\w*|achiev\w*|equal
 const PERFORMANCE_NOUN = /\b(?:bass|sound|spl|level|levels|response|seats?|rows?|performance|extension|output|headroom|dynamics?|volume|coverage)\b/i;
 const ROW_NAMED = /\b(front|first|rear|back|second)[- ]row\b/i;
 const PRIORITY_WORD = /\b(?:priorit\w*|primary|main|foremost|reference|focus\w*|favour\w*|most\s+important)\b/i;
+// REPORT-06A. Short site notes need not contain a recommendation verb.
+// Only the Technical Report opts in. A note carries context, never a new
+// capability, client preference, installation fact or reason for a choice.
+const REPORT_NOTE = /\b(?:room|entertaining|cinema|socialising|seating|joinery|panelling|ceiling|bar|games|pool table|seats?|sofas?|rows?|off[- ]centre|dialogue|speech|intelligibility|screen|centre channel|lcr|(?:loud)?speakers?|surrounds?|wides|dispersion|coverage|arrays?|dynamic range|bass|subwoofers?|spitfire|evolve|architect|q\d+[- ]\d+)\b/i;
 const VERSION_REF = /\b(?:version|v)\s*(\d+)\b/gi;
 
 /**
@@ -209,7 +213,7 @@ export function classifyStatements(text, { includeRoomUse = false } = {}) {
       is_direction: !negated && (RECOMMEND.test(affirmed) || (SUBJECT_FIT.test(affirmed) && subjectsOf(affirmed).length > 0)),
       reason_in_self: statesReasoning(line) || EXTRA_REASON.test(line),
       states_outcome: OUTCOME_VERB.test(line) && PERFORMANCE_NOUN.test(line),
-      row_priority: rowNamed && PRIORITY_WORD.test(line) && !negated ? rowNamed[1].toLowerCase() : null,
+      row_priority: rowNamed && (PRIORITY_WORD.test(line) || (includeRoomUse && /\b(?:matters? most|takes? priority|comes? first)\b/i.test(line))) && !negated ? rowNamed[1].toLowerCase() : null,
       versions: versionsNamed(line),
     });
   }
@@ -223,7 +227,7 @@ export function classifyStatements(text, { includeRoomUse = false } = {}) {
           : entry.reason_in_self ? 'reason' : 'note';
     return { ...entry, kind, reason_recorded: entry.reason_in_self || reasonFromNext, reason_from_next: reasonFromNext };
   }).filter((entry) => entry.kind !== 'note' || entry.subjects.length > 0 ||
-    (includeRoomUse && /\b(?:room|entertaining|cinema|socialising|seating|joinery|panelling|ceiling|bar|games|pool table)\b/i.test(entry.text)));
+    (includeRoomUse && REPORT_NOTE.test(entry.text)));
 }
 
 function inScope(statement, numbers) {
@@ -351,6 +355,17 @@ export function buildInstallerDirectionBlock({
   const active = withSupport.filter((entry) => entry.supported !== false);
   const answered = new Set((Array.isArray(answeredQuestionIds) ? answeredQuestionIds : []).map(String));
   const conflicts = detectDirectionConflicts({ clientBrief, frozen: record, versionIds, displays });
+  // When a report has more context than fits, reserve space for decisions
+  // and their reasons, then fill with notes. Preserve the original reading order.
+  let selected = active;
+  if (includeRoomUse && active.length > MAX_STATEMENTS) {
+    const keep = new Set(active.filter(row => row.kind !== 'note').slice(0, MAX_STATEMENTS));
+    for (const row of active) {
+      if (keep.size === MAX_STATEMENTS) break;
+      keep.add(row);
+    }
+    selected = active.filter(row => keep.has(row));
+  }
   const priority = active.find((entry) => entry.kind === 'priority') || null;
   return {
     supplied: active.length > 0 || setAside.length > 0,
@@ -362,7 +377,7 @@ export function buildInstallerDirectionBlock({
       character_count: record.character_count ?? record.text.length,
       scope: record.scope || 'project',
     },
-    statements: active.slice(0, MAX_STATEMENTS).map((entry) => ({
+    statements: selected.slice(0, MAX_STATEMENTS).map((entry) => ({
       statement: entry.text,
       kind: entry.kind,
       subjects: entry.subjects,

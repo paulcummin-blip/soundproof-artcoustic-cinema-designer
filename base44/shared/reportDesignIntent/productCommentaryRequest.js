@@ -19,7 +19,7 @@ import { proposalEvidenceFingerprint } from '../proposalEvidence/proposalEvidenc
 import { productGuidanceForRows } from '../proposalWriter/sectionRewriteGuidance.js';
 import { PRODUCT_COMMENTARY_SUBJECTS, productSignature, publishedLevelNumber, variesBetweenSeats } from './productCommentarySubjects.js';
 
-export const PRODUCT_COMMENTARY_PROMPT_VERSION = 'report-product-commentary-2';
+export const PRODUCT_COMMENTARY_PROMPT_VERSION = 'report-product-commentary-3';
 
 /** Why the writer says it left a subject empty: its own statement, in a fixed vocabulary. */
 export const OMISSION_REASONS = Object.freeze(['already_said', 'nothing_distinct', 'knowledge_not_supplied', 'result_does_not_support', 'not_omitted']);
@@ -43,10 +43,12 @@ const RULES = [
   'Write short product selection explanations for the subjects listed. Each is printed directly beneath a result, beside the product names and quantities, so do not repeat any of them unless a sentence is unclear without it.',
   'Write as a British installer explaining this particular choice to a colleague. Start with what these speakers can do here. Use a direct verb and stop when the point is clear. Skip textbook openers such as “Sound level falls with distance”, chains of nouns, and vague endings such as “within reasonable limits”. Do not speculate about amplifier sizing. For screen output, where supported, the point might be that the screen speakers can deliver the brief peaks in a film soundtrack at the reference seat. Use your own words. Read the sentence aloud once and cut the parts nobody would say.',
   'Explain why the specified product suits this cinema, which of its confirmed capabilities matters for this assessment, and what that decision contributes. One or two short sentences, usually 20 to 40 words, never beyond the character limit.',
-  'Finish the thought for the reader. Connect the listening aim to the specific capability and its consequence during a film. If the screen speakers have the necessary peak output at the main seat, explain why that matters, for instance that the soundtrack can jump from conversation to a sudden crescendo and retain its impact. Never use output to prove dialogue clarity. Vary the phrasing and stay within the existing limit.',
-  'Consider each subject on its own merits. Write where the product knowledge, the recorded direction and the published result together give the reader a specific point about this cinema. Leave the text empty where they do not. No number of explanations is expected.',
+  'Finish the thought for the reader. Connect the listening aim to the specific capability and its consequence during a film. If the screen speakers have the necessary peak output at the reference seat, explain why that matters, for instance that the soundtrack can jump from conversation to a sudden crescendo and retain its impact. Never use output to prove dialogue clarity. Vary the phrasing and stay within the existing limit.',
+  'Consider each subject on its own merits. Look first for a practical installer priority that the specified product and this result address. An installer note is context, never proof of a customer request or an installed feature. Without a recorded reason, you may still explain a confirmed capability in this room. No number of explanations is expected.',
   'Where the recorded installer direction bears on a subject, it leads: explain the design in the light of it. It never changes a product, position or result, and a direction with no recorded reason is given none.',
   'Suitability is not motive. You may always explain why a specified product suits its role, listening distance and published result, because the facts supplied here establish that. Make the product or the design the subject of the sentence. Do not write that we chose it, or that it was chosen, for a personal reason unless that reason is recorded.',
+  'Before omitting a subject as already_said, check whether the narrative actually connects the same capability to the same listening consequence. A model name or a level alone leaves room for an explanation. If that connection is already clear, leave it alone. Omit a point that is unsupported or adds nothing distinct.',
+  'For output, explain what the loudspeaker can reproduce at the reference seat. Use confirmed_array_models only for the named models. Where the array suits the listening distance, connect its output capability to a change in the soundtrack at the reference seat. Never infer output from dispersion, or intelligibility from output. For coverage, explain what changes for a listener sitting off centre, only within the stated seat scope.',
   'Give each idea one home, on the subject it belongs to. Never explain the same product capability twice, never repeat a point the accepted narrative makes, and vary how the explanations open and are built. A product or subject the narrative merely mentions is not already explained.',
   'State no figures, units, distances, percentages, performance levels or parameter codes. The results are printed beside your words.',
   'Use a product characteristic only where that subject\'s confirmed_capability or the product knowledge below confirms it. Their figures are for your understanding and are never quoted. A product listed as unconfirmed may be named and its position explained, but nothing may be said about its technical capability.',
@@ -129,8 +131,8 @@ function recordedDirection(writerInput) {
   // A statement the verified design does not carry was set aside, and never travels.
   const { set_aside: _unused, ...direction } = installer;
   return {
-    customer_brief: writerInput?.editorial_brief?.client_brief || null,
     installer_direction: installer.supplied && installer.statements?.length ? direction : null,
+    customer_brief: writerInput?.editorial_brief?.client_brief || null,
     recorded_reasons: scope.required_saved_reasons || [],
     project_context: scope.project_context || null,
     designer_answers: writerInput?.clarification_answers?.answers || [],
@@ -150,7 +152,19 @@ function appliesTo(subject) {
   return subject.results.some((row) => row.seat_results) ? 'the seats, as stated in seat_results' : 'as stated in the result, never an individual seat';
 }
 
+// Use the same workbook/catalogue join as the full writer. Never transfer an
+// array classification between models in a mixed system.
+function outputArrayContext(subject) {
+  if (!subject.facts?.includes('continuous1m')) return {};
+  const rows = Object.values(subject.installed).map(value => ({ value }));
+  const arrays = productGuidanceForRows(rows)?.arrays || [];
+  const models = subject.confirmed.map(row => row.model)
+    .filter(model => arrays.some(name => name.toLowerCase() === model.toLowerCase()));
+  return models.length ? { confirmed_array_models: models } : {};
+}
+
 const describe = (subject) => ({
+  ...outputArrayContext(subject),
   subject: subject.key, assesses: subject.assesses, explain: subject.explain, character_limit: subject.max,
   installed: Object.fromEntries(Object.entries(subject.installed).map(([layer, value]) => [LAYER_NAMES[layer], value])),
   published_result: subject.results,
@@ -178,9 +192,9 @@ export function buildProductCommentaryRequest({ pack, writerInput, narrative = {
     commercialWriterIdentity(COMMERCIAL_DOCUMENT.TECHNICAL_REPORT), '',
     language.block, '',
     '=== THIS TASK ===', `- ${RULES}`, '',
+    '=== RECORDED DIRECTION (emphasis and reasons only, never results) ===', JSON.stringify(direction), '',
     '=== SUBJECTS ===', JSON.stringify(offered.map(describe)), '',
     '=== THE ROOM (context, never quoted) ===', JSON.stringify(room), '',
-    '=== RECORDED DIRECTION (emphasis and reasons only, never results) ===', JSON.stringify(direction), '',
     '=== CONFIRMED PRODUCT KNOWLEDGE (background, never results) ===', JSON.stringify(guidance), '',
     '=== ALREADY SAID IN THIS REPORT (never repeat) ===', JSON.stringify(narrative || {}), '',
     ...closing,

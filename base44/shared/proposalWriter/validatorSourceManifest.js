@@ -92,7 +92,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // BRIEF-03: how the Installer's Comments, frozen with a proposal, reach the writer as
   // professional design direction, and what they may and may not do there. Hashed so a
   // draft can always be traced to the exact direction rules it was written under.
-  'base44/shared/installerDirection.js': '34d94505de2445dbf14d97c26ec77a75e0076fefa1851c9cc337ac5f43c50ec0',
+  'base44/shared/installerDirection.js': 'c1dc2cc2902259753dcf11d86089aeded3932e62411a50be253acf43cc5389bb',
   // The check between the saved interpretation and the frozen evidence, which now
   // also holds the design philosophy's own statements to it.
   'base44/shared/proposalWriter/writerInterpretationEvidenceCheck.js': '2e88d5c9c5b3bc2e9000adaf528dc98e52c073c7c92fecc02c2030199fc412a0',

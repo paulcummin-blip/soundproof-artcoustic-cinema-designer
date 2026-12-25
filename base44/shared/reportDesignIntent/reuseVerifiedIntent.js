@@ -8,7 +8,9 @@ import { readAcceptedDesignIntent } from './reportDesignIntentRecord.js';
 // design whose own guidance changed is never restored from the older wording.
 // ADI-WRITER-03B added the MIKRO Ci specification on the same terms, and
 // ADI-WRITER-03B.1 and 03B.2 the Spitfire Cloud and ARCHITECT 4-2 Mk II knowledge.
-const SAME_RULES = new Set(['vr4-eaebf2f2', 'vr4-79a856b0', 'vr4-6163680b', 'vr4-65ab906b']);
+// REPORT-06A changed only report input selection in installerDirection.
+// Reuse still requires the full rebuilt writer input to match.
+const SAME_RULES = new Set(['vr4-39e3d183', 'vr4-eaebf2f2', 'vr4-79a856b0', 'vr4-6163680b', 'vr4-65ab906b']);
 
 // Called only after the authorised current evidence, scope, brief and context
 // have been rebuilt. The pack's issuance time is the only volatile input.
