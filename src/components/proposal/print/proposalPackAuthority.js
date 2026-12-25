@@ -67,39 +67,45 @@ export const STRUCTURE_PARAMETER_KEYS = Object.freeze({
 export const METHOD_PAGE = Object.freeze({
   title: 'What makes great cinema sound?',
   intro: Object.freeze([
-    'In a close-up, you can often tell where a scene takes place just by listening to the conversation. The same voice sounds quite different in a car and in an empty church.',
-    'The soundtrack gives you those clues. When we design a cinema, we want you to hear the space around the actors and still catch the words, even when they’re speaking quietly.',
+    'A great cinema should place sounds where they belong, preserve the contrast between quiet detail and powerful moments, and maintain a consistent tonal character throughout the room.',
+    "Our approach is to balance these three qualities around the room, the seating and the client's priorities.",
   ]),
   sections: Object.freeze([
     {
       title: 'Spatial Resolution',
-      lede: 'Start with the voices on screen.',
+      lede: 'Sound should come from where the filmmaker intended.',
       body: Object.freeze([
-        'We want a line of dialogue to sound as though it comes from the actor speaking. That helps you follow a conversation, particularly when several people are talking.',
-        'We look at the screen and the position of each seat together. That tells us where to place the front speakers and how to arrange the surrounds so you can also follow sounds that move out of shot.',
+        'With a single loudspeaker, every sound comes from the same place. Stereo allows sounds to move from left to right. Surround sound adds movement beside and behind you, while immersive systems introduce height, allowing sounds to travel overhead.',
+        'The number of loudspeakers creates opportunities, but their positions are equally important.',
+        'The aim is for sounds to occupy convincing positions around the audience and move naturally between them.',
       ]),
     },
     {
       title: 'Dynamic Range',
-      lede: 'How loud do you like the dialogue?',
+      lede: 'The difference between quiet detail and loud impact.',
       body: Object.freeze([
-        'Most of us set the volume by ear during a conversation. A few minutes later, the music might swell over the last few words of a scene.',
-        'To give the orchestra room to rise without sounding strained, we check how much sound each speaker can deliver over the distance to the seats. That reserve matters even if you usually watch at a fairly modest volume.',
+        'Think about a great picture. Deep blacks retain their shadow detail, while bright highlights remain clear without losing information.',
+        'Sound works in much the same way.',
+        'A quiet conversation should retain its subtle details, while an explosion or powerful musical passage should arrive with real impact, without strain or distortion.',
+        'That contrast is where much of the excitement of cinema lives.',
       ]),
     },
     {
       title: 'Timbre Matching',
-      lede: 'A voice should keep its character as it moves.',
+      lede: 'A sound should retain its character wherever it comes from.',
       body: Object.freeze([
-        'An actor walks across the picture, still talking. The centre speaker may carry the first few words and the right speaker the rest.',
-        'If one speaker sounds noticeably brighter, the voice can change halfway through the sentence. Choosing speakers with a similar tone makes that handover much harder to hear.',
+        'Imagine a blue snooker ball moving across a television screen. Its colour should remain the same wherever it appears.',
+        'The same principle applies to sound.',
+        'As a voice, instrument or effect moves between loudspeakers, we want its tonal character to remain consistent.',
+        'We also want listeners in different seats to experience a similarly balanced soundtrack, with particular attention to the priority listening positions.',
       ]),
     },
   ]),
   closing: Object.freeze({
-    title: 'From your seat',
+    title: 'A considered approach',
     body: Object.freeze([
-      'A useful test is to play a scene you know well and move along the row. Can you still place each voice on the screen and follow the quieter lines without reaching for the volume control?',
+      'Every room presents different opportunities and constraints. The right design balances Spatial Resolution, Dynamic Range and Timbre Matching to deliver the best overall experience for the room and its intended use.',
+      'Achieving the highest possible score in every parameter is not always the most appropriate solution.',
     ]),
   }),
 });
