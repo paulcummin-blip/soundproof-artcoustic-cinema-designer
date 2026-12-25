@@ -109,6 +109,8 @@ export default async function(req) {
     if (proposal_id) {
       const proposal = await records.Proposal.get(proposal_id);
       if (!proposal) return Response.json({ error: 'Proposal not found.' }, { status: 404 });
+      // Re-evaluate the source evidence on every read and proof request, including
+      // after reopening a photo-only duplicate. No source receipt is transferred.
       const documentValidation = await readCompleteDocument(records, proposal, { generationRecords, editRecords });
       // The HUMAN approval state, resolved from the same document check: which
       // sections the client reads generated narrative in, and whether each one's
