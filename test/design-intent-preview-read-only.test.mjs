@@ -361,6 +361,7 @@ describe('the production save flow still works', () => {
 const RENDERS = [{
   id: 'r1',
   project_id: 'p1',
+  account_id: PROJECT.account_id,
   scope: 'project',
   slot: 'image_1',
   asset_type: 'gallery',
@@ -404,7 +405,11 @@ describe('the renders reach the writer as non-authoritative client experience co
   });
 
   it('attaches the pictures to the ONE provider call and derives no fact from them', async () => {
-    const store = makeStore({ ...SEED, ProposalAsset: RENDERS });
+    const store = makeStore({ ...SEED, ProposalAsset: [
+      ...RENDERS,
+      {...RENDERS[0],id:'foreign',account_id:'other',file_url:'https://files.test/public/foreign.jpg'},
+      {...RENDERS[0],id:'unowned',account_id:null,file_url:'https://files.test/public/unowned.jpg'},
+    ] });
     const requests = [];
 
     const outcome = await buildReportDesignIntentAttempt(input(store, async (request) => {

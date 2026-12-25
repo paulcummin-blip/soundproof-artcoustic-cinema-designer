@@ -1457,3 +1457,7 @@ Use the owning account, project and applicable version together when selecting o
 ## Customer photographs in every Project Library (24 December 2026)
 
 Use privateProjectImage for every customer upload. Authenticate each retrieval and check project membership, the visible asset and the private storage record against the same project and account. Store only the stable reference on the asset. Never fall back to a public upload. Keep Artcoustic marketing photographs public. Preserve approved version and usage rules in the editor, writer and PDF paths. Do not save signed or browser-local URLs in editable records. Limit new document access links to 60 seconds. Test both directions with ordinary dealer identities and verify the stored PDFs. Migrating a library record does not retire an existing public copy. Verify legacy URLs separately before release.
+
+### Report and proposal photograph ownership
+
+The report writer, its read-only comparison and proposal validation must restrict photographs by project, account and eligible version even for an administrator. Validate returned rows against that scope before using notes, computing approval revisions or passing any photo to the writer. Never infer ownership from the operator. Keep catalogue files public. A historical storage migration must preserve verified image identity and approval status, with separate checks for genuine replacements and edits.
