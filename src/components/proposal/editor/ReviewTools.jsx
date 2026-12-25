@@ -90,7 +90,7 @@ export function EditPhoto({item,records,photos,save,busy,close,move}){
   ...(free?{anchor:item.anchor,mode:item.photo?.mode||item.mode||'full'}:{})
  }));
  const [cat,filter]=useState('project');
- const available=records.filter(r=>r.file_url&&!r.archived);
+ const available=(records||[]).filter(r=>r.file_url&&!r.archived);
  const shown=cat==='project'?photos:available.filter(r=>!cat||r.category===cat);
  const ratio=free?frameRatio(photo.mode):item.ratio;
  const start=useRef(null);

@@ -65,6 +65,7 @@ export async function decisionAction({api,user,access,p,v,body:b,layer,origin,co
    const positioned=mode!==undefined||anchor!==undefined;
    if(positioned && (b.slot==='cover'||!['full','left','right'].includes(mode)||
       typeof anchor!=='string'||!/^[a-z_]{1,64}-[0-9]{1,4}$/.test(anchor)||
+      !['system_design_summary','executive_summary','design_philosophy','system_overview','spatial_resolution','dynamic_range','timbre_matching','performance','products','overall_design','conclusion'].includes(anchor.split('-')[0])||
       !v.document_sections.some(s=>s.section_type===anchor.split('-')[0]&&s.is_enabled!==false)))
      return fail('Choose a highlighted paragraph.');
    if(positioned&&Object.entries(edits).some(([k,e])=>k!==b.slot&&e.anchor===anchor))return fail('That paragraph already has a photograph. Choose another.');

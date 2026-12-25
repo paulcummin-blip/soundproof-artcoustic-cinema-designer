@@ -110,13 +110,22 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
  }
  doc.addEventListener('drop',e=>e.preventDefault());
  const targets=photoTargets(published);
+ // Dragging an image that is already on the page moves its existing slot.
+ // Dropping on a photograph instead remains an explicit replacement.
+ const placed=new Map();
+ for(const img of published.querySelectorAll('img[data-photo-slot]')){
+   const slot=img.dataset.photoSlot;
+   if(slot!=='cover'&&!placed.has(img.src))placed.set(img.src,slot);
+ }
+ let selectedAsset=null;
  let active=false;
  for(const {p,anchor} of targets){
    const label=p.getAttribute('aria-label'),oldTitle=p.title;
    const place=e=>{
     if(!active)return;
     e.preventDefault();e.stopImmediatePropagation();
-    onSelect({slot:'slot-flow-'+crypto.randomUUID(),anchor,empty:true},e.type==='drop');
+    const existing=selectedAsset?.file_url && placed.get(new URL(selectedAsset.file_url,doc.baseURI).href);
+    onSelect({slot:existing||'slot-flow-'+crypto.randomUUID(),anchor,empty:true,existing:existing?layout[existing]:null},e.type==='drop');
    };
    p.addEventListener('dragover',e=>{if(active){e.preventDefault();e.dataTransfer.dropEffect='copy';p.style.backgroundColor='#cfe4d6'}});
    p.addEventListener('dragleave',()=>p.style.removeProperty('background-color'));
@@ -139,6 +148,7 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
  }
  const choosing=value=>{
    active=!!value;
+   selectedAsset=value;
    for(const {p} of targets)p.togglePlacement(active);
    for(const el of published.querySelectorAll('[data-drop-photo]'))el.style.outline=value&&!value.moving?'3px solid #659572':'';
  };
@@ -152,7 +162,6 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],o
    published.style.marginBottom=-(1-factor)*published.offsetHeight+'px';
    doc.documentElement.style.overflowX='hidden';
  };
- 
  adjust();
  const observer=new ResizeObserver(adjust);observer.observe(frame);
  doc.defaultView.scrollTo(0,position);

@@ -55,14 +55,14 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
      if(!item.empty){warn('Choose a highlighted paragraph to move the photograph.');return;}
      select({...asset.moving,anchor:item.anchor,photo:{...asset.photo,mode:widthChoice.current}});
    }else if(asset){
-     const mode=item.photo?.mode||widthChoice.current;
-     select({...item,mode,photo:{source:asset.brand?'brand':'project',id:asset.id,url:asset.file_url,x:50,y:50,zoom:1}});
+     const mode=widthChoice.current;
+     select({...item,mode,photo:{source:asset.brand?'brand':'project',id:asset.id,url:asset.file_url,x:item.existing?.x??50,y:item.existing?.y??50,zoom:item.existing?.zoom??1}});
    }else select(item);
    choice.current=null;pick(null);warn('');
  };
  useEffect(()=>{book?.choosing(picked);},[picked,book]);
  const photos=projectPhotos.filter(a=>projectPhoto(a,p));
- const tray=brand?records.filter(a=>a.file_url&&!a.archived).map(a=>({...a,brand:true})):photos;
+ const tray=brand?(records||[]).filter(a=>a.file_url&&!a.archived).map(a=>({...a,brand:true})):photos;
  const removed=book?.removed||[];
  const currentPanel=panel?.section?panel:book?.first;
  useEffect(()=>{if(panel?.slot)tools.current?.scrollTo(0,0);},[panel?.slot]);

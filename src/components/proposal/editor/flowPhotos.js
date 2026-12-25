@@ -27,9 +27,11 @@ function detachFigure(img) {
   const row = figure.closest('.pp-media-row');
   const group = figure.closest('.pp-closing,.pp-image-flow,.pp-gallery__support');
   const page = figure.closest('.pp-page--images');
+  const composition=figure.closest('.pp-composition');
   figure.remove();
   if (row && !row.querySelector('figure')) row.replaceWith(...row.querySelector('.pp-media-row__copy').childNodes);
   if (group && !group.querySelector('figure') && !group.textContent.trim()) group.remove();
+  if(composition && !composition.querySelector('img, .pp-body, table, header') && !composition.textContent.trim())composition.remove();
   if (page && !page.querySelector('img, .pp-body, table')) page.remove();
 }
 

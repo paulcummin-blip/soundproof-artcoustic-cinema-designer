@@ -244,7 +244,9 @@ export function isDrawingPurpose(purpose) {
 
 /** Whether this image is a drawing the document must show whole. */
 export function isProtectedDrawing(asset) {
-  return isDrawingPurpose(imagePurposeOf(asset));
+  return isDrawingPurpose(imagePurposeOf(asset)) || ['Plan','Elevation'].includes(asset?.category)
+    || ['plan','elevation','technical_drawings','documents','client_logo'].includes(asset?.asset_type)
+    || /\.(pdf|svg)([?#]|$)/i.test(asset?.file_url || '');
 }
 
 /**
@@ -658,7 +660,7 @@ export function makePlacement({ source, role, sectionId, pagePosition, order, co
   // image near the copy it explains, and the crop permission below reads it so a
   // drawing is never cropped, whatever presentation was selected.
   const purpose = imagePurposeOf(source);
-  const cropAllowed = placementCropAllowed({ presentation, purpose });
+  const cropAllowed = !isProtectedDrawing(source) && placementCropAllowed({ presentation, purpose });
   return {
     id: `${role}:${source?.id || 'unknown'}:${order}`,
     source_asset_id: source?.id || null,
@@ -693,9 +695,7 @@ export function makePlacement({ source, role, sectionId, pagePosition, order, co
     crop_allowed: cropAllowed,
     // Stated so the renderer and the composer can say WHY an image is shown
     // whole rather than appearing to ignore the presentation that was selected.
-    crop_protected: isDrawingPurpose(purpose) || ['Plan','Elevation'].includes(source?.category)
-      || ['plan','elevation','technical_drawings','documents','client_logo'].includes(source?.asset_type)
-      || /\.(pdf|svg)([?#]|$)/i.test(source?.file_url || ''),
+    crop_protected: isProtectedDrawing(source),
     // The share the composer and the renderer compose this image at. A
     // dimensioned drawing that must be shown whole keeps the legible drawing
     // share rather than the supporting share, because at the supporting size its
