@@ -6,7 +6,7 @@
 //   A  brand typography   every Technical Report surface reads the shared tokens,
 //                         and no surface declares a stack of its own
 //   B  header rhythm      uppercase headings, tracking +100, line height 1.2
-//   C  body type          Didact Gothic, 9pt A4 copy, tracking +50, line height 1.4
+//   C  body type          Didact Gothic, 11pt A4 copy, normal tracking, line height 1.4
 //   D  pill centring      a fixed box with the label centred in it (line-height
 //                        sourced per variant; print variants centre by content height)
 //   E  fail label         the summary's fifth bucket reads FAIL × n, never "–"
@@ -152,18 +152,18 @@ test('B. the A4 profile states the approved A4 role sizes', () => {
   assert.equal(resolveReportProfile('presentation').title, '60pt');
 });
 
-test('C. body copy is Didact Gothic, sentence case, tracked +50, leading 1.4', () => {
+test('C. body copy is Didact Gothic, sentence case, normal spacing, leading 1.4', () => {
   assert.match(REPORT_FONT_BODY, /'Didact Gothic'/);
   assert.match(REPORT_FONT_BODY, /'Century Gothic'/);
 
   const body = reportBodyStyle();
   assert.equal(body.fontFamily, REPORT_FONT_BODY);
-  assert.equal(body.fontSize, '9pt');
-  assert.equal(body.letterSpacing, '0.05em');
+  assert.equal(body.fontSize, '11pt');
+  assert.equal(body.letterSpacing, 'normal');
   assert.equal(body.lineHeight, 1.4);
   assert.equal(body.textTransform, 'none');
 
-  assert.equal(REPORT_TRACKING_BODY, '0.05em');
+  assert.equal(REPORT_TRACKING_BODY, 'normal');
   assert.equal(REPORT_LEADING_BODY, 1.4);
 });
 
