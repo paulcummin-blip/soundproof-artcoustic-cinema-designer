@@ -453,7 +453,9 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
       ? null
       : normaliseCapturePresentation(scope, pageSelector);
     diag.end(presentationToken);
-    diag.spanSync('style.rp22_labels', () => centreCapturedRp22Labels(scope), ds);
+    if (!scope.querySelector('.proposal-print-portal')) {
+      diag.spanSync('style.rp22_labels', () => centreCapturedRp22Labels(scope), ds);
+    }
     if (bodyClass === 'client-report-printing') {
       await diag.span('image_inline', () => inlineSvgCaptureImages(scope, signal, { includeHtmlImages: true }), ds, { checkpoint: true });
     }
@@ -506,6 +508,9 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
         toleranceMm: FIT_TOLERANCE_MM,
         browserPages: compositionInventory,
       });
+      // Compare all original photos and rows before adding PDF-only glyph overlays.
+      diag.spanSync('style.rp22_labels', () => centreCapturedRp22Labels(scope), ds);
+      await Promise.all([...proposalRoot.querySelectorAll('img[data-rp22-label-image]')].map(img => img.decode()));
       const failed = pageFit.failed[0] || null;
       if (failed) {
         const error = new Error('A completed browser proposal sheet overflowed during Library capture.');
