@@ -157,7 +157,7 @@ export default function AdiPillarOverviewTable({ overview = null, print = false,
                     <span style={{
                       ...cellStyle,
                       fontFamily: FONT_HEADING,
-                      color: INK,
+                      color: colour,
                       whiteSpace: 'nowrap',
                     }}>
                       {pillar}
