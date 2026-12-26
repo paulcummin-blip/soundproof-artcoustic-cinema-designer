@@ -522,6 +522,52 @@ export function spatialGainSentence(snapshot, p2Row) {
   return `${count} discrete speaker positions place sound around and above ${seating}.`;
 }
 
+import { PARAM_WEIGHTS, LEVEL_MULTIPLIERS, ASSUMED_PARAMETER_KEYS } from '@/shared/canonicalParameterWeights';
+
+const benefits = {
+  1: 'The seating layout leaves space around the listeners.',
+  2: 'Separate channels give the soundtrack more positions to work with.',
+  3: 'The front soundstage follows the width of the picture.',
+  4: 'The balance across the screen changes less between seats.',
+  5: 'Closer spacing helps movement sound continuous around the room.',
+  6: 'Surround effects stay better balanced across the seating.',
+  7: 'The wide channels bridge the gap between screen and surrounds.',
+  9: 'Sounds above you can be placed more precisely.',
+  10: 'Overhead effects retain their balance across the seating.',
+  11: 'The two layers help distinguish sounds beside you from those above.',
+  12: 'The front speakers have room for sudden peaks in the score.',
+  13: 'Effects retain their impact away from the screen.',
+  14: 'The bass system has reserve for short, powerful effects.',
+  16: 'Voices keep a similar tone across the assessed seats.',
+  17: 'Effects keep a similar tone across the assessed seats.',
+  18: 'The lowest notes in a film score give it a sense of scale.',
+  19: 'At the reference seat, individual bass notes are less likely to dominate.',
+  20: 'The weight of the bass varies less between the assessed seats.'
+};
+
+export function selectProposalSuccesses(snapshot) {
+  const rp = snapshot?.rp22;
+  if (!Array.isArray(rp?.parameter_headlines)) return null;
+  const grade = value => Number(/^L?([1-4])$/i.exec(String(value ?? '').trim())?.[1] || 0);
+  const candidates = new Map();
+  for (const r of rp.parameter_headlines) {
+    const id = Number(r?.parameter_id), key = 'p' + id;
+    const n = grade(r?.level || r?.achieved_level);
+    const target = grade(r?.target_level ?? rp.target_level ?? snapshot.target_level);
+    if (!n || n < target || !PARAM_WEIGHTS[key] || ASSUMED_PARAMETER_KEYS.includes(key)
+        || r.assumed || r.is_assumed || r.applicable === false || r.meets_target === false
+        || /assumed|unavailable|unassessed|not.applicable|pending|failed/i.test(r.state || '')) continue;
+    const level = 'L' + n;
+    const value = clientDeviationText(id, String(r.formatted_value ?? r.value ?? '').trim());
+    candidates.set(id, {key,id,level,n,area: ROW_PRESENTATION[key]?.parameter || r.title || 'Seating',
+      result: value, gain: benefits[id], score: PARAM_WEIGHTS[key] * LEVEL_MULTIPLIERS[level]});
+  }
+  const list = [...candidates.values()];
+  const top = Math.max(0,...list.map(r=>r.n));
+  return list.filter(r=>r.n >= top-1)
+    .sort((a,b)=>b.score-a.score || b.n-a.n || a.id-b.id).slice(0,6);
+}
+
 export function buildClientSummaryRows(snapshot) {
   const headlines = Array.isArray(snapshot?.rp22?.parameter_headlines)
     ? snapshot.rp22.parameter_headlines
