@@ -1,7 +1,7 @@
 import {fetchDurablePublication} from '@/components/engineering/versionedEngineeringAuthority';
 import {frozenReportAppState} from '@/components/report/frozenReportAppState';
 import {buildIsometricSceneData} from '@/components/room/isometric/buildIsometricSceneData';
-import {diagramIdentity,matchesDiagram} from './cinemaOverview';
+import {diagramIdentity,matchesDiagram} from './cinemaOverview.js';
 
 // Orthographic illustration of the existing isometric scene. Symbols identify
 // listening positions and loudspeakers. No new room or equipment coordinates.
