@@ -36,7 +36,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  const revision=layer?.document_revision;
  const snapshot=v?.document_sections||[];
  const outdated=!!brief.record?.revision&&!p.metadata?.without_brief&&asBrief(brief.record.summary)!==(p.client_brief||'');
- const key=JSON.stringify([revision,context.projectName,context.clientName,context.projectReference,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images,versions,!!comparison,retry]);
+ const key=JSON.stringify([revision,context.projectName,context.clientName,context.projectReference,context.dealerName,context.logoUrl,context.heroImageUrl,context.coverImageUrl,images,records,versions,!!comparison,retry]);
  const [picked,pick]=useState(null);
  const choice=useRef(null);
  const block=!ready||dirty||!!panel?.brief||!!panel?.slot||paused||!!busy||loading;
@@ -65,7 +65,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   const timeout=setTimeout(()=>{if(live)warn('The pages are taking longer than expected. Check the images and try again.');},35000);
   const tick=requestAnimationFrame(async()=>{
    try{
-    const result=await prepareReview({frame:frame.current,documentType:type,layer,projectPhotos,onSelect,position:scroll.current,valid:()=>live});
+    const result=await prepareReview({frame:frame.current,documentType:type,layer,projectPhotos,records,onSelect,position:scroll.current,valid:()=>live});
     if(!live)return;
     dispose=result.dispose;show(result);setReady(true);warn('');
    }catch(e){if(live)warn(messageOf(e));}finally{clearTimeout(timeout);}
