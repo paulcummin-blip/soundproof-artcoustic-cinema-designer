@@ -525,24 +525,24 @@ export function spatialGainSentence(snapshot, p2Row) {
 import { PARAM_WEIGHTS, ASSUMED_PARAMETER_KEYS } from '@/shared/canonicalParameterWeights';
 
 const benefits = {
-  1: 'The seating layout leaves space around the listeners.',
-  2: 'Separate channels give the soundtrack more positions to work with.',
-  3: 'The front soundstage follows the width of the picture.',
-  4: 'The balance across the screen changes less between seats.',
-  5: 'Closer spacing helps movement sound continuous around the room.',
-  6: 'Surround effects stay better balanced across the seating.',
-  7: 'The wide channels bridge the gap between screen and surrounds.',
-  9: 'Sounds above you can be placed more precisely.',
-  10: 'Overhead effects retain their balance across the seating.',
-  11: 'The two layers help distinguish sounds beside you from those above.',
-  12: 'The screen speakers give the score its impact as the music rises.',
-  13: 'Effects retain their impact away from the screen.',
-  14: 'The subwoofers give sudden bass effects their impact.',
-  16: 'Voices keep a similar tone across the assessed seats.',
-  17: 'Effects keep a similar tone across the assessed seats.',
-  18: 'The lowest notes in a film score give it a sense of scale.',
-  19: 'At the reference seat, individual bass notes are less likely to dominate.',
-  20: 'The weight of the bass varies less between the assessed seats.'
+  1: 'Distance from the walls helps keep nearby reflections from colouring dialogue.',
+  2: 'Individual effects can be heard in distinct positions, even in a busy scene.',
+  3: 'The sound of an approaching car can follow it right across the picture.',
+  4: 'Dialogue stays centred on the action even when you sit off centre.',
+  5: 'As a car passes, its sound can travel smoothly from one speaker to the next.',
+  6: 'A nearby surround speaker is less likely to draw attention to itself.',
+  7: 'Sounds can move smoothly from the edge of the picture to your side.',
+  9: 'You can follow the path of an aircraft as it passes overhead.',
+  10: 'Overhead effects have a similar presence across the seating.',
+  11: 'You can distinguish rain falling overhead from footsteps beside you.',
+  12: 'An orchestral crescendo has room to build without sounding strained.',
+  13: 'A sudden impact behind you can carry real weight.',
+  14: 'There is enough power in reserve for the sudden impact of a thunderclap.',
+  16: 'A familiar voice should sound much the same from one seat to the next.',
+  17: 'The tone of the surrounding sound changes little as you move between seats.',
+  18: 'You can feel the low rumble of a distant engine before it comes into view.',
+  19: 'At the reference seat, a bass line sounds even as the notes change.',
+  20: 'Listeners across the assessed seats hear much the same depth and weight of bass.'
 };
 
 import { PILLAR_ORDER as overviewOrder, PILLAR_RANGES as overviewRanges } from '@/components/rp22/performanceOverviewPillarLimits';
