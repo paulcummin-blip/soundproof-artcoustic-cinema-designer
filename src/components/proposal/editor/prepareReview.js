@@ -44,13 +44,46 @@ export function applyPhotos(root,layout){
  }
  root.dataset.selectedImages=JSON.stringify(selected.map(url=>substitutions.get(url)||url));
 }
-export async function prepareReview({frame,documentType,layer,projectPhotos=[],onSelect,position,valid}){
+export async function prepareReview({frame,documentType,layer,projectPhotos=[],records=[],onSelect,position,valid}){
  const source=findPrintNode();
  if(!source)throw Error('The document has not opened yet. Try again.');
  const styles=captureStylesMarkup(document);
  const clone=source.cloneNode(true);
  const layout=resolvePhotoLayout(JSON.parse(layer.photo_layout||'{}'),projectPhotos);
- applyPhotos(clone,layout);
+ // Match only unassigned catalogue illustrations. Never alter drawings,
+ // project photography, manual layouts or the original library records.
+ const stock=records.filter(r=>r.file_url&&!r.archived);
+ const rooms=stock.filter(r=>['cinema','media_room'].includes(r.category)&&!r.product_model&&
+   !/spitfire|sub\s*\d|loudspeaker|evolve|detail|equipment/i.test(r.name||''))
+   .sort((a,b)=>String(a.file_name||a.name).localeCompare(String(b.file_name||b.name),'en',{numeric:true}));
+ const used=new Set([...clone.querySelectorAll('img')].map(i=>i.getAttribute('src')));
+ const automatic={};
+ for(const [role,pattern] of [['overall_design',null],['system_design_summary',null],
+   ['dynamic_range',/sub\s*\d/i],['timbre_matching',/spitfire|\bq\s*\d/i]]){
+   const sheet=clone.querySelector('[data-editorial-section="'+role+'"]')?.closest('.pp-page')||clone.querySelector('.pp-page--'+role);
+   const img=sheet?.querySelector('figure.pp-media img');
+   if(!img||!/^Artcoustic (?:.*product photography|detail photography|imagery)/i.test(img.alt))continue;
+   const slot=img.dataset.photoSlot;
+   if(layout[slot]||img.dataset.purpose==='layout_drawing'||img.dataset.presentation==='detail')continue;
+   const original=projectPhotos.find(a=>a.file_url===img.getAttribute('src'));
+   if(original?.section_target||original?.comparison_group||original?.image_purpose==='whole_room')continue;
+   const subject=r=>[r.product_model,r.name].join(' ');
+   const catalogue=stock.find(r=>r.id===original?.artcoustic_library_id||r.file_url===img.getAttribute('src'));
+   if(pattern&&catalogue&&pattern.test(subject(catalogue)))continue;
+   const text=sheet.textContent||'';
+   const normalise=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+   const match=pattern?stock.find(r=>r.category==='product'&&pattern.test(subject(r))&&
+      !used.has(r.file_url)&&normalise(r.product_model||r.name).length>=3&&
+      normalise(text).includes(normalise(r.product_model||r.name).replace(/^spitfire/,''))):
+      rooms.find(r=>!used.has(r.file_url));
+   if(!match)continue;
+   const key=slot||'illustration-'+role;
+   img.dataset.photoSlot=key;
+   used.add(match.file_url);
+   automatic[key]={url:match.file_url,id:match.id,x:50,y:50,zoom:1};
+ }
+ applyPhotos(clone,{...automatic,...layout});
+ for(const img of clone.querySelectorAll('[data-photo-slot^="illustration-"]'))img.removeAttribute('data-photo-slot');
  const doc=frame.contentDocument;
  if(!doc)throw Error('Review window unavailable.');
  doc.open();doc.write(captureDocumentHtml({nodeHtml:clone.outerHTML,styles,bodyClass:'proposal-export-mode'}));doc.close();
