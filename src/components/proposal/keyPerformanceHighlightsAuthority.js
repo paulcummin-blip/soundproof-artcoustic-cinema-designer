@@ -563,9 +563,16 @@ export function selectProposalSuccesses(snapshot) {
       result: value, gain: benefits[id], score: PARAM_WEIGHTS[key] * LEVEL_MULTIPLIERS[level]});
   }
   const list = [...candidates.values()];
-  const top = Math.max(0,...list.map(r=>r.n));
-  return list.filter(r=>r.n >= top-1)
-    .sort((a,b)=>b.score-a.score || b.n-a.n || a.id-b.id).slice(0,6);
+  // Choose independently within each client-facing area. A strong bass result
+  // must never crowd out a successful lower-target screen or surround result.
+  return [HIGHLIGHT_AREA.SPATIAL,HIGHLIGHT_AREA.DYNAMIC,HIGHLIGHT_AREA.TIMBRE,HIGHLIGHT_AREA.BASS]
+    .flatMap(category => {
+      const group = list.filter(r => (r.id === 1 ? HIGHLIGHT_AREA.SPATIAL : ROW_PRESENTATION[r.key]?.area) === category);
+      const top = Math.max(0, ...group.map(r => r.n));
+      return group.filter(r => r.n >= top - 1)
+        .sort((a,b) => b.score - a.score || b.n - a.n || a.id - b.id)
+        .slice(0,4).map(r => ({...r, category}));
+    });
 }
 
 export function buildClientSummaryRows(snapshot) {
