@@ -866,6 +866,16 @@ ${proposalPackPageBreakCss()}
         font-family:var(--pp-heading) !important;
         font-size:var(--pp-label-size) !important;
       }
+      /* Same body face, size, weight and tracking as Overall Design.
+         Keep the compact table leading used by the equipment list. */
+      body.proposal-export-mode .proposal-print-portal .pp-page .kph-table--summary td {
+        font-family:var(--pp-body) !important;
+        font-size:var(--pp-body-size) !important;
+        font-weight:400 !important;
+        letter-spacing:normal !important;
+        line-height:1.3 !important;
+        -webkit-text-size-adjust:100%;
+      }
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-cinema {
         background-color:#f3f0eb !important;
         color:#393834;
