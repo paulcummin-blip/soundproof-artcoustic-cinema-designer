@@ -1,5 +1,5 @@
 import {test, expect} from 'vitest';
-import {cinemaOverview, conciseSchedule, diagramIdentity, matchesDiagram} from '../components/proposal/print/cinemaOverview.js';
+import {cinemaOverview, conciseSchedule, diagramIdentity, matchesDiagram, heightLayer} from '../components/proposal/print/cinemaOverview.js';
 
 const pkg=(role,model,qty=2)=>({role,model,qty});
 const rows=[pkg('LCR','Q',3),pkg('Front wides','A'),pkg('Side surrounds','A'),pkg('Rear surrounds','A'),pkg('Overheads','B',6),pkg('Rear subwoofers','C')];
@@ -25,6 +25,16 @@ test('seating and display come from the version being presented',()=>{
   const r=cinemaOverview({roomCards:[{label:'Display', value:'160" projection'}],systemCards:[{label:'System layout', value:'9.2.6'}],packageRows:rows},{room:{seating:{row_count:1},screen:{aspect_ratio:2.35}}});
   expect(r.facts).toEqual(['160" projection','9.2.6 sound','Single row of seating']);
   expect(r.notes.map(n=>n[0])).toEqual(['The picture','The sound','The bass']);
+});
+test('the frozen height layer uses its own six selected speakers, never the live room',()=>{
+  expect(heightLayer(rows)).toEqual({model:'B',count:6});
+  expect(heightLayer([rows[0]])).toEqual({model:null,count:0});
+  expect(heightLayer([pkg('Overheads','C',null)])).toEqual({model:'C',count:null});
+  const page=cinemaOverview({roomCards:[],systemCards:[],packageRows:rows},{room:{seating:{row_count:1}}});
+  expect(page.notes[0][1].startsWith('Six overhead speakers')).toBe(true);
+  expect(page.notes[1][1].startsWith('Two subwoofers at the rear')).toBe(true);
+  expect(page.rows.length).toBe(4);
+  expect(page.rows[0].role).toBe('Front left, centre and right');
 });
 const proposal={project_id:'p',version_id:'v',engineering_snapshot:{identity:{projectId:'p',versionId:'v',engineeringFingerprint:'eng:x'}}};
 const identity=diagramIdentity(proposal);
